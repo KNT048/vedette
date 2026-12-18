@@ -206,6 +206,7 @@ func TestMDNSAndSSDPHintsFollowTheLinkRule(t *testing.T) {
 	notify := pktgen.SSDPNotify("FRITZ!Box 7590 UPnP/1.0 AVM FRITZ!Box 7590 154.07.57", "upnp:rootdevice", "uuid:1", "http://x/")
 	e, _ := newEngine(own)
 	e.Handle(udpTTL(pktgen.PC, offLinkIP, mdnsGroup, 5353, 5353, 255, answer))
+	e.Handle(Packet{At: pktgen.T0, Data: arpFrom(pktgen.Router, pktgen.RouterIP)}) // the router's LAN face
 	e.Handle(udpTTL(pktgen.Router, offLinkIP, ssdpGroup, 1900, 1900, 4, notify))
 	obs, _ := e.Drain(pktgen.T0, true)
 	got := obsSet(obs)
@@ -215,9 +216,9 @@ func TestMDNSAndSSDPHintsFollowTheLinkRule(t *testing.T) {
 		}
 	}
 	// A NOTIFY a multicast router forwarded carries the router's MAC and the far sender's address: what it states is about nobody
-	// the frame names, so the router gets neither the far device's address nor its model or text.
+	// the frame names, so the router gets neither the far device's address nor its model or text (its own ARP gives its MAC row).
 	for _, o := range obs {
-		if o.AssetHint.MAC == pktgen.Router.String() {
+		if o.AssetHint.MAC == pktgen.Router.String() && o.Field != observe.MAC {
 			t.Errorf("a forwarded SSDP sender's announcement reached the router's MAC: %+v", o)
 		}
 	}

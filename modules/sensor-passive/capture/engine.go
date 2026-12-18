@@ -609,6 +609,11 @@ func (e *Engine) handleARP(f frame, now time.Time) {
 		e.drop("malformed_arp")
 		return
 	}
+	// Before the exclusion rules, like an IGMP query (noteQuery): that a MAC is the ARP sender of an on-link address is what tells a
+	// router's LAN face from a device of another network (offLinkOwn); only those two fields are read and nothing is sent or kept on.
+	if a.senderMAC == f.src && a.senderMAC.usable() && e.onLink(a.senderIP) {
+		e.says.noteARP(a.senderMAC, now)
+	}
 	if e.excluded(a.senderIP, a.targetIP, 0, 0) {
 		return
 	}
@@ -774,6 +779,9 @@ func (e *Engine) handleIP(f frame, now time.Time) {
 	}
 	if f.src.usable() {
 		e.noteDevice(f.src, now)
+		if ip.src.Is4() && UnicastIP(ip.src) && !e.onLink(ip.src) {
+			e.says.noteOffLink(f.src, ip.src.Unmap(), now) // who forwards for other networks (offLinkOwn)
+		}
 	}
 	toBox := e.ownIP[ip.dst] || e.ownMAC[f.dst] // traffic to the box is the box's business, not a device's (INV-6)
 	spanned := e.span && !f.lan                 // SPAN metadata comes from the SPAN card only
@@ -1140,15 +1148,19 @@ func (e *Engine) handleSSDP(f frame, ip ipv4, b []byte, now time.Time) {
 	if !f.src.usable() {
 		return
 	}
-	// A multicast router forwards SSDP with its own MAC and the far sender's address: what a sender off the box's link says is about
-	// nobody this frame names, so nothing of it is read.
-	if !e.onLink(ip.src) {
+	// A multicast router forwards SSDP with its own MAC and the far sender's address: what it states is about nobody this frame names,
+	// so nothing of it is read. A device of another network on the same wire (a VLAN of a trunk on a SPAN port) sends with its own MAC:
+	// its announcement is read by its MAC only, with no address, when that MAC is no router's (offLinkOwn).
+	hint := netip.Addr{}
+	switch {
+	case e.onLink(ip.src):
+		hint = ip.src.Unmap()
+	case !e.says.offLinkOwn(f.src, now):
 		if m.server != "" {
 			e.drop("says_off_link")
 		}
 		return
 	}
-	hint := ip.src.Unmap()
 	e.say(now, f.src, observe.SaysSSDPServer, m.server)
 	// Only a model (and a firmware) read from a known layout, never the header itself (ssdp.go).
 	model, os := parseSSDPServer(m.server)

@@ -381,25 +381,72 @@ func TestDHCP60OfAnotherMACIsDropped(t *testing.T) {
 	}
 }
 
-// An SSDP announcement a multicast router forwarded (the router's MAC, a far address) gives the router nothing; the same from an
-// on-link camera is its text.
+// An SSDP announcement a multicast router forwarded (the router's MAC, a far address) gives the router nothing: its MAC is the ARP
+// sender of an on-link address. The same from an on-link camera is its text.
 func TestSSDPRelayedByARouterSaysNothing(t *testing.T) {
 	t.Parallel()
 	const server = "Linux/3.10 UPnP/1.0 Acme-Cam/2.1"
 	notify := pktgen.SSDPNotify(server, "upnp:rootdevice", "uuid:1", "http://198.51.100.214:49152/rootDesc.xml")
 	e, _ := newEngine(own)
+	e.Handle(Packet{At: pktgen.T0, Data: arpFrom(pktgen.Router, pktgen.RouterIP)})
 	e.Handle(udpTTL(pktgen.Router, offLinkIP, ssdpGroup, 1900, 1900, 4, notify))
 	cam := pktgen.MAC{0x02, 0x00, 0x5e, 0x10, 0x00, 0x50}
 	e.Handle(udpTTL(cam, netip.MustParseAddr("192.168.10.50"), ssdpGroup, 1900, 1900, 4, notify))
 	obs, _ := e.Drain(pktgen.T0, true)
 	wantSays(t, obs, cam.String()+" ssdpserver="+server)
 	for _, o := range obs {
-		if o.AssetHint.MAC == pktgen.Router.String() {
+		if o.AssetHint.MAC == pktgen.Router.String() && o.Field != observe.MAC {
 			t.Errorf("the router got %s=%q", o.Field, o.Value)
 		}
 	}
 	if n := e.Counters()["says_off_link"]; n != 1 {
 		t.Errorf("says_off_link = %d", n)
+	}
+}
+
+const fritzServer = "FRITZ!Box 7590 UPnP/1.0 AVM FRITZ!Box 7590 154.07.57"
+
+// A device of another network on the same wire (a VLAN of a trunk read on a SPAN port) sends its announcement with its own MAC and
+// its own off-link address: it is read by that MAC only, with no address, as a model and a text.
+func TestSSDPFromAnotherVLANIsReadByMACOnly(t *testing.T) {
+	t.Parallel()
+	e, _ := newEngine(own)
+	dev := pktgen.MAC{0x02, 0x00, 0x5e, 0x10, 0x00, 0x60}
+	e.Handle(Packet{At: pktgen.T0, Data: arpFrom(pktgen.Router, pktgen.RouterIP)}) // a router elsewhere on the link changes nothing
+	e.Handle(udpTTL(dev, offLinkIP, ssdpGroup, 1900, 1900, 4, pktgen.SSDPNotify(fritzServer, "upnp:rootdevice", "uuid:1", "http://198.51.100.214/")))
+	obs, _ := e.Drain(pktgen.T0, true)
+	wantSays(t, obs, dev.String()+" ssdpserver="+fritzServer)
+	if !obsSet(obs)[dev.String()+" model=FRITZ!Box 7590 @ 0.5"] {
+		t.Errorf("no model by MAC only: %v", obsSet(obs))
+	}
+	for _, o := range obs {
+		if o.AssetHint.MAC == dev.String() && (o.AssetHint.IP.IsValid() || o.Field == observe.SelfIP) {
+			t.Errorf("an off-link address reached the sink: %+v", o)
+		}
+	}
+}
+
+// A MAC whose frames carried two off-link sources within the hour forwards for others (a router heard before its ARP, a gateway that
+// never ARPs on this link): its announcements give nothing.
+func TestSSDPOfAMACCarryingTwoOffLinkSourcesSaysNothing(t *testing.T) {
+	t.Parallel()
+	e, _ := newEngine(own)
+	gw := pktgen.MAC{0x02, 0x00, 0x5e, 0x10, 0x00, 0x61}
+	far := netip.MustParseAddr("203.0.113.9")
+	e.Handle(Packet{At: pktgen.T0, Data: pktgen.UDPFrame(pktgen.PC, gw, far, pktgen.PCIP, 443, 50000, []byte("x"))}) // traffic it forwards
+	e.Handle(at(udpTTL(gw, offLinkIP, ssdpGroup, 1900, 1900, 4, pktgen.SSDPNotify(fritzServer, "upnp:rootdevice", "uuid:1", "http://198.51.100.214/")), time.Second))
+	// two announcements of two far senders through one MAC
+	two, _ := newEngine(own)
+	other := netip.MustParseAddr("198.51.100.215")
+	two.Handle(udpTTL(gw, offLinkIP, ssdpGroup, 1900, 1900, 4, pktgen.SSDPNotify("Linux/3.10 UPnP/1.0 Acme-Cam/2.1", "upnp:rootdevice", "uuid:1", "http://x/")))
+	two.Handle(at(udpTTL(gw, other, ssdpGroup, 1900, 1900, 4, pktgen.SSDPNotify(fritzServer, "upnp:rootdevice", "uuid:2", "http://y/")), time.Second))
+	for i, eng := range []*Engine{e, two} {
+		obs, _ := eng.Drain(pktgen.T0.Add(time.Second), true)
+		for _, o := range obs {
+			if o.Value == fritzServer || o.Field == observe.Model {
+				t.Errorf("case %d: the forwarding MAC got %s=%q", i, o.Field, o.Value)
+			}
+		}
 	}
 }
 
@@ -457,7 +504,7 @@ func TestUnmarkedSaysMayGoAgain(t *testing.T) {
 	e.Handle(lldpFrom(pktgen.Switch, junosDesc))
 	obs, _ := e.Drain(pktgen.T0, false)
 	e.Unmark(obs)
-	e.Handle(at(lldpFrom(pktgen.Switch, junosDesc), time.Minute))
+	e.say(pktgen.T0.Add(time.Minute), mac(pktgen.Switch), observe.SaysLLDP, junosDesc)
 	obs, _ = e.Drain(pktgen.T0.Add(time.Minute), false)
 	wantSays(t, obs, pktgen.Switch.String()+" lldp="+junosDesc)
 }
@@ -483,4 +530,100 @@ func TestAnOlderCoreRejectsSaysApart(t *testing.T) {
 	if c := e.eng.Counters(); c["says_rejected"] != 1 || c["observation_rejected"] != 0 {
 		t.Errorf("counters %v", c)
 	}
+}
+
+// An avahi reflector may send a far host's SRV and TXT in one message and its address in another: the address of one of the sender's
+// SRV hosts at another machine's address, in any message of the hour and in any order, makes it a proxy.
+func TestMDNSReflectorAddressInAnotherMessageIsCaught(t *testing.T) {
+	t.Parallel()
+	far := netip.MustParseAddr("10.20.30.5")
+	srv := pktgen.RR("Office Printer._ipp._tcp.local", dnsTypeSRV, pktgen.SRV(631, "printer-a.local"))
+	txt := pktgen.RR("Office Printer._ipp._tcp.local", dnsTypeTXT, pktgen.TXT("ty=Acme LaserWriter 9"))
+	addr := pktgen.RR("printer-a.local", dnsTypeA, pktgen.A(far))
+	for name, msgs := range map[string][][]pktgen.DNSRecord{
+		"SRV, then the address, then the TXT": {{srv}, {addr}, {txt}},
+		"the address, then SRV and TXT":       {{addr}, {srv, txt}},
+	} {
+		e, _ := newEngine(own)
+		for i, m := range msgs {
+			e.Handle(at(mdnsTo(pktgen.Router, pktgen.RouterIP, m...), time.Duration(i)*time.Minute))
+		}
+		obs, _ := e.Drain(pktgen.T0.Add(time.Hour), true)
+		wantSays(t, obs)
+		if n := countObs(obs, pktgen.Router.String(), observe.Model); n != 0 {
+			t.Errorf("%s: the reflector got the far printer's model", name)
+		}
+		if n := e.Counters()["says_proxy"]; n != 1 {
+			t.Errorf("%s: says_proxy = %d, want 1", name, n)
+		}
+	}
+	// a machine that states its host at its own address and another of its addresses stays its own
+	e, _ := newEngine(own)
+	e.Handle(mdnsTo(brotherMAC, brotherIP, pktgen.RR("Brother DCP-T720DW._ipp._tcp.local", dnsTypeSRV, pktgen.SRV(631, "BRW020000000022.local"))))
+	e.Handle(at(mdnsTo(brotherMAC, brotherIP, pktgen.RR("BRW020000000022.local", dnsTypeA, pktgen.A(brotherIP)),
+		pktgen.RR("BRW020000000022.local", dnsTypeA, pktgen.A(netip.MustParseAddr("192.168.20.40")))), time.Minute))
+	e.Handle(at(mdnsTo(brotherMAC, brotherIP, pktgen.RR("Brother DCP-T720DW._ipp._tcp.local", dnsTypeTXT, pktgen.TXT("ty=Brother DCP-T720DW"))), 2*time.Minute))
+	obs, _ := e.Drain(pktgen.T0.Add(2*time.Minute), true)
+	wantSays(t, obs, brotherMAC.String()+" mdns=ty=Brother DCP-T720DW")
+}
+
+// The memory of mDNS senders is made only for MACs the book lets in: a flood of forged MACs, each held back, leaves none; a sender's
+// memory has a fixed size and keeps names as hashes.
+func TestMDNSMemoryIsOnlyForAdmittedSenders(t *testing.T) {
+	t.Parallel()
+	cfg := own
+	cfg.Devices = newDeviceBook(bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour, ConfirmAfter: confirmAfter})
+	e, _ := newEngine(cfg)
+	for i := range 500 {
+		m := pktgen.MAC{0x02, 0x66, 0x00, 0x00, byte(i >> 8), byte(i)}
+		inst := fmt.Sprintf("%s._ipp._tcp.local", strings.Repeat("x", 60)+fmt.Sprint(i))
+		e.Handle(mdnsTo(m, brotherIP, pktgen.RR(inst, dnsTypeSRV, pktgen.SRV(631, strings.Repeat("h", 60)+".local"))))
+	}
+	if n := len(e.says.mdns); n != 0 {
+		t.Errorf("%d senders remembered while the book holds them back", n)
+	}
+	if n := len(e.says.hosts); n != 0 {
+		t.Errorf("%d host names remembered while the book holds their senders back", n)
+	}
+	// once let in, a sender of many instances keeps a bounded number of them
+	e.Handle(mdnsTo(brotherMAC, brotherIP, pktgen.RR("a._ipp._tcp.local", dnsTypeSRV, pktgen.SRV(631, "h.local"))))
+	e.Handle(at(mdnsTo(brotherMAC, brotherIP, pktgen.RR("a._ipp._tcp.local", dnsTypeSRV, pktgen.SRV(631, "h.local"))), 3*time.Second))
+	for i := range 40 {
+		e.Handle(at(mdnsTo(brotherMAC, brotherIP, pktgen.RR(fmt.Sprintf("p%d._ipp._tcp.local", i), dnsTypeSRV, pktgen.SRV(631, "h.local"))), 4*time.Second))
+	}
+	s := e.says.mdns[mac(brotherMAC)]
+	if s == nil {
+		t.Fatal("the admitted sender is not remembered")
+	}
+	kept := 0
+	for _, l := range s.labels {
+		if within(l.at, pktgen.T0.Add(4*time.Second)) {
+			kept++
+		}
+	}
+	if kept != maxMDNSLabels || !e.paired(mac(brotherMAC), "p39", pktgen.T0.Add(4*time.Second)) || e.paired(mac(brotherMAC), "a", pktgen.T0.Add(4*time.Second)) {
+		t.Errorf("%d instances kept, want the %d most recent", kept, maxMDNSLabels)
+	}
+}
+
+// A full queue with no text in it drops the new text, never an observation; the text is not marked as sent and goes when there is room.
+func TestAFullQueueWithoutSaysDropsTheNewText(t *testing.T) {
+	t.Parallel()
+	e, _ := newEngine(own)
+	fill := make([]observe.Observation, maxPending)
+	for i := range fill {
+		fill[i] = obsOf(pktgen.PC.String(), fmt.Sprintf("host-%d", i))
+	}
+	e.Requeue(fill)
+	e.say(pktgen.T0, mac(pktgen.Switch), observe.SaysLLDP, junosDesc)
+	obs, _ := e.Drain(pktgen.T0, false)
+	if len(obs) != maxPending || len(saysSet(obs)) != 0 || obs[0].Value != "host-0" || obs[maxPending-1].Value != fmt.Sprintf("host-%d", maxPending-1) {
+		t.Errorf("says %v, first %q, last %q", saysSet(obs), obs[0].Value, obs[maxPending-1].Value)
+	}
+	if n := e.Counters()["observations_dropped"]; n == 0 {
+		t.Error("the dropped text was not counted")
+	}
+	e.say(pktgen.T0.Add(time.Minute), mac(pktgen.Switch), observe.SaysLLDP, junosDesc)
+	obs, _ = e.Drain(pktgen.T0.Add(time.Minute), false)
+	wantSays(t, obs, pktgen.Switch.String()+" lldp="+junosDesc)
 }

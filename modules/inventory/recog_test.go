@@ -18,6 +18,7 @@ import (
 const (
 	ciscoText = "Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)"
 	ciscoOS   = "Cisco IOS 15.0(2)SE11"
+	nxosText  = "Cisco NX-OS(tm) n9000, Software (n9000-dk9), Version 9.3(8), RELEASE SOFTWARE Copyright (c) 2002-2021 by Cisco Systems, Inc."
 )
 
 // snmpSays is the texts of one SNMP answer of device id.
@@ -355,14 +356,47 @@ func TestDismissSurvivesRevision(t *testing.T) {
 	if g := e.suggestions(id); len(g) != 0 {
 		t.Errorf("a dismissal must survive a new revision: %+v", g)
 	}
-	// a changed value is a new suggestion
+	// Not this is of the system, not of one version of it (the shared rejection keys an OS by its name, INV-67): another version
+	// stays dismissed, which a person corrects with the OS editor; another system is a new suggestion
 	e.tick(time.Minute)
 	e.say(e.snmpSays(id, strings.Replace(ciscoText, "15.0(2)SE11", "15.2(7)E3", 1))...)
-	if g := e.suggestions(id); len(g) != 1 || g[0].OS != "Cisco IOS 15.2(7)E3" {
+	if g := e.suggestions(id); len(g) != 0 {
+		t.Errorf("another version of a dismissed system is suggested: %+v", g)
+	}
+	e.tick(time.Minute)
+	e.say(e.snmpSays(id, nxosText)...)
+	if g := e.suggestions(id); len(g) != 1 || !strings.Contains(g[0].OS, "NX-OS") {
 		t.Errorf("a different value is a new suggestion: %+v", g)
 	}
 	wantAPIError(t, e.svc.DismissSuggestion(e.ctx(), "op@example.com", id, "mdns"), 404, "not_found")
 	wantAPIError(t, e.svc.DismissSuggestion(e.ctx(), "op@example.com", "no-such-device", "sysdescr"), 404, "not_found")
+}
+
+// A person who only meant "wrong version" uses the OS editor: Not this hid every version of the system, but what the person types is
+// the device's OS whatever was dismissed, and it is the person's (manual), which outranks every source.
+func TestWrongVersionIsAPersonEditAfterNotThis(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.foundDevice(vmCard1, "192.0.2.10")
+	e.say(e.snmpSays(id, ciscoText)...)
+	if err := e.svc.DismissSuggestion(e.ctx(), "op@example.com", id, "sysdescr"); err != nil {
+		t.Fatal(err)
+	}
+	const right = "Cisco IOS 15.2(7)E3"
+	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", id, inventory.Patch{OS: ptr(right)}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := e.svc.Detail(e.ctx(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Asset.OS == nil || d.Asset.OS.Value != right || d.Asset.OS.Source != "manual" {
+		t.Fatalf("the person's version must be the device's OS: %+v", d.Asset.OS)
+	}
+	m, ok, err := e.svc.MatchInput(e.ctx(), id)
+	if err != nil || !ok || m.ManualOS != right {
+		t.Fatalf("matching must read the person's version: ok=%v err=%v manual=%q", ok, err, m.ManualOS)
+	}
 }
 
 func TestRecogOffIsInert(t *testing.T) {

@@ -159,3 +159,19 @@ func MakerSpellings(maker string) []string {
 	}
 	return []string{b}
 }
+
+// moduleCardMakers are the IEEE organisations whose cards sit inside other makers' devices (Wi-Fi and network modules, contract
+// manufacturers' network chips) or are virtual (a hypervisor's card): the card of one of them says nothing about who made the
+// device. Each entry is a spelling SameMaker finds in the organisation's name ("murata" alone would also be Murata Machinery, which
+// makes whole printers). Reviewed, short on purpose: an organisation not listed is a whole-device maker.
+var moduleCardMakers = []string{
+	"chongqing fugui", "hon hai", "cloud network technology", "espressif", "azurewave", "murata manufacturing", "realtek", "intel",
+	"liteon", "lite on", "universal global scientific", "quectel", "vmware", "microsoft", "xensource", "pcs systemtechnik", "parallels",
+}
+
+// WholeDeviceCard says whether the card of mac names the maker of the whole device: its IEEE organisation is known and is no module,
+// contract or virtual card maker (moduleCardMakers). false for no MAC, one that does not parse, a private one and an unknown block.
+func WholeDeviceCard(mac string) bool {
+	c := MakerOfCard(mac)
+	return c != "" && !slices.ContainsFunc(moduleCardMakers, func(m string) bool { return SameMaker(c, m) })
+}

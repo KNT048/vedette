@@ -79607,7 +79607,7 @@
     "/inventory/devices/{id}/suggestions/{kind}/dismiss": {
       "post": {
         "operationId": "inventory_post_inventory_devices_id_suggestions_kind_dismiss",
-        "summary": "Not this: the suggestion read from one kind of text is dismissed for this device (each field's value; a different value later is a new suggestion). Nothing about the device changes. One audit row. 404 not_found",
+        "summary": "Not this: the values the suggestion of one kind of text showed are dismissed for this device, in any spelling (a maker by its brand, a model without its punctuation, a system named with a version in any version), so they are neither suggested nor applied again by the suggestions or the AI layer; the other readings of that text are not. Nothing about the device's own sources changes. One audit row. 404 not_found: no device, or no such suggestion",
         "tags": [
           "inventory"
         ],
@@ -79659,6 +79659,10 @@
                     "ok": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "outcome": {
+                      "description": "What came of the write for the findings of the devices it changed",
+                      "$ref": "#/components/schemas/Outcome"
                     }
                   },
                   "required": [
@@ -79891,6 +79895,243 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inventory/identity/gates": {
+      "get": {
+        "operationId": "inventory_get_inventory_identity_gates",
+        "summary": "Every field of every source that applies an identity without a click: whether it applies at all, its last applied values and how many of them people said Not this of, and whether that made it a suggestion (INV-67)",
+        "tags": [
+          "inventory"
+        ],
+        "x-stories": [
+          "S-INV-1"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "recog",
+                              "ai"
+                            ],
+                            "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+                          },
+                          "field": {
+                            "type": "string",
+                            "enum": [
+                              "vendor",
+                              "model",
+                              "os",
+                              "kind"
+                            ]
+                          },
+                          "on": {
+                            "type": "boolean",
+                            "description": "The gate table applies this field from some kind of the source's texts; false: its readings are suggestions only"
+                          },
+                          "applied": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Values in the window: the last ones the source applied of the field, at most `window`"
+                          },
+                          "rejected": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Of them, the ones a person said Not this of"
+                          },
+                          "window": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "How many of the source's last applied values of the field count"
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Rejections in the window that make the field a suggestion"
+                          },
+                          "demoted": {
+                            "type": "boolean",
+                            "description": "rejected >= limit: the field acts as a suggestion (its values withdrawn) until an admin resets the window"
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "field",
+                          "on",
+                          "applied",
+                          "rejected",
+                          "window",
+                          "limit",
+                          "demoted"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One field of one applying source and what people answered about its values (INV-67)"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inventory/identity/gates/{source}/{field}/reset": {
+      "post": {
+        "operationId": "inventory_post_inventory_identity_gates_source_field_reset",
+        "summary": "Reset the window of one field of one applying source: the rejections counted so far stop counting, a field that became a suggestion applies again and the source reads its texts again at its next pass; each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no such source or field",
+        "tags": [
+          "inventory"
+        ],
+        "x-stories": [
+          "S-INV-1"
+        ],
+        "x-min-role": "admin",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recog",
+                "ai"
+              ],
+              "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+            }
+          },
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vendor",
+                "model",
+                "os",
+                "kind"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "recog",
+                        "ai"
+                      ],
+                      "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+                    },
+                    "field": {
+                      "type": "string",
+                      "enum": [
+                        "vendor",
+                        "model",
+                        "os",
+                        "kind"
+                      ]
+                    },
+                    "on": {
+                      "type": "boolean",
+                      "description": "The gate table applies this field from some kind of the source's texts; false: its readings are suggestions only"
+                    },
+                    "applied": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Values in the window: the last ones the source applied of the field, at most `window`"
+                    },
+                    "rejected": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Of them, the ones a person said Not this of"
+                    },
+                    "window": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many of the source's last applied values of the field count"
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Rejections in the window that make the field a suggestion"
+                    },
+                    "demoted": {
+                      "type": "boolean",
+                      "description": "rejected >= limit: the field acts as a suggestion (its values withdrawn) until an admin resets the window"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "field",
+                    "on",
+                    "applied",
+                    "rejected",
+                    "window",
+                    "limit",
+                    "demoted"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One field of one applying source and what people answered about its values (INV-67)"
                 }
               }
             }

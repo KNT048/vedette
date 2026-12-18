@@ -88,6 +88,7 @@ type IdentityFeed struct {
 var (
 	identityWordRE = regexp.MustCompile(`^[a-z0-9+#]{1,64}$`)
 	keyPartRE      = regexp.MustCompile(`^[a-z0-9][a-z0-9._~\\-]{0,99}$`)
+	kevPartRE      = regexp.MustCompile(`^[a-z0-9][a-z0-9 ._~&+/'()-]{0,99}$`)
 )
 
 // genericWords are the words a program's name may hold besides its product's own: what a program is or which edition, never a name.
@@ -105,12 +106,12 @@ var genericWords = map[string]bool{
 	"windows": true, "linux": true, "macos": true, "web": true, "online": true, "remote": true, "security": true,
 }
 
-// keyWords are the words of a product's vendor and product (split at _ - . ~ and the CPE escape) and the joins of each.
+// keyWords are the words of a product's vendor and product (split at every character but a-z and 0-9) and the joins of each.
 func keyWords(k IdentityKey) (words map[string]bool, joined []string) {
 	words = map[string]bool{}
 	for _, part := range []string{k.Vendor, k.Product} {
 		part = strings.ReplaceAll(part, `\`, "")
-		ws := strings.FieldsFunc(part, func(r rune) bool { return r == '_' || r == '-' || r == '.' || r == '~' })
+		ws := strings.FieldsFunc(part, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
 		for _, w := range ws {
 			words[w] = true
 		}
@@ -169,8 +170,14 @@ func (it Identity) Validate() error {
 	default:
 		return invalid("identity key kind")
 	}
-	if !keyPartRE.MatchString(it.MapsTo.Vendor) || !keyPartRE.MatchString(it.MapsTo.Product) {
-		return invalid("identity key")
+	part := keyPartRE
+	if it.MapsTo.Kind == KeyKEV {
+		part = kevPartRE // the exploited list's own vendor and product, lower-cased (productid.Key's halves)
+	}
+	for _, x := range []string{it.MapsTo.Vendor, it.MapsTo.Product} {
+		if !part.MatchString(x) || x != strings.Join(strings.Fields(x), " ") {
+			return invalid("identity key")
+		}
 	}
 	if !cveRE.MatchString(it.CVE) {
 		return invalid("identity cve")
@@ -196,7 +203,8 @@ func identityItemKey(it Identity) string {
 
 // EncodeIdentities builds the body of one identity submission from items in the caller's order: the valid ones (the others are
 // dropped and counted), each name and product once, at most MaxIdentities, fewer while the body is over MaxBody; sorted in the body.
-// It returns the body and the items it covers in the caller's order. Nothing to send: no body.
+// It returns the body and the valid items it covers in the caller's order (a repeat counts as covered with its first). Nothing to
+// send: no body.
 func EncodeIdentities(contributor, boxVersion string, items []Identity) (body []byte, covered []Identity, dropped int, err error) {
 	if !ValidContributor(contributor) {
 		return nil, nil, 0, invalid("contributor")
@@ -205,24 +213,28 @@ func EncodeIdentities(contributor, boxVersion string, items []Identity) (body []
 		boxVersion = "dev"
 	}
 	seen := map[string]bool{}
-	ok := make([]Identity, 0, len(items))
+	ok := make([]Identity, 0, len(items)) // the valid items in the caller's order, a repeat counted as covered with its first
 	for _, it := range items {
 		if it.Validate() != nil {
 			dropped++
 			continue
 		}
 		k := identityItemKey(it)
-		if seen[k] {
-			continue
-		}
-		if len(seen) == MaxIdentities {
-			break
+		if !seen[k] && len(seen) == MaxIdentities {
+			break // the rest go the next time
 		}
 		seen[k] = true
 		ok = append(ok, it)
 	}
 	for len(ok) > 0 {
-		out := slices.Clone(ok)
+		var out []Identity
+		once := map[string]bool{}
+		for _, it := range ok {
+			if k := identityItemKey(it); !once[k] {
+				once[k] = true
+				out = append(out, it)
+			}
+		}
 		slices.SortStableFunc(out, func(a, b Identity) int { return strings.Compare(identityItemKey(a), identityItemKey(b)) })
 		b, err := json.Marshal(IdentitySubmission{Schema: IdentitySchema, Contributor: contributor, BoxVersion: boxVersion, Items: out})
 		if err != nil {
@@ -231,7 +243,7 @@ func EncodeIdentities(contributor, boxVersion string, items []Identity) (body []
 		if len(b) <= MaxBody {
 			return b, ok, dropped, nil
 		}
-		ok = ok[:min(len(ok)*MaxBody/len(b)*9/10, len(ok)-1)]
+		ok = ok[:min(len(ok)*MaxBody/len(b)*9/10, len(ok)-1)] // shrink in proportion, with a margin
 	}
 	return nil, nil, dropped, nil
 }

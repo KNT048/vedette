@@ -42,6 +42,12 @@ func TestIdentityValidate(t *testing.T) {
 	if err := good.Validate(); err != nil {
 		t.Fatalf("valid item refused: %v", err)
 	}
+	if err := softwareItem("ivanti", "ivanti connect secure", KeyKEV, "ivanti", "connect secure").Validate(); err != nil {
+		t.Errorf("an exploited-list key with its own words refused: %v", err)
+	}
+	if softwareItem("ivanti", "ivanti connect secure", KeyCPE, "ivanti", "connect secure").Validate() == nil {
+		t.Error("a CPE key with a space accepted")
+	}
 	for name, mut := range map[string]func(*Identity){
 		"kind":         func(i *Identity) { i.Kind = "device" },
 		"key version":  func(i *Identity) { i.KeyVersion = 2 },
@@ -68,8 +74,8 @@ func TestEncodeIdentitiesDropsInvalidAndRepeats(t *testing.T) {
 	b := softwareItem("watchguard", "watchguard system manager", KeyRecord, "watchguard", "systemmanager")
 	bad := softwareItem("nicke manarin", "screentogif", KeyCPE, "screentogif", "screentogif")
 	body, covered, dropped, err := EncodeIdentities("c-"+strings.Repeat("a", 22), "1.2.3", []Identity{b, a, bad, a})
-	if err != nil || dropped != 1 || len(covered) != 2 {
-		t.Fatalf("covered %d dropped %d err %v, want 2, 1, nil", len(covered), dropped, err)
+	if err != nil || dropped != 1 || len(covered) != 3 { // the repeat is covered with its first
+		t.Fatalf("covered %d dropped %d err %v, want 3, 1, nil", len(covered), dropped, err)
 	}
 	var sub IdentitySubmission
 	if err := json.Unmarshal(body, &sub); err != nil || sub.Schema != IdentitySchema || len(sub.Items) != 2 {

@@ -766,9 +766,7 @@ func TestNetworkSpanSettingsAreChecked(t *testing.T) {
 	wantStatus(t, put(map[string]any{"interface": "wlan9"}), 400, "bad_interface")
 	wantStatus(t, put(map[string]any{"interface": nil}), 400, "no_interface")
 	wantStatus(t, put(map[string]any{"extract": map[string]any{"dns": false, "tls_sni": false, "http_host": false, "flows": false, "headers": false}}), 400, "nothing_selected")
-	if r := put(map[string]any{"extract": map[string]any{"dns": true, "tls_sni": false, "http_host": false, "flows": false}}); r.Code != 400 { // headers is required
-		t.Errorf("a body without headers = %d", r.Code)
-	}
+
 	for _, f := range []map[string]any{
 		{"type": "cidr", "value": "10.0.5.0"}, {"type": "cidr", "value": "10.0.0.0/7"}, {"type": "cidr", "value": ""}, {"type": "host", "value": "bad host!"},
 		{"type": "host", "value": "1.2.3"}, {"type": "port", "value": "0"}, {"type": "port", "value": "65536"}, {"type": "port", "value": "http"},
@@ -1768,6 +1766,15 @@ func TestNetworkSpanHeadersSwitch(t *testing.T) {
 		}
 		if sp, err := e.nh.SpanSettings(t.Context()); err != nil || sp.Extract.Headers != on {
 			t.Errorf("the sensor reads headers %v, want %v (%v)", sp.Extract.Headers, on, err)
+		}
+	}
+	// a client written before the switch PUTs the four old ones: accepted, and the stored value stays, off and on alike
+	for _, stored := range []bool{false, true} {
+		wantOK(t, e.admin.put("/core/network/span", spanBody(map[string]any{"extract": map[string]any{"dns": true, "tls_sni": true, "http_host": true, "flows": true, "headers": stored}})), 200)
+		r := e.admin.put("/core/network/span", spanBody(map[string]any{"extract": map[string]any{"dns": true, "tls_sni": false, "http_host": true, "flows": true}}))
+		wantOK(t, r, 200)
+		if jval(r, "span", "extract", "headers") != stored || jval(r, "span", "extract", "tls_sni") != false {
+			t.Errorf("a PUT without headers over %v: %v", stored, r.JSON["span"])
 		}
 	}
 	// headers alone is a choice: SPAN may run with only it

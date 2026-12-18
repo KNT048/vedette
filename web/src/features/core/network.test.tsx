@@ -94,6 +94,16 @@ describe('box network: the API (S-CORE-8)', () => {
     expect(ok.json!.span.filters).toEqual([{ type: 'cidr', value: '10.0.5.0/24' }, { type: 'host', value: 'backup.lan' }, { type: 'port', value: '53' }])
   })
 
+  it('a client that sends only the four older switches keeps the headers switch as it was', async () => {
+    asAdmin()
+    for (const stored of [false, true]) {
+      expect((await call('PUT', '/span', await spanBody({ extract: { dns: true, tls_sni: true, http_host: true, flows: true, headers: stored } }))).status).toBe(200)
+      const r = await call('PUT', '/span', await spanBody({ extract: { dns: true, tls_sni: false, http_host: true, flows: true } }))
+      expect(r.status).toBe(200)
+      expect(r.json!.span.extract).toEqual({ dns: true, tls_sni: false, http_host: true, flows: true, headers: stored })
+    }
+  })
+
   it('health verdicts: ok, only own traffic, nothing arriving, no cable, off', async () => {
     asAdmin()
     const verdict = async (patch: object) => { await call('PUT', '/span', await spanBody(patch)); return (await call('GET', '/span/status')).json! }

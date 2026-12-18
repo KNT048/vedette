@@ -15771,19 +15771,17 @@
                         "type": "boolean"
                       },
                       "headers": {
-                        "type": "boolean",
-                        "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
+                        "description": "Left out: the stored value stays (on by default)",
+                        "type": "boolean"
                       }
                     },
                     "required": [
                       "dns",
                       "tls_sni",
                       "http_host",
-                      "flows",
-                      "headers"
+                      "flows"
                     ],
-                    "additionalProperties": false,
-                    "description": "What is read from mirrored traffic. Packet contents are never stored."
+                    "additionalProperties": false
                   },
                   "filters": {
                     "type": "array",

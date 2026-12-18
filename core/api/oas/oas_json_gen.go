@@ -96031,8 +96031,10 @@ func (s *CorePutCoreNetworkSpanReqExtract) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Flows)
 	}
 	{
-		e.FieldStart("headers")
-		e.Bool(s.Headers)
+		if s.Headers.Set {
+			e.FieldStart("headers")
+			s.Headers.Encode(e)
+		}
 	}
 	{
 		e.FieldStart("http_host")
@@ -96086,11 +96088,9 @@ func (s *CorePutCoreNetworkSpanReqExtract) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
 		case "headers":
-			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := d.Bool()
-				s.Headers = bool(v)
-				if err != nil {
+				s.Headers.Reset()
+				if err := s.Headers.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -96131,7 +96131,7 @@ func (s *CorePutCoreNetworkSpanReqExtract) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00011011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

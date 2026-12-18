@@ -47926,13 +47926,12 @@ func (s *CorePutCoreNetworkSpanOKUnmanagedReason) UnmarshalText(data []byte) err
 }
 
 type CorePutCoreNetworkSpanReq struct {
-	CPUPercent int  `json:"cpu_percent"`
-	Enabled    bool `json:"enabled"`
-	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CorePutCoreNetworkSpanReqExtract       `json:"extract"`
-	Filters   []CorePutCoreNetworkSpanReqFiltersItem `json:"filters"`
-	Interface NilString                              `json:"interface"`
-	MemoryMB  int                                    `json:"memory_mb"`
+	CPUPercent int                                    `json:"cpu_percent"`
+	Enabled    bool                                   `json:"enabled"`
+	Extract    CorePutCoreNetworkSpanReqExtract       `json:"extract"`
+	Filters    []CorePutCoreNetworkSpanReqFiltersItem `json:"filters"`
+	Interface  NilString                              `json:"interface"`
+	MemoryMB   int                                    `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -47995,15 +47994,13 @@ func (s *CorePutCoreNetworkSpanReq) SetMemoryMB(val int) {
 	s.MemoryMB = val
 }
 
-// What is read from mirrored traffic. Packet contents are never stored.
 type CorePutCoreNetworkSpanReqExtract struct {
 	DNS   bool `json:"dns"`
 	Flows bool `json:"flows"`
-	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
-	// own network only (of a web request only the kind of system is kept). On by default.
-	Headers  bool `json:"headers"`
-	HTTPHost bool `json:"http_host"`
-	TLSSni   bool `json:"tls_sni"`
+	// Left out: the stored value stays (on by default).
+	Headers  OptBool `json:"headers"`
+	HTTPHost bool    `json:"http_host"`
+	TLSSni   bool    `json:"tls_sni"`
 }
 
 // GetDNS returns the value of DNS.
@@ -48017,7 +48014,7 @@ func (s *CorePutCoreNetworkSpanReqExtract) GetFlows() bool {
 }
 
 // GetHeaders returns the value of Headers.
-func (s *CorePutCoreNetworkSpanReqExtract) GetHeaders() bool {
+func (s *CorePutCoreNetworkSpanReqExtract) GetHeaders() OptBool {
 	return s.Headers
 }
 
@@ -48042,7 +48039,7 @@ func (s *CorePutCoreNetworkSpanReqExtract) SetFlows(val bool) {
 }
 
 // SetHeaders sets the value of Headers.
-func (s *CorePutCoreNetworkSpanReqExtract) SetHeaders(val bool) {
+func (s *CorePutCoreNetworkSpanReqExtract) SetHeaders(val OptBool) {
 	s.Headers = val
 }
 

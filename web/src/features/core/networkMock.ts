@@ -121,12 +121,13 @@ export const networkHandlers = [
     const s = networkStore.get()
     const b = await body<SpanConfig>(request)
     const x = b.extract
-    if (typeof b.enabled !== 'boolean' || !x || (['dns', 'tls_sni', 'http_host', 'flows', 'headers'] as const).some((k) => typeof x[k] !== 'boolean') || !Array.isArray(b.filters)) return fail(400, 'invalid_span', 'The SPAN settings are incomplete.')
+    const headers = typeof x?.headers === 'boolean' ? x.headers : s.span.extract.headers // left out by an older client: the stored value stays
+    if (typeof b.enabled !== 'boolean' || !x || ((['dns', 'tls_sni', 'http_host', 'flows'] as const).some((k) => typeof x[k] !== 'boolean') || !['boolean', 'undefined'].includes(typeof x.headers)) || !Array.isArray(b.filters)) return fail(400, 'invalid_span', 'The SPAN settings are incomplete.')
     const iface = b.interface === null || b.interface === undefined ? null : s.ifaces.find((i) => i.name === b.interface)
     if (b.interface && !iface) return fail(400, 'bad_interface', `Network interface must be one of: ${s.ifaces.map((i) => i.name).join(', ')}.`)
     if (iface?.role === 'management') return fail(409, 'span_on_management', `${iface.name} is the management interface. SPAN needs its own port: it listens with no IP address, and mirrored packets would reach your management network.`)
     if (b.enabled && !iface) return fail(400, 'no_interface', 'Choose the port that receives the mirrored traffic before turning SPAN on.')
-    if (b.enabled && !(x.dns || x.tls_sni || x.http_host || x.flows || x.headers)) return fail(400, 'nothing_selected', 'Choose at least one thing to read from the mirrored traffic, or turn SPAN off.')
+    if (b.enabled && !(x.dns || x.tls_sni || x.http_host || x.flows || headers)) return fail(400, 'nothing_selected', 'Choose at least one thing to read from the mirrored traffic, or turn SPAN off.')
     for (const f of b.filters) { const p = filterProblem(f?.type, f?.value); if (p) return fail(400, 'bad_filter', p) }
     const filters = b.filters.map((f) => ({ type: f.type as FilterType, value: normaliseFilter(f.type as FilterType, f.value) }))
     if (new Set(filters.map((f) => `${f.type}:${f.value}`)).size !== filters.length) return fail(400, 'bad_filter', 'A filter is listed twice.')
@@ -135,7 +136,7 @@ export const networkHandlers = [
     if (!Number.isInteger(cpu) || cpu! < 5 || cpu! > 50) return fail(400, 'bad_limit', 'The CPU cap must be a whole number from 5 to 50 percent.')
     if (!Number.isInteger(mem) || mem! < 128 || mem! > 2048) return fail(400, 'bad_limit', 'The memory cap must be a whole number from 128 to 2048 MB.')
     const name = iface?.name ?? null
-    networkStore.set({ ...s, ifaces: s.ifaces.map((i) => (i.role === 'management' ? i : { ...i, role: i.name === name ? 'span' : 'unused' })), span: { enabled: b.enabled, interface: name, extract: { dns: x.dns, tls_sni: x.tls_sni, http_host: x.http_host, flows: x.flows, headers: x.headers }, filters, cpu_percent: cpu!, memory_mb: mem! } })
+    networkStore.set({ ...s, ifaces: s.ifaces.map((i) => (i.role === 'management' ? i : { ...i, role: i.name === name ? 'span' : 'unused' })), span: { enabled: b.enabled, interface: name, extract: { dns: x.dns, tls_sni: x.tls_sni, http_host: x.http_host, flows: x.flows, headers }, filters, cpu_percent: cpu!, memory_mb: mem! } })
     audit('network.span', 'SPAN capture', `${b.enabled ? `on, ${name}` : 'off'}, ${filters.length} filters`)
     return ok()
   }),

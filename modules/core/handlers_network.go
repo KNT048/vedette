@@ -1355,9 +1355,17 @@ func (h *NetworkHandlers) CorePutCoreNetworkSpan(ctx context.Context, req *oas.C
 	if err != nil {
 		return nil, err
 	}
+	stored, err := h.SpanSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	headers := stored.Extract.Headers // a client written before the switch leaves it out: what is stored stays (on by default)
+	if v, ok := req.Extract.Headers.Get(); ok {
+		headers = v
+	}
 	sp := SpanSettings{
 		Enabled:    req.Enabled,
-		Extract:    SpanExtract{DNS: req.Extract.DNS, TLSSNI: req.Extract.TLSSni, HTTPHost: req.Extract.HTTPHost, Flows: req.Extract.Flows, Headers: req.Extract.Headers},
+		Extract:    SpanExtract{DNS: req.Extract.DNS, TLSSNI: req.Extract.TLSSni, HTTPHost: req.Extract.HTTPHost, Flows: req.Extract.Flows, Headers: headers},
 		CPUPercent: req.CPUPercent, MemoryMB: req.MemoryMB, Filters: []SpanFilter{},
 	}
 	name := ""

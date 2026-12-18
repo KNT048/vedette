@@ -31,7 +31,7 @@ import (
 )
 
 // Bins are the binary names of the command runner.
-var Bins = []string{"apt-get", "apt-config", "dpkg", "systemctl", "journalctl", "netplan", "chronyc", "networkctl", "nmcli", "udevadm", ops.BinIP, "podman", ops.BinIptables, ops.BinConntrack,
+var Bins = []string{"apt-get", "apt-config", "dpkg", "systemctl", "journalctl", "netplan", "chronyc", "networkctl", "nmcli", "udevadm", "ifup", "ifdown", ops.BinIP, "podman", ops.BinIptables, ops.BinConntrack,
 	"systemd-run", "dpkg-deb", "dpkg-query", "busctl", ops.BinAppArmorParser, ops.BinNft, "timedatectl"}
 
 // BootID is the boot id a fresh machine has.

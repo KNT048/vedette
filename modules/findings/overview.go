@@ -55,7 +55,17 @@ const (
 // DeviceStatusCounts is Overview.devices.by_status: devices by their badge.
 type DeviceStatusCounts struct {
 	StatusCounts
-	Possible int `json:"possible"` // devices whose only open items are possible CVEs
+	Possible    int `json:"possible"`     // devices whose only open items are possible CVEs
+	Checking    int `json:"checking"`     // devices whose match has not finished
+	CannotCheck int `json:"cannot_check"` // devices matched with nothing that has a version to match
+}
+
+// DeviceCheckCounts is Overview.devices.check: the approved devices that are not ignored, by their check state; the four add up to them.
+type DeviceCheckCounts struct {
+	Checked     int `json:"checked"`
+	Checking    int `json:"checking"`
+	CannotCheck int `json:"cannot_check"` // not muted
+	Muted       int `json:"muted"`
 }
 
 // HeldCount is one cause of Overview.held: the open findings the closing gate holds open for it (the data no longer detects them, and
@@ -112,6 +122,7 @@ type Overview struct {
 		Total    int                `json:"total"`
 		NotAdded int                `json:"not_added"`
 		ByStatus DeviceStatusCounts `json:"by_status"`
+		Check    DeviceCheckCounts  `json:"check"`
 		// Affected: devices with an open finding by their most urgent status, the Vedette box included like any device.
 		Affected StatusCounts `json:"affected"`
 	} `json:"devices"`
@@ -456,12 +467,39 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 		if ok {
 			o.Devices.Affected.add(l, 1) // a public target too: it is one device of By device
 		}
-		switch {
-		case isPublic(id): // by_status is the Devices page's badges: a public target is not one of its devices
+	}
+	badges, checks, err := s.deviceBadges(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	for id, st := range badges { // by_status is the Devices page's badges: a public target is not one of its devices
+		if ignored[id] || isPublic(id) {
+			continue
+		}
+		switch l, ok := layerOf(st.Code); {
 		case ok:
 			o.Devices.ByStatus.add(l, 1)
+		case st.Code == CodeChecking:
+			o.Devices.ByStatus.Checking++
+		case st.Code == CodeCannotCheck:
+			o.Devices.ByStatus.CannotCheck++
 		default:
 			o.Devices.ByStatus.Possible++
+		}
+	}
+	for id, ck := range checks {
+		if ignored[id] {
+			continue
+		}
+		switch {
+		case ck.State == CheckChecking || ck.State == CheckWaitingData:
+			o.Devices.Check.Checking++
+		case ck.State == CheckCannotCheck && ck.Muted:
+			o.Devices.Check.Muted++
+		case ck.State == CheckCannotCheck:
+			o.Devices.Check.CannotCheck++
+		default:
+			o.Devices.Check.Checked++
 		}
 	}
 	items, err := s.inputItems(ctx, "", false)

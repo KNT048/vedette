@@ -27846,6 +27846,165 @@ func (s *Server) handleFindingsGetFindingsReviewRequest(args [0]string, argsEsca
 	}
 }
 
+// handleFindingsPostFindingsDevicesIDCheckMuteRequest handles findings_post_findings_devices_id_check_mute operation.
+//
+// Hide (muted true) or show again the "can't check yet" marker of a device, and its count on Home. A
+// light mute: matching is untouched, it is never ignore; it clears itself when a version or another
+// software line arrives. 409 not_applicable when the device is not in that state. Audit
+// findings.check_muted / findings.check_unmuted.
+//
+// POST /findings/devices/{id}/check-mute
+func (s *Server) handleFindingsPostFindingsDevicesIDCheckMuteRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsDevicesIDCheckMuteOperation,
+			ID:   "findings_post_findings_devices_id_check_mute",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsDevicesIDCheckMuteOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsPostFindingsDevicesIDCheckMuteParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeFindingsPostFindingsDevicesIDCheckMuteRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *FindingsPostFindingsDevicesIDCheckMuteOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsDevicesIDCheckMuteOperation,
+			OperationSummary: "Hide (muted true) or show again the \"can't check yet\" marker of a device, and its count on Home. A light mute: matching is untouched, it is never ignore; it clears itself when a version or another software line arrives. 409 not_applicable when the device is not in that state. Audit findings.check_muted / findings.check_unmuted",
+			OperationID:      "findings_post_findings_devices_id_check_mute",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *FindingsPostFindingsDevicesIDCheckMuteReq
+			Params   = FindingsPostFindingsDevicesIDCheckMuteParams
+			Response = *FindingsPostFindingsDevicesIDCheckMuteOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsPostFindingsDevicesIDCheckMuteParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsDevicesIDCheckMute(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsDevicesIDCheckMute(ctx, request, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsDevicesIDCheckMuteResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFindingsPostFindingsHandleRequest handles findings_post_findings_handle operation.
 //
 // Mark findings of one device as handled, with one note: by ids (at most 500) or every open finding of
@@ -30517,8 +30676,10 @@ func (s *Server) handleFindingsPostFindingsQuestionsMitigateRequest(args [0]stri
 // Identify and match every device again now instead of at the next hourly pass: the inventory first
 // identifies every device's software again (audit inventory.software_identified_again), then the pass
 // matches every device in full (no device keeps its match), started at once; it answers while the pass
-// runs on (running true). 409 busy while a pass runs or one is already asked for; 409 not_started when
-// the box cannot start it. Audit findings.rematch_requested.
+// runs on (running true). While a pass runs the request is queued (queued true, estimate_seconds the
+// length of the last pass, 0 when none ran since the start) and runs right after it; one request waits
+// at most, a second one is the first. 409 not_started when the box cannot start it. Audit
+// findings.rematch_requested.
 //
 // POST /findings/rematch
 func (s *Server) handleFindingsPostFindingsRematchRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -30587,7 +30748,7 @@ func (s *Server) handleFindingsPostFindingsRematchRequest(args [0]string, argsEs
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsPostFindingsRematchOperation,
-			OperationSummary: "Identify and match every device again now instead of at the next hourly pass: the inventory first identifies every device's software again (audit inventory.software_identified_again), then the pass matches every device in full (no device keeps its match), started at once; it answers while the pass runs on (running true). 409 busy while a pass runs or one is already asked for; 409 not_started when the box cannot start it. Audit findings.rematch_requested",
+			OperationSummary: "Identify and match every device again now instead of at the next hourly pass: the inventory first identifies every device's software again (audit inventory.software_identified_again), then the pass matches every device in full (no device keeps its match), started at once; it answers while the pass runs on (running true). While a pass runs the request is queued (queued true, estimate_seconds the length of the last pass, 0 when none ran since the start) and runs right after it; one request waits at most, a second one is the first. 409 not_started when the box cannot start it. Audit findings.rematch_requested",
 			OperationID:      "findings_post_findings_rematch",
 			Body:             nil,
 			RawBody:          rawBody,

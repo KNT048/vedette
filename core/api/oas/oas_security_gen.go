@@ -225,6 +225,7 @@ var operationRolesSession = map[string][]string{
 	FindingsGetFindingsPossibleCheckOperation:                        []string{},
 	FindingsGetFindingsPublicReviewOperation:                         []string{},
 	FindingsGetFindingsReviewOperation:                               []string{},
+	FindingsPostFindingsDevicesIDCheckMuteOperation:                  []string{},
 	FindingsPostFindingsHandleOperation:                              []string{},
 	FindingsPostFindingsIDAiOperation:                                []string{},
 	FindingsPostFindingsIDAppliedOperation:                           []string{},

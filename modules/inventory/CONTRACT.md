@@ -567,7 +567,10 @@ detail is in its doc comment.
   `stateSQL` in `quiet.go`): ignored, added (approved), seen (INV-49) or review. The Devices list (`approved=true`), To review and
   its Seen briefly group (`approved=false`), the row and page text (`Device.state`), the counts and `ToReviewIDs` all read it,
   as endpoint tools keep discovered devices apart from the ones people manage. `DeviceCounts` (Home's devices tile) counts the
-  added devices the Devices list holds, and To review. `TestContract_DeviceLifecycleMatrix`.
+  added devices the Devices list holds, and To review. `TestContract_DeviceLifecycleMatrix`. The discovered event asks for a match
+  (`AssetEvent.Match`), so a new device is matched at once, not by the next hourly pass (`TestCheckState_NewDeviceAsksForAMatchAtOnce`).
+  `CatalogueSettled` returns at once unless the stored lines were identified under another catalogue, then when the catalogue job's first
+  run of this start ends: findings holds its first matches until then (`TestCatalogueSettled_*`).
 - **INV-49** A device with only private Wi-Fi addresses that shows nothing to look at (state seen) is in To review's collapsed Seen
   briefly group, outside the To review count and with no new-device notice; once it shows a reason, its review is sticky
   (`review_earned_at`).

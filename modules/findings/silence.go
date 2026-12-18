@@ -277,23 +277,9 @@ func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, o
 	switch {
 	case out == outMatch && versionBacked(m), out == outQuestion, out == outNeedVersion:
 		return "", false
-	case in.personPkg != "" || in.channel != "" || !in.given || !versionKnown(in.ver) || notPlainRelease(in.ver) || !judgedUpstream(in, v):
+	}
+	if in.personPkg != "" || in.channel != "" || !in.given || !versionKnown(in.ver) || notPlainRelease(in.ver) || !pastGuards(s, in, v, keyed) {
 		return "", false
-	case !v.listed() && !trustedReading(s):
-		return "", false
-	}
-	if _, win := winDevice(in); win {
-		return "", false
-	}
-	if laterFixStated(s, in, v) {
-		return "", false // a source above NVD names a fix above the version on its own release line
-	}
-	var key []identity
-	if keyed {
-		key = keyIDs(v)
-	}
-	if slices.ContainsFunc(v.Affected, unreadRow) || lostRow(in, v, key) {
-		return "", false // a row that does not read may be this product's: the matcher caps its answer at unknown too
 	}
 	own := rowEntries(s, in, v)
 	past, ok := pastEveryAffected(in, siblingsOf(&v), own, in.ver, javaNumberedApart(in.ver) && oracleBuilt(s))
@@ -633,4 +619,31 @@ func distroWaitOf(in swInfo) *DistroWait {
 		return nil
 	}
 	return &DistroWait{Distribution: cmpNonEmpty(distroName(in), d.name), Release: in.pkgRel, Package: d.source(in.pkgSrc)}
+}
+
+// pastGuards are the facts about the reading and the record that every reading of "past every affected version" needs (INV-14y), the
+// matcher's pastAffected and the fix blocks' choice of a release (pastAllowed) alike: the package is judged upstream, the reading may make
+// a finding, no line source above NVD names a fix above the version on its own release line, and no row of the record is unread or lost.
+// What is about the version's own notation stays with pastAffected: a vendor's release name (Junos 23.2R2-S7.7) is no plain release.
+func pastGuards(s Software, in swInfo, v Vuln, keyed bool) bool {
+	switch {
+	case !judgedUpstream(in, v):
+		return false
+	case !v.listed() && !trustedReading(s):
+		return false
+	}
+	if _, win := winDevice(in); win {
+		return false
+	}
+	if laterFixStated(s, in, v) {
+		return false // a source above NVD names a fix above the version on its own release line
+	}
+	var key []identity
+	if keyed {
+		key = keyIDs(v)
+	}
+	if slices.ContainsFunc(v.Affected, unreadRow) || lostRow(in, v, key) {
+		return false // a row that does not read may be this product's: the matcher caps its answer at unknown too
+	}
+	return true
 }

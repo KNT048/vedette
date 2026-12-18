@@ -16,8 +16,9 @@ import (
 //  1. NetworkManager runs and nmcli lists the card with a state other than unmanaged: nm. An nmcli that fails, times out or is cut
 //     short while NetworkManager runs is owner_unknown, never "not listed".
 //  2. systemd-networkd runs and its record of the link names a .network file (the host's companion file does not count): networkd.
-//  3. A listed ifupdown stanza (or anything the read-only scan cannot rule out): blocked, configured. This is looked at before the
-//     next step, so a card a stanza lists is never taken for one nobody configures.
+//  3. A card ifupdown lists: when only its own plain stanzas name it (or the host's marker shows it took them over), ifupdown, which
+//     the host takes over (netifupdown.go); anything else the read-only scan finds, or cannot rule out: blocked, configured. This is
+//     looked at before the next step, so a card a stanza lists is never taken for one nobody configures.
 //  4. networkd runs and has the link as unmanaged with no file: networkd (the host's own file sets it, as before). networkd running
 //     with no record of the link (not settled yet) is blocked, configured.
 //  5. Nothing claims the card: none (the udev rule).
@@ -28,6 +29,7 @@ type ownerView struct {
 	Kind  string
 	Block string
 	NM    nmState
+	Ifup  ifupListing // for ifupdown: the stanzas to take over (Edits), or none left (the marker shows it was done)
 }
 
 // ownerLook answers for several cards from one read of NetworkManager (one nmcli command per look).
@@ -109,7 +111,12 @@ func (l *ownerLook) detect(h HostIface) ownerView {
 	if running && len(link.Files) > 0 {
 		return ownerView{Kind: api.NetSpanOwnerNetworkd}
 	}
-	if lst, err := o.scanIfupdown(h.Name); err != nil || lst.Listed {
+	switch lst, err := o.scanIfupdown(h.Name); {
+	case err != nil:
+		return ownerView{Block: api.SpanBlockConfigured}
+	case lst.Plain || (!lst.Listed && lst.Marked):
+		return ownerView{Kind: api.NetSpanOwnerIfupdown, Ifup: lst}
+	case lst.Listed:
 		return ownerView{Block: api.SpanBlockConfigured}
 	}
 	if running {
@@ -184,12 +191,16 @@ func (o *Ops) udevRuleFor(mac string) bool {
 	return st == fileOK && bytes.Equal(cur, renderUdevRules([]string{mac}))
 }
 
+// needTakeover is spanNeed.Need of an ifupdown card whose plain stanzas are still live.
+const needTakeover = "takeover"
+
 // spanNeed is what one look found to do for a card (need) or why the host may not touch it (blocked).
 type spanNeed struct {
 	Need    string // "" nothing; absent, renamed, edited, inactive, companion
 	Blocked string
 	SF      spanFile
 	NMTick  nmTick
+	Ifup    ifupListing // ifupdown: the stanzas a "takeover" rewrites
 }
 
 // needOf reads, without writing, what differs between the box and the intent for the card, for the owner in view.
@@ -216,6 +227,11 @@ func (o *Ops) needOf(ctx context.Context, view ownerView, card, mac string, cons
 			return spanNeed{Need: "inactive", NMTick: t}
 		}
 		return spanNeed{Need: "companion", NMTick: t}
+	case api.NetSpanOwnerIfupdown:
+		if len(view.Ifup.Edits) > 0 {
+			return spanNeed{Need: needTakeover, Ifup: view.Ifup}
+		}
+		fallthrough // the stanzas are already commented out: what is left is the rule, as for a card no tool configures
 	case api.NetSpanOwnerNone:
 		eff := o.spanEffective(card)
 		switch {

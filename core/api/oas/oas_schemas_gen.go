@@ -17119,8 +17119,8 @@ type CoreGetCoreNetworkOKSpanOs struct {
 	Card   NilString                           `json:"card"`
 	MAC    NilString                           `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCoreGetCoreNetworkOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -17273,6 +17273,7 @@ type CoreGetCoreNetworkOKSpanOsOwner string
 const (
 	CoreGetCoreNetworkOKSpanOsOwnerNetworkd CoreGetCoreNetworkOKSpanOsOwner = "networkd"
 	CoreGetCoreNetworkOKSpanOsOwnerNm       CoreGetCoreNetworkOKSpanOsOwner = "nm"
+	CoreGetCoreNetworkOKSpanOsOwnerIfupdown CoreGetCoreNetworkOKSpanOsOwner = "ifupdown"
 	CoreGetCoreNetworkOKSpanOsOwnerNone     CoreGetCoreNetworkOKSpanOsOwner = "none"
 )
 
@@ -17281,6 +17282,7 @@ func (CoreGetCoreNetworkOKSpanOsOwner) AllValues() []CoreGetCoreNetworkOKSpanOsO
 	return []CoreGetCoreNetworkOKSpanOsOwner{
 		CoreGetCoreNetworkOKSpanOsOwnerNetworkd,
 		CoreGetCoreNetworkOKSpanOsOwnerNm,
+		CoreGetCoreNetworkOKSpanOsOwnerIfupdown,
 		CoreGetCoreNetworkOKSpanOsOwnerNone,
 	}
 }
@@ -17291,6 +17293,8 @@ func (s CoreGetCoreNetworkOKSpanOsOwner) MarshalText() ([]byte, error) {
 	case CoreGetCoreNetworkOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CoreGetCoreNetworkOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CoreGetCoreNetworkOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -17307,6 +17311,9 @@ func (s *CoreGetCoreNetworkOKSpanOsOwner) UnmarshalText(data []byte) error {
 		return nil
 	case CoreGetCoreNetworkOKSpanOsOwnerNm:
 		*s = CoreGetCoreNetworkOKSpanOsOwnerNm
+		return nil
+	case CoreGetCoreNetworkOKSpanOsOwnerIfupdown:
+		*s = CoreGetCoreNetworkOKSpanOsOwnerIfupdown
 		return nil
 	case CoreGetCoreNetworkOKSpanOsOwnerNone:
 		*s = CoreGetCoreNetworkOKSpanOsOwnerNone
@@ -31553,8 +31560,8 @@ type CorePostCoreNetworkBoxAddressForgetOKSpanOs struct {
 	Card   NilString                                            `json:"card"`
 	MAC    NilString                                            `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkBoxAddressForgetOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -31707,6 +31714,7 @@ type CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner string
 const (
 	CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNetworkd CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm       CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner = "nm"
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone     CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner = "none"
 )
 
@@ -31715,6 +31723,7 @@ func (CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) AllValues() []CorePostCo
 	return []CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner{
 		CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm,
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone,
 	}
 }
@@ -31725,6 +31734,8 @@ func (s CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) MarshalText() ([]byte,
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -31741,6 +31752,9 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) UnmarshalText(data []
 		return nil
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone
@@ -32845,8 +32859,8 @@ type CorePostCoreNetworkManagementConfirmOKSpanOs struct {
 	Card   NilString                                             `json:"card"`
 	MAC    NilString                                             `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkManagementConfirmOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -32999,6 +33013,7 @@ type CorePostCoreNetworkManagementConfirmOKSpanOsOwner string
 const (
 	CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNetworkd CorePostCoreNetworkManagementConfirmOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm       CorePostCoreNetworkManagementConfirmOKSpanOsOwner = "nm"
+	CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown CorePostCoreNetworkManagementConfirmOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone     CorePostCoreNetworkManagementConfirmOKSpanOsOwner = "none"
 )
 
@@ -33007,6 +33022,7 @@ func (CorePostCoreNetworkManagementConfirmOKSpanOsOwner) AllValues() []CorePostC
 	return []CorePostCoreNetworkManagementConfirmOKSpanOsOwner{
 		CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm,
+		CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone,
 	}
 }
@@ -33017,6 +33033,8 @@ func (s CorePostCoreNetworkManagementConfirmOKSpanOsOwner) MarshalText() ([]byte
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -33033,6 +33051,9 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOsOwner) UnmarshalText(data [
 		return nil
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone
@@ -34123,8 +34144,8 @@ type CorePostCoreNetworkManagementRevertOKSpanOs struct {
 	Card   NilString                                            `json:"card"`
 	MAC    NilString                                            `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkManagementRevertOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -34277,6 +34298,7 @@ type CorePostCoreNetworkManagementRevertOKSpanOsOwner string
 const (
 	CorePostCoreNetworkManagementRevertOKSpanOsOwnerNetworkd CorePostCoreNetworkManagementRevertOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm       CorePostCoreNetworkManagementRevertOKSpanOsOwner = "nm"
+	CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown CorePostCoreNetworkManagementRevertOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone     CorePostCoreNetworkManagementRevertOKSpanOsOwner = "none"
 )
 
@@ -34285,6 +34307,7 @@ func (CorePostCoreNetworkManagementRevertOKSpanOsOwner) AllValues() []CorePostCo
 	return []CorePostCoreNetworkManagementRevertOKSpanOsOwner{
 		CorePostCoreNetworkManagementRevertOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm,
+		CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone,
 	}
 }
@@ -34295,6 +34318,8 @@ func (s CorePostCoreNetworkManagementRevertOKSpanOsOwner) MarshalText() ([]byte,
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -34311,6 +34336,9 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOsOwner) UnmarshalText(data []
 		return nil
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone
@@ -35401,8 +35429,8 @@ type CorePostCoreNetworkNoticeDismissOKSpanOs struct {
 	Card   NilString                                         `json:"card"`
 	MAC    NilString                                         `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkNoticeDismissOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -35555,6 +35583,7 @@ type CorePostCoreNetworkNoticeDismissOKSpanOsOwner string
 const (
 	CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNetworkd CorePostCoreNetworkNoticeDismissOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm       CorePostCoreNetworkNoticeDismissOKSpanOsOwner = "nm"
+	CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown CorePostCoreNetworkNoticeDismissOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone     CorePostCoreNetworkNoticeDismissOKSpanOsOwner = "none"
 )
 
@@ -35563,6 +35592,7 @@ func (CorePostCoreNetworkNoticeDismissOKSpanOsOwner) AllValues() []CorePostCoreN
 	return []CorePostCoreNetworkNoticeDismissOKSpanOsOwner{
 		CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm,
+		CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone,
 	}
 }
@@ -35573,6 +35603,8 @@ func (s CorePostCoreNetworkNoticeDismissOKSpanOsOwner) MarshalText() ([]byte, er
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -35589,6 +35621,9 @@ func (s *CorePostCoreNetworkNoticeDismissOKSpanOsOwner) UnmarshalText(data []byt
 		return nil
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone
@@ -36679,8 +36714,8 @@ type CorePostCoreNetworkSpanReapplyOKSpanOs struct {
 	Card   NilString                                       `json:"card"`
 	MAC    NilString                                       `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkSpanReapplyOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -36833,6 +36868,7 @@ type CorePostCoreNetworkSpanReapplyOKSpanOsOwner string
 const (
 	CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNetworkd CorePostCoreNetworkSpanReapplyOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm       CorePostCoreNetworkSpanReapplyOKSpanOsOwner = "nm"
+	CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown CorePostCoreNetworkSpanReapplyOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone     CorePostCoreNetworkSpanReapplyOKSpanOsOwner = "none"
 )
 
@@ -36841,6 +36877,7 @@ func (CorePostCoreNetworkSpanReapplyOKSpanOsOwner) AllValues() []CorePostCoreNet
 	return []CorePostCoreNetworkSpanReapplyOKSpanOsOwner{
 		CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm,
+		CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone,
 	}
 }
@@ -36851,6 +36888,8 @@ func (s CorePostCoreNetworkSpanReapplyOKSpanOsOwner) MarshalText() ([]byte, erro
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -36867,6 +36906,9 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOsOwner) UnmarshalText(data []byte)
 		return nil
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone
@@ -37972,8 +38014,8 @@ type CorePostCoreNetworkSpanReleaseOKSpanOs struct {
 	Card   NilString                                       `json:"card"`
 	MAC    NilString                                       `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkSpanReleaseOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -38126,6 +38168,7 @@ type CorePostCoreNetworkSpanReleaseOKSpanOsOwner string
 const (
 	CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNetworkd CorePostCoreNetworkSpanReleaseOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm       CorePostCoreNetworkSpanReleaseOKSpanOsOwner = "nm"
+	CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown CorePostCoreNetworkSpanReleaseOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone     CorePostCoreNetworkSpanReleaseOKSpanOsOwner = "none"
 )
 
@@ -38134,6 +38177,7 @@ func (CorePostCoreNetworkSpanReleaseOKSpanOsOwner) AllValues() []CorePostCoreNet
 	return []CorePostCoreNetworkSpanReleaseOKSpanOsOwner{
 		CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm,
+		CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone,
 	}
 }
@@ -38144,6 +38188,8 @@ func (s CorePostCoreNetworkSpanReleaseOKSpanOsOwner) MarshalText() ([]byte, erro
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -38160,6 +38206,9 @@ func (s *CorePostCoreNetworkSpanReleaseOKSpanOsOwner) UnmarshalText(data []byte)
 		return nil
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone
@@ -49583,8 +49632,8 @@ type CorePutCoreNetworkBoxAddressOKSpanOs struct {
 	Card   NilString                                     `json:"card"`
 	MAC    NilString                                     `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePutCoreNetworkBoxAddressOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -49737,6 +49786,7 @@ type CorePutCoreNetworkBoxAddressOKSpanOsOwner string
 const (
 	CorePutCoreNetworkBoxAddressOKSpanOsOwnerNetworkd CorePutCoreNetworkBoxAddressOKSpanOsOwner = "networkd"
 	CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm       CorePutCoreNetworkBoxAddressOKSpanOsOwner = "nm"
+	CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown CorePutCoreNetworkBoxAddressOKSpanOsOwner = "ifupdown"
 	CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone     CorePutCoreNetworkBoxAddressOKSpanOsOwner = "none"
 )
 
@@ -49745,6 +49795,7 @@ func (CorePutCoreNetworkBoxAddressOKSpanOsOwner) AllValues() []CorePutCoreNetwor
 	return []CorePutCoreNetworkBoxAddressOKSpanOsOwner{
 		CorePutCoreNetworkBoxAddressOKSpanOsOwnerNetworkd,
 		CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm,
+		CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown,
 		CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone,
 	}
 }
@@ -49755,6 +49806,8 @@ func (s CorePutCoreNetworkBoxAddressOKSpanOsOwner) MarshalText() ([]byte, error)
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -49771,6 +49824,9 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOsOwner) UnmarshalText(data []byte) e
 		return nil
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm
+		return nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown
 		return nil
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone
@@ -50877,8 +50933,8 @@ type CorePutCoreNetworkInterfacesOKSpanOs struct {
 	Card   NilString                                     `json:"card"`
 	MAC    NilString                                     `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePutCoreNetworkInterfacesOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -51031,6 +51087,7 @@ type CorePutCoreNetworkInterfacesOKSpanOsOwner string
 const (
 	CorePutCoreNetworkInterfacesOKSpanOsOwnerNetworkd CorePutCoreNetworkInterfacesOKSpanOsOwner = "networkd"
 	CorePutCoreNetworkInterfacesOKSpanOsOwnerNm       CorePutCoreNetworkInterfacesOKSpanOsOwner = "nm"
+	CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown CorePutCoreNetworkInterfacesOKSpanOsOwner = "ifupdown"
 	CorePutCoreNetworkInterfacesOKSpanOsOwnerNone     CorePutCoreNetworkInterfacesOKSpanOsOwner = "none"
 )
 
@@ -51039,6 +51096,7 @@ func (CorePutCoreNetworkInterfacesOKSpanOsOwner) AllValues() []CorePutCoreNetwor
 	return []CorePutCoreNetworkInterfacesOKSpanOsOwner{
 		CorePutCoreNetworkInterfacesOKSpanOsOwnerNetworkd,
 		CorePutCoreNetworkInterfacesOKSpanOsOwnerNm,
+		CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown,
 		CorePutCoreNetworkInterfacesOKSpanOsOwnerNone,
 	}
 }
@@ -51049,6 +51107,8 @@ func (s CorePutCoreNetworkInterfacesOKSpanOsOwner) MarshalText() ([]byte, error)
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -51065,6 +51125,9 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOsOwner) UnmarshalText(data []byte) e
 		return nil
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerNm
+		return nil
+	case CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown
 		return nil
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerNone
@@ -52228,8 +52291,8 @@ type CorePutCoreNetworkManagementOKSpanOs struct {
 	Card   NilString                                     `json:"card"`
 	MAC    NilString                                     `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePutCoreNetworkManagementOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -52382,6 +52445,7 @@ type CorePutCoreNetworkManagementOKSpanOsOwner string
 const (
 	CorePutCoreNetworkManagementOKSpanOsOwnerNetworkd CorePutCoreNetworkManagementOKSpanOsOwner = "networkd"
 	CorePutCoreNetworkManagementOKSpanOsOwnerNm       CorePutCoreNetworkManagementOKSpanOsOwner = "nm"
+	CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown CorePutCoreNetworkManagementOKSpanOsOwner = "ifupdown"
 	CorePutCoreNetworkManagementOKSpanOsOwnerNone     CorePutCoreNetworkManagementOKSpanOsOwner = "none"
 )
 
@@ -52390,6 +52454,7 @@ func (CorePutCoreNetworkManagementOKSpanOsOwner) AllValues() []CorePutCoreNetwor
 	return []CorePutCoreNetworkManagementOKSpanOsOwner{
 		CorePutCoreNetworkManagementOKSpanOsOwnerNetworkd,
 		CorePutCoreNetworkManagementOKSpanOsOwnerNm,
+		CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown,
 		CorePutCoreNetworkManagementOKSpanOsOwnerNone,
 	}
 }
@@ -52400,6 +52465,8 @@ func (s CorePutCoreNetworkManagementOKSpanOsOwner) MarshalText() ([]byte, error)
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -52416,6 +52483,9 @@ func (s *CorePutCoreNetworkManagementOKSpanOsOwner) UnmarshalText(data []byte) e
 		return nil
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkManagementOKSpanOsOwnerNm
+		return nil
+	case CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown
 		return nil
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkManagementOKSpanOsOwnerNone
@@ -53619,8 +53689,8 @@ type CorePutCoreNetworkNtpOKSpanOs struct {
 	Card   NilString                              `json:"card"`
 	MAC    NilString                              `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePutCoreNetworkNtpOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -53773,6 +53843,7 @@ type CorePutCoreNetworkNtpOKSpanOsOwner string
 const (
 	CorePutCoreNetworkNtpOKSpanOsOwnerNetworkd CorePutCoreNetworkNtpOKSpanOsOwner = "networkd"
 	CorePutCoreNetworkNtpOKSpanOsOwnerNm       CorePutCoreNetworkNtpOKSpanOsOwner = "nm"
+	CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown CorePutCoreNetworkNtpOKSpanOsOwner = "ifupdown"
 	CorePutCoreNetworkNtpOKSpanOsOwnerNone     CorePutCoreNetworkNtpOKSpanOsOwner = "none"
 )
 
@@ -53781,6 +53852,7 @@ func (CorePutCoreNetworkNtpOKSpanOsOwner) AllValues() []CorePutCoreNetworkNtpOKS
 	return []CorePutCoreNetworkNtpOKSpanOsOwner{
 		CorePutCoreNetworkNtpOKSpanOsOwnerNetworkd,
 		CorePutCoreNetworkNtpOKSpanOsOwnerNm,
+		CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown,
 		CorePutCoreNetworkNtpOKSpanOsOwnerNone,
 	}
 }
@@ -53791,6 +53863,8 @@ func (s CorePutCoreNetworkNtpOKSpanOsOwner) MarshalText() ([]byte, error) {
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -53807,6 +53881,9 @@ func (s *CorePutCoreNetworkNtpOKSpanOsOwner) UnmarshalText(data []byte) error {
 		return nil
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkNtpOKSpanOsOwnerNm
+		return nil
+	case CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown
 		return nil
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkNtpOKSpanOsOwnerNone
@@ -54964,8 +55041,8 @@ type CorePutCoreNetworkSpanOKSpanOs struct {
 	Card   NilString                               `json:"card"`
 	MAC    NilString                               `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePutCoreNetworkSpanOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -55118,6 +55195,7 @@ type CorePutCoreNetworkSpanOKSpanOsOwner string
 const (
 	CorePutCoreNetworkSpanOKSpanOsOwnerNetworkd CorePutCoreNetworkSpanOKSpanOsOwner = "networkd"
 	CorePutCoreNetworkSpanOKSpanOsOwnerNm       CorePutCoreNetworkSpanOKSpanOsOwner = "nm"
+	CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown CorePutCoreNetworkSpanOKSpanOsOwner = "ifupdown"
 	CorePutCoreNetworkSpanOKSpanOsOwnerNone     CorePutCoreNetworkSpanOKSpanOsOwner = "none"
 )
 
@@ -55126,6 +55204,7 @@ func (CorePutCoreNetworkSpanOKSpanOsOwner) AllValues() []CorePutCoreNetworkSpanO
 	return []CorePutCoreNetworkSpanOKSpanOsOwner{
 		CorePutCoreNetworkSpanOKSpanOsOwnerNetworkd,
 		CorePutCoreNetworkSpanOKSpanOsOwnerNm,
+		CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown,
 		CorePutCoreNetworkSpanOKSpanOsOwnerNone,
 	}
 }
@@ -55136,6 +55215,8 @@ func (s CorePutCoreNetworkSpanOKSpanOsOwner) MarshalText() ([]byte, error) {
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -55152,6 +55233,9 @@ func (s *CorePutCoreNetworkSpanOKSpanOsOwner) UnmarshalText(data []byte) error {
 		return nil
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkSpanOKSpanOsOwnerNm
+		return nil
+	case CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown
 		return nil
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkSpanOKSpanOsOwnerNone
@@ -102198,9 +102282,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemDevicePublicKind) UnmarshalText(da
 
 type FindingsGetFindingsDevicesOKItemsItemStatus struct {
 	Code FindingsGetFindingsDevicesOKItemsItemStatusCode `json:"code"`
-	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
-	// lines is two findings); possible: the possible CVEs of the device (CVEs Vedette cannot decide),
-	// those reported only for an older build included.
+	// Checking, cannot_check: 0 (no count). An open status: open findings of the device at that status ("2
+	// exploited"; one CVE on two software lines is two findings); possible: the possible CVEs of the
+	// device (CVEs Vedette cannot decide), those reported only for an older build included.
 	Count int `json:"count"`
 	// Possible: how many of count are reported only for an older build ("3 possible · 2 older build");
 	// absent when none.
@@ -102245,7 +102329,9 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemStatusCodePublicExploit     FindingsGetFindingsDevicesOKItemsItemStatusCode = "public_exploit"
 	FindingsGetFindingsDevicesOKItemsItemStatusCodeCriticalEdge      FindingsGetFindingsDevicesOKItemsItemStatusCode = "critical_edge"
 	FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended FindingsGetFindingsDevicesOKItemsItemStatusCode = "update_recommended"
+	FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking          FindingsGetFindingsDevicesOKItemsItemStatusCode = "checking"
 	FindingsGetFindingsDevicesOKItemsItemStatusCodePossible          FindingsGetFindingsDevicesOKItemsItemStatusCode = "possible"
+	FindingsGetFindingsDevicesOKItemsItemStatusCodeCannotCheck       FindingsGetFindingsDevicesOKItemsItemStatusCode = "cannot_check"
 )
 
 // AllValues returns all FindingsGetFindingsDevicesOKItemsItemStatusCode values.
@@ -102256,7 +102342,9 @@ func (FindingsGetFindingsDevicesOKItemsItemStatusCode) AllValues() []FindingsGet
 		FindingsGetFindingsDevicesOKItemsItemStatusCodePublicExploit,
 		FindingsGetFindingsDevicesOKItemsItemStatusCodeCriticalEdge,
 		FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended,
+		FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking,
 		FindingsGetFindingsDevicesOKItemsItemStatusCodePossible,
+		FindingsGetFindingsDevicesOKItemsItemStatusCodeCannotCheck,
 	}
 }
 
@@ -102273,7 +102361,11 @@ func (s FindingsGetFindingsDevicesOKItemsItemStatusCode) MarshalText() ([]byte, 
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended:
 		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking:
+		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodePossible:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemStatusCodeCannotCheck:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -102298,8 +102390,14 @@ func (s *FindingsGetFindingsDevicesOKItemsItemStatusCode) UnmarshalText(data []b
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended:
 		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeUpdateRecommended
 		return nil
+	case FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking:
+		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeChecking
+		return nil
 	case FindingsGetFindingsDevicesOKItemsItemStatusCodePossible:
 		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodePossible
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemStatusCodeCannotCheck:
+		*s = FindingsGetFindingsDevicesOKItemsItemStatusCodeCannotCheck
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -118192,6 +118290,9 @@ type FindingsGetFindingsOverviewOKDevices struct {
 	Affected FindingsGetFindingsOverviewOKDevicesAffected `json:"affected"`
 	// Devices by their badge (DeviceStatus.code).
 	ByStatus FindingsGetFindingsOverviewOKDevicesByStatus `json:"by_status"`
+	// Approved devices that are not ignored, by DeviceCheck.state: the four add up to their number. Home:
+	// "6 of 44 devices checked".
+	Check FindingsGetFindingsOverviewOKDevicesCheck `json:"check"`
 	// Devices nobody added yet.
 	NotAdded int `json:"not_added"`
 	// Devices on the Devices page, and the public targets with an open finding (DeviceRef.public: each one
@@ -118207,6 +118308,11 @@ func (s *FindingsGetFindingsOverviewOKDevices) GetAffected() FindingsGetFindings
 // GetByStatus returns the value of ByStatus.
 func (s *FindingsGetFindingsOverviewOKDevices) GetByStatus() FindingsGetFindingsOverviewOKDevicesByStatus {
 	return s.ByStatus
+}
+
+// GetCheck returns the value of Check.
+func (s *FindingsGetFindingsOverviewOKDevices) GetCheck() FindingsGetFindingsOverviewOKDevicesCheck {
+	return s.Check
 }
 
 // GetNotAdded returns the value of NotAdded.
@@ -118227,6 +118333,11 @@ func (s *FindingsGetFindingsOverviewOKDevices) SetAffected(val FindingsGetFindin
 // SetByStatus sets the value of ByStatus.
 func (s *FindingsGetFindingsOverviewOKDevices) SetByStatus(val FindingsGetFindingsOverviewOKDevicesByStatus) {
 	s.ByStatus = val
+}
+
+// SetCheck sets the value of Check.
+func (s *FindingsGetFindingsOverviewOKDevices) SetCheck(val FindingsGetFindingsOverviewOKDevicesCheck) {
+	s.Check = val
 }
 
 // SetNotAdded sets the value of NotAdded.
@@ -118301,12 +118412,24 @@ func (s *FindingsGetFindingsOverviewOKDevicesAffected) SetUpdateRecommended(val 
 
 // Devices by their badge (DeviceStatus.code).
 type FindingsGetFindingsOverviewOKDevicesByStatus struct {
+	CannotCheck       int `json:"cannot_check"`
+	Checking          int `json:"checking"`
 	CriticalEdge      int `json:"critical_edge"`
 	Exploited         int `json:"exploited"`
 	Possible          int `json:"possible"`
 	PublicExploit     int `json:"public_exploit"`
 	UnderAttack       int `json:"under_attack"`
 	UpdateRecommended int `json:"update_recommended"`
+}
+
+// GetCannotCheck returns the value of CannotCheck.
+func (s *FindingsGetFindingsOverviewOKDevicesByStatus) GetCannotCheck() int {
+	return s.CannotCheck
+}
+
+// GetChecking returns the value of Checking.
+func (s *FindingsGetFindingsOverviewOKDevicesByStatus) GetChecking() int {
+	return s.Checking
 }
 
 // GetCriticalEdge returns the value of CriticalEdge.
@@ -118339,6 +118462,16 @@ func (s *FindingsGetFindingsOverviewOKDevicesByStatus) GetUpdateRecommended() in
 	return s.UpdateRecommended
 }
 
+// SetCannotCheck sets the value of CannotCheck.
+func (s *FindingsGetFindingsOverviewOKDevicesByStatus) SetCannotCheck(val int) {
+	s.CannotCheck = val
+}
+
+// SetChecking sets the value of Checking.
+func (s *FindingsGetFindingsOverviewOKDevicesByStatus) SetChecking(val int) {
+	s.Checking = val
+}
+
 // SetCriticalEdge sets the value of CriticalEdge.
 func (s *FindingsGetFindingsOverviewOKDevicesByStatus) SetCriticalEdge(val int) {
 	s.CriticalEdge = val
@@ -118367,6 +118500,56 @@ func (s *FindingsGetFindingsOverviewOKDevicesByStatus) SetUnderAttack(val int) {
 // SetUpdateRecommended sets the value of UpdateRecommended.
 func (s *FindingsGetFindingsOverviewOKDevicesByStatus) SetUpdateRecommended(val int) {
 	s.UpdateRecommended = val
+}
+
+// Approved devices that are not ignored, by DeviceCheck.state: the four add up to their number. Home:
+// "6 of 44 devices checked".
+type FindingsGetFindingsOverviewOKDevicesCheck struct {
+	// Not muted.
+	CannotCheck int `json:"cannot_check"`
+	Checked     int `json:"checked"`
+	Checking    int `json:"checking"`
+	Muted       int `json:"muted"`
+}
+
+// GetCannotCheck returns the value of CannotCheck.
+func (s *FindingsGetFindingsOverviewOKDevicesCheck) GetCannotCheck() int {
+	return s.CannotCheck
+}
+
+// GetChecked returns the value of Checked.
+func (s *FindingsGetFindingsOverviewOKDevicesCheck) GetChecked() int {
+	return s.Checked
+}
+
+// GetChecking returns the value of Checking.
+func (s *FindingsGetFindingsOverviewOKDevicesCheck) GetChecking() int {
+	return s.Checking
+}
+
+// GetMuted returns the value of Muted.
+func (s *FindingsGetFindingsOverviewOKDevicesCheck) GetMuted() int {
+	return s.Muted
+}
+
+// SetCannotCheck sets the value of CannotCheck.
+func (s *FindingsGetFindingsOverviewOKDevicesCheck) SetCannotCheck(val int) {
+	s.CannotCheck = val
+}
+
+// SetChecked sets the value of Checked.
+func (s *FindingsGetFindingsOverviewOKDevicesCheck) SetChecked(val int) {
+	s.Checked = val
+}
+
+// SetChecking sets the value of Checking.
+func (s *FindingsGetFindingsOverviewOKDevicesCheck) SetChecking(val int) {
+	s.Checking = val
+}
+
+// SetMuted sets the value of Muted.
+func (s *FindingsGetFindingsOverviewOKDevicesCheck) SetMuted(val int) {
+	s.Muted = val
 }
 
 // The evidence behind the open findings under attack or exploited (devices not ignored).
@@ -134189,6 +134372,34 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) UnmarshalText(data
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type FindingsPostFindingsDevicesIDCheckMuteOK struct {
+	Muted bool `json:"muted"`
+}
+
+// GetMuted returns the value of Muted.
+func (s *FindingsPostFindingsDevicesIDCheckMuteOK) GetMuted() bool {
+	return s.Muted
+}
+
+// SetMuted sets the value of Muted.
+func (s *FindingsPostFindingsDevicesIDCheckMuteOK) SetMuted(val bool) {
+	s.Muted = val
+}
+
+type FindingsPostFindingsDevicesIDCheckMuteReq struct {
+	Muted bool `json:"muted"`
+}
+
+// GetMuted returns the value of Muted.
+func (s *FindingsPostFindingsDevicesIDCheckMuteReq) GetMuted() bool {
+	return s.Muted
+}
+
+// SetMuted sets the value of Muted.
+func (s *FindingsPostFindingsDevicesIDCheckMuteReq) SetMuted(val bool) {
+	s.Muted = val
 }
 
 type FindingsPostFindingsHandleOK struct {
@@ -161408,12 +161619,37 @@ func (s *FindingsPostFindingsQuestionsMitigateReq) SetSoftware(val OptString) {
 }
 
 type FindingsPostFindingsRematchOK struct {
+	// Queued: how long the last pass took, as the estimate of the wait; 0 when none ran since the start or
+	// not queued.
+	EstimateSeconds int `json:"estimate_seconds"`
+	// A pass was running: this request waits for it and runs right after.
+	Queued  bool `json:"queued"`
 	Running bool `json:"running"`
+}
+
+// GetEstimateSeconds returns the value of EstimateSeconds.
+func (s *FindingsPostFindingsRematchOK) GetEstimateSeconds() int {
+	return s.EstimateSeconds
+}
+
+// GetQueued returns the value of Queued.
+func (s *FindingsPostFindingsRematchOK) GetQueued() bool {
+	return s.Queued
 }
 
 // GetRunning returns the value of Running.
 func (s *FindingsPostFindingsRematchOK) GetRunning() bool {
 	return s.Running
+}
+
+// SetEstimateSeconds sets the value of EstimateSeconds.
+func (s *FindingsPostFindingsRematchOK) SetEstimateSeconds(val int) {
+	s.EstimateSeconds = val
+}
+
+// SetQueued sets the value of Queued.
+func (s *FindingsPostFindingsRematchOK) SetQueued(val bool) {
+	s.Queued = val
 }
 
 // SetRunning sets the value of Running.
@@ -172568,8 +172804,9 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) SetS
 // while the findings module is off.
 type InventoryGetInventoryDevicesIDMergePreviewOKFromItemRisk struct {
 	Code InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode `json:"code"`
-	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
-	// lines is two findings); possible: the items of the Needs your input queue for the device.
+	// Checking, cannot_check: 0 (no count). An open status: open findings of the device at that status ("2
+	// exploited"; one CVE on two software lines is two findings); possible: the items of the Needs your
+	// input queue for the device.
 	Count int `json:"count"`
 }
 
@@ -172601,7 +172838,9 @@ const (
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePublicExploit     InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "public_exploit"
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCriticalEdge      InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "critical_edge"
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "update_recommended"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking          InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "checking"
 	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible          InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "possible"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCannotCheck       InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode = "cannot_check"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode values.
@@ -172612,7 +172851,9 @@ func (InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) AllValues() 
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePublicExploit,
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCriticalEdge,
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking,
 		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCannotCheck,
 	}
 }
 
@@ -172629,7 +172870,11 @@ func (s InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) MarshalTex
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended:
 		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking:
+		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCannotCheck:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -172654,8 +172899,14 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode) Unmarshal
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeUpdateRecommended
 		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeChecking
+		return nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodePossible
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCannotCheck:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCodeCannotCheck
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -172881,8 +173132,9 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) SetSourc
 // while the findings module is off.
 type InventoryGetInventoryDevicesIDMergePreviewOKIntoRisk struct {
 	Code InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode `json:"code"`
-	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
-	// lines is two findings); possible: the items of the Needs your input queue for the device.
+	// Checking, cannot_check: 0 (no count). An open status: open findings of the device at that status ("2
+	// exploited"; one CVE on two software lines is two findings); possible: the items of the Needs your
+	// input queue for the device.
 	Count int `json:"count"`
 }
 
@@ -172914,7 +173166,9 @@ const (
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePublicExploit     InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "public_exploit"
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCriticalEdge      InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "critical_edge"
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "update_recommended"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking          InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "checking"
 	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible          InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "possible"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCannotCheck       InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode = "cannot_check"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode values.
@@ -172925,7 +173179,9 @@ func (InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) AllValues() []In
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePublicExploit,
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCriticalEdge,
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking,
 		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCannotCheck,
 	}
 }
 
@@ -172942,7 +173198,11 @@ func (s InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) MarshalText() 
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended:
 		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking:
+		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCannotCheck:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -172967,8 +173227,14 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) UnmarshalText
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeUpdateRecommended
 		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeChecking
+		return nil
 	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible:
 		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodePossible
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCannotCheck:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCodeCannotCheck
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -173138,6 +173404,8 @@ type InventoryGetInventoryDevicesIDOK struct {
 	// What the page shows from an applying source, not confirmed; absent when none.
 	Applied OptInventoryGetInventoryDevicesIDOKApplied `json:"applied"`
 	Asset   InventoryGetInventoryDevicesIDOKAsset      `json:"asset"`
+	// As on the list row.
+	Check NilInventoryGetInventoryDevicesIDOKCheck `json:"check"`
 	// INV-47: fields where a trusted source reads another value than the one a person entered, which still
 	// wins. The page offers Use detected / Keep mine next to each; empty when none or when the person kept
 	// their value for the value now detected.
@@ -173187,6 +173455,11 @@ func (s *InventoryGetInventoryDevicesIDOK) GetApplied() OptInventoryGetInventory
 // GetAsset returns the value of Asset.
 func (s *InventoryGetInventoryDevicesIDOK) GetAsset() InventoryGetInventoryDevicesIDOKAsset {
 	return s.Asset
+}
+
+// GetCheck returns the value of Check.
+func (s *InventoryGetInventoryDevicesIDOK) GetCheck() NilInventoryGetInventoryDevicesIDOKCheck {
+	return s.Check
 }
 
 // GetDetectedDiffers returns the value of DetectedDiffers.
@@ -173257,6 +173530,11 @@ func (s *InventoryGetInventoryDevicesIDOK) SetApplied(val OptInventoryGetInvento
 // SetAsset sets the value of Asset.
 func (s *InventoryGetInventoryDevicesIDOK) SetAsset(val InventoryGetInventoryDevicesIDOKAsset) {
 	s.Asset = val
+}
+
+// SetCheck sets the value of Check.
+func (s *InventoryGetInventoryDevicesIDOK) SetCheck(val NilInventoryGetInventoryDevicesIDOKCheck) {
+	s.Check = val
 }
 
 // SetDetectedDiffers sets the value of DetectedDiffers.
@@ -179336,6 +179614,176 @@ func (s *InventoryGetInventoryDevicesIDOKAssetVendorSource) UnmarshalText(data [
 	}
 }
 
+// Where one device stands: derived when read from the last check time and the match queue, not stored
+// as an outcome. The Devices list, the device page and Home read the same value.
+type InventoryGetInventoryDevicesIDOKCheck struct {
+	// When the device was last matched; null = never.
+	CheckedAt NilDateTime `json:"checked_at"`
+	// Checking for longer than two passes: "Check is late".
+	Late bool `json:"late"`
+	// Cannot_check only: a person hid the marker and the Home count; clears itself when a version or
+	// software line arrives.
+	Muted bool `json:"muted"`
+	// Cannot_check only: version_unknown = maker and model or a product is known, only the version is
+	// missing (amber); nothing_known = nothing is known about what runs on it (grey).
+	Reason NilInventoryGetInventoryDevicesIDOKCheckReason `json:"reason"`
+	// Checking = its match has not finished (an event waits, or it has never been checked); checked =
+	// matched, with or without findings; cannot_check = matched and nothing has a version to match;
+	// waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and
+	// muted never change it.
+	State InventoryGetInventoryDevicesIDOKCheckState `json:"state"`
+}
+
+// GetCheckedAt returns the value of CheckedAt.
+func (s *InventoryGetInventoryDevicesIDOKCheck) GetCheckedAt() NilDateTime {
+	return s.CheckedAt
+}
+
+// GetLate returns the value of Late.
+func (s *InventoryGetInventoryDevicesIDOKCheck) GetLate() bool {
+	return s.Late
+}
+
+// GetMuted returns the value of Muted.
+func (s *InventoryGetInventoryDevicesIDOKCheck) GetMuted() bool {
+	return s.Muted
+}
+
+// GetReason returns the value of Reason.
+func (s *InventoryGetInventoryDevicesIDOKCheck) GetReason() NilInventoryGetInventoryDevicesIDOKCheckReason {
+	return s.Reason
+}
+
+// GetState returns the value of State.
+func (s *InventoryGetInventoryDevicesIDOKCheck) GetState() InventoryGetInventoryDevicesIDOKCheckState {
+	return s.State
+}
+
+// SetCheckedAt sets the value of CheckedAt.
+func (s *InventoryGetInventoryDevicesIDOKCheck) SetCheckedAt(val NilDateTime) {
+	s.CheckedAt = val
+}
+
+// SetLate sets the value of Late.
+func (s *InventoryGetInventoryDevicesIDOKCheck) SetLate(val bool) {
+	s.Late = val
+}
+
+// SetMuted sets the value of Muted.
+func (s *InventoryGetInventoryDevicesIDOKCheck) SetMuted(val bool) {
+	s.Muted = val
+}
+
+// SetReason sets the value of Reason.
+func (s *InventoryGetInventoryDevicesIDOKCheck) SetReason(val NilInventoryGetInventoryDevicesIDOKCheckReason) {
+	s.Reason = val
+}
+
+// SetState sets the value of State.
+func (s *InventoryGetInventoryDevicesIDOKCheck) SetState(val InventoryGetInventoryDevicesIDOKCheckState) {
+	s.State = val
+}
+
+type InventoryGetInventoryDevicesIDOKCheckReason string
+
+const (
+	InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown InventoryGetInventoryDevicesIDOKCheckReason = "version_unknown"
+	InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown   InventoryGetInventoryDevicesIDOKCheckReason = "nothing_known"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKCheckReason values.
+func (InventoryGetInventoryDevicesIDOKCheckReason) AllValues() []InventoryGetInventoryDevicesIDOKCheckReason {
+	return []InventoryGetInventoryDevicesIDOKCheckReason{
+		InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown,
+		InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKCheckReason) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKCheckReason) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKCheckReason(data) {
+	case InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown:
+		*s = InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown
+		return nil
+	case InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown:
+		*s = InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Checking = its match has not finished (an event waits, or it has never been checked); checked =
+// matched, with or without findings; cannot_check = matched and nothing has a version to match;
+// waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and
+// muted never change it.
+type InventoryGetInventoryDevicesIDOKCheckState string
+
+const (
+	InventoryGetInventoryDevicesIDOKCheckStateChecking    InventoryGetInventoryDevicesIDOKCheckState = "checking"
+	InventoryGetInventoryDevicesIDOKCheckStateChecked     InventoryGetInventoryDevicesIDOKCheckState = "checked"
+	InventoryGetInventoryDevicesIDOKCheckStateCannotCheck InventoryGetInventoryDevicesIDOKCheckState = "cannot_check"
+	InventoryGetInventoryDevicesIDOKCheckStateWaitingData InventoryGetInventoryDevicesIDOKCheckState = "waiting_data"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKCheckState values.
+func (InventoryGetInventoryDevicesIDOKCheckState) AllValues() []InventoryGetInventoryDevicesIDOKCheckState {
+	return []InventoryGetInventoryDevicesIDOKCheckState{
+		InventoryGetInventoryDevicesIDOKCheckStateChecking,
+		InventoryGetInventoryDevicesIDOKCheckStateChecked,
+		InventoryGetInventoryDevicesIDOKCheckStateCannotCheck,
+		InventoryGetInventoryDevicesIDOKCheckStateWaitingData,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKCheckState) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKCheckStateChecking:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKCheckStateChecked:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKCheckStateCannotCheck:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKCheckStateWaitingData:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKCheckState) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKCheckState(data) {
+	case InventoryGetInventoryDevicesIDOKCheckStateChecking:
+		*s = InventoryGetInventoryDevicesIDOKCheckStateChecking
+		return nil
+	case InventoryGetInventoryDevicesIDOKCheckStateChecked:
+		*s = InventoryGetInventoryDevicesIDOKCheckStateChecked
+		return nil
+	case InventoryGetInventoryDevicesIDOKCheckStateCannotCheck:
+		*s = InventoryGetInventoryDevicesIDOKCheckStateCannotCheck
+		return nil
+	case InventoryGetInventoryDevicesIDOKCheckStateWaitingData:
+		*s = InventoryGetInventoryDevicesIDOKCheckStateWaitingData
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Never raised against a scan guess or a passive hint, nor when the two only differ by case, a domain,
 // a legal suffix such as Inc., or a version the entered OS leaves out.
 type InventoryGetInventoryDevicesIDOKDetectedDiffersItem struct {
@@ -180763,8 +181211,9 @@ func (s *InventoryGetInventoryDevicesIDOKPossibleSameItemReason) UnmarshalText(d
 // while the findings module is off.
 type InventoryGetInventoryDevicesIDOKRisk struct {
 	Code InventoryGetInventoryDevicesIDOKRiskCode `json:"code"`
-	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
-	// lines is two findings); possible: the items of the Needs your input queue for the device.
+	// Checking, cannot_check: 0 (no count). An open status: open findings of the device at that status ("2
+	// exploited"; one CVE on two software lines is two findings); possible: the items of the Needs your
+	// input queue for the device.
 	Count int `json:"count"`
 }
 
@@ -180796,7 +181245,9 @@ const (
 	InventoryGetInventoryDevicesIDOKRiskCodePublicExploit     InventoryGetInventoryDevicesIDOKRiskCode = "public_exploit"
 	InventoryGetInventoryDevicesIDOKRiskCodeCriticalEdge      InventoryGetInventoryDevicesIDOKRiskCode = "critical_edge"
 	InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended InventoryGetInventoryDevicesIDOKRiskCode = "update_recommended"
+	InventoryGetInventoryDevicesIDOKRiskCodeChecking          InventoryGetInventoryDevicesIDOKRiskCode = "checking"
 	InventoryGetInventoryDevicesIDOKRiskCodePossible          InventoryGetInventoryDevicesIDOKRiskCode = "possible"
+	InventoryGetInventoryDevicesIDOKRiskCodeCannotCheck       InventoryGetInventoryDevicesIDOKRiskCode = "cannot_check"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKRiskCode values.
@@ -180807,7 +181258,9 @@ func (InventoryGetInventoryDevicesIDOKRiskCode) AllValues() []InventoryGetInvent
 		InventoryGetInventoryDevicesIDOKRiskCodePublicExploit,
 		InventoryGetInventoryDevicesIDOKRiskCodeCriticalEdge,
 		InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended,
+		InventoryGetInventoryDevicesIDOKRiskCodeChecking,
 		InventoryGetInventoryDevicesIDOKRiskCodePossible,
+		InventoryGetInventoryDevicesIDOKRiskCodeCannotCheck,
 	}
 }
 
@@ -180824,7 +181277,11 @@ func (s InventoryGetInventoryDevicesIDOKRiskCode) MarshalText() ([]byte, error) 
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended:
 		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKRiskCodeChecking:
+		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKRiskCodePossible:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKRiskCodeCannotCheck:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -180849,8 +181306,14 @@ func (s *InventoryGetInventoryDevicesIDOKRiskCode) UnmarshalText(data []byte) er
 	case InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesIDOKRiskCodeUpdateRecommended
 		return nil
+	case InventoryGetInventoryDevicesIDOKRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesIDOKRiskCodeChecking
+		return nil
 	case InventoryGetInventoryDevicesIDOKRiskCodePossible:
 		*s = InventoryGetInventoryDevicesIDOKRiskCodePossible
+		return nil
+	case InventoryGetInventoryDevicesIDOKRiskCodeCannotCheck:
+		*s = InventoryGetInventoryDevicesIDOKRiskCodeCannotCheck
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -182306,6 +182769,9 @@ type InventoryGetInventoryDevicesOKItemsItem struct {
 	// When a person approved the device, or osquery enrolment did ("Approved in the last 24 h"); approving
 	// again does not move it; null = not approved, added by hand, or approved before this field existed.
 	ApprovedAt NilDateTime `json:"approved_at"`
+	// Where the device stands (checking, checked, cannot check); null for the Vedette box itself, a device
+	// not yet added, and while the findings module is off.
+	Check NilInventoryGetInventoryDevicesOKItemsItemCheck `json:"check"`
 	// Number of findings attached to the device; deleting the device also deletes these findings.
 	FindingsCount int `json:"findings_count"`
 	// When the one gentle first scan happened; null = no gentle scan (declared by hand, the box itself, or
@@ -182404,6 +182870,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) GetApproved() bool {
 // GetApprovedAt returns the value of ApprovedAt.
 func (s *InventoryGetInventoryDevicesOKItemsItem) GetApprovedAt() NilDateTime {
 	return s.ApprovedAt
+}
+
+// GetCheck returns the value of Check.
+func (s *InventoryGetInventoryDevicesOKItemsItem) GetCheck() NilInventoryGetInventoryDevicesOKItemsItemCheck {
+	return s.Check
 }
 
 // GetFindingsCount returns the value of FindingsCount.
@@ -182599,6 +183070,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) SetApproved(val bool) {
 // SetApprovedAt sets the value of ApprovedAt.
 func (s *InventoryGetInventoryDevicesOKItemsItem) SetApprovedAt(val NilDateTime) {
 	s.ApprovedAt = val
+}
+
+// SetCheck sets the value of Check.
+func (s *InventoryGetInventoryDevicesOKItemsItem) SetCheck(val NilInventoryGetInventoryDevicesOKItemsItemCheck) {
+	s.Check = val
 }
 
 // SetFindingsCount sets the value of FindingsCount.
@@ -183791,6 +184267,176 @@ func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) Unmarshal
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindUpnpdesc:
 		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindUpnpdesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where one device stands: derived when read from the last check time and the match queue, not stored
+// as an outcome. The Devices list, the device page and Home read the same value.
+type InventoryGetInventoryDevicesOKItemsItemCheck struct {
+	// When the device was last matched; null = never.
+	CheckedAt NilDateTime `json:"checked_at"`
+	// Checking for longer than two passes: "Check is late".
+	Late bool `json:"late"`
+	// Cannot_check only: a person hid the marker and the Home count; clears itself when a version or
+	// software line arrives.
+	Muted bool `json:"muted"`
+	// Cannot_check only: version_unknown = maker and model or a product is known, only the version is
+	// missing (amber); nothing_known = nothing is known about what runs on it (grey).
+	Reason NilInventoryGetInventoryDevicesOKItemsItemCheckReason `json:"reason"`
+	// Checking = its match has not finished (an event waits, or it has never been checked); checked =
+	// matched, with or without findings; cannot_check = matched and nothing has a version to match;
+	// waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and
+	// muted never change it.
+	State InventoryGetInventoryDevicesOKItemsItemCheckState `json:"state"`
+}
+
+// GetCheckedAt returns the value of CheckedAt.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetCheckedAt() NilDateTime {
+	return s.CheckedAt
+}
+
+// GetLate returns the value of Late.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetLate() bool {
+	return s.Late
+}
+
+// GetMuted returns the value of Muted.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetMuted() bool {
+	return s.Muted
+}
+
+// GetReason returns the value of Reason.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetReason() NilInventoryGetInventoryDevicesOKItemsItemCheckReason {
+	return s.Reason
+}
+
+// GetState returns the value of State.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetState() InventoryGetInventoryDevicesOKItemsItemCheckState {
+	return s.State
+}
+
+// SetCheckedAt sets the value of CheckedAt.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetCheckedAt(val NilDateTime) {
+	s.CheckedAt = val
+}
+
+// SetLate sets the value of Late.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetLate(val bool) {
+	s.Late = val
+}
+
+// SetMuted sets the value of Muted.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetMuted(val bool) {
+	s.Muted = val
+}
+
+// SetReason sets the value of Reason.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetReason(val NilInventoryGetInventoryDevicesOKItemsItemCheckReason) {
+	s.Reason = val
+}
+
+// SetState sets the value of State.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetState(val InventoryGetInventoryDevicesOKItemsItemCheckState) {
+	s.State = val
+}
+
+type InventoryGetInventoryDevicesOKItemsItemCheckReason string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown InventoryGetInventoryDevicesOKItemsItemCheckReason = "version_unknown"
+	InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown   InventoryGetInventoryDevicesOKItemsItemCheckReason = "nothing_known"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemCheckReason values.
+func (InventoryGetInventoryDevicesOKItemsItemCheckReason) AllValues() []InventoryGetInventoryDevicesOKItemsItemCheckReason {
+	return []InventoryGetInventoryDevicesOKItemsItemCheckReason{
+		InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown,
+		InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemCheckReason) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckReason) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemCheckReason(data) {
+	case InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown:
+		*s = InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown:
+		*s = InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Checking = its match has not finished (an event waits, or it has never been checked); checked =
+// matched, with or without findings; cannot_check = matched and nothing has a version to match;
+// waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and
+// muted never change it.
+type InventoryGetInventoryDevicesOKItemsItemCheckState string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemCheckStateChecking    InventoryGetInventoryDevicesOKItemsItemCheckState = "checking"
+	InventoryGetInventoryDevicesOKItemsItemCheckStateChecked     InventoryGetInventoryDevicesOKItemsItemCheckState = "checked"
+	InventoryGetInventoryDevicesOKItemsItemCheckStateCannotCheck InventoryGetInventoryDevicesOKItemsItemCheckState = "cannot_check"
+	InventoryGetInventoryDevicesOKItemsItemCheckStateWaitingData InventoryGetInventoryDevicesOKItemsItemCheckState = "waiting_data"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemCheckState values.
+func (InventoryGetInventoryDevicesOKItemsItemCheckState) AllValues() []InventoryGetInventoryDevicesOKItemsItemCheckState {
+	return []InventoryGetInventoryDevicesOKItemsItemCheckState{
+		InventoryGetInventoryDevicesOKItemsItemCheckStateChecking,
+		InventoryGetInventoryDevicesOKItemsItemCheckStateChecked,
+		InventoryGetInventoryDevicesOKItemsItemCheckStateCannotCheck,
+		InventoryGetInventoryDevicesOKItemsItemCheckStateWaitingData,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemCheckState) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemCheckStateChecking:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckStateChecked:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckStateCannotCheck:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckStateWaitingData:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheckState) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemCheckState(data) {
+	case InventoryGetInventoryDevicesOKItemsItemCheckStateChecking:
+		*s = InventoryGetInventoryDevicesOKItemsItemCheckStateChecking
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckStateChecked:
+		*s = InventoryGetInventoryDevicesOKItemsItemCheckStateChecked
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckStateCannotCheck:
+		*s = InventoryGetInventoryDevicesOKItemsItemCheckStateCannotCheck
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckStateWaitingData:
+		*s = InventoryGetInventoryDevicesOKItemsItemCheckStateWaitingData
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -187015,8 +187661,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRegularScan) UnmarshalText(data 
 // while the findings module is off.
 type InventoryGetInventoryDevicesOKItemsItemRisk struct {
 	Code InventoryGetInventoryDevicesOKItemsItemRiskCode `json:"code"`
-	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
-	// lines is two findings); possible: the items of the Needs your input queue for the device.
+	// Checking, cannot_check: 0 (no count). An open status: open findings of the device at that status ("2
+	// exploited"; one CVE on two software lines is two findings); possible: the items of the Needs your
+	// input queue for the device.
 	Count int `json:"count"`
 }
 
@@ -187048,7 +187695,9 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemRiskCodePublicExploit     InventoryGetInventoryDevicesOKItemsItemRiskCode = "public_exploit"
 	InventoryGetInventoryDevicesOKItemsItemRiskCodeCriticalEdge      InventoryGetInventoryDevicesOKItemsItemRiskCode = "critical_edge"
 	InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended InventoryGetInventoryDevicesOKItemsItemRiskCode = "update_recommended"
+	InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking          InventoryGetInventoryDevicesOKItemsItemRiskCode = "checking"
 	InventoryGetInventoryDevicesOKItemsItemRiskCodePossible          InventoryGetInventoryDevicesOKItemsItemRiskCode = "possible"
+	InventoryGetInventoryDevicesOKItemsItemRiskCodeCannotCheck       InventoryGetInventoryDevicesOKItemsItemRiskCode = "cannot_check"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemRiskCode values.
@@ -187059,7 +187708,9 @@ func (InventoryGetInventoryDevicesOKItemsItemRiskCode) AllValues() []InventoryGe
 		InventoryGetInventoryDevicesOKItemsItemRiskCodePublicExploit,
 		InventoryGetInventoryDevicesOKItemsItemRiskCodeCriticalEdge,
 		InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended,
+		InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking,
 		InventoryGetInventoryDevicesOKItemsItemRiskCodePossible,
+		InventoryGetInventoryDevicesOKItemsItemRiskCodeCannotCheck,
 	}
 }
 
@@ -187076,7 +187727,11 @@ func (s InventoryGetInventoryDevicesOKItemsItemRiskCode) MarshalText() ([]byte, 
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended:
 		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking:
+		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodePossible:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemRiskCodeCannotCheck:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -187101,8 +187756,14 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRiskCode) UnmarshalText(data []b
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended:
 		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeUpdateRecommended
 		return nil
+	case InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking:
+		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeChecking
+		return nil
 	case InventoryGetInventoryDevicesOKItemsItemRiskCodePossible:
 		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodePossible
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemRiskCodeCannotCheck:
+		*s = InventoryGetInventoryDevicesOKItemsItemRiskCodeCannotCheck
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -231599,6 +232260,96 @@ func (o NilInventoryGetInventoryDevicesIDOKAssetVendor) Or(d InventoryGetInvento
 	return d
 }
 
+// NewNilInventoryGetInventoryDevicesIDOKCheck returns new NilInventoryGetInventoryDevicesIDOKCheck with value set to v.
+func NewNilInventoryGetInventoryDevicesIDOKCheck(v InventoryGetInventoryDevicesIDOKCheck) NilInventoryGetInventoryDevicesIDOKCheck {
+	return NilInventoryGetInventoryDevicesIDOKCheck{
+		Value: v,
+	}
+}
+
+// NilInventoryGetInventoryDevicesIDOKCheck is nullable InventoryGetInventoryDevicesIDOKCheck.
+type NilInventoryGetInventoryDevicesIDOKCheck struct {
+	Value InventoryGetInventoryDevicesIDOKCheck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilInventoryGetInventoryDevicesIDOKCheck) SetTo(v InventoryGetInventoryDevicesIDOKCheck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilInventoryGetInventoryDevicesIDOKCheck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilInventoryGetInventoryDevicesIDOKCheck) SetToNull() {
+	o.Null = true
+	var v InventoryGetInventoryDevicesIDOKCheck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilInventoryGetInventoryDevicesIDOKCheck) Get() (v InventoryGetInventoryDevicesIDOKCheck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilInventoryGetInventoryDevicesIDOKCheck) Or(d InventoryGetInventoryDevicesIDOKCheck) InventoryGetInventoryDevicesIDOKCheck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilInventoryGetInventoryDevicesIDOKCheckReason returns new NilInventoryGetInventoryDevicesIDOKCheckReason with value set to v.
+func NewNilInventoryGetInventoryDevicesIDOKCheckReason(v InventoryGetInventoryDevicesIDOKCheckReason) NilInventoryGetInventoryDevicesIDOKCheckReason {
+	return NilInventoryGetInventoryDevicesIDOKCheckReason{
+		Value: v,
+	}
+}
+
+// NilInventoryGetInventoryDevicesIDOKCheckReason is nullable InventoryGetInventoryDevicesIDOKCheckReason.
+type NilInventoryGetInventoryDevicesIDOKCheckReason struct {
+	Value InventoryGetInventoryDevicesIDOKCheckReason
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilInventoryGetInventoryDevicesIDOKCheckReason) SetTo(v InventoryGetInventoryDevicesIDOKCheckReason) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilInventoryGetInventoryDevicesIDOKCheckReason) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilInventoryGetInventoryDevicesIDOKCheckReason) SetToNull() {
+	o.Null = true
+	var v InventoryGetInventoryDevicesIDOKCheckReason
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilInventoryGetInventoryDevicesIDOKCheckReason) Get() (v InventoryGetInventoryDevicesIDOKCheckReason, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilInventoryGetInventoryDevicesIDOKCheckReason) Or(d InventoryGetInventoryDevicesIDOKCheckReason) InventoryGetInventoryDevicesIDOKCheckReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilInventoryGetInventoryDevicesIDOKRisk returns new NilInventoryGetInventoryDevicesIDOKRisk with value set to v.
 func NewNilInventoryGetInventoryDevicesIDOKRisk(v InventoryGetInventoryDevicesIDOKRisk) NilInventoryGetInventoryDevicesIDOKRisk {
 	return NilInventoryGetInventoryDevicesIDOKRisk{
@@ -231908,6 +232659,96 @@ func (o NilInventoryGetInventoryDevicesIDSourcesOKRowsItemToken) Get() (v Invent
 
 // Or returns value if set, or given parameter if does not.
 func (o NilInventoryGetInventoryDevicesIDSourcesOKRowsItemToken) Or(d InventoryGetInventoryDevicesIDSourcesOKRowsItemToken) InventoryGetInventoryDevicesIDSourcesOKRowsItemToken {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilInventoryGetInventoryDevicesOKItemsItemCheck returns new NilInventoryGetInventoryDevicesOKItemsItemCheck with value set to v.
+func NewNilInventoryGetInventoryDevicesOKItemsItemCheck(v InventoryGetInventoryDevicesOKItemsItemCheck) NilInventoryGetInventoryDevicesOKItemsItemCheck {
+	return NilInventoryGetInventoryDevicesOKItemsItemCheck{
+		Value: v,
+	}
+}
+
+// NilInventoryGetInventoryDevicesOKItemsItemCheck is nullable InventoryGetInventoryDevicesOKItemsItemCheck.
+type NilInventoryGetInventoryDevicesOKItemsItemCheck struct {
+	Value InventoryGetInventoryDevicesOKItemsItemCheck
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilInventoryGetInventoryDevicesOKItemsItemCheck) SetTo(v InventoryGetInventoryDevicesOKItemsItemCheck) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilInventoryGetInventoryDevicesOKItemsItemCheck) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilInventoryGetInventoryDevicesOKItemsItemCheck) SetToNull() {
+	o.Null = true
+	var v InventoryGetInventoryDevicesOKItemsItemCheck
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilInventoryGetInventoryDevicesOKItemsItemCheck) Get() (v InventoryGetInventoryDevicesOKItemsItemCheck, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilInventoryGetInventoryDevicesOKItemsItemCheck) Or(d InventoryGetInventoryDevicesOKItemsItemCheck) InventoryGetInventoryDevicesOKItemsItemCheck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilInventoryGetInventoryDevicesOKItemsItemCheckReason returns new NilInventoryGetInventoryDevicesOKItemsItemCheckReason with value set to v.
+func NewNilInventoryGetInventoryDevicesOKItemsItemCheckReason(v InventoryGetInventoryDevicesOKItemsItemCheckReason) NilInventoryGetInventoryDevicesOKItemsItemCheckReason {
+	return NilInventoryGetInventoryDevicesOKItemsItemCheckReason{
+		Value: v,
+	}
+}
+
+// NilInventoryGetInventoryDevicesOKItemsItemCheckReason is nullable InventoryGetInventoryDevicesOKItemsItemCheckReason.
+type NilInventoryGetInventoryDevicesOKItemsItemCheckReason struct {
+	Value InventoryGetInventoryDevicesOKItemsItemCheckReason
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilInventoryGetInventoryDevicesOKItemsItemCheckReason) SetTo(v InventoryGetInventoryDevicesOKItemsItemCheckReason) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilInventoryGetInventoryDevicesOKItemsItemCheckReason) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilInventoryGetInventoryDevicesOKItemsItemCheckReason) SetToNull() {
+	o.Null = true
+	var v InventoryGetInventoryDevicesOKItemsItemCheckReason
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilInventoryGetInventoryDevicesOKItemsItemCheckReason) Get() (v InventoryGetInventoryDevicesOKItemsItemCheckReason, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilInventoryGetInventoryDevicesOKItemsItemCheckReason) Or(d InventoryGetInventoryDevicesOKItemsItemCheckReason) InventoryGetInventoryDevicesOKItemsItemCheckReason {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -46,8 +46,9 @@ func TestDeviceRiskThroughTheWiring(t *testing.T) {
 	if r := got[fw.ID]; r == nil || r.Code != inventory.RiskExploited || r.Count != 1 {
 		t.Fatalf("fw-hq risk = %+v", r)
 	}
-	if got[clean.ID] != nil {
-		t.Fatalf("clean device risk = %+v", got[clean.ID])
+	// no finding marks it: its badge is none, or says where its check stands (a device added with no version cannot be checked yet)
+	if r := got[clean.ID]; r != nil && r.Code != inventory.RiskChecking && r.Code != inventory.RiskCannotCheck {
+		t.Fatalf("clean device risk = %+v", r)
 	}
 	// the same value as the findings lists give the device
 	cards, err := s.d.Findings.ByDevice(ctx, findings.ListFilter{Device: fw.ID}, findings.Page{Limit: 1})

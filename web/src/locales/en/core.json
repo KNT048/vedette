@@ -2263,6 +2263,36 @@
       "short": "Set outside Vedette, in the server's own network settings",
       "mgmtTip": "This is the port you reach this page through. Its address is set outside Vedette, in the server's own network settings."
     },
+    "drift": {
+      "title": "The network file Vedette keeps for this box changed",
+      "missing": "/etc/netplan/90-vedette.yaml is gone. The box still runs its settings, but after the next restart it would come up without them: {{what}} on {{iface}}.",
+      "missingBare": "/etc/netplan/90-vedette.yaml is gone. The box still runs its settings, but after the next restart it would come up without them.",
+      "edited": "The file was edited by hand and Vedette no longer reads it. After the next restart the box would use the edited file instead of {{what}} on {{iface}}. Restore keeps a copy of the edited file on the box at {{path}}.",
+      "editedBare": "The file was edited by hand and Vedette no longer reads it. After the next restart the box would use the edited file instead of the settings Vedette last confirmed.",
+      "not_plain": "The file is a link or a folder, which Vedette will not replace. Remove it, then restore.",
+      "not_plainBare": "The file is a link or a folder, which Vedette will not replace. Remove it, then restore.",
+      "whatDhcp": "DHCP",
+      "whatStatic": "static {{address}}",
+      "gatewayPart": ", gateway {{gateway}}",
+      "restore": "Restore",
+      "restoring": "Restoring…",
+      "restored": "Restored. The box will use these settings after a restart.",
+      "restartWarning": "If the box restarts before this is fixed, it comes up without these settings and you cannot reach it from here.",
+      "dialog": {
+        "title": "Restore the network file?",
+        "body": "Vedette writes back the settings it was running: {{iface}}, {{what}}{{gateway}}. The box keeps running as it is and nothing is restarted.",
+        "kept": "Your edited file is kept on the box at {{path}}."
+      },
+      "reason": {
+        "card_gone": "Network card {{iface}} is no longer in this box. Set the address below.",
+        "card_changed": "The card named {{iface}} is a different card now.",
+        "foreign_file": "Another network file is present: {{files}}. Vedette cannot restore while it is there.",
+        "backend": "Vedette cannot write network files on this box now: netplan is missing or one of its folders cannot be read.",
+        "unreadable_record": "This version of Vedette cannot read what it recorded for the file, so it cannot restore it.",
+        "runtime_differs": "The box is not running these settings now, so Vedette will not write them back. Set the address below.",
+        "record_unsettled": "Vedette cannot tell whether what it recorded is the last file it wrote, so it will not write it back. Set the address below."
+      }
+    },
     "applyWaiting": "Applying the network settings… this can take up to 2 minutes.",
     "confirm": {
       "title": "Change the management address?",

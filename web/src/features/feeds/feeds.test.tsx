@@ -152,7 +152,8 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     modelRecords.set([])
     noPublicAddresses()
     renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today: No open findings' })).toBeInTheDocument()
+    // the sample has devices Vedette cannot check yet (cameras with no firmware version): the claim names its scope
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today: No open findings on the checked devices' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'After that' })).toBeNull()
   })
 

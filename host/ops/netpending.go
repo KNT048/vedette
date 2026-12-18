@@ -254,6 +254,7 @@ func (o *Ops) recoverResumed(id string, p netPending, st pendState, overlay bool
 		if err != nil {
 			return
 		}
+		o.promoteConfirmedFile()
 		_ = o.removeIn(netplanRunDir, netplanName)
 		_ = o.deletePending()
 		o.note(api.CmdNetApply, "confirm_completed_at_start", map[string]any{"run_id": id})
@@ -306,6 +307,7 @@ func (o *Ops) recoverOrphan(ctx context.Context, p netPending, st pendState, ove
 	etc, es := o.readNoFollowIn(netplanEtcDir, netplanName, maxNetplan)
 	switch {
 	case st == pendOK && es == fileOK && shaHex(etc) == p.NewSHA:
+		o.recordConfirmedBytes(etc)
 		_ = o.removeIn(netplanRunDir, netplanName)
 		_ = o.deletePending()
 		o.note(api.CmdNetApply, "confirm_completed_at_start", map[string]any{"run_id": p.RunID})
@@ -326,4 +328,12 @@ func (o *Ops) recoverOrphan(ctx context.Context, p netPending, st pendState, ove
 func (o *Ops) confirmReachedEtc(p netPending) bool {
 	etc, es := o.readNoFollowIn(netplanEtcDir, netplanName, maxNetplan)
 	return es == fileOK && shaHex(etc) == p.NewSHA
+}
+
+// promoteConfirmedFile makes the bytes of /etc/netplan/90-vedette.yaml the confirmed baseline of the network record: a recovery found
+// that the confirm of a window reached /etc.
+func (o *Ops) promoteConfirmedFile() {
+	if b, st := o.readNoFollowIn(netplanEtcDir, netplanName, maxNetplan); st == fileOK {
+		o.recordConfirmedBytes(b)
+	}
 }

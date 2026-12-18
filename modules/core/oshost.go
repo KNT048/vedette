@@ -200,6 +200,11 @@ func mapHostCode(ctx context.Context, log *slog.Logger, code, hostMsg string, re
 		return apierr.New(502, CodeSpanNotApplied, hostMsg)
 	case api.CodeSpanNeedsChoice:
 		return apierr.New(409, CodeSpanNeedsChoice, hostMsg)
+	// net.restore and the drifted network file: the host's sentence says what stands in the way and what to do, so it is passed on
+	case api.CodeNetRecordChanged, api.CodeNetFileChanged, api.CodeNetRestoreCardChanged, api.CodeNetRestoreRuntimeDiffers:
+		return apierr.New(409, code, hostMsg)
+	case api.CodeNetFileDrifted:
+		return apierr.New(409, CodeManagementDrifted, hostMsg)
 	}
 	if e := mapNetCode(code); e != nil { // the network commands (S-CORE-8)
 		return e

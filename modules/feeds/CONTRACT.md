@@ -457,9 +457,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   party's left-out entry gets none.
   `TestParseCVERecord_ALeftOutProductKeepsItsSystems`.
   Juniper's fixed release of each maintenance branch after lessThan ("22.3 before 22.3R2-S2, 22.3R3-S1") is one row per branch
-  (`branchFixes`: 22.3 to 22.3R2-S2, 22.3R3 to 22.3R3-S1; a plain R fix starts its branch fixed and has none), so the Junos scheme reads
+  (`branchFixes`: 22.3 to 22.3R2-S2, 22.3R3 to 22.3R3-S1; each later row starts at the release after the branch the fix before it closes, so "18.4R1-S7, 18.4R3-S2" is 18.4 to 18.4R1-S7 and 18.4R2 to 18.4R3-S2, the branch between two fixes staying affected: `branchStartAfter`; a plain R fix that is the next branch starts it fixed and has no row; reader `ranges-24`), so the Junos scheme reads
   the vendor's word; a list in another form stays as written and decides nothing. Two such rows of one train are not a conflict
   (`versionscheme.Conflicts`: they name stretches that do not overlap). `TestParseCVERecord_JuniperFixPerBranch`.
+  A Junos OS entry limited to a list of models too long for one name, ended by a semicolon or joined with "and", "or" or "&" keeps
+  each model name as a model row (`splitModels`; the row only supports "not affected" outside its models, as any model-limited row).
+  Every name must look like a model (`modelName`: words with a digit, "Series", "System" or a short capital code, an optional
+  bracketed note), else the whole entry stays left out, so prose such as "all", "except" or "non-SRX" decides nothing. The read is
+  bounded (64 texts, 4000 bytes a text, 64 names). Junos OS Evolved is not a scheme product and stays out.
+  `TestParseCVERecord_JunosModelListsAreKeptAsModelRows`, `TestSplitModels_HostileSizesKeepNothingFast`.
   A list the reader keeps as one bound (Juniper's records with a status change beside the list, CVE-2020-1631's "18.4" lessThan
   "18.4R1-S7, 18.4R3-S2"; a list it does not split) is read per branch at the match, not at the record (`junosFixLists` in
   `schemeRows`, `versionscheme.Scheme.Branches`; nothing stored changes, so no reader revision): [18.4, 18.4R1-S7) and [18.4R2,

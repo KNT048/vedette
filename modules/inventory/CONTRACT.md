@@ -495,7 +495,11 @@ detail is in its doc comment.
   forward): the job `passive-kind-prune` (every 6 hours, not housekeeping: it deletes by the device's silence, and nothing is heard
   while the inventory is off) deletes one not heard for longer and folds the device again, so its type falls back to the next source,
   or to unknown, scanned as carefully as a device never typed (INV-8); an audit row `inventory.kind_expired` when the type changed,
-  `inventory.asset.updated` when anything did (`PrunePassiveKinds`, `TestPassiveKindExpires`). OS: a person >
+  `inventory.asset.updated` when anything did (`PrunePassiveKinds`, `TestPassiveKindExpires`). Expiry never scans a device less
+  carefully (`lessCareful`: fragile or unknown before and neither after, or held back after its gentle scan before and lifted by a
+  regular-scan setting after): such a device keeps the expired row and its type. Silence counts only while the passive sensor listens:
+  a pass with the sensor-passive module off, or with no passive observation in the last 24 hours, deletes nothing
+  (`TestPassiveKindExpiryWaitsForTheSensor`). OS: a person >
   agent > SNMP > announcement on the vendor's card (its own LLDP, CDP or MNDP announcement) > nmap's fingerprint > other passive
   hints. On the pages only, an applied identity (INV-67) shows between a stated value and a scan's guess, and a maker above a card's
   IEEE maker; matching reads this order unchanged. The card is

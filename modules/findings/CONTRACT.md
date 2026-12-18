@@ -1396,7 +1396,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   part is o or a CVE record's (never h, never a); its product is the model itself, as NVD's "<model>_firmware" or a record's "<model>", read through the
   grammar NVD writes (`i\(w\)` is I and IW, `iu\/sl` is IU and SL; `MatchModel`), and a family or pattern the model may belong to ("DS-2CD Series",
   "DS-2CD2xx3G0") is not the model (no finding), and a model that holds another model's characters is nothing. Where feeds read NVD's hardware list it must hold
-  the model, and a range is compared only when the version and each bound are written in one notation (`versionscheme.SameShape`); else the row says
+  the model, and a range is compared only when the version and each bound are written in one notation (`versionscheme.SameShape`: the same groups of numbers and letters, and a number written alone never against a dotted release or a date or build code of six or more digits against a short number, so an HP date code "20170728" is not compared with "4.11.2.1"; a start of "0" is every notation's first version); else the row says
   nothing to any reader (`entryFor`, `swInfo.owns`: no finding, no question of its own and no proof for the closing gate); a notation the generic comparison does not read is compared by its numbers (`CompareShaped`) only when every group of letters
   (a train, region or branch code) is equal in both, since a code is a name. A row of every version (NVD's with no range, a CVE record's from 0 with no end) opens nothing unless the CVE is on an exploited list.
   One firmware is one line (inventory `withoutRepeated`), so one CVE of one firmware is one finding. The scope keeps the rows of the model whatever

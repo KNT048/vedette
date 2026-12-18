@@ -74,6 +74,7 @@ export type Management = z.infer<typeof C.Management>
 export type ManagementBody = z.infer<typeof C.ManagementBody>
 export type SpanConfig = z.infer<typeof C.SpanConfig>
 export type SpanStatus = z.infer<typeof C.SpanStatus>
+export type SpanOS = z.infer<typeof C.SpanOS>
 export type NtpConfig = z.infer<typeof C.NtpConfig>
 
 export type ConnectorKind = z.infer<typeof C.ConnectorKind>

@@ -25,7 +25,7 @@ func TestRematch_OnePassAtATime(t *testing.T) {
 		t.Errorf("a second request while the first waits: %v, want busy", err)
 	}
 
-	end := e.svc.pass.begin() // the job starts: the request is satisfied, the pass runs
+	_, end := e.svc.pass.begin() // the job starts: the request is satisfied, the pass runs
 	if !e.svc.MatchRunning() {
 		t.Error("a running pass is not reported")
 	}

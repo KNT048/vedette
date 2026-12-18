@@ -10170,6 +10170,24 @@ func (s *CoreGetCoreNetworkOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.SpanOs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_os",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.SpanStatus.Validate(); err != nil {
 			return err
 		}
@@ -10526,6 +10544,81 @@ func (s CoreGetCoreNetworkOKSpanFiltersItemType) Validate() error {
 	case "host":
 		return nil
 	case "port":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CoreGetCoreNetworkOKSpanOs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Action.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "action",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CoreGetCoreNetworkOKSpanOsAction) Validate() error {
+	switch s {
+	case "reapply":
+		return nil
+	case "take_back":
+		return nil
+	case "choose_card":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CoreGetCoreNetworkOKSpanOsStatus) Validate() error {
+	switch s {
+	case "ok":
+		return nil
+	case "healed":
+		return nil
+	case "restoring":
+		return nil
+	case "card_missing":
+		return nil
+	case "blocked":
+		return nil
+	case "contested":
+		return nil
+	case "has_address":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -17651,6 +17744,24 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.SpanOs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_os",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.SpanStatus.Validate(); err != nil {
 			return err
 		}
@@ -18013,6 +18124,81 @@ func (s CorePostCoreNetworkBoxAddressForgetOKSpanFiltersItemType) Validate() err
 	}
 }
 
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Action.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "action",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkBoxAddressForgetOKSpanOsAction) Validate() error {
+	switch s {
+	case "reapply":
+		return nil
+	case "take_back":
+		return nil
+	case "choose_card":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus) Validate() error {
+	switch s {
+	case "ok":
+		return nil
+	case "healed":
+		return nil
+	case "restoring":
+		return nil
+	case "card_missing":
+		return nil
+	case "blocked":
+		return nil
+	case "contested":
+		return nil
+	case "has_address":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePostCoreNetworkBoxAddressForgetOKSpanStatus) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -18248,6 +18434,24 @@ func (s *CorePostCoreNetworkManagementConfirmOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.SpanOs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_os",
 			Error: err,
 		})
 	}
@@ -18614,6 +18818,81 @@ func (s CorePostCoreNetworkManagementConfirmOKSpanFiltersItemType) Validate() er
 	}
 }
 
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Action.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "action",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkManagementConfirmOKSpanOsAction) Validate() error {
+	switch s {
+	case "reapply":
+		return nil
+	case "take_back":
+		return nil
+	case "choose_card":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CorePostCoreNetworkManagementConfirmOKSpanOsStatus) Validate() error {
+	switch s {
+	case "ok":
+		return nil
+	case "healed":
+		return nil
+	case "restoring":
+		return nil
+	case "card_missing":
+		return nil
+	case "blocked":
+		return nil
+	case "contested":
+		return nil
+	case "has_address":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePostCoreNetworkManagementConfirmOKSpanStatus) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -18849,6 +19128,24 @@ func (s *CorePostCoreNetworkManagementRevertOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.SpanOs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_os",
 			Error: err,
 		})
 	}
@@ -19215,6 +19512,81 @@ func (s CorePostCoreNetworkManagementRevertOKSpanFiltersItemType) Validate() err
 	}
 }
 
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Action.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "action",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkManagementRevertOKSpanOsAction) Validate() error {
+	switch s {
+	case "reapply":
+		return nil
+	case "take_back":
+		return nil
+	case "choose_card":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CorePostCoreNetworkManagementRevertOKSpanOsStatus) Validate() error {
+	switch s {
+	case "ok":
+		return nil
+	case "healed":
+		return nil
+	case "restoring":
+		return nil
+	case "card_missing":
+		return nil
+	case "blocked":
+		return nil
+	case "contested":
+		return nil
+	case "has_address":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePostCoreNetworkManagementRevertOKSpanStatus) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -19334,6 +19706,700 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanaged) Validate() error {
 }
 
 func (s CorePostCoreNetworkManagementRevertOKUnmanagedReason) Validate() error {
+	switch s {
+	case "foreign_netplan":
+		return nil
+	case "no_netplan":
+		return nil
+	case "unreadable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.BoxAddress.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "box_address",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.DecoyIps == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "decoy_ips",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Interfaces == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Interfaces {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "interfaces",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Management.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "management",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Ntp.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ntp",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Pending.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "pending",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Span.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.SpanOs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_os",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.SpanStatus.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Unmanaged.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "unmanaged",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Previous == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "previous",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Role.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "role",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkSpanReapplyOKInterfacesItemRole) Validate() error {
+	switch s {
+	case "management":
+		return nil
+	case "span":
+		return nil
+	case "unused":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.DNS == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "dns",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Mode.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "mode",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Prefix.Get(); ok {
+			if err := func() error {
+				if err := (validate.Int{
+					MinSet:        true,
+					Min:           -9007199254740991,
+					MaxSet:        true,
+					Max:           9007199254740991,
+					MinExclusive:  false,
+					MaxExclusive:  false,
+					MultipleOfSet: false,
+					MultipleOf:    0,
+					Pattern:       nil,
+				}).Validate(int64(value)); err != nil {
+					return errors.Wrap(err, "int")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "prefix",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkSpanReapplyOKManagementMode) Validate() error {
+	switch s {
+	case "dhcp":
+		return nil
+	case "static":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOKNtp) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Mode.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "mode",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Servers == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "servers",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkSpanReapplyOKNtpMode) Validate() error {
+	switch s {
+	case "default":
+		return nil
+	case "custom":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOKPending) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.WindowS)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "window_s",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           5,
+			MaxSet:        true,
+			Max:           50,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.CPUPercent)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cpu_percent",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Filters == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Filters {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "filters",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           128,
+			MaxSet:        true,
+			Max:           2048,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.MemoryMB)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "memory_mb",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOKSpanFiltersItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Type.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType) Validate() error {
+	switch s {
+	case "cidr":
+		return nil
+	case "host":
+		return nil
+	case "port":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Action.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "action",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkSpanReapplyOKSpanOsAction) Validate() error {
+	switch s {
+	case "reapply":
+		return nil
+	case "take_back":
+		return nil
+	case "choose_card":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CorePostCoreNetworkSpanReapplyOKSpanOsStatus) Validate() error {
+	switch s {
+	case "ok":
+		return nil
+	case "healed":
+		return nil
+	case "restoring":
+		return nil
+	case "card_missing":
+		return nil
+	case "blocked":
+		return nil
+	case "contested":
+		return nil
+	case "has_address":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.OtherMacs)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "other_macs",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.PacketsPerS)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "packets_per_s",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Verdict.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "verdict",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "ok":
+		return nil
+	case "own_only":
+		return nil
+	case "no_traffic":
+		return nil
+	case "no_link":
+		return nil
+	case "sensor_unreachable":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CorePostCoreNetworkSpanReapplyOKUnmanaged) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Files == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "files",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePostCoreNetworkSpanReapplyOKUnmanagedReason) Validate() error {
 	switch s {
 	case "foreign_netplan":
 		return nil
@@ -24658,6 +25724,24 @@ func (s *CorePutCoreNetworkBoxAddressOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.SpanOs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_os",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.SpanStatus.Validate(); err != nil {
 			return err
 		}
@@ -25020,6 +26104,81 @@ func (s CorePutCoreNetworkBoxAddressOKSpanFiltersItemType) Validate() error {
 	}
 }
 
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Action.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "action",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePutCoreNetworkBoxAddressOKSpanOsAction) Validate() error {
+	switch s {
+	case "reapply":
+		return nil
+	case "take_back":
+		return nil
+	case "choose_card":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CorePutCoreNetworkBoxAddressOKSpanOsStatus) Validate() error {
+	switch s {
+	case "ok":
+		return nil
+	case "healed":
+		return nil
+	case "restoring":
+		return nil
+	case "card_missing":
+		return nil
+	case "blocked":
+		return nil
+	case "contested":
+		return nil
+	case "has_address":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePutCoreNetworkBoxAddressOKSpanStatus) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -25255,6 +26414,24 @@ func (s *CorePutCoreNetworkInterfacesOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.SpanOs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_os",
 			Error: err,
 		})
 	}
@@ -25621,6 +26798,81 @@ func (s CorePutCoreNetworkInterfacesOKSpanFiltersItemType) Validate() error {
 	}
 }
 
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Action.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "action",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePutCoreNetworkInterfacesOKSpanOsAction) Validate() error {
+	switch s {
+	case "reapply":
+		return nil
+	case "take_back":
+		return nil
+	case "choose_card":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CorePutCoreNetworkInterfacesOKSpanOsStatus) Validate() error {
+	switch s {
+	case "ok":
+		return nil
+	case "healed":
+		return nil
+	case "restoring":
+		return nil
+	case "card_missing":
+		return nil
+	case "blocked":
+		return nil
+	case "contested":
+		return nil
+	case "has_address":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePutCoreNetworkInterfacesOKSpanStatus) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -25914,6 +27166,24 @@ func (s *CorePutCoreNetworkManagementOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.SpanOs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_os",
 			Error: err,
 		})
 	}
@@ -26280,6 +27550,81 @@ func (s CorePutCoreNetworkManagementOKSpanFiltersItemType) Validate() error {
 	}
 }
 
+func (s *CorePutCoreNetworkManagementOKSpanOs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Action.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "action",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePutCoreNetworkManagementOKSpanOsAction) Validate() error {
+	switch s {
+	case "reapply":
+		return nil
+	case "take_back":
+		return nil
+	case "choose_card":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CorePutCoreNetworkManagementOKSpanOsStatus) Validate() error {
+	switch s {
+	case "ok":
+		return nil
+	case "healed":
+		return nil
+	case "restoring":
+		return nil
+	case "card_missing":
+		return nil
+	case "blocked":
+		return nil
+	case "contested":
+		return nil
+	case "has_address":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePutCoreNetworkManagementOKSpanStatus) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -26577,6 +27922,24 @@ func (s *CorePutCoreNetworkNtpOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.SpanOs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_os",
 			Error: err,
 		})
 	}
@@ -26943,6 +28306,81 @@ func (s CorePutCoreNetworkNtpOKSpanFiltersItemType) Validate() error {
 	}
 }
 
+func (s *CorePutCoreNetworkNtpOKSpanOs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Action.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "action",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePutCoreNetworkNtpOKSpanOsAction) Validate() error {
+	switch s {
+	case "reapply":
+		return nil
+	case "take_back":
+		return nil
+	case "choose_card":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CorePutCoreNetworkNtpOKSpanOsStatus) Validate() error {
+	switch s {
+	case "ok":
+		return nil
+	case "healed":
+		return nil
+	case "restoring":
+		return nil
+	case "card_missing":
+		return nil
+	case "blocked":
+		return nil
+	case "contested":
+		return nil
+	case "has_address":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *CorePutCoreNetworkNtpOKSpanStatus) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -27223,6 +28661,24 @@ func (s *CorePutCoreNetworkSpanOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "span",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.SpanOs.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "span_os",
 			Error: err,
 		})
 	}
@@ -27583,6 +29039,81 @@ func (s CorePutCoreNetworkSpanOKSpanFiltersItemType) Validate() error {
 	case "host":
 		return nil
 	case "port":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *CorePutCoreNetworkSpanOKSpanOs) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Action.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "action",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePutCoreNetworkSpanOKSpanOsAction) Validate() error {
+	switch s {
+	case "reapply":
+		return nil
+	case "take_back":
+		return nil
+	case "choose_card":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s CorePutCoreNetworkSpanOKSpanOsStatus) Validate() error {
+	switch s {
+	case "ok":
+		return nil
+	case "healed":
+		return nil
+	case "restoring":
+		return nil
+	case "card_missing":
+		return nil
+	case "blocked":
+		return nil
+	case "contested":
+		return nil
+	case "has_address":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

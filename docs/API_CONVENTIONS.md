@@ -406,7 +406,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `unknown` | 404 | This link is not valid. | `POST /response/approve/{token}` |
 | `unknown_cve` | 404 | This CVE is not on the exploited list the box holds. The AI only explains CVEs the box has data for. | `POST /ai/cve/{id}/explain`; `POST /ai/cve/{id}/news` |
 
-#### HTTP 409 (123 codes)
+#### HTTP 409 (125 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -521,6 +521,8 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `connectivity_check_failed` | 409 | The box could not reach the network with the new settings, so it went back to the old ones. Check the address, prefix length and gateway, then try again. Backend only (run `reverted`). | `PUT /core/network/management` |
 | `reverted_by_reboot` | 409 | The box restarted before the change was confirmed, so it came back on the old address. Backend only (run `reverted`). | `POST /core/network/management/confirm` |
 | `span_card_in_use` | 409 | The box reaches its network through that card (a default route goes through it), so it cannot be the SPAN port. (the host's sentence, per reason: a Wi-Fi card, a bond, bridge or VLAN built on it, or the box's own network settings give it an address, DHCP, a gateway, routes or VLANs) Backend only: host `span_card_in_use` (`net.span`). | `PUT /core/network/span`; `PUT /core/network/interfaces` |
+| `span_not_saved` | 409 | SPAN capture is not saved on, so there is nothing to set up again. | `POST /core/network/span/reapply` |
+| `span_card_missing` | 409 | The saved SPAN card is not in the box. Choose another card. | `POST /core/network/span/reapply` |
 | `span_backend_unsupported` | 409 | NetworkManager runs on this box, so Vedette does not set its cards. Set <card> up without an address in NetworkManager (or mark it unmanaged and bring it up), then choose it again. (or: systemd-networkd does not run, with the ifupdown lines; or Vedette's networkd file was changed) Backend only: host `span_backend_unsupported`. | `PUT /core/network/span`; `PUT /core/network/interfaces` |
 | `span_network_managed` | 409 | Vedette manages this box's network: its SPAN port is set with the rest of the network. Backend only: a box handed over between the read and the change. | `PUT /core/network/span`; `PUT /core/network/interfaces` |
 | `management_not_set` | 409 | Vedette has not set up this box's network yet. Save the management address first, then change the other settings. Backend only: the host manages the network but has not written any configuration yet, so there is nothing to merge a SPAN port into (NTP needs none: `net.ntp`; a box whose network is set outside Vedette takes its SPAN port through `net.span`). | `PUT /core/network/span`; `PUT /core/network/interfaces` |

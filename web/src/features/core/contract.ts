@@ -338,13 +338,19 @@ export const NetInterface = z.object({ name: z.string(), role: IfaceRole, link: 
 export const Management = z.object({ mode: z.enum(['dhcp', 'static']), address: z.string().nullable(), prefix: z.number().int().nullable(), gateway: z.string().nullable(), dns: z.array(z.string()) })
 export const SpanExtract = z.object({ dns: z.boolean(), tls_sni: z.boolean(), http_host: z.boolean(), flows: z.boolean(), headers: z.boolean().describe('The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box\'s own network only (of a web request only the kind of system is kept). On by default') }).describe('What is read from mirrored traffic. Packet contents are never stored.')
 export const SpanFilter = z.object({ type: z.enum(['cidr', 'host', 'port']), value: z.string() })
-export const SpanConfig = z.object({ enabled: z.boolean(), interface: z.string().nullable(), extract: SpanExtract, filters: z.array(SpanFilter), cpu_percent: z.number().int().min(5).max(50), memory_mb: z.number().int().min(128).max(2048) })
+export const SpanConfig = z.object({ enabled: z.boolean(), interface: z.string().nullable().describe('The card saved for SPAN (the person\'s choice). The card the box has set up now is span_status.interface; span_os says why they differ'), extract: SpanExtract, filters: z.array(SpanFilter), cpu_percent: z.number().int().min(5).max(50), memory_mb: z.number().int().min(128).max(2048) })
 // What a PUT sends: headers may be left out (a client written before the switch): the stored value stays, on by default
 export const SpanConfigPut = SpanConfig.extend({ extract: SpanExtract.extend({ headers: z.boolean().optional().describe('Left out: the stored value stays (on by default)') }) })
 export const SpanStatus = z.object({
   verdict: z.enum(['off', 'ok', 'own_only', 'no_traffic', 'no_link', 'sensor_unreachable']).describe('sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is retried at every look); own_only = packets arrive but only the box\'s own; no_traffic = link up, nothing arrives; no_link = no cable signal'),
   interface: z.string().nullable(), packets_per_s: z.number().int(), other_macs: z.number().int().describe('Distinct source MAC addresses other than the box\'s own'), last_packet_at: ts.nullable(),
 })
+export const SpanOS = z.object({
+  status: z.enum(['ok', 'healed', 'restoring', 'card_missing', 'blocked', 'contested', 'has_address']).describe('How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address'),
+  reason: z.string().nullable().describe('blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code'),
+  card: z.string().nullable(), mac: z.string().nullable(), since: ts.nullable(),
+  action: z.enum(['reapply', 'take_back', 'choose_card']).nullable().describe('The one thing a person can do here; null = nothing in the app'),
+}).describe('The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying')
 export const NtpConfig = z.object({ mode: z.enum(['default', 'custom']), servers: z.array(z.string()).describe('Only for mode custom; empty for the default pool') })
 export const PendingManagement = z.object({ expires_at: ts, previous_address: z.string().nullable(), window_s: z.number().int().describe('Seconds the box waits for the confirmation (the whole window, not what is left)'), reboot_at: ts.nullable().describe('Set when the box could not go back to the old settings by itself: it restarts at this time, and the saved settings on disk are the old ones') })
 export const BoxAddress = z.object({
@@ -360,7 +366,7 @@ export const NetUnmanaged = z.object({
   files: z.array(z.string()).describe('The netplan files that set the network, as full paths (at most 16); empty for the other reasons'),
 })
 export const NetworkState = z.object({
-  interfaces: z.array(NetInterface), management: Management, box_address: BoxAddress, span: SpanConfig, span_status: SpanStatus, ntp: NtpConfig,
+  interfaces: z.array(NetInterface), management: Management, box_address: BoxAddress, span: SpanConfig, span_status: SpanStatus, span_os: SpanOS.nullable(), ntp: NtpConfig,
   default_ntp: z.string(), decoy_ips: z.array(z.string()), pending: PendingManagement.nullable().describe('A management address change waiting for confirmation from the new address; the box reverts at expires_at'),
   unmanaged: NetUnmanaged.nullable().describe('Set when the box\'s network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network'),
 })
@@ -524,6 +530,7 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/core/network/management/confirm', summary: 'Confirm the pending management change from the new address (409 when none is pending or it expired)', stories: ['S-CORE-8'], role: 'admin', response: NetworkState },
   { method: 'post', path: '/core/network/management/revert', summary: 'Cancel the pending management change now and go back to the old settings', stories: ['S-CORE-8'], role: 'admin', response: NetworkState },
   { method: 'put', path: '/core/network/span', summary: 'SPAN capture: port, what is extracted, exclusion filters, CPU and memory cap. The management interface cannot be the SPAN port (409); turning it on needs a port and at least one extraction', stories: ['S-CORE-8', 'S-INV-1', 'S-LOG-4'], role: 'admin', body: SpanConfigPut, response: NetworkState },
+  { method: 'post', path: '/core/network/span/reapply', summary: 'Set up the saved SPAN card on the box again now (also takes back control after the box stopped putting the setting back). 409 span_not_saved, span_card_missing, span_network_managed', stories: ['S-CORE-8'], role: 'admin', response: NetworkState },
   { method: 'get', path: '/core/network/span/status', summary: 'Live mirrored-traffic status: packets/s, other MACs, last packet, health verdict', stories: ['S-CORE-8', 'S-INV-1'], role: 'viewer', response: SpanStatus },
   { method: 'put', path: '/core/network/ntp', summary: 'NTP servers: default pool or your own (1 to 4)', stories: ['S-CORE-8'], role: 'admin', body: NtpConfig, response: NetworkState },
   { method: 'put', path: '/core/network/box-address', summary: 'Box address: the host name or IPv4 address the LAN reaches the box at, used by every link the box makes; empty goes back to the management address. 400 bad_box_address for a URL, a port, a path or anything that is not a host name or IPv4 address. The box re-issues its own certificate with it', stories: ['S-CORE-8', 'S-NOT-1', 'S-RESP-3'], role: 'admin', body: BoxAddressBody, response: NetworkState },

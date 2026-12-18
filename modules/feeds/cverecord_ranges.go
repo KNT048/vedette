@@ -752,6 +752,9 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, par
 		}
 		var limited bool
 		plats, limited = entryModels(a.Platforms)
+		if limited && plats == nil && models && len(a.Versions) <= recordMaxVersions {
+			plats = splitModels(a.Platforms) // a list too long for one name, ended by ";" or joined with "and": its model names
+		}
 		if len(a.Versions) > recordMaxVersions || limited && (!models || plats == nil) {
 			// left out: any affected or unknown version that names releases, or every release on those models (defaultStatus affected)
 			partial = partial || len(a.Versions) > recordMaxVersions || cnaDefault(a.DefaultStatus) == DefaultAffected ||
@@ -904,6 +907,42 @@ func entryModels(ps []string) (models []string, limited bool) {
 		models = append(models, p)
 	}
 	return models, true
+}
+
+// negationRE says a platform text names the models an entry does NOT hold on ("All non-SRX Series and SRX100", "except EX4300"):
+// the models it lists are then the exceptions, so it is no list of models and is never kept as one.
+var negationRE = regexp.MustCompile(`(?i)\b(all|any|non|except|excluding|other|others|not)\b|non-`)
+
+// modelSplitRE separates the model names of a platform text: a comma, a semicolon, or the word "and".
+var modelSplitRE = regexp.MustCompile(`\s*(?:,|;|\s+and\s+)\s*`)
+
+// splitModels is the model names of a platform list entryModels could not keep whole (longer than a model name may be, ended by a
+// semicolon, joined with "and"): each name on its own, once each, in order. nil when a text states a negation (negationRE), a name is
+// not printable, holds a quote, a semicolon or a backslash, or is longer than a name may be, or there are too many: the entry is then
+// left out as before. Names are never merged or guessed at ("SRX550m SRX650" stays one name).
+func splitModels(ps []string) []string {
+	var out []string
+	for _, p := range ps {
+		if negationRE.MatchString(p) {
+			return nil
+		}
+		for _, m := range modelSplitRE.Split(strings.Join(strings.Fields(p), " "), -1) {
+			m = strings.TrimRight(strings.TrimSpace(m), ".")
+			if m == "" {
+				continue
+			}
+			if len(m) > recordMaxModel || !printableASCII(m) || strings.ContainsAny(m, "\"'`;\\") {
+				return nil
+			}
+			if !slices.Contains(out, m) {
+				out = append(out, m)
+			}
+		}
+	}
+	if len(out) == 0 || len(out) > recordMaxModels {
+		return nil
+	}
+	return out
 }
 
 // unaffectedRows keeps the version ranges an entry explicitly states as unaffected ("0" lessThan "24.4R1", "0" lessThan "6.19",

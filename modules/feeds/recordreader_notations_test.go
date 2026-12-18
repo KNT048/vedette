@@ -1,7 +1,9 @@
 package feeds
 
 import (
+	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -46,3 +48,66 @@ func TestParseCVERecord_JuniperFixPerBranchKeepsTheBranchBetweenTwoFixes(t *test
 		}
 	}
 }
+
+// Juniper's records limit an entry to the models it holds on ("platforms"). The reader keeps those models with the rows
+// (ModelLimited: a row that only supports "not affected" outside its models, never "affected"). A list longer than a model name may be,
+// or ended by ";", or joined with "and", was kept as no model and the whole entry was left out as one unread marker. Such a list is
+// split into its model names; a list that says "all" or "non-" something, or "except", states a negation and stays left out (the veto),
+// as does a name that holds a quote or a backslash. Real platform texts of CVE-2018-0034, CVE-2018-0060, CVE-2018-0049 and CVE-2021-0271.
+func TestParseCVERecord_JunosModelListsAreKeptAsModelRows(t *testing.T) {
+	t.Parallel()
+	const long = "EX2200/VC, EX3200, EX3300/VC, EX4200, EX4300, EX4550/VC, EX4600, EX6200, EX8200/VC (XRE), QFX3500, QFX3600, QFX5100"
+	for _, tc := range []struct {
+		name, platforms string
+		want            []string // nil: left out as an unread marker
+	}{
+		{"a long list (CVE-2018-0060)", long, []string{"EX2200/VC", "EX3300/VC", "EX4550/VC", "EX8200/VC (XRE)", "QFX5100"}},
+		{"ended by a semicolon (CVE-2018-0034)", long + ";", []string{"EX2200/VC", "EX3300/VC", "EX4550/VC", "EX8200/VC (XRE)", "QFX5100"}},
+		{"joined with and (CVE-2018-0049)", "SRX100, SRX110, SRX210, SRX220, SRX240m, SRX550m SRX650, SRX300, SRX320, SRX340, SRX345, SRX1500, SRX4100, SRX4200, SRX4600 and vSRX",
+			[]string{"SRX100", "SRX550m SRX650", "SRX4600", "vSRX"}},
+		{"a long list of series (CVE-2021-0271)", "EX2200-C Series, EX3200 Series, EX3300 Series, EX4200 Series, EX4500 Series, EX4550 Series, EX6210 Series, EX8208 Series, EX8216 Series",
+			[]string{"EX2200-C Series", "EX8216 Series"}},
+		{"a short list is kept as it was", "EX4300", []string{"EX4300"}},
+		{"a negation (CVE-2018-0049)", "All non-SRX Series and SRX100, SRX110, SRX210, SRX220, SRX240m, SRX550m SRX650, SRX300, SRX320, SRX340, SRX345, SRX1500, SRX4100, SRX4200, SRX4600 and vSRX", nil},
+		{"except, long enough to be split", "All Series except EX4200, EX4300, EX4400, EX4500, EX4550, EX4600, EX4650, EX9200, EX9250, QFX5100, QFX5110, QFX5120", nil},
+		{"a quote", `EX4300, "EX4600"`, nil},
+	} {
+		got, err := ParseCVERecord(record(`{"vendor":"Juniper Networks","product":"Junos OS","platforms":[`+jsonString(tc.platforms)+`],"versions":[`+
+			`{"version":"14.1X53","lessThan":"14.1X53-D47","status":"affected","versionType":"custom"}]}`), "CVE-2026-1000")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var models []string
+		unread := false
+		for _, r := range got.Ranges {
+			if r.Unread() {
+				unread = true
+			}
+			if r.ModelLimited() {
+				models = r.Platforms
+			}
+		}
+		if tc.want == nil {
+			if models != nil || !unread {
+				t.Errorf("%s: kept models %v, unread marker %v; want left out", tc.name, models, unread)
+			}
+			continue
+		}
+		if unread || len(models) == 0 {
+			t.Errorf("%s: unread marker %v, models %v; want kept as model rows", tc.name, unread, models)
+			continue
+		}
+		for _, w := range tc.want {
+			if !slices.Contains(models, w) {
+				t.Errorf("%s: models %q lack %q", tc.name, models, w)
+			}
+		}
+		for _, m := range models {
+			if len(m) > recordMaxModel || strings.ContainsAny(m, ";,\"") {
+				t.Errorf("%s: model %q is not a clean name", tc.name, m)
+			}
+		}
+	}
+}
+
+func jsonString(s string) string { b, _ := json.Marshal(s); return string(b) }

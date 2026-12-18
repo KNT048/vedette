@@ -181,6 +181,17 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     await waitFor(() => expect(screen.getByTestId('check-card')).toHaveTextContent('Vedette doesn\'t know what runs on it'), T)
   })
 
+  it('no card on a device that can be checked, nor on one not added yet (the box sends it no check state)', async () => {
+    assetsStore.update((l) => [...l, dev({ id: 'a-chk-ok', ip: '192.0.2.15', mac: '70:4c:a5:00:10:15', hostname: 'CAM-OK', kind: 'camera', software: [line('s-chk-ok', 'Hikvision camera', '5.7.3')] }),
+      dev({ id: 'a-chk-new', ip: '192.0.2.16', mac: '70:4c:a5:00:10:16', hostname: 'CAM-NEW', kind: 'camera', approved: false, model: obs('DS-2CD2043G2') })])
+    for (const id of ['a-chk-ok', 'a-chk-new']) {
+      const { unmount } = renderApp(`/devices/${id}`, { role: 'operator' })
+      expect(await screen.findByRole('heading', { level: 1 }, T)).toBeInTheDocument()
+      expect(screen.queryByTestId('check-card')).toBeNull()
+      unmount()
+    }
+  })
+
   it('a viewer sees the card with its actions off and the reason', async () => {
     renderApp(`/devices/${CAM.id}`, { role: 'viewer' })
     const card = await screen.findByTestId('check-card', undefined, T)

@@ -65,3 +65,32 @@ func TestSameShape(t *testing.T) {
 		t.Fatal("SameShape")
 	}
 }
+
+// Two all-numeric versions are one notation only when their groups agree: a single number never orders against a dotted version (an HP
+// date code "20170728" is no release "4.11.2.1"), a date or build code of six or more digits never against a short number, and dotted
+// versions order when one is the other with trailing groups left off ("1.0.4" against "1.0.4.152").
+func TestSameShape_NumericGroupsMustAgree(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		same bool
+	}{
+		{"20170728", "4.11.2.1", false}, // an HP date code against a FutureSmart release
+		{"4.11.2.1", "20170728", false},
+		{"20170728", "20180101", true}, // two date codes
+		{"20170728", "3", false},       // a date code against a short number
+		{"3", "4", true},
+		{"7", "1.2", false}, // a single number against a dotted one
+		{"1.0.4", "1.0.4.152", true},
+		{"V5.5.83 build 190221", "5.5.83", true},
+		{"80.000.60.000", "80.000.61.000", true},
+		{"1.14b06", "1.14b07", true},
+		{"201707b28", "4.11b2", false}, // the rule holds inside every run
+	} {
+		if got := SameShape(tc.a, tc.b); got != tc.same {
+			t.Errorf("SameShape(%q, %q) = %v, want %v", tc.a, tc.b, got, tc.same)
+		}
+		if _, ok := CompareShaped(tc.a, tc.b); ok != tc.same {
+			t.Errorf("CompareShaped(%q, %q) ok = %v, want %v", tc.a, tc.b, ok, tc.same)
+		}
+	}
+}

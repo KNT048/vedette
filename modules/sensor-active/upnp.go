@@ -261,9 +261,7 @@ type upnpRow struct {
 // sensorlink.MaxUPnPTargets, oldest announcement first, each one's policy read again right before the job. It is the job
 // "upnp-round" (every minute, any time of day: INV-3's discovery exception). A LOCATION kept upnpPendTTL without being asked goes.
 func (s *Service) UPnPRound(ctx context.Context) error {
-	if !s.upnpMu.TryLock() {
-		return nil
-	}
+	s.upnpMu.Lock() // rounds run one after another: a round that finds the last one still asking waits for it (INV-28: no wait gives up)
 	defer s.upnpMu.Unlock()
 	now := s.clock().UTC()
 	if err := s.db.Write(ctx, func(tx *sql.Tx) error {

@@ -1218,7 +1218,7 @@ CREATE TABLE sa_upnp (
     pending_at  TEXT    CHECK (pending_at IS NULL OR pending_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     keys        TEXT    NOT NULL DEFAULT '' CHECK (length(keys) <= 67),
     last_get_at TEXT    CHECK (last_get_at IS NULL OR last_get_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    outcome     TEXT    CHECK (outcome IS NULL OR outcome IN ('ok', 'timeout', 'refused', 'status', 'redirect', 'too_big', 'encoding', 'not_xml', 'parse', 'mac_moved', 'off_link', 'error')),
+    outcome     TEXT    CHECK (outcome IS NULL OR (length(outcome) BETWEEN 1 AND 16 AND outcome NOT GLOB '*[^a-z_]*')), -- the closed list is sensorlink's UPnP outcomes (Go)
     failures    INTEGER NOT NULL DEFAULT 0 CHECK (failures >= 0),
     next_at     TEXT    CHECK (next_at IS NULL OR next_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     CHECK ((pending_url IS NULL) = (pending_key IS NULL) AND (pending_url IS NULL) = (pending_at IS NULL))

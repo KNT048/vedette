@@ -78,8 +78,12 @@ describe('sidebar groups (docs/UI.md §2)', () => {
     off('honeypot', 'logs', 'response', 'ai', 'reports', 'scan')
     renderApp('/')
     const nav = within(await mainNav())
-    // While the module list loads every entry shows; wait for the box's own list.
-    await waitFor(() => expect(nav.queryByRole('button', { name: /Detect/ })).toBeNull())
+    // While the module list loads every entry shows; wait for the box's own list, drawn whole (the Assets group is in it): the
+    // Detect group going away alone can be seen in a render before the rest of the list is drawn.
+    await waitFor(() => {
+      expect(nav.queryByRole('button', { name: /Detect/ })).toBeNull()
+      expect(nav.getByRole('button', { name: 'Assets' })).toBeInTheDocument()
+    })
     expect(nav.getByRole('link', { name: named('Incidents') })).toBeInTheDocument()
     // Search is not a sidebar entry: the top bar's search (⌘K) leads to it on every page, for every role
     expect(nav.queryByRole('link', { name: 'Search' })).toBeNull()

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,34 +26,59 @@ import (
 func TestRecogOnOffReplayIsByteIdentical(t *testing.T) {
 	t.Parallel()
 	corpus := replayCorpus(t)
-	off, offStack := replayRun(t, corpus, false)
-	on, onStack := replayRun(t, corpus, true)
-	if len(on) != len(off) || len(on) != len(corpus)*replayScenarios {
-		t.Fatalf("%d and %d runs for %d texts", len(on), len(off), len(corpus))
-	}
-	for i := range on {
-		if on[i] != off[i] {
-			a, b := strings.Split(off[i], "\n"), strings.Split(on[i], "\n")
-			for j := range min(len(a), len(b)) {
-				if a[j] != b[j] {
-					t.Fatalf("run %d (%s): recog on and off differ at line %d\n--- off\n%s\n--- on\n%s", i, replayName(corpus, i), j, a[j], b[j])
+	// The texts are played in chunks, each on its own stack: every device page lists the devices that may be the same machine, and in
+	// this fixture all devices look alike (one vendor block, one OS), so the cost of a page grows with the devices in the stack and the
+	// cost of the whole run with their square. One stack of every text took minutes unraced and tens of minutes under the race detector.
+	var runs, findings, readings, readingsOff atomic.Int64
+	t.Run("chunks", func(t *testing.T) {
+		for lo := 0; lo < len(corpus); lo += replayChunk {
+			chunk := corpus[lo:min(lo+replayChunk, len(corpus))]
+			t.Run(fmt.Sprintf("texts_%d", lo), func(t *testing.T) {
+				t.Parallel()
+				off, offStack := replayRun(t, chunk, false)
+				on, onStack := replayRun(t, chunk, true)
+				if len(on) != len(off) || len(on) != len(chunk)*replayScenarios {
+					t.Fatalf("%d and %d runs for %d texts", len(on), len(off), len(chunk))
 				}
-			}
-			t.Fatalf("run %d (%s): recog on and off differ in length", i, replayName(corpus, i))
+				for i := range on {
+					if on[i] != off[i] {
+						a, b := strings.Split(off[i], "\n"), strings.Split(on[i], "\n")
+						for j := range min(len(a), len(b)) {
+							if a[j] != b[j] {
+								t.Fatalf("run %d (%s): recog on and off differ at line %d\n--- off\n%s\n--- on\n%s", i, replayName(chunk, i), j, a[j], b[j])
+							}
+						}
+						t.Fatalf("run %d (%s): recog on and off differ in length", i, replayName(chunk, i))
+					}
+				}
+				runs.Add(int64(len(on)))
+				findings.Add(int64(countRows(t, offStack, `SELECT count(*) FROM fnd_finding`)))
+				readings.Add(int64(countRows(t, onStack, `SELECT count(*) FROM inv_recog`)))
+				readingsOff.Add(int64(countRows(t, offStack, `SELECT count(*) FROM inv_recog`) + countRows(t, offStack, `SELECT count(*) FROM inv_says`)))
+			})
 		}
+	})
+	if t.Failed() {
+		return
+	}
+	if int(runs.Load()) != len(corpus)*replayScenarios {
+		t.Fatalf("%d runs for %d texts", runs.Load(), len(corpus))
 	}
 	// not vacuous: findings exist in the fixture, and with the fingerprints on the texts were read into suggestions only
-	if n := countRows(t, offStack, `SELECT count(*) FROM fnd_finding`); n == 0 {
+	if findings.Load() == 0 {
 		t.Fatal("the fixture opens no finding: the comparison proves nothing")
 	}
-	if n := countRows(t, onStack, `SELECT count(*) FROM inv_recog`); n < len(corpus)/2 {
+	if n := int(readings.Load()); n < len(corpus)/2 {
 		t.Fatalf("only %d readings with recog on: the corpus is not read", n)
 	}
-	if n := countRows(t, offStack, `SELECT count(*) FROM inv_recog`) + countRows(t, offStack, `SELECT count(*) FROM inv_says`); n != 0 {
+	if n := readingsOff.Load(); n != 0 {
 		t.Fatalf("recog off kept %d rows", n)
 	}
-	t.Logf("%d texts x %d situations = %d runs, byte-identical on and off", len(corpus), replayScenarios, len(on))
+	t.Logf("%d texts x %d situations = %d runs, byte-identical on and off", len(corpus), replayScenarios, runs.Load())
 }
+
+// replayChunk is the number of texts played on one stack.
+const replayChunk = 24
 
 const replayScenarios = 6
 

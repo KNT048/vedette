@@ -750,8 +750,8 @@ func (s *Service) AnswerQuestion(ctx context.Context, id, answer, note, user str
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = ?, answered_by = ?, answered_at = ? WHERE id = ?`,
-			answer, user, store.FormatTS(now), x.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = ?, answered_by = ?, answered_at = ?, answered_how = ? WHERE id = ?`,
+			answer, user, store.FormatTS(now), AnsweredByPerson, x.ID); err != nil {
 			return fmt.Errorf("findings: answering a question: %w", err)
 		}
 		detail := questionAuditDetail(x, "answered "+strings.ReplaceAll(answer, "_", " "))

@@ -503,7 +503,8 @@ func goneTrigger(g gateGone, how goneHow, saidBy, note string, now time.Time) Tr
 			note = sharedIdentityWithdrawnNote
 		}
 	}
-	tr := Trigger{Kind: TrGone, At: now, Via: how.via, FromVersion: how.from, ToVersion: how.to, Actor: how.by, Corrected: how.corrected, Note: note}
+	tr := Trigger{Kind: TrGone, At: now, Via: how.via, FromVersion: how.from, ToVersion: how.to, Actor: how.by, Corrected: how.corrected, Note: note,
+		Answered: how.answer}
 	if saidBy != "" && how.via == ViaDataCorrected && how.by == "" {
 		tr.Actor, tr.Corrected = saidBy, true
 	}

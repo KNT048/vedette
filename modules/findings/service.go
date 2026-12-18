@@ -372,6 +372,8 @@ func whyWords(why string) string {
 		return "the accepted risk reached its last day"
 	case WhyPerson:
 		return "a person reopened it"
+	case WhyUndecided:
+		return "undecided: a question about it is open"
 	}
 	return codeWords(why)
 }
@@ -1266,9 +1268,15 @@ func (s *Service) personStep(ctx context.Context, id string, t Trigger) (Finding
 					return err
 				}
 			}
+			if t.Answered, err = answeredClose(ctx, tx, f); err != nil {
+				return err
+			}
 		}
 		out, _, err = s.step(ctx, tx, f, false, t, quiet)
-		return err
+		if err != nil || !t.Answered {
+			return err
+		}
+		return s.takeBackAnswer(ctx, tx, f, t.Actor) // the reopen says the answer that closed it was wrong: its question is asked again
 	})
 	return out, err
 }

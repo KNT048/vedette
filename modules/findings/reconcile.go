@@ -44,7 +44,8 @@ func storedLine(id string) string {
 //   - every finding of the device that was detected until now, whose CVE is in vulns and that this match no longer detects, goes
 //     away the way the data says (goneVia) when the closing gate proves it gone or for an exit that is not data, else it is held open
 //     (gateGoneOf, M-3a): a safe check's proof or a person's confirmation holds against data alone (Transition); a close Vedette made
-//     before the gate decided closes is asked of the gate once (recheck);
+//     before the gate decided closes is asked of the gate once (recheck); a close the reporting window made beside a question this match
+//     asks of its pair is asked of the gate the same way (undecided: held open unless the gate proves it gone, M-15);
 //   - the device's questions become those of qm (the match of the whole list), and a question a person answered of a pair a rule of
 //     what the match no longer opens ruled out stays with its answer (answeredSilenced).
 //
@@ -52,6 +53,10 @@ func storedLine(id string) string {
 func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []Vuln, judged map[string]bool, m, qm MatchResult, existing []Finding, now time.Time, emit func(string, any), shadow bool) (UpsertResult, error) {
 	a.memo = &deviceMemo{} // its rows do not change here: the closing gate reads them once for every gone finding (deviceMemo)
 	var res UpsertResult
+	stored, err := questionsOf(ctx, tx, a.ID) // the device's questions as stored before this match, with their answers
+	if err != nil {
+		return res, err
+	}
 	byKey := make(map[string]Finding, len(existing))
 	for _, f := range existing {
 		byKey[lineKey(f.CVE, f.SoftwareID)] = f
@@ -128,7 +133,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 				if ok && s.rates() {
 					d.Urgency = 0 // the urgency pass that follows rates and tells an existing finding's rise (Tell), not the match
 				}
-				g, evs, err := s.step(ctx, tx, f, !ok, Trigger{Kind: TrDetected, At: now, Detection: d}, emit)
+				g, evs, err := s.step(ctx, tx, f, !ok, Trigger{Kind: TrDetected, At: now, Detection: d, Answered: ok && answerClose(f, stored)}, emit)
 				if err != nil {
 					return res, fmt.Errorf("findings: %s on %s: %w", x.CVE, a.ID, err)
 				}
@@ -159,7 +164,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	}
 	qs = append(qs, kept...) // a person's answer to a pair a rule of what the match no longer opens ruled out holds (silence.go)
 	keyQuestions(qs, lines, byCVE)
-	dets, qs, said, err := s.checkedDetections(ctx, tx, a, lines, byCVE, qs, existing, now)
+	dets, qs, said, err := s.checkedDetections(ctx, tx, a, lines, byCVE, qs, stored, existing, now)
 	personSaid := said.person
 	if err != nil {
 		return res, err
@@ -177,7 +182,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		} else if s.rates() {
 			d.Urgency = 0
 		}
-		g, evs, err := s.step(ctx, tx, f, !ok, Trigger{Kind: TrDetected, At: now, Detection: d}, emit)
+		g, evs, err := s.step(ctx, tx, f, !ok, Trigger{Kind: TrDetected, At: now, Detection: d, Answered: ok && answerClose(f, stored)}, emit)
 		if err != nil {
 			return res, fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
 		}
@@ -214,6 +219,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	if err != nil {
 		return res, err
 	}
+	asked, answers := openQuestions(qs, stored), personAnswers(qs, stored)
 	for _, f := range existing {
 		k := lineKey(f.CVE, f.SoftwareID)
 		if seen[k] {
@@ -230,7 +236,13 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		// open means detected: an open finding the match no longer detects (one reopened before Transition closed such a reopen) is
 		// judged now, also when the pass no longer reads its CVE (it left the catalogue)
 		stale := f.State == StateOpen && !f.Detected
-		if !f.Detected && !stale {
+		// a close an earlier release made only because the CVE grew older than the reporting window, beside a question this match asks of
+		// its pair, is undecided: asked of the gate like a finding that went away, it opens again held unless the gate proves it gone. A
+		// window close a person's own answer to the pair's question now speaks for is asked the same way, and closes as their answer
+		answer, answered := answers[k]
+		undecided := f.windowClosed() && asked[k]
+		spoken := f.windowClosed() && answered
+		if !f.Detected && !stale && !undecided && !spoken {
 			continue
 		}
 		how := goneVia(a, lines, f, proofs, said.withdrawn[k]) // a safe check's proof or a person's confirmation holds against data alone (Transition)
@@ -244,16 +256,27 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		if personSaid[k] != "" && aiOpened(f) {
 			saidBy = personSaid[k] // the person's answer on the AI's reading (or rejection of it) ended it
 		}
-		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || saidBy != "", communityShadow(sts, lines, byCVE, f), now)
+		shared := communityShadow(sts, lines, byCVE, f)
+		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || saidBy != "", shared, now)
+		note := proofReason(how.via, proofs[k])
+		if !g.closes() && answered && (f.State == StateOpen || f.windowClosed()) {
+			// nothing in the data decides the pair, and a person answered its question "not affected": their word closes it, an exit (a
+			// person's own handling of the finding stands as it is)
+			how, note = goneHow{via: ViaDataCorrected, by: answer.AnsweredBy, answer: true}, answeredNote(answer, clean(lines[f.SoftwareID].sw.Display))
+			g = gateGoneOf(a, lines, byCVE, vulns, f, how.via, true, shared, now)
+		}
 		if !g.closes() && g.why == "" && how.via == ViaVersionMoved { // held after an update: say what the device runs now and why
 			g.why = movedWhy(clean(lines[f.SoftwareID].sw.Display), how, byCVE[f.CVE], GateCause(cmp.Or(g.cause, string(CauseNoProof))))
 		}
-		_, evs, err := s.step(ctx, tx, f, false, goneTrigger(g, how, saidBy, proofReason(how.via, proofs[k]), now), emit)
+		_, evs, err := s.step(ctx, tx, f, false, goneTrigger(g, how, saidBy, note, now), emit)
 		if err != nil {
 			return res, fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
 		}
 		if slices.ContainsFunc(evs, func(e Event) bool { return e.Kind == EvHandled }) {
 			res.Closed++
+		}
+		if undecided && slices.ContainsFunc(evs, func(e Event) bool { return e.Kind == EvReopened }) {
+			res.Reopened++
 		}
 		if shadow { // the pass's report: what the gate decided for every finding that went away
 			s.covers.recordGone(g)
@@ -263,8 +286,26 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	if err := s.checkMitigations(ctx, tx, a, existing, now, emit); err != nil {
 		return res, err
 	}
-	if err := replaceQuestions(ctx, tx, a.ID, qs, now); err != nil {
+	cleared, err := replaceQuestions(ctx, tx, a.ID, qs, now)
+	if err != nil {
 		return res, err
+	}
+	// an answer given for a version the line no longer has is asked again: the finding it closed is undecided again, held
+	for _, x := range cleared {
+		fs, err := queryFindings(ctx, tx, `asset_id = ? AND cve = ? AND ifnull(software_id, '') = ?`, a.ID, x.CVE, x.SoftwareID)
+		if err != nil {
+			return res, err
+		}
+		for _, f := range fs {
+			if !f.answerClosedBy(x) {
+				continue
+			}
+			note := "reopened: the version changed after " + x.AnsweredBy + " answered not affected; the question is asked again"
+			if _, _, err := s.step(ctx, tx, f, false, Trigger{Kind: TrHeld, At: now, Cause: CauseNoProof, Answered: true, Note: note}, emit); err != nil {
+				return res, fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
+			}
+			res.Reopened++
+		}
 	}
 	n, err := countQuestions(ctx, tx, a.ID)
 	if err != nil {
@@ -272,6 +313,66 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	}
 	res.Questions = n
 	return res, nil
+}
+
+// openQuestions is the pairs (lineKey) device's questions qs ask about that are not answered, read from the stored rows (stored): a
+// question of one CVE, or each CVE a question of a line lists. A row answered as stored (by a person, by Ignore questions, from the AI's
+// proposal) is no open question for the CVEs it was answered for, nor is a CVE whose answer under another kind still applies
+// (answeredFor); a CVE that joined an answered group since is open (replaceQuestions asks it again).
+func openQuestions(qs, stored []Question) map[string]bool {
+	byKey := make(map[string]Question, len(stored))
+	for _, q := range stored {
+		byKey[q.key()] = q
+	}
+	out := map[string]bool{}
+	for _, q := range qs {
+		if q.Answer != "" {
+			continue
+		}
+		was := byKey[q.key()]
+		if was.Detail.Version != "" && was.Detail.Version != q.Detail.Version {
+			was = Question{} // answered for another version: asked again (replaceQuestions), its answer is no word on this one
+		}
+		for _, cve := range append([]string{q.CVE}, q.Detail.CVEList...) {
+			if cve == "" || was.Answer != "" && (q.CVE != "" || slices.Contains(was.Detail.CVEList, cve)) {
+				continue
+			}
+			if _, ok := answeredFor(stored, q.SoftwareID, cve, q.Detail.Version); ok {
+				continue
+			}
+			out[lineKey(cve, q.SoftwareID)] = true
+		}
+	}
+	return out
+}
+
+// personAnswers is, by pair (lineKey), a person's own "not affected" answer to the question of exactly that pair that this match
+// still asks (qs; the answer as stored: answeredFor): their word on the pair, which closes a finding of it nothing in the data decides
+// (M-3a). An answer Ignore questions wrote, one taken from the AI's proposal, or one to a question of several CVEs is no such word.
+func personAnswers(qs, stored []Question) map[string]Question {
+	out := map[string]Question{}
+	for _, q := range qs {
+		if q.CVE == "" {
+			continue
+		}
+		if was, ok := answeredFor(stored, q.SoftwareID, q.CVE, q.Detail.Version); ok && was.CVE == q.CVE && was.Answer == AnswerNotAffected &&
+			was.AnsweredHow == AnsweredByPerson {
+			out[lineKey(q.CVE, q.SoftwareID)] = was
+		}
+	}
+	return out
+}
+
+// answeredNote is the closing note of a finding a person's "not affected" answer to its question closed (their handling, via person):
+// whose answer, about which CVE on which software line, and when.
+func answeredNote(q Question, software string) string {
+	return clipBytes("closed: "+q.AnsweredBy+" answered not affected to the question about "+q.CVE+" on "+cmp.Or(software, "this device")+
+		" ("+q.AnsweredAt.UTC().Format(time.DateOnly)+"); nothing in the data decides it", 600)
+}
+
+// answerClose says f is a person's close their own stored "not affected" answer to its pair's question made (answerClosedBy).
+func answerClose(f Finding, stored []Question) bool {
+	return slices.ContainsFunc(stored, f.answerClosedBy)
 }
 
 // recheck asks the closing gate once about finding f, which Vedette closed as data_corrected before the gate decided closes
@@ -470,6 +571,7 @@ type goneHow struct {
 	via                 Via
 	from, to, by        string
 	corrected, rejected bool
+	answer              bool // by's own "not affected" answer to the pair's question closes it as their handling (Trigger.Answered)
 	identity            bool // shared_research_withdrawn of a shared identification, not of a reading (sharedGone)
 }
 

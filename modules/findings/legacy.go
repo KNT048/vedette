@@ -2,6 +2,7 @@ package findings
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
 )
@@ -251,6 +252,9 @@ func fixKindNote(kind FixKind, version string) string {
 func legacyEvent(before, after Finding, evs []Event) (StatusChangedEvent, bool) {
 	from, to := LegacyStatus(before), LegacyStatus(after)
 	e := StatusChangedEvent{FindingID: after.ID, From: from, To: to}
+	if slices.ContainsFunc(evs, func(ev Event) bool { return ev.Kind == EvReopened && ev.Detail.Why == WhyUndecided }) {
+		return e, false // an undecided close opened again held: no news, no response rule or notice runs on it (its history says it)
+	}
 	for _, ev := range evs {
 		switch {
 		case ev.Kind == EvAcceptanceExpire:

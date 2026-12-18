@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -124,12 +125,85 @@ func (s *Service) Answered(ctx context.Context, device string, p Page) (Answered
 	return out, nil
 }
 
+// pairAnswers reads the person's own "not affected" answers to the question of finding f's pair (single-CVE questions).
+func pairAnswers(ctx context.Context, tx *sql.Tx, f Finding) ([]Question, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE asset_id = ? AND ifnull(software_id, '') = ? AND cve = ?
+		AND answer = ? AND answered_how = ?`, f.AssetID, f.SoftwareID, f.CVE, AnswerNotAffected, AnsweredByPerson)
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the answers of a finding's question: %w", err)
+	}
+	var qs []Question
+	for rows.Next() {
+		x, err := scanQuestion(rows)
+		if err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("findings: reading the answers of a finding's question: %w", err)
+		}
+		qs = append(qs, x)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("findings: reading the answers of a finding's question: %w", err)
+	}
+	return qs, nil
+}
+
+// answeredClose says finding f is a person's close their own stored "not affected" answer to its pair's question made
+// (Finding.answerClosedBy).
+func answeredClose(ctx context.Context, tx *sql.Tx, f Finding) (bool, error) {
+	qs, err := pairAnswers(ctx, tx, f)
+	return slices.ContainsFunc(qs, f.answerClosedBy), err
+}
+
+// takeBackAnswer takes back the answer that closed finding f (answerClosedBy) when user reopens it: the question is open again, so the
+// next match does not close the finding on it again. One audit row per question.
+func (s *Service) takeBackAnswer(ctx context.Context, tx *sql.Tx, f Finding, user string) error {
+	qs, err := pairAnswers(ctx, tx, f)
+	if err != nil {
+		return err
+	}
+	for _, x := range qs {
+		if !f.answerClosedBy(x) {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = NULL, answered_by = NULL, answered_at = NULL, answered_how = NULL WHERE id = ?`,
+			x.ID); err != nil {
+			return fmt.Errorf("findings: taking back an answer: %w", err)
+		}
+		detail := questionAuditDetail(x, "asked again: the finding it closed was reopened (was not affected, answered by "+x.AnsweredBy+")")
+		if err := s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "findings.question_unanswered", Target: x.ID, Detail: strings.TrimSpace(detail)}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// reopenAnswered opens again, held, the finding answer x closed (answerClosedBy), when user takes the answer back: the question is
+// asked again, so nothing decides the pair any more.
+func (s *Service) reopenAnswered(ctx context.Context, tx *sql.Tx, x Question, user string, now time.Time, emit func(string, any)) error {
+	if x.CVE == "" || x.AnsweredHow != AnsweredByPerson {
+		return nil
+	}
+	fs, err := queryFindings(ctx, tx, `asset_id = ? AND cve = ? AND ifnull(software_id, '') = ?`, x.AssetID, x.CVE, x.SoftwareID)
+	if err != nil {
+		return err
+	}
+	for _, f := range fs {
+		if !f.answerClosedBy(x) {
+			continue
+		}
+		if _, _, err := s.step(ctx, tx, f, false, Trigger{Kind: TrReopen, At: now, Actor: user, Answered: true}, emit); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // UnanswerQuestion takes back a "not affected" answer: the question is open again and waits in Needs your input. One audit row.
 func (s *Service) UnanswerQuestion(ctx context.Context, id, user string) error {
 	if err := ValidUser(user); err != nil {
 		return err
 	}
-	return s.write(ctx, func(tx *sql.Tx, _ time.Time, _ func(string, any)) error {
+	return s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
 		x, err := scanQuestion(tx.QueryRowContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE id = ?`, id))
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNoQuestion
@@ -140,7 +214,10 @@ func (s *Service) UnanswerQuestion(ctx context.Context, id, user string) error {
 		if x.Answer != AnswerNotAffected {
 			return ErrNotAnswered
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = NULL, answered_by = NULL, answered_at = NULL WHERE id = ?`, x.ID); err != nil {
+		if err := s.reopenAnswered(ctx, tx, x, user, now, emit); err != nil { // the finding this answer closed: undecided again
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = NULL, answered_by = NULL, answered_at = NULL, answered_how = NULL WHERE id = ?`, x.ID); err != nil {
 			return fmt.Errorf("findings: taking back an answer: %w", err)
 		}
 		detail := questionAuditDetail(x, "asked again (was not affected, answered by "+x.AnsweredBy+")")

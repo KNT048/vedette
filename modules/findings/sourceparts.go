@@ -477,8 +477,8 @@ func (s *Service) moveAnswers(ctx context.Context, tx *sql.Tx, assetID string, p
 		case held && o.Answer != "" && !b.AnsweredAt.After(o.AnsweredAt):
 			continue // the line's own answer is the newest
 		case held:
-			if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = ?, answered_by = ?, answered_at = ? WHERE id = ?`,
-				b.Answer, b.AnsweredBy, store.FormatTS(b.AnsweredAt), o.ID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = ?, answered_by = ?, answered_at = ?, answered_how = ? WHERE id = ?`,
+				b.Answer, b.AnsweredBy, store.FormatTS(b.AnsweredAt), nullString(b.AnsweredHow), o.ID); err != nil {
 				return fmt.Errorf("findings: moving an answer to the line that stands: %w", err)
 			}
 		default:

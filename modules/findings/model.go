@@ -140,6 +140,20 @@ func (f Finding) held() GateCause {
 // recheck says the closing gate still has to look once at this close Vedette made on data alone (Evidence.Recheck).
 func (f Finding) recheck() bool { return f.Evidence != nil && f.Evidence.Recheck }
 
+// answerClosedBy says f is a person's "not relevant" close that their own "not affected" answer to its pair's question made (the
+// answer stored, answered by the person who closed it, before the close): the match closes on such an answer as the person's handling
+// (via person), and a reading that detects the flaw, their reopen and taking the answer back open it again (M-3a).
+func (f Finding) answerClosedBy(q Question) bool {
+	return f.State == StateHandled && f.Via == ViaPerson && f.Resolution == ResolutionNotRelevant && q.CVE == f.CVE && q.SoftwareID == f.SoftwareID &&
+		q.Answer == AnswerNotAffected && q.AnsweredHow == AnsweredByPerson && q.AnsweredBy == f.ResolvedBy && !q.AnsweredAt.After(f.ResolvedAt)
+}
+
+// windowClosed says f is a close an earlier release made only because its CVE grew older than the reporting window (M-15): Vedette's
+// outside_window close, not detected since.
+func (f Finding) windowClosed() bool {
+	return f.State == StateHandled && f.Via == ViaOutsideWindow && f.ResolvedBy == SystemUser && !f.Detected
+}
+
 // silenced says the network went quiet on f while a person's mitigation held it (Evidence.MitigationSilence): its line's absence or a
 // clear safe check is the measure's effect, never proof the flaw is gone.
 func (f Finding) silenced() bool { return f.Evidence != nil && f.Evidence.MitigationSilence }
@@ -400,6 +414,9 @@ const (
 	WhyDetectedAgain     = "detected_again"     // it came back after Vedette closed it
 	WhyAcceptanceExpired = "acceptance_expired" // the accepted risk reached its last day
 	WhyPerson            = "person"             // a person reopened it
+	// WhyUndecided: an earlier release's outside_window close that the match now asks a question of its pair about, opened again held
+	// until the question is answered (M-15); no status change goes out for it (legacyEvent)
+	WhyUndecided = "undecided"
 	// WhyMitigationSilence (no_longer_detected): a mitigated finding the network no longer reaches (a clear safe check, a banner line gone),
 	// which is what the mitigation makes: it stays mitigated, and the event is never read as how the flaw went away (lastGone)
 	WhyMitigationSilence = "mitigation_silence"
@@ -466,10 +483,19 @@ type Question struct {
 	Answer      string // "" = not answered
 	AnsweredBy  string
 	AnsweredAt  time.Time
+	AnsweredHow string // how it was answered (AnsweredByPerson…); "" when not answered, or answered before it was kept
 	// CheckKey is the identity of the evidence the question rests on (checkKey): a check of the CVE's advisories for it is stored under
 	// it (fnd_possible_check). "" when no such check can decide it.
 	CheckKey string
 }
+
+// How a question was answered (fnd_question.answered_how): only a person's own answer to the question is their word on its pair.
+const (
+	AnsweredByPerson = "person"   // the person answered the question itself (AnswerQuestion)
+	AnsweredIgnored  = "ignored"  // Ignore questions answered every question of a line: no word on any pair
+	AnsweredProposal = "proposal" // a person took the AI's proposal (ConfirmProposal): the AI's reading, not the person's own answer
+	AnsweredAccepted = "accepted" // a person accepted the risk of the question's finding (AcceptRisk)
+)
 
 // QuestionDetail is the JSON of fnd_question.detail, for display.
 type QuestionDetail struct {

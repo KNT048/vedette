@@ -437,7 +437,7 @@ func eventsOf(ctx context.Context, q querier, where string, args ...any) (map[st
 	return out, rows.Err()
 }
 
-const questionColumns = `id, asset_id, software_id, cve, kind, detail, cves, asked_at, answer, answered_by, answered_at, check_key`
+const questionColumns = `id, asset_id, software_id, cve, kind, detail, cves, asked_at, answer, answered_by, answered_at, check_key, answered_how`
 
 func scanQuestion(s scanner) (Question, error) {
 	q, _, err := scanQuestionRaw(s)
@@ -452,14 +452,17 @@ func scanQuestionRaw(s scanner) (Question, string, error) {
 
 func scanQuestionRow(s scanner) (Question, sql.NullString, error) {
 	var (
-		q                                       Question
-		kind, asked                             string
-		softwareID, cve, detail, answer, by, at sql.NullString
+		q                                            Question
+		kind, asked                                  string
+		softwareID, cve, detail, answer, by, at, how sql.NullString
 	)
-	if err := s.Scan(&q.ID, &q.AssetID, &softwareID, &cve, &kind, &detail, &q.Cves, &asked, &answer, &by, &at, &q.CheckKey); err != nil {
+	if err := s.Scan(&q.ID, &q.AssetID, &softwareID, &cve, &kind, &detail, &q.Cves, &asked, &answer, &by, &at, &q.CheckKey, &how); err != nil {
 		return Question{}, detail, err
 	}
 	q.SoftwareID, q.CVE, q.Kind, q.Answer, q.AnsweredBy = softwareID.String, cve.String, QuestionKind(kind), answer.String, by.String
+	if answer.Valid {
+		q.AnsweredHow = how.String
+	}
 	var err error
 	if q.AskedAt, err = parseTS(asked); err != nil {
 		return Question{}, detail, err
@@ -508,11 +511,12 @@ func questionsRaw(ctx context.Context, q querier, assetID string) ([]Question, m
 // its answer), one that no longer holds goes, a new one is added. A person's answer to one CVE holds whatever kind of question it
 // answered, while it applies (answeredFor): a CVE asked again under another kind keeps the answered question instead, and a CVE whose
 // own question a person answered leaves a question of several CVEs (older_line; a group that keeps no CVE is not asked). An answered
-// group asks again when a CVE joins it that the person did not answer for.
-func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Question, now time.Time) error {
+// group asks again when a CVE joins it that the person did not answer for, and an answered question asks again when the line moved to
+// another version than the one answered for: it returns those answers as they were (cleared), so a finding one closed opens again.
+func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Question, now time.Time) (cleared []Question, err error) {
 	old, stored, err := questionsRaw(ctx, tx, assetID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	have := make(map[string]Question, len(old))
 	for _, q := range old {
@@ -552,17 +556,22 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 		keep[k] = true
 		detail, err := json.Marshal(q.Detail)
 		if err != nil {
-			return fmt.Errorf("findings: encoding a question: %w", err)
+			return nil, fmt.Errorf("findings: encoding a question: %w", err)
 		}
 		if q.Cves < 1 {
 			q.Cves = 1
 		}
 		if was, ok := have[k]; ok {
-			if was.Answer != "" && slices.ContainsFunc(q.Detail.CVEList, func(c string) bool { return !slices.Contains(was.Detail.CVEList, c) }) {
-				// a CVE the person did not answer for joined a group they answered: asked again, never decided by that answer
-				if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ?, answer = NULL, answered_by = NULL, answered_at = NULL, asked_at = ?
+			if was.Answer != "" && (slices.ContainsFunc(q.Detail.CVEList, func(c string) bool { return !slices.Contains(was.Detail.CVEList, c) }) ||
+				was.Detail.Version != "" && was.Detail.Version != q.Detail.Version) {
+				// a CVE the person did not answer for joined a group they answered, or the line moved to another version than the one they
+				// answered for (answeredFor: an answer is the person's word on that version only): asked again, never decided by that answer
+				if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ?, answer = NULL, answered_by = NULL, answered_at = NULL, answered_how = NULL, asked_at = ?
 					WHERE id = ?`, string(detail), q.Cves, q.CheckKey, store.FormatTS(now), was.ID); err != nil {
-					return fmt.Errorf("findings: asking a question again: %w", err)
+					return nil, fmt.Errorf("findings: asking a question again: %w", err)
+				}
+				if was.Detail.Version != q.Detail.Version {
+					cleared = append(cleared, was)
 				}
 				continue
 			}
@@ -570,14 +579,14 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 				continue // still holds as stored: no write (a pass rewrote every question of every device it matched)
 			}
 			if err := execKept(ctx, tx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ? WHERE id = ?`, string(detail), q.Cves, q.CheckKey, was.ID); err != nil {
-				return fmt.Errorf("findings: updating a question: %w", err)
+				return nil, fmt.Errorf("findings: updating a question: %w", err)
 			}
 			continue
 		}
 		q.ID, q.AskedAt = store.NewID("q"), now
 		if err := execKept(ctx, tx, `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, detail, cves, asked_at, check_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			q.ID, assetID, nullString(q.SoftwareID), nullString(q.CVE), string(q.Kind), string(detail), q.Cves, store.FormatTS(now), q.CheckKey); err != nil {
-			return fmt.Errorf("findings: adding a question: %w", err)
+			return nil, fmt.Errorf("findings: adding a question: %w", err)
 		}
 	}
 	for k, q := range have {
@@ -585,10 +594,10 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 			continue
 		}
 		if err := execKept(ctx, tx, `DELETE FROM fnd_question WHERE id = ?`, q.ID); err != nil {
-			return fmt.Errorf("findings: removing a question: %w", err)
+			return nil, fmt.Errorf("findings: removing a question: %w", err)
 		}
 	}
-	return nil
+	return cleared, nil
 }
 
 // sameQuestion says the stored question (was, its detail as stored) already holds what the UPDATE would write: q's detail (encoded),

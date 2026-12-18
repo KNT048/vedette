@@ -1644,6 +1644,10 @@
     },
     "ai": {
       "running": "Your AI is checking {{done}} of {{total}}",
+      "runningFailed": "Your AI is checking {{done}} of {{total}}; {{failed}} could not be checked and wait for a retry",
+      "paused": "Paused until {{when}}: {{why}}",
+      "lastFailure": "The AI's last call failed {{when}}.",
+      "fix": "Check the AI model",
       "last": "Last check {{date}}",
       "stopped": "Last check {{date}} stopped: {{why}}",
       "idle": "No check has run since the box started",

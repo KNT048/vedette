@@ -272,11 +272,25 @@ function PrivacyGroup({ cfg, profiles, internalOnly, onRule }: { cfg: AiConfigVi
 /** A profile's state: what is wrong with it (key lost or missing, the last test failed after its last answer), else when it last
  *  answered (the newest call of the AI's run log that it answered), else that it works (tested, or tokens used this month), else that
  *  it was never used. "Not tested" is never said of a profile that answers. */
-function ProfileState({ p, lastUsed }: { p: AiProfile; lastUsed?: string | null }) {
+function ProfileState({ p, lastUsed: fromRuns, reason }: { p: AiProfile; lastUsed?: string | null; reason?: boolean }) {
   const { t } = useTranslation('ai')
+  const h = p.health
+  // the profile's real calls of the last 24 hours (the server's count) say more than the first page of the run log
+  const lastUsed = [h?.last_ok, fromRuns].filter((x): x is string => !!x).sort().at(-1) ?? null
   if (p.key_lost) return <StateDot tone="danger">{t('profiles.state.keyLost')}</StateDot>
   if (!p.usable) return <StateDot tone="warn">{t('profiles.state.noKey')}</StateDot>
   if (p.last_test && !p.last_test.ok && (!lastUsed || p.last_test.at > lastUsed)) return <StateDot tone="danger">{t('profiles.state.failed')}</StateDot>
+  // a profile can pass its test and still fail real calls (a gateway that cuts a long answer): its last call failed, or some of the day's did
+  if (h?.last_failure) {
+    const failing = !lastUsed || h.last_failure.at > lastUsed
+    const words = failing ? t('profiles.state.failing', { failed: h.failed, calls: h.calls }) : t('profiles.state.someFailed', { when: fmtAgo(lastUsed!), failed: h.failed, calls: h.calls })
+    return (
+      <span className="grid gap-0.5">
+        <StateDot tone={failing ? 'danger' : 'warn'}><span title={`${fmtDateTime(h.last_failure.at)}: ${h.last_failure.reason}`}>{words}</span></StateDot>
+        {reason ? <span className="text-meta text-muted" data-testid="profile-failure">{t('profiles.state.lastFailure', { when: fmtDateTime(h.last_failure.at), reason: h.last_failure.reason })}</span> : null}
+      </span>
+    )
+  }
   if (lastUsed) return <StateDot tone="ok"><span title={fmtDateTime(lastUsed)}>{t('profiles.state.used', { when: fmtAgo(lastUsed) })}</span></StateDot>
   if (p.used_month > 0 || p.last_test?.ok) return <StateDot tone="ok">{t('profiles.state.ok')}</StateDot>
   return <StateDot tone="off">{t('profiles.state.unused')}</StateDot>
@@ -486,7 +500,7 @@ export function ProfileDialog({ profile, existing, focusLimit = false, onClose, 
   return (
     <Drawer open onOpenChange={(o) => { if (!o) onClose() }} title={profile ? t('profiles.editTitle', { name: profile.name }) : t('profiles.addTitle')}
       initialFocus={lostKey ? 'pf-key' : focusLimit ? (own ? 'pf-cap' : 'pf-own') : undefined}
-      meta={profile ? <><ProfileState p={profile} lastUsed={lastUsedOf(profile.name)} /><LocationTag p={profile} /></> : <span className="text-meta text-muted">{t('profiles.dialogBody')}</span>}
+      meta={profile ? <><ProfileState p={profile} lastUsed={lastUsedOf(profile.name)} reason /><LocationTag p={profile} /></> : <span className="text-meta text-muted">{t('profiles.dialogBody')}</span>}
       footer={<>
         {onRemove ? <Button type="button" variant="ghost" className="mr-auto text-danger hover:text-danger" onClick={onRemove}>{t('profiles.remove')}</Button> : null}
         <Button type="button" onClick={onClose}>{t('common:cancel')}</Button>

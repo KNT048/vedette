@@ -116307,12 +116307,28 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) UnmarshalText(data 
 }
 
 type FindingsGetFindingsPossibleCheckOK struct {
+	// The last AI call of a check that failed since the box started: its items wait for their retry. Shown
+	// only, it decides nothing; null when none failed.
+	LastFailure NilFindingsGetFindingsPossibleCheckOKLastFailure `json:"last_failure"`
+	// The research worker rests until then after a stop (AI calls failed in a row, a budget reached); a
+	// person's check still runs. null when it does not rest.
+	PausedUntil NilDateTime `json:"paused_until"`
 	// A check can run now (the AI assistant on, a profile for explaining findings).
 	Ready bool `json:"ready"`
 	// Why not, when ready is false.
 	Reason NilString `json:"reason"`
 	// The last check since the box started; null when none.
 	Run NilFindingsGetFindingsPossibleCheckOKRun `json:"run"`
+}
+
+// GetLastFailure returns the value of LastFailure.
+func (s *FindingsGetFindingsPossibleCheckOK) GetLastFailure() NilFindingsGetFindingsPossibleCheckOKLastFailure {
+	return s.LastFailure
+}
+
+// GetPausedUntil returns the value of PausedUntil.
+func (s *FindingsGetFindingsPossibleCheckOK) GetPausedUntil() NilDateTime {
+	return s.PausedUntil
 }
 
 // GetReady returns the value of Ready.
@@ -116330,6 +116346,16 @@ func (s *FindingsGetFindingsPossibleCheckOK) GetRun() NilFindingsGetFindingsPoss
 	return s.Run
 }
 
+// SetLastFailure sets the value of LastFailure.
+func (s *FindingsGetFindingsPossibleCheckOK) SetLastFailure(val NilFindingsGetFindingsPossibleCheckOKLastFailure) {
+	s.LastFailure = val
+}
+
+// SetPausedUntil sets the value of PausedUntil.
+func (s *FindingsGetFindingsPossibleCheckOK) SetPausedUntil(val NilDateTime) {
+	s.PausedUntil = val
+}
+
 // SetReady sets the value of Ready.
 func (s *FindingsGetFindingsPossibleCheckOK) SetReady(val bool) {
 	s.Ready = val
@@ -116343,6 +116369,32 @@ func (s *FindingsGetFindingsPossibleCheckOK) SetReason(val NilString) {
 // SetRun sets the value of Run.
 func (s *FindingsGetFindingsPossibleCheckOK) SetRun(val NilFindingsGetFindingsPossibleCheckOKRun) {
 	s.Run = val
+}
+
+type FindingsGetFindingsPossibleCheckOKLastFailure struct {
+	At time.Time `json:"at"`
+	// The box's own sentence for the failed AI call (the profile, the kind of failure, the HTTP status).
+	Reason string `json:"reason"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsPossibleCheckOKLastFailure) GetAt() time.Time {
+	return s.At
+}
+
+// GetReason returns the value of Reason.
+func (s *FindingsGetFindingsPossibleCheckOKLastFailure) GetReason() string {
+	return s.Reason
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsPossibleCheckOKLastFailure) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetReason sets the value of Reason.
+func (s *FindingsGetFindingsPossibleCheckOKLastFailure) SetReason(val string) {
+	s.Reason = val
 }
 
 type FindingsGetFindingsPossibleCheckOKRun struct {
@@ -211571,6 +211623,51 @@ func (o NilFindingsGetFindingsOverviewOKIncidents) Get() (v FindingsGetFindingsO
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsOverviewOKIncidents) Or(d FindingsGetFindingsOverviewOKIncidents) FindingsGetFindingsOverviewOKIncidents {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsPossibleCheckOKLastFailure returns new NilFindingsGetFindingsPossibleCheckOKLastFailure with value set to v.
+func NewNilFindingsGetFindingsPossibleCheckOKLastFailure(v FindingsGetFindingsPossibleCheckOKLastFailure) NilFindingsGetFindingsPossibleCheckOKLastFailure {
+	return NilFindingsGetFindingsPossibleCheckOKLastFailure{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPossibleCheckOKLastFailure is nullable FindingsGetFindingsPossibleCheckOKLastFailure.
+type NilFindingsGetFindingsPossibleCheckOKLastFailure struct {
+	Value FindingsGetFindingsPossibleCheckOKLastFailure
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPossibleCheckOKLastFailure) SetTo(v FindingsGetFindingsPossibleCheckOKLastFailure) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPossibleCheckOKLastFailure) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPossibleCheckOKLastFailure) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPossibleCheckOKLastFailure
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPossibleCheckOKLastFailure) Get() (v FindingsGetFindingsPossibleCheckOKLastFailure, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPossibleCheckOKLastFailure) Or(d FindingsGetFindingsPossibleCheckOKLastFailure) FindingsGetFindingsPossibleCheckOKLastFailure {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -470,6 +470,15 @@ type checkState struct {
 	// due is the lines a finding the AI's reading opened stands on whose reading is due again (the record changed, or the page was not
 	// fetched for statementRecheck): they have no question, so the match notes them here for the next check (noteReadingDue).
 	due map[string]checkUnit
+	// lastFail is the last AI call of a check that failed, when and the box's sentence for it (CheckStatus shows it): the items wait
+	// for their retry, and without it a person would only see the check "running"
+	lastFail *CheckFailure
+}
+
+// CheckFailure is the last failed AI call of the checks as the check's state shows it.
+type CheckFailure struct {
+	At     string `json:"at"`
+	Reason string `json:"reason"`
 }
 
 // noteReadingDue notes that the reading behind the finding of question q is due again (called by the match).
@@ -700,19 +709,54 @@ func (s *Service) SetChecker(c PossibleChecker) { s.cfg.Checker = c }
 
 // CheckStatus is how the last check stands (nil when none ran since the box started), with whether a check can run now.
 func (s *Service) CheckStatus(ctx context.Context) (run *CheckRun, ready error) {
+	st := s.CheckState(ctx)
+	return st.Run, st.Ready
+}
+
+// CheckHealth is what the check's state adds for a person: the last failed AI call and until when the research worker rests after a stop.
+// Shown only; it decides nothing.
+type CheckHealth struct {
+	LastFailure *CheckFailure // nil when no AI call of a check failed since the box started
+	PausedUntil *string       // the worker rests until then (a stop: failed calls in a row, a budget); nil when it does not
+}
+
+// CheckStateView is CheckStatus with CheckHealth.
+type CheckStateView struct {
+	Run   *CheckRun
+	Ready error
+	CheckHealth
+}
+
+// CheckState is the check's state for GET /findings/possible/check.
+func (s *Service) CheckState(ctx context.Context) CheckStateView {
+	var out CheckStateView
 	s.check.mu.Lock()
 	if s.check.run != nil {
 		c := *s.check.run
-		run = &c
+		out.Run = &c
+	}
+	if f := s.check.lastFail; f != nil {
+		c := *f
+		out.LastFailure = &c
+	}
+	if p := s.check.rq.pause; p.After(s.now()) {
+		at := store.FormatTS(p)
+		out.PausedUntil = &at
 	}
 	s.check.mu.Unlock()
+	out.Ready = s.checkReady(ctx)
+	return out
+}
+
+// checkReady is why a check cannot run now; nil when it can.
+func (s *Service) checkReady(ctx context.Context) error {
 	if s.cfg.Checker == nil {
-		return run, ErrCheckUnavailable
+		return ErrCheckUnavailable
 	}
 	if err := s.cfg.Checker.Ready(ctx); err != nil {
-		return run, &APIError{"ai_unavailable", 409, err.Error()}
+		return &APIError{"ai_unavailable", 409, err.Error()}
 	}
-	return run, nil
+	return nil
 }
 
 // checkUnit is one evidence identity a check reads, with the items (devices) that share it.
@@ -1332,6 +1376,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 			res.failed += len(keys)
 			s.check.mu.Lock()
 			wait, why := s.retryWait(keys), err.Error()
+			s.check.lastFail = &CheckFailure{At: store.FormatTS(now), Reason: clipBytes(why, 400)}
 			s.check.mu.Unlock()
 			if refused := (*ItemRefused)(nil); errors.As(err, &refused) {
 				wait = max(refused.RetryAfter, wait)

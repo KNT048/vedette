@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/modules/feeds"
 )
 
@@ -79,7 +80,7 @@ type knownFile struct {
 
 // knownKey is a key and CVE as the known-keys file names it ("|" is in no key part).
 func knownKey(k communityfeed.IdentityKey, cve string) string {
-	return k.Kind + "|" + k.Vendor + "|" + k.Product + "|" + cve
+	return strings.Join([]string{k.Kind, k.Vendor, k.Product, cve}, "|")
 }
 
 // readKnown reads the verdict cache; a missing file is an empty cache, one that does not read is an error (fix it, or delete it to
@@ -224,7 +225,7 @@ func (c *checker) checkKEV(ctx context.Context, k communityfeed.IdentityKey, cve
 	if c.kevErr != "" {
 		return keyVerdict{state: keyPending, note: c.kevErr}
 	}
-	if c.kev[k.Vendor+"|"+k.Product+"|"+cve] {
+	if c.kev[productid.Key(k.Vendor, k.Product)+"|"+cve] {
 		return keyVerdict{state: keyKnown, source: "kev"}
 	}
 	return keyVerdict{state: keyAbsent}

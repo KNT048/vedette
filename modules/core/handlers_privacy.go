@@ -154,15 +154,11 @@ func (h *APIHandlers) communityJSON(ctx context.Context, p privacySetting) (oas.
 
 // rawObject puts the JSON object of v into out, key by key.
 func rawObject[M ~map[string]jx.Raw](v any, out M) error {
-	b, err := json.Marshal(v)
+	m, err := apijson.Into[map[string]json.RawMessage](v)
 	if err != nil {
 		return err
 	}
-	var m map[string]json.RawMessage
-	if err := json.Unmarshal(b, &m); err != nil {
-		return err
-	}
-	for k, raw := range m {
+	for k, raw := range *m {
 		out[k] = jx.Raw(raw)
 	}
 	return nil

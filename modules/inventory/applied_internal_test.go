@@ -808,16 +808,18 @@ func TestValueKeyIsOneForEverySpelling(t *testing.T) {
 	}
 }
 
-// The gate table the box runs with applies nothing yet, and its shape holds what no revision may loosen: an OS only from the SNMP
-// description (never from a text heard on the network or a banner), no type from the AI layer.
-func TestNoSourceAppliesYet(t *testing.T) {
+// The gate table the box runs with applies only what passed the bar (the AI layer's maker and model), and its shape holds what no
+// revision may loosen: an OS only from the SNMP description (never from a text heard on the network or a banner), no type from the AI
+// layer.
+func TestOnlyMeasuredFieldsApply(t *testing.T) {
 	t.Parallel()
 	for src, rows := range appliedGates {
 		for kind, r := range rows {
 			for _, f := range appliedFields {
 				g := r[f]
-				if g == gateApply || g == gateLine {
-					t.Errorf("%s %s %s applies", src, kind, f)
+				measured := src == SourceAI && (f == "vendor" || f == "model")
+				if (g == gateApply || g == gateLine) != measured {
+					t.Errorf("%s %s %s: gate %d, want applied only for the AI's maker and model", src, kind, f, g)
 				}
 				if f == "os" && kind != "sysdescr" && g != gateNever {
 					t.Errorf("%s %s: an OS from a text that is not the SNMP description is %d", src, kind, g)
@@ -841,7 +843,9 @@ func TestNoSourceAppliesYet(t *testing.T) {
 		t.Error("the box's table applied a value")
 	}
 	gates, err := e.svc.IdentityGates(t.Context())
-	if err != nil || len(gates) != len(appliedSources)*len(appliedFields) || slices.ContainsFunc(gates, func(g IdentityGate) bool { return g.On || g.Demoted }) {
+	if err != nil || len(gates) != len(appliedSources)*len(appliedFields) || slices.ContainsFunc(gates, func(g IdentityGate) bool {
+		return g.On != (g.Source == string(SourceAI) && (g.Field == "vendor" || g.Field == "model")) || g.Demoted
+	}) {
 		t.Errorf("gates = %+v, %v", gates, err)
 	}
 }

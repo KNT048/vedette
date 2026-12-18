@@ -909,37 +909,77 @@ func entryModels(ps []string) (models []string, limited bool) {
 	return models, true
 }
 
-// negationRE says a platform text names the models an entry does NOT hold on ("All non-SRX Series and SRX100", "except EX4300"):
-// the models it lists are then the exceptions, so it is no list of models and is never kept as one.
-var negationRE = regexp.MustCompile(`(?i)\b(all|any|non|except|excluding|other|others|not)\b|non-`)
+// modelSplitRE separates the model names of a platform text: a comma, a semicolon, an ampersand, or the word "and" or "or" (an Oxford
+// comma leaves the word in front of the last name: modelLeadRE strips it).
+var modelSplitRE = regexp.MustCompile(`\s*(?:,|;|&|\s+(?:and|or)\s+)\s*`)
 
-// modelSplitRE separates the model names of a platform text: a comma, a semicolon, or the word "and".
-var modelSplitRE = regexp.MustCompile(`\s*(?:,|;|\s+and\s+)\s*`)
+// modelLeadRE is a joiner left in front of a name by a list written "A, B, and C".
+var modelLeadRE = regexp.MustCompile(`^(?:and|or)\s+`)
+
+// modelToken is one word of a model name: letters and digits, with "-" or "/" inside ("EX2200/VC", "EX4300-48MP", "vSRX", "QFX5100").
+// A name is a model only when each of its words either holds a digit, is "Series" or "System", or is a short product code in capitals
+// ("SRX", "vMX"); any other word ("and", "with", "running", "when", "besides", "excl.", "all", "non-SRX") means the text says
+// something about the models, not which ones: it is no list of models and is never kept as one.
+var (
+	modelWordRE  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*(?:[/-][A-Za-z0-9]+)*$`)
+	modelCodeRE  = regexp.MustCompile(`^v?[A-Z]{2,6}$`)
+	modelNoteRE  = regexp.MustCompile(`^\([A-Za-z0-9/ -]{1,12}\)$`)
+	modelWordMax = 4
+)
+
+// modelName says m looks like a model name (modelToken): up to four words, the last one possibly a bracketed note ("EX8200/VC (XRE)").
+func modelName(m string) bool {
+	words := strings.Split(m, " ")
+	if n := len(words); n > modelWordMax+1 {
+		return false
+	}
+	for i, w := range words {
+		switch {
+		case i > 0 && i == len(words)-1 && modelNoteRE.MatchString(strings.Join(words[i:], " ")):
+		case !modelWordRE.MatchString(w):
+			return false
+		case strings.ContainsAny(w, "0123456789") || w == "Series" || w == "System" || modelCodeRE.MatchString(w):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// recordMaxModelsText is the longest platform text splitModels reads (a record is untrusted data).
+const recordMaxModelsText = 4000
 
 // splitModels is the model names of a platform list entryModels could not keep whole (longer than a model name may be, ended by a
-// semicolon, joined with "and"): each name on its own, once each, in order. nil when a text states a negation (negationRE), a name is
-// not printable, holds a quote, a semicolon or a backslash, or is longer than a name may be, or there are too many: the entry is then
-// left out as before. Names are never merged or guessed at ("SRX550m SRX650" stays one name).
+// semicolon, joined with "and" or "or" or "&"): each name on its own, once each, in order. nil when any text is longer than
+// recordMaxModelsText or there are more texts than names may be kept, a name is no model (modelName), a name is longer than a name may
+// be, or there are too many names: the entry is then left out as before. It stops at the first excess, so a hostile list costs no more
+// than the cap. Names are never merged or guessed at ("SRX550m SRX650" stays one name).
 func splitModels(ps []string) []string {
+	if len(ps) > recordMaxModels {
+		return nil
+	}
 	var out []string
 	for _, p := range ps {
-		if negationRE.MatchString(p) {
+		if len(p) > recordMaxModelsText {
 			return nil
 		}
 		for _, m := range modelSplitRE.Split(strings.Join(strings.Fields(p), " "), -1) {
-			m = strings.TrimRight(strings.TrimSpace(m), ".")
+			m = strings.TrimRight(strings.TrimSpace(modelLeadRE.ReplaceAllString(strings.TrimSpace(m), "")), ".")
 			if m == "" {
 				continue
 			}
-			if len(m) > recordMaxModel || !printableASCII(m) || strings.ContainsAny(m, "\"'`;\\") {
+			if len(m) > recordMaxModel || !printableASCII(m) || !modelName(m) {
 				return nil
 			}
 			if !slices.Contains(out, m) {
 				out = append(out, m)
+				if len(out) > recordMaxModels {
+					return nil
+				}
 			}
 		}
 	}
-	if len(out) == 0 || len(out) > recordMaxModels {
+	if len(out) == 0 {
 		return nil
 	}
 	return out

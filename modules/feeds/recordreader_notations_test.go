@@ -3,8 +3,10 @@ package feeds
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Juniper fixes a flaw per maintenance branch: "18.4R1-S7, 18.4R3-S2" fixes the R1 branch at R1-S7 and the R3 branch at R3-S2, and the
@@ -67,6 +69,16 @@ func TestParseCVERecord_JunosModelListsAreKeptAsModelRows(t *testing.T) {
 			[]string{"SRX100", "SRX550m SRX650", "SRX4600", "vSRX"}},
 		{"a long list of series (CVE-2021-0271)", "EX2200-C Series, EX3200 Series, EX3300 Series, EX4200 Series, EX4500 Series, EX4550 Series, EX6210 Series, EX8208 Series, EX8216 Series",
 			[]string{"EX2200-C Series", "EX8216 Series"}},
+		{"an Oxford and (SRX300, SRX320, and SRX340)", "SRX300, SRX320, SRX340, SRX345, SRX380, SRX550, SRX1500, SRX1600, SRX2300, SRX4100, SRX4200, SRX4600, and SRX5400", []string{"SRX300", "SRX4600", "SRX5400"}},
+		{"or between models", "EX4300-24T, EX4300-48T, EX4300-48MP, EX4600-40F, EX4650-48Y, QFX5100-48S, QFX5110-32Q, QFX5120-48Y or QFX5200-32C", []string{"EX4300-24T", "QFX5120-48Y", "QFX5200-32C"}},
+		{"an ampersand", "EX4300-24T, EX4300-48T, EX4300-48MP, EX4600-40F, EX4650-48Y, QFX5100-48S, QFX5110-32Q & QFX5120-48Y, QFX5200-32C", []string{"EX4300-24T", "QFX5110-32Q", "QFX5120-48Y"}},
+		{"a word that is no model (running)", "EX4300-24T, EX4300-48T, EX4300-48MP, EX4600-40F, EX4650-48Y, QFX5100-48S, QFX5110-32Q, QFX5120-48Y, EX4400-24T, EX4400-48F, QFX5110-32Q running Junos OS Evolved", nil},
+		{"a word that is no model (when)", "EX4300-24T, EX4300-48T, EX4300-48MP, EX4600-40F, EX4650-48Y, QFX5100-48S, QFX5110-32Q, QFX5120-48Y, EX4400-24T, EX4400-48F, when configured as a Virtual Chassis", nil},
+		{"besides", "All models besides EX4300-24T, EX4300-48T, EX4300-48MP, EX4600-40F, EX4650-48Y, QFX5100-48S, QFX5110-32Q, QFX5120-48Y", nil},
+		{"excl.", "EX4300-24T, EX4300-48T, EX4300-48MP, EX4600-40F, EX4650-48Y, QFX5100-48S, QFX5110-32Q, QFX5120-48Y, EX4400-24T, EX4400-48F, excl. QFX5110-32Q", nil},
+		{"apart from", "EX4300-24T, EX4300-48T, EX4300-48MP, EX4600-40F, EX4650-48Y, QFX5100-48S, QFX5110-32Q, QFX5120-48Y, EX4400-24T, EX4400-48F, apart from QFX5110-32Q", nil},
+		{"without", "EX4300-24T, EX4300-48T, EX4300-48MP, EX4600-40F, EX4650-48Y, QFX5100-48S, QFX5110-32Q, QFX5120-48Y, EX4400-24T, EX4400-48F, without the VC license", nil},
+		{"unlike", "EX4300-24T, EX4300-48T, EX4300-48MP, EX4600-40F, EX4650-48Y, QFX5100-48S, QFX5110-32Q, QFX5120-48Y, EX4400-24T, EX4400-48F, unlike QFX5110-32Q", nil},
 		{"a short list is kept as it was", "EX4300", []string{"EX4300"}},
 		{"a negation (CVE-2018-0049)", "All non-SRX Series and SRX100, SRX110, SRX210, SRX220, SRX240m, SRX550m SRX650, SRX300, SRX320, SRX340, SRX345, SRX1500, SRX4100, SRX4200, SRX4600 and vSRX", nil},
 		{"except, long enough to be split", "All Series except EX4200, EX4300, EX4400, EX4500, EX4550, EX4600, EX4650, EX9200, EX9250, QFX5100, QFX5110, QFX5120", nil},
@@ -103,7 +115,7 @@ func TestParseCVERecord_JunosModelListsAreKeptAsModelRows(t *testing.T) {
 			}
 		}
 		for _, m := range models {
-			if len(m) > recordMaxModel || strings.ContainsAny(m, ";,\"") {
+			if len(m) > recordMaxModel || strings.ContainsAny(m, ";,\"&") || strings.HasPrefix(m, "and ") || strings.HasPrefix(m, "or ") {
 				t.Errorf("%s: model %q is not a clean name", tc.name, m)
 			}
 		}
@@ -111,3 +123,25 @@ func TestParseCVERecord_JunosModelListsAreKeptAsModelRows(t *testing.T) {
 }
 
 func jsonString(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+// Hostile platform lists keep nothing and cost nothing: a record is untrusted data, and the split runs on its text.
+func TestSplitModels_HostileSizesKeepNothingFast(t *testing.T) {
+	t.Parallel()
+	many := make([]string, 200000)
+	for i := range many {
+		many[i] = "EX" + strconv.Itoa(1000+i%9000)
+	}
+	one := []string{strings.Join(many, ", ")}
+	start := time.Now()
+	for name, ps := range map[string][]string{"200k platforms": many, "one text of 200k names": one, "65 names": many[:65], "a text of 100k bytes": {strings.Repeat("EX4300, ", 12500)}} {
+		if got := splitModels(ps); got != nil {
+			t.Errorf("%s: kept %d names", name, len(got))
+		}
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("hostile lists took %v", d)
+	}
+	if got := splitModels(many[:64]); len(got) != 64 {
+		t.Errorf("64 names (the most) kept %d", len(got))
+	}
+}

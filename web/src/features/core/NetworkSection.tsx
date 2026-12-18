@@ -336,7 +336,7 @@ function DriftNotice({ d }: { d: NetworkState }) {
   return (
     <>
       <Notice tone="warn" role="alert" className="mb-4" title={t('network.drift.title')} data-testid="network-drift"
-        actions={x.restorable ? <Button variant="primary" disabled={gate.disabled || restore.isPending} title={gate.title} onClick={() => { setError(null); setAsk(true) }}>{t('network.drift.restore')}</Button> : undefined}>
+        actions={x.restorable ? <Button variant="primary" disabled={gate.disabled} busy={restore.isPending} busyLabel={t('common:busy.applying')} title={gate.title} onClick={() => { setError(null); setAsk(true) }}>{t('network.drift.restore')}</Button> : undefined}>
         <p className="text-ink">{body}</p>
         {why ? <p className="mt-1 text-ink">{why}</p> : null}
         {error ? <p role="alert" className="mt-1 text-danger">{error}</p> : null}

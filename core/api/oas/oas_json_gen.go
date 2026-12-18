@@ -186661,6 +186661,10 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) encodeFields(e *jx.Enc
 		e.Bool(s.LineChange)
 	}
 	{
+		e.FieldStart("older")
+		e.Int(s.Older)
+	}
+	{
 		e.FieldStart("rest")
 		e.ArrStart()
 		for _, elem := range s.Rest {
@@ -186682,7 +186686,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) encodeFields(e *jx.Enc
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItem = [11]string{
+var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItem = [12]string{
 	0:  "ai_found",
 	1:  "cause",
 	2:  "cause_rest",
@@ -186690,10 +186694,11 @@ var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItem = [11]string
 	4:  "findings",
 	5:  "fix",
 	6:  "line_change",
-	7:  "rest",
-	8:  "severity",
-	9:  "software",
-	10: "status",
+	7:  "older",
+	8:  "rest",
+	9:  "severity",
+	10: "software",
+	11: "status",
 }
 
 // Decode decodes FindingsGetFindingsDevicesOKItemsItemBlocksItem from json.
@@ -186793,8 +186798,20 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Decode(d *jx.Decoder) 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"line_change\"")
 			}
-		case "rest":
+		case "older":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.Older = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"older\"")
+			}
+		case "rest":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				s.Rest = make([]FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -186812,7 +186829,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"rest\"")
 			}
 		case "severity":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Severity.Decode(d); err != nil {
 					return err
@@ -186822,7 +186839,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"severity\"")
 			}
 		case "software":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Software.Decode(d); err != nil {
 					return err
@@ -186832,7 +186849,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"software\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -186852,7 +186869,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Decode(d *jx.Decoder) 
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -186920,6 +186937,10 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) encodeFiel
 		e.Str(s.Cve)
 	}
 	{
+		e.FieldStart("epss")
+		s.Epss.Encode(e)
+	}
+	{
 		e.FieldStart("held")
 		s.Held.Encode(e)
 	}
@@ -186928,8 +186949,16 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) encodeFiel
 		e.Str(s.ID)
 	}
 	{
+		e.FieldStart("older")
+		e.Bool(s.Older)
+	}
+	{
 		e.FieldStart("other_hardware")
 		s.OtherHardware.Encode(e)
+	}
+	{
+		e.FieldStart("published")
+		s.Published.Encode(e, json.EncodeDate)
 	}
 	{
 		e.FieldStart("ransomware")
@@ -186965,21 +186994,24 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) encodeFiel
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem = [14]string{
+var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem = [17]string{
 	0:  "ai",
 	1:  "community",
 	2:  "cve",
-	3:  "held",
-	4:  "id",
-	5:  "other_hardware",
-	6:  "ransomware",
-	7:  "rest_fix",
-	8:  "safe_check",
-	9:  "severity",
-	10: "status",
-	11: "urgency",
-	12: "verification",
-	13: "verified",
+	3:  "epss",
+	4:  "held",
+	5:  "id",
+	6:  "older",
+	7:  "other_hardware",
+	8:  "published",
+	9:  "ransomware",
+	10: "rest_fix",
+	11: "safe_check",
+	12: "severity",
+	13: "status",
+	14: "urgency",
+	15: "verification",
+	16: "verified",
 }
 
 // Decode decodes FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem from json.
@@ -186987,7 +187019,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 	if s == nil {
 		return errors.New("invalid: unable to decode FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -187027,8 +187059,18 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cve\"")
 			}
-		case "held":
+		case "epss":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Epss.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"epss\"")
+			}
+		case "held":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Held.Decode(d); err != nil {
 					return err
@@ -187038,7 +187080,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 				return errors.Wrap(err, "decode field \"held\"")
 			}
 		case "id":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.ID = string(v)
@@ -187049,8 +187091,20 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
+		case "older":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.Older = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"older\"")
+			}
 		case "other_hardware":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.OtherHardware.Decode(d); err != nil {
 					return err
@@ -187059,8 +187113,18 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"other_hardware\"")
 			}
+		case "published":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.Published.Decode(d, json.DecodeDate); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"published\"")
+			}
 		case "ransomware":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Bool()
 				s.Ransomware = bool(v)
@@ -187072,7 +187136,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 				return errors.Wrap(err, "decode field \"ransomware\"")
 			}
 		case "rest_fix":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.RestFix.Decode(d); err != nil {
 					return err
@@ -187082,7 +187146,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 				return errors.Wrap(err, "decode field \"rest_fix\"")
 			}
 		case "safe_check":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.SafeCheck = bool(v)
@@ -187094,7 +187158,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 				return errors.Wrap(err, "decode field \"safe_check\"")
 			}
 		case "severity":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Severity.Decode(d); err != nil {
 					return err
@@ -187104,7 +187168,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 				return errors.Wrap(err, "decode field \"severity\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -187114,7 +187178,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "urgency":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.Urgency.Decode(d); err != nil {
 					return err
@@ -187124,7 +187188,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 				return errors.Wrap(err, "decode field \"urgency\"")
 			}
 		case "verification":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.Verification.Decode(d); err != nil {
 					return err
@@ -187134,7 +187198,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 				return errors.Wrap(err, "decode field \"verification\"")
 			}
 		case "verified":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -187152,9 +187216,10 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Decode(d *
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
-		0b00111111,
+		0b11111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -190981,6 +191046,10 @@ func (s *FindingsGetFindingsFixesOKItemsItem) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("older")
+		e.Int(s.Older)
+	}
+	{
 		e.FieldStart("severity")
 		s.Severity.Encode(e)
 	}
@@ -190990,17 +191059,18 @@ func (s *FindingsGetFindingsFixesOKItemsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsFixesOKItemsItem = [10]string{
-	0: "ai_found",
-	1: "cause",
-	2: "cause_rest",
-	3: "community_found",
-	4: "devices",
-	5: "findings",
-	6: "fix",
-	7: "items",
-	8: "severity",
-	9: "status",
+var jsonFieldsNameOfFindingsGetFindingsFixesOKItemsItem = [11]string{
+	0:  "ai_found",
+	1:  "cause",
+	2:  "cause_rest",
+	3:  "community_found",
+	4:  "devices",
+	5:  "findings",
+	6:  "fix",
+	7:  "items",
+	8:  "older",
+	9:  "severity",
+	10: "status",
 }
 
 // Decode decodes FindingsGetFindingsFixesOKItemsItem from json.
@@ -191112,8 +191182,20 @@ func (s *FindingsGetFindingsFixesOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"items\"")
 			}
-		case "severity":
+		case "older":
 			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Older = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"older\"")
+			}
+		case "severity":
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Severity.Decode(d); err != nil {
 					return err
@@ -191123,7 +191205,7 @@ func (s *FindingsGetFindingsFixesOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"severity\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -191143,7 +191225,7 @@ func (s *FindingsGetFindingsFixesOKItemsItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -215985,6 +216067,10 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) encodeFields(e *jx.Encoder
 		e.Bool(s.LineChange)
 	}
 	{
+		e.FieldStart("older")
+		e.Int(s.Older)
+	}
+	{
 		e.FieldStart("rest")
 		e.ArrStart()
 		for _, elem := range s.Rest {
@@ -216006,7 +216092,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) encodeFields(e *jx.Encoder
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlock = [11]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlock = [12]string{
 	0:  "ai_found",
 	1:  "cause",
 	2:  "cause_rest",
@@ -216014,10 +216100,11 @@ var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlock = [11]string{
 	4:  "findings",
 	5:  "fix",
 	6:  "line_change",
-	7:  "rest",
-	8:  "severity",
-	9:  "software",
-	10: "status",
+	7:  "older",
+	8:  "rest",
+	9:  "severity",
+	10: "software",
+	11: "status",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKFirstItemBlock from json.
@@ -216117,8 +216204,20 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Decode(d *jx.Decoder) erro
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"line_change\"")
 			}
-		case "rest":
+		case "older":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.Older = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"older\"")
+			}
+		case "rest":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				s.Rest = make([]FindingsGetFindingsOverviewOKFirstItemBlockRestItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -216136,7 +216235,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"rest\"")
 			}
 		case "severity":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Severity.Decode(d); err != nil {
 					return err
@@ -216146,7 +216245,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"severity\"")
 			}
 		case "software":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Software.Decode(d); err != nil {
 					return err
@@ -216156,7 +216255,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"software\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -216176,7 +216275,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Decode(d *jx.Decoder) erro
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -216244,6 +216343,10 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) encodeFields(e
 		e.Str(s.Cve)
 	}
 	{
+		e.FieldStart("epss")
+		s.Epss.Encode(e)
+	}
+	{
 		e.FieldStart("held")
 		s.Held.Encode(e)
 	}
@@ -216252,8 +216355,16 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) encodeFields(e
 		e.Str(s.ID)
 	}
 	{
+		e.FieldStart("older")
+		e.Bool(s.Older)
+	}
+	{
 		e.FieldStart("other_hardware")
 		s.OtherHardware.Encode(e)
+	}
+	{
+		e.FieldStart("published")
+		s.Published.Encode(e, json.EncodeDate)
 	}
 	{
 		e.FieldStart("ransomware")
@@ -216289,21 +216400,24 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) encodeFields(e
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlockFindingsItem = [14]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlockFindingsItem = [17]string{
 	0:  "ai",
 	1:  "community",
 	2:  "cve",
-	3:  "held",
-	4:  "id",
-	5:  "other_hardware",
-	6:  "ransomware",
-	7:  "rest_fix",
-	8:  "safe_check",
-	9:  "severity",
-	10: "status",
-	11: "urgency",
-	12: "verification",
-	13: "verified",
+	3:  "epss",
+	4:  "held",
+	5:  "id",
+	6:  "older",
+	7:  "other_hardware",
+	8:  "published",
+	9:  "ransomware",
+	10: "rest_fix",
+	11: "safe_check",
+	12: "severity",
+	13: "status",
+	14: "urgency",
+	15: "verification",
+	16: "verified",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem from json.
@@ -216311,7 +216425,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 	if s == nil {
 		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -216351,8 +216465,18 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cve\"")
 			}
-		case "held":
+		case "epss":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Epss.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"epss\"")
+			}
+		case "held":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Held.Decode(d); err != nil {
 					return err
@@ -216362,7 +216486,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"held\"")
 			}
 		case "id":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.ID = string(v)
@@ -216373,8 +216497,20 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
+		case "older":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.Older = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"older\"")
+			}
 		case "other_hardware":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.OtherHardware.Decode(d); err != nil {
 					return err
@@ -216383,8 +216519,18 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"other_hardware\"")
 			}
+		case "published":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.Published.Decode(d, json.DecodeDate); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"published\"")
+			}
 		case "ransomware":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Bool()
 				s.Ransomware = bool(v)
@@ -216396,7 +216542,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"ransomware\"")
 			}
 		case "rest_fix":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.RestFix.Decode(d); err != nil {
 					return err
@@ -216406,7 +216552,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"rest_fix\"")
 			}
 		case "safe_check":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.SafeCheck = bool(v)
@@ -216418,7 +216564,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"safe_check\"")
 			}
 		case "severity":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Severity.Decode(d); err != nil {
 					return err
@@ -216428,7 +216574,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"severity\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -216438,7 +216584,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "urgency":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.Urgency.Decode(d); err != nil {
 					return err
@@ -216448,7 +216594,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"urgency\"")
 			}
 		case "verification":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.Verification.Decode(d); err != nil {
 					return err
@@ -216458,7 +216604,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"verification\"")
 			}
 		case "verified":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -216476,9 +216622,10 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Decode(d *jx.D
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
-		0b00111111,
+		0b11111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

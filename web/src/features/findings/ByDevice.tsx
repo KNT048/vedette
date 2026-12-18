@@ -1,5 +1,5 @@
 // A device's open findings as a card (the device page's Findings tab): one block per fix ("Update OpenSSH 10.2p1 → 10.6: fixes 3
-// CVEs") with its CVEs, the most severe first, each one click from its finding; the lines no release fixes yet wait in a group of
+// CVEs") with its CVEs in the server's order (urgency, EPSS, the newer CVE, then severity), each one click from its finding; the lines no release fixes yet wait in a group of
 // their own. The Findings screen draws the same data in its own rows (OpenList.tsx).
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
 import type { HandleRow } from './HandleDialog'
 import { NotAdded } from './NotAdded'
-import { asAsset, FixLink, RestTag, useDeviceRow, useFixTitle } from './parts'
+import { asAsset, FixLink, OlderCount, OlderTag, RestTag, useDeviceRow, useFixTitle } from './parts'
 import { useStepWords } from './rest'
 import { AiFoundCount, AiFoundMark } from './FoundByAi'
 import type { DeviceCard, DeviceRef, FixBlock } from './types'
@@ -38,23 +38,25 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
   const restOf = new Map(block.findings.flatMap((f) => (f.rest_fix ? [[f.id, f.rest_fix] as const] : [])))
   const aiIds = new Set(block.findings.filter((f) => f.ai).map((f) => f.id)) // only these read their view for the reading
   const communityIds = new Set(block.findings.filter((f) => f.ai && f.community).map((f) => f.id)) // research other boxes shared
+  const olderIds = new Set(block.findings.filter((f) => f.older).map((f) => f.id)) // older CVEs with no evidence of exploitation
   const what = title(block.fix, block.software)
   const panel = `block-${`${device.id}-${block.fix.key}`.replace(/[^\w-]/g, '_')}`
   return (
     <ListRow label={what} rank={rank} title={what}
       toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('byDevice.toggleFix', { fix: what }) }}
       sub={block.fix.kind === 'none_yet' || block.fix.kind === 'unknown' ? t('byDevice.affects', { count: block.findings.length }) : t('byDevice.fixes', { count: rows.length })}
-      badges={<><StatusBadge code={block.status} /><FixLink fix={block.fix} cve={block.cause} /><AiFoundCount count={block.ai_found} community={block.community_found} /></>}
+      badges={<><StatusBadge code={block.status} /><FixLink fix={block.fix} cve={block.cause} /><AiFoundCount count={block.ai_found} community={block.community_found} /><OlderCount count={block.older} /></>}
       meta={[block.findings.length > 1 || block.cause_rest ? t(block.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: block.cause }) : null,
         [block.line_change ? words.lineChange(block.fix, block.software?.version) : '', words.line(block.fix, block.rest)].filter(Boolean).join(' ') || null]}
       actions={rows.length ? <Button size="sm" disabled={!can} title={need} aria-label={t('byDevice.handleBlockOf', { fix: what, device: device.name })}
         onClick={() => onHandle({ device, rows, fix: block.fix.key, software: block.software?.id ?? null, complete: !narrowed })}>{t('byDevice.handleBlock')}</Button> : undefined}>
-      {open ? <div id={panel}><CveList rows showStatus label={t('byDevice.cvesOf', { fix: what })}
+      {open ? <div id={panel}><CveList rows showStatus ordered label={t('byDevice.cvesOf', { fix: what })}
         items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, status: f.status, urgency: f.urgency, verification: f.verification, held: f.held, to: `/findings/${encodeURIComponent(f.id)}` }))}
         action={(i) => (
           <>
             {i.id && restOf.has(i.id) ? <RestTag step={block.fix} fix={restOf.get(i.id)!} /> : null}
             {i.id && aiIds.has(i.id) ? <AiFoundMark id={i.id} cve={i.cve} community={communityIds.has(i.id)} /> : null}
+            {i.id && olderIds.has(i.id) ? <OlderTag /> : null}
             <Button size="sm" variant="ghost" className="h-7" disabled={!can} title={need} aria-label={t('byDevice.handleOneOf', { cve: i.cve, device: device.name })}
               onClick={() => onHandle({ device, rows: all.filter((r) => r.id === i.id) })}>{t('byDevice.handleOne')}</Button>
           </>

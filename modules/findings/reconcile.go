@@ -811,6 +811,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: reading the catalogue: %w", err))...)
 	}
 	vulns := win.vulns
+	s.older.note(vulns, true)
 	in := passInput{set: win.set(), ok: true, shadow: s.gateShadow.Load()}
 	if s.cfg.HaveSince != nil {
 		if in.since, err = s.cfg.HaveSince(ctx); err != nil {

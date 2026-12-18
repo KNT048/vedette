@@ -6,39 +6,43 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 )
 
 // The reporting window (feeds' window.go, M-15). Feeds marks each catalogue CVE of a match set that is outside it (Vuln.OutsideWindow):
 // published before the last 12 months with no evidence of exploitation in the wild and no public exploit in that time, while an
-// administrator has not asked for CVEs of every age. The window says which CVEs may raise a new finding or question, never that a
-// finding goes: a CVE outside it is read only on a software line that holds a finding of it the match must keep judging (windowHolds:
-// one open, one still detected, one an earlier release closed as outside_window only because of the CVE's age, or a person's mark that
-// close left no longer detected), and such a finding leaves the way every finding does, through the match and the closing gate
-// (patched when the device moved past the fix or the software went, held while nothing proves it gone). On every other line, of the
-// same device too, the CVE is set aside: no finding, no question (not "undecided": out of scope, counted apart in the coverage). A
-// finding's pin keeps its CVE's data in the catalogue and its rows in the distributions' data (feeds Deps.Pins).
+// administrator has not asked for CVEs of every age. The window says which CVEs may raise a question, never that a finding goes. Every
+// device reads a CVE outside it, line by line (windowMode):
+//   - a software line that holds a finding of it the match must keep judging (windowHolds: one open, one still detected, one an earlier
+//     release closed as outside_window only because of the CVE's age, or a person's mark that close left no longer detected) reads it in
+//     full: that finding leaves the way every finding does, through the match and the closing gate (patched when the device moved past
+//     the fix or the software went, held while nothing proves it gone), and the pair may be asked about like any other;
+//   - every other line, of the same device too, reads it for a sure finding only (sureOld): the line's version compared inside a range
+//     of the product, by the evidence any finding needs. It never raises a question, a version item, a product-only finding, a proof
+//     or anything else, and a CVE that opens nothing there is counted apart in the coverage (not "undecided": out of scope).
+// A finding's pin keeps its CVE's data in the catalogue and its rows in the distributions' data (feeds Deps.Pins).
 
 // windowHold is, per CVE outside the reporting window, per device, the lines (storedLine: "" for a finding with no line) that hold it.
 type windowHold map[string]map[string]map[string]bool
 
-// windowed is a match set as the matcher reads it: the entries inside the reporting window and the entries outside it some finding
-// holds (hold), and how many CVEs it set aside on every device.
+// windowed is a match set as the matcher reads it: every entry, the lines that hold a finding of an entry outside the window (hold),
+// and how many CVEs outside the window no finding holds (aside: read for a sure finding only).
 type windowed struct {
 	vulns []Vuln
 	hold  windowHold
 	aside int
 }
 
-// set is the pass's indexed set of w: an entry outside the window reaches only the devices hold names (matchSet.reads), and only their
-// lines that hold it (Asset.windowLines, read by devMatch.read).
+// set is the pass's indexed set of w: an entry outside the window is read in full only on the lines hold names (Asset.windowLines, read
+// by devMatch.read), for a sure finding on every other line.
 func (w windowed) set() *matchSet {
 	m := newMatchSet(w.vulns)
 	m.hold = w.hold
 	return m
 }
 
-// matchSet is Feeds.MatchSet without the entries outside the reporting window that no finding of device assetID ("": any device)
-// holds (windowHolds).
+// matchSet is Feeds.MatchSet with the lines that hold a finding of each entry outside the reporting window, of device assetID ("": any
+// device) (windowHolds).
 func (s *Service) matchSet(ctx context.Context, scope MatchScope, assetID string) (windowed, error) {
 	vulns, err := s.cfg.Feeds.MatchSet(ctx, scope)
 	if err != nil {
@@ -57,13 +61,7 @@ func (s *Service) matchSet(ctx context.Context, scope MatchScope, assetID string
 	if err != nil {
 		return windowed{}, err
 	}
-	in := make([]Vuln, 0, len(vulns))
-	for _, v := range vulns {
-		if !v.OutsideWindow || hold[v.CVE] != nil {
-			in = append(in, v)
-		}
-	}
-	return windowed{vulns: in, hold: hold, aside: len(outside) - len(hold)}, nil
+	return windowed{vulns: vulns, hold: hold, aside: len(outside) - len(hold)}, nil
 }
 
 // windowHolds is, of the CVEs outside the reporting window, those a finding of device assetID ("": every device) keeps judged, with
@@ -120,8 +118,44 @@ func (h windowHold) linesOf(id string) map[string]bool {
 	return out
 }
 
-// windowReads says whether the device's line (storedLine) reads entry v: every entry inside the reporting window, and one outside it
-// only on a line that holds a finding of it (windowHolds).
-func (a Asset) windowReads(v Vuln, line string) bool {
-	return !v.OutsideWindow || a.windowLines[lineKey(v.CVE, line)]
+// windowMode is how a line reads an entry (devMatch.read).
+type windowMode uint8
+
+const (
+	readFull windowMode = iota // every outcome: an entry inside the window, or one outside it on a line that holds a finding of it
+	readSure                   // a sure finding only (sureOld): an entry outside the window on a line that holds no finding of it
+)
+
+// windowMode is how the device's line (storedLine) reads entry v: in full inside the reporting window and, outside it, on a line that
+// holds a finding of it (windowHolds); for a sure finding only on every other line.
+func (a Asset) windowMode(v Vuln, line string) windowMode {
+	if !v.OutsideWindow || a.windowLines[lineKey(v.CVE, line)] {
+		return readFull
+	}
+	return readSure
+}
+
+// sureOld says match m of entry v outside the reporting window, on row info in at now, is a finding on a line that holds no finding of
+// it: the same evidence any finding needs, and nothing weaker.
+//   - A version compared inside a range of the product (basis version or scan), or a Windows revision below the fix build NVD names
+//     (Match.backed): never the product's name alone, and never a row of every version (NVD's or the CVE record's "every version is
+//     affected", Match.every, Match.everyRow), which no version decides.
+//   - On a distribution's package (swInfo.pkgBuilt), the distribution's own word on it (Match.byDistro): never an upstream range, which
+//     does not see the fixes it backports.
+//   - Not through a product chosen for the line that no person confirmed (the AI's or the package metadata's choice, Evidence.Identity):
+//     that choice only opens a finding of a CVE the box reports anyway. The AI's and the community's readings of the vendor's statements
+//     open findings only through a question, which such a line never has.
+//   - Published less than EvidenceAge years before now (INV-14z's floor): an older CVE with no exploitation evidence opens nothing.
+func sureOld(m Match, in swInfo, v Vuln, now time.Time) bool {
+	switch {
+	case m.every || m.everyRow:
+		return false
+	case m.Basis == BasisProduct && !m.backed:
+		return false
+	case in.pkgBuilt() && (!m.byDistro || m.upstream):
+		return false
+	case m.Evidence.Identity != nil && m.Evidence.Identity.ConfirmedBy == "":
+		return false
+	}
+	return !v.Published.IsZero() && !v.Published.Before(now.AddDate(-EvidenceAge, 0, 0))
 }

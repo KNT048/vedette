@@ -1,5 +1,6 @@
 // Small pieces the Findings screen's lists share: the fix in words, the severity count line, a device's name line and the link of
 // a device's badge, and what a public target of External exposure is where a device would be.
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Globe, type LucideIcon } from 'lucide-react'
@@ -11,6 +12,7 @@ import type { DeviceRef, DeviceStatus, Fix, Handled, SeverityCounts, SoftwareRef
 import { useStepWords } from './rest'
 import { NotAddedChip } from './NotAdded'
 import { deviceFindingsLink } from '@/features/inventory/RiskMarker'
+import { fmtDate } from '@/lib/format'
 
 /** A public target's page on External exposure: where its scan results are, and where it is scanned. */
 export const targetPage = (targetId: string) => `/exposure/${encodeURIComponent(targetId)}`
@@ -31,6 +33,24 @@ export function RestTag({ step, fix }: { step: Fix; fix: Fix }) {
   const words = useStepWords()
   return <Tag tone="warn">{words.tag(step, fix)}</Tag>
 }
+
+/** The tag of a CVE row whose CVE is an older CVE with no evidence of exploitation (CveRow.older): published more than 12 months ago,
+ *  ranked by its evidence first, then its age. It says nothing about how the finding was found. */
+export function OlderTag() {
+  const { t } = useTranslation('findings')
+  return <Tag title={t('meta.olderHint')}>{t('meta.olderTag')}</Tag>
+}
+
+/** How many of a fix's findings are older CVEs (FixBlock.older, FixCard.older): "2 of these are older CVEs, published before 18 Dec
+ *  2025" (the reporting window's 12 months); nothing when none. */
+export function OlderCount({ count }: { count: number }) {
+  const { t } = useTranslation('findings')
+  const [before] = useState(() => fmtDate(new Date(Date.now() - OLDER_AFTER_MS).toISOString())) // the day, once per mount
+  if (count <= 0) return null
+  return <span data-testid="older-count">{t('byFix.older', { count, date: before })}</span>
+}
+/** The reporting window: a CVE published longer ago is an older CVE (the backend's OlderAfter). */
+const OLDER_AFTER_MS = 365 * 24 * 3600 * 1000
 
 export function RansomwareTag() {
   const { t } = useTranslation()

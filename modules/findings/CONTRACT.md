@@ -366,10 +366,26 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **M-9 One urgency.** `Urgency(cve, facts, target, attacks, now)` is the only rule of a finding's layer: 1 an intrusion alert in
   the last 14 days named the CVE of a flaw exploitable over the network (an AV:L or AV:P flaw is never under attack from network
   traffic); 2 a qualifying exploited signal; 3 a qualifying public-exploit signal; 4 CVSS ≥ 9, network, no
-  privileges, automatable, on an edge product class; 5 the rest. Only the urgency pass stores it. Each rise of an open finding into
+  privileges, automatable, on an edge product class, except for a finding first seen more than a year (`OlderAfter`, the reporting
+  window) after its CVE's publication with no reason of layers 1–3 (`foundOlder`: an older CVE's finding, M-15; evidence first, age
+  second, so an older CVE with no evidence of exploitation is layer 5; a finding first seen inside that year keeps layer 4, and the
+  selfcheck `findings.urgency_recomputed` reads `first_seen` for it: `TestUrgency_NoCriticalEdgeForAFindingFirstSeenOutsideTheWindow`);
+  5 the rest. Only the urgency pass stores it. Each rise of an open finding into
   layers 1–4 is one `findings.finding.urgency_raised`, told once by `Tell` (news, a first-run summary line, or backlog); the rise's
   `urgency_changed` event keeps how it is told (`detail.tell`: `news` only when it is not under the Backlog mark), and the selfcheck
-  `notify.rises_told` counts a rise told as news that has no notice. A device a person ignored is not rated. A finding above layer 2 is never called exploited.
+  `notify.rises_told` counts a rise told as news that has no notice. A load of the older CVEs of the devices' software
+  (`Loads.OldTier`, its end) is a first load like the catalogue's: inside `FirstRunWindow` after it, a rise of a finding first seen
+  since its day, for a reason dated before that day, is a line of one first-run summary (key `older-<day>`), never a notice per
+  finding; the findings it makes start at layer 5 under the Backlog mark (`TestTell_TheOldTierFillIsAFirstRunSummary`). The lists mark
+  an older CVE with no evidence of exploitation (`listFacts`: published more than `OlderAfter` ago, rated 4 or 5): the row's tag
+  (`CveRow.older`, "Older CVE": its age and no evidence, never a claim about how the finding was found) and the count of its fix block and card (`FixBlock.older`, `FixCard.older`), read
+  from the urgency's inputs once per list (`listFacts`; `TestLists_OlderCVEsAreMarked`). The same inputs order every finding of the
+  lists, evidence first and age second: inside a fix block and on the device page by urgency, then EPSS (the highest first, none
+  last; `CVEFacts.EPSS`, feeds' `feeds_epss`), then the newer CVE first, severity only breaking a tie (`rowOrder`, `rowRank`; the
+  block's cause is its first row); the device cards, a device's blocks and the By fix cards by the same key of their top row, inside
+  the order's earlier keys (urgency, reachable from the Internet) and before their counts (`topRanks`). The row carries its `epss` and
+  `published`, so the page orders rows of several blocks the same way (`TestLists_RowsOrderByUrgencyThenEPSSThenAge`,
+  `TestLists_CardsOrderByTheirTopRow`). A device a person ignored is not rated. A finding above layer 2 is never called exploited.
 - **M-10 Vendor rows and distribution fixes.** A vendor's own version notation is read through the product's version scheme
   (`core/versionscheme`); when it places the line's version, the vendor's verdict decides before NVD's ranges. The vendor's
   statements that only support "not affected" (`SchemedRange.Unaffected`: a range it states unaffected for every device, feeds INV-35;
@@ -637,20 +653,31 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestCoverage_ADeviceThePassCannotReadMakesItPartial`. Counting reads the pass's readings and the rows its write left and
   changes no finding or question. The test-only build tag `holdout` runs the matcher without the catalogue's CPE aliases, so the same pass
   shows what rests on catalogue rows. `TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue` (made-up products in every
-  standard record shape; shapes not decided yet are skipped with the rule that will decide them). The CVEs of the pass's match set it
-  set aside as outside the reporting window (M-15) are counted apart (`Coverage.outside_window`), never as pairs or as undecided.
+  standard record shape; shapes not decided yet are skipped with the rule that will decide them). The CVEs of the pass's match set
+  outside the reporting window that no finding holds, read for a sure finding only (M-15), are counted apart (`Coverage.outside_window`),
+  never as pairs or as undecided; a line that reads one for a sure finding only is no pair of it and no distribution's miss.
 - **M-15 The reporting window.** Feeds marks a catalogue CVE of the match set that is outside its reporting window (feeds INV-34:
   published before the last 12 months, no exploited-list entry, no exploited signal, no public exploit dated in the last 12 months, no
   intrusion alert of this network naming it in the last 12 months, and
-  CVEs of every age not reported): `Vuln.OutsideWindow`. The window decides which CVEs may open something new, never that a finding
-  goes: the matcher reads such an entry only on a software line that holds a finding of it (`windowHolds`: open, still detected, closed as
+  CVEs of every age not reported): `Vuln.OutsideWindow`. The window decides which CVEs may raise a question, never that a finding goes. Every device reads
+  such an entry, line by line (`windowMode`; in the pass, the match of one device and `matchOne`, through `Asset.windowLines` per row
+  in `devMatch.read`). A software line that holds a finding of it reads it in full (`windowHolds`: open, still detected, closed as
   `outside_window` by an earlier release, or a person's mark that earlier close left no longer detected, its `no_longer_detected` event
-  via `outside_window`; the line-less network OS finding holds the stated OS row; in the pass, the match of one device and `matchOne`,
-  through `matchSet.reads` for the device and `Asset.windowLines` per row in `devMatch.read`). There the finding is judged as any other and leaves only through the match and the closing gate (`version_moved` or `software_removed` with
-  credit, held while nothing proves it gone, M-3a); nothing closes because a CVE grew old, and a proved or confirmed flaw stays
-  reported whatever its age. On every other line, of the same device too, the CVE is no finding and no question (not "undecided": out of
-  scope): another device on the same version, or a second line of the product on the device (a second install, a new line, a merged
-  device), gets none. A person's "patched" a newer reading contradicts opens again (`still_detected`). A finding an earlier release closed as `outside_window` while the device
+  via `outside_window`; the line-less network OS finding holds the stated OS row): the finding is judged as any other, its pair may be
+  asked about, and it leaves only through the match and the closing gate (`version_moved` or `software_removed` with credit, held while
+  nothing proves it gone, M-3a); nothing closes because a CVE grew old, and a proved or confirmed flaw stays reported whatever its age.
+  An older CVE never raises a question on a software line that has no finding of it: every other line, of the same device too, reads
+  it for a sure finding only (`sureRow`, `sureOld`), by the evidence any finding needs and nothing weaker: the line's version compared
+  inside a range of the product (basis version or scan: the device's agent, its SNMP answer, a version a person entered; never a
+  banner's, which no CVE on no exploited list is compared with), or a Windows revision below the fix build NVD names; never the
+  product's name alone, never a row of every version (NVD's version-less row, the CVE record's "every version is affected"), on a
+  distribution's package only the distribution's own word on it, never through a product chosen for the line that no person confirmed,
+  and only for a CVE published less than ten years ago (INV-14z's floor, `EvidenceAge`). Such a line gets that finding and nothing
+  else: no question, version item, product-only finding, proof, ruled-out pair or listing apart, and its other matches do not become
+  the finding's other lines (`otherLines`, `nameOnlyBeside` read the sure matches only). A finding it opens makes the line hold the CVE,
+  so from the next match the line reads it in full. Another device on the same affected version, or a second line of the product on the
+  device (a second install, a new line, a merged device), gets its own finding; on a version that is not affected, or without one, it
+  gets nothing (not "undecided": out of scope). A person's "patched" a newer reading contradicts opens again (`still_detected`). A finding an earlier release closed as `outside_window` while the device
   was still affected opens again at the next match (`detected_again`, with the note that it was closed only because the CVE grew older
   than the reporting window, in its event, history and audit row). One the match no longer detects but asks a question about (the
   same device, line and CVE, a question not answered as stored, whoever or whatever answered it: `openQuestions`, which reads the
@@ -666,8 +693,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestWindow_APersonsReopenOfAWindowCloseIsHeld`, `TestOpenQuestions_AnsweredAsStored`). Its pin keeps the CVE's data in the catalogue and the
   distributions' rows of the devices' packages (feeds INV-22a, INV-34), never puts it inside the window for other lines. An
   exploited CVE whose evidence is more than ten years old is inside the window: the matcher opens nothing for it and holds what is
-  open (INV-14z). `TestWindow_AFindingLeavesOnlyByTheMatch`, `TestWindow_AFindingTheWindowClosedOpensAgain`,
-  `TestWindow_AnOldCVEOpensNothingNew`, `TestWindow_AnOldCVEOpensNothingOnAnotherLine`,
+  open (INV-14z). The automatic research never takes a CVE outside the window (P-12). `TestWindow_AFindingLeavesOnlyByTheMatch`,
+  `TestWindow_AFindingTheWindowClosedOpensAgain`, `TestWindow_AnOldCVEOpensOnlyASureFinding`, `TestWindow_AnOldCVEOpensASureFindingOnEveryPath`,
+  `TestWindow_AnOldCVEOnAnotherLine`, `TestWindow_OtherLinesTakeOnlySureLines`, `TestWindow_AHeldLineKeepsItsQuestion`,
   `TestWindow_APersonsMarkTheWindowTouchedIsJudgedAgain`, `TestWindow_AConfirmedFindingStaysOpen`, `TestWindow_NoQuestionAndCountedApart`.
 
 ## Possible findings and the check of their advisories
@@ -1061,6 +1089,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   that leaves it (waiting, past `possibleAutoMax`, stopped before it, a person's check cut or dropped) or could not read it keeps it due
   with no match, and one whose pages could not be read waits a day like a possible CVE's (`TestResearchWorker_AnUnreadDueLineWaitsADay`; `TestResearchWorker_ALookThatChangesNothingMatchesNoDevice`, `TestResearchWorker_AFindingsDueLineStaysDueAfterAFailedRead`,
   `TestResearchWorker_AStoppedPassKeepsTheDueLinesItNeverReached`, `TestResearch_APersonsCheckCutKeepsTheDueLinesItLeaves`). Its queue is the database's state, read again after each pass, so a restart loses nothing.
+  It never takes a CVE outside the reporting window (M-15; `windowOut`: those of the last full pass's match set, with those a match of
+  one device read since), a held line's question of one included: the research fetches a CVE's reference pages by its id, and an older
+  CVE asked for by id would tell which software the network runs. After a start it takes nothing until the first full pass says which
+  those are. A person's own check (`StartPossibleCheck`) still reads them (`TestResearch_NeverTakesAnOutsideCVE`).
   A match (`OnMatchChanged`, the hourly pass through `AutoRead`) wakes it, so a new possible CVE or a changed record is researched at
   once; a person's check goes in front of the queue (`push`), never queued twice for one key nor while that key is
   being checked, and no two calls of one CVE run together (`drain`). It rests (nothing taken) while the AI is not ready (module off, no
@@ -1807,7 +1839,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   10 years ago …") and a
   gate step (`prodEvidenceAged`) that names the cause `evidence_aged`: an open finding stays open, held, never closed, and never through
   the reporting window (M-15, which closes nothing). A CVE on no exploited list and with no public
-  exploit keeps the 12 months of the reporting window (feeds INV-34). `TestSilence_AnExploitedCVEWhoseEvidenceIsTenYearsOld`,
+  exploit keeps the 12 months of the reporting window (feeds INV-34); outside it, a line that holds no finding of it reads it for a sure
+  finding only, and only while it was published less than ten years ago (`sureOld`, the same floor by its publication day alone). `TestSilence_AnExploitedCVEWhoseEvidenceIsTenYearsOld`,
   `TestSilence_AnOpenFindingOfARuledOutPairIsHeldNeverClosed`. A person's answer holds against each of the rules of what the match no
   longer opens (INV-14's unlisted release, INV-14y, INV-14z): a pair one of them rules out is listed apart (`MatchResult.Silenced`), and
   the match pass keeps a question of it a person answered at the version (`answeredSilenced`, `answeredFor`), so its row, its answer

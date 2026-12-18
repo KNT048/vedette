@@ -215,6 +215,12 @@ func TestLineSources_Data(t *testing.T) {
 	if s := cat.sources[nodeLineFeedID]; s.Absent != AbsentUnaffectedIfSupported || !slices.Equal(cat.keys[nodeLineFeedID], []string{"node.js|node.js"}) {
 		t.Errorf("node source %+v %v", s, cat.keys)
 	}
+	for _, rule := range []string{"major", "major.minor"} {
+		good := `{"sources":[{"source":"nodejs-security-wg","name":"X","products":["nodejs"],"listed":"semver_range","absent":"unknown","line":"` + rule + `"}]}`
+		if c, err := parseLineSources([]byte(good)); err != nil || c.sources[nodeLineFeedID].Line != rule {
+			t.Errorf("line %q: %v", rule, err)
+		}
+	}
 	if s := cat.sources[dotnetFeedID]; s.Listed != ListedFixedRelease || s.Absent != AbsentUnknown || !s.ConventionNeedsRanges || len(cat.keys[dotnetFeedID]) != 2 {
 		t.Errorf(".NET source %+v %v", s, cat.keys[dotnetFeedID])
 	}
@@ -232,6 +238,8 @@ func TestLineSources_Data(t *testing.T) {
 		`{"sources":[{"source":"osv-go","name":"X","products":["caddy","nodejs"],"listed":"osv_ranges","absent":"unknown","osv":{"caddy":["Go:github.com/caddyserver/caddy/v2"]}}]}`,
 		`{"sources":[{"source":"dotnet-releases","name":"X","products":["dotnet"],"listed":"fixed_release","absent":"unaffected_if_supported"}]}`,
 		`{"sources":[{"source":"nodejs-security-wg","name":"X","products":["nodejs"],"listed":"semver_range","absent":"unknown","convention_needs_ranges":true}]}`,
+		`{"sources":[{"source":"nodejs-security-wg","name":"X","products":["nodejs"],"listed":"semver_range","absent":"unknown","line":"minor"}]}`,
+		`{"sources":[{"source":"nodejs-security-wg","name":"X","products":["nodejs"],"listed":"semver_range","absent":"unknown","line":"major.minor.patch"}]}`,
 		`{"sources":[],"extra":1}`} {
 		if _, err := parseLineSources([]byte(bad)); err == nil {
 			t.Errorf("%s was read", bad)

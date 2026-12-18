@@ -92,8 +92,12 @@ type LineSourceDef struct {
 	ConventionNeedsRanges bool `json:"convention_needs_ranges"`
 	// RaiseOnly: the source's statements can open a finding, never close or downgrade one: findings reads its affected rows (and the
 	// fix release they name) and nothing else of it; a fixed, not affected, outside-the-ranges or unlisted-line verdict decides nothing.
-	RaiseOnly bool   `json:"raise_only"`
-	Ref       string `json:"ref"`
+	RaiseOnly bool `json:"raise_only"`
+	// Line is the source's own rule for a version's release line, read for a product whose catalogue entry has none (no trains:
+	// RouterOS, one OS per device): "major" (the first number) or "major.minor" (the first two). A product with trains keeps its own;
+	// "" for none: the source's rows are then never read for a product without trains (findings sourceLine).
+	Line string `json:"line"`
+	Ref  string `json:"ref"`
 }
 
 type lineSourcesFile struct {
@@ -172,8 +176,9 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 		if !ok || strings.TrimSpace(s.Name) == "" || len(s.Products) == 0 ||
 			s.Listed != ListedSemverRange && s.Listed != ListedLastAffected && s.Listed != ListedOSVRanges && s.Listed != ListedFixedRelease ||
 			s.Absent != AbsentUnaffectedIfSupported && s.Absent != AbsentUnaffectedIfAssessed && s.Absent != AbsentUnknown ||
-			s.Rank != "" && s.Rank != RankVendor && s.Rank != RankReviewedDatabase {
-			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: unknown feed, no product, unknown convention or rank", s.Source)
+			s.Rank != "" && s.Rank != RankVendor && s.Rank != RankReviewedDatabase ||
+			s.Line != "" && s.Line != string(productid.TrainsMajor) && s.Line != string(productid.TrainsMajorMinor) {
+			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: unknown feed, no product, unknown convention, rank or line rule", s.Source)
 		}
 		// an OSV record lists the affected ranges of a package: a version it does not list is not stated, so no convention reads it
 		if (s.Listed == ListedOSVRanges) != (len(s.OSV) > 0) || s.Listed == ListedOSVRanges && s.Absent != AbsentUnknown {
@@ -740,8 +745,9 @@ type LineCover struct {
 	Parts       []string
 	AbsentFrom  []LineAbsence
 	Stale       bool
-	NeedsRanges bool // line-sources.json convention_needs_ranges
-	RaiseOnly   bool // line-sources.json raise_only
+	NeedsRanges bool   // line-sources.json convention_needs_ranges
+	RaiseOnly   bool   // line-sources.json raise_only
+	Line        string // line-sources.json line: the source's release-line rule for a product without trains
 }
 
 // LineAbsence is a build known to ship none of the parts a statement places its CVE in: the catalogue's name of the build
@@ -873,7 +879,7 @@ WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, source_id, product`,
 		}
 		c.StatedAt, _ = time.Parse(time.DateOnly, day)
 		c.Absent, c.Name, c.Builds, c.Stale = def.Absent, def.Name, def.Builds, stale[c.Source]
-		c.Rank, c.Listed, c.NeedsRanges, c.RaiseOnly = cmpOrStr(def.Rank, RankVendor), def.Listed, def.ConventionNeedsRanges, def.RaiseOnly
+		c.Rank, c.Listed, c.NeedsRanges, c.RaiseOnly, c.Line = cmpOrStr(def.Rank, RankVendor), def.Listed, def.ConventionNeedsRanges, def.RaiseOnly, def.Line
 		if c.Absent == "" {
 			c.Absent = AbsentUnknown
 		}

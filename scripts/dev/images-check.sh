@@ -57,6 +57,13 @@ while read -r pkg _ pver _; do
 	$c run --rm --entrypoint dpkg "localhost/vedette-scan-base:$tag" --verify "$pkg" </dev/null || fail "scan-base: dpkg --verify $pkg reports changed or missing files"
 	ok "scan-base: $pkg $got, and dpkg --verify finds its files intact"
 done <deploy/containers/security-debs.lock
+# A security update may replace a setuid or setgid program of the base (passwd): the image has exactly the base's set of them, each
+# with the base's owner, group and mode (security-deb.sh checks the .deb; this checks what the COPY laid over the base).
+priv='find / -xdev -type f -perm /6000 -printf "%u:%g %m %p\n"'
+want=$($c run --rm --user 0 --entrypoint sh "$DEBIAN_IMAGE" -c "$priv" | sort)
+got=$($c run --rm --user 0 --entrypoint sh "localhost/vedette-scan-base:$tag" -c "$priv" | sort)
+[ -n "$want" ] && [ "$got" = "$want" ] || fail "scan-base: the setuid/setgid files are not the base's: $(diff <(echo "$want") <(echo "$got") | tr '\n' ' ')"
+ok "scan-base: the same $(echo "$got" | wc -l | tr -d ' ') setuid/setgid files as the base, each with its owner, group and mode"
 # No trigger runs over those updates (security-deb.sh): every library the image's ld.so.cache names must be where a cache ldconfig
 # regenerates in the image puts it (the files differ anyway: each names the ldconfig that wrote it; a library the cache lacks is
 # found in the standard folders).

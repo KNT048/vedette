@@ -147,6 +147,10 @@ func TestReadSpanNetworkResolvesAFormatOneFileByAddress(t *testing.T) {
 	o.d.Interfaces = func() ([]HostIface, error) {
 		return []HostIface{{Name: "lo", Loopback: true}, {Name: "enp1s0", Index: 2, MAC: "60:be:b4:23:70:c7"}, {Name: "usb0", Index: 4, MAC: "02:42:ac:11:00:02"}}, nil
 	}
+	for _, c := range []string{"enp1s0", "enp7s0", "usb0"} {
+		put(t, root, "sys/class/net/"+c+"/device", "")
+		put(t, root, "sys/class/net/"+c+"/type", "1\n")
+	}
 	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0")))
 	// enp1s0 carries the address now as its current one (spoofed or copied), but the burned-in address is enp7s0's.
 	if sf, st := o.readSpanNetwork(); sf.Card != "enp7s0" || st != fileOK {
@@ -160,6 +164,29 @@ func TestReadSpanNetworkResolvesAFormatOneFileByAddress(t *testing.T) {
 	if sf, st := o.readSpanNetwork(); sf.Card != "" || sf.MAC != "60:be:b4:23:70:99" || st != fileOK {
 		t.Fatalf("the card is gone: %+v %v", sf, st)
 	}
+	// A VLAN and a bridge on the card share its address: they are not the card. Two physical cards with one address: none is guessed.
+	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0")))
+	o.d.LinkKinds = func() ([]linkclass.NetlinkLink, error) {
+		return []linkclass.NetlinkLink{{Index: 5, Name: "enp7s0.100", Type: 1, Kind: "vlan", PermMAC: "60:be:b4:23:70:c7"},
+			{Index: 3, Name: "enp7s0", Type: 1, PermMAC: "60:be:b4:23:70:c7"}}, nil
+	}
+	if sf, _ := o.readSpanNetwork(); sf.Card != "enp7s0" {
+		t.Fatalf("a VLAN beside its card: %+v", sf)
+	}
+	o.d.LinkKinds = func() ([]linkclass.NetlinkLink, error) {
+		return []linkclass.NetlinkLink{{Index: 2, Name: "enp1s0", Type: 1, PermMAC: "60:be:b4:23:70:c7"}, {Index: 3, Name: "enp7s0", Type: 1, PermMAC: "60:be:b4:23:70:c7"}}, nil
+	}
+	if sf, _ := o.readSpanNetwork(); sf.Card != "" {
+		t.Fatalf("two cards with one address: %+v", sf)
+	}
+	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyMAC, "02:42:ac:11:00:02", "usb0")))
+	o.d.Interfaces = func() ([]HostIface, error) {
+		return []HostIface{{Name: "usb0", Index: 4, MAC: "02:42:ac:11:00:02"}, {Name: "br0", Index: 6, MAC: "02:42:ac:11:00:02"}}, nil
+	}
+	if sf, _ := o.readSpanNetwork(); sf.Card != "usb0" {
+		t.Fatalf("a bridge on the card shares its current address: %+v", sf)
+	}
+	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0")))
 	o.d.LinkKinds = nil // the burned-in addresses cannot be read: no card is guessed
 	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0")))
 	if sf, st := o.readSpanNetwork(); sf.Card != "" || st != fileOK {

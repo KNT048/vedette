@@ -164,9 +164,11 @@ func validMAC(s string) bool {
 	return err == nil && len(hw) == 6 && hw.String() == s && hw[0]&1 == 0 && !bytes.Equal(hw, make(net.HardwareAddr, 6))
 }
 
-// cardByMAC is the card that holds mac now: by its burned-in address (the kernel's link list) when perm, else by its current
-// address. "" when no card does, or when the burned-in addresses cannot be read.
+// cardByMAC is the one physical card that holds mac now: by its burned-in address (the kernel's link list) when perm, else by its
+// current address. A VLAN, bridge or macvlan on the card shares its address, so only links the kernel calls plain Ethernet NICs
+// count. "" when no card does, when two do, or when the burned-in addresses cannot be read: never guessed.
 func (o *Ops) cardByMAC(mac string, perm bool) string {
+	var names []string
 	if perm {
 		if o.d.LinkKinds == nil {
 			return ""
@@ -176,22 +178,28 @@ func (o *Ops) cardByMAC(mac string, perm bool) string {
 			return ""
 		}
 		for _, l := range links {
-			if l.PermMAC == mac && validIfaceName(l.Name) {
-				return l.Name
+			if l.PermMAC == mac && l.Kind == "" && l.Type == 1 && validIfaceName(l.Name) {
+				names = append(names, l.Name)
 			}
 		}
-		return ""
-	}
-	ifaces, err := o.d.Interfaces()
-	if err != nil {
-		return ""
-	}
-	for _, h := range ifaces {
-		if !h.Loopback && h.MAC == mac {
-			return h.Name
+	} else {
+		ifaces, err := o.d.Interfaces()
+		if err != nil {
+			return ""
+		}
+		for _, h := range ifaces {
+			if !h.Loopback && h.MAC == mac {
+				names = append(names, h.Name)
+			}
 		}
 	}
-	return ""
+	sys := openSysfs(o.d.Root)
+	defer sys.close()
+	names = slices.DeleteFunc(names, func(n string) bool { return !sys.physical(n) })
+	if len(names) != 1 {
+		return ""
+	}
+	return names[0]
 }
 
 // spanFileRefusal is the 412 for a SPAN file the host may not replace: a later Vedette's file, or one that is not the host's text.

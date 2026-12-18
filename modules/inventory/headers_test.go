@@ -25,6 +25,7 @@ func TestSIPUASuggestionThroughConfirm(t *testing.T) {
 		{"Yealink SIP-T46G 28.81.0.40", "Yealink", "T46G"},
 	} {
 		e := newEnv(t)
+		e.suggestionsOnly() // the suggestion card itself: what Recog applies is TestRecog*, TestAppliedIdentity*
 		id := e.nakedDevice(vmCard1, "192.0.2.10")
 		e.say(passiveSay(vmCard1, observe.SaysSIPUA, c.ua, e.now))
 		if n := e.count(`SELECT count(*) FROM inv_says WHERE kind = 'sipua' AND text = ?`, c.ua); n != 1 {

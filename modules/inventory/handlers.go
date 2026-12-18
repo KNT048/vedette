@@ -418,6 +418,37 @@ func (h *Handlers) InventoryPostInventoryDevicesIDSuggestionsKindDismiss(ctx con
 	return convert[oas.InventoryPostInventoryDevicesIDSuggestionsKindDismissOK](okOutcome{true, o})
 }
 
+// InventoryPostInventoryDevicesIDIdentityFieldNotThis implements POST /inventory/devices/{id}/identity/{field}/not-this (operator).
+func (h *Handlers) InventoryPostInventoryDevicesIDIdentityFieldNotThis(ctx context.Context, req *oas.InventoryPostInventoryDevicesIDIdentityFieldNotThisReq, params oas.InventoryPostInventoryDevicesIDIdentityFieldNotThisParams) (*oas.InventoryPostInventoryDevicesIDIdentityFieldNotThisOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
+		return h.svc.RejectApplied(ctx, who, params.ID, string(params.Field), req.ValueKey, AppliedSource(req.Source))
+	})
+	if err != nil {
+		return nil, fail(err)
+	}
+	return convert[oas.InventoryPostInventoryDevicesIDIdentityFieldNotThisOK](okOutcome{true, o})
+}
+
+// InventoryPostInventoryDevicesIDIdentityFieldNotThisUndo implements POST /inventory/devices/{id}/identity/{field}/not-this/undo
+// (operator).
+func (h *Handlers) InventoryPostInventoryDevicesIDIdentityFieldNotThisUndo(ctx context.Context, req *oas.InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReq, params oas.InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams) (*oas.InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
+		return h.svc.UndoRejectApplied(ctx, who, params.ID, string(params.Field), req.ValueKey, AppliedSource(req.Source))
+	})
+	if err != nil {
+		return nil, fail(err)
+	}
+	return convert[oas.InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOK](okOutcome{true, o})
+}
+
 // InventoryGetInventoryRecog implements GET /inventory/recog (viewer).
 func (h *Handlers) InventoryGetInventoryRecog(ctx context.Context) (*oas.InventoryGetInventoryRecogOK, error) {
 	on, err := h.svc.RecogEnabled(ctx)
@@ -445,13 +476,7 @@ func (h *Handlers) InventoryGetInventoryIdentityGates(ctx context.Context) (*oas
 	if err != nil {
 		return nil, err
 	}
-	out := &oas.InventoryGetInventoryIdentityGatesOK{Items: make([]oas.InventoryGetInventoryIdentityGatesOKItemsItem, len(gates))}
-	for i, g := range gates {
-		out.Items[i] = oas.InventoryGetInventoryIdentityGatesOKItemsItem{Source: oas.InventoryGetInventoryIdentityGatesOKItemsItemSource(g.Source),
-			Field: oas.InventoryGetInventoryIdentityGatesOKItemsItemField(g.Field), On: g.On, Applied: g.Applied, Rejected: g.Rejected,
-			Window: g.Window, Limit: g.Limit, Demoted: g.Demoted}
-	}
-	return out, nil
+	return convert[oas.InventoryGetInventoryIdentityGatesOK](map[string]any{"items": gates})
 }
 
 // InventoryPostInventoryIdentityGatesSourceFieldReset implements POST /inventory/identity/gates/{source}/{field}/reset (admin).
@@ -464,9 +489,7 @@ func (h *Handlers) InventoryPostInventoryIdentityGatesSourceFieldReset(ctx conte
 	if err != nil {
 		return nil, fail(err)
 	}
-	return &oas.InventoryPostInventoryIdentityGatesSourceFieldResetOK{Source: oas.InventoryPostInventoryIdentityGatesSourceFieldResetOKSource(g.Source),
-		Field: oas.InventoryPostInventoryIdentityGatesSourceFieldResetOKField(g.Field), On: g.On, Applied: g.Applied, Rejected: g.Rejected,
-		Window: g.Window, Limit: g.Limit, Demoted: g.Demoted}, nil
+	return convert[oas.InventoryPostInventoryIdentityGatesSourceFieldResetOK](g)
 }
 
 // InventoryPostInventoryDevicesIDSuspicious implements POST /inventory/devices/{id}/suspicious (operator).

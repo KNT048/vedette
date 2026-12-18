@@ -80,7 +80,7 @@ function One({ d, s, out, onEdit }: { d: DeviceDetail; s: Suggestion; out: Ident
   })
   const dismiss = useMutation({
     mutationFn: () => act.dismissSuggestion.mutateAsync(s.id),
-    onSuccess: (r) => say.toast(r.outcome, { said: s.os && !fromWeb && osName(s.os) !== s.os ? t('suggestion.dismissedAnyVersion', { name: osName(s.os) }) : t('suggestion.dismissed'), device: out.device, here: true }),
+    onSuccess: (r) => say.toast(r.outcome, { said: s.os && !fromWeb && osName(s.os) !== s.os ? t('suggestion.dismissedAnyVersion', { name: osName(s.os) }) : t('suggestion.dismissed'), device: out.device, here: true, quiet: true }),
     onError: (e) => toast.error(errorText(e)),
   })
   const busy = confirm.isPending || dismiss.isPending

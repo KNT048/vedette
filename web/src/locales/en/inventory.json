@@ -1402,7 +1402,8 @@
       "wazuh": "Wazuh",
       "scan": "Network scan",
       "passive": "Passive listening",
-      "manual": "Manual"
+      "manual": "Manual",
+      "recog": "What devices say (not confirmed)"
     },
     "has": {
       "findings": "Open findings",
@@ -1420,7 +1421,8 @@
       "snmp": "SNMP",
       "scan": "Scan",
       "passive": "Passive",
-      "manual": "Manual"
+      "manual": "Manual",
+      "recog": "What it says"
     },
     "lowConfidence": "(low confidence)",
     "possible": {
@@ -1904,7 +1906,7 @@
       "vendor": "maker {{value}}",
       "model": "model {{value}}"
     },
-    "note": "Nothing is changed yet. Confirm saves the ticked values ({{what}}) on this device as if you had entered them, and its findings are checked again.",
+    "note": "Nothing changes until you confirm.",
     "noteContext": "Shown for your information: there is nothing here to confirm.",
     "seemsToRun": "Seems to run {{os}} (from {{source}}).",
     "webuaNote": "Shown for your information: web requests name only the kind of system, and one network card can carry several. Nothing here to confirm.",
@@ -1919,8 +1921,51 @@
     "hidesCard": "Not this hides this card and {{os}} on this device.",
     "wrongVersionHint": "Type the right version; yours wins.",
     "confirmed": "Confirmed: {{what}}.",
-    "dismissed": "Dismissed. Vedette will not suggest this again for this device.",
-    "dismissedAnyVersion": "Hidden: {{name}} on this device, any version.",
-    "switch": "Offer suggestions from what devices say about themselves"
+    "dismissed": "Hidden for this device.",
+    "dismissedAnyVersion": "Hidden: {{name}}, any version.",
+    "switch": "Identify devices from what they say",
+    "switchNote": "Off: the values it set are removed and no suggestions show."
+  },
+  "applied": {
+    "line": "{{value}} · from its {{source}}, not confirmed",
+    "lineAi": "{{value}} · from the AI reading, not confirmed",
+    "notThis": "Not this",
+    "notThisLabel": "Not this: {{value}}",
+    "hidden": "Hidden guess: {{value}}.",
+    "undo": "Undo",
+    "back": "Guess back: {{value}}.",
+    "marker": "not confirmed",
+    "markerTitle": "From its {{source}}",
+    "kindHeader": "{{kind}} (not confirmed)",
+    "nowRead": "Vedette reads: {{value}}, not confirmed, from its {{source}}.",
+    "source": {
+      "sysdescr": "SNMP description",
+      "sysobjid": "SNMP object id",
+      "lldp": "LLDP announcement",
+      "cdp": "CDP announcement",
+      "mdns": "mDNS announcement",
+      "sipua": "SIP name",
+      "dhcp60": "DHCP request",
+      "httpserver": "web server",
+      "ssdpserver": "UPnP announcement",
+      "upnpdesc": "UPnP description",
+      "webua": "web requests",
+      "rtspserver": "video stream",
+      "httprealm": "sign-in prompt",
+      "other": "own texts"
+    },
+    "gate": {
+      "field": {
+        "vendor": "Maker",
+        "model": "Model",
+        "os": "System",
+        "kind": "Type"
+      },
+      "demoted": "{{field}} from what devices say: suggestions only ({{rejected}} of {{applied}} marked wrong).",
+      "reset": "Reset",
+      "resetLabel": "Reset: {{field}} from what devices say",
+      "resetDone": "{{field}} from what devices say applies again.",
+      "error": "Could not read what the box identifies from what devices say."
+    }
   }
 }

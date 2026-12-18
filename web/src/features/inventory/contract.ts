@@ -125,7 +125,7 @@ const ScanInfo = z.object({
 })
 /** #849: what feeds a device, in the words of the Devices search (source:…). scan = nmap or a vulnerability scan; osquery and Wazuh are
  * told apart (both are source agent in observations): osquery by the device's agent binding, Wazuh by its sync. */
-export const DeviceSource = z.enum(['manual', 'passive', 'scan', 'snmp', 'osquery', 'wazuh'])
+export const DeviceSource = z.enum(['manual', 'passive', 'scan', 'snmp', 'osquery', 'wazuh', 'recog']).describe('recog: the row shows a maker, model or type Recog applied from what the device says (INV-67)')
 /** A device's badge in every list (like Defender's exposure level): findings' device status, the one function the findings lists,
  * the device page and Home read. Its most urgent open finding status with the open findings at it, else possible with the items
  * waiting for a person. null when it has none. */
@@ -141,6 +141,21 @@ export const NoAddress = z.object({
   holder_id: z.string().optional().describe('held: the device that holds the address'),
   holder_name: z.string().optional().describe('held: that device\'s name, as every page names it'),
 })
+/** The kinds of text a device says about itself that a suggestion is read from. */
+export const SuggestionSource = z.enum(['sysdescr', 'sysobjid', 'mdns', 'lldp', 'cdp', 'dhcp60', 'ssdpserver', 'sipua', 'webua', 'httpserver', 'httprealm', 'rtspserver', 'upnpdesc'])
+export const IdentitySource = z.enum(['recog', 'ai']).describe('A source that applies an identity without a click: Recog\'s fingerprints of the device\'s own texts, or the AI layer\'s reading of them (INV-67)')
+export const AppliedValue = z.object({
+  value: z.string(),
+  source: IdentitySource,
+  value_key: z.string().describe('What Not this sends back (POST …/identity/{field}/not-this)'),
+  text_kind: SuggestionSource.optional().describe('Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua …)'),
+  certainty: z.number().min(0).max(1),
+  heard_at: dt.describe('When the text was last heard'),
+}).describe('A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value')
+export const AppliedIdentity = z.object({
+  vendor: AppliedValue.optional(), model: AppliedValue.optional(), os: AppliedValue.optional(),
+  kind: AppliedValue.optional().describe('A device type id. The device\'s own type (Asset kind) stays unknown: behaviour and scans read that one'),
+}).describe('What the page shows of the device\'s maker, model, OS and type from an applying source, per field; a field left out shows what the sources observed. Matching, scans and the assistant never read it')
 /** A software name of the Devices search's software: suggestions, with the number of devices that run it. */
 export const SoftwareName = z.object({ name: z.string(), count: z.number().int().min(1).describe('Devices with a software line of this name') })
 export const DeviceRow = Asset.omit({ software: true, services: true }).extend(ScanInfo.shape).extend({
@@ -154,6 +169,7 @@ export const DeviceRow = Asset.omit({ software: true, services: true }).extend(S
   risk: DeviceRisk.nullable(),
   summary: z.object({ source: ObsSource, confidence }).nullable().describe('Source of the most trusted value; confidence is that of the weakest value'),
   no_address: NoAddress.optional().describe('Why a device a sensor found has no address; absent for a device with one, one added by hand, and the box'),
+  applied: AppliedIdentity.optional().describe('What the row shows from an applying source, not confirmed; absent when none'),
 })
 /** #849: the filters of the Devices search; all optional, ANDed; each list ORs its values. counts stay over the whole inventory. */
 export const DevicesQuery = z.object({
@@ -255,8 +271,6 @@ export const DeviceAddress = z.object({
   first_seen: dt, last_seen: dt,
   agent: z.boolean().describe('The address the device\'s agent reports from (an osquery node bound to the device, a Wazuh agent): it cannot be split off (409 agent_address), the agent\'s machine keeps it. Offer Split off on the other addresses only'),
 })
-/** The kinds of text a device says about itself that a suggestion is read from. */
-export const SuggestionSource = z.enum(['sysdescr', 'sysobjid', 'mdns', 'lldp', 'cdp', 'dhcp60', 'ssdpserver', 'sipua', 'webua', 'httpserver', 'httprealm', 'rtspserver', 'upnpdesc'])
 export const Suggestion = z.object({
   id: SuggestionSource.describe('The key of "Not this" (POST …/suggestions/{id}/dismiss): the kind of text it was read from'),
   source_kind: SuggestionSource.describe('Where the text came from: sysdescr and sysobjid (the device\'s SNMP answer), mdns, lldp, cdp, ssdpserver (what it announced: an mDNS record, an LLDP or CDP description, the SERVER line of a UPnP announcement), dhcp60 (its DHCP vendor class), sipua and webua (the user agent of its own phone calls, and the kind of system its web requests name: information only, never confirmable), httpserver (its web server\'s Server line, from the box\'s own scan or a reply the sensor read), rtspserver and httprealm (what its video stream and its web page\'s sign-in prompt said to the box\'s own scan). The page says it in words'),
@@ -269,20 +283,25 @@ export const Suggestion = z.object({
   type: z.string().max(40).optional().describe('A device type id ("printer"), read from what the text says of the hardware only; Confirm sends it as PATCH kind, as the type editor does; only present while the device has no type'),
   family: z.string().max(200).optional().describe('The product line the text names ("FortiGate"), shown as "Product line": information only, never sent by Confirm; left out when the device\'s maker, model or system already names it'),
 }).describe('What the texts the device said read as, for a person to confirm (INV-65). Nothing about the device has changed')
-export const RecogSwitch = z.object({ enabled: z.boolean().describe('Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once') })
-export const IdentitySource = z.enum(['recog', 'ai']).describe('A source that applies an identity without a click: Recog\'s fingerprints of the device\'s own texts, or the AI layer\'s reading of them (INV-67)')
+export const RecogSwitch = z.object({ enabled: z.boolean().describe('Texts are read, suggestions shown and Recog applies the fields its gate allows; on until an admin turns it off. Off takes effect at once and withdraws every value Recog applied') })
 export const IdentityField = z.enum(['vendor', 'model', 'os', 'kind'])
 export const IdentityGate = z.object({
   source: IdentitySource,
   field: IdentityField,
   on: z.boolean().describe('The gate table applies this field from some kind of the source\'s texts; false: its readings are suggestions only'),
-  applied: z.number().int().describe('Values in the window: the last ones the source applied of the field, at most `window`'),
-  rejected: z.number().int().describe('Of them, the ones a person said Not this of'),
-  window: z.number().int().describe('How many of the source\'s last applied values of the field count'),
-  limit: z.number().int().describe('Rejections in the window that make the field a suggestion'),
-  demoted: z.boolean().describe('rejected >= limit: the field acts as a suggestion (its values withdrawn) until an admin resets the window'),
+  applied: z.number().int().describe('Values the source applied of the field in the window (a value rejected in it counts too)'),
+  rejected: z.number().int().describe('Of them, the ones a person said Not this of and did not take back'),
+  window: z.number().int().describe('Days the window covers: the last `window` days, or the `window` days before the field became a suggestion'),
+  limit: z.number().int().describe('Rejections in the window that, with `share`, make the field a suggestion'),
+  share: z.number().int().describe('Percent of the values in the window those rejections must be at least (5: 3 of 3 on a small box, 25 of 500 on a large one)'),
+  demoted: z.boolean().describe('rejected >= limit and >= share % of applied: the field acts as a suggestion (its values withdrawn) until an admin resets it or an undo brings it under the bar; time alone does not lift it'),
+  demoted_at: dt.optional().describe('When the field became a suggestion; absent while it applies'),
 }).describe('One field of one applying source and what people answered about its values (INV-67)')
 export const IdentityGates = z.object({ items: z.array(IdentityGate) })
+export const NotThisInput = z.object({
+  source: IdentitySource.describe('The source the page showed the value from (AppliedValue source)'),
+  value_key: z.string().min(1).max(200).describe('AppliedValue value_key'),
+})
 export const DeviceDetail = z.object({
   asset: Asset.omit({ software: true }).extend(ScanInfo.shape).extend({
     software: z.array(SoftwareLine).describe('The device\'s software lines, by name'),
@@ -300,6 +319,7 @@ export const DeviceDetail = z.object({
   agent: z.boolean().describe('An osquery agent is bound to the device and the Agents module is on: removing it asks whether to stop the agent too (DELETE ?agent=); with the module off it is false'),
   suggestions: z.array(Suggestion).describe('INV-65: what the texts the device said read as, one per kind of text, each field only where no person and no source holds a value (and the person did not dismiss it). The page offers Confirm (PATCH the OS or the type), Not this and Edit first; empty when none or when suggestions are off'),
   addresses: z.array(DeviceAddress).describe('Every address of the device, the main one first, then the others, the one seen last first: the device is found by any of them. Split off = POST /inventory/devices/{id}/split'),
+  applied: AppliedIdentity.optional().describe('What the page shows from an applying source, not confirmed; absent when none'),
 })
 export const SamePairs = z.object({
   items: z.array(z.object({
@@ -616,10 +636,12 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/inventory/devices/{id}/differs/{field}/use', summary: 'Use the detected value: the person\'s own value of that field is removed, so the sources\' reading is the one shown and used (INV-47); for the OS also the reading that contradicts a person\'s OS (OsCorrection.disagrees). One audit row with the person. 400 bad_field. 404 not_found. 409 detected_changed', stories: ['S-INV-1'], role: 'operator', params: id.extend({ field: DetectedField }), body: DetectedChoice, response: okOutcome },
   { method: 'post', path: '/inventory/devices/{id}/differs/{field}/keep', summary: 'Keep the person\'s value against the detected one (INV-47), or a person\'s OS against the reading that contradicts it (OsCorrection.disagrees, INV-41): the notice stays hidden until the sources read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409 detected_changed', stories: ['S-INV-1'], role: 'operator', params: id.extend({ field: DetectedField }), body: DetectedChoice, response: ok },
   { method: 'post', path: '/inventory/devices/{id}/suggestions/{kind}/dismiss', summary: 'Not this: the values the suggestion of one kind of text showed are dismissed for this device, in any spelling (a maker by its brand, a model without its punctuation, a system named with a version in any version), so they are neither suggested nor applied again by the suggestions or the AI layer; the other readings of that text are not. Nothing about the device\'s own sources changes. One audit row. 404 not_found: no device, or no such suggestion', stories: ['S-INV-1'], role: 'operator', params: id.extend({ kind: SuggestionSource }), response: okOutcome },
+  { method: 'post', path: '/inventory/devices/{id}/identity/{field}/not-this', summary: 'Not this: a person says the value an applying source shows (AppliedValue value_key) is not this device\'s. It is withdrawn at once and never applied again from that source or one ranked below it, in any spelling; it counts against the source\'s field (IdentityGate). One audit row. 400 bad_field or invalid; 404 not_found: no device', stories: ['S-INV-1'], role: 'operator', params: id.extend({ field: IdentityField }), body: NotThisInput, response: okOutcome },
+  { method: 'post', path: '/inventory/devices/{id}/identity/{field}/not-this/undo', summary: 'Undo of Not this: the rejection is taken back and Recog applies the value again at once from the device\'s readings (every device\'s when the undo lifts a demotion). One audit row. 404 not_found: no device', stories: ['S-INV-1'], role: 'operator', params: id.extend({ field: IdentityField }), body: NotThisInput, response: okOutcome },
   { method: 'get', path: '/inventory/recog', summary: 'Whether the box reads the texts devices say about themselves and shows suggestions', stories: ['S-INV-1'], role: 'viewer', response: RecogSwitch },
-  { method: 'put', path: '/inventory/recog', summary: 'Turn suggestions on or off (takes effect at once; the kept texts expire on their own). One audit row', stories: ['S-INV-1'], role: 'admin', body: RecogSwitch, response: RecogSwitch },
+  { method: 'put', path: '/inventory/recog', summary: 'Turn Recog on or off: its suggestions and the values it applies. Off takes effect at once and withdraws every applied value (one audit row with the count); on applies them again from the kept readings. The kept texts expire on their own. One audit row', stories: ['S-INV-1'], role: 'admin', body: RecogSwitch, response: RecogSwitch },
   { method: 'get', path: '/inventory/identity/gates', summary: 'Every field of every source that applies an identity without a click: whether it applies at all, its last applied values and how many of them people said Not this of, and whether that made it a suggestion (INV-67)', stories: ['S-INV-1'], role: 'viewer', response: IdentityGates },
-  { method: 'post', path: '/inventory/identity/gates/{source}/{field}/reset', summary: 'Reset the window of one field of one applying source: the rejections counted so far stop counting, a field that became a suggestion applies again and the source reads its texts again at its next pass; each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no such source or field', stories: ['S-INV-1'], role: 'admin', params: z.object({ source: IdentitySource, field: IdentityField }), response: IdentityGate },
+  { method: 'post', path: '/inventory/identity/gates/{source}/{field}/reset', summary: 'Reset the window of one field of one applying source: the rejections counted so far stop counting, a field that became a suggestion applies again (Recog at once, from every device\'s readings) and the source reads its texts again at its next pass; each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no such source or field', stories: ['S-INV-1'], role: 'admin', params: z.object({ source: IdentitySource, field: IdentityField }), response: IdentityGate },
   { method: 'post', path: '/inventory/devices/{id}/ignore', summary: 'Ignore a device that needs no watching, such as a staff phone, or stop ignoring it. Ignored: it stays known (seen again by its MAC or agent, it is the same device) but leaves To review and the Devices list, its new-device alert closes, its network scan and SNMP reads turn off and its open findings close as not relevant ("Closed by Vedette: the device was ignored by <person>.", no notice; findings a person settled keep their status); a trap hit or an intrusion-detection incident from it still alerts. Stopped: it goes back to To review (not approved), its own scan and SNMP settings apply again (they are kept while it is ignored), the findings Ignore closed reopen, matched again. Saying it again changes nothing. 404 not_found. 409 box_device: the Vedette box itself', stories: ['S-INV-3'], role: 'operator', params: id, body: z.object({ ignored: z.boolean() }), response: okOutcome },
   { method: 'post', path: '/inventory/devices/{id}/suspicious', summary: 'Mark or unmark a device as suspicious', stories: ['S-INV-3'], role: 'operator', params: id, body: z.object({ suspicious: z.boolean() }), response: ok },
   { method: 'post', path: '/inventory/devices/{id}/software', status: 201, summary: 'Declare additional software running on a device', stories: ['S-INV-2'], role: 'operator', params: id,

@@ -110,6 +110,8 @@ function Body({ d }: { d: PrivacyState }) {
 
       <CommunitySection c={d.community} />
 
+      <RecogSwitch />
+
       {/* The statements without a switch share one folded line instead of headings that only explain. */}
       <details id="telemetry" className="group rounded-lg border border-rule bg-surface">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden"><ChevronRight aria-hidden className="size-4 text-faint transition-transform duration-(--motion-fast) group-open:rotate-90" />{t('privacy.more.title')}</summary>
@@ -127,7 +129,6 @@ function Body({ d }: { d: PrivacyState }) {
               <InfoTip topic={t(`privacy.${k}.title`)}>{t(info)}</InfoTip>
             </p>
           ))}
-          <RecogSwitch />
         </div>
       </details>
     </>

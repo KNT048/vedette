@@ -434,8 +434,8 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 	switch {
 	case cut:
 		limit := spec.MaxTokens
-		if res.Retried {
-			limit = retryLimit(spec.MaxTokens)
+		if res.Retried && res.Limit > 0 {
+			limit = res.Limit
 		}
 		entry.Result, entry.Summary = ResultError, fmt.Sprintf("The answer was cut off at the output limit (%s tokens) and was discarded.", number(limit))
 		bad = apiCutOff(fmt.Sprintf("The AI's answer was cut off at the output limit (%s tokens), so it was not used. Try again; if it keeps happening, use a model for %s that writes shorter answers.", number(limit), spec.Job.Name()))

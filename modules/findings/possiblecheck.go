@@ -791,14 +791,13 @@ func (s *Service) StartPossibleCheck(ctx context.Context, device, actor string) 
 	if len(units) > possibleCheckMax {
 		units = units[:possibleCheckMax]
 	}
-	s.push(units, actor)
-	return s.queuedRun(len(units), actor), nil
+	return s.push(units, actor), nil
 }
 
-// queuedRun is the check's state after a person queued n units: the running pass, or a new one waiting for the worker.
-func (s *Service) queuedRun(n int, actor string) CheckRun {
-	s.check.mu.Lock()
-	defer s.check.mu.Unlock()
+// queuedRunLocked is the check's state after a person queued n units: the running pass, or a new one waiting for the worker. The
+// caller holds s.check.mu and has not woken the worker yet: a run made after the wake could start after the worker already ended
+// the queue (a budget stop), and would then say "running" for ever.
+func (s *Service) queuedRunLocked(n int, actor string) CheckRun {
 	if s.check.run == nil || !s.check.run.Running {
 		s.check.run = &CheckRun{Running: true, By: actor, StartedAt: store.FormatTS(s.now())}
 	}

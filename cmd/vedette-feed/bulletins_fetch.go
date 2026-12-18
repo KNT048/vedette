@@ -66,11 +66,11 @@ type fetchReport struct {
 func runBulletinsFetch(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("bulletins-fetch", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	sources := fs.String("sources", "", "the bulletin sources file (content/catalog/bulletin-sources.json)")
+	sources := fs.String("sources", "", "a bulletin sources file (default: the copy built into the tool, content/catalog/bulletin-sources.json)")
 	dir := fs.String("dir", "", "the directory of the saved pages, read and updated")
 	maxPages := fs.Int("max-pages", 40, "page requests per source and run, at most")
 	only := fs.String("source", "", "fetch this source only")
-	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *sources == "" || *dir == "" || *maxPages < 1 || *maxPages > 1000 {
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *dir == "" || *maxPages < 1 || *maxPages > 1000 {
 		return errUsage
 	}
 	srcs, err := loadBulletinSources(*sources)
@@ -149,7 +149,7 @@ func printFetch(w io.Writer, rep *fetchReport) {
 		_, _ = fmt.Fprintf(w, "vedette-feed: bulletins-fetch: "+rep.source+": "+format+"\n", a...)
 	}
 	if rep.failed != "" {
-		p("the index could not be read: %s", rep.failed)
+		p("the index could not be read: %s", plainText(rep.failed, 300))
 		return
 	}
 	capped := ""
@@ -159,7 +159,7 @@ func printFetch(w io.Writer, rep *fetchReport) {
 	p("%d pages listed; %d new, %d changed, %d unchanged; %d page requests (%d probes of releases not found)%s",
 		rep.items, rep.added, rep.changed, rep.unchanged, rep.requests, rep.probes, capped)
 	for _, n := range rep.notes {
-		p("%s", n)
+		p("%s", plainText(n, 300)) // a note can hold an item's link from the feed
 	}
 }
 

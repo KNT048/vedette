@@ -60,6 +60,13 @@ func newBFServer(t *testing.T) *bfServer {
 			return
 		}
 		switch {
+		case r.URL.Path == "/chunked":
+			w.Header().Set("Content-Type", "text/plain")
+			for range 3 {
+				_, _ = w.Write([]byte(strings.Repeat("x", 100)))
+				w.(http.Flusher).Flush()
+			}
+			return
 		case r.URL.Path == "/elsewhere":
 			http.Redirect(w, r, "https://elsewhere.invalid/x", http.StatusFound)
 			return
@@ -98,7 +105,7 @@ func bfSources(t *testing.T, base string) string {
 	src := map[string]any{"sources": []map[string]any{
 		{"id": "mikrotik-notices", "vendor": "MikroTik",
 			"index":     map[string]any{"kind": "rss-full", "url": base + "/notices.xml", "link_prefix": base + "/supportsec/", "since": "2024-01-01"},
-			"products":  []map[string]any{{"key": rosKey, "names": []string{"RouterOS", "v7 stable", "v7 long-term", "v7"}, "majors": []string{"6", "7"}}},
+			"products":  []map[string]any{{"key": rosKey, "names": []string{"RouterOS", "v7 stable", "v7 long-term", "v7"}, "majors": []string{"6", "7"}, "page_names": []string{"RouterOS"}}},
 			"terms_url": base + "/robots.txt", "notice": "made up"},
 		{"id": "mikrotik-changelog", "vendor": "MikroTik",
 			"index": map[string]any{"kind": "release-changelog", "url": base + "/ros/{version}/CHANGELOG",
@@ -285,8 +292,15 @@ func TestBulletinsFetchFollowsRedirectsWithinTheHostOnly(t *testing.T) {
 	if _, _, _, err := r.get(t.Context(), strings.Replace(s.srv.URL, "https", "http", 1)+"/notices.xml", bfMaxPageBytes); err == nil {
 		t.Fatal("an http address was asked")
 	}
-	if _, _, _, err := r.get(t.Context(), s.srv.URL+"/notices.xml", 100); err == nil {
-		t.Fatal("an answer past the cap was read")
+	if _, _, _, err := r.get(t.Context(), s.srv.URL+"/notices.xml", 100); err == nil || !strings.Contains(err.Error(), "larger than 100 bytes") {
+		t.Fatalf("an answer whose length passes the cap was read: %v", err)
+	}
+	// an answer with no length that runs past the cap
+	if _, _, _, err := r.get(t.Context(), s.srv.URL+"/chunked", 100); err == nil || !strings.Contains(err.Error(), "larger than 100 bytes") {
+		t.Fatalf("a streamed answer past the cap was read: %v", err)
+	}
+	if body, _, _, err := r.get(t.Context(), s.srv.URL+"/chunked", 1000); err != nil || len(body) != 300 {
+		t.Fatalf("a streamed answer under the cap: %v, %d bytes", err, len(body))
 	}
 }
 
@@ -324,7 +338,7 @@ func TestBulletinSourcesFileReads(t *testing.T) {
 func TestBulletinSourcesRefuseAFaultySource(t *testing.T) {
 	t.Parallel()
 	base := `{"id": "s", "vendor": "V", "index": {"kind": "rss-full", "url": "https://a.example/f", "link_prefix": "https://a.example/p/"},
-		"products": [{"key": "` + rosKey + `", "names": ["RouterOS"], "majors": ["7"]}], "terms_url": "https://a.example/t", "notice": "n"}`
+		"products": [{"key": "` + rosKey + `", "names": ["RouterOS"], "majors": ["7"], "page_names": ["RouterOS"]}], "terms_url": "https://a.example/t", "notice": "n"}`
 	write := func(src string) string {
 		p := filepath.Join(t.TempDir(), "s.json")
 		if err := os.WriteFile(p, []byte(`{"sources": [`+src+`]}`), 0o600); err != nil {
@@ -344,6 +358,8 @@ func TestBulletinSourcesRefuseAFaultySource(t *testing.T) {
 		"no names":        strings.Replace(base, `["RouterOS"]`, `[]`, 1),
 		"bad major":       strings.Replace(base, `["7"]`, `["v7"]`, 1),
 		"twice":           base + "," + base,
+		"no page names":   strings.Replace(base, `, "page_names": ["RouterOS"]`, "", 1),
+		"a release label": strings.Replace(base, `"page_names": ["RouterOS"]`, `"page_names": ["v7"]`, 1),
 		"bad id":          strings.Replace(base, `"id": "s"`, `"id": "S s"`, 1),
 		"changelog no version": `{"id": "c", "vendor": "V", "index": {"kind": "release-changelog", "url": "https://a.example/CHANGELOG", "channels": ["https://a.example/n"],
 			"header": "^{version} \\(([0-9-]+)\\)$"}, "products": [{"key": "` + rosKey + `", "names": ["RouterOS"], "majors": ["7"]}], "terms_url": "https://a.example/t", "notice": "n"}`,
@@ -368,6 +384,11 @@ func TestTokensStandAlone(t *testing.T) {
 		{"fixed, since 7.25.1.4", "7.25.1", false},
 		{"fixed in v7.25.1", "7.25.1", true},
 		{"fixed in rev7.25.1", "7.25.1", false},
+		{"All 7.25.x releases are affected; fixed in 7.26.2", "7.25", false},
+		{"6.49.* is affected", "6.49", false},
+		{"7.25.X and later", "7.25", false},
+		{"fixed in 7.25.", "7.25", true},
+		{"fixed in 7.25. Users should upgrade", "7.25", true},
 		{"Upgrade to 7.2.1-69057-11 or above.", "7.2.1-69057-1", false},
 		{"Upgrade to 7.2.1-69057-11 or above.", "7.2.1-69057-11", true},
 		{"(includes CVE-2026-90031, CVE-2026-90032);", "cve-2026-90031", true},
@@ -378,5 +399,36 @@ func TestTokensStandAlone(t *testing.T) {
 		if got := lineHasToken(c.line, c.tok); got != c.want {
 			t.Errorf("lineHasToken(%q, %q) = %v", c.line, c.tok, got)
 		}
+	}
+}
+
+func TestBulletinsFetchPrintsNoTerminalControls(t *testing.T) {
+	t.Parallel()
+	var out bytes.Buffer
+	printFetch(&out, &fetchReport{source: "s", notes: []string{"an item that links outside the source, left out: https://e.example/\r\x1b[2Kfake\u202eevil\u009b"}})
+	if got := out.String(); strings.ContainsAny(got, "\r\x1b\u202e\u009b") || !strings.Contains(got, "https://e.example/ [2Kfake evil") {
+		t.Fatalf("%q", got)
+	}
+	out.Reset()
+	printFetch(&out, &fetchReport{source: "s", failed: "the feed does not read: \x1b]0;title\x07"})
+	if strings.ContainsAny(out.String(), "\x1b\x07") {
+		t.Fatalf("%q", out.String())
+	}
+}
+
+func TestBuiltInSourcesAreTheFile(t *testing.T) {
+	t.Parallel()
+	built, err := loadBulletinSources("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := loadBulletinSources(filepath.Join("..", "..", "content", "catalog", "bulletin-sources.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b1, _ := json.Marshal(built)
+	b2, _ := json.Marshal(file)
+	if !bytes.Equal(b1, b2) || len(built) == 0 {
+		t.Fatal("the built-in sources are not the file's")
 	}
 }

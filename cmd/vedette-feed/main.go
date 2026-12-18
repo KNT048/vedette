@@ -33,14 +33,15 @@
 //
 // With --bulletins-dir DIR it also writes the facts of device makers' security bulletins (bulletins.go) to --bulletins-out (default:
 // bulletins.json next to --out) and their one-screen review to --bulletins-summary, from the pages and readings in DIR and the
-// sources in --bulletins-sources, with no network and no model; --kev names a saved CISA KEV catalogue for the review's KEV column.
+// sources built into the tool (content/catalog/bulletin-sources.json; --bulletins-sources reads another file), with no network and
+// no model; --kev names a saved CISA KEV catalogue for the review's KEV column.
 // A file that does not read writes no facts file: every error is printed and the command exits 4. The pages come from
 //
-//	vedette-feed bulletins-fetch --sources content/catalog/bulletin-sources.json --dir DIR
+//	vedette-feed bulletins-fetch --dir DIR
 //
 // (bulletins_fetch.go: each source's index, then its new pages, politely and under caps) and their readings from
 //
-//	vedette-feed bulletins-read --sources content/catalog/bulletin-sources.json --dir DIR [--cap-usd 1]
+//	vedette-feed bulletins-read --dir DIR [--cap-usd 1]
 //
 // (bulletins_read.go: the project's reader on each page not read yet, under a hard cap of US$4 a run, the key from
 // ANTHROPIC_API_KEY only). Neither runs in the feed repository's workflow.
@@ -85,9 +86,9 @@ func main() {
 var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--maintainer DIR] --out FILE --summary FILE [--report FILE]] " +
 	"[--identity-submissions DIR [--identity-maintainer DIR] --identity-out FILE --identity-summary FILE [--identity-known FILE]] " +
 	"[--openjdk-dir DIR [--openjdk-out FILE]] " +
-	"[--bulletins-dir DIR --bulletins-sources FILE --bulletins-summary FILE [--bulletins-out FILE] [--kev FILE]]\n" +
-	"       vedette-feed bulletins-fetch --sources FILE --dir DIR [--max-pages N] [--source ID]\n" +
-	"       vedette-feed bulletins-read --sources FILE --dir DIR [--cap-usd X] [--max-pages N]")
+	"[--bulletins-dir DIR --bulletins-summary FILE [--bulletins-out FILE] [--bulletins-sources FILE] [--kev FILE]]\n" +
+	"       vedette-feed bulletins-fetch --dir DIR [--sources FILE] [--max-pages N] [--source ID]\n" +
+	"       vedette-feed bulletins-read --dir DIR [--sources FILE] [--cap-usd X] [--max-pages N]")
 
 func newAggregator() *aggregator {
 	return &aggregator{read: evidence.NewReader(), cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4,
@@ -122,7 +123,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	idKnown := fs.String("identity-known", "", "the verdicts of the public-data checks to read and update (default: identity-known.json next to --identity-out)")
 	ojOut := fs.String("openjdk-out", "", "the OpenJDK facts file to read and update (default: openjdk.json next to --out)")
 	bDir := fs.String("bulletins-dir", "", "the directory of the vendor bulletin pages and readings (bulletins-fetch, bulletins-read); read only")
-	bSources := fs.String("bulletins-sources", "", "the bulletin sources file (content/catalog/bulletin-sources.json)")
+	bSources := fs.String("bulletins-sources", "", "a bulletin sources file (default: the copy built into the tool, content/catalog/bulletin-sources.json)")
 	bOut := fs.String("bulletins-out", "", "the bulletin facts file to read and update (default: bulletins.json next to --out)")
 	bSummary := fs.String("bulletins-summary", "", "where to write the bulletin facts' Markdown review")
 	kevFile := fs.String("kev", "", "a saved CISA KEV catalogue (JSON), for the bulletin review's KEV column (optional)")
@@ -131,7 +132,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	}
 	research, identity := *subs != "", *idSubs != ""
 	bulletins := *bDir != ""
-	if bulletins && (*bSources == "" || *bSummary == "" || *bOut == "" && *out == "") || !bulletins && (*bSources != "" || *bSummary != "" || *bOut != "" || *kevFile != "") {
+	if bulletins && (*bSummary == "" || *bOut == "" && *out == "") || !bulletins && (*bSources != "" || *bSummary != "" || *bOut != "" || *kevFile != "") {
 		return errUsage
 	}
 	if fs.NArg() > 0 || *maxTime <= 0 || research && (*out == "" || *summary == "") || !research && !identity && *ojDir == "" && !bulletins ||

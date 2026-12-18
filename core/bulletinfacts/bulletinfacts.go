@@ -12,7 +12,9 @@
 // nor that a line with no fact of its own is not: RouterOS 7.25's changelog includes CVE-2026-31431 (in CISA's KEV catalogue) and no
 // page of the 7.24 line names it, which tells nothing about 7.24. Facts of one CVE and product add up (a stable and a long-term fix
 // are two facts). What a release a fact does not cover means, an older line without a fix of its own above all, is the box's
-// decision, not the file's. A release line is the product's version scheme's (core/versionscheme, the catalogue's "scheme"); a
+// decision, not the file's. Parse checks the form of releases only (From is not Fixed): a reader of the file must itself leave out a
+// fact whose Fixed does not read as a release of its product (Release), and must not use a From that does not read or is not
+// before Fixed (versionscheme.Compare). A release line is the product's version scheme's (core/versionscheme, the catalogue's "scheme"); a
 // product without a scheme numbers its releases with dots, and its line is the first two numbers ("7.25" of 7.25.3). Release reads a
 // release that way.
 package bulletinfacts

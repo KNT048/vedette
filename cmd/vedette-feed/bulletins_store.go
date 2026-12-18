@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	catalogdata "github.com/knt048/vedette/content/catalog"
 	"github.com/knt048/vedette/core/bulletinfacts"
 	"github.com/knt048/vedette/core/productid"
 )
@@ -74,6 +75,9 @@ type bulletinProduct struct {
 	Key    string   `json:"key"`
 	Names  []string `json:"names"`
 	Majors []string `json:"majors"`
+	// PageNames are the names one of which a notice must hold as a token for a statement about the product to count (an rss-full
+	// source's pages speak of many products): the product's own name, never a release label such as "v7".
+	PageNames []string `json:"page_names,omitempty"`
 }
 
 var (
@@ -85,10 +89,14 @@ var (
 )
 
 // loadBulletinSources reads the sources file whole or not at all: known fields only, every source checked.
+// path "" reads the copy built into the tool (content/catalog), so a run of a pinned commit reads that commit's sources.
 func loadBulletinSources(path string) ([]bulletinSource, error) {
-	data, err := ojReadFile(path, bsMaxSourcesBytes)
-	if err != nil {
-		return nil, fmt.Errorf("the bulletin sources: %w", err)
+	data := catalogdata.BulletinSources
+	if path != "" {
+		var err error
+		if data, err = ojReadFile(path, bsMaxSourcesBytes); err != nil {
+			return nil, fmt.Errorf("the bulletin sources: %w", err)
+		}
 	}
 	var f bulletinSources
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -183,6 +191,14 @@ func (s bulletinSource) check() error {
 		for _, m := range p.Majors {
 			if !bsMajorRE.MatchString(m) {
 				return fmt.Errorf("the product %q: a major %q", p.Key, clipText(m, 10))
+			}
+		}
+		if ix.Kind == kindRSSFull && len(p.PageNames) == 0 || ix.Kind == kindChangelog && len(p.PageNames) > 0 {
+			return fmt.Errorf("the product %q: page_names for a notices source, none for a changelog", p.Key)
+		}
+		for _, n := range p.PageNames {
+			if normName(n) == "" || len(n) > 60 || bsVersionOK.MatchString(normName(n)) {
+				return fmt.Errorf("the product %q: a page name %q", p.Key, clipText(n, 60))
 			}
 		}
 	}
@@ -381,11 +397,12 @@ func isWordByte(b byte) bool {
 }
 
 // tokenAt says the match text[i:j] stands alone: before it a start, a byte that is no part of a word, or a lone "v" ("v7.25.3");
-// after it an end, or a byte that is no part of a word, a dot not followed by a digit included (the end of a sentence).
+// after it an end, or a byte that is no part of a word. A dot ends it only when no digit, letter or "*" follows ("7.25." at the end
+// of a sentence): "7.25" is not on a page that says "7.25.1", "7.25.x" or "6.49.*".
 func tokenAt(text string, i, j int) bool {
 	before := i == 0 || !isWordByte(text[i-1]) && text[i-1] != '.' ||
 		(text[i-1] == 'v' || text[i-1] == 'V') && (i == 1 || !isWordByte(text[i-2]) && text[i-2] != '.')
-	after := j == len(text) || !isWordByte(text[j]) && (text[j] != '.' || j+1 == len(text) || text[j+1] < '0' || text[j+1] > '9')
+	after := j == len(text) || !isWordByte(text[j]) && (text[j] != '.' || j+1 == len(text) || !isWordByte(text[j+1]) && text[j+1] != '*')
 	return before && after
 }
 

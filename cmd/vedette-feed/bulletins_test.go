@@ -10,7 +10,10 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/bulletinfacts"
+	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/core/openjdkfacts"
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/modules/mitigation"
 )
 
 func st(cve, product, affected, fixed, status, quote string) readStatement {
@@ -54,16 +57,16 @@ func bulletinsDir(t *testing.T) string {
 		st("CVE-2026-90077", "RouterOS", "", "7.25.1", stFixed, "made up"),
 		st("CVE-2026-90011", "v6", "", "", stNotAffected, "v6 - not affected"),
 		st("CVE-2026-90011", "Example tool", "", "7.25.1", stFixed, "made up"))
-	savedText(t, dir, n, "cve-2026-90013", "2026-11-04", "CVE-2026-90013\nAffected: 7.20 - 7.25\nFixed in 7.25.1 (stable) and 7.24.6 (long-term).\n")
+	savedText(t, dir, n, "cve-2026-90013", "2026-11-04", "CVE-2026-90013\nProduct: RouterOS\nAffected: 7.20 - 7.25\nFixed in 7.25.1 (stable) and 7.24.6 (long-term).\n")
 	writeReading(t, dir, n, "cve-2026-90013",
 		st("CVE-2026-90013", "RouterOS", "7.20 - 7.25", "7.25.1", stAffected, "Fixed in 7.25.1 (stable) and 7.24.6 (long-term)."),
 		st("CVE-2026-90013", "RouterOS", "", "7.24.6", stAffected, "Fixed in 7.25.1 (stable) and 7.24.6 (long-term)."))
-	savedText(t, dir, n, "cve-2026-90014", "2026-11-05", "CVE-2026-90014\nAffected: 7.25.1 - 7.25.2\nFixed in 7.25.3.\n")
+	savedText(t, dir, n, "cve-2026-90014", "2026-11-05", "CVE-2026-90014\nProduct: RouterOS\nAffected: 7.25.1 - 7.25.2\nFixed in 7.25.3.\n")
 	writeReading(t, dir, n, "cve-2026-90014", st("CVE-2026-90014", "RouterOS", "7.25.1 - 7.25.2", "7.25.3", stAffected, "Fixed in 7.25.3."))
 	savedText(t, dir, n, "cve-2026-90016", "2026-11-08", quotePage)
 	writeReading(t, dir, n, "cve-2026-90016",
 		st("CVE-2026-90016", "RouterOS", "", "7.20", stAffected, "A cross-site scripting (XSS) flaw in the example hotspot, CVE-2026-90016, affects versions below 7.19.2."))
-	savedText(t, dir, n, "example-tool", "2026-11-02", "Example tool notice\nThe example management tool 4.0.1 fixes CVE-2026-90012.\n")
+	savedText(t, dir, n, "example-tool", "2026-11-02", "Example tool notice\nThe example management tool 4.0.1 for RouterOS fixes CVE-2026-90012.\n")
 	writeReading(t, dir, n, "example-tool", st("CVE-2026-90012", "RouterOS", "", "4.0.1", stFixed, "made up"))
 	savedText(t, dir, n, "no-cve", "2026-11-06", "A notice that names no CVE.\n")
 	savedText(t, dir, n, "unread", "2026-11-07", "CVE-2026-90015 fixed in 7.25.3\n")
@@ -151,7 +154,7 @@ func TestBulletinsAggregateKeepsOnlyWhatThePageStates(t *testing.T) {
 		"Pages: 8 saved, 6 read, 1 waiting for a reading, 1 name no CVE. Statements: 15 read, 7 facts (0 kept from pages waiting for a reading, 1 first affected releases left out), 7 not shipped.",
 		"7 statements: a changelog fixes in its own release only: 1; not a product of this source: 1; not affected: only affected releases with a fix are shipped: 1; " +
 			"the CVE id is not on the page: 1; the fixed release is not a release of the product: 1; the fixed release is not on the page: 1; the fixed release is of a major release the product does not have: 1.",
-		"- waiting for a reading: vendor.example/mikrotik-notices/unread",
+		"## Pages waiting for a reading\n\n- vendor.example/mikrotik-notices/unread\n",
 	} {
 		if !strings.Contains(sum, w) {
 			t.Errorf("the summary lacks %q\n%s", w, sum)
@@ -192,7 +195,7 @@ func TestBulletinsAggregateKeepsOnlyWhatThePageStates(t *testing.T) {
 	}
 
 	// a page whose text changed and waits for a reading keeps its facts until it is read
-	savedText(t, dir, "mikrotik-notices", "cve-2026-90013", "2026-11-04", "CVE-2026-90013\nAffected: 7.20 - 7.25\nFixed in 7.25.1 (stable) and 7.24.6 (long-term), as of today.\n")
+	savedText(t, dir, "mikrotik-notices", "cve-2026-90013", "2026-11-04", "CVE-2026-90013\nProduct: RouterOS\nAffected: 7.20 - 7.25\nFixed in 7.25.1 (stable) and 7.24.6 (long-term), as of today.\n")
 	stdout.Reset()
 	if err := runBulletins(run, day.Add(2*time.Hour), &stdout, &stderr); err != nil {
 		t.Fatal(err)
@@ -261,6 +264,7 @@ func TestReviewCellsKeepTheTextReadable(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
 		"*) system - improve stability (includes CVE-2026-1);": "*) system - improve stability (includes CVE-2026-1);",
+		`a \| b`:                          `a \\\| b`,
 		"a | b\nc":                        `a \| b c`,
 		"bell\x07 and \x1b[31mred\x1b[0m": "bell and [31mred [0m",
 		"right\u202eto left":              "right to left",
@@ -298,16 +302,155 @@ func TestBulletinsAggregateCommandLine(t *testing.T) {
 		t.Fatalf("facts %d", len(f.Facts))
 	}
 	for _, bad := range [][]string{
-		{"aggregate", "--bulletins-dir", dir, "--bulletins-summary", "x.md", "--bulletins-out", "x.json"},
 		{"aggregate", "--bulletins-dir", dir, "--bulletins-sources", srcPath, "--bulletins-out", "x.json"},
 		{"aggregate", "--bulletins-dir", dir, "--bulletins-sources", srcPath, "--bulletins-summary", "x.md"},
 		{"aggregate", "--openjdk-dir", dir, "--openjdk-out", "x.json", "--kev", "k.json"},
-		{"bulletins-fetch", "--dir", dir},
+		{"bulletins-fetch"},
+		{"bulletins-read", "--cap-usd", "1"},
 		{"bulletins-fetch", "--sources", srcPath, "--dir", dir, "--max-pages", "0"},
 		{"bulletins-fetch", "--sources", srcPath, "--dir", dir, "--refresh-days", "3"},
 	} {
 		if err := run(t.Context(), bad, &stdout, &stderr, a); !errors.Is(err, errUsage) {
 			t.Errorf("%v: %v", bad, err)
+		}
+	}
+}
+
+// builtIn is a source of the sources built into the tool.
+func builtIn(t *testing.T, id string) bulletinSource {
+	t.Helper()
+	srcs, err := loadBulletinSources("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range srcs {
+		if s.ID == id {
+			return s
+		}
+	}
+	t.Fatalf("no source %s", id)
+	return bulletinSource{}
+}
+
+func TestJudgeStatementRules(t *testing.T) {
+	t.Parallel()
+	notices, changelog := builtIn(t, "mikrotik-notices"), builtIn(t, "mikrotik-changelog")
+	page := func(id, text string) savedPage {
+		return savedPage{source: "x", id: id, meta: pageMeta{URL: "https://vendor.example/" + id, Date: "2026-12-01"}, text: text}
+	}
+	for name, c := range map[string]struct {
+		src            bulletinSource
+		page           savedPage
+		stmt           readStatement
+		why, from, fix string
+	}{
+		"a release continued by .x is not on the page": {notices, page("a", "RouterOS: all 7.25.x releases are affected by CVE-2026-90020; fixed in 7.26.2."),
+			st("CVE-2026-90020", "RouterOS", "", "7.25", stAffected, "q"), "the fixed release is not on the page", "", ""},
+		"the release that is on it": {notices, page("a", "RouterOS: all 7.25.x releases are affected by CVE-2026-90020; fixed in 7.26.2."),
+			st("CVE-2026-90020", "RouterOS", "", "7.26.2", stAffected, "q"), "", "", "7.26.2"},
+		"a notice that does not name the product": {notices, page("b", "The example boot loader 7.19 fixes CVE-2026-90021."),
+			st("CVE-2026-90021", "RouterOS", "", "7.19", stFixed, "q"), "the page does not name the product", "", ""},
+		"a release label is no product name on the page": {notices, page("b", "v7 stable: the example boot loader 7.19 fixes CVE-2026-90021."),
+			st("CVE-2026-90021", "v7 stable", "", "7.19", stFixed, "q"), "the page does not name the product", "", ""},
+		"a changelog names no product": {changelog, page("7.19", "What's new in 7.19 (2026-01-01):\n*) ssh - fix CVE-2026-90021;"),
+			st("CVE-2026-90021", "RouterOS", "", "7.19", stFixed, "q"), "", "", "7.19"},
+		"an affected release not on the page": {notices, page("c", "RouterOS: CVE-2026-90022 is fixed in 7.25.1."),
+			st("CVE-2026-90022", "RouterOS", "7.20 - 7.25", "7.25.1", stAffected, "q"), "an affected release is not on the page", "", ""},
+		"no fix": {notices, page("d", "RouterOS: CVE-2026-90023 affects 7.25; no fix will be provided."),
+			st("CVE-2026-90023", "RouterOS", "7.25", "", stNoFix, "q"), "no fix: only affected releases with a fix are shipped", "", ""},
+		"a range gives the first affected release": {notices, page("e", "RouterOS: CVE-2026-90024 affects 7.20 - 7.25; fixed in 7.25.1."),
+			st("CVE-2026-90024", "RouterOS", "7.20 - 7.25", "7.25.1", stAffected, "q"), "", "7.20", "7.25.1"},
+	} {
+		f, why := judgeStatement(c.src, c.page, c.stmt)
+		if why != c.why || why == "" && (f.From != c.from || f.Fixed != c.fix || f.Product != rosKey || f.URL != c.page.meta.URL) {
+			t.Errorf("%s: %+v, %q", name, f, why)
+		}
+	}
+}
+
+func TestFromOfGuards(t *testing.T) {
+	t.Parallel()
+	text := "RouterOS: affected 7.18, 7.20 - 7.25 and 7.26; fixed in 7.25.1.\n"
+	fixed, _ := bulletinfacts.Release(rosKey, "7.25.1")
+	for affected, want := range map[string]string{
+		"7.20 - 7.25":       "7.20",
+		"from 7.20 to 7.25": "7.20",
+		"7.20 and later":    "7.20",
+		"7.19 - 7.25":       "", // the first release is not on the page
+		"7.26 and later":    "", // not before the fix
+		"7.20 - 7.26":       "", // the range ends past the fix
+		"7.25.1 - 7.25.2":   "", // the first release is the fix itself
+		"7.20, 7.18":        "", // not a range
+		"7.26beta1 - 7.25":  "", // not a release
+		"7.18 through 7.20": "7.18",
+	} {
+		if got := fromOf(affected, rosKey, fixed, text); got != want {
+			t.Errorf("fromOf(%q) = %q, want %q", affected, got, want)
+		}
+	}
+}
+
+func TestPagesReadWithANoteComeFirstAndKeepTheirFacts(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	n := "mikrotik-notices"
+	savedText(t, dir, n, "a", "2026-11-03", "RouterOS: CVE-2026-90011 is fixed in 7.25.1.\n")
+	writeReading(t, dir, n, "a", st("CVE-2026-90011", "RouterOS", "", "7.25.1", stAffected, "q"))
+	outDir := t.TempDir()
+	run := bulletinsRun{sources: bfSources(t, "https://vendor.example"), dir: dir, out: filepath.Join(outDir, "b.json"), summary: filepath.Join(outDir, "s.md")}
+	day := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	var stdout, stderr bytes.Buffer
+	if err := runBulletins(run, day, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	// the next reading was cut: the page is read again, its fact stays, and the review says so first
+	m := mustMeta(t, filepath.Join(dir, n, "a.meta.json"))
+	rd := pageReading{SHA256: m.SHA256, Model: brModel, ReadAt: "2026-12-19T09:00:00Z", Note: "the answer was cut at the token limit", Statements: []readStatement{}}
+	if err := saveReading(dir, savedPage{source: n, id: "a"}, rd); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	if err := runBulletins(run, day, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	sum := mustRead(t, run.summary)
+	at, nw := strings.Index(sum, "## Read again on the next run"), strings.Index(sum, "## New")
+	if f := readFacts(t, run.out); len(f.Facts) != 1 || f.Version != "2026.12.19.1" || at < 0 || at > nw ||
+		!strings.Contains(sum, "- vendor.example/mikrotik-notices/a: the answer was cut at the token limit") {
+		t.Fatalf("facts %+v\n%s", f, sum)
+	}
+}
+
+func TestReviewWrittenBeforeTheFacts(t *testing.T) {
+	t.Parallel()
+	dir := bulletinsDir(t)
+	outDir := t.TempDir()
+	run := bulletinsRun{sources: bfSources(t, "https://vendor.example"), dir: dir, out: filepath.Join(outDir, "missing", "b.json"), summary: filepath.Join(outDir, "s.md")}
+	var stdout, stderr bytes.Buffer
+	if err := runBulletins(run, time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC), &stdout, &stderr); err == nil {
+		t.Fatal("the facts were written into a directory that does not exist")
+	}
+	if !strings.Contains(mustRead(t, run.summary), "Version 2026.12.19.1, after none") {
+		t.Fatal("no review of the version that failed to write")
+	}
+}
+
+func TestStatementHeadersAreDistinct(t *testing.T) {
+	t.Parallel()
+	// every header the release key signs a statement under; the index and the release manifest are signed over their JSON bytes,
+	// which start with "{"
+	headers := map[string]string{
+		"bulletins": bulletinfacts.StatementHeader, "openjdk": openjdkfacts.StatementHeader, "identity": communityfeed.IdentityStatementHeader,
+		"research": communityfeed.FeedStatementHeader, "mitigation": mitigation.StatementHeader,
+	}
+	for a, ha := range headers {
+		for b, hb := range headers {
+			if a != b && (ha == hb || strings.HasPrefix(ha+"\n", hb+"\n") || strings.HasPrefix(ha, hb)) {
+				t.Errorf("the %s header %q and the %s header %q", a, ha, b, hb)
+			}
+		}
+		if strings.HasPrefix(ha, "{") || strings.Contains(ha, "\n") {
+			t.Errorf("the %s header %q", a, ha)
 		}
 	}
 }

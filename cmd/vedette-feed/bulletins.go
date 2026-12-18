@@ -71,8 +71,9 @@ type bReport struct {
 	texts                       map[string]string             // page address -> text, every saved page that names a CVE
 	vendors                     map[string]string             // source id -> vendor
 	unread                      []bUnread
-	notes                       []string // pages read with no statements it could give, and why
+	notes                       []string // pages whose reading has a note (read again on the next run), and the note
 	waitingPages                []string
+	unsettled                   []string // pages waiting for a reading, or read with a note: they keep the current file's facts
 	conflicts                   []string
 	fromDropped                 int
 	carried                     int
@@ -113,6 +114,7 @@ func runBulletins(run bulletinsRun, now time.Time, stdout, stderr io.Writer) err
 	rep.facts = facts
 	rep.diff(old.Facts, facts)
 	rep.oldVersion = old.Version
+	var data []byte
 	if old.Version != "" && len(rep.added)+len(rep.changed)+len(rep.withdrawn) == 0 {
 		rep.version, rep.unchanged = old.Version, true
 	} else {
@@ -120,17 +122,19 @@ func runBulletins(run bulletinsRun, now time.Time, stdout, stderr io.Writer) err
 		if err != nil {
 			return err
 		}
-		data, err := bulletinfacts.Encode(bulletinfacts.Facts{Schema: bulletinfacts.Schema, Version: v, Facts: facts})
-		if err != nil {
-			return err
-		}
-		if err := writeFile(run.out, data); err != nil {
+		if data, err = bulletinfacts.Encode(bulletinfacts.Facts{Schema: bulletinfacts.Schema, Version: v, Facts: facts}); err != nil {
 			return err
 		}
 		rep.version = v
 	}
+	// the review first: a new facts file never stands without the review of its version
 	if err := writeFile(run.summary, []byte(bulletinsSummary(rep))); err != nil {
 		return err
+	}
+	if data != nil {
+		if err := writeFile(run.out, data); err != nil {
+			return err
+		}
 	}
 	state := "written"
 	if rep.unchanged {
@@ -166,6 +170,7 @@ func (rep *bReport) collect(run bulletinsRun) ([]bulletinfacts.Fact, bool) {
 			case errors.Is(err, fs.ErrNotExist):
 				rep.waiting++
 				rep.waitingPages = append(rep.waitingPages, p.meta.URL)
+				rep.unsettled = append(rep.unsettled, p.meta.URL)
 				continue
 			case err != nil:
 				rep.errs = append(rep.errs, s.ID+"/"+p.id+".reading.json: "+err.Error())
@@ -173,11 +178,13 @@ func (rep *bReport) collect(run bulletinsRun) ([]bulletinfacts.Fact, bool) {
 			case rd.SHA256 != p.meta.SHA256:
 				rep.waiting++
 				rep.waitingPages = append(rep.waitingPages, p.meta.URL)
+				rep.unsettled = append(rep.unsettled, p.meta.URL)
 				continue
 			}
 			rep.read++
 			if rd.Note != "" {
 				rep.notes = append(rep.notes, p.meta.URL+": "+rd.Note)
+				rep.unsettled = append(rep.unsettled, p.meta.URL)
 			}
 			for _, st := range rd.Statements {
 				rep.statements++
@@ -221,6 +228,9 @@ func judgeStatement(s bulletinSource, p savedPage, st readStatement) (bulletinfa
 	prod, ok := s.productOf(st.Product)
 	if !ok {
 		return bulletinfacts.Fact{}, "not a product of this source"
+	}
+	if s.Index.Kind == kindRSSFull && !slices.ContainsFunc(prod.PageNames, func(n string) bool { return textHasToken(p.text, n) }) {
+		return bulletinfacts.Fact{}, "the page does not name the product"
 	}
 	if !textHasToken(p.text, fixed) {
 		return bulletinfacts.Fact{}, "the fixed release is not on the page"
@@ -351,13 +361,14 @@ func (rep *bReport) settle(facts []bulletinfacts.Fact) []bulletinfacts.Fact {
 	return out
 }
 
-// carry adds to facts the current file's facts of pages that are saved but wait for a reading of their new text.
+// carry adds to facts the current file's facts of pages that are saved but wait for a reading of their new text, or whose reading
+// is not whole (a note: it is read again on the next run).
 func (rep *bReport) carry(facts, old []bulletinfacts.Fact) []bulletinfacts.Fact {
-	if len(rep.waitingPages) == 0 || len(old) == 0 {
+	if len(rep.unsettled) == 0 || len(old) == 0 {
 		return facts
 	}
 	waiting := map[string]bool{}
-	for _, u := range rep.waitingPages {
+	for _, u := range rep.unsettled {
 		waiting[u] = true
 	}
 	for _, f := range old {
@@ -444,11 +455,17 @@ const (
 	bQuoteContext = 50 // runes kept before the fixed release when a long sentence is cut
 )
 
-// cell is text in a Markdown table cell as a terminal shows it: control and direction characters as spaces (no escape sequence of a
-// page reaches the terminal), spaces collapsed, at most n runes, and "|" escaped so it does not end the cell. Nothing else changes.
+// cell is text in a Markdown table cell as a terminal shows it: plainText, and "\" and "|" escaped so it does not end the cell.
+// Nothing else changes.
 func cell(s string, n int) string {
+	return strings.NewReplacer(`\`, `\\`, "|", `\|`).Replace(plainText(s, n))
+}
+
+// plainText is text from a page as a terminal may show it: control characters (C0, DEL, C1) and direction characters as spaces, so
+// no escape sequence or carriage return of a page rewrites the terminal, spaces collapsed, at most n runes.
+func plainText(s string, n int) string {
 	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069 || r == 0x200e || r == 0x200f {
+		if unicode.IsControl(r) || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069 || r == 0x200e || r == 0x200f || r == 0x061c {
 			return ' '
 		}
 		return r
@@ -457,7 +474,7 @@ func cell(s string, n int) string {
 	if utf8.RuneCountInString(s) > n {
 		s = string([]rune(s)[:n-1]) + "…"
 	}
-	return strings.ReplaceAll(s, "|", `\|`)
+	return s
 }
 
 func pageCell(u string) string { return cell(strings.TrimPrefix(u, "https://"), 160) }
@@ -693,6 +710,17 @@ func bulletinsSummary(r *bReport) string {
 		w("Version %s, after %s: %d new, %d changed and %d withdrawn facts, %d in all. Review every row below before signing.\n\n",
 			cell(r.version, 64), cell(orNone(r.oldVersion), 64), len(r.added), len(r.changed), len(r.withdrawn), len(r.facts))
 	}
+	if len(r.notes) > 0 {
+		w("## Read again on the next run\n\nThe reader's answer for these pages was not whole: their facts may be missing until a later run reads them again.\n\n")
+		for i, n := range r.notes {
+			if i == bShownPages {
+				w("- and %d more\n", len(r.notes)-i)
+				break
+			}
+			w("- %s\n", cell(strings.TrimPrefix(n, "https://"), 300))
+		}
+		w("\n")
+	}
 	w("A fact says the vendor names a release as fixing the CVE in the product; the quote is the page's sentence that names it. " +
 		"A statement is kept only when its CVE id and every release it names are on the page, its product is one of the source's, and its release reads in the product's version scheme.\n\n")
 
@@ -768,21 +796,14 @@ func bulletinsSummary(r *bReport) string {
 		}
 		w("\n")
 	}
-	if len(r.notes) > 0 || len(r.waitingPages) > 0 {
-		w("## Pages\n\n")
-		lines := make([]string, 0, len(r.notes)+len(r.waitingPages))
-		for _, n := range r.notes {
-			lines = append(lines, "read, "+cell(n, 300))
-		}
-		for _, u := range r.waitingPages {
-			lines = append(lines, "waiting for a reading: "+pageCell(u))
-		}
-		for i, l := range lines {
+	if len(r.waitingPages) > 0 {
+		w("## Pages waiting for a reading\n\n")
+		for i, u := range r.waitingPages {
 			if i == bShownPages {
-				w("- and %d more\n", len(lines)-i)
+				w("- and %d more\n", len(r.waitingPages)-i)
 				break
 			}
-			w("- %s\n", l)
+			w("- %s\n", pageCell(u))
 		}
 		w("\n")
 	}

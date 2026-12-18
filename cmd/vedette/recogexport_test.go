@@ -43,4 +43,8 @@ func TestSaysJobsAreWired(t *testing.T) {
 	if hk, ok := got["recog-pass"]; !ok || hk {
 		t.Errorf("recog-pass: present %v, housekeeping %v", ok, hk)
 	}
+	// the AI's reading decides what a device shows and calls out: it runs only while Devices is on
+	if hk, ok := got["ai-identity"]; !ok || hk {
+		t.Errorf("ai-identity: present %v, housekeeping %v", ok, hk)
+	}
 }

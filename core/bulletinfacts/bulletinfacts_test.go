@@ -17,7 +17,7 @@ const good = `{
     {"source": "mikrotik-changelog", "url": "https://upgrade.example.com/ros/7.25.3/CHANGELOG", "date": "2026-12-07", "cve": "CVE-2026-90001", "product": "example|router", "fixed": "7.25.3"},
     {"source": "mikrotik-notices", "url": "https://example.com/supportsec/cve-2026-90001/", "date": "2026-12-01", "cve": "CVE-2026-90001", "product": "example|router", "fixed": "7.25.3", "from": "7.25.1"},
     {"source": "mikrotik-notices", "url": "https://example.com/supportsec/cve-2026-123456/", "date": "2026-11-01", "cve": "CVE-2026-123456", "product": "example|router", "fixed": "7.24.6"},
-    {"source": "synology", "url": "https://example.com/security/advisory/SA_26_03", "date": "2026-03-19", "cve": "CVE-2026-90002", "product": "synology|diskstation manager", "fixed": "7.2.1-69057-11"}
+    {"source": "example-vendor", "url": "https://example.com/security/advisory/SA_26_03", "date": "2026-03-19", "cve": "CVE-2026-90002", "product": "synology|diskstation manager", "fixed": "7.2.1-69057-11"}
   ]
 }
 `
@@ -66,7 +66,7 @@ func TestParseRefusesEveryFault(t *testing.T) {
 		"fixed space":     strings.Replace(good, `"fixed": "7.24.6"`, `"fixed": "7.24.6 or later"`, 1),
 		"fixed empty":     strings.Replace(good, `"fixed": "7.24.6"`, `"fixed": ""`, 1),
 		"from is fixed":   strings.Replace(good, `"from": "7.25.1"`, `"from": "7.25.3"`, 1),
-		"source":          strings.Replace(good, `"source": "synology"`, `"source": "Synology"`, 1),
+		"source":          strings.Replace(good, `"source": "example-vendor"`, `"source": "Example Vendor"`, 1),
 		"too large":       good + strings.Repeat(" ", MaxBytes),
 	}
 	for name, data := range cases {

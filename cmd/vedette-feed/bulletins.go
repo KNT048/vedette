@@ -4,9 +4,8 @@ package main
 // pages (bulletins_store.go) and their readings (bulletins_read.go), with no network and no model: the same directory gives the same
 // file. The reader is never trusted. A statement becomes a fact only when its CVE id and every release it names stand as tokens of
 // their own on the page's text, its product is one of the source's (by the names the vendor writes it with), its fixed release reads
-// in the product's version scheme and is of a major release the product has (on a line that names the product too, for a source
-// whose pages name many products; the changelog's own release, for a changelog), and its status says the product is affected with a
-// fixed release. Everything else is listed in the summary as not shipped, with why.
+// in the product's version scheme and is of a major release the product has (the changelog's own release, for a changelog), and its
+// status says the product is affected with a fixed release (or, for a changelog line, that the release fixes it). Everything else is listed in the summary as not shipped, with why.
 //
 // The facts file is rewritten only when its facts change, with a newer version; the summary is the one-screen review of what changed
 // (new, changed and withdrawn facts with the page's own words and address). A page whose text changed and has no reading yet keeps
@@ -23,9 +22,10 @@ import (
 	"maps"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
 	"github.com/knt048/vedette/core/bulletinfacts"
@@ -67,7 +67,8 @@ type bReport struct {
 	pages, read, waiting, noCVE int
 	statements                  int
 	facts                       []bulletinfacts.Fact
-	quotes                      map[bulletinfacts.Fact]string // by quoteKey
+	quotes                      map[bulletinfacts.Fact]string // the reader's quote, when it is on the page; by quoteKey
+	texts                       map[string]string             // page address -> text, every saved page that names a CVE
 	vendors                     map[string]string             // source id -> vendor
 	unread                      []bUnread
 	notes                       []string // pages read with no statements it could give, and why
@@ -84,7 +85,7 @@ type bReport struct {
 }
 
 func runBulletins(run bulletinsRun, now time.Time, stdout, stderr io.Writer) error {
-	rep := &bReport{quotes: map[bulletinfacts.Fact]string{}, vendors: map[string]string{}}
+	rep := &bReport{quotes: map[bulletinfacts.Fact]string{}, texts: map[string]string{}, vendors: map[string]string{}}
 	facts, ok := rep.collect(run)
 	var old bulletinfacts.Facts
 	if ok {
@@ -159,34 +160,35 @@ func (rep *bReport) collect(run bulletinsRun) ([]bulletinfacts.Fact, bool) {
 				rep.noCVE++
 				continue
 			}
+			rep.texts[p.meta.URL] = p.text
 			rd, err := readReading(run.dir, p)
 			switch {
 			case errors.Is(err, fs.ErrNotExist):
 				rep.waiting++
-				rep.waitingPages = append(rep.waitingPages, p.meta.pageURL())
+				rep.waitingPages = append(rep.waitingPages, p.meta.URL)
 				continue
 			case err != nil:
 				rep.errs = append(rep.errs, s.ID+"/"+p.id+".reading.json: "+err.Error())
 				continue
 			case rd.SHA256 != p.meta.SHA256:
 				rep.waiting++
-				rep.waitingPages = append(rep.waitingPages, p.meta.pageURL())
+				rep.waitingPages = append(rep.waitingPages, p.meta.URL)
 				continue
 			}
 			rep.read++
 			if rd.Note != "" {
-				rep.notes = append(rep.notes, p.meta.pageURL()+": "+rd.Note)
+				rep.notes = append(rep.notes, p.meta.URL+": "+rd.Note)
 			}
 			for _, st := range rd.Statements {
 				rep.statements++
 				f, why := judgeStatement(s, p, st)
 				if why != "" {
-					rep.unread = append(rep.unread, bUnread{vendor: s.Vendor, url: p.meta.pageURL(), cve: st.CVE, product: st.Product, status: st.Status, why: why})
+					rep.unread = append(rep.unread, bUnread{vendor: s.Vendor, url: p.meta.URL, cve: st.CVE, product: st.Product, status: st.Status, why: why})
 					continue
 				}
 				facts = append(facts, f)
-				if _, ok := rep.quotes[quoteKey(f)]; !ok {
-					rep.quotes[quoteKey(f)] = shownQuote(st.Quote, f.Fixed, p.text)
+				if _, ok := rep.quotes[quoteKey(f)]; !ok && evidence.QuoteOnPage(st.Quote, p.text) {
+					rep.quotes[quoteKey(f)] = st.Quote
 				}
 			}
 		}
@@ -233,15 +235,12 @@ func judgeStatement(s bulletinSource, p savedPage, st readStatement) (bulletinfa
 	if !slices.Contains(prod.Majors, bMajorRE.FindString(fixed)) {
 		return bulletinfacts.Fact{}, "the fixed release is of a major release the product does not have"
 	}
-	if s.NameOnFixedLine && !nameBesideFixed(p.text, fixed, prod.Names) {
-		return bulletinfacts.Fact{}, "no line of the page names the product with the fixed release"
-	}
 	for _, tok := range bVersionTokenRE.FindAllString(st.Affected, 20) {
 		if !textHasToken(p.text, tok) {
 			return bulletinfacts.Fact{}, "an affected release is not on the page"
 		}
 	}
-	return bulletinfacts.Fact{Source: s.ID, URL: p.meta.pageURL(), Date: p.meta.Date, CVE: cve, Product: prod.Key, Fixed: fixed,
+	return bulletinfacts.Fact{Source: s.ID, URL: p.meta.URL, Date: p.meta.Date, CVE: cve, Product: prod.Key, Fixed: fixed,
 		From: fromOf(st.Affected, prod.Key, fv, p.text)}, ""
 }
 
@@ -285,34 +284,10 @@ func fromOf(affected, key string, fixed versionscheme.Version, text string) stri
 	return first
 }
 
-// nameBesideFixed says a line of text holds the fixed release and one of the product's names, each a token of its own.
-func nameBesideFixed(text, fixed string, names []string) bool {
-	for line := range strings.SplitSeq(text, "\n") {
-		if lineHasToken(line, fixed) && slices.ContainsFunc(names, func(n string) bool { return lineHasToken(line, n) }) {
-			return true
-		}
-	}
-	return false
-}
-
-// quoteKey is a fact without its first affected release and day: the key of its quote, which settle does not change.
+// quoteKey is a fact without its first affected release and day: the key of its reader's quote, which settle does not change.
 func quoteKey(f bulletinfacts.Fact) bulletinfacts.Fact {
 	f.From, f.Date = "", ""
 	return f
-}
-
-// shownQuote is the words the summary shows for a fact: the reader's quote when it is on the page, else the page's first line that
-// holds the fixed release.
-func shownQuote(quote, fixed, text string) string {
-	if evidence.QuoteOnPage(quote, text) {
-		return quote
-	}
-	for line := range strings.SplitSeq(text, "\n") {
-		if lineHasToken(line, fixed) {
-			return "(page) " + line
-		}
-	}
-	return ""
 }
 
 // settle sorts the facts and makes them one each: two statements of one fact keep no first affected release unless they agree, and
@@ -460,17 +435,236 @@ func catalogueName(key string) string {
 
 // ---- the summary ----
 
-// bulletinsSummary is the review of one run: what a box would newly raise, change or stop raising, with the page's own words, on
-// one screen; then the counts, the conflicts, what was not shipped and why, and the pages still to read.
+// The review is read in a terminal before the signing password is typed: plain text, one row per vendor, product and CVE, with the
+// page's own words for the releases it ships.
+const (
+	bQuoteRunes   = 160
+	bShownUnread  = 20 // not-shipped rows shown; the rest counted
+	bShownPages   = 20 // page notes shown; the rest counted
+	bQuoteContext = 50 // runes kept before the fixed release when a long sentence is cut
+)
+
+// cell is text in a Markdown table cell as a terminal shows it: control and direction characters as spaces (no escape sequence of a
+// page reaches the terminal), spaces collapsed, at most n runes, and "|" escaped so it does not end the cell. Nothing else changes.
+func cell(s string, n int) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069 || r == 0x200e || r == 0x200f {
+			return ' '
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > n {
+		s = string([]rune(s)[:n-1]) + "…"
+	}
+	return strings.ReplaceAll(s, "|", `\|`)
+}
+
+func pageCell(u string) string { return cell(strings.TrimPrefix(u, "https://"), 160) }
+
+// sentences is a page's text cut into lines, and each line into sentences: a sentence ends at ".", "!" or "?" followed by a space
+// and a capital letter, so a release ("7.24.2.") never ends one inside itself.
+func sentences(text string) []string {
+	var out []string
+	for line := range strings.SplitSeq(text, "\n") {
+		start := 0
+		for i := 0; i+2 < len(line); i++ {
+			if (line[i] == '.' || line[i] == '!' || line[i] == '?') && line[i+1] == ' ' && line[i+2] >= 'A' && line[i+2] <= 'Z' {
+				out = append(out, strings.TrimSpace(line[start:i+1]))
+				start = i + 2
+			}
+		}
+		if t := strings.TrimSpace(line[start:]); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// bQuote is the page words a review row shows: the sentence of one of its pages that names the most of the row's fixed releases of
+// that page (each a token of its own), then one that names the CVE too, then the shortest, then the first page and sentence; when
+// that sentence does not name the CVE, the page's shortest sentence that does is shown with it, in the page's order (a changelog's
+// header names the release, its line names the CVE). The reader's quote only when no sentence names any of the releases. pages is
+// how many pages the row's facts come from.
+type bQuote struct {
+	text, url string
+	pages     int
+}
+
+func (rep *bReport) quoteFor(facts []bulletinfacts.Fact) bQuote {
+	byURL := map[string][]string{}
+	for _, f := range facts {
+		if !slices.Contains(byURL[f.URL], f.Fixed) {
+			byURL[f.URL] = append(byURL[f.URL], f.Fixed)
+		}
+	}
+	urls := slices.Sorted(maps.Keys(byURL))
+	q := bQuote{pages: len(urls)}
+	best, bestCVE, bestLen, bestAt := 0, false, 0, 0
+	var tok string
+	for _, u := range urls {
+		for at, sent := range sentences(rep.texts[u]) {
+			n, first := 0, ""
+			for _, fx := range byURL[u] {
+				if lineHasToken(sent, fx) {
+					n++
+					if first == "" {
+						first = fx
+					}
+				}
+			}
+			if n == 0 {
+				continue
+			}
+			hasCVE := lineHasToken(sent, facts[0].CVE)
+			l := utf8.RuneCountInString(sent)
+			if n > best || n == best && (hasCVE && !bestCVE || hasCVE == bestCVE && l < bestLen) {
+				best, bestCVE, bestLen, bestAt, q.text, q.url, tok = n, hasCVE, l, at, sent, u, first
+			}
+		}
+	}
+	if best > 0 {
+		q.text = around(q.text, tok)
+		if !bestCVE {
+			q.text = withCVE(q.text, bestAt, rep.texts[q.url], facts[0].CVE)
+		}
+		return q
+	}
+	for _, f := range facts {
+		if t := rep.quotes[quoteKey(f)]; t != "" {
+			q.text, q.url = t, f.URL
+			return q
+		}
+	}
+	q.url = facts[0].URL
+	return q
+}
+
+// withCVE is the quote of sentence at of text with the text's shortest sentence that names cve, in the text's order, both within
+// bQuoteRunes runes; the quote alone when no sentence names cve or there is no room.
+func withCVE(quote string, at int, text, cve string) string {
+	other, otherAt := "", 0
+	for i, sent := range sentences(text) {
+		if lineHasToken(sent, cve) && (other == "" || utf8.RuneCountInString(sent) < utf8.RuneCountInString(other)) {
+			other, otherAt = sent, i
+		}
+	}
+	room := bQuoteRunes - utf8.RuneCountInString(quote) - 3
+	if other == "" || room < 30 {
+		return quote
+	}
+	if utf8.RuneCountInString(other) > room {
+		other = aroundIn(other, cve, room)
+	}
+	if otherAt < at {
+		return other + " … " + quote
+	}
+	return quote + " … " + other
+}
+
+// around is a sentence cut to bQuoteRunes runes around the token it was chosen for.
+func around(s, tok string) string { return aroundIn(s, tok, bQuoteRunes) }
+
+// aroundIn is s cut to n runes around tok, "…" marking each cut end.
+func aroundIn(s, tok string, n int) string {
+	rs := []rune(s)
+	if len(rs) <= n {
+		return s
+	}
+	at := utf8.RuneCountInString(s[:max(strings.Index(strings.ToLower(s), strings.ToLower(tok)), 0)])
+	start := max(0, min(at-min(bQuoteContext, n/3), len(rs)-n+1))
+	end := min(len(rs), start+n-2)
+	out := string(rs[start:end])
+	if start > 0 {
+		out = "…" + out
+	}
+	if end < len(rs) {
+		out += "…"
+	}
+	return out
+}
+
+// bRow is one row of the review: the facts of one vendor, product and CVE (for a changed row, before and after).
+type bRow struct {
+	vendor, product, cve string
+	facts, old           []bulletinfacts.Fact
+}
+
+// rows groups facts by vendor, product and CVE; the CVEs in CISA's KEV catalogue first, then by vendor, product and CVE.
+func (rep *bReport) rows(facts []bulletinfacts.Fact, old []bulletinfacts.Fact) []bRow {
+	type key struct{ vendor, product, cve string }
+	idx := map[key]int{}
+	var out []bRow
+	add := func(f bulletinfacts.Fact, before bool) {
+		k := key{rep.vendors[f.Source], f.Product, f.CVE}
+		i, ok := idx[k]
+		if !ok {
+			i = len(out)
+			idx[k] = i
+			out = append(out, bRow{vendor: k.vendor, product: f.Product, cve: f.CVE})
+		}
+		if before {
+			out[i].old = append(out[i].old, f)
+		} else {
+			out[i].facts = append(out[i].facts, f)
+		}
+	}
+	for _, f := range facts {
+		add(f, false)
+	}
+	for _, f := range old {
+		add(f, true)
+	}
+	slices.SortFunc(out, func(a, b bRow) int {
+		if ka, kb := rep.kev[a.cve], rep.kev[b.cve]; ka != kb {
+			if ka {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(strings.Compare(a.vendor, b.vendor), strings.Compare(a.product, b.product), bulletinfacts.CompareCVE(a.cve, b.cve))
+	})
+	return out
+}
+
+// fixedList is the fixed releases of facts of one product in release order, each once ("6.49.21, 7.23.4, 7.24.2"); a first affected
+// release follows its fix ("7.25.3 (from 7.25.1)").
+func fixedList(facts []bulletinfacts.Fact) string {
+	fs := slices.Clone(facts)
+	slices.SortStableFunc(fs, func(a, b bulletinfacts.Fact) int {
+		va, okA := bulletinfacts.Release(a.Product, a.Fixed)
+		vb, okB := bulletinfacts.Release(b.Product, b.Fixed)
+		if okA && okB {
+			if c, ok := versionscheme.Compare(va, vb); ok && c != 0 {
+				return c
+			}
+		}
+		return strings.Compare(a.Fixed, b.Fixed)
+	})
+	var out []string
+	for _, f := range fs {
+		t := f.Fixed
+		if f.From != "" {
+			t += " (from " + f.From + ")"
+		}
+		if !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	return cell(strings.Join(out, ", "), 120)
+}
+
+// bulletinsSummary is the review of one run: what changed (new, changed, withdrawn facts, a row per vendor, product and CVE, with
+// the page's words), then the counts, what was not shipped and why, and the pages still to read.
 func bulletinsSummary(r *bReport) string {
 	var b strings.Builder
 	w := func(format string, a ...any) { fmt.Fprintf(&b, format, a...) }
-	table := func(header string, n int, row func(i int) string) {
+	table := func(header string, rows []bRow, row func(x bRow) string) {
 		w("%s", header)
-		for i := range n {
-			line := row(i)
+		for i, x := range rows {
+			line := row(x)
 			if i == maxRows || b.Len()+len(line) > maxSummaryBytes-summaryRoom {
-				w("\nAnd %d more not shown (the summary keeps under %d bytes; the facts file's diff has every fact).\n", n-i, maxSummaryBytes)
+				w("\nAnd %d more not shown (the summary keeps under %d bytes; the facts file's diff has every fact).\n", len(rows)-i, maxSummaryBytes)
 				break
 			}
 			b.WriteString(line)
@@ -486,109 +680,109 @@ func bulletinsSummary(r *bReport) string {
 		}
 		return "no"
 	}
-	fixedText := func(f bulletinfacts.Fact) string {
-		if f.From != "" {
-			return md(f.From, 40) + " to before " + md(f.Fixed, 40)
+	page := func(q bQuote) string {
+		if q.pages > 1 {
+			return pageCell(q.url) + fmt.Sprintf(" (+%d more)", q.pages-1)
 		}
-		return md(f.Fixed, 40)
+		return pageCell(q.url)
 	}
 	w("# Vendor bulletins: proposed update\n\n")
 	if r.unchanged {
-		w("The facts are unchanged (version %s, %d facts).\n\n", md(r.version, 64), len(r.facts))
+		w("The facts are unchanged (version %s, %d facts).\n\n", cell(r.version, 64), len(r.facts))
 	} else {
 		w("Version %s, after %s: %d new, %d changed and %d withdrawn facts, %d in all. Review every row below before signing.\n\n",
-			md(r.version, 64), md(orNone(r.oldVersion), 64), len(r.added), len(r.changed), len(r.withdrawn), len(r.facts))
+			cell(r.version, 64), cell(orNone(r.oldVersion), 64), len(r.added), len(r.changed), len(r.withdrawn), len(r.facts))
 	}
-	w("A fact says the vendor's page states the CVE in the product and names the release that fixes it: a box raises the CVE on the releases of that line before it (from the first affected release, when the page gives one), and never closes a finding with it. A statement is kept only when its CVE id and every release it names are on the page, its product is one of the source's, and its fixed release reads in the product's version scheme.\n\n")
+	w("A fact says the vendor names a release as fixing the CVE in the product; the quote is the page's sentence that names it. " +
+		"A statement is kept only when its CVE id and every release it names are on the page, its product is one of the source's, and its release reads in the product's version scheme.\n\n")
 
-	row := func(f bulletinfacts.Fact) string {
-		return fmt.Sprintf("| %s | %s | %s | %s | %s | %s | %s |\n", md(r.vendors[f.Source], 40), md(catalogueName(f.Product), 60), md(f.CVE, 24), kev(f.CVE),
-			fixedText(f), md(orNone(r.quotes[quoteKey(f)]), 160), pageRef(f.URL))
-	}
-	header := "| Vendor | Product | CVE | KEV | Fixed in | Quote | Page |\n|---|---|---|---|---|---|---|\n"
 	w("## New\n\n")
-	if len(r.added) == 0 {
+	if added := r.rows(r.added, nil); len(added) == 0 {
 		w("None.\n\n")
 	} else {
-		table(header, len(r.added), func(i int) string { return row(r.added[i]) })
+		table("| Vendor | Product | CVE | KEV | Fixed in | Quote | Page |\n|---|---|---|---|---|---|---|\n", added, func(x bRow) string {
+			q := r.quoteFor(x.facts)
+			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s | %s |\n", cell(x.vendor, 40), cell(catalogueName(x.product), 60), cell(x.cve, 24), kev(x.cve),
+				fixedList(x.facts), cell(orNone(q.text), bQuoteRunes), page(q))
+		})
 	}
 	w("## Changed\n\n")
-	if len(r.changed) == 0 {
+	var cur, was []bulletinfacts.Fact
+	for _, c := range r.changed {
+		cur, was = append(cur, c.cur), append(was, c.old)
+	}
+	if changed := r.rows(cur, was); len(changed) == 0 {
 		w("None.\n\n")
 	} else {
-		table("| Vendor | Product | CVE | KEV | Was | Now | Quote | Page |\n|---|---|---|---|---|---|---|---|\n", len(r.changed), func(i int) string {
-			c := r.changed[i]
-			return fmt.Sprintf("| %s | %s | %s | %s | %s (%s) | %s (%s) | %s | %s |\n", md(r.vendors[c.cur.Source], 40), md(catalogueName(c.cur.Product), 60),
-				md(c.cur.CVE, 24), kev(c.cur.CVE), fixedText(c.old), md(c.old.Date, 10), fixedText(c.cur), md(c.cur.Date, 10), md(orNone(r.quotes[quoteKey(c.cur)]), 160), pageRef(c.cur.URL))
+		table("| Vendor | Product | CVE | KEV | Was | Now | Quote | Page |\n|---|---|---|---|---|---|---|---|\n", changed, func(x bRow) string {
+			q := r.quoteFor(x.facts)
+			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s | %s | %s |\n", cell(x.vendor, 40), cell(catalogueName(x.product), 60), cell(x.cve, 24), kev(x.cve),
+				fixedList(x.old), fixedList(x.facts), cell(orNone(q.text), bQuoteRunes), page(q))
 		})
 	}
 	w("## Withdrawn\n\n")
-	if len(r.withdrawn) == 0 {
+	if gone := r.rows(r.withdrawn, nil); len(gone) == 0 {
 		w("None.\n\n")
 	} else {
 		w("The page no longer states these (it changed, or it is no longer saved).\n\n")
-		table("| Vendor | Product | CVE | KEV | Fixed in | Page |\n|---|---|---|---|---|---|\n", len(r.withdrawn), func(i int) string {
-			f := r.withdrawn[i]
-			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s |\n", md(r.vendors[f.Source], 40), md(catalogueName(f.Product), 60), md(f.CVE, 24), kev(f.CVE),
-				fixedText(f), pageRef(f.URL))
+		table("| Vendor | Product | CVE | KEV | Fixed in | Page |\n|---|---|---|---|---|---|\n", gone, func(x bRow) string {
+			urls := map[string]bool{}
+			for _, f := range x.facts {
+				urls[f.URL] = true
+			}
+			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s |\n", cell(x.vendor, 40), cell(catalogueName(x.product), 60), cell(x.cve, 24), kev(x.cve),
+				fixedList(x.facts), page(bQuote{url: slices.Sorted(maps.Keys(urls))[0], pages: len(urls)}))
 		})
 	}
 	if len(r.conflicts) > 0 {
-		w("## One CVE, one line, two fixed releases\n\nBoth ship; a box raises the CVE up to the later one. Check which the vendor means.\n\n")
+		w("## One CVE, one line, two fixed releases\n\nBoth ship. Check which the vendor means.\n\n")
 		for _, c := range r.conflicts {
-			w("- %s\n", md(c, 200))
+			w("- %s\n", cell(c, 200))
 		}
 		w("\n")
 	}
 
-	w("## Counts\n\n| What | Count |\n|---|---|\n")
-	counts := [][2]string{
-		{"Pages saved", strconv.Itoa(r.pages)},
-		{"Pages read", strconv.Itoa(r.read)},
-		{"Pages waiting for a reading", strconv.Itoa(r.waiting)},
-		{"Pages that name no CVE (not read)", strconv.Itoa(r.noCVE)},
-		{"Statements read", strconv.Itoa(r.statements)},
-		{"Facts", strconv.Itoa(len(r.facts))},
-		{"Facts kept from pages waiting for a reading", strconv.Itoa(r.carried)},
-		{"First affected releases left out (another line's fix in their range)", strconv.Itoa(r.fromDropped)},
-		{"Statements not shipped", strconv.Itoa(len(r.unread))},
-	}
-	why := map[string]int{}
-	for _, u := range r.unread {
-		why[u.why]++
-	}
-	for _, k := range slices.Sorted(maps.Keys(why)) {
-		counts = append(counts, [2]string{"Not shipped: " + k, strconv.Itoa(why[k])})
-	}
-	for _, c := range counts {
-		w("| %s | %s |\n", c[0], c[1])
-	}
-	w("\n")
+	w("Pages: %d saved, %d read, %d waiting for a reading, %d name no CVE. Statements: %d read, %d facts (%d kept from pages waiting for a reading, %d first affected releases left out), %d not shipped.\n\n",
+		r.pages, r.read, r.waiting, r.noCVE, r.statements, len(r.facts), r.carried, r.fromDropped, len(r.unread))
 
 	w("## Not shipped\n\n")
 	if len(r.unread) == 0 {
 		w("None.\n\n")
 	} else {
-		table("| Vendor | CVE | Product as written | Status | Why | Page |\n|---|---|---|---|---|---|\n", len(r.unread), func(i int) string {
-			u := r.unread[i]
-			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s |\n", md(u.vendor, 40), md(u.cve, 24), md(orNone(u.product), 60), md(u.status, 16), md(u.why, 100), pageRef(u.url))
-		})
+		why := map[string]int{}
+		for _, u := range r.unread {
+			why[u.why]++
+		}
+		var parts []string
+		for _, k := range slices.Sorted(maps.Keys(why)) {
+			parts = append(parts, fmt.Sprintf("%s: %d", k, why[k]))
+		}
+		w("%d statements: %s.\n\n", len(r.unread), strings.Join(parts, "; "))
+		w("| Vendor | CVE | Product as written | Status | Why | Page |\n|---|---|---|---|---|---|\n")
+		for i, u := range r.unread {
+			if i == bShownUnread {
+				w("\nAnd %d more.\n", len(r.unread)-i)
+				break
+			}
+			w("| %s | %s | %s | %s | %s | %s |\n", cell(u.vendor, 40), cell(u.cve, 24), cell(orNone(u.product), 60), cell(u.status, 16), cell(u.why, 100), pageCell(u.url))
+		}
+		w("\n")
 	}
 	if len(r.notes) > 0 || len(r.waitingPages) > 0 {
 		w("## Pages\n\n")
-		for i, n := range r.notes {
-			if i == maxRows {
-				w("- and %d more read with a note\n", len(r.notes)-i)
-				break
-			}
-			w("- read, %s\n", md(n, 300))
+		lines := make([]string, 0, len(r.notes)+len(r.waitingPages))
+		for _, n := range r.notes {
+			lines = append(lines, "read, "+cell(n, 300))
 		}
-		for i, u := range r.waitingPages {
-			if i == maxRows {
-				w("- and %d more waiting for a reading\n", len(r.waitingPages)-i)
+		for _, u := range r.waitingPages {
+			lines = append(lines, "waiting for a reading: "+pageCell(u))
+		}
+		for i, l := range lines {
+			if i == bShownPages {
+				w("- and %d more\n", len(lines)-i)
 				break
 			}
-			w("- waiting for a reading: %s\n", pageRef(u))
+			w("- %s\n", l)
 		}
 		w("\n")
 	}

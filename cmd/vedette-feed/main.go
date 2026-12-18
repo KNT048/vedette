@@ -86,7 +86,7 @@ var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--m
 	"[--identity-submissions DIR [--identity-maintainer DIR] --identity-out FILE --identity-summary FILE [--identity-known FILE]] " +
 	"[--openjdk-dir DIR [--openjdk-out FILE]] " +
 	"[--bulletins-dir DIR --bulletins-sources FILE --bulletins-summary FILE [--bulletins-out FILE] [--kev FILE]]\n" +
-	"       vedette-feed bulletins-fetch --sources FILE --dir DIR [--max-pages N] [--refresh-days N] [--source ID]\n" +
+	"       vedette-feed bulletins-fetch --sources FILE --dir DIR [--max-pages N] [--source ID]\n" +
 	"       vedette-feed bulletins-read --sources FILE --dir DIR [--cap-usd X] [--max-pages N]")
 
 func newAggregator() *aggregator {

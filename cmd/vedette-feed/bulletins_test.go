@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/bulletinfacts"
-	"github.com/knt048/vedette/core/pagetext"
 	"github.com/knt048/vedette/core/productid"
 )
 
@@ -31,14 +30,16 @@ func writeReading(t *testing.T, dir, source, id string, stmts ...readStatement) 
 	}
 }
 
-// rosKey and dsmKey are the catalogue keys of RouterOS and DSM.
-var (
-	rosKey = productid.Key("MikroTik", "RouterOS")
-	dsmKey = productid.Key("Synology", "DiskStation Manager")
-)
+// rosKey is the catalogue key of RouterOS.
+var rosKey = productid.Key("MikroTik", "RouterOS")
 
-// bulletinsDir is a made-up directory of saved pages and readings: notices, a changelog and an advisory, with statements the
-// aggregate keeps and statements it must not.
+// The page of CVE-2026-90016: a sentence that names the CVE and another release, one that names the fixed release, and one that
+// names both (with a "|" a table cell must escape).
+const quotePage = "CVE-2026-90016\nA cross-site scripting (XSS) flaw in the example hotspot, CVE-2026-90016, affects versions below 7.19.2. " +
+	"Users are advised to upgrade to RouterOS 7.20 or any later version.\nCVE-2026-90016 is fixed in 7.20 | see the table.\n"
+
+// bulletinsDir is a made-up directory of saved pages and readings: notices and a changelog, with statements the aggregate keeps and
+// statements it must not.
 func bulletinsDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -59,6 +60,11 @@ func bulletinsDir(t *testing.T) string {
 		st("CVE-2026-90013", "RouterOS", "", "7.24.6", stAffected, "Fixed in 7.25.1 (stable) and 7.24.6 (long-term)."))
 	savedText(t, dir, n, "cve-2026-90014", "2026-11-05", "CVE-2026-90014\nAffected: 7.25.1 - 7.25.2\nFixed in 7.25.3.\n")
 	writeReading(t, dir, n, "cve-2026-90014", st("CVE-2026-90014", "RouterOS", "7.25.1 - 7.25.2", "7.25.3", stAffected, "Fixed in 7.25.3."))
+	savedText(t, dir, n, "cve-2026-90016", "2026-11-08", quotePage)
+	writeReading(t, dir, n, "cve-2026-90016",
+		st("CVE-2026-90016", "RouterOS", "", "7.20", stAffected, "A cross-site scripting (XSS) flaw in the example hotspot, CVE-2026-90016, affects versions below 7.19.2."))
+	savedText(t, dir, n, "example-tool", "2026-11-02", "Example tool notice\nThe example management tool 4.0.1 fixes CVE-2026-90012.\n")
+	writeReading(t, dir, n, "example-tool", st("CVE-2026-90012", "RouterOS", "", "4.0.1", stFixed, "made up"))
 	savedText(t, dir, n, "no-cve", "2026-11-06", "A notice that names no CVE.\n")
 	savedText(t, dir, n, "unread", "2026-11-07", "CVE-2026-90015 fixed in 7.25.3\n")
 
@@ -67,17 +73,6 @@ func bulletinsDir(t *testing.T) string {
 	writeReading(t, dir, c, "7.25.3",
 		st("CVE-2026-90031", "RouterOS", "", "7.25.3", stFixed, "*) system - improve security measures (includes CVE-2026-90031, CVE-2026-90032);"),
 		st("CVE-2026-90032", "RouterOS", "", "7.24", stFixed, "made up"))
-
-	s := "synology"
-	blocks, _ := pagetext.HTML(mustRead(t, "testdata/bulletins/advisory.html"))
-	savedText(t, dir, s, "example_sa_26_01", "2026-03-19", pagetext.Text(blocks))
-	writeReading(t, dir, s, "example_sa_26_01",
-		st("CVE-2026-90021", "DSM 7.2.1", "DSM 7.2.1", "7.2.1-69057-11", stAffected, "DSM 7.2.1 | Critical | Upgrade to 7.2.1-69057-11 or above."),
-		st("CVE-2026-90021", "DSM", "", "7.3.2-86009-3", stAffected, "not on the page at all"),
-		st("CVE-2026-90021", "DSM", "", "3.1.5-23082", stAffected, "made up"),
-		st("CVE-2026-90021", "DSM", "", "2.5.3-10915", stAffected, "made up"),
-		st("CVE-2026-90021", "DSM", "", "7.2.2-72806-1", stAffected, "made up"),
-		st("CVE-2026-90021", "Example Router OS", "", "", stNotAffected, "made up"))
 	return dir
 }
 
@@ -111,7 +106,7 @@ func factLine(f bulletinfacts.Fact) string {
 func TestBulletinsAggregateKeepsOnlyWhatThePageStates(t *testing.T) {
 	t.Parallel()
 	dir := bulletinsDir(t)
-	srcPath := bfSources(t, "https://vendor.example", false)
+	srcPath := bfSources(t, "https://vendor.example")
 	outDir := t.TempDir()
 	run := bulletinsRun{sources: srcPath, dir: dir, out: filepath.Join(outDir, "bulletins.json"), summary: filepath.Join(outDir, "summary.md"), kev: kevFile(t)}
 	day := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
@@ -130,9 +125,8 @@ func TestBulletinsAggregateKeepsOnlyWhatThePageStates(t *testing.T) {
 		"CVE-2026-90013 " + rosKey + " 7.24.6 mikrotik-notices",
 		"CVE-2026-90013 " + rosKey + " 7.25.1 mikrotik-notices", // 7.20 - 7.25 reaches over the long-term line's fix: no first affected release
 		"CVE-2026-90014 " + rosKey + " 7.25.3 mikrotik-notices from 7.25.1",
+		"CVE-2026-90016 " + rosKey + " 7.20 mikrotik-notices",
 		"CVE-2026-90031 " + rosKey + " 7.25.3 mikrotik-changelog",
-		"CVE-2026-90021 " + dsmKey + " 7.2.1-69057-11 synology",
-		"CVE-2026-90021 " + dsmKey + " 7.3.2-86009-3 synology",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("facts:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -141,30 +135,32 @@ func TestBulletinsAggregateKeepsOnlyWhatThePageStates(t *testing.T) {
 		t.Fatalf("file %+v", f.Facts[0])
 	}
 	sum := mustRead(t, run.summary)
+	newRows := "| Vendor | Product | CVE | KEV | Fixed in | Quote | Page |\n|---|---|---|---|---|---|---|\n" +
+		// the KEV row first; the changelog's header (its release) with the line that names the CVE, as the page writes them
+		"| MikroTik | MikroTik RouterOS | CVE-2026-90031 | **yes** | 7.25.3 | What's new in 7.25.3 (2026-12-07): … *) system - improve security measures (includes CVE-2026-90031, CVE-2026-90032); | vendor.example/mikrotik-changelog/7.25.3 |\n" +
+		// one row per CVE, its fixed releases in release order, the shorter of two sentences that each name one
+		"| MikroTik | MikroTik RouterOS | CVE-2026-90011 | no | 7.24.6, 7.25.1 | CVE-2026-90011 … v7 stable - fixed, since 7.25.1 | vendor.example/mikrotik-notices/cve-2026-90011 |\n" +
+		// the sentence that names both
+		"| MikroTik | MikroTik RouterOS | CVE-2026-90013 | no | 7.24.6, 7.25.1 | CVE-2026-90013 … Fixed in 7.25.1 (stable) and 7.24.6 (long-term). | vendor.example/mikrotik-notices/cve-2026-90013 |\n" +
+		"| MikroTik | MikroTik RouterOS | CVE-2026-90014 | no | 7.25.3 (from 7.25.1) | CVE-2026-90014 … Fixed in 7.25.3. | vendor.example/mikrotik-notices/cve-2026-90014 |\n" +
+		// not the reader's quote, which names another release: the line that names the CVE and the fixed release, "|" escaped
+		"| MikroTik | MikroTik RouterOS | CVE-2026-90016 | no | 7.20 | CVE-2026-90016 is fixed in 7.20 \\| see the table. | vendor.example/mikrotik-notices/cve-2026-90016 |\n"
 	for _, w := range []string{
-		"Version 2026.12.19.1, after none: 8 new, 0 changed and 0 withdrawn facts, 8 in all.",
-		"| MikroTik | MikroTik RouterOS | CVE-2026-90031 | **yes** | 7.25.3 |",
-		"| MikroTik | MikroTik RouterOS | CVE-2026-90011 | no | 7.25.1 | v7 stable - fixed, since 7.25.1 | vendor.example/mikrotik-notices/cve-2026-90011 |",
-		"| MikroTik | MikroTik RouterOS | CVE-2026-90014 | no | 7.25.1 to before 7.25.3 |",
-		"page&#41; DSM 7.3 &#124; Critical &#124; Upgrade to 7.3.2-86009-3 or above.", // the reader's quote is not on the page: the page's line instead
-		"| Not shipped: the fixed release is not a release of the product | 1 |",
-		"| Not shipped: the fixed release is not on the page | 1 |",
-		"| Not shipped: the CVE id is not on the page | 1 |",
-		"| Not shipped: not a product of this source | 1 |",
-		"| Not shipped: not affected: only affected releases with a fix are shipped | 2 |",
-		"| Not shipped: a changelog fixes in its own release only | 1 |",
-		"| Not shipped: the fixed release is of a major release the product does not have | 2 |",
-		"| Not shipped: no line of the page names the product with the fixed release | 1 |",
-		"| Pages waiting for a reading | 1 |",
-		"| Pages that name no CVE (not read) | 1 |",
-		"| First affected releases left out (another line's fix in their range) | 1 |",
-		"waiting for a reading: vendor.example/mikrotik-notices/unread",
+		"Version 2026.12.19.1, after none: 7 new, 0 changed and 0 withdrawn facts, 7 in all.",
+		newRows,
+		"Pages: 8 saved, 6 read, 1 waiting for a reading, 1 name no CVE. Statements: 15 read, 7 facts (0 kept from pages waiting for a reading, 1 first affected releases left out), 7 not shipped.",
+		"7 statements: a changelog fixes in its own release only: 1; not a product of this source: 1; not affected: only affected releases with a fix are shipped: 1; " +
+			"the CVE id is not on the page: 1; the fixed release is not a release of the product: 1; the fixed release is not on the page: 1; the fixed release is of a major release the product does not have: 1.",
+		"- waiting for a reading: vendor.example/mikrotik-notices/unread",
 	} {
 		if !strings.Contains(sum, w) {
-			t.Errorf("the summary lacks %q", w)
+			t.Errorf("the summary lacks %q\n%s", w, sum)
 		}
 	}
-	if !strings.Contains(stdout.String(), "8 facts (8 new, 0 changed, 0 withdrawn") {
+	if strings.Contains(sum, "&#") {
+		t.Error("the summary holds character references")
+	}
+	if !strings.Contains(stdout.String(), "7 facts (7 new, 0 changed, 0 withdrawn") {
 		t.Fatalf("stdout %s", stdout.String())
 	}
 
@@ -174,7 +170,7 @@ func TestBulletinsAggregateKeepsOnlyWhatThePageStates(t *testing.T) {
 	if err := runBulletins(run, day.Add(time.Hour), &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if mustRead(t, run.out) != before || !strings.Contains(mustRead(t, run.summary), "The facts are unchanged (version 2026.12.19.1, 8 facts).") {
+	if mustRead(t, run.out) != before || !strings.Contains(mustRead(t, run.summary), "The facts are unchanged (version 2026.12.19.1, 7 facts).") {
 		t.Fatalf("second run rewrote the file:\n%s", stdout.String())
 	}
 
@@ -189,30 +185,29 @@ func TestBulletinsAggregateKeepsOnlyWhatThePageStates(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum = mustRead(t, run.summary)
-	if f := readFacts(t, run.out); f.Version != "2026.12.19.2" || len(f.Facts) != 7 ||
-		!strings.Contains(sum, "| MikroTik | MikroTik RouterOS | CVE-2026-90014 | no | 7.25.1 to before 7.25.3 (2026-11-05) | 7.25.2 (2026-11-05) |") ||
+	if f := readFacts(t, run.out); f.Version != "2026.12.19.2" || len(f.Facts) != 6 ||
+		!strings.Contains(sum, "| MikroTik | MikroTik RouterOS | CVE-2026-90014 | no | 7.25.3 (from 7.25.1) | 7.25.2 | CVE-2026-90014 … Affected: 7.25.1 - 7.25.2 | vendor.example/mikrotik-notices/cve-2026-90014 |") ||
 		!strings.Contains(sum, "## Withdrawn\n\nThe page no longer states these") || !strings.Contains(sum, "| MikroTik | MikroTik RouterOS | CVE-2026-90031 | **yes** | 7.25.3 | vendor.example/mikrotik-changelog/7.25.3 |") {
 		t.Fatalf("third run: %+v\n%s", f, sum)
 	}
 
 	// a page whose text changed and waits for a reading keeps its facts until it is read
-	blocks, _ := pagetext.HTML(strings.Replace(mustRead(t, "testdata/bulletins/advisory.html"), "Severity: Critical", "Severity: High", 1))
-	savedText(t, dir, "synology", "example_sa_26_01", "2026-03-19", pagetext.Text(blocks))
+	savedText(t, dir, "mikrotik-notices", "cve-2026-90013", "2026-11-04", "CVE-2026-90013\nAffected: 7.20 - 7.25\nFixed in 7.25.1 (stable) and 7.24.6 (long-term), as of today.\n")
 	stdout.Reset()
 	if err := runBulletins(run, day.Add(2*time.Hour), &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if f := readFacts(t, run.out); f.Version != "2026.12.19.2" || len(f.Facts) != 7 || !strings.Contains(stdout.String(), "2 kept from pages not read again") {
+	if f := readFacts(t, run.out); f.Version != "2026.12.19.2" || len(f.Facts) != 6 || !strings.Contains(stdout.String(), "2 kept from pages not read again") {
 		t.Fatalf("fourth run: %+v\n%s", f, stdout.String())
 	}
 
 	// a text that is not the one its meta records writes no facts file
-	if err := os.WriteFile(filepath.Join(dir, "mikrotik-notices", "cve-2026-90013.txt"), []byte("edited\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "mikrotik-notices", "cve-2026-90014.txt"), []byte("edited\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	before = mustRead(t, run.out)
 	stderr.Reset()
-	if err := runBulletins(run, day.Add(3*time.Hour), &stdout, &stderr); !errors.Is(err, errBulletins) || !strings.Contains(stderr.String(), "cve-2026-90013.meta.json: its text is not the one its meta records") {
+	if err := runBulletins(run, day.Add(3*time.Hour), &stdout, &stderr); !errors.Is(err, errBulletins) || !strings.Contains(stderr.String(), "cve-2026-90014.meta.json: its text is not the one its meta records") {
 		t.Fatalf("err %v\n%s", err, stderr.String())
 	}
 	if mustRead(t, run.out) != before {
@@ -220,10 +215,76 @@ func TestBulletinsAggregateKeepsOnlyWhatThePageStates(t *testing.T) {
 	}
 }
 
+func TestReviewQuoteNamesTheShippedRelease(t *testing.T) {
+	t.Parallel()
+	const u, u2 = "https://vendor.example/a", "https://vendor.example/b"
+	fact := func(url, fixed string) bulletinfacts.Fact {
+		return bulletinfacts.Fact{Source: "s", URL: url, Date: "2026-01-01", CVE: "CVE-2026-90016", Product: rosKey, Fixed: fixed}
+	}
+	long := "RouterOS " + strings.Repeat("is an example of a long sentence ", 8) + "and the fix is in 7.20 for everyone " + strings.Repeat("who reads on ", 10) + "here."
+	for name, c := range map[string]struct {
+		texts  map[string]string
+		facts  []bulletinfacts.Fact
+		reader string
+		want   bQuote
+	}{
+		"fixed and CVE before fixed only": {map[string]string{u: quotePage}, []bulletinfacts.Fact{fact(u, "7.20")}, "",
+			bQuote{"CVE-2026-90016 is fixed in 7.20 | see the table.", u, 1}},
+		"a sentence of the fixed release, not the reader's": {map[string]string{u: "CVE-2026-90016 affects versions below 7.19.2. Users are advised to upgrade to RouterOS 7.20 or any later version."},
+			[]bulletinfacts.Fact{fact(u, "7.20")}, "CVE-2026-90016 affects versions below 7.19.2.",
+			bQuote{"CVE-2026-90016 affects versions below 7.19.2. … Users are advised to upgrade to RouterOS 7.20 or any later version.", u, 1}},
+		"not inside a longer release": {map[string]string{u: "Fixed in 7.20.1.\nCVE-2026-90016: upgrade to 7.20."}, []bulletinfacts.Fact{fact(u, "7.20")}, "",
+			bQuote{"CVE-2026-90016: upgrade to 7.20.", u, 1}},
+		"the most releases": {map[string]string{u: "CVE-2026-90016 is fixed in 7.24.2.\nFixed in 7.24.2, 7.23.4 and 6.49.21."},
+			[]bulletinfacts.Fact{fact(u, "7.24.2"), fact(u, "7.23.4"), fact(u, "6.49.21")}, "", bQuote{"CVE-2026-90016 is fixed in 7.24.2. … Fixed in 7.24.2, 7.23.4 and 6.49.21.", u, 1}},
+		"two pages": {map[string]string{u: "x 7.24.7 y", u2: "*) system - improve stability (includes CVE-2026-90016);\nWhat's new in 7.25.2:"},
+			[]bulletinfacts.Fact{fact(u, "7.24.7"), fact(u2, "7.25.2")}, "", bQuote{"x 7.24.7 y", u, 2}},
+		"no sentence: the reader's quote": {map[string]string{}, []bulletinfacts.Fact{fact(u, "7.20")}, "the reader's words", bQuote{"the reader's words", u, 1}},
+		"a long sentence cut around the release": {map[string]string{u: long}, []bulletinfacts.Fact{fact(u, "7.20")}, "",
+			bQuote{around(long, "7.20"), u, 1}},
+	} {
+		r := &bReport{texts: c.texts, quotes: map[bulletinfacts.Fact]string{}}
+		if c.reader != "" {
+			r.quotes[quoteKey(c.facts[0])] = c.reader
+		}
+		if got := r.quoteFor(c.facts); got != c.want {
+			t.Errorf("%s: %+v, want %+v", name, got, c.want)
+		}
+	}
+	cut := around(long, "7.20")
+	if n := len([]rune(cut)); n > bQuoteRunes || !strings.Contains(cut, "7.20") || !strings.HasPrefix(cut, "…") || !strings.HasSuffix(cut, "…") {
+		t.Fatalf("cut %d runes: %q", n, cut)
+	}
+}
+
+func TestReviewCellsKeepTheTextReadable(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"*) system - improve stability (includes CVE-2026-1);": "*) system - improve stability (includes CVE-2026-1);",
+		"a | b\nc":                        `a \| b c`,
+		"bell\x07 and \x1b[31mred\x1b[0m": "bell and [31mred [0m",
+		"right\u202eto left":              "right to left",
+	} {
+		if got := cell(in, 160); got != want {
+			t.Errorf("cell(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := cell(strings.Repeat("x", 200), 10); got != "xxxxxxxxx…" {
+		t.Fatalf("clip %q", got)
+	}
+	r := &bReport{vendors: map[string]string{}, quotes: map[bulletinfacts.Fact]string{}, texts: map[string]string{}}
+	for i := range 25 {
+		r.unread = append(r.unread, bUnread{vendor: "MikroTik", url: "https://vendor.example/p", cve: "CVE-2026-9" + strings.Repeat("0", 3) + string(rune('0'+i%10)), why: "made up"})
+	}
+	if sum := bulletinsSummary(r); !strings.Contains(sum, "25 statements: made up: 25.") || !strings.Contains(sum, "\nAnd 5 more.\n") || strings.Count(sum, "| MikroTik | CVE-") != 20 {
+		t.Fatalf("not shipped:\n%s", sum)
+	}
+}
+
 func TestBulletinsAggregateCommandLine(t *testing.T) {
 	t.Parallel()
 	dir := bulletinsDir(t)
-	srcPath := bfSources(t, "https://vendor.example", false)
+	srcPath := bfSources(t, "https://vendor.example")
 	outDir := t.TempDir()
 	a := newAggregator()
 	a.now = func() time.Time { return time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC) }
@@ -233,7 +294,7 @@ func TestBulletinsAggregateCommandLine(t *testing.T) {
 	if err := run(t.Context(), args, &stdout, &stderr, a); err != nil {
 		t.Fatalf("%v\n%s", err, stderr.String())
 	}
-	if f := readFacts(t, filepath.Join(outDir, "b.json")); len(f.Facts) != 8 || !strings.Contains(mustRead(t, filepath.Join(outDir, "b.md")), "| not read |") {
+	if f := readFacts(t, filepath.Join(outDir, "b.json")); len(f.Facts) != 7 || !strings.Contains(mustRead(t, filepath.Join(outDir, "b.md")), "| not read |") {
 		t.Fatalf("facts %d", len(f.Facts))
 	}
 	for _, bad := range [][]string{
@@ -243,6 +304,7 @@ func TestBulletinsAggregateCommandLine(t *testing.T) {
 		{"aggregate", "--openjdk-dir", dir, "--openjdk-out", "x.json", "--kev", "k.json"},
 		{"bulletins-fetch", "--dir", dir},
 		{"bulletins-fetch", "--sources", srcPath, "--dir", dir, "--max-pages", "0"},
+		{"bulletins-fetch", "--sources", srcPath, "--dir", dir, "--refresh-days", "3"},
 	} {
 		if err := run(t.Context(), bad, &stdout, &stderr, a); !errors.Is(err, errUsage) {
 			t.Errorf("%v: %v", bad, err)

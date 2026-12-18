@@ -75,7 +75,7 @@ func newReadRun(t *testing.T, dir string, capUSD float64, answers ...fakeAnswer)
 // readSources is the sources the reader tests read: one notices source.
 func readSources(t *testing.T) []bulletinSource {
 	t.Helper()
-	srcs, err := loadBulletinSources(bfSources(t, "https://vendor.example", false))
+	srcs, err := loadBulletinSources(bfSources(t, "https://vendor.example"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestBulletinsReadStopsOnAnError(t *testing.T) {
 
 func TestBulletinsReadFlags(t *testing.T) {
 	t.Parallel()
-	src := bfSources(t, "https://vendor.example", false)
+	src := bfSources(t, "https://vendor.example")
 	env := func(k string) string {
 		if k == "ANTHROPIC_API_KEY" {
 			return testKey

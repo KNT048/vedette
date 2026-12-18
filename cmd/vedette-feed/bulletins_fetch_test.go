@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// bfServer is a made-up vendor site: the notices feed, the advisory feed and page, release channels and changelogs. It records every
+// bfServer is a made-up vendor site: the notices feed, release channels and changelogs. It records every
 // path asked, in order.
 type bfServer struct {
 	srv *httptest.Server
@@ -60,11 +60,11 @@ func newBFServer(t *testing.T) *bfServer {
 			return
 		}
 		switch {
-		case r.URL.Path == "/support/security/Example_SA_26_02":
+		case r.URL.Path == "/elsewhere":
 			http.Redirect(w, r, "https://elsewhere.invalid/x", http.StatusFound)
 			return
-		case r.URL.Path == "/support/security/Example_SA_26_01":
-			http.Redirect(w, r, "/security/advisory/Example_SA_26_01", http.StatusFound)
+		case r.URL.Path == "/ros/6.49/CHANGELOG":
+			http.Redirect(w, r, "/files/6.49/CHANGELOG", http.StatusFound)
 			return
 		case !ok:
 			http.NotFound(w, r)
@@ -78,8 +78,6 @@ func newBFServer(t *testing.T) *bfServer {
 		return mustRead(t, filepath.Join("testdata", "bulletins", name))
 	}
 	s.set("/notices.xml", "text/xml", read("notices.xml"))
-	s.set("/advisories.xml", "text/xml; charset=utf-8", read("advisories.xml"))
-	s.set("/security/advisory/Example_SA_26_01", "text/html; charset=utf-8", read("advisory.html"))
 	s.set("/ros/STABLE", "text/plain", "7.25.2 1796645366\n")
 	s.set("/ros/LONG", "text/plain", "7.24.1 1796645366\n")
 	s.set("/ros/SIX", "text/plain", "6.49.1 1796645366\n")
@@ -87,13 +85,15 @@ func newBFServer(t *testing.T) *bfServer {
 		"7.24": "2026-09-01", "7.23": "2026-07-01", "7.23.1": "2026-08-01", "6.49.1": "2026-06-01", "6.49": "2026-05-01"} {
 		s.set("/ros/"+ver+"/CHANGELOG", "text/plain", changelogText(ver, day, "*) system - improve stability (includes CVE-2026-90031);"))
 	}
+	// a redirect within the host is followed
+	s.set("/files/6.49/CHANGELOG", "text/plain; charset=utf-8", s.pages["/ros/6.49/CHANGELOG"][1])
 	// a release whose file is not its changelog (a soft error page): not saved
 	s.set("/ros/7.24.1/CHANGELOG", "text/plain", "Not found\n")
 	return s
 }
 
-// bfSources writes a sources file for the server: the three kinds of index, the advisories saved by hand when byHand.
-func bfSources(t *testing.T, base string, byHand bool) string {
+// bfSources writes a sources file for the server: a notices feed and release changelogs.
+func bfSources(t *testing.T, base string) string {
 	t.Helper()
 	src := map[string]any{"sources": []map[string]any{
 		{"id": "mikrotik-notices", "vendor": "MikroTik",
@@ -106,10 +106,6 @@ func bfSources(t *testing.T, base string, byHand bool) string {
 				"header":   `^What's new in {version} \(([0-9]{4}-[0-9]{2}-[0-9]{2})\):?$`, "lines_since": []string{"7.23", "6.49"}},
 			"products":  []map[string]any{{"key": rosKey, "names": []string{"RouterOS"}, "majors": []string{"6", "7"}}},
 			"terms_url": base + "/robots.txt", "notice": "made up"},
-		{"id": "synology", "vendor": "Synology",
-			"index":              map[string]any{"kind": "rss-links", "url": base + "/advisories.xml", "link_prefix": base + "/support/security/Example_SA_", "since": "2024-01-01", "by_hand": byHand},
-			"products":           []map[string]any{{"key": "synology|diskstation manager", "names": []string{"DSM", "DiskStation Manager"}, "majors": []string{"6", "7"}}},
-			"name_on_fixed_line": true, "terms_url": base + "/terms", "notice": "made up"},
 	}}
 	b, err := json.Marshal(src)
 	if err != nil {
@@ -146,7 +142,7 @@ func (c *fakeClock) sleep(_ context.Context, d time.Duration) error {
 func newFetchRun(s *bfServer, dir string, clock *fakeClock, maxPages int) (*fetchRun, *bytes.Buffer) {
 	var out bytes.Buffer
 	return &fetchRun{client: fetchClient(s.srv.Client()), now: clock.now, sleep: clock.sleep, gap: time.Second, last: map[string]time.Time{},
-		maxPages: maxPages, refresh: 30 * 24 * time.Hour, dir: dir, out: &out}, &out
+		maxPages: maxPages, dir: dir, out: &out}, &out
 }
 
 func mustMeta(t *testing.T, path string) pageMeta {
@@ -161,7 +157,7 @@ func mustMeta(t *testing.T, path string) pageMeta {
 func TestBulletinsFetchSavesEachSourcesPages(t *testing.T) {
 	t.Parallel()
 	s := newBFServer(t)
-	srcs, err := loadBulletinSources(bfSources(t, s.srv.URL, false))
+	srcs, err := loadBulletinSources(bfSources(t, s.srv.URL))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +170,7 @@ func TestBulletinsFetchSavesEachSourcesPages(t *testing.T) {
 
 	// the notices feed: each item in the window with the vendor's prefix is a page, its text read from the feed itself
 	notice := mustMeta(t, filepath.Join(dir, "mikrotik-notices", "cve-2026-90011.meta.json"))
-	if notice.URL != s.srv.URL+"/supportsec/cve-2026-90011/" || notice.Date != "2026-11-03" || notice.ByHand || notice.FetchedAt != "2026-12-19T08:00:00Z" {
+	if notice.URL != s.srv.URL+"/supportsec/cve-2026-90011/" || notice.Date != "2026-11-03" || notice.FetchedAt != "2026-12-19T08:00:00Z" {
 		t.Fatalf("notice meta %+v", notice)
 	}
 	text := []byte(mustRead(t, filepath.Join(dir, "mikrotik-notices", "cve-2026-90011.txt")))
@@ -188,19 +184,6 @@ func TestBulletinsFetchSavesEachSourcesPages(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "an item that links outside the source") {
 		t.Errorf("no note of the foreign item:\n%s", out)
-	}
-
-	// the advisory feed: the linked page fetched, followed within its host; a redirect to another host is refused
-	m := mustMeta(t, filepath.Join(dir, "synology", "example_sa_26_01.meta.json"))
-	if m.Final != s.srv.URL+"/security/advisory/Example_SA_26_01" || m.Date != "2026-03-19" {
-		t.Fatalf("advisory meta %+v", m)
-	}
-	text = []byte(mustRead(t, filepath.Join(dir, "synology", "example_sa_26_01.txt")))
-	if !strings.Contains(string(text), "DSM 7.2.1 | Critical | Upgrade to 7.2.1-69057-11 or above.") || strings.Contains(string(text), "CVE-2026-90098") {
-		t.Fatalf("advisory text %q", text)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "synology", "example_sa_26_02.meta.json")); err == nil || !strings.Contains(out.String(), "example_sa_26_02: could not be reached, or redirected to another host") {
-		t.Errorf("the page redirected to another host was saved, or not noted:\n%s", out)
 	}
 
 	// the changelogs: each channel's line from its head down, the older lines of lines_since from their first release until one is
@@ -234,8 +217,7 @@ func TestBulletinsFetchSavesEachSourcesPages(t *testing.T) {
 	if err := r.run(t.Context(), srcs, ""); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"/notices.xml", "/ros/STABLE", "/ros/LONG", "/ros/SIX", "/ros/7.24.1/CHANGELOG", "/ros/7.23.2/CHANGELOG",
-		"/advisories.xml", "/support/security/Example_SA_26_02"}
+	want := []string{"/notices.xml", "/ros/STABLE", "/ros/LONG", "/ros/SIX", "/ros/7.24.1/CHANGELOG", "/ros/7.23.2/CHANGELOG"}
 	got := s.asked()
 	slices.Sort(got)
 	slices.Sort(want)
@@ -269,7 +251,7 @@ func mustRead(t *testing.T, path string) string {
 func TestBulletinsFetchStopsAtTheCap(t *testing.T) {
 	t.Parallel()
 	s := newBFServer(t)
-	srcs, err := loadBulletinSources(bfSources(t, s.srv.URL, false))
+	srcs, err := loadBulletinSources(bfSources(t, s.srv.URL))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,46 +271,22 @@ func TestBulletinsFetchStopsAtTheCap(t *testing.T) {
 	}
 }
 
-func TestBulletinsFetchByHandReadsOnlyTheFeed(t *testing.T) {
+func TestBulletinsFetchFollowsRedirectsWithinTheHostOnly(t *testing.T) {
 	t.Parallel()
 	s := newBFServer(t)
-	srcs, err := loadBulletinSources(bfSources(t, s.srv.URL, true))
-	if err != nil {
-		t.Fatal(err)
+	r, _ := newFetchRun(s, t.TempDir(), &fakeClock{t: time.Date(2026, 12, 19, 8, 0, 0, 0, time.UTC)}, 40)
+	body, ctype, status, err := r.get(t.Context(), s.srv.URL+"/ros/6.49/CHANGELOG", bfMaxPageBytes)
+	if err != nil || status != http.StatusOK || ctype != "text/plain" || !strings.HasPrefix(string(body), "What's new in 6.49 ") {
+		t.Fatalf("same host: %v %d %q %q", err, status, ctype, body)
 	}
-	dir := t.TempDir()
-	clock := &fakeClock{t: time.Date(2026, 12, 19, 8, 0, 0, 0, time.UTC)}
-	r, out := newFetchRun(s, dir, clock, 40)
-	if err := r.run(t.Context(), srcs, "synology"); err != nil {
-		t.Fatal(err)
+	if _, _, _, err := r.get(t.Context(), s.srv.URL+"/elsewhere", bfMaxPageBytes); err == nil {
+		t.Fatal("a redirect to another host was followed")
 	}
-	if got := s.asked(); !slices.Equal(got, []string{"/advisories.xml"}) {
-		t.Fatalf("asked %v: a by-hand source has only its feed read", got)
+	if _, _, _, err := r.get(t.Context(), strings.Replace(s.srv.URL, "https", "http", 1)+"/notices.xml", bfMaxPageBytes); err == nil {
+		t.Fatal("an http address was asked")
 	}
-	if !strings.Contains(out.String(), "2 pages to save by hand") || !strings.Contains(out.String(), filepath.Join(dir, "synology", "example_sa_26_01.html")) {
-		t.Fatalf("no list of the pages to save:\n%s", out)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "synology"), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	page := mustRead(t, "testdata/bulletins/advisory.html")
-	if err := os.WriteFile(filepath.Join(dir, "synology", "example_sa_26_01.html"), []byte(page), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	r, out = newFetchRun(s, dir, clock, 40)
-	if err := r.run(t.Context(), srcs, "synology"); err != nil {
-		t.Fatal(err)
-	}
-	m := mustMeta(t, filepath.Join(dir, "synology", "example_sa_26_01.meta.json"))
-	if !m.ByHand || m.HTMLSHA256 != sha256Hex([]byte(page)) || m.URL != s.srv.URL+"/support/security/Example_SA_26_01" || m.Date != "2026-03-19" {
-		t.Fatalf("meta %+v", m)
-	}
-	if !strings.Contains(out.String(), "1 new") || !strings.Contains(out.String(), "1 pages to save by hand") {
-		t.Fatalf("second run:\n%s", out)
-	}
-	r, out = newFetchRun(s, dir, clock, 40)
-	if err := r.run(t.Context(), srcs, "synology"); err != nil || !strings.Contains(out.String(), "0 new, 0 changed, 1 unchanged") {
-		t.Fatalf("third run: %v\n%s", err, out)
+	if _, _, _, err := r.get(t.Context(), s.srv.URL+"/notices.xml", 100); err == nil {
+		t.Fatal("an answer past the cap was read")
 	}
 }
 
@@ -342,17 +300,15 @@ func TestBulletinSourcesFileReads(t *testing.T) {
 	for _, s := range srcs {
 		ids = append(ids, s.ID)
 	}
-	if !slices.Equal(ids, []string{"mikrotik-notices", "mikrotik-changelog", "synology"}) {
+	if !slices.Equal(ids, []string{"mikrotik-notices", "mikrotik-changelog"}) {
 		t.Fatalf("sources %v", ids)
 	}
 	for _, c := range []struct {
 		source, written, key string
 	}{
-		{"synology", "DSM 7.2.1", "synology|diskstation manager"},
-		{"synology", "dsm", "synology|diskstation manager"},
-		{"synology", "DSMUC 3.1", ""},
-		{"synology", "DSM UC", ""},
-		{"synology", "Synology Calendar", ""},
+		{"mikrotik-notices", "  routerOS   7.25.1 ", rosKey},
+		{"mikrotik-notices", "RouterOS7", ""},
+		{"mikrotik-notices", "RouterOS Cloud", ""},
 		{"mikrotik-notices", "RouterOS v7", rosKey},
 		{"mikrotik-notices", "v7 long-term", rosKey},
 		{"mikrotik-notices", "WinBox", ""},
@@ -387,7 +343,6 @@ func TestBulletinSourcesRefuseAFaultySource(t *testing.T) {
 		"key form":        strings.Replace(base, rosKey, "MikroTik|RouterOS", 1),
 		"no names":        strings.Replace(base, `["RouterOS"]`, `[]`, 1),
 		"bad major":       strings.Replace(base, `["7"]`, `["v7"]`, 1),
-		"by hand on full": strings.Replace(base, `"link_prefix"`, `"by_hand": true, "link_prefix"`, 1),
 		"twice":           base + "," + base,
 		"bad id":          strings.Replace(base, `"id": "s"`, `"id": "S s"`, 1),
 		"changelog no version": `{"id": "c", "vendor": "V", "index": {"kind": "release-changelog", "url": "https://a.example/CHANGELOG", "channels": ["https://a.example/n"],
@@ -417,8 +372,8 @@ func TestTokensStandAlone(t *testing.T) {
 		{"Upgrade to 7.2.1-69057-11 or above.", "7.2.1-69057-11", true},
 		{"(includes CVE-2026-90031, CVE-2026-90032);", "cve-2026-90031", true},
 		{"CVE-2026-900311", "CVE-2026-90031", false},
-		{"DSMUC 3.1 | Critical", "DSM", false},
-		{"DSM 7.3 | Critical", "dsm", true},
+		{"RouterOSX 7 | Critical", "RouterOS", false},
+		{"RouterOS 7 | Critical", "rOUTERos", true},
 	} {
 		if got := lineHasToken(c.line, c.tok); got != c.want {
 			t.Errorf("lineHasToken(%q, %q) = %v", c.line, c.tok, got)

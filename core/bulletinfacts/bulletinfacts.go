@@ -7,11 +7,14 @@
 // Only facts are kept: CVE ids, catalogue product keys, release numbers, dates and the page's address. No text of a bulletin is ever
 // copied into the file.
 //
-// What one fact states: the releases of Product from From (when given), else from the start of Fixed's release line, up to and
-// excluding Fixed are affected by CVE, as the page at URL states; Fixed and the later releases of its line are not affected by it.
-// A fact says nothing about any other release. Facts of one CVE and product add up: a release one of them states affected is
-// affected. A release line is the product's version scheme's (core/versionscheme, the catalogue's "scheme"); a product without a
-// scheme numbers its releases with dots, and its line is the first two numbers ("7.25" of 7.25.3). Release reads a release that way.
+// What one fact states: the vendor names Fixed as a release of Product that fixes CVE, on the page at URL (and, when From is given,
+// the page names From as the first affected release). That is all. A fact does not say that only Fixed's release line is affected,
+// nor that a line with no fact of its own is not: RouterOS 7.25's changelog includes CVE-2026-31431 (in CISA's KEV catalogue) and no
+// page of the 7.24 line names it, which tells nothing about 7.24. Facts of one CVE and product add up (a stable and a long-term fix
+// are two facts). What a release a fact does not cover means, an older line without a fix of its own above all, is the box's
+// decision, not the file's. A release line is the product's version scheme's (core/versionscheme, the catalogue's "scheme"); a
+// product without a scheme numbers its releases with dots, and its line is the first two numbers ("7.25" of 7.25.3). Release reads a
+// release that way.
 package bulletinfacts
 
 import (
@@ -65,7 +68,7 @@ type Fact struct {
 	URL     string `json:"url"`     // the page that states it (https)
 	Date    string `json:"date"`    // the page's date, YYYY-MM-DD
 	CVE     string `json:"cve"`     // CVE-YYYY-N
-	Product string `json:"product"` // the catalogue product's key (core/productid: "synology|diskstation manager")
+	Product string `json:"product"` // the catalogue product's key (core/productid.Key: "vendor|product", lower case)
 	Fixed   string `json:"fixed"`   // the release that fixes it, as the page writes it ("7.25.1", "7.2.1-69057-11")
 	From    string `json:"from,omitempty"`
 }

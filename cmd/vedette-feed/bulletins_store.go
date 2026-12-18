@@ -4,9 +4,9 @@ package main
 //
 // A source (content/catalog/bulletin-sources.json) names where a vendor lists its bulletins and the products it speaks for. Its
 // pages are saved under <dir>/<source id>/: <id>.txt is a page's text (core/pagetext), the text the reader reads and the aggregator
-// checks every fact on; <id>.meta.json is where it came from ({url, final, date, fetched_at, sha256 of the text}); <id>.reading.json
-// is the reader's answer for that text (bulletins-read); <id>.html is a page a person saved by hand, for a source whose terms allow
-// no robot (by_hand). A page counts once its .meta.json is written, which is always after its text.
+// checks every fact on; <id>.meta.json is where it came from ({url, date, fetched_at, sha256 of the text}); <id>.reading.json
+// is the reader's answer for that text (bulletins-read). A page counts once its .meta.json is written, which is always after its
+// text.
 
 import (
 	"bytes"
@@ -43,7 +43,6 @@ const (
 // The kinds of a source's index.
 const (
 	kindRSSFull   = "rss-full"
-	kindRSSLinks  = "rss-links"
 	kindChangelog = "release-changelog"
 )
 
@@ -53,13 +52,12 @@ type bulletinSources struct {
 }
 
 type bulletinSource struct {
-	ID              string            `json:"id"`
-	Vendor          string            `json:"vendor"`
-	Index           bulletinIndex     `json:"index"`
-	Products        []bulletinProduct `json:"products"`
-	NameOnFixedLine bool              `json:"name_on_fixed_line"`
-	TermsURL        string            `json:"terms_url"`
-	Notice          string            `json:"notice"`
+	ID       string            `json:"id"`
+	Vendor   string            `json:"vendor"`
+	Index    bulletinIndex     `json:"index"`
+	Products []bulletinProduct `json:"products"`
+	TermsURL string            `json:"terms_url"`
+	Notice   string            `json:"notice"`
 }
 
 type bulletinIndex struct {
@@ -67,7 +65,6 @@ type bulletinIndex struct {
 	URL        string   `json:"url"`
 	LinkPrefix string   `json:"link_prefix,omitempty"`
 	Since      string   `json:"since,omitempty"`
-	ByHand     bool     `json:"by_hand,omitempty"`
 	Channels   []string `json:"channels,omitempty"`
 	Header     string   `json:"header,omitempty"`
 	LinesSince []string `json:"lines_since,omitempty"`
@@ -83,7 +80,7 @@ var (
 	bsPageIDRE  = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,79}$`)
 	bsLineRE    = regexp.MustCompile(`^([0-9]{1,4})\.([0-9]{1,4})$`)
 	bsMajorRE   = regexp.MustCompile(`^[0-9]{1,4}$`)
-	bsVersionOK = regexp.MustCompile(`^v?[0-9][0-9a-z.x-]*$`) // a version after a product name ("DSM 7.3", "RouterOS v7", "DSM 7.x")
+	bsVersionOK = regexp.MustCompile(`^v?[0-9][0-9a-z.x-]*$`) // a version after a product name ("RouterOS 7", "RouterOS v7", "RouterOS 7.x")
 	bsSpaceRE   = regexp.MustCompile(`\s+`)
 )
 
@@ -136,19 +133,16 @@ func (s bulletinSource) check() error {
 		return errors.New("products")
 	}
 	switch ix.Kind {
-	case kindRSSFull, kindRSSLinks:
+	case kindRSSFull:
 		if !httpsURL(ix.URL) || !httpsURL(ix.LinkPrefix) || ix.Channels != nil || ix.Header != "" || ix.LinesSince != nil {
 			return errors.New("an RSS index: url and link_prefix (https), no channels, header or lines_since")
 		}
 		if ix.Since != "" && !validDay(ix.Since) {
 			return errors.New("since: a day YYYY-MM-DD")
 		}
-		if ix.ByHand && ix.Kind != kindRSSLinks {
-			return errors.New("by_hand: only for rss-links")
-		}
 	case kindChangelog:
-		if strings.Count(ix.URL, "{version}") != 1 || !httpsURL(strings.Replace(ix.URL, "{version}", "1.0", 1)) || ix.LinkPrefix != "" || ix.Since != "" || ix.ByHand {
-			return errors.New("a changelog index: an https url with {version} once, no link_prefix, since or by_hand")
+		if strings.Count(ix.URL, "{version}") != 1 || !httpsURL(strings.Replace(ix.URL, "{version}", "1.0", 1)) || ix.LinkPrefix != "" || ix.Since != "" {
+			return errors.New("a changelog index: an https url with {version} once, no link_prefix or since")
 		}
 		if len(ix.Channels) == 0 || len(ix.Channels) > 8 {
 			return errors.New("a changelog index: 1 to 8 channels")
@@ -222,7 +216,7 @@ func normName(s string) string {
 }
 
 // productOf is the product of the source a reading names, written as the page writes it: one of the product's names, whole or
-// followed by a version ("DSM 7.3", "RouterOS v7"), letter case and spaces aside.
+// followed by a version ("RouterOS 7", "RouterOS v7"), letter case and spaces aside.
 func (s bulletinSource) productOf(written string) (bulletinProduct, bool) {
 	w := normName(written)
 	for _, p := range s.Products {
@@ -243,14 +237,10 @@ func (s bulletinSource) productOf(written string) (bulletinProduct, bool) {
 
 type pageMeta struct {
 	URL       string `json:"url"`
-	Final     string `json:"final,omitempty"` // the address after redirects, when it differs
-	Date      string `json:"date"`            // the page's day as its index gives it
-	FetchedAt string `json:"fetched_at"`      // RFC 3339; for a page saved by hand, when its file was saved
-	SHA256    string `json:"sha256"`          // of the text (<id>.txt)
+	Date      string `json:"date"`       // the page's day as its index gives it
+	FetchedAt string `json:"fetched_at"` // RFC 3339
+	SHA256    string `json:"sha256"`     // of the text (<id>.txt)
 	Clipped   bool   `json:"clipped,omitempty"`
-	ByHand    bool   `json:"by_hand,omitempty"`
-	// HTMLSHA256 is, for a page saved by hand, the SHA-256 of the saved page the text was read from: a page saved again is read again
-	HTMLSHA256 string `json:"html_sha256,omitempty"`
 }
 
 // savedPage is one page of a source's directory, its text checked against its meta.
@@ -269,8 +259,6 @@ func (m pageMeta) check() error {
 	switch {
 	case !httpsURL(m.URL) || len(m.URL) > bulletinfacts.MaxURL:
 		return errors.New("its url")
-	case m.Final != "" && (!httpsURL(m.Final) || len(m.Final) > bulletinfacts.MaxURL):
-		return errors.New("its final url")
 	case !validDay(m.Date):
 		return errors.New("its date")
 	case len(m.SHA256) != 64:
@@ -280,14 +268,6 @@ func (m pageMeta) check() error {
 		return errors.New("its fetched_at")
 	}
 	return nil
-}
-
-// pageURL is the address a fact of the page names: where the page was read from.
-func (m pageMeta) pageURL() string {
-	if m.Final != "" {
-		return m.Final
-	}
-	return m.URL
 }
 
 func decodeWhole(data []byte, v any) error {

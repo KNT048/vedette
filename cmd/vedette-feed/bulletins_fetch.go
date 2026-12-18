@@ -4,7 +4,7 @@ package main
 // aggregate step. Per source the index is read once a run, then only pages not saved yet are fetched (at most --max-pages requests a
 // source), one request a second per host, plain HTTPS GETs with the project's User-Agent, redirects only within the same host and
 // size caps on every answer. Nothing works around a site's bot protection: an answer other than 200 is a note, never retried. A
-// source whose terms allow no robot (by_hand) has only its feed read; its pages are read from the copies a person saved.
+// site whose terms allow no automated gathering is not a source at all.
 
 import (
 	"bytes"
@@ -21,7 +21,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -38,7 +37,6 @@ const (
 	bfMaxPatches    = 40 // releases probed in one line
 	bfTimeout       = 30 * time.Second
 	bfMaxRedirects  = 3
-	bfShowByHand    = 20 // pages to save by hand listed by name; the rest counted
 )
 
 type fetchRun struct {
@@ -48,23 +46,21 @@ type fetchRun struct {
 	gap      time.Duration
 	last     map[string]time.Time
 	maxPages int
-	refresh  time.Duration
 	dir      string
 	out      io.Writer
 }
 
 // fetchReport is what one source's fetch did.
 type fetchReport struct {
-	source            string
-	items             int // pages the index lists (in the since window)
-	added, changed    int
-	requests          int // page requests
-	unchanged         int
-	capped            bool
-	toSaveByHand      []string // "url -> file"
-	notes             []string
-	failed            string // the index could not be read
-	refreshed, probes int
+	source         string
+	items          int // pages the index lists (in the since window)
+	added, changed int
+	requests       int // page requests
+	unchanged      int
+	capped         bool
+	notes          []string
+	failed         string // the index could not be read
+	probes         int
 }
 
 func runBulletinsFetch(ctx context.Context, args []string, stdout, stderr io.Writer) error {
@@ -73,9 +69,8 @@ func runBulletinsFetch(ctx context.Context, args []string, stdout, stderr io.Wri
 	sources := fs.String("sources", "", "the bulletin sources file (content/catalog/bulletin-sources.json)")
 	dir := fs.String("dir", "", "the directory of the saved pages, read and updated")
 	maxPages := fs.Int("max-pages", 40, "page requests per source and run, at most")
-	refreshDays := fs.Int("refresh-days", 30, "a page fetched more than this many days ago is fetched again when a run has requests left (0: never)")
 	only := fs.String("source", "", "fetch this source only")
-	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *sources == "" || *dir == "" || *maxPages < 1 || *maxPages > 1000 || *refreshDays < 0 {
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *sources == "" || *dir == "" || *maxPages < 1 || *maxPages > 1000 {
 		return errUsage
 	}
 	srcs, err := loadBulletinSources(*sources)
@@ -83,7 +78,7 @@ func runBulletinsFetch(ctx context.Context, args []string, stdout, stderr io.Wri
 		return err
 	}
 	r := &fetchRun{client: fetchClient(nil), now: time.Now, sleep: sleepCtx, gap: time.Second, last: map[string]time.Time{}, maxPages: *maxPages,
-		refresh: time.Duration(*refreshDays) * 24 * time.Hour, dir: *dir, out: stdout}
+		dir: *dir, out: stdout}
 	return r.run(ctx, srcs, *only)
 }
 
@@ -127,7 +122,7 @@ func (r *fetchRun) run(ctx context.Context, srcs []bulletinSource, only string) 
 		found = true
 		rep := &fetchReport{source: s.ID}
 		switch s.Index.Kind {
-		case kindRSSFull, kindRSSLinks:
+		case kindRSSFull:
 			r.fetchRSS(ctx, s, rep)
 		case kindChangelog:
 			r.fetchChangelogs(ctx, s, rep)
@@ -161,33 +156,23 @@ func printFetch(w io.Writer, rep *fetchReport) {
 	if rep.capped {
 		capped = " (stopped at --max-pages: the rest on the next run)"
 	}
-	p("%d pages listed; %d new, %d changed, %d unchanged; %d page requests (%d probes of releases not found, %d pages fetched again)%s",
-		rep.items, rep.added, rep.changed, rep.unchanged, rep.requests, rep.probes, rep.refreshed, capped)
+	p("%d pages listed; %d new, %d changed, %d unchanged; %d page requests (%d probes of releases not found)%s",
+		rep.items, rep.added, rep.changed, rep.unchanged, rep.requests, rep.probes, capped)
 	for _, n := range rep.notes {
 		p("%s", n)
-	}
-	if len(rep.toSaveByHand) > 0 {
-		p("%d pages to save by hand (the site's terms allow no robot), each as the file named:", len(rep.toSaveByHand))
-		for i, s := range rep.toSaveByHand {
-			if i == bfShowByHand {
-				p("  and %d more", len(rep.toSaveByHand)-i)
-				break
-			}
-			p("  %s", s)
-		}
 	}
 }
 
 // get makes one GET: the per-host gap first, the answer's body read up to limit. status is 0 when no answer came.
-func (r *fetchRun) get(ctx context.Context, raw string, limit int64) (body []byte, final, ctype string, status int, err error) {
+func (r *fetchRun) get(ctx context.Context, raw string, limit int64) (body []byte, ctype string, status int, err error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" {
-		return nil, "", "", 0, errors.New("not an https address")
+		return nil, "", 0, errors.New("not an https address")
 	}
 	if t, ok := r.last[u.Host]; ok {
 		if wait := r.gap - r.now().Sub(t); wait > 0 {
 			if err := r.sleep(ctx, wait); err != nil {
-				return nil, "", "", 0, err
+				return nil, "", 0, err
 			}
 		}
 	}
@@ -196,27 +181,27 @@ func (r *fetchRun) get(ctx context.Context, raw string, limit int64) (body []byt
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, "", "", 0, err
+		return nil, "", 0, err
 	}
 	req.Header.Set("User-Agent", bfUserAgent)
 	resp, err := r.client.Do(req)
 	if err != nil {
-		return nil, "", "", 0, errors.New("could not be reached, or redirected to another host")
+		return nil, "", 0, errors.New("could not be reached, or redirected to another host")
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-		return nil, "", "", resp.StatusCode, nil
+		return nil, "", resp.StatusCode, nil
 	}
 	if resp.ContentLength > limit {
-		return nil, "", "", resp.StatusCode, fmt.Errorf("larger than %d bytes", limit)
+		return nil, "", resp.StatusCode, fmt.Errorf("larger than %d bytes", limit)
 	}
 	body, err = readAllLimit(resp.Body, limit)
 	if err != nil {
-		return nil, "", "", resp.StatusCode, err
+		return nil, "", resp.StatusCode, err
 	}
 	ctype, _, _ = mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	return body, resp.Request.URL.String(), ctype, resp.StatusCode, nil
+	return body, ctype, resp.StatusCode, nil
 }
 
 // ---- RSS ----
@@ -306,7 +291,7 @@ func readRSS(data []byte, ix bulletinIndex) (entries []rssEntry, notes []string,
 }
 
 func (r *fetchRun) fetchRSS(ctx context.Context, s bulletinSource, rep *fetchReport) {
-	body, _, _, status, err := r.get(ctx, s.Index.URL, bfMaxIndexBytes)
+	body, _, status, err := r.get(ctx, s.Index.URL, bfMaxIndexBytes)
 	switch {
 	case err != nil:
 		rep.failed = err.Error()
@@ -321,17 +306,8 @@ func (r *fetchRun) fetchRSS(ctx context.Context, s bulletinSource, rep *fetchRep
 		return
 	}
 	rep.items, rep.notes = len(entries), notes
-	switch {
-	case s.Index.Kind == kindRSSFull:
-		for _, e := range entries {
-			r.saveItem(s, e, rep)
-		}
-	case s.Index.ByHand:
-		for _, e := range entries {
-			r.importByHand(s, e, rep)
-		}
-	default:
-		r.fetchLinked(ctx, s, entries, rep)
+	for _, e := range entries {
+		r.saveItem(s, e, rep)
 	}
 }
 
@@ -367,120 +343,6 @@ func (r *fetchRun) saveItem(s bulletinSource, e rssEntry, rep *fetchReport) {
 	if err := savePage(r.dir, s.ID, e.id, text, m); err != nil {
 		rep.notes = append(rep.notes, e.id+": "+err.Error())
 	}
-}
-
-// importByHand reads the copy of an item's page a person saved (<id>.html) into its text, once per saved copy; an item with no copy
-// is listed to be saved.
-func (r *fetchRun) importByHand(s bulletinSource, e rssEntry, rep *fetchReport) {
-	sdir := filepath.Join(r.dir, s.ID)
-	file := filepath.Join(sdir, e.id+".html")
-	info, err := os.Lstat(file)
-	if err != nil || !info.Mode().IsRegular() {
-		rep.toSaveByHand = append(rep.toSaveByHand, e.link+" -> "+file)
-		return
-	}
-	data, err := ojReadFile(file, bfMaxPageBytes)
-	if err != nil {
-		rep.notes = append(rep.notes, e.id+".html: "+err.Error())
-		return
-	}
-	sum := sha256Hex(data)
-	old, err := readMeta(filepath.Join(sdir, e.id+".meta.json"))
-	switch {
-	case err == nil && old.HTMLSHA256 == sum:
-		rep.unchanged++
-		return
-	case err == nil:
-		rep.changed++
-	default:
-		rep.added++
-	}
-	blocks, _ := pagetext.HTML(string(data))
-	text := clipPageText(blocks)
-	m := pageMeta{URL: e.link, Date: e.date, FetchedAt: info.ModTime().UTC().Format(time.RFC3339), ByHand: true, HTMLSHA256: sum,
-		Clipped: len(text) >= bsMaxTextBytes-1}
-	if err := savePage(r.dir, s.ID, e.id, text, m); err != nil {
-		rep.notes = append(rep.notes, e.id+": "+err.Error())
-	}
-}
-
-// fetchLinked fetches the pages a feed links: new ones first (in the feed's order), then, while requests are left, saved ones older
-// than the refresh age (oldest first).
-func (r *fetchRun) fetchLinked(ctx context.Context, s bulletinSource, entries []rssEntry, rep *fetchReport) {
-	type stale struct {
-		e  rssEntry
-		at time.Time
-	}
-	var olds []stale
-	for _, e := range entries {
-		m, err := readMeta(filepath.Join(r.dir, s.ID, e.id+".meta.json"))
-		if err == nil {
-			at, _ := time.Parse(time.RFC3339, m.FetchedAt)
-			if r.refresh > 0 && r.now().Sub(at) > r.refresh {
-				olds = append(olds, stale{e, at})
-			} else {
-				rep.unchanged++
-			}
-			continue
-		}
-		if rep.requests >= r.maxPages {
-			rep.capped = true
-			continue
-		}
-		if r.fetchPage(ctx, s, e, rep) {
-			rep.added++
-		}
-		if ctx.Err() != nil {
-			return
-		}
-	}
-	slices.SortStableFunc(olds, func(a, b stale) int { return a.at.Compare(b.at) })
-	for _, o := range olds {
-		if rep.requests >= r.maxPages {
-			rep.unchanged++
-			continue
-		}
-		before, _ := readMeta(filepath.Join(r.dir, s.ID, o.e.id+".meta.json"))
-		if r.fetchPage(ctx, s, o.e, rep) {
-			rep.refreshed++
-			if after, _ := readMeta(filepath.Join(r.dir, s.ID, o.e.id+".meta.json")); after.SHA256 != before.SHA256 {
-				rep.changed++
-			} else {
-				rep.unchanged++
-			}
-		}
-		if ctx.Err() != nil {
-			return
-		}
-	}
-}
-
-// fetchPage fetches one linked page and saves its text; false (with a note) when it was not read.
-func (r *fetchRun) fetchPage(ctx context.Context, s bulletinSource, e rssEntry, rep *fetchReport) bool {
-	rep.requests++
-	body, final, ctype, status, err := r.get(ctx, e.link, bfMaxPageBytes)
-	switch {
-	case err != nil:
-		rep.notes = append(rep.notes, e.id+": "+err.Error())
-		return false
-	case status != http.StatusOK:
-		rep.notes = append(rep.notes, e.id+": the site answered "+strconv.Itoa(status))
-		return false
-	case ctype != "text/html" && ctype != "application/xhtml+xml":
-		rep.notes = append(rep.notes, e.id+": not an HTML page ("+clipText(ctype, 40)+")")
-		return false
-	}
-	blocks, _ := pagetext.HTML(string(body))
-	text := clipPageText(blocks)
-	m := pageMeta{URL: e.link, Date: e.date, FetchedAt: r.now().UTC().Format(time.RFC3339), Clipped: len(text) >= bsMaxTextBytes-1}
-	if final != e.link {
-		m.Final = final
-	}
-	if err := savePage(r.dir, s.ID, e.id, text, m); err != nil {
-		rep.notes = append(rep.notes, e.id+": "+err.Error())
-		return false
-	}
-	return true
 }
 
 // ---- release changelogs ----
@@ -527,7 +389,7 @@ func (r *fetchRun) fetchChangelogs(ctx context.Context, s bulletinSource, rep *f
 	}
 	var heads []release
 	for _, c := range s.Index.Channels {
-		body, _, _, status, err := r.get(ctx, c, bfMaxChanBytes)
+		body, _, status, err := r.get(ctx, c, bfMaxChanBytes)
 		if err != nil || status != http.StatusOK {
 			rep.failed = fmt.Sprintf("the channel %s could not be read (%v, status %d)", c, err, status)
 			return
@@ -597,7 +459,7 @@ func (r *fetchRun) changelog(ctx context.Context, s bulletinSource, v release, d
 	}
 	rep.requests++
 	link := strings.Replace(s.Index.URL, "{version}", ver, 1)
-	body, _, ctype, status, err := r.get(ctx, link, bfMaxPageBytes)
+	body, ctype, status, err := r.get(ctx, link, bfMaxPageBytes)
 	switch {
 	case err != nil:
 		rep.notes = append(rep.notes, ver+": "+err.Error())

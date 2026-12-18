@@ -285,6 +285,19 @@ func (c *countingSink) Record(ctx context.Context, obs []observe.Observation) er
 
 func (c *countingSink) count() int { c.mu.Lock(); defer c.mu.Unlock(); return len(c.got) }
 
+// attributeFields lists the field and value of each attribute observation, for a failure message.
+func (c *countingSink) attributeFields() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []string
+	for _, o := range c.got {
+		if !observe.AddressField(o.Field) {
+			out = append(out, string(o.Field)+"="+o.Value)
+		}
+	}
+	return out
+}
+
 // attributes counts the observations about a device's attributes: the address claims a frame's IP header gives (self_ip,
 // stated_ip) are left out.
 func (c *countingSink) attributes() int {

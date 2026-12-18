@@ -1232,8 +1232,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   question whatever its kind, while it was given for the version the line runs (`answeredFor`): the CVE is not asked again under
   another kind nor in an `older_line` group; a CVE joining an answered `older_line` asks it again (`replaceQuestions`).
 - **INV-4k** A device's own firmware meets every CVE that names its model, for every maker, by one rule and no row per product. The line is the
-  firmware the device states that no row of `network-os.json` reads (inventory INV-44: `core/productid` `DeriveStatement`; vendor the maker's brand,
-  product "<model> firmware"). It is the device's own word (`firmwareStated`, `statedRow`) when the statement it was read from is its answer to Vedette's
+  firmware the device states that no row of `network-os.json` reads (inventory INV-44: `core/productid` `ReadOwnFirmware`; vendor the maker's brand,
+  product "<brand> firmware", no model). Its model is the one the device's record gives at match time, when a statement of the device reads as
+  that model's firmware (`firmwareName`, `DeriveStatement`: a model of 4 to 64 characters, a text that names no other model; "HPE iLO 4 firmware" is
+  no firmware of the ProLiant server the iLO sits in): a model that changes changes what is compared, never the line, so a finding the earlier
+  model opened is held without a proof, never closed (`TestFirmware_AModelThatChangesClosesNothing`). It is the device's own word (`firmwareStated`, `statedRow`) when the statement it was read from is its answer to Vedette's
   SNMP read or an announcement on its maker's card (`Statement.OnCard`, `CardIsMaker`: the card's IEEE organisation and the maker are one maker by string
   relation); on any other card it is a reading from the network and INV-4g asks. A row names the device (`fwName.applies`) when: its vendor is the line's
   maker (`SameMaker`: equal brands, a short reviewed class such as hp/hpe, never a CVE assigner and never because two vendors share a product name); its

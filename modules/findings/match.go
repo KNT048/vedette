@@ -2684,7 +2684,8 @@ func newSWInfo(s Software, osName string) swInfo {
 			}
 		}
 	}
-	if n := (identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}); n.ok() {
+	// a device's own firmware has no name of its own a row is read by: its maker and model name it (firmware.go firmwareIDs)
+	if n := (identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}); n.ok() && !ownFirmware(s) {
 		in.ids = append(append(append(in.ids, n), cpeAliases[n]...), edgeIDs(s.Vendor, s.Product, in.ver)...)
 		if r := recordIdentity(s.Vendor, s.Product); r.ok() {
 			in.ids = append(in.ids, r)

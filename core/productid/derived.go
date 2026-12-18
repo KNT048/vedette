@@ -7,27 +7,45 @@ import (
 )
 
 // The firmware of a device no row of network-os.json reads. A row exists for the families that need a scheme and exploited-list keys
-// (Junos, FortiOS, RouterOS); every other device that announces "<maker> <model> firmware <version>" has a product of its own: its
-// maker and model, which the device's own record gives, and the version that text states. The statement counts as every other one
-// (ReadStatement): on its maker's card only, the lowest version a day's announcements give, a person's correction replacing it.
+// (Junos, FortiOS, RouterOS); every other device that announces "<maker> [<model>] firmware <version>" has a product of its own: its
+// maker's firmware ("grandstream firmware"), the version that text states. The statement counts as every other one (ReadStatement):
+// on its maker's card only, the lowest version a day's announcements give, a person's correction replacing it.
+//
+// The model is not part of the product. The model a device's record gives is the winner of its sources (two passive sources of one
+// confidence take turns, and a frame may name the device's address with a model of its own), while the firmware the device states is
+// the same: a line keyed by the model would leave, and its findings close, when the model changes. The matcher reads which model the
+// firmware is of at match time (DeriveStatement), where a model that changes only changes what is compared.
+
+// FirmwareProduct is the product of the firmware a device of maker brand states about itself ("grandstream firmware").
+func FirmwareProduct(brand string) string { return brand + " firmware" }
+
+// IsOwnFirmware says vendor and product name the firmware a device states about itself (ReadOwnFirmware): the vendor is a maker's brand
+// and the product is that brand's FirmwareProduct.
+func IsOwnFirmware(vendor, product string) bool {
+	b := MakerBrand(vendor)
+	return b != "" && strings.EqualFold(strings.TrimSpace(product), FirmwareProduct(b))
+}
 
 // ReadStatementFor reads the statement of a device that states text, whose maker and model its record gives: the row of network-os.json
-// that reads text when there is one, else the device's own firmware (DeriveStatement).
+// that reads text when there is one, else the device's own firmware (ReadOwnFirmware) when its record has a model at all. A device with
+// no model has no firmware line: no row could be compared with it, and it keeps the question of what it runs.
 func ReadStatementFor(maker, model, text string) (Statement, bool) {
 	if s, ok := ReadStatement(text); ok {
 		return s, true
 	}
-	return DeriveStatement(maker, model, text)
+	if strings.TrimSpace(model) == "" {
+		return Statement{}, false
+	}
+	return ReadOwnFirmware(maker, text)
 }
 
-// DeriveStatement reads the firmware a device states in text as a product of its own: the maker's brand (MakerBrand) and the model with
-// "firmware", the version the text gives after that word. ok is false when the device has no maker, no model of four characters or
-// more or one longer than a model is (maxModelLen), when the text states no version the generic reader understands
-// (versionscheme.Shape), when it names neither the maker nor the model as words of its own, or when it names another model: a text
-// about something else on the device (its BMC, another model of the maker) is no firmware of it.
-func DeriveStatement(maker, model, text string) (Statement, bool) {
-	brand, tok := MakerBrand(maker), ModelToken(model)
-	if brand == "" || tok == "" || len(model) > maxModelLen || len(text) > maxName {
+// ReadOwnFirmware reads the firmware a device states in text as a product of its maker: vendor the maker's brand (MakerBrand), product
+// FirmwareProduct of it, the version the text gives after "firmware". ok is false when the device has no maker, when the text does not
+// name the maker as words of its own ("HPE" for hp, "TP-Link" for tplink; "hp" inside another word is no maker), or when it states no
+// version the generic reader understands (versionscheme.Shape).
+func ReadOwnFirmware(maker, text string) (Statement, bool) {
+	brand := MakerBrand(maker)
+	if brand == "" || len(text) > maxName {
 		return Statement{}, false
 	}
 	ver, ok := ReadFirmware(text)
@@ -37,14 +55,31 @@ func DeriveStatement(maker, model, text string) (Statement, bool) {
 	if _, ok := versionscheme.Shape(ver); !ok {
 		return Statement{}, false
 	}
-	if named, ok := namesOnlyModel(text, brand, tok); !ok || !named {
+	ws, ok := headWords(text)
+	if !ok || !namesMaker(ws, brand) {
 		return Statement{}, false
 	}
-	model = strings.TrimSpace(model)
-	p := Product{Display: makerDisplay(maker) + " " + model + " firmware", Vendor: brand, Product: model + " firmware"}
+	p := Product{Display: makerDisplay(maker) + " firmware", Vendor: brand, Product: FirmwareProduct(brand)}
 	p.Key = Key(p.Vendor, p.Product)
-	p.KEV = nil
 	return Statement{Product: p, Version: ver, derived: true, maker: maker}, true
+}
+
+// DeriveStatement reads text as the firmware of a device of model: ReadOwnFirmware, for a model of four characters or more and no longer
+// than a model is (maxModelLen), from a text that names no other model (namesOnlyModel: "Grandstream GXP1615 firmware" is no firmware of
+// a GXP1610, "HPE iLO 4 firmware" none of the ProLiant server the iLO sits in). The matcher reads the model of a firmware line with it.
+func DeriveStatement(maker, model, text string) (Statement, bool) {
+	tok := ModelToken(model)
+	if tok == "" || len(model) > maxModelLen {
+		return Statement{}, false
+	}
+	st, ok := ReadOwnFirmware(maker, text)
+	if !ok {
+		return Statement{}, false
+	}
+	if ws, _ := headWords(text); !namesOnlyModel(ws, tok) {
+		return Statement{}, false
+	}
+	return st, true
 }
 
 // maxModelLen is the longest model a device's firmware is read for: a model is a short name ("DS-2CD2423G0-IW"), and a longer one is
@@ -56,19 +91,33 @@ const (
 	maxRunWords  = 4  // the words a maker or a model may be written in
 )
 
-// namesOnlyModel reads the words of text before its "firmware <version>": named says they name the maker (a run of words whose brand
-// is brand: "HPE" for hp, "TP-Link" for tplink) or the model (a run of words that is tok); ok is false when a word that holds a digit
-// is not inside a run that is the model ("GXP1615" on a GXP1610, the "4" of "iLO 4" on a ProLiant server): the text is about another
-// product.
-func namesOnlyModel(text, brand, tok string) (named, ok bool) {
+// headWords are the words of text before its "firmware <version>", lower case; ok is false when it has no such version or too many.
+func headWords(text string) ([]string, bool) {
 	loc := firmwareRE.FindStringIndex(text)
 	if loc == nil {
-		return false, false
+		return nil, false
 	}
 	ws := makerWords(text[:loc[0]])
-	if len(ws) > maxHeadWords {
-		return false, false
+	return ws, len(ws) <= maxHeadWords
+}
+
+// namesMaker says a run of the words is the maker of brand (its brand is brand: "hpe", "tp link").
+func namesMaker(ws []string, brand string) bool {
+	for i := range ws {
+		run := ""
+		for j := i; j < len(ws) && j < i+maxRunWords; j++ {
+			run += ws[j]
+			if MakerBrand(run) == brand {
+				return true
+			}
+		}
 	}
+	return false
+}
+
+// namesOnlyModel says every word that holds a digit sits in a run of words that is the model tok: "GXP1615" on a GXP1610, or the "4" of
+// "iLO 4" on a ProLiant server, is another product's.
+func namesOnlyModel(ws []string, tok string) bool {
 	inModel := make([]bool, len(ws))
 	for i := range ws {
 		run := ""
@@ -78,19 +127,15 @@ func namesOnlyModel(text, brand, tok string) (named, ok bool) {
 				for k := i; k <= j; k++ {
 					inModel[k] = true
 				}
-				named = true
-			}
-			if MakerBrand(run) == brand {
-				named = true
 			}
 		}
 	}
 	for i, w := range ws {
 		if !inModel[i] && strings.ContainsAny(w, "0123456789") {
-			return named, false
+			return false
 		}
 	}
-	return named, true
+	return true
 }
 
 // makerDisplay is a maker's name as a person reads it, without company words, places and kinds of company: "Hikvision" for "Hangzhou

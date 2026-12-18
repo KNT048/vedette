@@ -1,6 +1,7 @@
 package productid
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -133,7 +134,7 @@ func TestMatchModel(t *testing.T) {
 
 func TestDeriveStatement(t *testing.T) {
 	gx, ok := DeriveStatement("Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware 1.0.4.152")
-	if !ok || gx.Version != "1.0.4.152" || gx.Product.Vendor != "grandstream" || gx.Product.Product != "GXP1610 firmware" || gx.Product.Display != "Grandstream GXP1610 firmware" {
+	if !ok || gx.Version != "1.0.4.152" || gx.Product.Vendor != "grandstream" || gx.Product.Product != "grandstream firmware" || gx.Product.Display != "Grandstream firmware" {
 		t.Fatalf("GXP1610: %+v, %v", gx.Product, ok)
 	}
 	if !gx.OnCard("00:0b:82:e1:cf:26") || gx.OnCard("bc:ba:c2:0d:d3:40") || gx.OnCard("") {
@@ -143,7 +144,7 @@ func TestDeriveStatement(t *testing.T) {
 		t.Fatal("a dotted firmware is orderable")
 	}
 	hik, ok := DeriveStatement("Hangzhou Hikvision Digital Technology Co.,Ltd.", "DS-2CD2423G0-IW", "Hikvision firmware V5.5.83 build 190221")
-	if !ok || hik.Product.Vendor != "hikvision" || hik.Version != "V5.5.83 build 190221" || hik.Product.Display != "Hikvision DS-2CD2423G0-IW firmware" {
+	if !ok || hik.Product.Vendor != "hikvision" || hik.Version != "V5.5.83 build 190221" || hik.Product.Display != "Hikvision firmware" || !IsOwnFirmware(hik.Product.Vendor, hik.Product.Product) {
 		t.Fatalf("Hikvision: %+v, %v", hik.Product, ok)
 	}
 	if _, ok := DeriveStatement("Ubiquiti Inc", "U6-Lite", "Ubiquiti UniFi AP firmware 6.7.57.15670"); !ok {
@@ -176,6 +177,32 @@ func TestDeriveStatement(t *testing.T) {
 	}
 }
 
+// The line inventory writes is the maker's firmware, whatever model the record gives: the model only decides what the matcher compares
+// (DeriveStatement), so a model that changes never changes the line.
+func TestReadStatementForIsTheMakersFirmwareWhateverTheModel(t *testing.T) {
+	const text = "Grandstream GXP1610 firmware 1.0.4.152"
+	var keys []string
+	for _, model := range []string{"GXP1610", "LG webOS TV", "X", strings.Repeat("A", 200)} {
+		st, ok := ReadStatementFor("Grandstream Networks, Inc.", model, text)
+		if !ok || !st.Derived() || st.Version != "1.0.4.152" {
+			t.Fatalf("model %.20q: %+v %v", model, st.Product, ok)
+		}
+		keys = append(keys, st.Product.Key+" "+st.Group())
+	}
+	if len(slices.Compact(keys)) != 1 {
+		t.Errorf("the line moves with the model: %v", keys)
+	}
+	if _, ok := ReadStatementFor("Grandstream Networks, Inc.", "", text); ok {
+		t.Error("a device with no model has no firmware line")
+	}
+	if _, ok := DeriveStatement("Grandstream Networks, Inc.", "LG webOS TV", text); ok {
+		t.Error("the matcher reads no model the text does not name")
+	}
+	if IsOwnFirmware("grandstream", "GXP1610 firmware") || IsOwnFirmware("acme", "grandstream firmware") || !IsOwnFirmware("hp", "hp firmware") {
+		t.Error("IsOwnFirmware")
+	}
+}
+
 func TestReadStatementForPrefersTheRow(t *testing.T) {
 	s, ok := ReadStatementFor("Juniper Networks, Inc.", "EX4200-48T", "JUNOS 15.1R7.9")
 	if !ok || s.derived || s.Product.Vendor != "Juniper" {
@@ -189,14 +216,14 @@ func TestReadStatementForPrefersTheRow(t *testing.T) {
 func TestDerivedCompare(t *testing.T) {
 	a, _ := DeriveStatement("Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware 1.0.4.152")
 	b, _ := DeriveStatement("Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware 1.0.7.81")
-	c, _ := DeriveStatement("Grandstream Networks, Inc.", "GXP1615", "Grandstream GXP1615 firmware 1.0.1.1")
+	c, _ := DeriveStatement("Hangzhou Hikvision Digital Technology Co.,Ltd.", "DS-2CD2423G0-IW", "Hikvision firmware V5.5.83 build 190221")
 	if r, ok := a.Compare(b); !ok || r != -1 {
 		t.Fatalf("two versions of one firmware order: %d %v", r, ok)
 	}
 	if _, ok := a.Compare(c); ok {
-		t.Fatal("two models' firmware never order")
+		t.Fatal("two makers' firmware never order")
 	}
-	if a.Group() == c.Group() {
-		t.Fatal("a model is a group of its own")
+	if a.Group() != b.Group() || a.Group() == c.Group() {
+		t.Fatal("a maker's firmware is one group")
 	}
 }

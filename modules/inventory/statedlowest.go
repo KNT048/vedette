@@ -294,8 +294,8 @@ func refusedAt(ctx context.Context, tx *sql.Tx, c cleanObs) (string, error) {
 }
 
 // makerModel is the maker and the model of a device as its record gives them: the name its card or its own announcements gave
-// (inv_asset.vendor) and the model it states. A statement no row of network-os.json reads is read for this maker and model
-// (productid.DeriveStatement); a device that has neither states no firmware of its own.
+// (inv_asset.vendor) and the model it states. A statement no row of network-os.json reads is the maker's firmware
+// (productid.ReadStatementFor): a device with no maker or no model states no firmware of its own, and the model is no part of the line.
 func makerModel(ctx context.Context, q querier, id string) (maker, model string, err error) {
 	var v, m sql.NullString
 	if err := q.QueryRowContext(ctx, `SELECT vendor, model FROM inv_asset WHERE id = ?`, id).Scan(&v, &m); err != nil && !errors.Is(err, sql.ErrNoRows) {

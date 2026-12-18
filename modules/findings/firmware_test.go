@@ -2,6 +2,7 @@ package findings
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -12,11 +13,11 @@ const (
 	fwNow    = "2026-12-17T10:00:00Z"
 )
 
-// fwDevice is a device whose own firmware is the line inventory writes for it (derived firmware: "<model> firmware" of the maker's
-// brand) and that announced it on mac.
+// fwDevice is a device whose own firmware is the line inventory writes for it (the maker's firmware: "<brand> firmware" of the maker's
+// brand, productid ReadOwnFirmware) and that announced it on mac.
 func fwDevice(maker, brand, model, mac, text, version string) Asset {
 	return Asset{ID: "d-fw", Name: "phone", Model: model, MAC: mac, StatedOS: said(text), Software: []Software{{
-		ID: "s-fw", Display: maker + " " + model + " firmware", Vendor: brand, Product: model + " firmware", Version: version, Source: "passive"}}}
+		ID: "s-fw", Display: maker + " firmware", Vendor: brand, Product: brand + " firmware", Version: version, Source: "passive"}}}
 }
 
 func fwVuln(cve string, rows ...Affected) Vuln {
@@ -288,6 +289,49 @@ func TestFirmware_ARowTheMatcherRefusesClosesNothing(t *testing.T) {
 		g := rangeProofs(in, v, keyIDs(v))
 		if would, cause, _ := gateWould(a, s, in, v, []*gateShadow{g}); would != tc.would {
 			t.Errorf("%s: gate %s (%s), want %s", tc.name, would, cause, tc.would)
+		}
+	}
+}
+
+// The model a device's record gives is the winner of its sources and may change (two passive sources take turns, a frame names the
+// device's address with a model of its own). The firmware line holds no model: while another model is read, the statement "Grandstream
+// GXP1610 firmware" is no firmware of it and the line is compared with nothing, so the finding the phone's model opened is held, never
+// closed, and it is still there when the model comes back.
+func TestFirmware_AModelThatChangesClosesNothing(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.inv.assets = map[string]AssetView{"d-fw": {ID: "d-fw", Hostname: ptr("phone"), IP: "192.0.2.20", Kind: "phone", Approved: true}}
+	e.feeds.vulns = []Vuln{fwVuln("CVE-2026-2329", gxpNVD, gxpCNA)}
+	phone := func(model string) Asset {
+		a := fwDevice("Grandstream", "grandstream", "GXP1610", gxpMAC, "Grandstream GXP1610 firmware 1.0.4.152", "1.0.4.152")
+		a.Model = model
+		return a
+	}
+	open := func() int {
+		t.Helper()
+		var n int
+		if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM fnd_finding WHERE asset_id = 'd-fw' AND cve = 'CVE-2026-2329'
+			AND state = 'open'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	e.inv.match = map[string]Asset{"d-fw": phone("GXP1610")}
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if open() != 1 {
+		t.Fatal("the phone's finding did not open: the test proves nothing")
+	}
+	for _, model := range []string{"LG webOS TV", "GXP1610", "X", strings.Repeat("A", 200), "GXP1615", "GXP1610"} {
+		e.inv.match = map[string]Asset{"d-fw": phone(model)}
+		e.advance(ReconcileEvery)
+		res, err := e.svc.Reconcile(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Closed != 0 || open() != 1 {
+			t.Errorf("model %.20q: closed %d, open %d; want the finding held open", model, res.Closed, open())
 		}
 	}
 }

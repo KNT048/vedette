@@ -172,7 +172,7 @@ func statedReading(p productid.Product, version, source, seenAt string) *listed 
 	if p.Key != "" {
 		id.productKey, id.line = p.Key, p.Line(v)
 	}
-	return &listed{id: id, reading: Reading{Source: source, Instance: instanceOS, Display: p.Display, Version: v, CPE: cpe, Confidence: 0.9, FirstSeen: seenAt, SeenAt: seenAt}}
+	return &listed{id: id, reading: Reading{Source: source, Instance: instanceOS, Display: clip(p.Display, maxSwField), Version: v, CPE: cpe, Confidence: 0.9, FirstSeen: seenAt, SeenAt: seenAt}}
 }
 
 // withoutRepeated is wants without the device's own firmware (productid DeriveStatement) that another line of the device already holds:

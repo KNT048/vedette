@@ -30,6 +30,21 @@
 // openjdk.json next to --out), the file there being the current one whose version is counted on from. Without --submissions only
 // that step runs. One page that does not read, or an index that links an advisory not saved, writes no facts file: every error is
 // printed and the command exits 3 (after the research feed's files, when asked, are written).
+//
+// With --bulletins-dir DIR it also writes the facts of device makers' security bulletins (bulletins.go) to --bulletins-out (default:
+// bulletins.json next to --out) and their one-screen review to --bulletins-summary, from the pages and readings in DIR and the
+// sources built into the tool (content/catalog/bulletin-sources.json; --bulletins-sources reads another file), with no network and
+// no model; --kev names a saved CISA KEV catalogue for the review's KEV column.
+// A file that does not read writes no facts file: every error is printed and the command exits 4. The pages come from
+//
+//	vedette-feed bulletins-fetch --dir DIR
+//
+// (bulletins_fetch.go: each source's index, then its new pages, politely and under caps) and their readings from
+//
+//	vedette-feed bulletins-read --dir DIR [--cap-usd 1]
+//
+// (bulletins_read.go: the project's reader on each page not read yet, under a hard cap of US$4 a run, the key from
+// ANTHROPIC_API_KEY only). Neither runs in the feed repository's workflow.
 package main
 
 import (
@@ -46,6 +61,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
+	"github.com/knt048/vedette/core/bulletinfacts"
 	"github.com/knt048/vedette/core/openjdkfacts"
 )
 
@@ -60,13 +76,19 @@ func main() {
 		if errors.Is(err, errOpenJDK) {
 			os.Exit(exitOpenJDK)
 		}
+		if errors.Is(err, errBulletins) {
+			os.Exit(exitBulletins)
+		}
 		os.Exit(1)
 	}
 }
 
 var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--maintainer DIR] --out FILE --summary FILE [--report FILE]] " +
 	"[--identity-submissions DIR [--identity-maintainer DIR] --identity-out FILE --identity-summary FILE [--identity-known FILE]] " +
-	"[--openjdk-dir DIR [--openjdk-out FILE]]")
+	"[--openjdk-dir DIR [--openjdk-out FILE]] " +
+	"[--bulletins-dir DIR --bulletins-summary FILE [--bulletins-out FILE] [--bulletins-sources FILE] [--kev FILE]]\n" +
+	"       vedette-feed bulletins-fetch --dir DIR [--sources FILE] [--max-pages N] [--source ID]\n" +
+	"       vedette-feed bulletins-read --dir DIR [--sources FILE] [--cap-usd X] [--max-pages N]")
 
 func newAggregator() *aggregator {
 	return &aggregator{read: evidence.NewReader(), cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4,
@@ -74,6 +96,14 @@ func newAggregator() *aggregator {
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggregator) error {
+	if len(args) > 0 {
+		switch args[0] {
+		case "bulletins-fetch":
+			return runBulletinsFetch(ctx, args[1:], stdout, stderr)
+		case "bulletins-read":
+			return runBulletinsRead(ctx, args[1:], stdout, stderr, os.Getenv)
+		}
+	}
 	if len(args) == 0 || args[0] != "aggregate" {
 		return errUsage
 	}
@@ -92,11 +122,20 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	idSummary := fs.String("identity-summary", "", "where to write the identity feed's Markdown summary for the reviewer")
 	idKnown := fs.String("identity-known", "", "the verdicts of the public-data checks to read and update (default: identity-known.json next to --identity-out)")
 	ojOut := fs.String("openjdk-out", "", "the OpenJDK facts file to read and update (default: openjdk.json next to --out)")
+	bDir := fs.String("bulletins-dir", "", "the directory of the vendor bulletin pages and readings (bulletins-fetch, bulletins-read); read only")
+	bSources := fs.String("bulletins-sources", "", "a bulletin sources file (default: the copy built into the tool, content/catalog/bulletin-sources.json)")
+	bOut := fs.String("bulletins-out", "", "the bulletin facts file to read and update (default: bulletins.json next to --out)")
+	bSummary := fs.String("bulletins-summary", "", "where to write the bulletin facts' Markdown review")
+	kevFile := fs.String("kev", "", "a saved CISA KEV catalogue (JSON), for the bulletin review's KEV column (optional)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return errUsage
 	}
 	research, identity := *subs != "", *idSubs != ""
-	if fs.NArg() > 0 || *maxTime <= 0 || research && (*out == "" || *summary == "") || !research && !identity && *ojDir == "" ||
+	bulletins := *bDir != ""
+	if bulletins && (*bSummary == "" || *bOut == "" && *out == "") || !bulletins && (*bSources != "" || *bSummary != "" || *bOut != "" || *kevFile != "") {
+		return errUsage
+	}
+	if fs.NArg() > 0 || *maxTime <= 0 || research && (*out == "" || *summary == "") || !research && !identity && *ojDir == "" && !bulletins ||
 		*ojDir != "" && *ojOut == "" && *out == "" || identity && (*idOut == "" || *idSummary == "") ||
 		research && identity && (nested(*subs, *idSubs) || nested(*idSubs, *subs)) {
 		return errUsage
@@ -106,6 +145,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	}
 	if *ojDir != "" && *ojOut == "" {
 		*ojOut = filepath.Join(filepath.Dir(*out), openjdkfacts.File)
+	}
+	if bulletins && *bOut == "" {
+		*bOut = filepath.Join(filepath.Dir(*out), bulletinfacts.File)
 	}
 	// --max-time bounds the whole run: the identity step gets what the research step left, so the job never outlives its own limit
 	// (a job cut by its runner writes nothing, not even the identity checks it made)
@@ -126,10 +168,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 		}
 		_, _ = fmt.Fprint(stdout, identityLine(rep))
 	}
+	var errs []error
 	if *ojDir != "" {
-		return runOpenJDK(*ojDir, *ojOut, a.now(), stdout, stderr)
+		errs = append(errs, runOpenJDK(*ojDir, *ojOut, a.now(), stdout, stderr))
 	}
-	return nil
+	if bulletins {
+		errs = append(errs, runBulletins(bulletinsRun{sources: *bSources, dir: *bDir, out: *bOut, summary: *bSummary, kev: *kevFile}, a.now(), stdout, stderr))
+	}
+	return errors.Join(errs...)
 }
 
 // research is the research feed's step: the submissions read, checked and merged into the feed at out, the summary and the report.

@@ -184,19 +184,20 @@ func TestContract_NetSpan_RefusesWhereItCannotWork(t *testing.T) {
 	t.Run("NetworkManager runs", func(t *testing.T) {
 		e := startSpan(t)
 		e.m.WriteRoot("proc/77/comm", "NetworkManager\n")
+		e.m.Rule("nmcli", "", "", 1, "", "") // NetworkManager does not answer: the owner of the card cannot be read
 		ce := e.refusedWith(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, http.StatusPreconditionFailed, api.CodeSpanBackendUnsupported)
-		if !strings.Contains(ce.Message, "NetworkManager") {
+		if !strings.Contains(ce.Message, "NetworkManager did not answer") {
 			t.Errorf("message %q", ce.Message)
 		}
-		if b, _ := blockOf(spanState(t, e), "eth1"); b != api.SpanBlockNetworkManager {
+		if b, _ := blockOf(spanState(t, e), "eth1"); b != api.NetSpanReasonOwnerUnknown {
 			t.Errorf("span_block %q", b)
 		}
 	})
-	t.Run("systemd-networkd does not run", func(t *testing.T) {
+	t.Run("no tool sets the card and the box has not agreed to a rule of the host's", func(t *testing.T) {
 		e := startSpan(t)
 		e.m.RemoveRoot("proc/412/comm")
 		ce := e.refusedWith(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, http.StatusPreconditionFailed, api.CodeSpanBackendUnsupported)
-		if !strings.Contains(ce.Message, "iface eth1 inet manual") {
+		if !strings.Contains(ce.Message, "has not agreed") {
 			t.Errorf("message %q", ce.Message)
 		}
 	})

@@ -192,7 +192,8 @@ func TestContract_Decoy_StartMakesTheNamespaceSetsTheSysctlsLoadsTheRulesetAndCh
 	if !strings.Contains(d.m.IPState("ruleset.in"), "flush ruleset") {
 		t.Fatal("the load does not replace what was there")
 	}
-	if got := d.auditCodes(t); len(got) != 0 {
+	got := slices.DeleteFunc(d.auditCodes(t), func(c string) bool { return strings.Contains(c, "network_management_on") }) // the box's first start with core's database there: not about decoys
+	if len(got) != 0 {
 		t.Fatalf("a healthy start wrote audit lines: %v", got)
 	}
 	for _, c := range d.m.Calls(ops.BinIP) {

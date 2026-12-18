@@ -232,13 +232,21 @@ func TestContract_NetHeal_ENeverWhereItMustNot(t *testing.T) {
 		wantNoWrites bool
 	}{
 		{name: "the host manages the network", pre: func(h *healEnv) { withIntent(h); h.m.RemoveRoot("etc/netplan/00-installer-config.yaml") }, nullStatus: true},
-		{name: "NetworkManager runs", pre: func(h *healEnv) { withIntent(h); h.m.WriteRoot("proc/77/comm", "NetworkManager\n") },
-			status: api.NetSpanOSBlocked, why: api.SpanBlockNetworkManager},
+		{name: "NetworkManager runs", pre: func(h *healEnv) {
+			withIntent(h)
+			h.m.WriteRoot("proc/77/comm", "NetworkManager\n")
+			h.m.Rule("nmcli", "", "", 1, "", "")
+		},
+			status: api.NetSpanOSBlocked, why: api.NetSpanReasonOwnerUnknown},
 		{name: "the card is gone", pre: func(h *healEnv) {
 			h.putIntent(t, intentText("02:00:00:00:00:09"))
 			h.m.WriteRoot(spanFile, spanFileEth1)
 		}, status: api.NetSpanOSCardMissing, file: spanFileEth1},
-		{name: "an edited file", pre: func(h *healEnv) { withIntent(h); h.m.WriteRoot(spanFile, edited) },
+		{name: "an edited file, the box has not agreed to more", pre: func(h *healEnv) {
+			withIntent(h)
+			h.m.WriteRoot(spanFile, edited)
+			_ = os.Remove(h.m.CoreDBPath()) // no proof of an earlier release: no consent
+		},
 			status: api.NetSpanOSBlocked, why: "edited", file: edited},
 		{name: "a later release's file", pre: func(h *healEnv) { withIntent(h); h.m.WriteRoot(spanFile, newer) },
 			status: api.NetSpanOSBlocked, why: "newer_file", file: newer},
@@ -273,8 +281,10 @@ func TestContract_NetHeal_ENeverWhereItMustNot(t *testing.T) {
 			if got, _ := h.m.ReadRoot(spanFile); got != c.file {
 				t.Fatalf("the file = %q, want %q", got, c.file)
 			}
-			if len(h.m.AllCalls()) != 0 {
-				t.Fatalf("a program ran: %v", h.m.AllCalls())
+			for _, c := range h.m.AllCalls() {
+				if !strings.HasPrefix(c, "nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device") { // the read of the owner is not a change
+					t.Fatalf("a program ran: %v", h.m.AllCalls())
+				}
 			}
 			if strings.Contains(h.intent(), `"writes":["`) {
 				t.Fatalf("a write was recorded: %s", h.intent())
@@ -431,5 +441,29 @@ func TestContract_NetHeal_INetApplyEmptiesTheIntentWhenItRemovesTheFile(t *testi
 	got, err := os.ReadFile(filepath.Join(n.m.State, intentFile))
 	if err != nil || string(got) != `{"v":1,"spans":[],"writes":[]}` {
 		t.Fatalf("intent %s, %v", got, err)
+	}
+}
+
+// With the box's consent an edited file of the host's is put back, after a copy of the edit is kept; a later release's file never.
+func TestContract_NetHeal_JAnEditedFileIsReplacedAfterABackupWhenTheBoxAgreed(t *testing.T) {
+	t.Parallel()
+	edited := strings.Replace(spanFileEth1, "DHCP=no", "DHCP=yes", 1)
+	h := startHeal(t, func(h *healEnv) { h.putIntent(t, intentText(eth1Intent)); h.m.WriteRoot(spanFile, edited) })
+	if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 {
+		t.Fatalf("the file = %q; span_os %+v", got, spanOSOf(t, h))
+	}
+	wantSpanOS(t, h, api.NetSpanOSHealed, "")
+	ents, err := os.ReadDir(filepath.Join(h.m.State, "backups", "net"))
+	if err != nil || len(ents) != 1 || !strings.HasSuffix(ents[0].Name(), ".span") {
+		t.Fatalf("backups %v %v", ents, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(h.m.State, "backups", "net", ents[0].Name())); string(b) != edited {
+		t.Fatalf("the backup is %q", b)
+	}
+	// a person's choice replaces an edited file too
+	h2 := startHeal(t, func(h *healEnv) { h.m.WriteRoot(spanFile, edited) })
+	h2.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
+	if got, _ := h2.m.ReadRoot(spanFile); got != spanFileEth1 {
+		t.Fatalf("net.span left %q", got)
 	}
 }

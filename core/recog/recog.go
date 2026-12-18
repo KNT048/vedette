@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"unicode/utf8"
 
@@ -23,7 +24,7 @@ import (
 )
 
 // rulesVersion is bumped when the way a result is rendered or checked changes, so the box re-reads what it kept (Revision).
-const rulesVersion = "5"
+const rulesVersion = "6"
 
 // Set is the loaded data: every file's fingerprints in reading order (our overlay, then upstream), and the deny list.
 type Set struct {
@@ -35,6 +36,8 @@ type Set struct {
 	oidModel   map[string]oidRow // sysobjid.tsv rows that name a model: they cover exactly one object id
 	revision   string
 	panics     atomic.Int64
+	makersOnce sync.Once
+	makers     map[string]bool
 }
 
 // Load reads the embedded data, compiling every pattern now, so no read ever compiles one.
@@ -235,6 +238,41 @@ func (fp *Fingerprint) Evaluate(text string) (map[string]string, bool) {
 		return nil, false
 	}
 	return evaluate(fp, sub), true
+}
+
+// MakerNames is every maker name the data states, lower case: the fixed hw.vendor and os.vendor values of the fingerprints and the values
+// their examples give, each whole and by its first word of three letters or more ("juniper networks" and "juniper"). A word of it in a
+// device's text names a product's maker, never a name the device gave itself (the inventory keeps such a word when it masks the
+// device's own names). Built once, at the first call.
+func (s *Set) MakerNames() map[string]bool {
+	s.makersOnce.Do(func() {
+		m := map[string]bool{}
+		add := func(v string) {
+			v = strings.ToLower(strings.TrimSpace(v))
+			if v == "" {
+				return
+			}
+			m[v] = true
+			if w, _, _ := strings.Cut(v, " "); len(w) >= 3 && w != "the" {
+				m[strings.TrimRight(w, ",.")] = true
+			}
+		}
+		for _, fps := range s.prints {
+			for i := range fps {
+				for _, p := range fps[i].params {
+					if p.pos == 0 && (p.name == "hw.vendor" || p.name == "os.vendor") {
+						add(p.value)
+					}
+				}
+				for _, e := range fps[i].Examples {
+					add(e.Attrs["hw.vendor"])
+					add(e.Attrs["os.vendor"])
+				}
+			}
+		}
+		s.makers = m
+	})
+	return s.makers
 }
 
 // Matches says the text matches this fingerprint's pattern.

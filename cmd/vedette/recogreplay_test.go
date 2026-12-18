@@ -66,8 +66,13 @@ type replayText struct {
 	text string
 }
 
-func (r replayText) says(device string, at time.Time) observe.Says {
-	return observe.Says{Role: observe.SaysRoleOf(r.kind), Kind: r.kind, Device: device, Text: r.text, HeardAt: at}
+// says is the text as its sender sends it: an SNMP answer or a scan names the device, the passive sensor names the card.
+func (r replayText) says(device, mac string, at time.Time) observe.Says {
+	x := observe.Says{Role: observe.SaysRoleOf(r.kind), Kind: r.kind, Device: device, Text: r.text, HeardAt: at}
+	if x.Role == observe.SaysFromPassive {
+		x.Device, x.MAC = "", mac
+	}
+	return x
 }
 
 func countRows(t *testing.T, s *stack, q string) int {
@@ -123,6 +128,34 @@ func replayCorpus(t *testing.T) []replayText {
 	}
 	for _, l := range []string{`Basic realm="DCS-930L"`, `Basic realm="access"`, `Digest realm="JUNOS 15.1R7.9", qop="auth"`, `Basic realm="` + strings.Repeat("x", 80) + `"`} {
 		out = append(out, replayText{observe.SaysHTTPRealm, l})
+	}
+	// what devices announce and the passive sensor hands over: descriptions as LLDP and CDP texts, mDNS rows, DHCP vendor classes and
+	// the SERVER lines of UPnP announcements, as measured on real networks and in each maker's own shape
+	k := 0
+	for _, fp := range set.Fingerprints(recog.SNMPSysDescr) {
+		for _, ex := range fp.Examples {
+			if r, ok := set.ReadSNMP("", ex.Text); !ex.Negative && ok && len(ex.Text) < observe.MaxSaysText && (r.Vendor != "" || r.OS != "") {
+				if k++; k%60 == 0 {
+					out = append(out, replayText{observe.SaysLLDP, ex.Text}, replayText{observe.SaysCDP, ex.Text})
+				}
+			}
+		}
+	}
+	for _, l := range []string{"MikroTik RouterOS 7.25.2 (stable) 2026-11-20 11:11:10 RB760iGS", "FPT RouterOS 7.25.2 (stable) 2026-11-20 11:11:10 RB760iGS",
+		"Juniper Networks, Inc. ex4200-48t , version 12.3R12.4 Build date: 2016-04-06 UTC", "Grandstream GXP1610 1.0.4.152", "JUNOS 15.1R7.9"} {
+		out = append(out, replayText{observe.SaysLLDP, l}, replayText{observe.SaysCDP, l})
+	}
+	for _, l := range []string{"model=MacBookPro18,3", "osxvers=22", "am=AppleTV6,2", "md=Chromecast", "md=Google Nest Mini", "md=Eve Energy 20EBO8301",
+		"ty=Brother HL-L2350DW series", "product=(Brother HL-L2350DW series)", "usb_MFG=Brother", "usb_MDL=HL-L2350DW series", "mfg=EPSON", "mdl=ET-2750 Series",
+		"product=(LaserJet Pro M404-M405)", "ty=JUNOS 15.1R7.9"} {
+		out = append(out, replayText{observe.SaysMDNS, l})
+	}
+	for _, l := range []string{"MSFT 5.0", "android-dhcp-13", "udhcp 1.36.1", "Mfg=Xerox;Typ=MFP;Mod=VersaLink C405;Ser=ABC123456;Loc=Print Room", "dhcpcd-9.4.1:Linux-6.1.0:armv7l:BCM2835"} {
+		out = append(out, replayText{observe.SaysDHCPVendor, l})
+	}
+	for _, l := range []string{"HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0", "Linux/3.10.104, UPnP/1.0, Portable SDK for UPnP devices/1.6.21", "Linux UPnP/1.0 Sonos/47.2-59120 (ZPS3)",
+		"Linux/3.14 UPnP/1.0 MiniUPnPd/2.2", "FRITZ!Box 7590 UPnP/1.0 AVM FRITZ!Box 7590 154.07.57", "Acme/1.0 gw.example.com 10.1.2.3 aa:bb:cc:dd:ee:ff"} {
+		out = append(out, replayText{observe.SaysSSDPServer, l})
 	}
 	hostile := []string{
 		"Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)",
@@ -230,7 +263,7 @@ func replayRun(t *testing.T, corpus []replayText, recogOn bool) ([]string, *stac
 				}
 			}
 			if text.text != "" {
-				if err := s.d.Inventory.RecordSays(ctx, []observe.Says{text.says(id, now)}); err != nil {
+				if err := s.d.Inventory.RecordSays(ctx, []observe.Says{text.says(id, mac, now)}); err != nil {
 					t.Fatal(err)
 				}
 			}

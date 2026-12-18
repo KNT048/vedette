@@ -115,12 +115,6 @@ var (
 // cleanSNMP makes a device's value safe text: valid UTF-8, no control, format (bidi) or separator character, runs of spaces as one,
 // trimmed, at most maxSNMPText runes.
 func cleanSNMP(s string) string {
-	out, _ := cleanSNMPCut(s)
-	return out
-}
-
-// cleanSNMPCut is cleanSNMP that also says the text was cut at maxSNMPText runes (a version after the cut was lost).
-func cleanSNMPCut(s string) (string, bool) {
 	s = strings.ToValidUTF8(s, "")
 	var b strings.Builder
 	space := false
@@ -143,9 +137,9 @@ func cleanSNMPCut(s string) (string, bool) {
 	}
 	out := b.String()
 	if r := []rune(out); len(r) > maxSNMPText {
-		return strings.TrimSpace(string(r[:maxSNMPText])), true
+		return strings.TrimSpace(string(r[:maxSNMPText]))
 	}
-	return out, false
+	return out
 }
 
 // identifySNMP reads the values of one answer.

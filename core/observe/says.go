@@ -22,6 +22,8 @@ const (
 	SaysCDP        SaysKind = "cdp"
 	SaysMDNS       SaysKind = "mdns"
 	SaysDHCPVendor SaysKind = "dhcp60"
+	// SaysSSDPServer is the SERVER header of an SSDP announcement or search answer from an on-link sender.
+	SaysSSDPServer SaysKind = "ssdpserver"
 	// The texts the box's own scan of a device heard: the Server line of its web page and of its video stream, and the text of its web
 	// page's sign-in prompt (read, never kept: a person typed it).
 	SaysHTTPServer SaysKind = "httpserver"
@@ -47,13 +49,13 @@ const MaxSaysText = 200
 // saysRoles says which role may send which kind: SNMP texts only from the SNMP path, announcements only from the passive sensor, what a scan heard only from the scan.
 var saysRoles = map[SaysKind]SaysRole{
 	SaysSysDescr: SaysFromSNMP, SaysSysObjID: SaysFromSNMP,
-	SaysLLDP: SaysFromPassive, SaysCDP: SaysFromPassive, SaysMDNS: SaysFromPassive, SaysDHCPVendor: SaysFromPassive,
+	SaysLLDP: SaysFromPassive, SaysCDP: SaysFromPassive, SaysMDNS: SaysFromPassive, SaysDHCPVendor: SaysFromPassive, SaysSSDPServer: SaysFromPassive,
 	SaysHTTPServer: SaysFromScan, SaysHTTPRealm: SaysFromScan, SaysRTSPServer: SaysFromScan,
 }
 
 // SaysKinds lists the kinds.
 func SaysKinds() []SaysKind {
-	return []SaysKind{SaysSysDescr, SaysSysObjID, SaysLLDP, SaysCDP, SaysMDNS, SaysDHCPVendor, SaysHTTPServer, SaysHTTPRealm, SaysRTSPServer}
+	return []SaysKind{SaysSysDescr, SaysSysObjID, SaysLLDP, SaysCDP, SaysMDNS, SaysDHCPVendor, SaysSSDPServer, SaysHTTPServer, SaysHTTPRealm, SaysRTSPServer}
 }
 
 // SaysDerivedOnly says a kind's text is read and never kept (a DHCP vendor class, a web page's sign-in prompt): only what it said is.

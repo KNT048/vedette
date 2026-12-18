@@ -50,8 +50,11 @@ var (
 type Config struct {
 	DB    *store.DB
 	Audit *audit.Log
-	Sink  observe.Sink         // the inventory (INV-5); the module never writes inv_* itself
-	Meta  capture.MetadataSink // the in-process capture of the tests (Run) only
+	Sink  observe.Sink // the inventory (INV-5); the module never writes inv_* itself
+	// Says receives the texts devices state about themselves (the says items of a batch, INV-12): the inventory, which reads them
+	// for suggestions a person confirms. nil: they are dropped and counted (SaysStats).
+	Says observe.SaysSink
+	Meta capture.MetadataSink // the in-process capture of the tests (Run) only
 	// Mirror receives the mirror-port metadata a sensor posts (POST /metadata); nil drops it.
 	Mirror  MirrorMatcher
 	Host    Host
@@ -98,6 +101,7 @@ type Service struct {
 	db       *store.DB
 	audit    *audit.Log
 	sink     observe.Sink
+	says     observe.SaysSink
 	meta     capture.MetadataSink
 	mirror   MirrorMatcher
 	host     Host
@@ -120,14 +124,15 @@ type Service struct {
 
 	ensured atomic.Pointer[string] // the name the sensor row was last written with; nil: not yet
 
-	submitMu sync.Mutex // one batch at a time: the seq check, the write and the seq save are one step
-	budget   *capture.FloodBudget
-	repeats  *repeatFilter
-	seeded   bool      // the budget knows the devices of the inventory
-	winStart time.Time // the minute the item cap counts in
-	winItems int
-	seqMem   map[string]uint64 // last seq applied per epoch, in case saving it failed
-	budgetAt time.Time         // when "budget exhausted" was last logged
+	submitMu  sync.Mutex // one batch at a time: the seq check, the write and the seq save are one step
+	budget    *capture.FloodBudget
+	repeats   *repeatFilter
+	seeded    bool      // the budget knows the devices of the inventory
+	winStart  time.Time // the minute the item cap counts in
+	winItems  int
+	seqMem    map[string]uint64 // last seq applied per epoch, in case saving it failed
+	budgetAt  time.Time         // when "budget exhausted" was last logged
+	saysStats saysCounters
 
 	wakeMu sync.Mutex
 	wake   chan struct{} // closed and replaced when an open config long poll should look again
@@ -155,7 +160,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.DB == nil || cfg.Audit == nil || cfg.Sink == nil || cfg.Host == nil {
 		return nil, errors.New("sensorpassive: New needs DB, Audit, Sink and Host")
 	}
-	s := &Service{db: cfg.DB, audit: cfg.Audit, sink: cfg.Sink, meta: cfg.Meta, mirror: cfg.Mirror, host: cfg.Host, clock: cfg.Clock, log: cfg.Log,
+	s := &Service{db: cfg.DB, audit: cfg.Audit, sink: cfg.Sink, says: cfg.Says, meta: cfg.Meta, mirror: cfg.Mirror, host: cfg.Host, clock: cfg.Clock, log: cfg.Log,
 		version: cfg.Version, name: cfg.Name, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, asker: cfg.OpenAsker, links: cfg.Links, recheck: cfg.ConfigRecheck, flushEvery: cfg.FlushEvery,
 		beatEvery: cfg.HeartbeatEvery, retryEvery: cfg.RetryEvery, summaryEvery: cfg.SummaryEvery, retryAfterCap: cfg.RetryAfterCap,
 		enabled: cfg.Enabled, knownMACs: cfg.KnownMACs, starting: cfg.Starting, budget: capture.NewFloodBudget(), repeats: newRepeatFilter(), unknown: map[string]bool{}, seqMem: map[string]uint64{}, wake: make(chan struct{})}

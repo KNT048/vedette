@@ -41,7 +41,7 @@ var deviceTypes = map[string]string{
 	"hypervisor": "hypervisor", "ups": "ups", "pdu": "pdu", "lights out management": "bmc", "ip camera": "camera",
 	"wireless controller": "wireless_controller", "load balancer": "load_balancer", "cable modem": "modem", "adsl modem": "modem",
 	"dsl modem": "modem", "plc": "plc", "thin client": "thin_client", "smart tv": "smart_tv", "media player": "media_player",
-	"tape library": "tape_library", "point of sale": "pos_terminal", "vpn": "vpn_gateway", "web proxy": "proxy", "ids": "ids_sensor",
+	"tape library": "tape_library", "smart speaker": "smart_speaker", "point of sale": "pos_terminal", "vpn": "vpn_gateway", "web proxy": "proxy", "ids": "ids_sensor",
 	"ips": "ids_sensor", "video encoder": "video_encoder", "hmi controller": "hmi", "network scanner": "scanner",
 }
 

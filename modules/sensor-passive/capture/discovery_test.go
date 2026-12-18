@@ -79,6 +79,11 @@ func TestRealDiscoveryFrames(t *testing.T) {
 		printer + " self_ip=192.0.2.200 @ 0.9", printer + " vendor=CHONGQING FUGUI ELECTRONICS CO.,LTD. @ 0.4",
 		// a Windows PC's second card on the other subnet: its mDNS to 224.0.0.251 (never forwarded) gives its address
 		pcSecond + " self_ip=198.51.100.214 @ 0.9", pcSecond + " vendor=HP Inc. @ 0.4",
+		// the texts the devices state about themselves (says.go); the printer's TXT keys are not among them: its answer holds no SRV
+		// record tying the TXT records to its host (says_unpaired)
+		chassis + " says.lldp=ISP RouterOS 7.25.2 2026-11-20 11:11:10 RB760iGS @ 0.0", port + " says.cdp=7.25.2 2026-11-20 11:11:10 @ 0.0",
+		phone + " says.cdp=GXP1610 1.0.4.152 @ 0.0", ilo + " says.ssdpserver=HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0 @ 0.0",
+		juniper + " says.lldp=Juniper Networks, Inc. ex4200-48t Ethernet Switch, kernel JUNOS 15.1R7.9, Build date: 2018-09-11 05:33:40 UTC Copyright (c) 1996-2018 Juniper Networks, Inc. @ 0.0",
 	}
 	for _, w := range want {
 		if !got[w] {
@@ -201,19 +206,24 @@ func TestMDNSAndSSDPHintsFollowTheLinkRule(t *testing.T) {
 	notify := pktgen.SSDPNotify("FRITZ!Box 7590 UPnP/1.0 AVM FRITZ!Box 7590 154.07.57", "upnp:rootdevice", "uuid:1", "http://x/")
 	e, _ := newEngine(own)
 	e.Handle(udpTTL(pktgen.PC, offLinkIP, mdnsGroup, 5353, 5353, 255, answer))
+	e.Handle(Packet{At: pktgen.T0, Data: arpFrom(pktgen.Router, pktgen.RouterIP)}) // the router's LAN face
 	e.Handle(udpTTL(pktgen.Router, offLinkIP, ssdpGroup, 1900, 1900, 4, notify))
 	obs, _ := e.Drain(pktgen.T0, true)
 	got := obsSet(obs)
-	for _, w := range []string{pktgen.PC.String() + " hostname=ws7 @" + offLinkIP.String() + " 0.6", pktgen.PC.String() + " self_ip=" + offLinkIP.String() + " @ 0.9",
-		pktgen.Router.String() + " model=FRITZ!Box 7590 @ 0.5"} {
+	for _, w := range []string{pktgen.PC.String() + " hostname=ws7 @" + offLinkIP.String() + " 0.6", pktgen.PC.String() + " self_ip=" + offLinkIP.String() + " @ 0.9"} {
 		if !got[w] {
 			t.Errorf("missing %q in %v", w, got)
 		}
 	}
+	// A NOTIFY a multicast router forwarded carries the router's MAC and the far sender's address: what it states is about nobody
+	// the frame names, so the router gets neither the far device's address nor its model or text (its own ARP gives its MAC row).
 	for _, o := range obs {
-		if o.AssetHint.MAC == pktgen.Router.String() && (o.AssetHint.IP.IsValid() || o.Field == observe.SelfIP) {
-			t.Errorf("a forwarded SSDP sender's address reached the sink: %+v", o)
+		if o.AssetHint.MAC == pktgen.Router.String() && o.Field != observe.MAC {
+			t.Errorf("a forwarded SSDP sender's announcement reached the router's MAC: %+v", o)
 		}
+	}
+	if n := e.Counters()["says_off_link"]; n != 1 {
+		t.Errorf("says_off_link = %d, want 1", n)
 	}
 	// the same answer sent to one host (not to the link) keeps the on-link rule: no address
 	uni, _ := newEngine(own)

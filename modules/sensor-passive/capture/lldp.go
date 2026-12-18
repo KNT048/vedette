@@ -22,6 +22,7 @@ type lldpFrame struct {
 	chassisName string // the chassis ID when it is locally assigned (subtype 7) and has the shape of a host name (Windows: the computer name)
 	sysName     string
 	sysDesc     string
+	sysDescRaw  string     // TLV 6 as sent, its line breaks kept: the says text is cut by whole lines (observe.SaysLines)
 	caps        uint16     // enabled capabilities
 	mgmtIP      netip.Addr // the first management address (TLV 8) that is a unicast IPv4 address
 }
@@ -66,6 +67,7 @@ func parseLLDP(b []byte) (lldpFrame, error) {
 				f.sysName = s
 			}
 		case 6:
+			f.sysDescRaw = string(v) // at most 511 bytes (the TLV's length field)
 			// Cisco and others write the description on several lines: the line breaks become spaces, any other
 			// control character still refuses the value.
 			if s, ok := cleanText(strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(string(v)), 255); ok {

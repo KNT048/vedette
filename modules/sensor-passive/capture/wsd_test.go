@@ -441,6 +441,9 @@ func TestMDNSLegacyUnicastAnswerFromARealStack(t *testing.T) {
 		m+" kind=printer @192.0.2.129 0.5",
 		m+" model=AceModel1,2 @192.0.2.129 0.5",       // the _device-info record
 		m+" model=Ace LaserJet 4000 @192.0.2.129 0.4", // the _ipp record: ty
+		// the allow-listed TXT keys as says items: the answer's SRV records name one host, the sender's
+		m+" says.mdns=model=AceModel1,2 @ 0.0", m+" says.mdns=ty=Ace LaserJet 4000 @ 0.0", m+" says.mdns=usb_MFG=Ace @ 0.0",
+		m+" says.mdns=usb_MDL=LaserJet 4000 @ 0.0", m+" says.mdns=product=(Ace LaserJet 4000) @ 0.0",
 	)
 }
 

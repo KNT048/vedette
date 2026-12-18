@@ -66,6 +66,11 @@ type ObservationItem struct {
 	SeenAt     time.Time `json:"seen_at"`
 }
 
+// SaysFieldPrefix opens the field of an item that carries a short text a device states about itself (sensor-protocol.md 6.2): the
+// prefix and an observe.SaysKind the passive role may send ("says.lldp"). The item names a MAC and no IP, and core hands its text to
+// the inventory's says rows, never to an observation.
+const SaysFieldPrefix = "says."
+
 // ObservationsReply is the 200 of POST /observations: partial success, never retried.
 type ObservationsReply struct {
 	AckSeq   int64      `json:"ack_seq"`
@@ -649,6 +654,7 @@ var DropKeys = []string{
 	"malformed_lldp", "malformed_mdns", "malformed_ssdp", "malformed_tcp", "malformed_tls", "malformed_udp", "metadata_dropped",
 	"metadata_failed", "new_macs_dropped", "new_macs_unconfirmed", "non_unicast_ip", "observation_failed", "observation_rejected",
 	"observations_dropped", "unusable_record", "value_empty", "value_meaningless", "value_truncated", "values_dropped", "vendor_rejected",
+	"mdns_proxy", "says_budget", "says_conflict", "says_off_link", "says_proxy", "says_rejected", "says_too_long", "says_unpaired",
 }
 
 // ValidDropKey reports whether k is in DropKeys.

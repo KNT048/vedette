@@ -789,9 +789,17 @@ func TestContract_INV4_ParsersAreFuzzedAndFailClosed(t *testing.T) {
 	e := newEnv(t, map[string][]pktgen.Frame{"eth1": pktgen.Malformed()}, false)
 	e.setInterface("eth1", true)
 	stop := e.run()
-	// a broken SSDP body keeps a sound IP header: its source's address claim (self_ip) is kept, as its flow is counted
-	waitFor(t, "the good packet after the bad ones", func() bool { return e.sink.attributes() == 1 })
+	// a broken SSDP body keeps a sound IP header: its source's address claim (self_ip) is kept, as its flow is counted. The good packet's
+	// one attribute is its source's MAC row; the malformed frames give none. The check is on the set of distinct attributes: a slow
+	// store makes the sensor deliver a batch again and the counting sink keeps both copies, which is a retry, not a second attribute.
+	want := "mac=" + pktgen.PC.String()
+	waitFor(t, "the good packet after the bad ones", func() bool { return slices.Contains(e.sink.attributeFields(), want) })
 	stop()
+	got := e.sink.attributeFields()
+	slices.Sort(got)
+	if got = slices.Compact(got); !slices.Equal(got, []string{want}) {
+		t.Errorf("attributes from the malformed set: %v, want only %s", got, want)
+	}
 }
 
 // INV-5: every observation is source passive with a confidence in [0,1], goes through observe.Sink, and the

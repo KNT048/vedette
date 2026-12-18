@@ -1,5 +1,5 @@
 // A device's open findings as a card (the device page's Findings tab): one block per fix ("Update OpenSSH 10.2p1 → 10.6: fixes 3
-// CVEs") with its CVEs, the most severe first, each one click from its finding; the lines no release fixes yet wait in a group of
+// CVEs") with its CVEs in the server's order (urgency, EPSS, the newer CVE, then severity), each one click from its finding; the lines no release fixes yet wait in a group of
 // their own. The Findings screen draws the same data in its own rows (OpenList.tsx).
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -50,7 +50,7 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
         [block.line_change ? words.lineChange(block.fix, block.software?.version) : '', words.line(block.fix, block.rest)].filter(Boolean).join(' ') || null]}
       actions={rows.length ? <Button size="sm" disabled={!can} title={need} aria-label={t('byDevice.handleBlockOf', { fix: what, device: device.name })}
         onClick={() => onHandle({ device, rows, fix: block.fix.key, software: block.software?.id ?? null, complete: !narrowed })}>{t('byDevice.handleBlock')}</Button> : undefined}>
-      {open ? <div id={panel}><CveList rows showStatus label={t('byDevice.cvesOf', { fix: what })}
+      {open ? <div id={panel}><CveList rows showStatus ordered label={t('byDevice.cvesOf', { fix: what })}
         items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, status: f.status, urgency: f.urgency, verification: f.verification, held: f.held, to: `/findings/${encodeURIComponent(f.id)}` }))}
         action={(i) => (
           <>

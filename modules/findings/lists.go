@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/knt048/vedette/core/apkver"
 	"github.com/knt048/vedette/core/debver"
@@ -634,10 +635,49 @@ func (c *StatusCounts) add(layer, n int) {
 	}
 }
 
-// rowOrder orders the findings of a block: the most severe first (no score last), then the most urgent, then the CVE.
+// rowRank is what orders the findings of one urgency layer in the lists: evidence first, age second. EPSS, the highest first (none last),
+// then the newer CVE first (no publication day last). Severity only breaks a tie (rowOrder).
+type rowRank struct {
+	epss      *float64
+	published time.Time
+}
+
+// rankOf is the rank of a CVE from the urgency's inputs.
+func rankOf(c CVEFacts) rowRank { return rowRank{epss: c.EPSS, published: c.Published} }
+
+// compare is negative when a comes before b.
+func (a rowRank) compare(b rowRank) int {
+	switch {
+	case a.epss != nil && b.epss == nil:
+		return -1
+	case a.epss == nil && b.epss != nil:
+		return 1
+	case a.epss != nil && *a.epss != *b.epss:
+		return cmp.Compare(*b.epss, *a.epss)
+	case !a.published.Equal(b.published):
+		if a.published.IsZero() || b.published.IsZero() {
+			return boolFirst(!a.published.IsZero(), !b.published.IsZero())
+		}
+		return b.published.Compare(a.published)
+	}
+	return 0
+}
+
+// rankAt is the order key of a group's top row (a device's or a fix step's): its layer, then its rank.
+type rankAt struct {
+	urgency int
+	rank    rowRank
+}
+
+func (a rankAt) compare(b rankAt) int {
+	return cmp.Or(cmp.Compare(a.urgency, b.urgency), a.rank.compare(b.rank))
+}
+
+// rowOrder orders the findings of a block: the most urgent first, then by rowRank (EPSS, then the newer CVE), then the most severe (no
+// score last), then the CVE. The block's cause is its first row (causeOf).
 func rowOrder(a, b View) int {
-	return cmp.Or(cmp.Compare(bandRank(a.Severity), bandRank(b.Severity)), cmp.Compare(score(b.Severity), score(a.Severity)),
-		cmp.Compare(a.Finding.Urgency, b.Finding.Urgency), cmp.Compare(a.Finding.CVE, b.Finding.CVE), cmp.Compare(a.Finding.ID, b.Finding.ID))
+	return cmp.Or(cmp.Compare(a.Finding.Urgency, b.Finding.Urgency), a.rank.compare(b.rank), cmp.Compare(bandRank(a.Severity), bandRank(b.Severity)),
+		cmp.Compare(score(b.Severity), score(a.Severity)), cmp.Compare(a.Finding.CVE, b.Finding.CVE), cmp.Compare(a.Finding.ID, b.Finding.ID))
 }
 
 func score(c *CVSS) float64 {
@@ -672,6 +712,7 @@ type FixBlockJS struct {
 	LineChange bool     `json:"line_change"`
 	CauseRest  bool     `json:"cause_rest"` // Cause is part of Rest: the release does not fix the CVE that makes the block this urgent
 	urgency    int
+	top        rowRank // the rank of its first row (Cause)
 }
 
 // restJS is contract.ts StepRest: findings of a step its release is not known to fix, under their own fix (another release, no fixed
@@ -743,7 +784,7 @@ func block(key string, fx Fix, vs []View, blocks blockOf) FixBlockJS {
 	c := causeOf(vs)
 	rest, own := stepParts(vs, key, blocks)
 	b := FixBlockJS{Fix: fixOf(key, fx, productName(c.Finding, c.Line)), Software: softwareRef(c), Status: LayerCode(c.Finding.Urgency),
-		Cause: c.Finding.CVE, Findings: make([]cveRowJS, 0, len(vs)), urgency: c.Finding.Urgency, Rest: rest, LineChange: lineChange(c.Finding, c.Line, fx), CauseRest: causeRest(c, key, blocks)}
+		Cause: c.Finding.CVE, Findings: make([]cveRowJS, 0, len(vs)), urgency: c.Finding.Urgency, top: c.rank, Rest: rest, LineChange: lineChange(c.Finding, c.Line, fx), CauseRest: causeRest(c, key, blocks)}
 	if b.Software != nil && c.Line != nil {
 		if v := c.Line.Version; v != "" { // the block names the version the line runs now, each CVE row its own
 			b.Software.Version = &v
@@ -840,9 +881,13 @@ func (s *Service) byDevice(ctx context.Context, f ListFilter, p Page) (DeviceCar
 	if err != nil {
 		return DeviceCards{}, fmt.Errorf("findings: reading devices: %w", err)
 	}
+	_, tops, err := s.topRanks(ctx, f, blocksOf(gs))
+	if err != nil {
+		return DeviceCards{}, err
+	}
 	slices.SortFunc(devs, func(a, b *deviceAgg) int {
 		na, nb := shownName(names, a.asset), shownName(names, b.asset)
-		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(reachable(a.asset), reachable(b.asset)), cmp.Compare(b.n, a.n),
+		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(reachable(a.asset), reachable(b.asset)), tops[a.asset].rank.compare(tops[b.asset].rank), cmp.Compare(b.n, a.n),
 			cmp.Compare(strings.ToLower(na), strings.ToLower(nb)), cmp.Compare(a.asset, b.asset))
 	})
 	lo, hi := p.cut(len(devs))
@@ -884,7 +929,7 @@ func (s *Service) deviceCards(ctx context.Context, f ListFilter, assets []string
 	if err != nil {
 		return nil, err
 	}
-	s.markOlder(ctx, vs)
+	s.listFacts(ctx, vs)
 	statuses, err := s.deviceStatuses(ctx, assets)
 	if err != nil {
 		return nil, err
@@ -923,7 +968,7 @@ func (s *Service) deviceCards(ctx context.Context, f ListFilter, assets []string
 			c.Blocks = append(c.Blocks, block(k.key, fixes[k], groups[k], blocks))
 		}
 		slices.SortFunc(c.Blocks, func(x, y FixBlockJS) int {
-			return cmp.Or(cmp.Compare(x.urgency, y.urgency), cmp.Compare(len(y.Findings), len(x.Findings)), cmp.Compare(x.Fix.Key, y.Fix.Key))
+			return cmp.Or(cmp.Compare(x.urgency, y.urgency), x.top.compare(y.top), cmp.Compare(len(y.Findings), len(x.Findings)), cmp.Compare(x.Fix.Key, y.Fix.Key))
 		})
 		out = append(out, c)
 	}
@@ -1108,8 +1153,13 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 	if err != nil {
 		return FixCards{}, err
 	}
+	tops, _, err := s.topRanks(ctx, f, blocks)
+	if err != nil {
+		return FixCards{}, err
+	}
 	slices.SortFunc(aggs, func(a, b *agg) int {
-		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(a.internet, b.internet), cmp.Compare(worst[b.key], worst[a.key]), cmp.Compare(b.n, a.n),
+		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(a.internet, b.internet), tops[a.key].rank.compare(tops[b.key].rank),
+			cmp.Compare(worst[b.key], worst[a.key]), cmp.Compare(b.n, a.n),
 			cmp.Compare(len(b.assets), len(a.assets)), cmp.Compare(a.key, b.key))
 	})
 	lo, hi := p.cut(len(aggs))
@@ -1131,7 +1181,7 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 	if err != nil {
 		return FixCards{}, err
 	}
-	s.markOlder(ctx, vs)
+	s.listFacts(ctx, vs)
 	type dk struct{ asset, software string }
 	per := map[string]map[dk][]View{}
 	all := map[string][]View{}
@@ -1196,6 +1246,75 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 	}
 	s.linkAdvisories(ctx, fxs, causes)
 	return out, nil
+}
+
+// topRanks is, for the order of By fix and By device before their page is cut, the key of the top row (rankAt: its layer, then its EPSS
+// and publication day) of the findings f selects under each step and on each device: the same key that orders the rows inside a
+// block, so a card sorts by its top row. One read of the selected rows and one of the urgency's inputs; none without those inputs.
+func (s *Service) topRanks(ctx context.Context, f ListFilter, blocks blockOf) (steps, devices map[string]rankAt, err error) {
+	steps, devices = map[string]rankAt{}, map[string]rankAt{}
+	if s.cfg.Urgency.Facts == nil {
+		return steps, devices, nil
+	}
+	rows, args, status, sargs, err := s.where(ctx, StateOpen, f)
+	if err != nil {
+		return nil, nil, err
+	}
+	q := `SELECT DISTINCT asset_id, ifnull(software_id, ''), fix_key, cve, urgency FROM fnd_finding WHERE ` + rows
+	all := slices.Clone(args)
+	if status != "" {
+		q += ` AND (` + status + `)`
+		all = append(all, sargs...)
+	}
+	r, err := s.rd(ctx).QueryContext(ctx, q, all...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("findings: reading the order of the lists: %w", err)
+	}
+	var got []Finding
+	for r.Next() {
+		var fd Finding
+		if err := r.Scan(&fd.AssetID, &fd.SoftwareID, &fd.FixKey, &fd.CVE, &fd.Urgency); err != nil {
+			_ = r.Close()
+			return nil, nil, fmt.Errorf("findings: reading the order of the lists: %w", err)
+		}
+		got = append(got, fd)
+	}
+	if err := errors.Join(r.Err(), r.Close()); err != nil {
+		return nil, nil, fmt.Errorf("findings: reading the order of the lists: %w", err)
+	}
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, u := range ps.open() {
+		if ps.rowsSelect(f, u) && ps.statusSelects(f, u) {
+			got = append(got, u.f)
+		}
+	}
+	if len(got) == 0 {
+		return steps, devices, nil
+	}
+	cves := make([]string, 0, len(got))
+	for _, fd := range got {
+		cves = append(cves, fd.CVE)
+	}
+	facts, err := s.cfg.Urgency.Facts(ctx, uniqueIDs(cves))
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "findings: the EPSS and publication days of the lists could not be read; the cards keep their layer's order", "error", err)
+		return steps, devices, nil
+	}
+	better := func(m map[string]rankAt, k string, x rankAt) {
+		if cur, ok := m[k]; !ok || x.compare(cur) < 0 {
+			m[k] = x
+		}
+	}
+	for _, fd := range got {
+		x := rankAt{urgency: fd.Urgency, rank: rankOf(facts[fd.CVE])}
+		k, _ := blocks.step(fd)
+		better(steps, k, x)
+		better(devices, fd.AssetID, x)
+	}
+	return steps, devices, nil
 }
 
 // stepSeverity is the worst severity band (4 critical … 0 none, -1 unscored) of the findings f selects under each step, for the

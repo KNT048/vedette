@@ -146,6 +146,7 @@ func urgencyFacts(ctx context.Context, r *feeds.UrgencyReader, cves []string) (m
 		if f.Published != nil {
 			c.Published = *f.Published
 		}
+		c.EPSS = f.EPSS
 		out[cve] = c
 	}
 	return out, nil

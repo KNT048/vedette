@@ -60,6 +60,9 @@ type CVEFacts struct {
 	// Automatable is CISA's SSVC "automatable" decision point ("yes", "no"; "" when not given).
 	Automatable string
 	Published   time.Time // zero when not known
+	// EPSS is FIRST's score of the CVE being exploited soon; nil when none. It orders the findings of a layer in the lists (rowRank) and
+	// decides no layer.
+	EPSS *float64
 }
 
 // Target is the device and software line a finding is on, as its urgency reads them.

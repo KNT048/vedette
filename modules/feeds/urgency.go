@@ -21,12 +21,13 @@ type UrgencySignal struct {
 
 // UrgencyFacts is what the box holds about one CVE that the urgency of its findings reads: its signals of the feeds that are on (an
 // exploited list's entry is one: the list writes its signal row with the entry), the CVSS score PickCVSS picks, CISA's SSVC
-// "automatable" and the publication day.
+// "automatable", the publication day and the EPSS score (FIRST's, feeds_epss), which orders a layer's findings and decides none.
 type UrgencyFacts struct {
 	Signals     []UrgencySignal
 	CVSS        *CVSS
 	Automatable string // "" when not given
 	Published   *time.Time
+	EPSS        *float64 // nil when FIRST gives none
 }
 
 // sourceLoad is what the urgency reads of a signal source: whether it is on, and when its first load ended.
@@ -72,6 +73,9 @@ func (r *UrgencyReader) Facts(ctx context.Context, cves []string) (map[string]Ur
 			return nil, err
 		}
 		if err := readUrgencyLists(ctx, r.q, string(part), out); err != nil {
+			return nil, err
+		}
+		if err := readUrgencyEPSS(ctx, r.q, string(part), out); err != nil {
 			return nil, err
 		}
 	}
@@ -227,6 +231,26 @@ AND NOT EXISTS (SELECT 1 FROM feeds_signal s WHERE s.cve = k.cve AND s.kind = 'e
 		f := out[cve]
 		f.Signals = append(f.Signals, UrgencySignal{Signal: Signal{CVE: cve, Kind: SignalExploited, Source: src, FirstSeen: day, StoredAt: day, LastSeen: day,
 			Qualifies: true, URL: kevListURL[src]}})
+		out[cve] = f
+	}
+	return errors.Join(rows.Err(), rows.Close())
+}
+
+// readUrgencyEPSS adds each CVE's EPSS score (feeds_epss, as EPSSOf reads it).
+func readUrgencyEPSS(ctx context.Context, q *sql.DB, cves string, out map[string]UrgencyFacts) error {
+	rows, err := q.QueryContext(ctx, `SELECT e.cve, e.epss FROM json_each(?) j JOIN feeds_epss e ON e.cve = j.value WHERE e.epss IS NOT NULL`, cves)
+	if err != nil {
+		return fmt.Errorf("feeds: urgency facts: %w", err)
+	}
+	for rows.Next() {
+		var cve string
+		var score float64
+		if err := rows.Scan(&cve, &score); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("feeds: urgency facts: %w", err)
+		}
+		f := out[cve]
+		f.EPSS = &score
 		out[cve] = f
 	}
 	return errors.Join(rows.Err(), rows.Close())

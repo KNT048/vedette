@@ -35,6 +35,7 @@ import { AiFoundCount } from './FoundByAi'
 import { HandleDialog } from './HandleDialog'
 import { NotAdded, NotAddedMark } from './NotAdded'
 import { OtherHardwareDevice, OtherHardwareLine, OtherHardwareTag, type Handling } from './OtherHardware'
+import { rowOrder } from './order'
 import { asAsset, deviceIcon, deviceLink, ExternalTag, FixLink, OlderCount, OlderTag, RansomwareTag, RestTag, shortLine, useFixTitle, usePublicKind } from './parts'
 import { useStepWords } from './rest'
 import { when } from './sections'
@@ -54,8 +55,8 @@ const worst = (s: SeverityCounts) => BANDS.find((b) => s[b] > 0) ?? null
 /** The worst severity of a block with its highest score (its rows are loaded with it). */
 const top = (b: FixBlock) => { const band = worst(b.severity); const score = Math.max(-1, ...b.findings.map((f) => f.severity?.score ?? -1)); return band ? { band, score: score >= 0 ? score : null } : null }
 const isOpenStatus = (s: string): s is OpenFindingStatus => (OPEN_FINDING_STATUSES as readonly string[]).includes(s)
-const layer = (s: string) => { const i = (OPEN_FINDING_STATUSES as readonly string[]).indexOf(s); return i < 0 ? 9 : i }
-const byUrgency = (a: Item, b: Item) => layer(a.row.status) - layer(b.row.status) || (b.row.severity?.score ?? -1) - (a.row.severity?.score ?? -1) || a.row.cve.localeCompare(b.row.cve)
+/** Rows of several blocks (a fix over several devices) in the lists' one order (rowOrder): status, EPSS, the newer CVE, severity. */
+const byUrgency = (a: Item, b: Item) => rowOrder(a.row, b.row)
 const fmt = (n: number) => n.toLocaleString('en-US')
 /** A line the vendor has no fix for yet, at the least urgent status: nothing to install, so it waits after the device's updates. */
 const waits = (b: FixBlock) => b.fix.kind === 'none_yet' && b.status === 'update_recommended'

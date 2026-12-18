@@ -348,7 +348,9 @@ export const CveRow = z.object({
   other_hardware: OtherHardware.nullable().describe('The same as the finding\'s View: the vendor lists the CVE only on other hardware than the device\'s model. The device\'s list offers "Not relevant" for all such findings at once, but for an exploited CVE (kept exploited), one at a time. null otherwise and once handled'),
   ransomware: z.boolean().describe('The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the Ransomware tag, on a device or a public target alike'),
   rest_fix: Fix.nullable().describe('The CVE\'s own fix when the step it is listed under names a release not known to fix it (part of the step\'s rest): the row says what it needs instead ("needs 15.1R7-S7", "no fixed release named"). null when the step\'s release fixes it'),
-  older: z.boolean().describe('An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the "Older CVE" tag, which says why it comes last; never "possible": the version is affected. Computed by the server from the CVE\'s publication day, which the row does not carry'),
+  older: z.boolean().describe('An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the "Older CVE" tag, which says why it comes last; never "possible": the version is affected. Computed by the server from the CVE\'s publication day and the finding\'s status'),
+  epss: z.number().min(0).max(1).nullable().describe('FIRST\'s EPSS score of the CVE; null when none. Orders the rows of one status: the highest first (none last)'),
+  published: z.iso.date().nullable().describe('The day NVD published the CVE (YYYY-MM-DD); null when not known. After EPSS, the newer CVE comes first. Rows are ordered by status, then epss, then published, then severity, then the CVE id, on the server and wherever the page puts several blocks\' rows together'),
 }).describe('One CVE of a list, a link to its finding, with the status lines its finding\'s page shows')
 export const StepRest = z.object({
   fix: Fix.describe('Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream release of a distribution\'s package, or a package only a subscription carries'),
@@ -373,7 +375,7 @@ export const FixBlock = z.object({
   status: OpenStatus.describe('The most urgent status inside the block'),
   cause: cve.describe('The CVE that gives the block its status'),
   severity: SeverityCounts,
-  findings: z.array(CveRow).min(1).describe('Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id'),
+  findings: z.array(CveRow).min(1).describe('Every open finding of the block: the most urgent status first, then the highest EPSS (none last), then the newer CVE, then the most severe (no score last), then the CVE id. cause is the first'),
   ai_found: z.number().int().min(0).describe('How many of its findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it'),
   community_found: z.number().int().min(0).describe('How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says "N found by your AI" for the rest and "From the community" for these'),
   older: z.number().int().min(0).describe('How many of its findings are older CVEs (CveRow.older): the block says "N of these are older CVEs, published before <day>" without opening it'),

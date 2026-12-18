@@ -95328,8 +95328,8 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItem struct {
 	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says
 	// "N found by your AI" for the rest and "From the community" for these.
 	CommunityFound int `json:"community_found"`
-	// Every open finding of the block, the most severe first (no score last), then the most urgent, then
-	// the CVE id.
+	// Every open finding of the block: the most urgent status first, then the highest EPSS (none last),
+	// then the newer CVE, then the most severe (no score last), then the CVE id. cause is the first.
 	Findings []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem `json:"findings"`
 	Fix      FindingsGetFindingsDevicesOKItemsItemBlocksItemFix            `json:"fix"`
 	// The block's release is on another release line than the device runs (Junos OS 15.1 → 23.2): the
@@ -95481,6 +95481,9 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	// by your AI", with the source and "Not right?".
 	Community bool   `json:"community"`
 	Cve       string `json:"cve"`
+	// FIRST's EPSS score of the CVE; null when none. Orders the rows of one status: the highest first
+	// (none last).
+	Epss NilFloat64 `json:"epss"`
 	// The same as the finding's View: the held line under the status.
 	Held NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld `json:"held"`
 	// The finding.
@@ -95488,13 +95491,17 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	// An older CVE with no evidence of exploitation: published more than 12 months ago (outside the
 	// reporting window by its age) and rated at a status that needs no evidence (critical_edge or
 	// update_recommended). The row carries the "Older CVE" tag, which says why it comes last; never
-	// "possible": the version is affected. Computed by the server from the CVE's publication day, which
-	// the row does not carry.
+	// "possible": the version is affected. Computed by the server from the CVE's publication day and the
+	// finding's status.
 	Older bool `json:"older"`
 	// The same as the finding's View: the vendor lists the CVE only on other hardware than the device's
 	// model. The device's list offers "Not relevant" for all such findings at once, but for an exploited
 	// CVE (kept exploited), one at a time. null otherwise and once handled.
 	OtherHardware NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware `json:"other_hardware"`
+	// The day NVD published the CVE (YYYY-MM-DD); null when not known. After EPSS, the newer CVE comes
+	// first. Rows are ordered by status, then epss, then published, then severity, then the CVE id, on the
+	// server and wherever the page puts several blocks' rows together.
+	Published NilDate `json:"published"`
 	// The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the
 	// Ransomware tag, on a device or a public target alike.
 	Ransomware bool `json:"ransomware"`
@@ -95536,6 +95543,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetCve() s
 	return s.Cve
 }
 
+// GetEpss returns the value of Epss.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetEpss() NilFloat64 {
+	return s.Epss
+}
+
 // GetHeld returns the value of Held.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetHeld() NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld {
 	return s.Held
@@ -95554,6 +95566,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetOlder()
 // GetOtherHardware returns the value of OtherHardware.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetOtherHardware() NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware {
 	return s.OtherHardware
+}
+
+// GetPublished returns the value of Published.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetPublished() NilDate {
+	return s.Published
 }
 
 // GetRansomware returns the value of Ransomware.
@@ -95611,6 +95628,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetCve(val
 	s.Cve = val
 }
 
+// SetEpss sets the value of Epss.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetEpss(val NilFloat64) {
+	s.Epss = val
+}
+
 // SetHeld sets the value of Held.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetHeld(val NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) {
 	s.Held = val
@@ -95629,6 +95651,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetOlder(v
 // SetOtherHardware sets the value of OtherHardware.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetOtherHardware(val NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) {
 	s.OtherHardware = val
+}
+
+// SetPublished sets the value of Published.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetPublished(val NilDate) {
+	s.Published = val
 }
 
 // SetRansomware sets the value of Ransomware.
@@ -115734,8 +115761,8 @@ type FindingsGetFindingsOverviewOKFirstItemBlock struct {
 	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says
 	// "N found by your AI" for the rest and "From the community" for these.
 	CommunityFound int `json:"community_found"`
-	// Every open finding of the block, the most severe first (no score last), then the most urgent, then
-	// the CVE id.
+	// Every open finding of the block: the most urgent status first, then the highest EPSS (none last),
+	// then the newer CVE, then the most severe (no score last), then the CVE id. cause is the first.
 	Findings []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem `json:"findings"`
 	Fix      FindingsGetFindingsOverviewOKFirstItemBlockFix            `json:"fix"`
 	// The block's release is on another release line than the device runs (Junos OS 15.1 → 23.2): the
@@ -115887,6 +115914,9 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	// by your AI", with the source and "Not right?".
 	Community bool   `json:"community"`
 	Cve       string `json:"cve"`
+	// FIRST's EPSS score of the CVE; null when none. Orders the rows of one status: the highest first
+	// (none last).
+	Epss NilFloat64 `json:"epss"`
 	// The same as the finding's View: the held line under the status.
 	Held NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld `json:"held"`
 	// The finding.
@@ -115894,13 +115924,17 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	// An older CVE with no evidence of exploitation: published more than 12 months ago (outside the
 	// reporting window by its age) and rated at a status that needs no evidence (critical_edge or
 	// update_recommended). The row carries the "Older CVE" tag, which says why it comes last; never
-	// "possible": the version is affected. Computed by the server from the CVE's publication day, which
-	// the row does not carry.
+	// "possible": the version is affected. Computed by the server from the CVE's publication day and the
+	// finding's status.
 	Older bool `json:"older"`
 	// The same as the finding's View: the vendor lists the CVE only on other hardware than the device's
 	// model. The device's list offers "Not relevant" for all such findings at once, but for an exploited
 	// CVE (kept exploited), one at a time. null otherwise and once handled.
 	OtherHardware NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware `json:"other_hardware"`
+	// The day NVD published the CVE (YYYY-MM-DD); null when not known. After EPSS, the newer CVE comes
+	// first. Rows are ordered by status, then epss, then published, then severity, then the CVE id, on the
+	// server and wherever the page puts several blocks' rows together.
+	Published NilDate `json:"published"`
 	// The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the
 	// Ransomware tag, on a device or a public target alike.
 	Ransomware bool `json:"ransomware"`
@@ -115942,6 +115976,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetCve() strin
 	return s.Cve
 }
 
+// GetEpss returns the value of Epss.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetEpss() NilFloat64 {
+	return s.Epss
+}
+
 // GetHeld returns the value of Held.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetHeld() NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld {
 	return s.Held
@@ -115960,6 +115999,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetOlder() boo
 // GetOtherHardware returns the value of OtherHardware.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetOtherHardware() NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware {
 	return s.OtherHardware
+}
+
+// GetPublished returns the value of Published.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetPublished() NilDate {
+	return s.Published
 }
 
 // GetRansomware returns the value of Ransomware.
@@ -116017,6 +116061,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetCve(val str
 	s.Cve = val
 }
 
+// SetEpss sets the value of Epss.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetEpss(val NilFloat64) {
+	s.Epss = val
+}
+
 // SetHeld sets the value of Held.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetHeld(val NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) {
 	s.Held = val
@@ -116035,6 +116084,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetOlder(val b
 // SetOtherHardware sets the value of OtherHardware.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetOtherHardware(val NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) {
 	s.OtherHardware = val
+}
+
+// SetPublished sets the value of Published.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetPublished(val NilDate) {
+	s.Published = val
 }
 
 // SetRansomware sets the value of Ransomware.

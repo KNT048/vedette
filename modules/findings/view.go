@@ -25,8 +25,10 @@ type View struct {
 	Severity *CVSS     // the CVE's CVSS base score; nil when not scored yet
 	// SafeCheck: a safe vulnerability check exists for the CVE (ServiceConfig.SafeCheck) and the device has an address to run it on.
 	SafeCheck bool
-	// older: an older CVE with no evidence of exploitation (markOlder); set on the lists' rows only.
+	// older: an older CVE with no evidence of exploitation; rank: the row's EPSS and publication day (listFacts); set on the lists'
+	// rows only.
 	older bool
+	rank  rowRank
 
 	// Only on the finding's own read (Service.View):
 	Reasons []ViewReason // every layer of 1..4 that applies at or below the stored layer, most urgent first
@@ -540,8 +542,12 @@ type cveRowJS struct {
 	Ransomware bool `json:"ransomware"`
 	// RestFix is the CVE's own fix when the step it is listed under names a release not known to fix it (the step's rest); nil otherwise
 	RestFix *fixJS `json:"rest_fix"`
-	// Older: an older CVE with no evidence of exploitation (View.older, markOlder): the row's "Older CVE" tag
+	// Older: an older CVE with no evidence of exploitation (View.older, listFacts): the row's "Older CVE" tag
 	Older bool `json:"older"`
+	// EPSS and Published (YYYY-MM-DD) order the rows of a layer (rowRank), also where the page puts several blocks' rows together; nil
+	// when not known.
+	EPSS      *float64 `json:"epss"`
+	Published *string  `json:"published"`
 }
 
 // otherHardwareJS is contract.ts OtherHardware.
@@ -586,38 +592,38 @@ func foundByCommunity(f Finding) bool {
 
 // cveRow is one CVE of a list with the status lines its finding's page shows: the reasons of its urgency and how it is known.
 func cveRow(v View) cveRowJS {
-	return cveRowJS{ID: v.Finding.ID, CVE: v.Finding.CVE, Status: v.Status(), Severity: severityJS(v.Severity), Verified: string(v.Finding.Verified),
+	r := cveRowJS{ID: v.Finding.ID, CVE: v.Finding.CVE, Status: v.Status(), Severity: severityJS(v.Severity), Verified: string(v.Finding.Verified),
 		Check: v.SafeCheck, Urgency: urgencyOf(v), Verification: verificationOf(v.Finding, v.Events), Held: heldOf(v.Finding, v.Events), AI: foundByAI(v.Finding),
-		Community: foundByCommunity(v.Finding), OtherHardware: otherHardwareOf(v.Finding), Older: v.older}
+		Community: foundByCommunity(v.Finding), OtherHardware: otherHardwareOf(v.Finding), Older: v.older, EPSS: v.rank.epss}
+	if p := v.rank.published; !p.IsZero() {
+		day := p.UTC().Format(time.DateOnly)
+		r.Published = &day
+	}
+	return r
 }
 
-// markOlder marks the views of an older CVE with no evidence of exploitation (View.older): its CVE was published more than OlderAfter
-// ago (it is outside the reporting window by its age) and the finding is rated at a layer that needs no evidence (4 or 5: no attack
-// here, no exploited list or statement, no public exploit). The lists say so on the row and count them per fix, so a person sees why
-// such a finding comes last; evidence first, age second. The publication days are the urgency's inputs (one read per list); without
-// them nothing is marked.
-func (s *Service) markOlder(ctx context.Context, vs []View) {
-	if s.cfg.Urgency.Facts == nil {
+// listFacts reads, once per list, what orders and marks its rows from the urgency's inputs: each row's EPSS and its CVE's publication
+// day (View.rank, rowRank), and whether it is an older CVE with no evidence of exploitation (View.older: published more than OlderAfter
+// ago, rated at a layer that needs no evidence, 4 or 5). The lists tag such a row and count them per fix, so a person sees why it
+// comes last; evidence first, age second. Without the inputs nothing is read: the rows keep the order of their layer and severity.
+func (s *Service) listFacts(ctx context.Context, vs []View) {
+	if s.cfg.Urgency.Facts == nil || len(vs) == 0 {
 		return
 	}
-	var cves []string
+	cves := make([]string, 0, len(vs))
 	for _, v := range vs {
-		if v.Finding.Urgency >= UrgencyCriticalEdge {
-			cves = append(cves, v.Finding.CVE)
-		}
-	}
-	if len(cves) == 0 {
-		return
+		cves = append(cves, v.Finding.CVE)
 	}
 	facts, err := s.cfg.Urgency.Facts(ctx, uniqueIDs(cves))
 	if err != nil {
-		s.cfg.Log.WarnContext(ctx, "findings: the publication days of list rows could not be read; no row is marked older", "error", err)
+		s.cfg.Log.WarnContext(ctx, "findings: the EPSS and publication days of list rows could not be read; the rows keep their layer's order", "error", err)
 		return
 	}
 	cut := s.now().Add(-OlderAfter)
 	for i := range vs {
-		p := facts[vs[i].Finding.CVE].Published
-		vs[i].older = vs[i].Finding.Urgency >= UrgencyCriticalEdge && !p.IsZero() && p.Before(cut)
+		c := facts[vs[i].Finding.CVE]
+		vs[i].rank = rankOf(c)
+		vs[i].older = vs[i].Finding.Urgency >= UrgencyCriticalEdge && !c.Published.IsZero() && c.Published.Before(cut)
 	}
 }
 

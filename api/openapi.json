@@ -60052,7 +60052,33 @@
                                       },
                                       "older": {
                                         "type": "boolean",
-                                        "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag, which says why it comes last; never \"possible\": the version is affected. Computed by the server from the CVE's publication day, which the row does not carry"
+                                        "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag, which says why it comes last; never \"possible\": the version is affected. Computed by the server from the CVE's publication day and the finding's status"
+                                      },
+                                      "epss": {
+                                        "anyOf": [
+                                          {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "FIRST's EPSS score of the CVE; null when none. Orders the rows of one status: the highest first (none last)"
+                                      },
+                                      "published": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "date",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The day NVD published the CVE (YYYY-MM-DD); null when not known. After EPSS, the newer CVE comes first. Rows are ordered by status, then epss, then published, then severity, then the CVE id, on the server and wherever the page puts several blocks' rows together"
                                       }
                                     },
                                     "required": [
@@ -60070,12 +60096,14 @@
                                       "other_hardware",
                                       "ransomware",
                                       "rest_fix",
-                                      "older"
+                                      "older",
+                                      "epss",
+                                      "published"
                                     ],
                                     "additionalProperties": false,
                                     "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
                                   },
-                                  "description": "Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id"
+                                  "description": "Every open finding of the block: the most urgent status first, then the highest EPSS (none last), then the newer CVE, then the most severe (no score last), then the CVE id. cause is the first"
                                 },
                                 "ai_found": {
                                   "type": "integer",
@@ -63600,7 +63628,33 @@
                                     },
                                     "older": {
                                       "type": "boolean",
-                                      "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag, which says why it comes last; never \"possible\": the version is affected. Computed by the server from the CVE's publication day, which the row does not carry"
+                                      "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag, which says why it comes last; never \"possible\": the version is affected. Computed by the server from the CVE's publication day and the finding's status"
+                                    },
+                                    "epss": {
+                                      "anyOf": [
+                                        {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "FIRST's EPSS score of the CVE; null when none. Orders the rows of one status: the highest first (none last)"
+                                    },
+                                    "published": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "The day NVD published the CVE (YYYY-MM-DD); null when not known. After EPSS, the newer CVE comes first. Rows are ordered by status, then epss, then published, then severity, then the CVE id, on the server and wherever the page puts several blocks' rows together"
                                     }
                                   },
                                   "required": [
@@ -63618,12 +63672,14 @@
                                     "other_hardware",
                                     "ransomware",
                                     "rest_fix",
-                                    "older"
+                                    "older",
+                                    "epss",
+                                    "published"
                                   ],
                                   "additionalProperties": false,
                                   "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
                                 },
-                                "description": "Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id"
+                                "description": "Every open finding of the block: the most urgent status first, then the highest EPSS (none last), then the newer CVE, then the most severe (no score last), then the CVE id. cause is the first"
                               },
                               "ai_found": {
                                 "type": "integer",

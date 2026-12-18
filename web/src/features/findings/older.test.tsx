@@ -3,7 +3,10 @@
 import { describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { render } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { renderApp } from '@/test/render'
+import { CveList } from '@/components/common/status'
 import { records } from './modelMocks'
 
 const T = { timeout: 8000 }
@@ -43,5 +46,20 @@ describe('Older CVEs in the lists', () => {
     const table = await screen.findByRole('region', { name: 'Open findings by fix' }, T)
     await userEvent.click(await within(table).findByRole('button', { name: /MongoDB/ }, T))
     expect(await within(table).findByTestId('older-count', {}, T)).toHaveTextContent(/^1 of these is an older CVE, published before /)
+  })
+})
+
+// The device page's fix block keeps the server's order of its rows (urgency, EPSS, the newer CVE, then severity): an older tier-5 CVE
+// with EPSS 0.4 above a tier-5 one with EPSS 0.01 even when that one is critical.
+describe('CveList, ordered', () => {
+  it('keeps the order it is given instead of the most severe first', () => {
+    const items = [
+      { cve: 'CVE-2026-3', status: 'public_exploit' as const, severity: { score: 5.0, band: 'medium' as const } },
+      { cve: 'CVE-2022-5', status: 'update_recommended' as const, severity: { score: 6.0, band: 'medium' as const } },
+      { cve: 'CVE-2026-6', status: 'update_recommended' as const, severity: { score: 9.8, band: 'critical' as const } },
+    ]
+    const { container } = render(<MemoryRouter><CveList rows ordered all label="CVEs" items={items} /></MemoryRouter>)
+    const shown = [...container.querySelectorAll('li')].map((li) => li.textContent?.match(/CVE-\d+-\d+/)?.[0])
+    expect(shown).toEqual(['CVE-2026-3', 'CVE-2022-5', 'CVE-2026-6'])
   })
 })

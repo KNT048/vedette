@@ -84,6 +84,9 @@ export interface FindingRecord {
   other_hardware?: OtherHardware | null
   /** Its CVE was published more than 12 months ago (the backend reads the day from the catalogue): at layer 4 or 5, an older CVE. */
   older?: boolean
+  /** The CVE's EPSS score and publication day (YYYY-MM-DD), which order a list's rows; none when not set. */
+  epss?: number | null
+  published?: string | null
 }
 
 /** A question only a person can answer (not a finding). */

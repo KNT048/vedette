@@ -13,6 +13,7 @@ import { startOutcome } from '@/mocks/outcome'
 import { assetsStore, isOn } from '@/mocks/stores'
 import { matchedVia } from '@/mocks/match'
 import kev from '@/mocks/fixtures/kev.json'
+import { rowOrder } from './order'
 import { SAMPLE_SEVERITY, seedFindingRecords, seedQuestions, type FindingRecord, type QuestionRecord } from '@/mocks/seed/findings'
 import type { Asset, Finding } from '@/lib/types'
 import { displayName } from '@/features/inventory/nameOf'
@@ -183,7 +184,8 @@ const olderCount = (l: FindingRecord[]) => l.filter(olderOf).length
 const cveRow = (r: FindingRecord, step?: FindingRecord['fix']): CveRow => ({ id: r.id, cve: r.cve, status: statusOf(r), severity: severityOf(r.cve), verified: r.verified, safe_check: SAFE_CHECKS.has(r.cve),
   urgency: { layer: r.layer, since: r.urgency_at, reasons: r.reasons, internet: r.internet },
   verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at }, held: heldOf(r), ai: aiFound(r), community: communityFound(r),
-  other_hardware: otherHardwareOf(r), ransomware: RANSOMWARE.has(r.cve), rest_fix: step && !sameFix(r.fix, step) ? { channel: 'public' as const, ...r.fix } : null, older: olderOf(r) })
+  other_hardware: otherHardwareOf(r), ransomware: RANSOMWARE.has(r.cve), rest_fix: step && !sameFix(r.fix, step) ? { channel: 'public' as const, ...r.fix } : null, older: olderOf(r),
+  epss: r.epss ?? null, published: r.published ?? null })
 /** The held line of an open finding the data no longer detects (the backend's Evidence.Held). */
 const heldOf = (r: FindingRecord): Held | null => (r.state === 'open' && r.held ? { note: null, version: null, ...r.held } : null)
 /** The vendor lists the CVE only on other hardware than the device's model (the backend's Evidence.Hardware): open findings only. */
@@ -240,7 +242,7 @@ function restOf(l: FindingRecord[], step: FindingRecord['fix']): StepRest[] {
 function block(l: FindingRecord[]): FixBlock {
   const step = stepOf(l[0]!)
   const top = mostUrgent(l)
-  return { fix: { channel: 'public' as const, ...step }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: [...l].sort(bySeverity).map((r) => cveRow(r, step)), ai_found: aiCount(l), community_found: communityCount(l), older: olderCount(l),
+  return { fix: { channel: 'public' as const, ...step }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: l.map((r) => cveRow(r, step)).sort(rowOrder), ai_found: aiCount(l), community_found: communityCount(l), older: olderCount(l),
     rest: restOf(l, step), line_change: false, cause_rest: !sameFix(top.fix, step) }
 }
 const groupBy = <T>(l: T[], key: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of l) m.set(key(x), [...(m.get(key(x)) ?? []), x]); return m }

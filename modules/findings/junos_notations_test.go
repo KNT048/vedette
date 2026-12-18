@@ -103,15 +103,58 @@ func TestWordsRow_LeavesTheOtherRowsAsTheUnreadMarkerDid(t *testing.T) {
 	}
 }
 
-// A release inside a words row is affected even when an exact row of the record says its train is fixed: the affected side wins.
-func TestWordsRow_AffectedWinsOverAnExactRow(t *testing.T) {
+// The vendor's release notation outranks words: where an exact row of the record speaks for the device's line, a words row raises
+// nothing (the exact rows decide, the words row stays unread), and a release the vendor states unaffected is never raised.
+func TestWordsRow_YieldsToTheExactAndUnaffectedRowsOfItsLine(t *testing.T) {
 	t.Parallel()
 	rows := notationsRows(t, [3]string{"12.3", "12.3R12-S16", ""}, [3]string{"12.3 prior to 12.3R20", "", "12.3 prior to 12.3R20"})
-	if r, ok := notationsJudge("12.3R15", rows); !ok || r.verdict.State != versionscheme.Affected || r.verdict.Fix != nil {
-		t.Errorf("12.3R15 inside the prose row: %+v (ok %v)", r.verdict, ok)
+	if r, ok := notationsJudge("12.3R15", rows); ok && r.verdict.State == versionscheme.Affected {
+		t.Errorf("12.3R15 is past the exact row's fix but raised by the prose row: %+v", r.verdict)
 	}
 	if r, ok := notationsJudge("12.3R5", rows); !ok || r.verdict.State != versionscheme.Affected || r.verdict.Fix == nil || r.verdict.Fix.Label != "12.3R12-S16" {
-		t.Errorf("12.3R5 inside both: %+v (ok %v), want the exact row's fix 12.3R12-S16", r.verdict, ok)
+		t.Errorf("12.3R5 inside the exact row: %+v (ok %v), want its fix 12.3R12-S16", r.verdict, ok)
+	}
+	// a release the record states unaffected, beside "22.2*"
+	star := notationsRows(t, [3]string{"22.2", "22.2*", ""})
+	sp, _ := versionscheme.Junos.Span("22.2R3-S5", "", "22.2R3-S5")
+	unaffected := append(star, SchemedRange{Product: star[0].Product, Scheme: versionscheme.Junos, Span: sp, Origin: RangeCNA, Unaffected: true, Complete: true, VendorCNA: true})
+	if r, ok := notationsJudge("22.2R3-S5", unaffected); ok && r.verdict.State == versionscheme.Affected {
+		t.Errorf("22.2R3-S5 is stated unaffected but raised by the wildcard: %+v", r.verdict)
+	}
+	if r, ok := notationsJudge("22.2R1", star); !ok || r.verdict.State != versionscheme.Affected {
+		t.Errorf("the wildcard alone no longer raises 22.2R1: %+v (ok %v)", r.verdict, ok)
+	}
+}
+
+// A words row of other hardware that is set aside for the device's trusted model (otherHardware) raises nothing on that device.
+func TestWordsRow_OfOtherHardwareDoesNotRaise(t *testing.T) {
+	t.Parallel()
+	rows := notationsRows(t, [3]string{"15.1", "15.1*", ""})
+	rows[0].Platforms = []string{"SRX Series"}
+	a := snmpEX4200()
+	a.Software = []Software{{ID: "s-ex", Display: "Juniper Junos OS", Vendor: "Juniper", Product: "Junos OS", Version: "15.1R7.9", Source: "snmp"}}
+	v := Vuln{CVE: "CVE-2099-74002", NVDAnswered: true, Origin: RangeCNA, Schemed: rows}
+	if r := MatchAsset(a, []Vuln{v}, nil, t0); len(r.New) != 0 {
+		t.Errorf("an SRX-only words row raised an EX4200: %+v", r.New)
+	}
+	rows[0].Platforms = []string{"EX Series"} // may be the device's: still raises
+	if r := MatchAsset(a, []Vuln{v}, nil, t0); len(r.New) == 0 {
+		t.Error("a words row that may be the device's no longer raises")
+	}
+}
+
+// A claim (a community or advisory range) is the vendor's fix or proof, which words never are: its readers take release notation only.
+func TestClaimRange_NeverReadsWords(t *testing.T) {
+	t.Parallel()
+	x := CheckID{Product: productid.Key("Juniper", "Junos OS"), Version: "22.2R1"}
+	if inClaimRange(x, "22.2", "22.2*", "") {
+		t.Error("a claim range read from a wildcard")
+	}
+	if !inClaimRange(x, "22.2", "22.2R3", "") {
+		t.Error("a claim range of releases no longer reads")
+	}
+	if _, ok := versionscheme.Junos.ReleaseSpan("22.2", "22.2*", ""); ok {
+		t.Error("ReleaseSpan reads words")
 	}
 }
 

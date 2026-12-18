@@ -16,6 +16,7 @@ func TestJunosBranches(t *testing.T) {
 		want              []Branch // nil: not read
 	}{
 		{"CVE-2020-1631 18.4", "18.4", "18.4R1-S7, 18.4R3-S2", []Branch{{"18.4", "18.4R1-S7"}, {"18.4R2", "18.4R3-S2"}}},
+		{"a plain last release next to a service release", "18.4", "18.4R1-S7, 18.4R3", []Branch{{"18.4", "18.4R1-S7"}, {"18.4R2", "18.4R3"}}},
 		{"CVE-2020-1631 19.1", "19.1", "19.1R1-S5, 19.1R3-S1", []Branch{{"19.1", "19.1R1-S5"}, {"19.1R2", "19.1R3-S1"}}},
 		{"two neighbouring branches", "17.4", "17.4R2-S11, 17.4R3-S2", []Branch{{"17.4", "17.4R2-S11"}, {"17.4R3", "17.4R3-S2"}}},
 		{"a plain release fixes its branch from its first", "18.4", "18.4R1-S7, 18.4R2", []Branch{{"18.4", "18.4R1-S7"}}},

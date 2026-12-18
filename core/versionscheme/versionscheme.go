@@ -255,6 +255,12 @@ func (s *Scheme) Span(start, endExcl, endIncl string) (Span, bool) {
 	return s.words(start, endExcl, endIncl)
 }
 
+// ReleaseSpan is Span for a range written in release notation only: never one read from words (Span.Words). For a reader that judges a
+// range as the vendor's fix or proof (an advisory's list, a community claim), which words never are.
+func (s *Scheme) ReleaseSpan(start, endExcl, endIncl string) (Span, bool) {
+	return s.releaseSpan(start, endExcl, endIncl)
+}
+
 // releaseSpan is Span for a range written in release notation.
 func (s *Scheme) releaseSpan(start, endExcl, endIncl string) (Span, bool) {
 	var sp Span

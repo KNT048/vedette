@@ -442,7 +442,7 @@ func judgeTextRanges(rs []textRange, version, build string, scheme *versionschem
 			if r.endIncl {
 				ex, in = "", r.end
 			}
-			sp, okS := scheme.Span(start, ex, in)
+			sp, okS := scheme.ReleaseSpan(start, ex, in)
 			if !okS {
 				continue
 			}

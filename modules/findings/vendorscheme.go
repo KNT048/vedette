@@ -140,15 +140,6 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 			continue
 		}
 		if r.Unread {
-			if r.Span.Words { // an unread row that also raises (feeds RangeScheme: a range read from words)
-				st.raise = append(st.raise, r.Span)
-				if st.scheme == nil {
-					st.scheme = r.Scheme
-				}
-				if origin == "" || r.Origin == RangeCNA {
-					origin = r.Origin
-				}
-			}
 			if hw := trustedModel(a, s); hw != "" && !v.exploited() && r.Scheme != nil && r.Scheme.Name == versionscheme.Junos.Name && len(r.Platforms) > 0 &&
 				deviceFirmware(p) && otherHardware(hw, r.Platforms) && otherFamily(hw, r.Platforms) {
 				// a row the reader could not keep, of hardware of other letters than the device's model (by its own SNMP answer): not
@@ -160,6 +151,15 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 				}
 				st.setAsideModel = hw
 				continue
+			}
+			if r.Span.Words { // a row set aside for other hardware (above) never raises; any other unread row that also raises (feeds RangeScheme: a range read from words)
+				st.raise = append(st.raise, r.Span)
+				if st.scheme == nil {
+					st.scheme = r.Scheme
+				}
+				if origin == "" || r.Origin == RangeCNA {
+					origin = r.Origin
+				}
 			}
 			st.unread, st.unreadLines = true, append(st.unreadLines, r.UnreadLine)
 			continue
@@ -304,13 +304,10 @@ func schemeJudge(a Asset, s Software, in swInfo, v Vuln) (schemeRead, bool) {
 	}
 	out := schemeRead{installed: installed, origin: origin, vendor: p.Vendor, product: cmpOr(p.Display, s.Display), scheme: read, spans: spans,
 		spanRows: rows, st: st}
-	if inside(installed, st.raise) { // a row read from words: affected, and the affected side wins over every other row
+	// A row read from words raises only where no exact or unaffected row of the record speaks for the device's line: the vendor's
+	// release notation outranks words. Where such rows exist the words row stays unread, and the rows below decide as they did.
+	if inside(installed, st.raise) && !namesLine(spans, installed) && !namesLine(st.unaffected, installed) {
 		out.verdict, out.raised = versionscheme.Verdict{State: versionscheme.Affected}, true
-		if scheme != nil && namesLine(spans, installed) {
-			if v := versionscheme.Judge(installed, spans); v.State == versionscheme.Affected {
-				out.verdict, out.raised = v, false // the exact rows name the release that fixes it
-			}
-		}
 		return out, true
 	}
 	if scheme != nil && namesLine(spans, installed) {

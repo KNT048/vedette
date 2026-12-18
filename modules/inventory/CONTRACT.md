@@ -226,7 +226,10 @@ detail is in its doc comment.
   one the lines were identified under (`inv_catalogue_pass`), the job `catalogue-reidentify` identifies every reading again in the
   background and moves it through the write path (`reidentify.go`): a line whose readings all moved is renamed in place (its id
   stays), every touched line is settled, and each changed device gets `inventory.software.changed` (findings matches the whole
-  device on it). A reading that keeps no item follows its line. The pass is resumable and changes nothing when nothing moved.
+  device on it). A reading that keeps no item follows its line. The pass also reads again the OS or firmware every device states
+  (its SNMP answer, its announcements, a person's OS: `syncStatedOS`), as the write path would read it now, so a statement an earlier
+  build stored without a line gets one without waiting for the device to speak again. The pass is resumable and changes nothing when
+  nothing moved.
 - **INV-50** `SoftwareLine` is the one read model of a device's software: the device page reads it, and other modules get it
   through `cmd/vedette/wiring.go`, never from the readings.
 - **INV-24** Agent readings (osquery, Wazuh) not reported again for 30 days are deleted (the job counts only while inventory and
@@ -326,6 +329,18 @@ detail is in its doc comment.
   (`copyFloors`); deleting the device deletes them; re-identifying the lines leaves them alone. No announcement rules other systems
   out (findings `networkStated` reads SNMP and a person only). The window follows the device's own announcements, not the clock. SNMP
   is not part of `StatedOS` (its answer is `SNMPOS` and wins). A refusal mark never makes a device. `TestAnnouncedOS_*`.
+  The same rules hold for the firmware of a device no network-os row reads ("Grandstream GXP1610 firmware 1.0.4.152", "Hikvision firmware
+  V5.5.83 build 190221"): `core/productid` `ReadStatementFor` reads the statement for the maker the device's record gives
+  (`inv_asset.vendor`) when the record has a model at all (a device with none keeps its "nothing to check" question), and the row a
+  network-os row would read wins. The product is the maker's firmware (`ReadOwnFirmware`: the maker's brand, `MakerBrand`, and
+  "<brand> firmware"), with no model in it: the record's model is the winner of its sources (two passive ones take turns, a frame may
+  name the device's address with a model of its own), so a model that changes never moves or removes the line, and the matcher reads
+  the model at match time (findings INV-4k). The text must name the maker as words of its own; the card must be the maker's (`CardIsMaker`: the IEEE organisation of the card
+  and the maker are one maker by string relation, never by a list's rows); the version must be one the generic reader understands
+  (`versionscheme.Shape`) and orders only with another of its own shape and codes (`CompareShaped`). One firmware is one line: a line of
+  part o of the same maker another source holds (an nmap CPE, an agent, a person) with the same version leaves the announcement without a line of its own
+  (`withoutRepeated`). A display longer than its field is clipped where a line is stored. `TestDerivedFirmware*` (`StaysWhenTheModelChanges`,
+  `OfALongModelIsWritten`), `core/productid` `TestDeriveStatement`, `TestReadStatementForIsTheMakersFirmwareWhateverTheModel`.
 - **INV-45** An OS or firmware a person declared is a software line the matcher reads as the device's OS, and a stored decision on
   the device.
 - **INV-10** A product added by hand is matched against the exploited lists at once (`KEV` port); `inventory.match.changed` is

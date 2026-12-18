@@ -26,7 +26,7 @@ func statedUnaffected(in swInfo, v Vuln, key []identity) (Affected, bool) {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		if own, _, _ := entryFor(c, in, key); own && u.Range.Contains(in.ver) == Yes {
+		if own, _, _ := entryFor(c, u, in, key); own && u.Range.Contains(in.ver) == Yes {
 			held = i
 			break
 		}
@@ -40,7 +40,7 @@ func statedUnaffected(in swInfo, v Vuln, key []identity) (Affected, bool) {
 		if err != nil || c.Part.Kind == NA {
 			return Affected{}, false // a row of a product it cannot tell: it may be this one
 		}
-		own, byKey, known := entryFor(c, in, key)
+		own, byKey, known := entryFor(c, af, in, key)
 		if !own && !byKey {
 			if !known {
 				return Affected{}, false

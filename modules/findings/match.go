@@ -1881,7 +1881,7 @@ func nvdNames(in swInfo, v Vuln, affirming bool) bool {
 			!endBound(af.Range) && !af.Range.fromZero() && af.LineFix == "" && (!af.VendorList || !versionEvidence(af)) && (!affirming || !namesPatchLevel(c, af)) {
 			continue
 		}
-		if own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids); own {
+		if own, _ := in.owns(c, af); own {
 			return true
 		}
 		if win && winNamesWindows(c) {
@@ -1945,7 +1945,7 @@ func nvdCandidates(sws []Software, vulns []Vuln) []map[int]bool {
 	for i, s := range sws {
 		vendors[i] = rowVendors(s)
 	}
-	return nvdCandidatesOf(vendors, vulns)
+	return withMakerCandidates(sws, vulns, nvdCandidatesOf(vendors, vulns))
 }
 
 // nvdCandidatesOf is nvdCandidates for rows whose vendors (rowVendors) are already known.
@@ -2060,7 +2060,7 @@ func affectedVendors(rows []Affected) []string {
 // (Microsoft for a Windows release row; edgeIDs keeps Microsoft).
 func rowVendors(s Software) []string {
 	n := identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}
-	out := []string{n.vendor}
+	out := append([]string{n.vendor}, firmwareVendors(s)...)
 	if r := productid.NormVendor(s.Vendor); r != n.vendor { // a CVE record's range of a product the catalogue does not list
 		out = append(out, r)
 	}
@@ -2684,7 +2684,8 @@ func newSWInfo(s Software, osName string) swInfo {
 			}
 		}
 	}
-	if n := (identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}); n.ok() {
+	// a device's own firmware has no name of its own a row is read by: its maker and model name it (firmware.go firmwareIDs)
+	if n := (identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}); n.ok() && !ownFirmware(s) {
 		in.ids = append(append(append(in.ids, n), cpeAliases[n]...), edgeIDs(s.Vendor, s.Product, in.ver)...)
 		if r := recordIdentity(s.Vendor, s.Product); r.ok() {
 			in.ids = append(in.ids, r)
@@ -2742,7 +2743,7 @@ func nvdOthersOnly(in swInfo, v Vuln) string {
 				}
 			}
 		}
-		own, known := appliesTo(c, in.cpe, in.hasCPE, in.ids)
+		own, known := in.owns(c, af)
 		byKey, _ := appliesTo(c, CPE{}, false, key)
 		if own || byKey || !known {
 			return ""
@@ -2824,7 +2825,7 @@ func listsOthersOnly(in swInfo, v Vuln) bool {
 		if err != nil {
 			return false
 		}
-		if own, known := appliesTo(c, in.cpe, in.hasCPE, in.ids); own || !known {
+		if own, known := in.owns(c, af); own || !known {
 			return false
 		}
 	}
@@ -2858,7 +2859,7 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 		if err != nil || c.Part.Kind == NA {
 			return VersionRange{}, "", false, ""
 		}
-		own, _, known := entryFor(c, in, key)
+		own, _, known := entryFor(c, af, in, key)
 		if !known {
 			return VersionRange{}, "", false, ""
 		}
@@ -2974,15 +2975,19 @@ func versionDecides(in swInfo, v Vuln, key []identity) bool {
 		if err != nil || c.Part.Kind == NA || !versionEvidence(af) {
 			return false
 		}
-		own, byKey, _ := entryFor(c, in, key)
+		own, byKey, _ := entryFor(c, af, in, key)
 		return own || byKey
 	})
 }
 
-// entryFor says whether NVD entry c is about the row for decide: it names the row itself (own: its CPE, name or alias, appliesTo) or
-// the KEV entry's own vendor and product (byKey: key, keyIDs; it finds the entry, a No on it alone proves nothing). known is
-// appliesTo's for the row. Reachability reads the same.
-func entryFor(c CPE, in swInfo, key []identity) (own, byKey, known bool) {
+// entryFor says whether NVD entry c (of row af) is about the row for decide: it names the row itself (own: its CPE, name or alias,
+// appliesTo) or the KEV entry's own vendor and product (byKey: key, keyIDs; it finds the entry, a No on it alone proves nothing). known
+// is appliesTo's for the row. A row of a derived firmware line's model it cannot be read against (swInfo.fwUnread) is neither, and not
+// known: no reader, the closing gate's included, draws a verdict or a proof from it. Reachability reads the same.
+func entryFor(c CPE, af Affected, in swInfo, key []identity) (own, byKey, known bool) {
+	if in.fwUnread(c, af) { // a row of the device's own firmware the line cannot be read against: about the device or not, unknown
+		return false, false, false
+	}
 	own, known = appliesTo(c, in.cpe, in.hasCPE, in.ids)
 	byKey, _ = appliesTo(c, CPE{}, false, key)
 	return own, byKey, known
@@ -3028,7 +3033,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 			undecidable = true // cannot tell which product this entry is about
 			continue
 		}
-		own, byKey, known := entryFor(c, in, key)
+		own, byKey, known := entryFor(c, af, in, key)
 		if !own && !byKey {
 			undecidable = undecidable || !known
 			continue
@@ -3160,7 +3165,7 @@ func lostRow(in swInfo, v Vuln, key []identity) bool {
 		if err != nil {
 			return true
 		}
-		own, byKey, known := entryFor(c, in, key)
+		own, byKey, known := entryFor(c, af, in, key)
 		return own || byKey || !known
 	})
 }
@@ -3265,6 +3270,9 @@ type identity struct {
 	// line or the catalogue gives it; it only opens (devMatch.aiGuard) and the closing gate never reads it as the line's product. A
 	// metadata product a person confirmed for the line (AIProduct.Confirmed) is not weak.
 	weak bool
+	// fw: the device's own firmware (firmware.go): any row naming its model, as the maker's spellings, the model's grammar and the row's part
+	// allow; vendor and product are empty.
+	fw *fwName
 }
 
 // recordIdentity is a software's own names as a CVE record's product key is written (feeds' RecordProductKey: "Palo Alto Networks",
@@ -3294,9 +3302,18 @@ func appliesTo(c, sw CPE, hasSW bool, ids []identity) (match, known bool) {
 	}
 	cv, cp, ok := c.normNames()
 	if !ok {
-		return false, false
+		return fwApplies(c, ids)
 	}
+	unsure := false
 	for _, i := range ids {
+		if i.fw != nil {
+			m, k := i.fw.applies(c)
+			if m {
+				return true, true
+			}
+			unsure = unsure || !k
+			continue
+		}
 		if i.record && c.Part.Kind != Any {
 			continue
 		}
@@ -3304,7 +3321,7 @@ func appliesTo(c, sw CPE, hasSW bool, ids []identity) (match, known bool) {
 			return true, true
 		}
 	}
-	return false, true
+	return false, !unsure
 }
 
 // versionKnown reports whether ver is a real, comparable version.
@@ -3586,7 +3603,7 @@ func (d *devMatch) speakIndex() *speakIndex {
 			}
 		}
 		for _, id := range in.ids {
-			if id.prefix {
+			if id.prefix || id.fw != nil { // a device's own firmware is named by its model's grammar, not by one key
 				always = true
 				continue
 			}

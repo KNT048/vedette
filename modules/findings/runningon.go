@@ -71,7 +71,7 @@ func (in swInfo) runsElsewhere(af Affected, c CPE, v *Vuln) (os []string, ok boo
 			return nil, false
 		}
 		ov, op, ok := oc.normNames()
-		own, _ := appliesTo(oc, in.cpe, in.hasCPE, in.ids)
+		own, _ := in.owns(oc, o)
 		if !own && (!named || !ok || ov != cv || op != cp) {
 			continue // another product's row
 		}
@@ -185,7 +185,7 @@ func (in swInfo) ruledOutByRunningOn(v *Vuln) bool {
 		if err != nil || !af.PlatformsRead {
 			continue
 		}
-		if own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids); !own {
+		if own, _ := in.owns(c, af); !own {
 			continue
 		}
 		if _, ok := in.runsElsewhere(af, c, v); ok {

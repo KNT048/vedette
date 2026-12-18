@@ -277,6 +277,7 @@ func miniFS(t testing.TB, sysdescr, overlay, deny string) fstest.MapFS {
 		"http_servers.xml.gz":         {Data: empty},
 		"http_wwwauth.xml.gz":         {Data: empty},
 		"rtsp_servers.xml.gz":         {Data: empty},
+		"sip_user_agents.xml.gz":      {Data: empty},
 		"overlay.xml":                 {Data: []byte(overlay)},
 		"deny.txt":                    {Data: []byte(deny)},
 	}

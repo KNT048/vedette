@@ -445,14 +445,17 @@ func TestSaysKindRoleBinding(t *testing.T) {
 			if k == observe.SaysSysObjID {
 				x.Text = "1.3.6.1.4.1.9.1.1208"
 			}
+			if k == observe.SaysWebUA {
+				x.Text = "Linux" // the only texts of the kind are the family tokens
+			}
 			before := e.svc.SaysStats().Dropped
 			e.say(x)
 			dropped := e.svc.SaysStats().Dropped - before
 			if allowed := observe.SaysAllowed(k, role); allowed == (dropped != 0) {
 				t.Errorf("kind %s from %s: allowed %v but dropped %d", k, role, allowed, dropped)
 			}
-			if wrong := e.count(`SELECT count(*) FROM inv_says WHERE kind = ? AND role <> ?`, string(k), string(observe.SaysRoleOf(k))); wrong != 0 {
-				t.Errorf("kind %s kept from the wrong role", k)
+			if wrong := e.wrongRoleRows(); wrong != "" {
+				t.Errorf("kept from a role that may not send the kind: %s", wrong)
 			}
 		}
 	}

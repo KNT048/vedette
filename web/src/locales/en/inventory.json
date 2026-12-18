@@ -1811,6 +1811,7 @@
     "likely": "Likely",
     "possibly": "Possibly",
     "from": "From {{source}}, heard {{when}}.",
+    "heard": "Heard {{when}}.",
     "source": {
       "sysdescr": "its SNMP description",
       "sysobjid": "its SNMP object id",
@@ -1818,8 +1819,10 @@
       "lldp": "its LLDP announcement",
       "cdp": "its CDP announcement",
       "dhcp60": "its DHCP request",
-      "httpserver": "the web page's own reply (its Server line)",
+      "httpserver": "its web server's replies (their Server line)",
       "ssdpserver": "its UPnP announcement",
+      "sipua": "what its phone software called itself in a call",
+      "webua": "the web requests it made",
       "rtspserver": "its video stream's own reply (its Server line)",
       "httprealm": "its web page's sign-in prompt"
     },
@@ -1838,6 +1841,8 @@
     },
     "note": "Nothing is changed yet. Confirm saves the ticked values ({{what}}) on this device as if you had entered them, and its findings are checked again.",
     "noteContext": "Shown for your information: there is nothing here to confirm.",
+    "seemsToRun": "Seems to run {{os}} (from {{source}}).",
+    "webuaNote": "Shown for your information: web requests name only the kind of system, and one network card can carry several. Nothing here to confirm.",
     "familyOnly": "A system without a version is shown for information only: saved as your OS it would replace what the device itself states later.",
     "tick": "Confirm the {{field}}",
     "switchError": "Could not read whether suggestions from what devices say about themselves are on.",

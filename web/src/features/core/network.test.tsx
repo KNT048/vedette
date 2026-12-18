@@ -82,7 +82,7 @@ describe('box network: the API (S-CORE-8)', () => {
     expect(code(await call('PUT', '/span', await spanBody({ interface: 'eth0' })))).toBe('span_on_management')
     expect(code(await call('PUT', '/span', await spanBody({ interface: 'wlan9' })))).toBe('bad_interface')
     expect(code(await call('PUT', '/span', await spanBody({ interface: null, enabled: true })))).toBe('no_interface')
-    expect(code(await call('PUT', '/span', await spanBody({ extract: { dns: false, tls_sni: false, http_host: false, flows: false } })))).toBe('nothing_selected')
+    expect(code(await call('PUT', '/span', await spanBody({ extract: { dns: false, tls_sni: false, http_host: false, flows: false, headers: false } })))).toBe('nothing_selected')
     for (const f of [{ type: 'cidr', value: '10.0.5.0' }, { type: 'cidr', value: '10.0.0.0/4' }, { type: 'host', value: 'bad host!' }, { type: 'port', value: '70000' }, { type: 'port', value: 'http' }, { type: 'dns', value: 'x' }, { type: 'port', value: '' }]) {
       expect(code(await call('PUT', '/span', await spanBody({ filters: [f] }))), JSON.stringify(f)).toBe('bad_filter')
     }
@@ -203,7 +203,7 @@ describe('box network: the page', () => {
     expect(within(table).getByText('No cable signal'.replace('No cable signal', 'No link'))).toBeInTheDocument()
     expect(screen.getByText(/The web app never runs shell commands/)).toBeInTheDocument()
     expect(await within(spanSection()).findByText('Receiving mirrored traffic', undefined, T)).toBeInTheDocument()
-    expect(within(spanSection()).getByText('Packet contents are never stored.')).toBeInTheDocument()
+    expect(within(spanSection()).getByText('Packet contents are never stored, only the short results named above.')).toBeInTheDocument()
     const decoys = screen.getByRole('list', { name: 'Trap IPs' })
     expect(within(decoys).getAllByRole('listitem')).toHaveLength(3)
     expect(screen.getByRole('link', { name: 'Change them in Traps' })).toHaveAttribute('href', '/honeypot')
@@ -291,7 +291,7 @@ describe('box network: the page', () => {
       const u = user()
       await open()
       const group = within(spanSection()).getByRole('group', { name: 'What Vedette reads' })
-      const names = ['DNS queries', 'TLS server names', 'HTTP hosts', 'Connection metadata']
+      const names = ['DNS queries', 'TLS server names', 'HTTP hosts', 'Connection metadata', 'Device software headers']
       const sw = (n: string) => within(group).getByRole('switch', { name: n })
       const cases = names.flatMap((n) => [
         { option: n, hidden: [new RegExp(`Reading: .*${n}`)] }, // turned off
@@ -302,7 +302,7 @@ describe('box network: the page', () => {
       expect(within(group).getByText(/Nothing selected/)).toBeInTheDocument()
       await u.click(within(spanSection()).getByRole('button', { name: 'Save SPAN settings' }))
       expect(await within(spanSection()).findByRole('alert', undefined, T)).toHaveTextContent('Choose at least one thing to read')
-      expect(within(group).getByText('Packet contents are never stored.')).toBeInTheDocument()
+      expect(within(group).getByText('Packet contents are never stored, only the short results named above.')).toBeInTheDocument()
     })
   })
 

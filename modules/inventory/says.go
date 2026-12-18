@@ -31,10 +31,30 @@ func saysCap(k observe.SaysKind) int {
 	switch k {
 	case observe.SaysMDNS:
 		return 8
+	case observe.SaysWebUA: // enough distinct families to see that one card speaks for several systems (webuaConflict)
+		return 4
 	case observe.SaysRTSPServer:
 		return 1
 	}
 	return 2
+}
+
+// WebUATTL is how long a web request's family token is kept: a weak, fast-changing fact (a laptop's browser, a phone behind the same
+// card) is not kept for the 30 days of a text a device states about itself.
+const WebUATTL = 7 * 24 * time.Hour
+
+// saysTTL is how long a kind is kept after it was last heard.
+func saysTTL(k observe.SaysKind) time.Duration {
+	if k == observe.SaysWebUA {
+		return WebUATTL
+	}
+	return SaysTTL
+}
+
+// webuaFamilies are the tokens the passive sensor reduces a web request's User-Agent to (the names Recog gives these systems): a
+// family, never a version, a browser or a device model. Any other text of the kind is dropped.
+var webuaFamilies = map[string]bool{
+	"Microsoft Windows": true, "Apple Mac OS X": true, "Apple iOS": true, "Google Android": true, "Linux": true, "Google Chrome OS": true,
 }
 
 // SaysStats counts what the intake dropped, since start (a sensor counts its own rejections, sensor-protocol).
@@ -103,7 +123,7 @@ func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 		if heard.IsZero() || heard.After(now.Add(time.Minute)) {
 			heard = now
 		}
-		if now.Sub(heard) > SaysTTL {
+		if now.Sub(heard) > saysTTL(x.Kind) || (x.Kind == observe.SaysWebUA && !webuaFamilies[x.Text]) {
 			s.says.dropped.Add(1)
 			continue
 		}
@@ -227,6 +247,10 @@ func (s *Service) prepareSays(it *saysItem, n ownNames) bool {
 		it.derived = s.deriveOne(it.Kind, it.Text)
 		return true
 	}
+	if it.Kind == observe.SaysWebUA {
+		it.text = it.Text // one of webuaFamilies, checked at intake: no text of the device's own
+		return true
+	}
 	it.text = redactKept(s.recogSet(), it.Kind, it.Text, n)
 	return it.text != "" && observe.ValidSaysText(it.text)
 }
@@ -251,14 +275,42 @@ func redactKept(set *recog.Set, k observe.SaysKind, text string, n ownNames) str
 }
 
 // remaskSays applies the names device id has now (and extra ones: the names of a device that joins it) to the texts it keeps: a name
-// heard, typed or joined after a text was kept is masked in it as it would have been at intake. A changed text is kept under its new
-// hash with its first and last heard times (two that become one are one row, the earliest first and the latest last); an mDNS row that
-// held a name is dropped, as at intake. The kinds that changed are read again. Every write of a name ends here: Record (a host name a
-// source heard), a person's name for the device (patchTx) and a merge (joinSays).
+// heard, typed or joined after a text was kept is masked in it as it would have been at intake (rewriteSays). Every write of a name
+// ends here: Record (a host name a source heard), a person's name for the device (patchTx) and a merge (joinSays).
 func (s *Service) remaskSays(ctx context.Context, tx *sql.Tx, id string, extra ...string) error {
+	_, err := s.rewriteSays(ctx, tx, id, false, extra...)
+	return err
+}
+
+// redactAgain is what may be kept, or handed over, of a text already kept: the redaction of today with the device's names of today
+// (redactKept), "" when the text must go (an mDNS row that would change, a text left invalid). It is idempotent: what it returns,
+// given again, comes back unchanged (TestRedactAgainIsIdempotent), so a feature that hands a kept text to someone else calls it at
+// send time and sends what it returns, and the pass of a new redaction revision (RedactPass) runs it over every stored row.
+func redactAgain(set *recog.Set, k observe.SaysKind, text string, n ownNames) string {
+	switch {
+	case k == observe.SaysWebUA: // a family token of our own
+		if webuaFamilies[text] {
+			return text
+		}
+		return ""
+	case observe.SaysDerivedOnly(k):
+		return "" // never kept
+	}
+	t := redactKept(set, k, text, n)
+	if t == "" || !observe.ValidSaysText(t) {
+		return ""
+	}
+	return t
+}
+
+// rewriteSays rewrites the texts device id keeps: full, with redactAgain (a new redaction revision); else with the device's names
+// only. A changed text is kept under its new hash with its first and last heard times (two that become one are one row, the earliest
+// first and the latest last); a text that must go is dropped (an mDNS row that held a name or an address). The kinds that changed are
+// read again. It returns how many rows changed or went.
+func (s *Service) rewriteSays(ctx context.Context, tx *sql.Tx, id string, full bool, extra ...string) (int, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT kind, text_hash, text FROM inv_says WHERE asset_id = ?`, id)
 	if err != nil {
-		return fmt.Errorf("inventory: read the texts of a device: %w", err)
+		return 0, fmt.Errorf("inventory: read the texts of a device: %w", err)
 	}
 	type row struct{ kind, hash, text string }
 	var list []row
@@ -266,48 +318,131 @@ func (s *Service) remaskSays(ctx context.Context, tx *sql.Tx, id string, extra .
 		var r row
 		if err := rows.Scan(&r.kind, &r.hash, &r.text); err != nil {
 			_ = rows.Close()
-			return fmt.Errorf("inventory: read the texts of a device: %w", err)
+			return 0, fmt.Errorf("inventory: read the texts of a device: %w", err)
 		}
 		list = append(list, r)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return fmt.Errorf("inventory: read the texts of a device: %w", err)
+		return 0, fmt.Errorf("inventory: read the texts of a device: %w", err)
 	}
 	if len(list) == 0 {
-		return nil
+		return 0, nil
 	}
 	n, err := s.ownNamesOf(ctx, tx, id, extra...)
-	if err != nil || n.re == nil {
-		return err
+	if err != nil || (n.re == nil && !full) {
+		return 0, err
 	}
-	kinds := map[observe.SaysKind]bool{}
+	set := s.recogSet()
+	kinds, changed := map[observe.SaysKind]bool{}, 0
 	for _, r := range list {
-		t := n.mask(r.text)
+		k := observe.SaysKind(r.kind)
+		var t string
+		switch {
+		case full:
+			t = redactAgain(set, k, r.text, n)
+		case k == observe.SaysWebUA: // a family token of our own: no name of the device
+			continue
+		default:
+			if t = n.mask(r.text); t != r.text {
+				t = strings.TrimSpace(spacesRE.ReplaceAllString(t, " "))
+				if k == observe.SaysMDNS || !observe.ValidSaysText(t) {
+					t = "" // an mDNS row is one value a person set: it goes whole, as at intake
+				}
+			}
+		}
 		if t == r.text {
 			continue
 		}
-		kinds[observe.SaysKind(r.kind)] = true
-		if t = strings.TrimSpace(spacesRE.ReplaceAllString(t, " ")); observe.SaysKind(r.kind) != observe.SaysMDNS && observe.ValidSaysText(t) {
+		kinds[k] = true
+		changed++
+		if t != "" {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO inv_says (asset_id, kind, text_hash, role, mac, text, first_seen, last_seen)
 				SELECT asset_id, kind, ?4, role, mac, ?5, first_seen, last_seen FROM inv_says WHERE asset_id = ?1 AND kind = ?2 AND text_hash = ?3
 				ON CONFLICT (asset_id, kind, text_hash) DO UPDATE SET first_seen = min(first_seen, excluded.first_seen), last_seen = max(last_seen, excluded.last_seen)`,
 				id, r.kind, r.hash, saysHash(t), t); err != nil {
-				return fmt.Errorf("inventory: mask a name in a kept text: %w", err)
+				return 0, fmt.Errorf("inventory: redact a kept text again: %w", err)
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_says WHERE asset_id = ? AND kind = ? AND text_hash = ?`, id, r.kind, r.hash); err != nil {
-			return fmt.Errorf("inventory: mask a name in a kept text: %w", err)
+			return 0, fmt.Errorf("inventory: redact a kept text again: %w", err)
 		}
 	}
 	if len(kinds) == 0 {
-		return nil
+		return 0, nil
 	}
-	return s.rederive(ctx, tx, s.newDeriver(), id, kinds)
+	return changed, s.rederive(ctx, tx, s.newDeriver(), id, kinds)
 }
 
-// bannerKind says a kind is a Server line (of a web page, a video stream or a UPnP announcement).
+// redactRevision names the redaction rules (redact.go, the own names, the mDNS rule). Bump it when they change: the rows kept under an
+// older one are redacted again once (RedactPass), so no stored text follows rules weaker than today's.
+const redactRevision = "2"
+
+// RedactPass redacts every stored text again when the redaction revision changed (or was never recorded: rows kept before the rules
+// of this revision), a page of devices at a time, each page its own transaction; a pass cut short starts over harmlessly (redactAgain
+// is idempotent). One audit row says how many texts changed. It runs first in the job "recog-pass".
+func (s *Service) RedactPass(ctx context.Context) error {
+	var v string
+	err := s.db.Reader().QueryRowContext(ctx, `SELECT value FROM inv_recog_state WHERE key = 'pass:redact'`).Scan(&v)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("inventory: read the redaction revision: %w", err)
+	}
+	if v == redactRevision {
+		return nil
+	}
+	after, total := "", 0
+	for {
+		var ids []string
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT asset_id FROM inv_says WHERE asset_id > ? ORDER BY asset_id LIMIT ?`, after, recogPassPage)
+		if err != nil {
+			return fmt.Errorf("inventory: list devices with texts: %w", err)
+		}
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			ids = append(ids, id)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			break
+		}
+		if err := s.db.Write(ctx, func(tx *sql.Tx) error {
+			for _, id := range ids {
+				n, err := s.rewriteSays(ctx, tx, id, true)
+				if err != nil {
+					return err
+				}
+				total += n
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		after = ids[len(ids)-1]
+		if len(ids) < recogPassPage {
+			break
+		}
+	}
+	return s.db.Write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES ('pass:redact', ?1, ?2, ?3)
+			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`, redactRevision, s.now(), systemActor); err != nil {
+			return fmt.Errorf("inventory: record the redaction revision: %w", err)
+		}
+		if total == 0 {
+			return nil
+		}
+		return s.auditTx(ctx, tx, systemActor, "inventory.says_redacted", "-", fmt.Sprintf("%d kept texts redacted again under revision %s", total, redactRevision))
+	})
+}
+
+// bannerKind says a kind is a Server line (of a web page, a video stream or a UPnP announcement) or a SIP user agent: a line of
+// product tokens, redacted alike.
 func bannerKind(k observe.SaysKind) bool {
-	return k == observe.SaysHTTPServer || k == observe.SaysRTSPServer || k == observe.SaysSSDPServer
+	return k == observe.SaysHTTPServer || k == observe.SaysRTSPServer || k == observe.SaysSSDPServer || k == observe.SaysSIPUA
 }
 
 // ownNamesOf reads the names device id gave itself or was given (its host name, every host name a source heard it state: LLDP and CDP
@@ -367,10 +502,14 @@ func (s *Service) saysDevice(ctx context.Context, q querier, x observe.Says) (st
 	return id, nil
 }
 
-// keepSays stores a text (a text heard again moves its last_seen forward) and trims the device's rows of the kind to the cap.
+// keepSays stores a text (a text heard again moves its last_seen forward, and its first_seen back when the other sender heard it
+// earlier) and trims the device's rows of the kind to the cap. A web server's Server line that the box's own scan and the passive
+// sensor both send is one row (the key is the device, the kind and the text): its role is the sender that kept it first, its card the
+// passive sensor's (the card it came from, which a split follows).
 func keepSays(ctx context.Context, tx *sql.Tx, id string, it saysItem) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_says (asset_id, kind, text_hash, role, mac, text, first_seen, last_seen) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
-		ON CONFLICT (asset_id, kind, text_hash) DO UPDATE SET last_seen = max(last_seen, excluded.last_seen), mac = CASE WHEN excluded.mac <> '' THEN excluded.mac ELSE mac END`,
+		ON CONFLICT (asset_id, kind, text_hash) DO UPDATE SET first_seen = min(first_seen, excluded.first_seen), last_seen = max(last_seen, excluded.last_seen),
+			mac = CASE WHEN excluded.mac <> '' THEN excluded.mac ELSE mac END`,
 		id, string(it.Kind), saysHash(it.text), string(it.Role), it.MAC, it.text, it.heardAt); err != nil {
 		return fmt.Errorf("inventory: keep a text: %w", err)
 	}
@@ -381,14 +520,17 @@ func keepSays(ctx context.Context, tx *sql.Tx, id string, it saysItem) error {
 	return nil
 }
 
-// PruneSays deletes the texts and readings not heard for SaysTTL, with one audit row when it deleted any. It is the job "says-prune"
+// PruneSays deletes the texts and readings not heard for their kind's time (SaysTTL; WebUATTL for a web request's family), with one
+// audit row when it deleted any. It is the job "says-prune"
 // (housekeeping: a retention the product states, so it runs while the module is off too).
 func (s *Service) PruneSays(ctx context.Context) error {
 	cut := store.FormatTS(s.clock().UTC().Add(-SaysTTL))
+	cutUA := store.FormatTS(s.clock().UTC().Add(-WebUATTL))
+	const expired = `last_seen < CASE kind WHEN 'webua' THEN ?2 ELSE ?1 END`
 	return s.db.Write(ctx, func(tx *sql.Tx) error {
 		// a device whose older text expires may keep a newer one of another kind: what was read together with the expired text is read
 		// again from what is left, so no reading outlives the text it was made from
-		rows, err := tx.QueryContext(ctx, `SELECT DISTINCT asset_id FROM inv_says WHERE last_seen < ?`, cut)
+		rows, err := tx.QueryContext(ctx, `SELECT DISTINCT asset_id FROM inv_says WHERE `+expired, cut, cutUA)
 		if err != nil {
 			return fmt.Errorf("inventory: find expiring texts: %w", err)
 		}
@@ -405,8 +547,8 @@ func (s *Service) PruneSays(ctx context.Context) error {
 			return err
 		}
 		var n int64
-		for _, q := range []string{`DELETE FROM inv_says WHERE last_seen < ?`, `DELETE FROM inv_recog WHERE text_at < ?`} {
-			r, err := tx.ExecContext(ctx, q, cut)
+		for _, q := range []string{`DELETE FROM inv_says WHERE ` + expired, `DELETE FROM inv_recog WHERE text_at < CASE kind WHEN 'webua' THEN ?2 ELSE ?1 END`} {
+			r, err := tx.ExecContext(ctx, q, cut, cutUA)
 			if err != nil {
 				return fmt.Errorf("inventory: prune texts: %w", err)
 			}
@@ -422,7 +564,7 @@ func (s *Service) PruneSays(ctx context.Context) error {
 		if n == 0 {
 			return nil
 		}
-		return s.auditTx(ctx, tx, systemActor, "inventory.says_pruned", "-", fmt.Sprintf("%d rows older than 30 days", n))
+		return s.auditTx(ctx, tx, systemActor, "inventory.says_pruned", "-", fmt.Sprintf("%d rows older than 30 days (7 for a web request's system)", n))
 	})
 }
 
@@ -499,6 +641,8 @@ func saysFile(k observe.SaysKind) (recog.File, bool) {
 		return recog.HTTPServers, true
 	case observe.SaysRTSPServer:
 		return recog.RTSPServers, true
+	case observe.SaysSIPUA:
+		return recog.SIPUserAgents, true
 	}
-	return "", false
+	return "", false // sysobjid (an object id), dhcp60 and httprealm (read, never kept), webua (a family token of our own)
 }

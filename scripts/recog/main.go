@@ -71,6 +71,7 @@ var files = []file{
 	{"xml/http_servers.xml", "010af0e05688945f669fd804520acf65b0160f89fc7702cc7faf12989a213302", "http_servers.xml.gz", true},
 	{"xml/http_wwwauth.xml", "c6d5ce5f4740e5972d1b9b1aad10ae406a862ebe616ba4eda38a8ea0a91c76fa", "http_wwwauth.xml.gz", true},
 	{"xml/rtsp_servers.xml", "e5738ab78a8676e31c96d43fd15f3a3026b20b8d900b7810fa00b91bb2f92cb4", "rtsp_servers.xml.gz", true},
+	{"xml/sip_user_agents.xml", "22619c4ca93f89ab3c41edd0a2c6b7e1e7cafbd7049c2444511c1e3f6b7ec6c0", "sip_user_agents.xml.gz", true},
 	{"COPYING", "01fdfefde10cc10049c2924f6d9d4746d398d770af5c133ebced1fc41eaad38a", "LICENSE.recog", false},
 }
 

@@ -93,6 +93,9 @@ describe('the Recog card', () => {
     identityGatesStore.update((rows) => rows.map((g) => (g.source === 'recog' && g.field === 'model' ? { ...g, applied: 3, rejected: 3, demoted: true, demoted_at: new Date().toISOString() } : g)))
     renderApp('/settings/privacy', { role: 'admin' })
     const card = await screen.findByTestId('recog-demoted', undefined, T)
+    // the switch and its demoted fields show without opening the folded panel of the page
+    expect(screen.getByRole('heading', { name: 'Identify devices from what they say' })).toBeVisible()
+    expect(card.closest('details')).toBeNull()
     expect(card).toHaveTextContent('Model from what devices say: suggestions only (3 of 3 marked wrong).')
     await userEvent.setup().click(within(card).getByRole('button', { name: 'Reset: Model from what devices say' }))
     expect(await screen.findByText('Model from what devices say applies again.', undefined, T)).toBeVisible()

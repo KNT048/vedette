@@ -120,15 +120,49 @@ detail is in its doc comment.
   new announcement counts (`announcedOS`), for matching or as a software line; the OSes that already counted stay, frozen at their
   floors (INV-44). Selfcheck `inventory.ip_mac_is_the_devices_card`.
   `TestClaims_TheCardCheckReadsTheConfirmedCard`, `TestClaims_ACardAtTheMainAddressConfirmsIt`.
-- **INV-65** What a device says about itself in a short text (today its SNMP description and object id, from the answer of a read the box made with the customer's settings; the LLDP, CDP, mDNS **The box's own scan** also hands over, for a device's own address only (never the external scan), the `Server` line of its web ports and of its RTSP port (kinds `httpserver` and `rtspserver`, role `scan`, kept like the others at most 2 and 1 rows, with addresses, host names, MAC addresses and serial numbers taken out as far as they can be told from the product's name: a version that looks like a private address is taken out too, `maskIPv4`) and the text of the sign-in prompt of its web ports (`httprealm`: read and never kept, like `dhcp60`, because a person typed it); only that role may send these kinds. They are read against Recog's `http_servers`, `http_wwwauth` and `rtsp_servers`: only what a fingerprint states of the hardware is taken (the maker, the model, the device word), never a system and never the software a line names (`TestBannerMakerOnlyFromHardware`), and never above 0.8 (a prompt 0.6). An object id is also read against our table `content/recog/sysobjid.tsv`: the product line of its sub-tree (field `family`: information only, never a value a person confirms, `TestFamilyIsNeverConfirmable`, left out when the device's maker, model or system already names it) and, from a product node of a maker's public MIB, a model at most "Possibly" that is not shown when another text of the device names another model (`TestGeneratedModelHiddenWhenAnotherModelIsStated`); two texts that name one system at two versions offer no system (`TestDisagreeingVersionsGiveNone`). Migration 0015 adds the role and the field.
-  and DHCP kinds are accepted from the passive role by `RecordSays` and tested, but no sensor sends them yet: they come with the passive sensor's own change) is read against Recog's fingerprints (`core/recog`, data `content/recog`) into a **suggestion** for
-  a person; it is never a fact. The texts live in `inv_says` (kind bound to the role that sends it, `observe.SaysAllowed`; at most
-  2 rows per device and kind, 8 for mDNS; shorter than 200 bytes, a text at the cap or marked cut is neither kept nor read; serial
-  numbers, locations and the host names a fingerprint names are taken out before it is kept; a DHCP vendor class is read and never
+- **INV-65** What a device says about itself in a short text (its SNMP description and object id, from the answer of a read the box made with the customer's settings; and what it announces on the network, which the passive sensor hands over by the MAC of the card that said it, role `passive`: the LLDP system description (`lldp`), the CDP software version (`cdp`), one allow-listed mDNS TXT key per row as `key=value` (`mdns`: `model`, `osxvers`, `am`, `md`, `ty`, `product`, `usb_MFG`, `usb_MDL`, `mfg`, `mdl`), the vendor class of a DHCP request (`dhcp60`: read, never kept) and the `SERVER` line of an SSDP announcement or search answer from an on-link sender (`ssdpserver`, read against `http_servers` like a web page's Server line, at most 2 rows); a passive text never makes a device: a card no device has is counted and dropped, `TestPassiveSaysNeverCreateDevicesOrObservations`) is read against Recog's fingerprints (`core/recog`, data `content/recog`) into a **suggestion** for a person; it is never a fact. **The box's own scan** also hands over, for a device's own address only (never the external scan), the `Server` line of its web ports and of its RTSP port (kinds `httpserver` and `rtspserver`, role `scan`, kept like the others at most 2 and 1 rows, with addresses, host names, MAC addresses and serial numbers taken out as far as they can be told from the product's name: a version that looks like a private address is taken out too, `maskIPv4`) and the text of the sign-in prompt of its web ports (`httprealm`: read and never kept, like `dhcp60`, because a person typed it); only that role may send these kinds. They are read against Recog's `http_servers`, `http_wwwauth` and `rtsp_servers`: only what a fingerprint states of the hardware is taken (the maker, the model, the device word), never a system and never the software a line names (`TestBannerMakerOnlyFromHardware`), and never above 0.8 (a prompt 0.6). An object id is also read against our table `content/recog/sysobjid.tsv`: the product line of its sub-tree (field `family`: information only, never a value a person confirms, `TestFamilyIsNeverConfirmable`, left out when the device's maker, model or system already names it) and, from a product node of a maker's public MIB, a model at most "Possibly" that is not shown when another text of the device names another model (`TestGeneratedModelHiddenWhenAnotherModelIsStated`); two texts that name one system at two versions offer no system (`TestDisagreeingVersionsGiveNone`). Migration 0015 adds the role and the field.
+  The texts live in `inv_says` (kind bound to the role that sends it, `observe.SaysAllowed`; at most
+  2 rows per device and kind, 8 for mDNS; shorter than 200 bytes, a text at the cap or marked cut is neither kept nor read; what is
+  kept is redacted to the standard of a text that may later be read outside the box (`redact.go`): first what the fingerprint says
+  names the machine, then the device's own names (below), then MAC addresses with or without separators (12 hex digits alone, also
+  after "_" or "-"), IPv6 addresses, host names (a dotted word ending in letters, unless a product or file name, a reverse-DNS
+  software name or a word with a label of digits only), serial numbers (a Server line keeps the label with the value "-", a
+  description loses both) and the `ser= loc= uuid= mac= name= host=` pairs; an IPv4 address is taken out wherever it stands, public or
+  private, unless its place shows a version (`versionQuad`): glued to a letter or continued by one ("v10.2.1.9", "10.2.1.9-57sv"),
+  after a model token, a version word or a reverse-DNS software name across one space, " : " or "/" ("GXP1610 1.0.4.152",
+  "snomD785/10.1.73.16", "Version 10.1.2.3"), or a public number after a product word and "/", "-" or "_" ("Boa/0.94.14.21");
+  "at 203.0.113.5", "proxy/192.168.1.5" and "dev-192.168.1.5" are taken out. The same address rules apply to the descriptions
+  (SNMP, LLDP, CDP) and mDNS rows as to Server lines. A recall gate pins how many of Recog's own examples lose their read to it
+  (`TestRedactionKeepsRecogReads`: `http_servers` 10 of 752, `rtsp_servers` 2 of 15, `snmp_sysdescr` 23 of 1718; each is a token
+  that is itself an address, a MAC, a serial or a host name);
+  **own names**: before a text is kept, every name the device gave itself or was given (its host name, every host name a source
+  heard it state: LLDP/CDP system name, DHCP option 12, mDNS, NetBIOS, a reverse lookup; the name a person gave it) is masked as a
+  whole word, case aside, 3 characters or more, a host name also by its first label, in every text of that device, unless the word
+  is a maker Recog's data names or the device's own maker or model from any source (its OUI included): "FPT RouterOS ..." keeps
+  "- RouterOS ...", the default "MikroTik RouterOS ..." keeps its maker (`TestOwnNamesMasked`, `TestOwnNamesNeverKept`). The
+  device and its names are read before the single writer is taken and the text redacted and read then; inside the writer the
+  device is found again and a text whose device or names changed in between is redacted again there; a DHCP vendor class is read and never
   kept; deleted 30 days after last heard, `PruneSays`: the housekeeping job `says-prune`, audit `inventory.says_pruned`), what was read in `inv_recog` (one row per field:
   vendor, model, os, hint; replaced when its text changes, removed with it by every path that moves or drops a text: merge `joinSays`,
   split `splitSays`, delete by cascade), "Not this" in `inv_recog_dismissed` (keyed by field and value: a changed value is a new
-  suggestion; survives a new revision), the switch and the revision of the last pass in `inv_recog_state`. **No code that matches
+  suggestion; survives a new revision), the switch and the revision of the last pass in `inv_recog_state`.
+  Kinds, their sender, their Recog file and their cap (`TestSaysKindTable` fails when a kind of `observe.SaysKinds` lacks a row, a file
+  decision, a cap, a place in the suggestion order, the page's words or the API enum):
+
+  | Kind | Role | Read against | Kept rows | Redaction |
+  |---|---|---|---|---|
+  | `sysdescr`, `sysobjid` | `snmp` | `snmp_sysdescr` (+ `snmp_sysobjid`, `sysobjid.tsv`, PEN) | 2 each | description |
+  | `lldp`, `cdp` | `passive` | `snmp_sysdescr` | 2 | description |
+  | `mdns` | `passive` | `mdns_device-info_txt` | 8 (one per key) | description |
+  | `dhcp60` | `passive` | `dhcp_vendor_class` | 0 (read, never kept) | none: not kept |
+  | `ssdpserver` | `passive` | `http_servers` | 2 | Server line |
+  | `httpserver` | `scan` | `http_servers` | 2 | Server line |
+  | `rtspserver` | `scan` | `rtsp_servers` | 1 | Server line |
+  | `httprealm` | `scan` | `http_wwwauth` | 0 (read, never kept) | none: not kept |
+
+  `TestPassiveKindRoleBinding` (every kind x every role; a passive text with no MAC is dropped; a device's second card finds the device),
+  `TestPassiveKindsLifecycle` (cap, 30 days, merge, split, delete for `lldp`, `cdp`, `mdns`, `ssdpserver`),
+  `TestPassiveKindsReadAgainAfterADataUpdate`, `TestDHCP60NeverStored`. **No code that matches
   findings, chooses scan policy, decides a kind, builds exposure, mitigation or an AI context reads any of it or imports
   `core/recog`**: `TestRecogIsReadByNoMatchingCode` (AST over the repository, reviewed lists) and `TestRecogOnOffReplayIsByteIdentical`
   (`cmd/vedette`: the same inputs through the real wiring with the switch off and on give the same match input, rows, findings and

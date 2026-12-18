@@ -185486,7 +185486,8 @@ type InventoryGetInventoryDevicesIDOKCheck struct {
 	// software line arrives.
 	Muted bool `json:"muted"`
 	// Cannot_check only: version_unknown = maker and model or a product is known, only the version is
-	// missing (amber); nothing_known = nothing is known about what runs on it (grey).
+	// missing (amber); not_matched = every software line has a version, and no entry of the catalogue
+	// names its product; nothing_known = nothing is known about what runs on it (grey).
 	Reason NilInventoryGetInventoryDevicesIDOKCheckReason `json:"reason"`
 	// Checking = its match has not finished (an event waits, or it has never been checked); checked =
 	// matched, with or without findings; cannot_check = matched and nothing has a version to match;
@@ -185549,6 +185550,7 @@ type InventoryGetInventoryDevicesIDOKCheckReason string
 
 const (
 	InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown InventoryGetInventoryDevicesIDOKCheckReason = "version_unknown"
+	InventoryGetInventoryDevicesIDOKCheckReasonNotMatched     InventoryGetInventoryDevicesIDOKCheckReason = "not_matched"
 	InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown   InventoryGetInventoryDevicesIDOKCheckReason = "nothing_known"
 )
 
@@ -185556,6 +185558,7 @@ const (
 func (InventoryGetInventoryDevicesIDOKCheckReason) AllValues() []InventoryGetInventoryDevicesIDOKCheckReason {
 	return []InventoryGetInventoryDevicesIDOKCheckReason{
 		InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown,
+		InventoryGetInventoryDevicesIDOKCheckReasonNotMatched,
 		InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown,
 	}
 }
@@ -185564,6 +185567,8 @@ func (InventoryGetInventoryDevicesIDOKCheckReason) AllValues() []InventoryGetInv
 func (s InventoryGetInventoryDevicesIDOKCheckReason) MarshalText() ([]byte, error) {
 	switch s {
 	case InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKCheckReasonNotMatched:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown:
 		return []byte(s), nil
@@ -185577,6 +185582,9 @@ func (s *InventoryGetInventoryDevicesIDOKCheckReason) UnmarshalText(data []byte)
 	switch InventoryGetInventoryDevicesIDOKCheckReason(data) {
 	case InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown:
 		*s = InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown
+		return nil
+	case InventoryGetInventoryDevicesIDOKCheckReasonNotMatched:
+		*s = InventoryGetInventoryDevicesIDOKCheckReasonNotMatched
 		return nil
 	case InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown:
 		*s = InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown
@@ -190145,7 +190153,8 @@ type InventoryGetInventoryDevicesOKItemsItemCheck struct {
 	// software line arrives.
 	Muted bool `json:"muted"`
 	// Cannot_check only: version_unknown = maker and model or a product is known, only the version is
-	// missing (amber); nothing_known = nothing is known about what runs on it (grey).
+	// missing (amber); not_matched = every software line has a version, and no entry of the catalogue
+	// names its product; nothing_known = nothing is known about what runs on it (grey).
 	Reason NilInventoryGetInventoryDevicesOKItemsItemCheckReason `json:"reason"`
 	// Checking = its match has not finished (an event waits, or it has never been checked); checked =
 	// matched, with or without findings; cannot_check = matched and nothing has a version to match;
@@ -190208,6 +190217,7 @@ type InventoryGetInventoryDevicesOKItemsItemCheckReason string
 
 const (
 	InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown InventoryGetInventoryDevicesOKItemsItemCheckReason = "version_unknown"
+	InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched     InventoryGetInventoryDevicesOKItemsItemCheckReason = "not_matched"
 	InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown   InventoryGetInventoryDevicesOKItemsItemCheckReason = "nothing_known"
 )
 
@@ -190215,6 +190225,7 @@ const (
 func (InventoryGetInventoryDevicesOKItemsItemCheckReason) AllValues() []InventoryGetInventoryDevicesOKItemsItemCheckReason {
 	return []InventoryGetInventoryDevicesOKItemsItemCheckReason{
 		InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown,
+		InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched,
 		InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown,
 	}
 }
@@ -190223,6 +190234,8 @@ func (InventoryGetInventoryDevicesOKItemsItemCheckReason) AllValues() []Inventor
 func (s InventoryGetInventoryDevicesOKItemsItemCheckReason) MarshalText() ([]byte, error) {
 	switch s {
 	case InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown:
 		return []byte(s), nil
@@ -190236,6 +190249,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheckReason) UnmarshalText(data 
 	switch InventoryGetInventoryDevicesOKItemsItemCheckReason(data) {
 	case InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown:
 		*s = InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched:
+		*s = InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown:
 		*s = InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown

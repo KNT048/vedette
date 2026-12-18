@@ -79175,6 +79175,7 @@
                                         "type": "string",
                                         "enum": [
                                           "version_unknown",
+                                          "not_matched",
                                           "nothing_known"
                                         ]
                                       },
@@ -79182,7 +79183,7 @@
                                         "type": "null"
                                       }
                                     ],
-                                    "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)"
+                                    "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = every software line has a version, and no entry of the catalogue names its product; nothing_known = nothing is known about what runs on it (grey)"
                                   }
                                 },
                                 "required": [
@@ -81159,6 +81160,7 @@
                                   "type": "string",
                                   "enum": [
                                     "version_unknown",
+                                    "not_matched",
                                     "nothing_known"
                                   ]
                                 },
@@ -81166,7 +81168,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)"
+                              "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = every software line has a version, and no entry of the catalogue names its product; nothing_known = nothing is known about what runs on it (grey)"
                             }
                           },
                           "required": [

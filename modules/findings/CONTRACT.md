@@ -2138,13 +2138,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the pass, not the backlog's.
 - **INV-64** **A device says where it stands, derived when read, never stored as an outcome** (`devicecheck.go`). `fnd_device_check` keeps
   only when each device was last matched and what that match could read of it (`readable`: a software line with a version reached the catalogue, `MatchResult.Reached`: some entry names its product and the match found a finding, a question or proved the version outside every range; `known`:
-  something that names it; `lines`; `failed_at`), written in the match's own write for every path (`upsertPart`), refreshed by the pass
+  something that names it; `lines`; `versioned`: how many of the lines had a version, migration 0019; `failed_at`), written in the match's own write for every path (`upsertPart`), refreshed by the pass
   for the devices it skips as unchanged and marked failed for those whose match failed, and deleted with the device. Migration 0018
   starts a device that has a finding or a question as checked at its last change, so an upgraded box shows none as checking. The
   state is `waiting_data` (never matched, before the first load of the exploited list: `Config.DataReady`), `checking` (an event of
   the `findings.match` reader still asks a match, `Config.WaitingSince`, its last match failed, or it was never matched; late after
-  two passes that matched something: `CheckLateAfter`), `cannot_check` (matched, nothing readable: reason `version_unknown` when a model, software or
-  OS is known, else `nothing_known`) or `checked`. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
+  two passes that matched something: `CheckLateAfter`), `cannot_check` (matched, nothing readable: reason `not_matched` when every software line has a version and
+  no entry of the catalogue names any of them, `version_unknown` when a model, software or OS is known and a version is missing, else
+  `nothing_known`; a row written before 0019 reads `version_unknown` until its next match) or `checked`. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
   or stuck: `check.state` says checking beside them), checking, possible, cannot_check; the two new codes are API output only and no stored column holds them. A person can hide the `cannot_check` marker (`MuteCheck`, light:
   matching is untouched, never ignore); the next match clears it when a version or another software line is there. Only devices a
   person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`.

@@ -1605,7 +1605,7 @@ CREATE TABLE fnd_device_check (
   lines       INTEGER NOT NULL DEFAULT 0,
   failed_at   TEXT,
   muted_lines INTEGER
-);
+, versioned INTEGER NOT NULL DEFAULT 0);
 
 -- module mitigation
 

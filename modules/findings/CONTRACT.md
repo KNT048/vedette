@@ -153,16 +153,20 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   installed", a person's "Not this product", a person's answer to or rejection of the AI's reading a finding of the AI's rests on
   (`checkedDetections` personSaid; such an exit is that person's close, `resolved_by` names them), the shared feed's withdrawal of
   the only reading that opened it (`shared_research_withdrawn`, P-14; Vedette's close), and a person's own "not affected" answer to
-  the question of exactly the finding's pair (device, line, CVE) that the match still asks, when the gate proves nothing (it would
-  hold the finding): any held finding, and an earlier release's `outside_window` close the answer now speaks for, closes as
-  `answered_not_affected`, that person's close (`resolved_by`, the handled event and the audit row name them; the closing note says
-  whose answer and when: `personAnswers`, `answeredNote`). Only the person's own answer to that question counts (`fnd_question.answered_how`
-  `person`, migration 0017): an answer Ignore questions wrote (`ignored`: that question is no longer open, but no one said the version
-  is not affected), one taken from the AI's proposal (`proposal`), an answer to another pair's question or to a question of several
-  CVEs, and no answer keep it held. It is undone like a person's handling: their reopen opens it held and takes the answer back (the
-  question is asked again, `takeBackAnswer`, one audit row), taking the answer back opens it held at the next match (undecided:
-  `answerUndecidedNote`), and a reading that detects the flaw opens it again (`TestHeld_APersonsNotAffectedAnswerClosesIt`,
-  `TestHeld_AnAnswersCloseOpensAgain`). The gate reads the line as the
+  the question of exactly the finding's pair (device, line, CVE) that the match still asks, for the version the line has now, when the
+  gate proves nothing (it would hold the finding): any open finding, and an earlier release's `outside_window` close the answer now
+  speaks for, closes as that person's handling (`Trigger.Answered`: state handled, `not_relevant`, via `person`, `resolved_by` the
+  person who answered, not detected; no via of its own, so an older release reads the row). The closing note, the handled event and
+  the audit row name the answer ("closed: <person> answered not affected to the question about <CVE> on <line> (<day>)":
+  `personAnswers`, `answeredNote`). Only the person's own answer to that question counts (`fnd_question.answered_how` `person`,
+  migration 0017): an answer Ignore questions wrote (`ignored`: that question is no longer open, but no one said the version is not
+  affected), one taken from the AI's proposal (`proposal`), an answer to another pair's question or to a question of several CVEs, an
+  answer given for another version (the question is asked again when the line's version changes, `replaceQuestions`), and no answer
+  keep it held. Such a close is told from a person's own mark by its stored answer (`Finding.answerClosedBy`: their answer to the
+  pair, given before the close), and undone like no mark of theirs is: a reading that detects the flaw opens it again; their reopen
+  opens it held and takes the answer back (the question is asked again, `takeBackAnswer`, one audit row); taking the answer back opens
+  it held (`reopenAnswered`) (`TestHeld_APersonsNotAffectedAnswerClosesIt`, `TestHeld_AnAnswersCloseOpensAgain`,
+  `TestHeld_AnAnswerForAnotherVersionClosesNothing`). The gate reads the line as the
   build the match read it as (`swInfo.build`): an agent's package row is its distribution's build of the device's release, a package
   release a person gave is the build of the distribution the device's stated OS names (`platformOS`) at its release there, any other
   row the upstream build, so a distribution's statement never closes an upstream install and the statement the match decided on
@@ -203,7 +207,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **M-3b One closing gate.** One file decides "not affected" and closes on data: `gate.go`. `Gate` builds every `Decision` and is the
   only code that gives one the state not affected; `gateGoneOf` reads a finding's close from that decision or from an exit that is not
   data (the software removed, a person's "not installed" or word on the pair, a person's own "not affected" answer to the pair's
-  question, the shared feed's withdrawal of the only reading that opened it, a version moved to one the gate proves not affected);
+  question (closed as their handling), the shared feed's withdrawal of the only reading that opened it, a version moved to one the gate proves not affected);
   `goneTrigger` and `recheckTrigger` build the only triggers that close a finding the match no longer detects (`TrGone`) or keep a
   close made before the gate (`TrRecheck`), and they close only on that answer (anything else is held, M-3a); `checkVerdictOf` is the
   only way a check of the box's own is settled "not affected" (a vendor's CSAF or OpenVEX statuses through the gate); the reporting

@@ -142,8 +142,6 @@ func handledSentence(f Finding) string {
 		return "Not relevant: the CVE is outside the reporting window (older than 12 months, not exploited in the wild); nothing on the device changed."
 	case ViaSharedWithdrawn:
 		return "Not relevant: the shared research that alone found it was corrected or removed; the CVE is undecided again on this line."
-	case ViaAnsweredNotAffected:
-		return "Not relevant: " + f.ResolvedBy + " answered its question \"not affected\"; nothing in the data decides it."
 	}
 	return ""
 }

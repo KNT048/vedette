@@ -283,7 +283,7 @@ func lineDetection(a Asset, lines map[string]line, sw string, v Vuln, origin str
 // without the closing gate; for any other reason it goes through the gate like every finding (gateGoneOf). said.withdrawn holds the
 // lines whose question detects nothing because the shared feed withdrew the reading that called the version affected (goneVia).
 // Every line whose finding stands on a reading of the shared feed is noted for the feed's next pass (noteShared).
-func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, lines map[string]line, byCVE map[string]Vuln, qs []Question,
+func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, lines map[string]line, byCVE map[string]Vuln, qs, old []Question,
 	existing []Finding, now time.Time) (dets map[string]Detection, keep []Question, said lineWords, err error) {
 	dets, personSaid := map[string]Detection{}, map[string]string{}
 	said = lineWords{person: personSaid, withdrawn: map[string]bool{}}
@@ -301,11 +301,6 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 	if err != nil {
 		return nil, nil, lineWords{}, err
 	}
-	old, err := questionsOf(ctx, tx, a.ID)
-	if err != nil {
-		return nil, nil, lineWords{}, err
-	}
-	said.stored = old
 	confirmed := map[string]bool{}
 	for _, f := range existing {
 		if f.RangeOrigin == RangeAIConfirmed {
@@ -377,7 +372,6 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 type lineWords struct {
 	person    map[string]string
 	withdrawn map[string]bool
-	stored    []Question // the device's questions as stored before this match (their answers: openQuestions, personAnswers)
 }
 
 // advisoryNote is the evidence of a finding the vendor's advisory decided: the release, the advisory's sentence and its page.

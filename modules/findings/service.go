@@ -357,8 +357,6 @@ func viaWords(d EventDetail) string {
 		return "the shared research that alone found it was corrected or removed; the CVE is undecided again on this line"
 	case ViaNotInstalled:
 		return "a person said the software is not installed"
-	case ViaAnsweredNotAffected:
-		return "a person answered its question not affected; nothing in the data decides it"
 	}
 	return codeWords(string(d.Via))
 }
@@ -1269,9 +1267,12 @@ func (s *Service) personStep(ctx context.Context, id string, t Trigger) (Finding
 					return err
 				}
 			}
+			if t.Answered, err = answeredClose(ctx, tx, f); err != nil {
+				return err
+			}
 		}
 		out, _, err = s.step(ctx, tx, f, false, t, quiet)
-		if err != nil || t.Kind != TrReopen || f.Via != ViaAnsweredNotAffected {
+		if err != nil || !t.Answered {
 			return err
 		}
 		return s.takeBackAnswer(ctx, tx, f, t.Actor) // the reopen says the answer that closed it was wrong: its question is asked again

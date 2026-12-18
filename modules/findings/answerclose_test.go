@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -48,7 +49,7 @@ func questionOf(t *testing.T, e *env, cve string) Question {
 }
 
 // A person's own "not affected" answer to the question of exactly a held finding's pair closes it as their answer, the same as their
-// handling: their close, with an event and an audit row that name them. Only theirs: an answer taken from the AI's proposal, an answer
+// handling (via person, resolved by them, not detected): an event, an audit row and the closing note name them and the answer. Only theirs: an answer taken from the AI's proposal, an answer
 // to another pair's question, Ignore questions (the question is answered, no longer open, but no one said this version is not
 // affected) and no answer keep it held. Both match paths.
 func TestHeld_APersonsNotAffectedAnswerClosesIt(t *testing.T) {
@@ -83,7 +84,8 @@ func TestHeld_APersonsNotAffectedAnswerClosesIt(t *testing.T) {
 					}
 					return
 				}
-				if f.State != StateHandled || f.Resolution != ResolutionNotRelevant || f.Via != ViaAnsweredNotAffected || f.ResolvedBy != "qa@example.com" {
+				if f.State != StateHandled || f.Resolution != ResolutionNotRelevant || f.Via != ViaPerson || f.ResolvedBy != "qa@example.com" || f.Detected ||
+					!strings.Contains(f.Note, "qa@example.com answered not affected to the question about "+cveOldSSL+" on OpenSSL") {
 					t.Fatalf("want handled as the person's answer, got %+v", f)
 				}
 				evs, err := e.svc.Events(t.Context(), id)
@@ -91,17 +93,17 @@ func TestHeld_APersonsNotAffectedAnswerClosesIt(t *testing.T) {
 					t.Fatal(err)
 				}
 				if !slices.ContainsFunc(evs, func(ev Event) bool {
-					return ev.Kind == EvHandled && ev.Actor == "qa@example.com" && ev.Detail.Via == ViaAnsweredNotAffected
+					return ev.Kind == EvHandled && ev.Actor == "qa@example.com" && ev.Detail.Via == ViaPerson && strings.Contains(ev.Detail.Note, "answered not affected")
 				}) {
 					t.Fatalf("no handled event of the person's: %+v", evs)
 				}
 				if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'findings.status' AND target = '` + id + `'
-AND user = 'qa@example.com' AND detail LIKE '%answered%not affected%'`); n != 1 {
+AND user = 'qa@example.com' AND detail LIKE '%closed: qa@example.com answered not affected to the question about%'`); n != 1 {
 					t.Fatalf("%d audit rows of the answer's close", n)
 				}
 				e.advance(time.Hour)
 				match()
-				if g := e.only(t); g.State != StateHandled || g.Via != ViaAnsweredNotAffected {
+				if g := e.only(t); g.State != StateHandled || g.Via != ViaPerson || g.Detected {
 					t.Fatalf("the next match changed the answer's close: %+v", g)
 				}
 			})
@@ -163,7 +165,7 @@ func TestHeld_AnAnswersCloseOpensAgain(t *testing.T) {
 				answerAs(t, e, cveOldSSL, "")
 				e.advance(time.Hour)
 				match()
-				if f := e.only(t); f.Via != ViaAnsweredNotAffected {
+				if f := e.only(t); f.Via != ViaPerson || f.ResolvedBy != "qa@example.com" {
 					t.Fatalf("not closed by the answer: %+v", f)
 				}
 				e.advance(time.Hour)

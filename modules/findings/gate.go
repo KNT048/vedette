@@ -442,7 +442,7 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		g.would, g.cause, g.why = gateWouldHeld, string(CauseNoProof), silenceNote
 		return g
 	}
-	if via == ViaNotInstalled || via == ViaSoftwareRemoved || via == ViaSharedWithdrawn || via == ViaAnsweredNotAffected || personSaid {
+	if via == ViaNotInstalled || via == ViaSoftwareRemoved || via == ViaSharedWithdrawn || personSaid {
 		// the shared feed withdrew the only reading that opened it: an exit that undoes the item, no claim about the version
 		g.would = gateWouldExit
 		return g
@@ -500,7 +500,8 @@ func goneTrigger(g gateGone, how goneHow, saidBy, note string, now time.Time) Tr
 	if how.via == ViaSharedWithdrawn {
 		note = sharedWithdrawnNote
 	}
-	tr := Trigger{Kind: TrGone, At: now, Via: how.via, FromVersion: how.from, ToVersion: how.to, Actor: how.by, Corrected: how.corrected, Note: note}
+	tr := Trigger{Kind: TrGone, At: now, Via: how.via, FromVersion: how.from, ToVersion: how.to, Actor: how.by, Corrected: how.corrected, Note: note,
+		Answered: how.answer}
 	if saidBy != "" && how.via == ViaDataCorrected && how.by == "" {
 		tr.Actor, tr.Corrected = saidBy, true
 	}

@@ -73,7 +73,6 @@ func transitionStates() map[string]Finding {
 		"not relevant, not installed":           undetected(by(base, ResolutionNotRelevant, ViaNotInstalled, "anna@example.com")),
 		"not relevant, corrected, gate to look": beforeTheGate(undetected(by(base, ResolutionNotRelevant, ViaDataCorrected, SystemUser))),
 		"not relevant, outside window":          undetected(by(base, ResolutionNotRelevant, ViaOutsideWindow, SystemUser)),
-		"not relevant, answered":                undetected(by(base, ResolutionNotRelevant, ViaAnsweredNotAffected, "anna@example.com")),
 	}
 }
 

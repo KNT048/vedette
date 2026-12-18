@@ -72,15 +72,11 @@ const (
 	// away because a later feed corrected or removed that item, or the feed was switched off: the CVE is undecided again on the line and
 	// researched here. An exit, never a claim that the version is not affected. Never patch credit.
 	ViaSharedWithdrawn Via = "shared_research_withdrawn"
-	// ViaAnsweredNotAffected: a person answered the question of the finding's own pair (device, software line, CVE) "not affected"
-	// while nothing in the data decided it (a held finding, or an earlier release's outside_window close): their close (resolved_by
-	// names them), opened again by their reopen, by taking the answer back, or by a reading that detects the flaw. Never patch credit.
-	ViaAnsweredNotAffected Via = "answered_not_affected"
 )
 
 // Vias lists every way a finding is handled (the stored vocabulary; a test lists every value Transition writes).
 var Vias = []Via{ViaPerson, ViaVersionMoved, ViaSoftwareRemoved, ViaDistroFixed, ViaScanClear, ViaDataCorrected, ViaNotInstalled, ViaOutsideWindow,
-	ViaSharedWithdrawn, ViaAnsweredNotAffected}
+	ViaSharedWithdrawn}
 
 // Valid reports whether v is one of the ways.
 func (v Via) Valid() bool { return validWord(string(v)) && containsVia(v) }
@@ -144,16 +140,18 @@ func (f Finding) held() GateCause {
 // recheck says the closing gate still has to look once at this close Vedette made on data alone (Evidence.Recheck).
 func (f Finding) recheck() bool { return f.Evidence != nil && f.Evidence.Recheck }
 
+// answerClosedBy says f is a person's "not relevant" close that their own "not affected" answer to its pair's question made (the
+// answer stored, answered by the person who closed it, before the close): the match closes on such an answer as the person's handling
+// (via person), and a reading that detects the flaw, their reopen and taking the answer back open it again (M-3a).
+func (f Finding) answerClosedBy(q Question) bool {
+	return f.State == StateHandled && f.Via == ViaPerson && f.Resolution == ResolutionNotRelevant && q.CVE == f.CVE && q.SoftwareID == f.SoftwareID &&
+		q.Answer == AnswerNotAffected && q.AnsweredHow == AnsweredByPerson && q.AnsweredBy == f.ResolvedBy && !q.AnsweredAt.After(f.ResolvedAt)
+}
+
 // windowClosed says f is a close an earlier release made only because its CVE grew older than the reporting window (M-15): Vedette's
 // outside_window close, not detected since.
 func (f Finding) windowClosed() bool {
 	return f.State == StateHandled && f.Via == ViaOutsideWindow && f.ResolvedBy == SystemUser && !f.Detected
-}
-
-// answerClosed says f is closed on a person's "not affected" answer to its pair's question (ViaAnsweredNotAffected), not detected
-// since: when the answer is no longer given (taken back) and the question is asked again, it is undecided again.
-func (f Finding) answerClosed() bool {
-	return f.State == StateHandled && f.Via == ViaAnsweredNotAffected && !f.Detected
 }
 
 // silenced says the network went quiet on f while a person's mitigation held it (Evidence.MitigationSilence): its line's absence or a

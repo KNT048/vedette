@@ -409,10 +409,10 @@ func TestWindow_AWindowCloseBesideAnOpenQuestionIsUndecided(t *testing.T) {
 		{name: "no question, the distribution's fix installed", after: oldSSL(true, silRow(DistroRHEL, "9", "openssl", "fixed", "1:3.0.7-20.el9")),
 			state: StateHandled, via: ViaOutsideWindow},
 		{name: "a person's close", person: true, after: oldSSL(true), state: StateHandled, via: ViaPerson},
-		{name: "answered not affected before the match", after: oldSSL(true), answered: AnsweredByPerson, state: StateHandled, via: ViaAnsweredNotAffected},
+		{name: "answered not affected before the match", after: oldSSL(true), answered: AnsweredByPerson, state: StateHandled, via: ViaPerson},
 		{name: "ignored before the match", after: oldSSL(true), answered: AnsweredIgnored, state: StateHandled, via: ViaOutsideWindow},
 		{name: "the AI's proposal taken before the match", after: oldSSL(true), answered: AnsweredProposal, state: StateHandled, via: ViaOutsideWindow},
-		{name: "then answered not affected", after: oldSSL(true), state: StateOpen, held: true, then: answer(AnswerNotAffected), thenVia: ViaAnsweredNotAffected},
+		{name: "then answered not affected", after: oldSSL(true), state: StateOpen, held: true, then: answer(AnswerNotAffected), thenVia: ViaPerson},
 		{name: "then answered affected", after: oldSSL(true), state: StateOpen, held: true, then: answer(AnswerAffected)},
 	} {
 		for _, pass := range []bool{true, false} {
@@ -437,7 +437,7 @@ answered_by, answered_at, answered_how) VALUES ('q-answered', 'a-1', 's-rssl', ?
 					f.State == StateOpen && !f.Detected {
 					t.Fatalf("want %s %q held=%v, got %+v", c.state, c.via, c.held, f)
 				}
-				if c.via == ViaAnsweredNotAffected && f.ResolvedBy != "qa@example.com" {
+				if c.answered == AnsweredByPerson && f.ResolvedBy != "qa@example.com" {
 					t.Fatalf("the answer's close is not the person's: %+v", f)
 				}
 				open := e.count(`SELECT count(*) FROM fnd_question WHERE asset_id = 'a-1' AND cve = '` + cveOldSSL + `' AND answer IS NULL

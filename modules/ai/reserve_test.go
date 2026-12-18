@@ -1,0 +1,116 @@
+package ai_test
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/modules/ai"
+)
+
+// reserveSetup is a box whose one profile runs both the research and the identifications, with 10 automatic calls a day (5 the
+// identifications' share).
+func reserveSetup(t *testing.T) *api {
+	t.Helper()
+	a := newAPI(t)
+	quick := a.addProfile(`{"name":"Quick","kind":"anthropic","api_style":"anthropic","base_url":"https://api.anthropic.com","model":"claude-haiku-5-5","api_key":"` + keyA + `","location":"cloud","monthly_budget":6000000}`)["id"].(string)
+	slot := `{"primary":"` + quick + `","fallback":null}`
+	a.want("PUT", "/ai/assignments", "admin", `{"internal_only":false,"jobs":{"research-cves":`+slot+`,"explain-finding":`+slot+`}}`, 200, "")
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":150000000,"redact_pii":true,"research_mode":"economy","auto_read":true,"daily_reads":10,"repeat_limit":null}`, 200, "")
+	la := &layerAnswers{by: map[string]string{"Quick": verdict("unsure", "low", "")}}
+	a.fake.research = la.answer
+	a.fake.setAnswer(`{"items":[{"index":1,"choice":"c1","match":"exact","reason":"Same publisher and name."}]}`)
+	return a
+}
+
+// researchUntilHeld runs automatic researches until one is refused for today's reads, and returns how many ran.
+func researchUntilHeld(t *testing.T, a *api) int {
+	t.Helper()
+	for n := 0; n < 1000; n++ {
+		if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
+			if !strings.Contains(err.Error(), "used up") && !strings.Contains(err.Error(), "kept for identifying software and devices") {
+				t.Fatalf("automatic research %d: %v, want today's reads used up or kept", n+1, err)
+			}
+			return n
+		}
+	}
+	t.Fatal("the automatic research was never held")
+	return 0
+}
+
+// The research busy all day leaves the identifications the reads their pending calls need: it stops at the reserve, and the
+// identifications still get their share of the day.
+func TestAutoRead_ResearchLeavesTheIdentificationsTheirPendingReads(t *testing.T) {
+	a := reserveSetup(t)
+	a.svc.ReportIdentifyPending(ai.IdentifySoftware, 2)
+	a.svc.ReportIdentifyPending(ai.IdentifyDevices, 1)
+	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 3 || st.OtherLeft != 7 || st.Left != 10 {
+		t.Fatalf("state %+v: want 3 reads held for the pending identifications, 7 for the others", st)
+	}
+	if n := researchUntilHeld(t, a); n != 7 {
+		t.Errorf("%d automatic researches ran, want 7: the last 3 reads are held for the identifications", n)
+	}
+	if _, err := a.svc.Research(a.ctx(), "system", researchReq); err == nil || !strings.Contains(err.Error(), "kept for identifying software and devices") {
+		t.Errorf("the research held by the reserve: %v, want it to say the reads are kept, not used up", err)
+	}
+	st := a.svc.AutoReadState(a.ctx())
+	if st.OtherLeft != 0 || st.IdentifyLeft != 3 || st.Left != 3 {
+		t.Fatalf("state %+v: want nothing left for the research and 3 for the identifications", st)
+	}
+	for i := range 3 {
+		if _, err := a.svc.IdentifyProducts(a.ctx(), "system", identifyItems()); err != nil {
+			t.Fatalf("identification %d after the research stopped: %v", i+1, err)
+		}
+	}
+	if st := a.svc.AutoReadState(a.ctx()); st.Left != 0 || st.IdentifyUsed != 3 {
+		t.Errorf("state %+v: want the day's reads used, 3 by the identifications", st)
+	}
+}
+
+// Nothing pending holds nothing: the research may use every read of the day, and a report of 0 replaces an earlier one.
+func TestAutoRead_NothingPendingHoldsNothing(t *testing.T) {
+	a := reserveSetup(t)
+	a.svc.ReportIdentifyPending(ai.IdentifySoftware, 4)
+	a.svc.ReportIdentifyPending(ai.IdentifySoftware, 0)
+	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 0 || st.OtherLeft != 10 {
+		t.Fatalf("state %+v: want nothing held once nothing is pending", st)
+	}
+	if n := researchUntilHeld(t, a); n != 10 {
+		t.Errorf("%d automatic researches ran, want all 10", n)
+	}
+}
+
+// The reserve is at most what is left of the identifications' share: once they used half of the day, nothing more is held for them.
+func TestAutoRead_ReserveIsCappedByTheShareLeft(t *testing.T) {
+	a := reserveSetup(t)
+	for i := range 5 {
+		if _, err := a.svc.IdentifyProducts(a.ctx(), "system", identifyItems()); err != nil {
+			t.Fatalf("identification %d: %v", i+1, err)
+		}
+	}
+	a.svc.ReportIdentifyPending(ai.IdentifySoftware, 4)
+	if st := a.svc.AutoReadState(a.ctx()); st.IdentifyLeft != 0 || st.Reserved != 0 || st.OtherLeft != 5 {
+		t.Fatalf("state %+v: the identifications used their share, nothing is held for them", st)
+	}
+	if n := researchUntilHeld(t, a); n != 5 {
+		t.Errorf("%d automatic researches ran, want the 5 reads left", n)
+	}
+}
+
+// A report older than a day counts as none: a job that stopped reporting holds no read. An unknown name is ignored.
+func TestAutoRead_StaleReportHoldsNothing(t *testing.T) {
+	a := reserveSetup(t)
+	a.svc.ReportIdentifyPending(ai.IdentifyDevices, 3)
+	a.svc.ReportIdentifyPending("research", 5)
+	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 3 {
+		t.Fatalf("state %+v: want the fresh report's 3 calls held", st)
+	}
+	a.clock.Add(23 * time.Hour)
+	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 3 {
+		t.Fatalf("state %+v: a report of 23 hours ago still holds", st)
+	}
+	a.clock.Add(time.Hour + time.Minute)
+	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 0 || st.OtherLeft != 10 {
+		t.Errorf("state %+v: a report older than a day holds nothing", st)
+	}
+}

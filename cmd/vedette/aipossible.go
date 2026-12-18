@@ -411,7 +411,7 @@ func aiCallError(ctx context.Context, err error) error {
 	case ae.Code == "ai_bad_format", ae.Code == "ai_cut_off":
 		return &findings.ItemRefused{Reason: ae.Message, RetryAfter: refusedRetry, Systemic: true}
 	case ae.Status == http.StatusConflict, ae.Status == http.StatusTooManyRequests, ae.Code == "unreachable":
-		stop := &findings.CheckStop{Reason: ae.Message}
+		stop := &findings.CheckStop{Reason: ae.Message, DailyReads: errors.Is(err, ai.ErrDailyReads)}
 		if n, ok := ae.Extra["retry_after"].(int); ok && n > 0 && errors.Is(err, ai.ErrResearchHour) {
 			stop.RetryAfter = time.Duration(n) * time.Second
 		}
@@ -427,8 +427,10 @@ func (c possibleChecker) Budget(ctx context.Context) findings.ReadBudget {
 		return findings.ReadBudget{}
 	}
 	st := c.ai.AutoReadState(ctx)
-	return findings.ReadBudget{Auto: st.Auto, Reached: st.Left <= 0 || st.Paused, ResearchReached: c.ai.ResearchShareUsed(ctx),
-		OldBefore: c.ai.ResearchBoxOnlyBefore()}
+	// the reading of advisories and the research leave the reads the identifications still need (OtherLeft); the identification
+	// of software is held by its own share only
+	return findings.ReadBudget{Auto: st.Auto, Reached: st.OtherLeft <= 0 || st.Paused, IdentifyReached: st.Left <= 0 || st.IdentifyLeft <= 0 || st.Paused,
+		ResearchReached: c.ai.ResearchShareUsed(ctx), OldBefore: c.ai.ResearchBoxOnlyBefore()}
 }
 
 // VendorDomains is the registrable domains the CVE Program's CNA list gives for the vendors' own CNAs (feeds' VendorDomains).
@@ -480,6 +482,14 @@ func (c softwareIdentifier) Identify(ctx context.Context, actor string, req find
 // ExampleCVE is the catalogue's CVE for a shared identification's product key (feeds' ExampleCVE: the key kinds are the same words).
 func (c softwareIdentifier) ExampleCVE(ctx context.Context, kind, vendor, product string) (string, error) {
 	return c.feeds.ExampleCVE(ctx, kind, vendor, product)
+}
+
+// ReportPending tells the ai module how many identification calls of software are still due: the other automatic jobs leave them
+// that many of today's reads, within the identifications' share (AutoRead.Reserved).
+func (c softwareIdentifier) ReportPending(calls int) {
+	if c.ai != nil {
+		c.ai.ReportIdentifyPending(ai.IdentifySoftware, calls)
+	}
 }
 
 // PrivateNames are every device's name and hostname, and every account's name, email address and the part of it before the @.

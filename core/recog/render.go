@@ -41,7 +41,7 @@ var deviceTypes = map[string]string{
 	"hypervisor": "hypervisor", "ups": "ups", "pdu": "pdu", "lights out management": "bmc", "ip camera": "camera",
 	"wireless controller": "wireless_controller", "load balancer": "load_balancer", "cable modem": "modem", "adsl modem": "modem",
 	"dsl modem": "modem", "plc": "plc", "thin client": "thin_client", "smart tv": "smart_tv", "media player": "media_player",
-	"tape library": "tape_library", "smart speaker": "smart_speaker", "point of sale": "pos_terminal", "vpn": "vpn_gateway", "web proxy": "proxy", "ids": "ids_sensor",
+	"tape library": "tape_library", "smart speaker": "smart_speaker", "ip phone": "ip_phone", "point of sale": "pos_terminal", "vpn": "vpn_gateway", "web proxy": "proxy", "ids": "ids_sensor",
 	"ips": "ids_sensor", "video encoder": "video_encoder", "hmi controller": "hmi", "network scanner": "scanner",
 }
 
@@ -188,15 +188,19 @@ func (s *Set) ReadSNMP(oid, descr string) (Result, bool) {
 	return out, got && !out.Empty()
 }
 
-// ReadFile reads a text of any other file and renders it (the files of the box's own scans with RenderBanner).
+// ReadFile reads a text of any other file and renders it (the files of the box's own scans with RenderBanner; a SIP user agent never
+// above "Possibly").
 func (s *Set) ReadFile(f File, text string) (Result, bool) {
 	m, ok := s.Read(f, text)
 	if !ok {
 		return Result{}, false
 	}
 	r := Render(m)
-	if isBannerFile(f) {
+	switch {
+	case isBannerFile(f):
 		r = RenderBanner(m)
+	case f == SIPUserAgents: // a phone's own SIP request names its maker, model and firmware; the text can be set on some phones
+		r.Certainty = min(r.Certainty, bannerCertainty)
 	}
 	return r, !r.Empty()
 }

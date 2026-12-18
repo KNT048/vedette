@@ -153,6 +153,7 @@ type heartbeat struct {
 	drops      map[string]int64
 	version    string
 	captureErr string // one of sensorlink.CaptureErrors, "" while the capture runs or no card is chosen
+	headers    bool   // the sensor reads the headers of extract.headers (an older one does not say it)
 }
 
 // New returns the service.

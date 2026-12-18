@@ -139,7 +139,7 @@ detail is in its doc comment.
   taken out. The same address rules apply to the descriptions (SNMP, LLDP, CDP) as to Server lines; an mDNS row is one value a
   person can set, so a row that any of these rules or a name would change is dropped whole, never kept masked
   (`TestMDNSRowWithAnIdentifierIsDropped`). A recall gate pins how many of Recog's own examples lose their read to it
-  (`TestRedactionKeepsRecogReads`: `http_servers` 10 of 752, `rtsp_servers` 2 of 15, `snmp_sysdescr` 23 of 1718; each is a token
+  (`TestRedactionKeepsRecogReads`: `http_servers` 10 of 752, `rtsp_servers` 2 of 15, `snmp_sysdescr` 23 of 1718, `sip_user_agents` 16 of 102; each is a token
   that is itself an address, a MAC, a serial or a host name);
   **own names**: before a text is kept, every name the device gave itself or was given (its host name, every host name a source
   heard it state: LLDP/CDP system name, DHCP option 12, mDNS, NetBIOS, a reverse lookup; the name a person gave it) is masked as a
@@ -152,7 +152,7 @@ detail is in its doc comment.
   person's name, in `patchTx`; a merge, in `joinSays`, with the names of the device that joins): the row keeps its heard times
   under its new hash (two that become one are one row), an mDNS row that held the name is dropped, and the changed kinds are read
   again (`TestLateNameMasksKeptTexts`); a DHCP vendor class is read and never
-  kept; deleted 30 days after last heard, `PruneSays`: the housekeeping job `says-prune`, audit `inventory.says_pruned`), what was read in `inv_recog` (one row per field:
+  kept; deleted 30 days after last heard, a web request's family 7 days (`WebUATTL`, one `CASE` in the prune statement), `PruneSays`: the housekeeping job `says-prune`, audit `inventory.says_pruned`), what was read in `inv_recog` (one row per field:
   vendor, model, os, hint; replaced when its text changes, removed with it by every path that moves or drops a text: merge `joinSays`,
   split `splitSays`, delete by cascade), "Not this" in `inv_recog_dismissed` (keyed by field and value: a changed value is a new
   suggestion; survives a new revision), the switch and the revision of the last pass in `inv_recog_state`.
@@ -166,13 +166,33 @@ detail is in its doc comment.
   | `mdns` | `passive` | `mdns_device-info_txt` | 8 (one per key) | description |
   | `dhcp60` | `passive` | `dhcp_vendor_class` | 0 (read, never kept) | none: not kept |
   | `ssdpserver` | `passive` | `http_servers` | 2 | Server line |
-  | `httpserver` | `scan` | `http_servers` | 2 | Server line |
+  | `sipua` | `passive` | `sip_user_agents` (never above 0.8) | 2 | Server line |
+  | `webua` | `passive` | none: the token is the reading (an OS family, never confirmable) | 4, 7 days | none: one of six tokens |
+  | `httpserver` | `scan`, `passive` | `http_servers` | 2 | Server line |
   | `rtspserver` | `scan` | `rtsp_servers` | 1 | Server line |
   | `httprealm` | `scan` | `http_wwwauth` | 0 (read, never kept) | none: not kept |
 
   `TestPassiveKindRoleBinding` (every kind x every role; a passive text with no MAC is dropped; a device's second card finds the device),
   `TestPassiveKindsLifecycle` (cap, 30 days, merge, split, delete for `lldp`, `cdp`, `mdns`, `ssdpserver`),
-  `TestPassiveKindsReadAgainAfterADataUpdate`, `TestDHCP60NeverStored`. **No code that matches
+  `TestPassiveKindsReadAgainAfterADataUpdate`, `TestDHCP60NeverStored`.
+  **Headers** (the passive sensor, SPAN switch `headers`, on by default): `sipua` is the User-Agent of a SIP request a phone sent
+  itself, read against Recog's `sip_user_agents` (and our overlay's Yealink row) into a maker, model and firmware, at most "Possibly",
+  confirmable as any suggestion (`TestSIPUASuggestionThroughConfirm`); `webua` is only a family token, one of `Microsoft Windows`,
+  `Apple Mac OS X`, `Apple iOS`, `Google Android`, `Linux`, `Google Chrome OS` (any other text is dropped), read as an OS family with no
+  version at 0.5, never a maker, a model or a type, never confirmable (the page says "Seems to run ..." with no Confirm and no Edit
+  first, `TestWebUANeverConfirmable`); when the tokens of a device's rows of the last 7 days name two families or more (one card for
+  several systems: a NAT, a proxy, virtual machines) the reading is none, and the rows stay as the memory of it until they expire, so
+  the rule lifts by itself (`TestWebUAManyFamiliesGiveNothing`); `httpserver` from the passive sensor is the Server line of a reply of
+  an on-link web server, the same kind as the scan's: the key (device, kind, text) makes a text both sent one row, whose role is the
+  sender that kept it first, whose card is the passive sensor's and whose first and last heard times are the earliest and latest of
+  both (`TestPassiveServerLineIsTheScanRow`; a web server's software alone renders nothing). `TestHeaderKindsLifecycle` (caps, 7 and 30
+  days, merge, split).
+  **Redaction revision**: the rules above are named by `redactRevision`; when it changes (or was never recorded) the job `recog-pass`
+  first redacts every stored row again (`RedactPass`: pages of devices, each its own transaction; a changed text keeps its heard times
+  under its new hash, two that become one are one row, an mDNS row that would change goes, the kinds that changed are read again; audit
+  `inventory.says_redacted`; `TestRedactPassRedactsOldRowsOnce`). `redactAgain` is what any feature that hands a kept text to anyone
+  must send, called at send time: it is idempotent over every Recog example of the kept kinds (`TestRedactAgainIsIdempotent`).
+  **No code that matches
   findings, chooses scan policy, decides a kind, builds exposure, mitigation or an AI context reads any of it or imports
   `core/recog`**: `TestRecogIsReadByNoMatchingCode` (AST over the repository, reviewed lists) and `TestRecogOnOffReplayIsByteIdentical`
   (`cmd/vedette`: the same inputs through the real wiring with the switch off and on give the same match input, rows, findings and

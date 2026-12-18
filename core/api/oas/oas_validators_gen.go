@@ -10632,6 +10632,8 @@ func (s CoreGetCoreNetworkOKSpanOsOwner) Validate() error {
 		return nil
 	case "nm":
 		return nil
+	case "ifupdown":
+		return nil
 	case "none":
 		return nil
 	default:
@@ -18243,6 +18245,8 @@ func (s CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) Validate() error {
 		return nil
 	case "nm":
 		return nil
+	case "ifupdown":
+		return nil
 	case "none":
 		return nil
 	default:
@@ -18973,6 +18977,8 @@ func (s CorePostCoreNetworkManagementConfirmOKSpanOsOwner) Validate() error {
 	case "networkd":
 		return nil
 	case "nm":
+		return nil
+	case "ifupdown":
 		return nil
 	case "none":
 		return nil
@@ -19705,6 +19711,8 @@ func (s CorePostCoreNetworkManagementRevertOKSpanOsOwner) Validate() error {
 		return nil
 	case "nm":
 		return nil
+	case "ifupdown":
+		return nil
 	case "none":
 		return nil
 	default:
@@ -20435,6 +20443,8 @@ func (s CorePostCoreNetworkNoticeDismissOKSpanOsOwner) Validate() error {
 	case "networkd":
 		return nil
 	case "nm":
+		return nil
+	case "ifupdown":
 		return nil
 	case "none":
 		return nil
@@ -21167,6 +21177,8 @@ func (s CorePostCoreNetworkSpanReapplyOKSpanOsOwner) Validate() error {
 		return nil
 	case "nm":
 		return nil
+	case "ifupdown":
+		return nil
 	case "none":
 		return nil
 	default:
@@ -21897,6 +21909,8 @@ func (s CorePostCoreNetworkSpanReleaseOKSpanOsOwner) Validate() error {
 	case "networkd":
 		return nil
 	case "nm":
+		return nil
+	case "ifupdown":
 		return nil
 	case "none":
 		return nil
@@ -27833,6 +27847,8 @@ func (s CorePutCoreNetworkBoxAddressOKSpanOsOwner) Validate() error {
 		return nil
 	case "nm":
 		return nil
+	case "ifupdown":
+		return nil
 	case "none":
 		return nil
 	default:
@@ -28563,6 +28579,8 @@ func (s CorePutCoreNetworkInterfacesOKSpanOsOwner) Validate() error {
 	case "networkd":
 		return nil
 	case "nm":
+		return nil
+	case "ifupdown":
 		return nil
 	case "none":
 		return nil
@@ -29352,6 +29370,8 @@ func (s CorePutCoreNetworkManagementOKSpanOsOwner) Validate() error {
 	case "networkd":
 		return nil
 	case "nm":
+		return nil
+	case "ifupdown":
 		return nil
 	case "none":
 		return nil
@@ -30146,6 +30166,8 @@ func (s CorePutCoreNetworkNtpOKSpanOsOwner) Validate() error {
 		return nil
 	case "nm":
 		return nil
+	case "ifupdown":
+		return nil
 	case "none":
 		return nil
 	default:
@@ -30921,6 +30943,8 @@ func (s CorePutCoreNetworkSpanOKSpanOsOwner) Validate() error {
 	case "networkd":
 		return nil
 	case "nm":
+		return nil
+	case "ifupdown":
 		return nil
 	case "none":
 		return nil

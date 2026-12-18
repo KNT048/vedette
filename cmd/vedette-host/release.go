@@ -13,7 +13,7 @@ import (
 
 // vedette-host -release-network: the one-shot the package's prerm runs after it stopped the unit on remove (never on upgrade): the
 // host puts back what it changed for the SPAN card (its own systemd-networkd file, NetworkManager profile and companion file, udev
-// rule) and keeps its intent and consent, so a reinstall that keeps its data sets the card again. Best effort, bounded, and it
+// rule, and the stanzas an ifupdown take-over commented out, with ifup) and keeps its intent and consent, so a reinstall that keeps its data sets the card again. Best effort, bounded, and it
 // always ends with exit 0: a package removal must never fail because of it. Whatever it could not do is on the one line it prints.
 
 const releaseNetworkTimeout = 30 * time.Second

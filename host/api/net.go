@@ -222,6 +222,9 @@ const (
 	NetSpanOwnerNetworkd = "networkd" // systemd-networkd (directly or through netplan): the host's .network file
 	NetSpanOwnerNM       = "nm"       // NetworkManager: the host's connection profile
 	NetSpanOwnerNone     = "none"     // no tool configures it: the host's udev rule keeps it up with no address
+	// NetSpanOwnerIfupdown: a plain ifupdown stanza listed the card; the host commented that stanza out (marker #vedette-taken#) and
+	// keeps the card up with no address by its udev rule. Stop managing puts the stanza back.
+	NetSpanOwnerIfupdown = "ifupdown"
 )
 
 // Reasons of a blocked NetSpanOS besides the SpanBlock* codes.

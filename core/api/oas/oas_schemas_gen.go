@@ -17119,8 +17119,8 @@ type CoreGetCoreNetworkOKSpanOs struct {
 	Card   NilString                           `json:"card"`
 	MAC    NilString                           `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCoreGetCoreNetworkOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -17273,6 +17273,7 @@ type CoreGetCoreNetworkOKSpanOsOwner string
 const (
 	CoreGetCoreNetworkOKSpanOsOwnerNetworkd CoreGetCoreNetworkOKSpanOsOwner = "networkd"
 	CoreGetCoreNetworkOKSpanOsOwnerNm       CoreGetCoreNetworkOKSpanOsOwner = "nm"
+	CoreGetCoreNetworkOKSpanOsOwnerIfupdown CoreGetCoreNetworkOKSpanOsOwner = "ifupdown"
 	CoreGetCoreNetworkOKSpanOsOwnerNone     CoreGetCoreNetworkOKSpanOsOwner = "none"
 )
 
@@ -17281,6 +17282,7 @@ func (CoreGetCoreNetworkOKSpanOsOwner) AllValues() []CoreGetCoreNetworkOKSpanOsO
 	return []CoreGetCoreNetworkOKSpanOsOwner{
 		CoreGetCoreNetworkOKSpanOsOwnerNetworkd,
 		CoreGetCoreNetworkOKSpanOsOwnerNm,
+		CoreGetCoreNetworkOKSpanOsOwnerIfupdown,
 		CoreGetCoreNetworkOKSpanOsOwnerNone,
 	}
 }
@@ -17291,6 +17293,8 @@ func (s CoreGetCoreNetworkOKSpanOsOwner) MarshalText() ([]byte, error) {
 	case CoreGetCoreNetworkOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CoreGetCoreNetworkOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CoreGetCoreNetworkOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -17307,6 +17311,9 @@ func (s *CoreGetCoreNetworkOKSpanOsOwner) UnmarshalText(data []byte) error {
 		return nil
 	case CoreGetCoreNetworkOKSpanOsOwnerNm:
 		*s = CoreGetCoreNetworkOKSpanOsOwnerNm
+		return nil
+	case CoreGetCoreNetworkOKSpanOsOwnerIfupdown:
+		*s = CoreGetCoreNetworkOKSpanOsOwnerIfupdown
 		return nil
 	case CoreGetCoreNetworkOKSpanOsOwnerNone:
 		*s = CoreGetCoreNetworkOKSpanOsOwnerNone
@@ -31553,8 +31560,8 @@ type CorePostCoreNetworkBoxAddressForgetOKSpanOs struct {
 	Card   NilString                                            `json:"card"`
 	MAC    NilString                                            `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkBoxAddressForgetOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -31707,6 +31714,7 @@ type CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner string
 const (
 	CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNetworkd CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm       CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner = "nm"
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone     CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner = "none"
 )
 
@@ -31715,6 +31723,7 @@ func (CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) AllValues() []CorePostCo
 	return []CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner{
 		CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm,
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone,
 	}
 }
@@ -31725,6 +31734,8 @@ func (s CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) MarshalText() ([]byte,
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -31741,6 +31752,9 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) UnmarshalText(data []
 		return nil
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone
@@ -32845,8 +32859,8 @@ type CorePostCoreNetworkManagementConfirmOKSpanOs struct {
 	Card   NilString                                             `json:"card"`
 	MAC    NilString                                             `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkManagementConfirmOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -32999,6 +33013,7 @@ type CorePostCoreNetworkManagementConfirmOKSpanOsOwner string
 const (
 	CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNetworkd CorePostCoreNetworkManagementConfirmOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm       CorePostCoreNetworkManagementConfirmOKSpanOsOwner = "nm"
+	CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown CorePostCoreNetworkManagementConfirmOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone     CorePostCoreNetworkManagementConfirmOKSpanOsOwner = "none"
 )
 
@@ -33007,6 +33022,7 @@ func (CorePostCoreNetworkManagementConfirmOKSpanOsOwner) AllValues() []CorePostC
 	return []CorePostCoreNetworkManagementConfirmOKSpanOsOwner{
 		CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm,
+		CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone,
 	}
 }
@@ -33017,6 +33033,8 @@ func (s CorePostCoreNetworkManagementConfirmOKSpanOsOwner) MarshalText() ([]byte
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -33033,6 +33051,9 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOsOwner) UnmarshalText(data [
 		return nil
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone
@@ -34123,8 +34144,8 @@ type CorePostCoreNetworkManagementRevertOKSpanOs struct {
 	Card   NilString                                            `json:"card"`
 	MAC    NilString                                            `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkManagementRevertOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -34277,6 +34298,7 @@ type CorePostCoreNetworkManagementRevertOKSpanOsOwner string
 const (
 	CorePostCoreNetworkManagementRevertOKSpanOsOwnerNetworkd CorePostCoreNetworkManagementRevertOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm       CorePostCoreNetworkManagementRevertOKSpanOsOwner = "nm"
+	CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown CorePostCoreNetworkManagementRevertOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone     CorePostCoreNetworkManagementRevertOKSpanOsOwner = "none"
 )
 
@@ -34285,6 +34307,7 @@ func (CorePostCoreNetworkManagementRevertOKSpanOsOwner) AllValues() []CorePostCo
 	return []CorePostCoreNetworkManagementRevertOKSpanOsOwner{
 		CorePostCoreNetworkManagementRevertOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm,
+		CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone,
 	}
 }
@@ -34295,6 +34318,8 @@ func (s CorePostCoreNetworkManagementRevertOKSpanOsOwner) MarshalText() ([]byte,
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -34311,6 +34336,9 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOsOwner) UnmarshalText(data []
 		return nil
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone
@@ -35401,8 +35429,8 @@ type CorePostCoreNetworkNoticeDismissOKSpanOs struct {
 	Card   NilString                                         `json:"card"`
 	MAC    NilString                                         `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkNoticeDismissOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -35555,6 +35583,7 @@ type CorePostCoreNetworkNoticeDismissOKSpanOsOwner string
 const (
 	CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNetworkd CorePostCoreNetworkNoticeDismissOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm       CorePostCoreNetworkNoticeDismissOKSpanOsOwner = "nm"
+	CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown CorePostCoreNetworkNoticeDismissOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone     CorePostCoreNetworkNoticeDismissOKSpanOsOwner = "none"
 )
 
@@ -35563,6 +35592,7 @@ func (CorePostCoreNetworkNoticeDismissOKSpanOsOwner) AllValues() []CorePostCoreN
 	return []CorePostCoreNetworkNoticeDismissOKSpanOsOwner{
 		CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm,
+		CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone,
 	}
 }
@@ -35573,6 +35603,8 @@ func (s CorePostCoreNetworkNoticeDismissOKSpanOsOwner) MarshalText() ([]byte, er
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -35589,6 +35621,9 @@ func (s *CorePostCoreNetworkNoticeDismissOKSpanOsOwner) UnmarshalText(data []byt
 		return nil
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone
@@ -36679,8 +36714,8 @@ type CorePostCoreNetworkSpanReapplyOKSpanOs struct {
 	Card   NilString                                       `json:"card"`
 	MAC    NilString                                       `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkSpanReapplyOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -36833,6 +36868,7 @@ type CorePostCoreNetworkSpanReapplyOKSpanOsOwner string
 const (
 	CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNetworkd CorePostCoreNetworkSpanReapplyOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm       CorePostCoreNetworkSpanReapplyOKSpanOsOwner = "nm"
+	CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown CorePostCoreNetworkSpanReapplyOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone     CorePostCoreNetworkSpanReapplyOKSpanOsOwner = "none"
 )
 
@@ -36841,6 +36877,7 @@ func (CorePostCoreNetworkSpanReapplyOKSpanOsOwner) AllValues() []CorePostCoreNet
 	return []CorePostCoreNetworkSpanReapplyOKSpanOsOwner{
 		CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm,
+		CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone,
 	}
 }
@@ -36851,6 +36888,8 @@ func (s CorePostCoreNetworkSpanReapplyOKSpanOsOwner) MarshalText() ([]byte, erro
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -36867,6 +36906,9 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOsOwner) UnmarshalText(data []byte)
 		return nil
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone
@@ -37972,8 +38014,8 @@ type CorePostCoreNetworkSpanReleaseOKSpanOs struct {
 	Card   NilString                                       `json:"card"`
 	MAC    NilString                                       `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePostCoreNetworkSpanReleaseOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -38126,6 +38168,7 @@ type CorePostCoreNetworkSpanReleaseOKSpanOsOwner string
 const (
 	CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNetworkd CorePostCoreNetworkSpanReleaseOKSpanOsOwner = "networkd"
 	CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm       CorePostCoreNetworkSpanReleaseOKSpanOsOwner = "nm"
+	CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown CorePostCoreNetworkSpanReleaseOKSpanOsOwner = "ifupdown"
 	CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone     CorePostCoreNetworkSpanReleaseOKSpanOsOwner = "none"
 )
 
@@ -38134,6 +38177,7 @@ func (CorePostCoreNetworkSpanReleaseOKSpanOsOwner) AllValues() []CorePostCoreNet
 	return []CorePostCoreNetworkSpanReleaseOKSpanOsOwner{
 		CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNetworkd,
 		CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm,
+		CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown,
 		CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone,
 	}
 }
@@ -38144,6 +38188,8 @@ func (s CorePostCoreNetworkSpanReleaseOKSpanOsOwner) MarshalText() ([]byte, erro
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -38160,6 +38206,9 @@ func (s *CorePostCoreNetworkSpanReleaseOKSpanOsOwner) UnmarshalText(data []byte)
 		return nil
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown
 		return nil
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone
@@ -49583,8 +49632,8 @@ type CorePutCoreNetworkBoxAddressOKSpanOs struct {
 	Card   NilString                                     `json:"card"`
 	MAC    NilString                                     `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePutCoreNetworkBoxAddressOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -49737,6 +49786,7 @@ type CorePutCoreNetworkBoxAddressOKSpanOsOwner string
 const (
 	CorePutCoreNetworkBoxAddressOKSpanOsOwnerNetworkd CorePutCoreNetworkBoxAddressOKSpanOsOwner = "networkd"
 	CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm       CorePutCoreNetworkBoxAddressOKSpanOsOwner = "nm"
+	CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown CorePutCoreNetworkBoxAddressOKSpanOsOwner = "ifupdown"
 	CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone     CorePutCoreNetworkBoxAddressOKSpanOsOwner = "none"
 )
 
@@ -49745,6 +49795,7 @@ func (CorePutCoreNetworkBoxAddressOKSpanOsOwner) AllValues() []CorePutCoreNetwor
 	return []CorePutCoreNetworkBoxAddressOKSpanOsOwner{
 		CorePutCoreNetworkBoxAddressOKSpanOsOwnerNetworkd,
 		CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm,
+		CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown,
 		CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone,
 	}
 }
@@ -49755,6 +49806,8 @@ func (s CorePutCoreNetworkBoxAddressOKSpanOsOwner) MarshalText() ([]byte, error)
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -49771,6 +49824,9 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOsOwner) UnmarshalText(data []byte) e
 		return nil
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm
+		return nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown
 		return nil
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone
@@ -50877,8 +50933,8 @@ type CorePutCoreNetworkInterfacesOKSpanOs struct {
 	Card   NilString                                     `json:"card"`
 	MAC    NilString                                     `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePutCoreNetworkInterfacesOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -51031,6 +51087,7 @@ type CorePutCoreNetworkInterfacesOKSpanOsOwner string
 const (
 	CorePutCoreNetworkInterfacesOKSpanOsOwnerNetworkd CorePutCoreNetworkInterfacesOKSpanOsOwner = "networkd"
 	CorePutCoreNetworkInterfacesOKSpanOsOwnerNm       CorePutCoreNetworkInterfacesOKSpanOsOwner = "nm"
+	CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown CorePutCoreNetworkInterfacesOKSpanOsOwner = "ifupdown"
 	CorePutCoreNetworkInterfacesOKSpanOsOwnerNone     CorePutCoreNetworkInterfacesOKSpanOsOwner = "none"
 )
 
@@ -51039,6 +51096,7 @@ func (CorePutCoreNetworkInterfacesOKSpanOsOwner) AllValues() []CorePutCoreNetwor
 	return []CorePutCoreNetworkInterfacesOKSpanOsOwner{
 		CorePutCoreNetworkInterfacesOKSpanOsOwnerNetworkd,
 		CorePutCoreNetworkInterfacesOKSpanOsOwnerNm,
+		CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown,
 		CorePutCoreNetworkInterfacesOKSpanOsOwnerNone,
 	}
 }
@@ -51049,6 +51107,8 @@ func (s CorePutCoreNetworkInterfacesOKSpanOsOwner) MarshalText() ([]byte, error)
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -51065,6 +51125,9 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOsOwner) UnmarshalText(data []byte) e
 		return nil
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerNm
+		return nil
+	case CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown
 		return nil
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerNone
@@ -52228,8 +52291,8 @@ type CorePutCoreNetworkManagementOKSpanOs struct {
 	Card   NilString                                     `json:"card"`
 	MAC    NilString                                     `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePutCoreNetworkManagementOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -52382,6 +52445,7 @@ type CorePutCoreNetworkManagementOKSpanOsOwner string
 const (
 	CorePutCoreNetworkManagementOKSpanOsOwnerNetworkd CorePutCoreNetworkManagementOKSpanOsOwner = "networkd"
 	CorePutCoreNetworkManagementOKSpanOsOwnerNm       CorePutCoreNetworkManagementOKSpanOsOwner = "nm"
+	CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown CorePutCoreNetworkManagementOKSpanOsOwner = "ifupdown"
 	CorePutCoreNetworkManagementOKSpanOsOwnerNone     CorePutCoreNetworkManagementOKSpanOsOwner = "none"
 )
 
@@ -52390,6 +52454,7 @@ func (CorePutCoreNetworkManagementOKSpanOsOwner) AllValues() []CorePutCoreNetwor
 	return []CorePutCoreNetworkManagementOKSpanOsOwner{
 		CorePutCoreNetworkManagementOKSpanOsOwnerNetworkd,
 		CorePutCoreNetworkManagementOKSpanOsOwnerNm,
+		CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown,
 		CorePutCoreNetworkManagementOKSpanOsOwnerNone,
 	}
 }
@@ -52400,6 +52465,8 @@ func (s CorePutCoreNetworkManagementOKSpanOsOwner) MarshalText() ([]byte, error)
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -52416,6 +52483,9 @@ func (s *CorePutCoreNetworkManagementOKSpanOsOwner) UnmarshalText(data []byte) e
 		return nil
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkManagementOKSpanOsOwnerNm
+		return nil
+	case CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown
 		return nil
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkManagementOKSpanOsOwnerNone
@@ -53619,8 +53689,8 @@ type CorePutCoreNetworkNtpOKSpanOs struct {
 	Card   NilString                              `json:"card"`
 	MAC    NilString                              `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePutCoreNetworkNtpOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -53773,6 +53843,7 @@ type CorePutCoreNetworkNtpOKSpanOsOwner string
 const (
 	CorePutCoreNetworkNtpOKSpanOsOwnerNetworkd CorePutCoreNetworkNtpOKSpanOsOwner = "networkd"
 	CorePutCoreNetworkNtpOKSpanOsOwnerNm       CorePutCoreNetworkNtpOKSpanOsOwner = "nm"
+	CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown CorePutCoreNetworkNtpOKSpanOsOwner = "ifupdown"
 	CorePutCoreNetworkNtpOKSpanOsOwnerNone     CorePutCoreNetworkNtpOKSpanOsOwner = "none"
 )
 
@@ -53781,6 +53852,7 @@ func (CorePutCoreNetworkNtpOKSpanOsOwner) AllValues() []CorePutCoreNetworkNtpOKS
 	return []CorePutCoreNetworkNtpOKSpanOsOwner{
 		CorePutCoreNetworkNtpOKSpanOsOwnerNetworkd,
 		CorePutCoreNetworkNtpOKSpanOsOwnerNm,
+		CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown,
 		CorePutCoreNetworkNtpOKSpanOsOwnerNone,
 	}
 }
@@ -53791,6 +53863,8 @@ func (s CorePutCoreNetworkNtpOKSpanOsOwner) MarshalText() ([]byte, error) {
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -53807,6 +53881,9 @@ func (s *CorePutCoreNetworkNtpOKSpanOsOwner) UnmarshalText(data []byte) error {
 		return nil
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkNtpOKSpanOsOwnerNm
+		return nil
+	case CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown
 		return nil
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkNtpOKSpanOsOwnerNone
@@ -54964,8 +55041,8 @@ type CorePutCoreNetworkSpanOKSpanOs struct {
 	Card   NilString                               `json:"card"`
 	MAC    NilString                               `json:"mac"`
 	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
-	// NetworkManager, or none (the box's own udev rule keeps it up with no address); null while none or
-	// from an older helper.
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
 	Owner NilCorePutCoreNetworkSpanOKSpanOsOwner `json:"owner"`
 	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
 	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
@@ -55118,6 +55195,7 @@ type CorePutCoreNetworkSpanOKSpanOsOwner string
 const (
 	CorePutCoreNetworkSpanOKSpanOsOwnerNetworkd CorePutCoreNetworkSpanOKSpanOsOwner = "networkd"
 	CorePutCoreNetworkSpanOKSpanOsOwnerNm       CorePutCoreNetworkSpanOKSpanOsOwner = "nm"
+	CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown CorePutCoreNetworkSpanOKSpanOsOwner = "ifupdown"
 	CorePutCoreNetworkSpanOKSpanOsOwnerNone     CorePutCoreNetworkSpanOKSpanOsOwner = "none"
 )
 
@@ -55126,6 +55204,7 @@ func (CorePutCoreNetworkSpanOKSpanOsOwner) AllValues() []CorePutCoreNetworkSpanO
 	return []CorePutCoreNetworkSpanOKSpanOsOwner{
 		CorePutCoreNetworkSpanOKSpanOsOwnerNetworkd,
 		CorePutCoreNetworkSpanOKSpanOsOwnerNm,
+		CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown,
 		CorePutCoreNetworkSpanOKSpanOsOwnerNone,
 	}
 }
@@ -55136,6 +55215,8 @@ func (s CorePutCoreNetworkSpanOKSpanOsOwner) MarshalText() ([]byte, error) {
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNetworkd:
 		return []byte(s), nil
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown:
 		return []byte(s), nil
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNone:
 		return []byte(s), nil
@@ -55152,6 +55233,9 @@ func (s *CorePutCoreNetworkSpanOKSpanOsOwner) UnmarshalText(data []byte) error {
 		return nil
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkSpanOKSpanOsOwnerNm
+		return nil
+	case CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown
 		return nil
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkSpanOKSpanOsOwnerNone

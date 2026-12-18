@@ -42,16 +42,14 @@ func nmBox(h *healEnv) {
 	h.m.RuleText("nmcli", "802-3-ethernet.mac-address", nmOwnOK, 0, "", "")
 }
 
-func ownText(consent bool, extra string, mgmt ...string) string {
-	c := "null"
-	if consent {
-		c = `{"v":1,"at":"2026-11-09T12:00:00Z","via":"update","noticed":false}`
-	}
+// ownText is net-own.json of a box that consented by an update, with the given management cards.
+func ownText(mgmt ...string) string {
+	c := `{"v":1,"at":"2026-11-09T12:00:00Z","via":"update","noticed":false}`
 	m := []string{}
 	for _, x := range mgmt {
 		m = append(m, `{"mac":"`+x+`","at":"2026-11-09T12:00:00Z"}`)
 	}
-	return `{"v":1,"first_start":"2026-11-09T12:00:00Z","consent":` + c + `,"mgmt":[` + strings.Join(m, ",") + `],"taken":[],"owner":null,"released":null` + extra + `}`
+	return `{"v":1,"first_start":"2026-11-09T12:00:00Z","consent":` + c + `,"mgmt":[` + strings.Join(m, ",") + `],"taken":[],"owner":null,"released":null}`
 }
 
 func (h *healEnv) putOwn(t *testing.T, text string) {
@@ -137,13 +135,13 @@ func TestContract_NetOwners_NoForeignWriteWithoutTheRules(t *testing.T) {
 	}{
 		{"no consent", func(h *healEnv) { _ = os.Remove(h.m.CoreDBPath()); h.putIntent(t, intentText(eth1Intent)) }, api.NetSpanReasonConsent},
 		{"consent of an older version", func(h *healEnv) {
-			h.putOwn(t, strings.Replace(ownText(true, ""), `"v":1,"at"`, `"v":0,"at"`, 1))
+			h.putOwn(t, strings.Replace(ownText(), `"v":1,"at"`, `"v":0,"at"`, 1))
 			h.putIntent(t, intentText(eth1Intent))
 		}, api.NetSpanReasonConsent},
 		{"a restore core proposed, not a person's choice", func(h *healEnv) { h.putIntent(t, byProposal) }, api.NetSpanReasonNeedsChoice},
 		{"an adopted card", func(h *healEnv) { h.putIntent(t, byAdopted) }, api.NetSpanReasonNeedsChoice},
 		{"the card carried the box's connection once", func(h *healEnv) {
-			h.putOwn(t, ownText(true, "", eth1Intent))
+			h.putOwn(t, ownText(eth1Intent))
 			h.putIntent(t, intentText(eth1Intent))
 		}, api.NetSpanReasonManagement},
 		{"no default route on another card", func(h *healEnv) {
@@ -251,11 +249,13 @@ func TestContract_NetOwners_ACardNoToolConfiguresGetsOneUdevRuleThatMustShow(t *
 	})
 }
 
+// An ifupdown stanza that is not a plain dhcp or manual one (here a static address) is left alone; the plain ones are taken over
+// (contract_netifupdown_test.go).
 func TestContract_NetOwners_ACardAnIfupdownStanzaListsIsLeftAlone(t *testing.T) {
 	t.Parallel()
 	h := startHeal(t, func(h *healEnv) {
 		h.m.RemoveRoot("proc/412/comm")
-		h.m.WriteRoot("etc/network/interfaces", "auto eth1\niface eth1 inet dhcp\n")
+		h.m.WriteRoot("etc/network/interfaces", "auto eth1\niface eth1 inet static\n  address 10.1.1.2/24\n")
 		h.putIntent(t, intentText(eth1Intent))
 	})
 	h.settle(t)

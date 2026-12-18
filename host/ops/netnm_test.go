@@ -54,7 +54,7 @@ func newCmdKit(t *testing.T) *cmdKit {
 		}
 	}
 	paths := map[string]string{}
-	for _, n := range []string{binNmcli, binUdevadm, binNetworkctl} {
+	for _, n := range []string{binNmcli, binUdevadm, binNetworkctl, binIfup, binIfdown} {
 		p := filepath.Join(bin, n)
 		script := strings.ReplaceAll(fakeCmd, `$REC`, k.rec)
 		if err := os.WriteFile(p, []byte(script), 0o700); err != nil { //nolint:gosec // a test script

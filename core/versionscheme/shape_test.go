@@ -84,7 +84,10 @@ func TestSameShape_NumericGroupsMustAgree(t *testing.T) {
 		{"V5.5.83 build 190221", "5.5.83", true},
 		{"80.000.60.000", "80.000.61.000", true},
 		{"1.14b06", "1.14b07", true},
-		{"201707b28", "4.11b2", false}, // the rule holds inside every run
+		{"201707b28", "4.11b2", false},        // the rule holds inside every run
+		{"2308214_000565", "4.11.2.1", false}, // a date code with a tail is no release either
+		{"20170728.1", "4.11.2.1", false},
+		{"2308214_000565", "2309001_000600", true},
 	} {
 		if got := SameShape(tc.a, tc.b); got != tc.same {
 			t.Errorf("SameShape(%q, %q) = %v, want %v", tc.a, tc.b, got, tc.same)

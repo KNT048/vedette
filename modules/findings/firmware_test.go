@@ -381,3 +381,23 @@ func TestFirmware_ADateCodeIsNoDottedRelease(t *testing.T) {
 		t.Errorf("a row in the line's own notation did not reach it")
 	}
 }
+
+// A row in another notation may be about the device: the rows the line can be read against prove nothing beside it, so a finding is
+// held, never closed, because only the readable row leaves the version out. A start written as 0 in any number of groups ("0.0") is
+// every notation's first version, so the row is read.
+func TestFirmware_AnUnreadRowHoldsTheOthersProofs(t *testing.T) {
+	t.Parallel()
+	const cpe = "cpe:2.3:o:hp:m426fdn_firmware:*:*:*:*:*:*:*:*"
+	a := fwDevice("HP", "hp", "M426fdn", "94:57:a5:68:6c:ab", "HP LaserJet M426fdn firmware 4.11.2.1", "4.11.2.1")
+	s := a.Software[0]
+	in := swInfoOn(s, a)
+	in.shadow = true
+	v := fwVuln("CVE-2026-0302", Affected{CPE: cpe, Range: VersionRange{EndExcl: "4.10"}}, Affected{CPE: cpe, Range: VersionRange{EndExcl: "20180101"}})
+	if would, cause, _ := gateWould(a, s, in, v, []*gateShadow{rangeProofs(in, v, keyIDs(v))}); would == "not_affected" {
+		t.Errorf("gate %s (%s): the readable row proved not affected beside a row it cannot read", would, cause)
+	}
+	dated := fwDevice("HP", "hp", "M426fdn", "94:57:a5:68:6c:ab", "HP LaserJet M426fdn firmware 20170728", "20170728")
+	if got, _ := fwCVEs(t, dated, fwVuln("CVE-2026-0303", Affected{CPE: cpe, Range: VersionRange{StartIncl: "0.0", EndExcl: "20180101"}})); len(got) != 1 {
+		t.Errorf("a range from 0.0 in the line's own notation: findings %v, want one", got)
+	}
+}

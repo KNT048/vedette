@@ -209,14 +209,21 @@ func (f *fwName) unread(c CPE, af Affected, ver string) bool {
 		return c.Version.Kind == Value && ok && !versionscheme.SameShape(ver, lit)
 	}
 	for i, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
-		if i == 0 && strings.TrimSpace(b) == "0" {
-			continue // "from 0": the CVE format's first version of every notation, no bound written in one
+		if i < 2 && zeroStart(b) {
+			continue // a start of 0: the CVE format's first version of every notation, no bound written in one
 		}
 		if b != "" && !versionscheme.SameShape(ver, b) {
 			return true
 		}
 	}
 	return false
+}
+
+// zeroStart says start bound b is 0 written in any number of groups ("0", "0.0", "0.0.0"): the CVE format's "from the first version",
+// which is a bound of no notation, so the line's own notation needs no agreeing with it.
+func zeroStart(b string) bool {
+	b = strings.TrimSpace(b)
+	return b != "" && strings.Trim(b, "0.") == ""
 }
 
 // fwUnread says row af (parsed c) names the line's derived firmware (fwName.applies) and cannot be read against its version
@@ -256,14 +263,14 @@ func readable(ver string, r VersionRange) bool {
 // when a bound is of another train or code. Only a row the generic comparison does not read reaches it.
 func (in swInfo) shapedRange(ver string, r VersionRange) (Tri, bool) {
 	inside := true
-	for _, b := range []struct {
+	for i, b := range []struct {
 		v  string
 		ok func(int) bool
 	}{
 		{r.StartIncl, func(c int) bool { return c >= 0 }}, {r.StartExcl, func(c int) bool { return c > 0 }},
 		{r.EndIncl, func(c int) bool { return c <= 0 }}, {r.EndExcl, func(c int) bool { return c < 0 }},
 	} {
-		if b.v == "" || b.v == r.StartIncl && strings.TrimSpace(b.v) == "0" { // "from 0" is the first version of every notation
+		if b.v == "" || i < 2 && zeroStart(b.v) { // a start of 0 is the first version of every notation
 			continue
 		}
 		c, ok := versionscheme.CompareShaped(ver, b.v)

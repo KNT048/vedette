@@ -649,6 +649,11 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
+		if in.fwUnread(c, af) { // a row of the device's own firmware in a notation the line cannot be read against: it may be about
+			// the device, so the other rows prove nothing beside it (versionscheme.SameShape)
+			g.blockers = append(g.blockers, Blocker{CVE: v.CVE, Cause: CauseRowUnread, Producer: prodRanges})
+			continue
+		}
 		own, byKey, _ := entryFor(c, af, in, key)
 		if !own && !byKey {
 			continue

@@ -80,11 +80,11 @@ func tokens(v string) ([]tok, bool) {
 // runs groups consecutive numbers: "1.0.4.152" is one run of four; "1.14b06" is a run, a word, a run.
 type run struct {
 	nums []uint64
-	long bool // a run of one number written with codeDigits digits or more: a date or build code ("20170728"), not a release number
+	long bool // its first number is written with codeDigits digits or more: a date or build code ("20170728", "2308214_000565"), no release
 	word string
 }
 
-// codeDigits is the length from which a number written alone is a date or build code ("20170728", "190221"), not a release number.
+// codeDigits is the length from which a run's first number is a date or build code ("20170728", "2308214_000565"), not a release number.
 const codeDigits = 6
 
 func runsOf(ts []tok) []run {
@@ -103,9 +103,10 @@ func runsOf(ts []tok) []run {
 }
 
 // oneNotation says two versions' runs are written in one notation: the same groups of numbers and letters in the same order, and every run
-// of numbers of one kind in both: one number alone in both (a date or build code in both, or a short number in both) or several in both.
-// A single number is never a dotted release ("20170728" against "4.11.2.1": an HP date code is no FutureSmart release), and dotted runs of
-// different lengths are one notation (the shorter has trailing groups left off: "1.0.4" against "1.0.4.152").
+// of numbers of one kind in both: one number alone in both or several in both, and a date or build code first in both or in neither.
+// A single number is never a dotted release ("20170728" against "4.11.2.1": an HP date code is no FutureSmart release), a code with a tail
+// is none either ("2308214_000565" against "4.11.2.1"), and dotted runs of different lengths are one notation (the shorter has trailing
+// groups left off: "1.0.4" against "1.0.4.152").
 func oneNotation(ra, rb []run) bool {
 	if len(ra) != len(rb) {
 		return false
@@ -117,7 +118,7 @@ func oneNotation(ra, rb []run) bool {
 		if ra[i].word != "" {
 			continue
 		}
-		if one := len(ra[i].nums) == 1; one != (len(rb[i].nums) == 1) || one && ra[i].long != rb[i].long {
+		if (len(ra[i].nums) == 1) != (len(rb[i].nums) == 1) || ra[i].long != rb[i].long {
 			return false
 		}
 	}

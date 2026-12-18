@@ -1,0 +1,86 @@
+package ai_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/knt048/vedette/modules/ai"
+)
+
+func deviceItems() []ai.DeviceTextItem {
+	return []ai.DeviceTextItem{
+		{Index: 1, Kind: "mdns", Text: "Brother DCP-T720DW series._ipp._tcp; ty=Brother DCP-T720DW; fw 1.10",
+			Candidates: []ai.DeviceCandidate{{ID: "c1", Title: "Brother DCP-T720DW firmware", Product: "brother:dcp-t720dw_firmware"}}},
+		{Index: 2, Kind: "ssdpserver", Text: "Linux/4.9 UPnP/1.0 MiniUPnPd/2.1"},
+	}
+}
+
+// One call runs as the explain-finding job with the device_identity schema, the texts sent as device data, no memory of the box, and
+// it counts against the identification's share of the daily automatic reads. A value the text does not hold leaves the module empty:
+// a model guessed from the maker, a version written nowhere.
+func TestIdentifyDevices_KeepsOnlyWhatTheTextHolds(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.addMemory("Our core router CORE-RTR-01 runs Junos OS 21.4R3-S6 at 10.20.0.1")
+	a.fake.setAnswer(`{"items":[` +
+		`{"index":1,"cannot_tell":false,"maker":"Brother","model":"DCP-T720DW","version":"1.10","product":"c1","confidence":"high","reason":"The record names it."},` +
+		`{"index":2,"cannot_tell":false,"maker":"Xiaomi","model":"AX3600","version":"2.1","product":"","confidence":"low","reason":"A common router."}]}`)
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":4}`, 200, "")
+	ans, err := a.svc.IdentifyDevices(a.ctx(), "system", deviceItems())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ans.Readings) != 2 || ans.ActivityID == "" {
+		t.Fatalf("answer %+v", ans)
+	}
+	if r := ans.Readings[0]; r.Maker != "Brother" || r.Model != "DCP-T720DW" || r.Version != "1.10" || r.Product != "c1" || len(r.Dropped) != 0 {
+		t.Errorf("reading 1 %+v: every value is in the text, all kept", r)
+	}
+	// the text names neither Xiaomi nor AX3600; "2.1" is MiniUPnPd's version, which the text holds, so it alone stays
+	if r := ans.Readings[1]; r.Maker != "" || r.Model != "" || r.Version != "2.1" || strings.Join(r.Dropped, ",") != "model,maker" {
+		t.Errorf("reading 2 %+v: a maker and a model the text does not hold must be dropped", r)
+	}
+	for _, c := range []struct {
+		text, v string
+		want    bool
+	}{{"fw 1.10", "1.10", true}, {"fw 1.10", "1.1", false}, {"build 1101", "110", false}, {"FW V2.1.4", "v2.1.4", true}} {
+		if got := ai.ExportVersionHeld(c.text, c.v); got != c.want {
+			t.Errorf("versionHeld(%q, %q) = %v, want %v", c.text, c.v, got, c.want)
+		}
+	}
+	req := a.fake.reqs[len(a.fake.reqs)-1]
+	all := req.System + req.Messages[0].Text
+	if req.Schema == nil || req.Schema.Name != "device_identity" || !strings.Contains(all, "DCP-T720DW") || !strings.Contains(all, "brother:dcp-t720dw_firmware") {
+		t.Errorf("request: schema %+v, want device_identity with the texts and candidates", req.Schema)
+	}
+	if strings.Contains(all, "CORE-RTR-01") {
+		t.Error("an administrator's memory reached the provider of a device identification")
+	}
+	if st := a.svc.AutoReadState(a.ctx()); st.IdentifyUsed != 1 {
+		t.Errorf("daily reads %+v: a device identification counts in the identification's share", st)
+	}
+	if rows := a.activity(); !strings.HasPrefix(rows[0].Summary, "Identify software (devices): read 2 device texts") {
+		t.Errorf("activity %+v", rows[0])
+	}
+}
+
+// A product that was not offered for the text, a value beside cannot_tell, or a confidence outside the enum is a wrong format.
+func TestIdentifyDevices_RefusesAnAnswerOutsideTheSchema(t *testing.T) {
+	for name, answer := range map[string]string{
+		"product not offered": `{"items":[{"index":1,"cannot_tell":false,"maker":"Brother","model":"","version":"","product":"c9","confidence":"high","reason":"x"},` +
+			`{"index":2,"cannot_tell":true,"maker":"","model":"","version":"","product":"","confidence":"low","reason":"x"}]}`,
+		"values with cannot_tell": `{"items":[{"index":1,"cannot_tell":true,"maker":"Brother","model":"","version":"","product":"","confidence":"low","reason":"x"},` +
+			`{"index":2,"cannot_tell":true,"maker":"","model":"","version":"","product":"","confidence":"low","reason":"x"}]}`,
+		"confidence": `{"items":[{"index":1,"cannot_tell":false,"maker":"Brother","model":"","version":"","product":"","confidence":"sure","reason":"x"},` +
+			`{"index":2,"cannot_tell":true,"maker":"","model":"","version":"","product":"","confidence":"low","reason":"x"}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newAPI(t)
+			a.withProfile()
+			a.fake.setAnswer(answer)
+			if _, err := a.svc.IdentifyDevices(a.ctx(), "admin@example.com", deviceItems()); err == nil {
+				t.Error("an answer outside the schema was accepted")
+			}
+		})
+	}
+}

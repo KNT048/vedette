@@ -87,3 +87,6 @@ func (s *Service) SetPageServer(srv *httptest.Server, resolve func(context.Conte
 	tr.TLSClientConfig.RootCAs = pool
 	s.refs = f
 }
+
+// ExportVersionHeld is versionHeld for tests.
+func ExportVersionHeld(text, v string) bool { return versionHeld(text, v) }

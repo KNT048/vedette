@@ -26,6 +26,7 @@ export function networkView() {
     management: m, box_address: { address: s.box_address || null, default: m.address, previous: s.box_previous ?? [], link_base: linkBase(), self_signed: true }, span: s.span, span_status: spanStatusOf(s), span_os: s.span_os ? { owner: null, ...s.span_os } : null, update_notice: s.update_notice ?? false, ntp: s.ntp, default_ntp: 'pool.ntp.org', decoy_ips: decoyIps(),
     pending: s.pending ? { expires_at: s.pending.expires_at, previous_address: s.pending.previous.address, window_s: CONFIRM_SECONDS, reboot_at: s.pending.reboot_at ?? null } : null,
     unmanaged: s.unmanaged ?? null,
+    management_drift: s.management_drift ?? null,
   }
 }
 const ok = () => HttpResponse.json(networkView())
@@ -70,6 +71,7 @@ export const networkHandlers = [
     const s = networkStore.get()
     { const refused = backendRefusal(); if (refused) return refused }
     if (s.pending) return fail(409, 'change_pending', 'A change is waiting for confirmation. Confirm it from the new address or cancel it first.')
+    if (s.management_drift?.restorable) return fail(409, 'management_drifted', 'The network file Vedette keeps was changed outside Vedette. Restore it first, then change the settings.')
     const b = await body<MgmtBody>(request)
     let next: Management
     if (b.mode === 'dhcp') {
@@ -113,6 +115,21 @@ export const networkHandlers = [
     if (!s.pending) return fail(409, 'nothing_pending', 'No management change is waiting for confirmation.')
     networkStore.set({ ...s, mgmt: s.pending.previous, pending: null })
     audit('network.management_reverted', 'management interface', 'cancelled by administrator')
+    return ok()
+  }),
+
+  // The host writes its recorded file back; nothing is applied, so there is no window. The shas are the page's own view.
+  http.post(`${API}/core/network/management/restore`, async ({ request }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const b = await body<{ expected_sha?: string; found_sha?: string }>(request)
+    const s = networkStore.get()
+    if (s.pending) return fail(409, 'change_pending', 'A change is waiting for confirmation. Confirm it from the new address or cancel it first.')
+    const x = s.management_drift
+    if (!x || x.expected_sha !== b.expected_sha) return fail(409, 'net_record_changed', 'The settings Vedette recorded for this box changed since you opened this page. Reload the page and look again.')
+    if (x.found_sha !== (b.found_sha ?? '')) return fail(409, 'net_file_changed', 'The network file changed since you opened this page. Reload the page and look again.')
+    if (!x.restorable) return fail(409, 'net_backend_unsupported', 'Another network file is present. Vedette will not write its file next to it.')
+    networkStore.set({ ...s, management_drift: null })
+    audit('network.management_restored', 'management interface', x.state)
     return ok()
   }),
 

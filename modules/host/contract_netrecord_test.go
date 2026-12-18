@@ -210,7 +210,7 @@ func TestContract_NetRecord_ReadingTheStateNeverWritesAnythingDuringAWindow(t *t
 				fmt.Fprintf(&b, "%s absent;", p)
 				continue
 			}
-			c, _ := os.ReadFile(p)
+			c, _ := os.ReadFile(p) //nolint:gosec // test: a path under the fake root
 			fmt.Fprintf(&b, "%s %d %s %s;", p, st.Size(), st.ModTime().Format(time.RFC3339Nano), shaOf(string(c)))
 		}
 		return b.String()
@@ -492,7 +492,7 @@ func TestContract_NetRestore_AnEditedFileIsKeptAsACopyAndTheCopiesAreCappedAtThr
 	for i := range 5 {
 		last = fmt.Sprintf("%s      # edit %d\n", rec.Text, i)
 		n.m.WriteRoot(etcNetplan, last)
-		if err := os.Chmod(filepath.Join(n.m.Root, etcNetplan), 0o644); err != nil {
+		if err := os.Chmod(filepath.Join(n.m.Root, etcNetplan), 0o644); err != nil { //nolint:gosec // a file of a foreign mode is the case under test
 			t.Fatal(err)
 		}
 		n.final(t, "net.restore", n.restoreArgs(t), api.StatusSucceeded, "")

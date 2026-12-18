@@ -892,3 +892,119 @@ describe('box network: owners', () => {
     await expectNoA11yViolations()
   })
 })
+
+describe('box network: the network file Vedette keeps (S-CORE-8)', () => {
+  const SHA = 'a'.repeat(64)
+  const FOUND = 'b'.repeat(64)
+  const drift = (patch: Partial<NonNullable<ReturnType<typeof networkStore.get>['management_drift']>> = {}) => networkStore.update((s) => ({
+    ...s, management_drift: {
+      state: 'missing', restorable: true, reason: null, expected: { iface: 'eth0', mode: 'static', address: '192.168.10.250/24', gateway: '192.168.10.1', dns: ['192.168.10.1'] },
+      expected_sha: SHA, found_sha: '', edited_copy: null, foreign: [], ...patch,
+    },
+  }))
+  const notice = () => screen.getByTestId('network-drift')
+
+  it('no notice and an open form while the file is as Vedette confirmed it', async () => {
+    asAdmin()
+    await open('management')
+    expect(screen.queryByTestId('network-drift')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save management settings' })).toBeEnabled()
+  })
+
+  it('a missing file: what a restart would do, a Restore button, a locked form, the closing warning', async () => {
+    asAdmin()
+    drift()
+    await open('management')
+    expect(notice()).toHaveTextContent('The network file Vedette keeps for this box changed')
+    expect(notice()).toHaveTextContent('/etc/netplan/90-vedette.yaml is gone. The box still runs its settings, but after the next restart it would come up without them: static 192.168.10.250/24 on eth0.')
+    expect(notice()).toHaveTextContent('If the box restarts before this is fixed, it comes up without these settings and you cannot reach it from here.')
+    expect(within(notice()).getByRole('button', { name: 'Restore' })).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: 'How the box gets its address' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save management settings' })).toBeDisabled()
+    await expectNoA11yViolations()
+  })
+
+  it('an edited file names the copy Restore keeps', async () => {
+    asAdmin()
+    drift({ state: 'edited', found_sha: FOUND, edited_copy: '/var/lib/vedette-host/net/edited-bbbbbbbbbbbb.yaml' })
+    await open('management')
+    expect(notice()).toHaveTextContent('The file was edited by hand and Vedette no longer reads it.')
+    expect(notice()).toHaveTextContent('instead of static 192.168.10.250/24 on eth0. Restore keeps a copy of the edited file on the box at /var/lib/vedette-host/net/edited-bbbbbbbbbbbb.yaml.')
+  })
+
+  it('Restore asks first, sends the record and file the page showed, and the notice goes', async () => {
+    const u = user()
+    asAdmin()
+    drift({ state: 'edited', found_sha: FOUND, edited_copy: '/var/lib/vedette-host/net/edited-bbbbbbbbbbbb.yaml' })
+    let sent: unknown = null
+    server.use(http.post('*/api/v1/core/network/management/restore', async ({ request }) => { sent = await request.json(); networkStore.update((s) => ({ ...s, management_drift: null })); return HttpResponse.json(await get()) }))
+    await open('management')
+    await u.click(within(notice()).getByRole('button', { name: 'Restore' }))
+    const dlg = await screen.findByRole('dialog')
+    expect(dlg).toHaveTextContent('Vedette writes back the settings it was running: eth0, static 192.168.10.250/24, gateway 192.168.10.1. The box keeps running as it is and nothing is restarted.')
+    expect(dlg).toHaveTextContent('Your edited file is kept on the box at /var/lib/vedette-host/net/edited-bbbbbbbbbbbb.yaml.')
+    expect(sent).toBeNull()
+    await u.click(within(dlg).getByRole('button', { name: 'Restore' }))
+    await waitFor(() => expect(screen.queryByTestId('network-drift')).toBeNull(), T)
+    expect(sent).toEqual({ expected_sha: SHA, found_sha: FOUND })
+    expect(await screen.findByText('Restored. The box will use these settings after a restart.', undefined, T)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save management settings' })).toBeEnabled(), T)
+  })
+
+  it('a refusal of the box is shown with its own words and the notice stays', async () => {
+    const u = user()
+    asAdmin()
+    drift()
+    server.use(http.post('*/api/v1/core/network/management/restore', () => HttpResponse.json({ error: { code: 'net_restore_runtime_differs', message: 'The box is not running these settings now, so Vedette will not write them back. Set the address below.' } }, { status: 409 })))
+    await open('management')
+    await u.click(within(notice()).getByRole('button', { name: 'Restore' }))
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }))
+    expect(await within(notice()).findByText('The box is not running these settings now, so Vedette will not write them back. Set the address below.', undefined, T)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each([
+    ['card_gone', 'Network card eth0 is no longer in this box. Set the address below.'],
+    ['card_changed', 'The card named eth0 is a different card now.'],
+    ['foreign_file', 'Another network file is present: /etc/netplan/50-cloud-init.yaml. Vedette cannot restore while it is there.'],
+    ['unreadable_record', 'This version of Vedette cannot read what it recorded for the file, so it cannot restore it.'],
+  ] as const)('not restorable (%s): one line, no Restore button, the form stays open (the person has no other way in)', async (reason, text) => {
+    asAdmin()
+    drift({ restorable: false, reason, foreign: reason === 'foreign_file' ? ['/etc/netplan/50-cloud-init.yaml'] : [] })
+    await open('management')
+    expect(notice()).toHaveTextContent(text)
+    expect(within(notice()).queryByRole('button', { name: 'Restore' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save management settings' })).toBeEnabled()
+  })
+
+  it('a file that is a link or a folder: the person removes it, no Restore', async () => {
+    asAdmin()
+    drift({ state: 'not_plain', restorable: false, reason: 'not_plain' })
+    await open('management')
+    expect(notice()).toHaveTextContent('The file is a link or a folder, which Vedette will not replace. Remove it, then restore.')
+    expect(within(notice()).queryByRole('button', { name: 'Restore' })).toBeNull()
+  })
+
+  it('a record this release cannot read still says what happens at a restart, without the settings', async () => {
+    asAdmin()
+    drift({ restorable: false, reason: 'unreadable_record', expected: null })
+    await open('management')
+    expect(notice()).toHaveTextContent('/etc/netplan/90-vedette.yaml is gone. The box still runs its settings, but after the next restart it would come up without them.')
+  })
+
+  it('the API: Restore is admin only, refuses a stale view, and the management change is refused while it can be restored', async () => {
+    sessionStore.set({ userId: 'u-view' })
+    expect((await call('POST', '/management/restore', { expected_sha: SHA, found_sha: '' })).status).toBe(403)
+    asAdmin()
+    drift({ found_sha: FOUND, state: 'edited' })
+    const refused = await call('PUT', '/management', { ...goodStatic, confirm: true })
+    expect(refused.status).toBe(409)
+    expect(code(refused)).toBe('management_drifted')
+    expect(code(await call('POST', '/management/restore', { expected_sha: 'c'.repeat(64), found_sha: FOUND }))).toBe('net_record_changed')
+    expect(code(await call('POST', '/management/restore', { expected_sha: SHA, found_sha: '' }))).toBe('net_file_changed')
+    expect((await get()).management_drift).toMatchObject({ state: 'edited', restorable: true, expected_sha: SHA, found_sha: FOUND })
+    const done = await call('POST', '/management/restore', { expected_sha: SHA, found_sha: FOUND })
+    expect(done.status).toBe(200)
+    expect(done.json!.management_drift).toBeNull()
+  })
+})

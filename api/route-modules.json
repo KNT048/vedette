@@ -239,6 +239,7 @@
   "POST /core/mcp/tokens": "mcp-server",
   "POST /core/network/box-address/forget": "host",
   "POST /core/network/management/confirm": "host",
+  "POST /core/network/management/restore": "host",
   "POST /core/network/management/revert": "host",
   "POST /core/network/notice/dismiss": "host",
   "POST /core/network/span/reapply": "host",

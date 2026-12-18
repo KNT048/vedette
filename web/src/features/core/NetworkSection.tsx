@@ -145,7 +145,7 @@ function ManagementForm({ d }: { d: NetworkState }) {
   const [error, setError] = useState<string | null>(null)
   // The address the box will have; null with DHCP (it is not known until the server answers). `ask` is set while the confirm dialog is open.
   const [ask, setAsk] = useState<{ ip: string | null } | null>(null)
-  const locked = gate.disabled || !!d.pending || !!d.unmanaged
+  const locked = gate.disabled || !!d.pending || !!d.unmanaged || !!d.management_drift?.restorable
   const pick = (v: Management['mode']) => {
     setMode(v); setError(null)
     // Fields of the other option do not carry over.
@@ -311,6 +311,52 @@ function NotManagedNote({ u }: { u: NetUnmanaged | null }) {
   )
 }
 
+/** The network file Vedette keeps for this box is gone or was edited: the box still runs its settings, but a restart would bring it up
+ *  without them. One notice on every tab says what a restart would do and offers Restore, which writes the recorded file back (nothing is
+ *  applied or restarted, so there is no confirmation window). The management form is locked while Restore can be done. */
+function DriftNotice({ d }: { d: NetworkState }) {
+  const { t } = useTranslation('core')
+  const gate = useGate('admin')
+  const { restore } = useNetworkActions()
+  const [ask, setAsk] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const x = d.management_drift
+  if (!x) return null
+  const e = x.expected
+  const iface = e?.iface ?? ''
+  const what = e ? (e.mode === 'dhcp' ? t('network.drift.whatDhcp') : t('network.drift.whatStatic', { address: e.address ?? '' })) : ''
+  const gateway = e?.gateway ? t('network.drift.gatewayPart', { gateway: e.gateway }) : ''
+  const settings = { what, iface, path: x.edited_copy ?? '' }
+  const body = t(`network.drift.${x.state}${e ? '' : 'Bare'}`, settings)
+  const why = x.reason && x.reason !== 'not_plain' ? t(`network.drift.reason.${x.reason}`, { iface, files: x.foreign.join(', ') }) : null
+  const go = () => restore.mutate({ expected_sha: x.expected_sha, found_sha: x.found_sha }, {
+    onSuccess: () => { setAsk(false); toast.success(t('network.drift.restored')) },
+    onError: (er) => { setAsk(false); setError(errorText(er)) },
+  })
+  return (
+    <>
+      <Notice tone="warn" role="alert" className="mb-4" title={t('network.drift.title')} data-testid="network-drift"
+        actions={x.restorable ? <Button variant="primary" disabled={gate.disabled || restore.isPending} title={gate.title} onClick={() => { setError(null); setAsk(true) }}>{t('network.drift.restore')}</Button> : undefined}>
+        <p className="text-ink">{body}</p>
+        {why ? <p className="mt-1 text-ink">{why}</p> : null}
+        {error ? <p role="alert" className="mt-1 text-danger">{error}</p> : null}
+        <p className="mt-1 text-ink">{t('network.drift.restartWarning')}</p>
+      </Notice>
+      {ask ? (
+        <Dialog open onOpenChange={(o) => { if (!o) setAsk(false) }}>
+          <DialogContent title={t('network.drift.dialog.title')} description={t('network.drift.dialog.body', { iface, what, gateway })}>
+            {x.state === 'edited' ? <p className="text-sm">{t('network.drift.dialog.kept', { path: x.edited_copy ?? '' })}</p> : null}
+            <DialogFooter>
+              <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
+              <Button variant="primary" busy={restore.isPending} busyLabel={t('network.drift.restoring')} onClick={go}>{t('network.drift.restore')}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </>
+  )
+}
+
 /** A box with SPAN on keeps seeing it (read-only, with Turn off) while the GUI does not offer it. A card left in the SPAN role
  *  with SPAN off keeps "SPAN capture" among its role options, which is its way out. */
 const spanSetUp = (d: NetworkState) => d.span.enabled
@@ -326,6 +372,7 @@ function Body({ d }: { d: NetworkState }) {
       <OldHashToTab map={OLD_HASH} />
       <ReadOnlyNote role="admin" />
       <NotManagedNote u={d.unmanaged} />
+      <DriftNotice d={d} />
       {/* A pending address change counts down on every tab: it must be confirmed from the new address or the box goes back. */}
       <Pending d={d} />
       <PageTabs label={t('network.tabs.label')} tabs={[

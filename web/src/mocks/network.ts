@@ -28,6 +28,14 @@ export interface NetStore {
   /** Set by a test to play the one-time notice that an update made the box keep its network cards (dismissed through POST /core/network/notice/dismiss). */
   update_notice?: boolean
   unmanaged?: { reason: 'foreign_netplan' | 'no_netplan' | 'unreadable'; files: string[] } | null
+  /** Set by a test to play a box whose network file Vedette keeps is missing or edited (core INV-25); Restore clears it when both shas match. */
+  management_drift?: ManagementDriftMock | null
+}
+export interface ManagementDriftMock {
+  state: 'missing' | 'edited' | 'not_plain'; restorable: boolean
+  reason: 'card_gone' | 'card_changed' | 'foreign_file' | 'backend' | 'unreadable_record' | 'not_plain' | null
+  expected: { iface: string; mode: 'dhcp' | 'static'; address: string | null; gateway: string | null; dns: string[] } | null
+  expected_sha: string; found_sha: string; edited_copy: string | null; foreign: string[]
 }
 /** span_os of the page: how the box keeps the saved SPAN card (the mock plays it with a scenario; null = nothing to say). */
 export interface SpanOSMock { status: 'ok' | 'healed' | 'restoring' | 'card_missing' | 'blocked' | 'contested' | 'has_address' | 'released'; reason: string | null; card: string | null; mac: string | null; since: string | null; owner?: 'networkd' | 'nm' | 'none' | null; action: 'reapply' | 'take_back' | 'choose_card' | 'manage_again' | 'use_anyway' | null }

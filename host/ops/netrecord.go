@@ -68,15 +68,12 @@ func (r netRecord) valid() bool {
 	if r.V != recordVersion {
 		return false
 	}
-	switch {
-	case r.SHA == "":
+	if r.SHA == "" {
 		if r.Text != "" || r.Via != "" {
 			return false
 		}
-	default:
-		if !shaRE.MatchString(r.SHA) || shaHex([]byte(r.Text)) != r.SHA || !slices.Contains([]string{recViaConfirm, recViaApply, recViaHandover, recViaAdopted}, r.Via) {
-			return false
-		}
+	} else if !shaRE.MatchString(r.SHA) || shaHex([]byte(r.Text)) != r.SHA || !slices.Contains([]string{recViaConfirm, recViaApply, recViaHandover, recViaAdopted}, r.Via) {
+		return false
 	}
 	if r.Next == "" {
 		return r.NextVi == ""
@@ -310,20 +307,15 @@ func mgmtView(m NetplanMgmt) api.NetMgmt {
 
 // netDrift is the drift of the host's network file against the record, or nil. It only reads.
 func (o *Ops) netDrift(ifaces []HostIface) *api.NetDrift {
-	d, _ := o.driftLookup(ifaces)
-	return d
-}
-
-func (o *Ops) driftLookup(ifaces []HostIface) (*api.NetDrift, netRecord) {
 	if !o.handoverMarker() || o.netPending() {
-		return nil, netRecord{}
+		return nil
 	}
 	if p, ps := o.loadPending(); ps == pendOK && p.RebootAt != nil {
-		return nil, netRecord{}
+		return nil
 	}
 	rec, rs := o.loadRecord()
 	if rs != recOK || rec.SHA == "" {
-		return nil, netRecord{}
+		return nil
 	}
 	disk, dst := o.readNoFollowIn(netplanEtcDir, netplanName, maxNetplan)
 	d := &api.NetDrift{ExpectedSHA: rec.SHA, Foreign: []string{}}
@@ -335,7 +327,7 @@ func (o *Ops) driftLookup(ifaces []HostIface) (*api.NetDrift, netRecord) {
 	default:
 		d.FoundSHA = shaHex(disk)
 		if d.FoundSHA == rec.SHA || d.FoundSHA == rec.Next {
-			return nil, rec
+			return nil
 		}
 		d.State = api.NetDriftEdited
 		d.EditedCopy = filepath.Join(o.pendingDir(), "edited-"+d.FoundSHA[:12]+".yaml")
@@ -372,7 +364,7 @@ func (o *Ops) driftLookup(ifaces []HostIface) (*api.NetDrift, netRecord) {
 		}
 	}
 	d.Restorable = d.Reason == ""
-	return d, rec
+	return d
 }
 
 // --- net.restore ----------------------------------------------------------------------------------
@@ -424,7 +416,7 @@ func (o *Ops) checkNetRestore(_ context.Context, a api.NetRestoreArgs) error {
 	if err != nil {
 		return errors.New("ops: list the interfaces: " + err.Error())
 	}
-	d, _ := o.driftLookup(ifaces)
+	d := o.netDrift(ifaces)
 	if d == nil {
 		return nil // Run answers "nothing to restore"
 	}
@@ -449,7 +441,7 @@ func (o *Ops) checkNetRestore(_ context.Context, a api.NetRestoreArgs) error {
 	return nil
 }
 
-const errRuntimeDiffers = "The box is not running these settings now, so Vedette will not write them back. Set the address instead."
+const errRuntimeDiffers = "The box is not running these settings now, so Vedette will not write them back. Set the address below."
 
 func (o *Ops) runNetRestore(ctx context.Context, rc *server.RunContext, a api.NetRestoreArgs) (any, error) {
 	rec, rs := o.loadRecord()
@@ -463,7 +455,7 @@ func (o *Ops) runNetRestore(ctx context.Context, rc *server.RunContext, a api.Ne
 	if err != nil {
 		return nil, errors.New("ops: list the interfaces: " + err.Error())
 	}
-	d, _ := o.driftLookup(ifaces)
+	d := o.netDrift(ifaces)
 	if d == nil {
 		rc.Log("The network file is what Vedette recorded; nothing to restore.")
 		return api.NetRestoreResult{}, nil

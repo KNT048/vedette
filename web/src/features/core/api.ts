@@ -6,7 +6,7 @@ import type {
   Account, AdminUser, AuditQuery, AuditResult, AuthOptions, GeneralSettings, GeneralView, McpState, McpTokenCreated, OidcConfig, OidcSave, PrivacyState, SetupModule, SetupPayload, SetupStatus, TermsState, TotpStart, EmailCodeSent,
   UpdateChannel, UpdatesState, MaintenanceWindow, OsRebootBody, OsRun, OsState,
   BoxBackups, BoxStatus, RestoreRun, BackupUpload, DataBackupUpload, SetupRestoreRun,
-  NetworkState, IfaceRole, ManagementBody, SpanConfig, SpanStatus, NtpConfig, Connector, ConnectorInput, ConnectorTestResult,
+  NetworkState, IfaceRole, ManagementBody, RestoreBody, SpanConfig, SpanStatus, NtpConfig, Connector, ConnectorInput, ConnectorTestResult,
 } from './types'
 
 const qs = (q: Partial<AuditQuery> & { offset?: string; limit?: string }) => {
@@ -278,6 +278,7 @@ export function useNetworkActions() {
     management: useMutation({ mutationFn: (b: ManagementBody) => api.put<NetworkState>('/core/network/management', b), onSuccess: done }),
     confirm: useMutation({ mutationFn: () => api.post<NetworkState>('/core/network/management/confirm'), onSuccess: done }),
     revert: useMutation({ mutationFn: () => api.post<NetworkState>('/core/network/management/revert'), onSuccess: done }),
+    restore: useMutation({ mutationFn: (b: RestoreBody) => api.post<NetworkState>('/core/network/management/restore', b), onSuccess: done }),
     span: useMutation({ mutationFn: (b: SpanConfig) => api.put<NetworkState>('/core/network/span', b), onSuccess: done }),
     reapply: useMutation({ mutationFn: (b?: { anyway: boolean }) => api.post<NetworkState>('/core/network/span/reapply', b), onSuccess: done }),
     release: useMutation({ mutationFn: () => api.post<NetworkState>('/core/network/span/release'), onSuccess: done }),

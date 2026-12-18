@@ -94357,10 +94357,11 @@ type FindingsGetFindingsCoverageOK struct {
 	// The pairs of decided by distro_no_fix (affected, no fix from the distribution yet, no finding) by
 	// the distribution's reason, in that order; a reason with no pair is left out.
 	NoFix []FindingsGetFindingsCoverageOKNoFixItem `json:"no_fix"`
-	// CVEs naming a product the devices run that the pass set aside as outside the reporting window
-	// (published before the last 12 months, no evidence of exploitation in the wild, no public exploit in
-	// that time): not judged, so neither decided nor undecided and not in pairs. 0 while CVEs of every age
-	// are reported.
+	// Older CVEs naming a product the devices run (outside the reporting window: published before the last
+	// 12 months, no evidence of exploitation in the wild, no public exploit in that time) that the pass
+	// checked only for an affected version and that opened nothing: a line that runs an affected version
+	// gets a finding, any other line is asked nothing, so they are neither decided nor undecided and not
+	// in pairs. 0 while CVEs of every age are reported.
 	OutsideWindow int `json:"outside_window"`
 	// (software line, CVE) pairs the catalogue relates on them.
 	Pairs int `json:"pairs"`
@@ -95334,6 +95335,9 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItem struct {
 	// The block's release is on another release line than the device runs (Junos OS 15.1 → 23.2): the
 	// row says to check the device can run it, else protect it another way or plan to replace it.
 	LineChange bool `json:"line_change"`
+	// How many of its findings are older CVEs (CveRow.older): the block says "N of these are older CVEs,
+	// published before " without opening it.
+	Older int `json:"older"`
 	// What the block's release is not known to fix among its findings, the most findings first (their rows
 	// carry rest_fix). Empty when it fixes all.
 	Rest []FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem `json:"rest"`
@@ -95379,6 +95383,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetFix() FindingsGetFi
 // GetLineChange returns the value of LineChange.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetLineChange() bool {
 	return s.LineChange
+}
+
+// GetOlder returns the value of Older.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetOlder() int {
+	return s.Older
 }
 
 // GetRest returns the value of Rest.
@@ -95436,6 +95445,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetLineChange(val bool
 	s.LineChange = val
 }
 
+// SetOlder sets the value of Older.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetOlder(val int) {
+	s.Older = val
+}
+
 // SetRest sets the value of Rest.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetRest(val []FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem) {
 	s.Rest = val
@@ -95471,6 +95485,12 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	Held NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld `json:"held"`
 	// The finding.
 	ID string `json:"id"`
+	// An older CVE with no evidence of exploitation: published more than 12 months ago (outside the
+	// reporting window by its age) and rated at a status that needs no evidence (critical_edge or
+	// update_recommended). The row carries the "Older CVE" tag, which says why it comes last; never
+	// "possible": the version is affected. Computed by the server from the CVE's publication day, which
+	// the row does not carry.
+	Older bool `json:"older"`
 	// The same as the finding's View: the vendor lists the CVE only on other hardware than the device's
 	// model. The device's list offers "Not relevant" for all such findings at once, but for an exploited
 	// CVE (kept exploited), one at a time. null otherwise and once handled.
@@ -95524,6 +95544,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetHeld() 
 // GetID returns the value of ID.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetID() string {
 	return s.ID
+}
+
+// GetOlder returns the value of Older.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetOlder() bool {
+	return s.Older
 }
 
 // GetOtherHardware returns the value of OtherHardware.
@@ -95594,6 +95619,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetHeld(va
 // SetID sets the value of ID.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetID(val string) {
 	s.ID = val
+}
+
+// SetOlder sets the value of Older.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetOlder(val bool) {
+	s.Older = val
 }
 
 // SetOtherHardware sets the value of OtherHardware.
@@ -98720,6 +98750,8 @@ type FindingsGetFindingsFixesOKItemsItem struct {
 	// Every device the fix applies to, the most urgent first. A device's CVEs: its card in GET
 	// /findings/devices?device= (the block with the same fix key).
 	Items []FindingsGetFindingsFixesOKItemsItemItemsItem `json:"items"`
+	// How many of its findings are older CVEs (CveRow.older), on every device.
+	Older int `json:"older"`
 	// Findings by severity band: "2 Critical · 18 High · 5 Medium".
 	Severity FindingsGetFindingsFixesOKItemsItemSeverity `json:"severity"`
 	// The most urgent status inside the card.
@@ -98764,6 +98796,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) GetFix() FindingsGetFindingsFixesO
 // GetItems returns the value of Items.
 func (s *FindingsGetFindingsFixesOKItemsItem) GetItems() []FindingsGetFindingsFixesOKItemsItemItemsItem {
 	return s.Items
+}
+
+// GetOlder returns the value of Older.
+func (s *FindingsGetFindingsFixesOKItemsItem) GetOlder() int {
+	return s.Older
 }
 
 // GetSeverity returns the value of Severity.
@@ -98814,6 +98851,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) SetFix(val FindingsGetFindingsFixe
 // SetItems sets the value of Items.
 func (s *FindingsGetFindingsFixesOKItemsItem) SetItems(val []FindingsGetFindingsFixesOKItemsItemItemsItem) {
 	s.Items = val
+}
+
+// SetOlder sets the value of Older.
+func (s *FindingsGetFindingsFixesOKItemsItem) SetOlder(val int) {
+	s.Older = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -115699,6 +115741,9 @@ type FindingsGetFindingsOverviewOKFirstItemBlock struct {
 	// The block's release is on another release line than the device runs (Junos OS 15.1 → 23.2): the
 	// row says to check the device can run it, else protect it another way or plan to replace it.
 	LineChange bool `json:"line_change"`
+	// How many of its findings are older CVEs (CveRow.older): the block says "N of these are older CVEs,
+	// published before " without opening it.
+	Older int `json:"older"`
 	// What the block's release is not known to fix among its findings, the most findings first (their rows
 	// carry rest_fix). Empty when it fixes all.
 	Rest []FindingsGetFindingsOverviewOKFirstItemBlockRestItem `json:"rest"`
@@ -115744,6 +115789,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetFix() FindingsGetFindin
 // GetLineChange returns the value of LineChange.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetLineChange() bool {
 	return s.LineChange
+}
+
+// GetOlder returns the value of Older.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetOlder() int {
+	return s.Older
 }
 
 // GetRest returns the value of Rest.
@@ -115801,6 +115851,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetLineChange(val bool) {
 	s.LineChange = val
 }
 
+// SetOlder sets the value of Older.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetOlder(val int) {
+	s.Older = val
+}
+
 // SetRest sets the value of Rest.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetRest(val []FindingsGetFindingsOverviewOKFirstItemBlockRestItem) {
 	s.Rest = val
@@ -115836,6 +115891,12 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	Held NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld `json:"held"`
 	// The finding.
 	ID string `json:"id"`
+	// An older CVE with no evidence of exploitation: published more than 12 months ago (outside the
+	// reporting window by its age) and rated at a status that needs no evidence (critical_edge or
+	// update_recommended). The row carries the "Older CVE" tag, which says why it comes last; never
+	// "possible": the version is affected. Computed by the server from the CVE's publication day, which
+	// the row does not carry.
+	Older bool `json:"older"`
 	// The same as the finding's View: the vendor lists the CVE only on other hardware than the device's
 	// model. The device's list offers "Not relevant" for all such findings at once, but for an exploited
 	// CVE (kept exploited), one at a time. null otherwise and once handled.
@@ -115889,6 +115950,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetHeld() NilF
 // GetID returns the value of ID.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetID() string {
 	return s.ID
+}
+
+// GetOlder returns the value of Older.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetOlder() bool {
+	return s.Older
 }
 
 // GetOtherHardware returns the value of OtherHardware.
@@ -115959,6 +116025,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetHeld(val Ni
 // SetID sets the value of ID.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetID(val string) {
 	s.ID = val
+}
+
+// SetOlder sets the value of Older.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetOlder(val bool) {
+	s.Older = val
 }
 
 // SetOtherHardware sets the value of OtherHardware.

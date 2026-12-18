@@ -82,6 +82,8 @@ export interface FindingRecord {
   /** Open: the vendor's own CVE record lists the CVE only on other hardware than the model the device states (the backend's
    *  Evidence.Hardware), and why Vedette keeps it open. */
   other_hardware?: OtherHardware | null
+  /** Its CVE was published more than 12 months ago (the backend reads the day from the catalogue): at layer 4 or 5, an older CVE. */
+  older?: boolean
 }
 
 /** A question only a person can answer (not a finding). */

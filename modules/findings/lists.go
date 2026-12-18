@@ -665,6 +665,8 @@ type FixBlockJS struct {
 	AIFound  int            `json:"ai_found"`
 	// CommunityFound is the part of AIFound that rests on the shared research feed (CveRow.community).
 	CommunityFound int `json:"community_found"`
+	// Older is how many of its findings are older CVEs with no evidence of exploitation (CveRow.older).
+	Older int `json:"older"`
 	// Rest is the part of the step its release is not known to fix (StepRest), LineChange that the release is on another release line.
 	Rest       []restJS `json:"rest"`
 	LineChange bool     `json:"line_change"`
@@ -759,6 +761,9 @@ func block(key string, fx Fix, vs []View, blocks blockOf) FixBlockJS {
 		}
 		if foundByCommunity(v.Finding) {
 			b.CommunityFound++
+		}
+		if v.older {
+			b.Older++
 		}
 	}
 	return b
@@ -879,6 +884,7 @@ func (s *Service) deviceCards(ctx context.Context, f ListFilter, assets []string
 	if err != nil {
 		return nil, err
 	}
+	s.markOlder(ctx, vs)
 	statuses, err := s.deviceStatuses(ctx, assets)
 	if err != nil {
 		return nil, err
@@ -1034,8 +1040,10 @@ type FixCardJS struct {
 	Severity  SeverityCounts `json:"severity"`
 	AIFound   int            `json:"ai_found"`
 	// CommunityFound is the part of AIFound that rests on the shared research feed (CveRow.community).
-	CommunityFound int           `json:"community_found"`
-	Items          []FixDeviceJS `json:"items"`
+	CommunityFound int `json:"community_found"`
+	// Older is how many of its findings are older CVEs with no evidence of exploitation (CveRow.older), on every device.
+	Older int           `json:"older"`
+	Items []FixDeviceJS `json:"items"`
 }
 
 // FixCards is contract.ts FixCards.
@@ -1123,6 +1131,7 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 	if err != nil {
 		return FixCards{}, err
 	}
+	s.markOlder(ctx, vs)
 	type dk struct{ asset, software string }
 	per := map[string]map[dk][]View{}
 	all := map[string][]View{}
@@ -1155,6 +1164,9 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 			}
 			if foundByCommunity(v.Finding) {
 				card.CommunityFound++
+			}
+			if v.older {
+				card.Older++
 			}
 		}
 		for _, dvs := range per[a.key] {

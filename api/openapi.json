@@ -58667,7 +58667,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "CVEs naming a product the devices run that the pass set aside as outside the reporting window (published before the last 12 months, no evidence of exploitation in the wild, no public exploit in that time): not judged, so neither decided nor undecided and not in pairs. 0 while CVEs of every age are reported"
+                      "description": "Older CVEs naming a product the devices run (outside the reporting window: published before the last 12 months, no evidence of exploitation in the wild, no public exploit in that time) that the pass checked only for an affected version and that opened nothing: a line that runs an affected version gets a finding, any other line is asked nothing, so they are neither decided nor undecided and not in pairs. 0 while CVEs of every age are reported"
                     },
                     "decided": {
                       "type": "array",
@@ -60049,6 +60049,10 @@
                                           }
                                         ],
                                         "description": "The CVE's own fix when the step it is listed under names a release not known to fix it (part of the step's rest): the row says what it needs instead (\"needs 15.1R7-S7\", \"no fixed release named\"). null when the step's release fixes it"
+                                      },
+                                      "older": {
+                                        "type": "boolean",
+                                        "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag, which says why it comes last; never \"possible\": the version is affected. Computed by the server from the CVE's publication day, which the row does not carry"
                                       }
                                     },
                                     "required": [
@@ -60065,7 +60069,8 @@
                                       "community",
                                       "other_hardware",
                                       "ransomware",
-                                      "rest_fix"
+                                      "rest_fix",
+                                      "older"
                                     ],
                                     "additionalProperties": false,
                                     "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
@@ -60083,6 +60088,12 @@
                                   "minimum": 0,
                                   "maximum": 9007199254740991,
                                   "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says \"N found by your AI\" for the rest and \"From the community\" for these"
+                                },
+                                "older": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many of its findings are older CVEs (CveRow.older): the block says \"N of these are older CVEs, published before <day>\" without opening it"
                                 },
                                 "rest": {
                                   "type": "array",
@@ -60197,6 +60208,7 @@
                                 "findings",
                                 "ai_found",
                                 "community_found",
+                                "older",
                                 "rest",
                                 "line_change",
                                 "cause_rest"
@@ -60484,6 +60496,12 @@
                             "minimum": 0,
                             "maximum": 9007199254740991,
                             "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community), on every device"
+                          },
+                          "older": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many of its findings are older CVEs (CveRow.older), on every device"
                           },
                           "items": {
                             "minItems": 1,
@@ -60878,6 +60896,7 @@
                           "severity",
                           "ai_found",
                           "community_found",
+                          "older",
                           "items"
                         ],
                         "additionalProperties": false,
@@ -63578,6 +63597,10 @@
                                         }
                                       ],
                                       "description": "The CVE's own fix when the step it is listed under names a release not known to fix it (part of the step's rest): the row says what it needs instead (\"needs 15.1R7-S7\", \"no fixed release named\"). null when the step's release fixes it"
+                                    },
+                                    "older": {
+                                      "type": "boolean",
+                                      "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag, which says why it comes last; never \"possible\": the version is affected. Computed by the server from the CVE's publication day, which the row does not carry"
                                     }
                                   },
                                   "required": [
@@ -63594,7 +63617,8 @@
                                     "community",
                                     "other_hardware",
                                     "ransomware",
-                                    "rest_fix"
+                                    "rest_fix",
+                                    "older"
                                   ],
                                   "additionalProperties": false,
                                   "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
@@ -63612,6 +63636,12 @@
                                 "minimum": 0,
                                 "maximum": 9007199254740991,
                                 "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says \"N found by your AI\" for the rest and \"From the community\" for these"
+                              },
+                              "older": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many of its findings are older CVEs (CveRow.older): the block says \"N of these are older CVEs, published before <day>\" without opening it"
                               },
                               "rest": {
                                 "type": "array",
@@ -63726,6 +63756,7 @@
                               "findings",
                               "ai_found",
                               "community_found",
+                              "older",
                               "rest",
                               "line_change",
                               "cause_rest"

@@ -25,6 +25,8 @@ type View struct {
 	Severity *CVSS     // the CVE's CVSS base score; nil when not scored yet
 	// SafeCheck: a safe vulnerability check exists for the CVE (ServiceConfig.SafeCheck) and the device has an address to run it on.
 	SafeCheck bool
+	// older: an older CVE with no evidence of exploitation (markOlder); set on the lists' rows only.
+	older bool
 
 	// Only on the finding's own read (Service.View):
 	Reasons []ViewReason // every layer of 1..4 that applies at or below the stored layer, most urgent first
@@ -538,6 +540,8 @@ type cveRowJS struct {
 	Ransomware bool `json:"ransomware"`
 	// RestFix is the CVE's own fix when the step it is listed under names a release not known to fix it (the step's rest); nil otherwise
 	RestFix *fixJS `json:"rest_fix"`
+	// Older: an older CVE with no evidence of exploitation (View.older, markOlder): the row's "Older CVE" tag
+	Older bool `json:"older"`
 }
 
 // otherHardwareJS is contract.ts OtherHardware.
@@ -584,7 +588,37 @@ func foundByCommunity(f Finding) bool {
 func cveRow(v View) cveRowJS {
 	return cveRowJS{ID: v.Finding.ID, CVE: v.Finding.CVE, Status: v.Status(), Severity: severityJS(v.Severity), Verified: string(v.Finding.Verified),
 		Check: v.SafeCheck, Urgency: urgencyOf(v), Verification: verificationOf(v.Finding, v.Events), Held: heldOf(v.Finding, v.Events), AI: foundByAI(v.Finding),
-		Community: foundByCommunity(v.Finding), OtherHardware: otherHardwareOf(v.Finding)}
+		Community: foundByCommunity(v.Finding), OtherHardware: otherHardwareOf(v.Finding), Older: v.older}
+}
+
+// markOlder marks the views of an older CVE with no evidence of exploitation (View.older): its CVE was published more than OlderAfter
+// ago (it is outside the reporting window by its age) and the finding is rated at a layer that needs no evidence (4 or 5: no attack
+// here, no exploited list or statement, no public exploit). The lists say so on the row and count them per fix, so a person sees why
+// such a finding comes last; evidence first, age second. The publication days are the urgency's inputs (one read per list); without
+// them nothing is marked.
+func (s *Service) markOlder(ctx context.Context, vs []View) {
+	if s.cfg.Urgency.Facts == nil {
+		return
+	}
+	var cves []string
+	for _, v := range vs {
+		if v.Finding.Urgency >= UrgencyCriticalEdge {
+			cves = append(cves, v.Finding.CVE)
+		}
+	}
+	if len(cves) == 0 {
+		return
+	}
+	facts, err := s.cfg.Urgency.Facts(ctx, uniqueIDs(cves))
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "findings: the publication days of list rows could not be read; no row is marked older", "error", err)
+		return
+	}
+	cut := s.now().Add(-OlderAfter)
+	for i := range vs {
+		p := facts[vs[i].Finding.CVE].Published
+		vs[i].older = vs[i].Finding.Urgency >= UrgencyCriticalEdge && !p.IsZero() && p.Before(cut)
+	}
 }
 
 type reasonJS struct {

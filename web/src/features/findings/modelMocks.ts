@@ -177,10 +177,13 @@ const openRows = (ignored = false) => rows().filter((r) => r.state === 'open' &&
 
 /** The CVEs the sample exploited list says ransomware campaigns use (KevInfo.ransomware), as the backend marks a list's rows. */
 const RANSOMWARE = new Set((kev as { vulns: { cve: string; ransomware: boolean }[] }).vulns.filter((v) => v.ransomware).map((v) => v.cve))
+/** An older CVE with no evidence of exploitation (the backend's markOlder): the sample marks it on the record; layers 4 and 5 only. */
+const olderOf = (r: FindingRecord) => !!r.older && r.layer >= 4
+const olderCount = (l: FindingRecord[]) => l.filter(olderOf).length
 const cveRow = (r: FindingRecord, step?: FindingRecord['fix']): CveRow => ({ id: r.id, cve: r.cve, status: statusOf(r), severity: severityOf(r.cve), verified: r.verified, safe_check: SAFE_CHECKS.has(r.cve),
   urgency: { layer: r.layer, since: r.urgency_at, reasons: r.reasons, internet: r.internet },
   verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at }, held: heldOf(r), ai: aiFound(r), community: communityFound(r),
-  other_hardware: otherHardwareOf(r), ransomware: RANSOMWARE.has(r.cve), rest_fix: step && !sameFix(r.fix, step) ? { channel: 'public' as const, ...r.fix } : null })
+  other_hardware: otherHardwareOf(r), ransomware: RANSOMWARE.has(r.cve), rest_fix: step && !sameFix(r.fix, step) ? { channel: 'public' as const, ...r.fix } : null, older: olderOf(r) })
 /** The held line of an open finding the data no longer detects (the backend's Evidence.Held). */
 const heldOf = (r: FindingRecord): Held | null => (r.state === 'open' && r.held ? { note: null, version: null, ...r.held } : null)
 /** The vendor lists the CVE only on other hardware than the device's model (the backend's Evidence.Hardware): open findings only. */
@@ -237,7 +240,7 @@ function restOf(l: FindingRecord[], step: FindingRecord['fix']): StepRest[] {
 function block(l: FindingRecord[]): FixBlock {
   const step = stepOf(l[0]!)
   const top = mostUrgent(l)
-  return { fix: { channel: 'public' as const, ...step }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: [...l].sort(bySeverity).map((r) => cveRow(r, step)), ai_found: aiCount(l), community_found: communityCount(l),
+  return { fix: { channel: 'public' as const, ...step }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: [...l].sort(bySeverity).map((r) => cveRow(r, step)), ai_found: aiCount(l), community_found: communityCount(l), older: olderCount(l),
     rest: restOf(l, step), line_change: false, cause_rest: !sameFix(top.fix, step) }
 }
 const groupBy = <T>(l: T[], key: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of l) m.set(key(x), [...(m.get(key(x)) ?? []), x]); return m }
@@ -396,7 +399,7 @@ export function fixCards(p: URLSearchParams): FixCards {
     const top = mostUrgent(g)
     const items = [...groupBy(g, (r) => `${r.asset_id}\n${r.software?.id ?? ''}`).values()].map((d): FixDevice => ({ device: deviceRef(d[0]!.asset), software: mostUrgent(d).software, status: OPEN_STATUSES[mostUrgent(d).layer - 1]!, severity: severityCounts(d), findings: d.length, rest: restOf(d, step), line_change: false }))
       .sort((a, b) => byUrgency({ layer: layerOf(a.status), n: a.findings, name: a.device.name }, { layer: layerOf(b.status), n: b.findings, name: b.device.name }))
-    return { fix: { channel: 'public' as const, ...step }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, cause_rest: !sameFix(top.fix, step), devices: new Set(items.map((x) => x.device.id)).size, findings: g.length, severity: severityCounts(g), ai_found: aiCount(g), community_found: communityCount(g), items }
+    return { fix: { channel: 'public' as const, ...step }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, cause_rest: !sameFix(top.fix, step), devices: new Set(items.map((x) => x.device.id)).size, findings: g.length, severity: severityCounts(g), ai_found: aiCount(g), community_found: communityCount(g), older: olderCount(g), items }
   }).sort((a, b) => layerOf(a.status) - layerOf(b.status) || worstRank(b.severity) - worstRank(a.severity) || b.findings - a.findings || a.fix.product.localeCompare(b.fix.product))
   return { items: slice(cards), total: cards.length, findings: l.length }
 }

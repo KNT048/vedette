@@ -761,7 +761,7 @@ func (e *env) newService(cfg sa.Config) (*sa.Service, error) {
 }
 
 // inventoryStub stands for the inventory's device table in a test database without the inventory's schema: sa_snmp_device references
-// inv_asset, and every device a test gives SNMP settings exists there (a trigger adds it), as on a box.
+// inv_asset, and every device a test gives SNMP settings or a UPnP request exists there (a trigger adds it), as on a box.
 func inventoryStub(t *testing.T, db *store.DB) {
 	t.Helper()
 	err := db.Write(t.Context(), func(tx *sql.Tx) error {
@@ -769,6 +769,7 @@ func inventoryStub(t *testing.T, db *store.DB) {
 			`CREATE TABLE inv_asset (id TEXT NOT NULL PRIMARY KEY)`,
 			`CREATE TRIGGER inv_asset_stub_ins BEFORE INSERT ON sa_snmp_device BEGIN INSERT OR IGNORE INTO inv_asset (id) VALUES (NEW.asset_id); END`,
 			`CREATE TRIGGER inv_asset_stub_upd BEFORE UPDATE OF asset_id ON sa_snmp_device BEGIN INSERT OR IGNORE INTO inv_asset (id) VALUES (NEW.asset_id); END`,
+			`CREATE TRIGGER inv_asset_stub_upnp BEFORE INSERT ON sa_upnp BEGIN INSERT OR IGNORE INTO inv_asset (id) VALUES (NEW.asset_id); END`,
 		} {
 			if _, err := tx.ExecContext(t.Context(), q); err != nil {
 				return err

@@ -295,6 +295,7 @@ func TestSaysKindTable(t *testing.T) {
 		observe.SaysWebUA:      {[]observe.SaysRole{observe.SaysFromPassive}, "", 4, "Linux"},
 		observe.SaysHTTPRealm:  {[]observe.SaysRole{observe.SaysFromScan}, "", 2, `Basic realm="DCS-930L"`},
 		observe.SaysRTSPServer: {[]observe.SaysRole{observe.SaysFromScan}, recog.RTSPServers, 1, "Hipcam RealServer/V1.0"},
+		observe.SaysUPnPDesc:   {[]observe.SaysRole{observe.SaysFromScan}, "", 2, "manufacturer=AVM; modelName=FRITZ!Box 7590; version=154.07.57"},
 	}
 	raw, err := os.ReadFile(filepath.Join(reporoot.Dir(), "web/src/locales/en/inventory.json"))
 	if err != nil {

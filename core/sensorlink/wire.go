@@ -169,6 +169,9 @@ type ActiveHeartbeat struct {
 	// answers in values.vendor. A worker without it never receives SNMPJob.VendorObjects: the protocol is strict both ways, so a field
 	// an older worker does not know would be refused.
 	SNMPVendor bool `json:"snmp_vendor,omitempty"`
+	// UPnP says the worker runs upnp jobs (KindUPnP): it reads the UPnP description a device announced. Optional like snmp_vendor
+	// (absent = false): core never sends a upnp job to a worker that did not say it.
+	UPnP bool `json:"upnp,omitempty"`
 	// Slots (protocol 6) says how many nmap and nuclei jobs the worker runs at once. A worker of protocol 5 leaves it out: core
 	// then hands it one job of each kind at a time, so the jobs reply it gets keeps the shape of protocol 5.
 	Slots *HeartbeatSlots `json:"slots,omitempty"`
@@ -234,6 +237,7 @@ const (
 	KindNmap   = "nmap"
 	KindNuclei = "nuclei"
 	KindSNMP   = "snmp"
+	// KindUPnP ("upnp") is in upnp.go.
 )
 
 // Job is one job of the worker. There is no argv, flag, path or URL on the wire: the worker builds the command
@@ -267,6 +271,7 @@ type Job struct {
 
 	Nuclei *NucleiJob // nuclei, nil for the others
 	SNMP   *SNMPJob   // snmp, nil for the others
+	UPnP   *UPnPJob   // upnp, nil for the others
 }
 
 // NmapNarrow is the deep-scan settings of an nmap job: Groups are the groups allowed ("dos", "logins", "change"; an empty list
@@ -501,6 +506,13 @@ type snmpWire struct {
 	SNMPJob
 }
 
+type upnpWire struct {
+	ID       string `json:"id"`
+	Kind     string `json:"kind"`
+	TimeoutS int    `json:"timeout_s"`
+	UPnPJob
+}
+
 // MarshalJSON writes the job in the shape of its kind.
 func (j Job) MarshalJSON() ([]byte, error) {
 	switch j.Kind {
@@ -516,6 +528,11 @@ func (j Job) MarshalJSON() ([]byte, error) {
 			return nil, errors.New("sensorlink: an snmp job without its fields")
 		}
 		return json.Marshal(snmpWire{ID: j.ID, Kind: j.Kind, TimeoutS: j.TimeoutS, SNMPJob: *j.SNMP})
+	case KindUPnP:
+		if j.UPnP == nil {
+			return nil, errors.New("sensorlink: a upnp job without its fields")
+		}
+		return json.Marshal(upnpWire{ID: j.ID, Kind: j.Kind, TimeoutS: j.TimeoutS, UPnPJob: *j.UPnP})
 	}
 	return json.Marshal(struct {
 		ID   string `json:"id"`
@@ -559,6 +576,13 @@ func (j *Job) UnmarshalJSON(raw []byte) error {
 		}
 		n := w.SNMPJob
 		*j = Job{ID: w.ID, Kind: w.Kind, TimeoutS: w.TimeoutS, SNMP: &n}
+	case KindUPnP:
+		var w upnpWire
+		if err := strict(&w); err != nil {
+			return err
+		}
+		n := w.UPnPJob
+		*j = Job{ID: w.ID, Kind: w.Kind, TimeoutS: w.TimeoutS, UPnP: &n}
 	default:
 		*j = Job{ID: head.ID, Kind: head.Kind}
 	}
@@ -579,6 +603,8 @@ type JobResult struct {
 	HostErrors []HostError `json:"host_errors,omitempty"`
 	// SNMP (protocol 5, snmp jobs only): one answer per target the worker got to, only on a done result.
 	SNMP []SNMPAnswer `json:"snmp,omitempty"`
+	// UPnP (upnp jobs only): one answer per target the worker got to, only on a done result.
+	UPnP []UPnPAnswer `json:"upnp,omitempty"`
 
 	xml   []byte // the decoded XMLB64, set by the server's decoder
 	jsonl []byte // the decoded JSONLB64
@@ -663,7 +689,7 @@ var DropKeys = []string{
 	"observations_dropped", "unusable_record", "value_empty", "value_meaningless", "value_truncated", "values_dropped", "vendor_rejected",
 	"mdns_proxy", "says_budget", "says_conflict", "says_off_link", "says_proxy", "says_rejected", "says_too_long", "says_unpaired",
 	"headers_budget", "headers_conflict", "headers_forwarded", "headers_multi_ip", "headers_proxy", "headers_server_offlink",
-	"headers_unbound",
+	"headers_unbound", "upnp_bad_location", "upnp_not_root", "upnp_off_link", "upnp_rejected",
 }
 
 // ValidDropKey reports whether k is in DropKeys.
@@ -842,6 +868,7 @@ func decodeJobResult(raw []byte) (*JobResult, error) {
 	if err := checkSNMPAnswers(&r); err != nil {
 		return nil, err
 	}
+	cleanUPnPAnswers(&r) // one bad answer never refuses the result: the GETs were sent
 	var err error
 	if r.xml, err = decodeOutput(&r, r.XMLB64, MaxResultXML, "xml_b64"); err != nil {
 		return nil, err

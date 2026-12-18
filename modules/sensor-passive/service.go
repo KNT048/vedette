@@ -54,7 +54,12 @@ type Config struct {
 	// Says receives the texts devices state about themselves (the says items of a batch, INV-12): the inventory, which reads them
 	// for suggestions a person confirms. nil: they are dropped and counted (SaysStats).
 	Says observe.SaysSink
-	Meta capture.MetadataSink // the in-process capture of the tests (Run) only
+	// Locations receives the LOCATIONs of root devices (INV-14): sensor-active, which decides whether the box asks for the
+	// description. nil: they are dropped and counted (LocationStats).
+	Locations observe.LocationSink
+	// UPnPReads reads what became of the box's description requests (sensor-active), for the sensor's card; nil: none.
+	UPnPReads func() UPnPReads
+	Meta      capture.MetadataSink // the in-process capture of the tests (Run) only
 	// Mirror receives the mirror-port metadata a sensor posts (POST /metadata); nil drops it.
 	Mirror  MirrorMatcher
 	Host    Host
@@ -98,23 +103,25 @@ type Config struct {
 // PassiveHeartbeat; see Backend), keeps what the sensor reported, and answers the API. The capture itself runs in another process
 // (vedette-sensor passive, package capture) or, until SP-5, inside this one (Run). Create it with New.
 type Service struct {
-	db       *store.DB
-	audit    *audit.Log
-	sink     observe.Sink
-	says     observe.SaysSink
-	meta     capture.MetadataSink
-	mirror   MirrorMatcher
-	host     Host
-	clock    func() time.Time
-	log      *slog.Logger
-	version  string
-	name     func(ctx context.Context) string
-	open     func(string) (capture.Source, error)
-	openLAN  func(string) (capture.Source, error)
-	join     func(string) (capture.Membership, error)
-	asker    func(string, netip.Addr) (capture.Asker, error)
-	links    capture.LinkFacts
-	instance string // the nonce of this process, in every heartbeat reply
+	db        *store.DB
+	audit     *audit.Log
+	sink      observe.Sink
+	says      observe.SaysSink
+	locations observe.LocationSink
+	upnpReads func() UPnPReads
+	meta      capture.MetadataSink
+	mirror    MirrorMatcher
+	host      Host
+	clock     func() time.Time
+	log       *slog.Logger
+	version   string
+	name      func(ctx context.Context) string
+	open      func(string) (capture.Source, error)
+	openLAN   func(string) (capture.Source, error)
+	join      func(string) (capture.Membership, error)
+	asker     func(string, netip.Addr) (capture.Asker, error)
+	links     capture.LinkFacts
+	instance  string // the nonce of this process, in every heartbeat reply
 
 	enabled                                                        func() bool
 	knownMACs                                                      func(ctx context.Context) ([]string, error)
@@ -133,6 +140,7 @@ type Service struct {
 	seqMem    map[string]uint64 // last seq applied per epoch, in case saving it failed
 	budgetAt  time.Time         // when "budget exhausted" was last logged
 	saysStats saysCounters
+	locStats  saysCounters
 
 	wakeMu sync.Mutex
 	wake   chan struct{} // closed and replaced when an open config long poll should look again
@@ -161,7 +169,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.DB == nil || cfg.Audit == nil || cfg.Sink == nil || cfg.Host == nil {
 		return nil, errors.New("sensorpassive: New needs DB, Audit, Sink and Host")
 	}
-	s := &Service{db: cfg.DB, audit: cfg.Audit, sink: cfg.Sink, says: cfg.Says, meta: cfg.Meta, mirror: cfg.Mirror, host: cfg.Host, clock: cfg.Clock, log: cfg.Log,
+	s := &Service{db: cfg.DB, audit: cfg.Audit, sink: cfg.Sink, says: cfg.Says, locations: cfg.Locations, upnpReads: cfg.UPnPReads, meta: cfg.Meta, mirror: cfg.Mirror, host: cfg.Host, clock: cfg.Clock, log: cfg.Log,
 		version: cfg.Version, name: cfg.Name, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, asker: cfg.OpenAsker, links: cfg.Links, recheck: cfg.ConfigRecheck, flushEvery: cfg.FlushEvery,
 		beatEvery: cfg.HeartbeatEvery, retryEvery: cfg.RetryEvery, summaryEvery: cfg.SummaryEvery, retryAfterCap: cfg.RetryAfterCap,
 		enabled: cfg.Enabled, knownMACs: cfg.KnownMACs, starting: cfg.Starting, budget: capture.NewFloodBudget(), repeats: newRepeatFilter(), unknown: map[string]bool{}, seqMem: map[string]uint64{}, wake: make(chan struct{})}
@@ -231,6 +239,62 @@ type Sensor struct {
 	// KernelDropped is how many frames the system dropped before the sensor read them (its socket buffer was full), summed since the
 	// sensor process started; 0 when it is not online.
 	KernelDropped int64 `json:"kernel_dropped"`
+	// IdentityTexts, Headers and UPnPLocations are what became of the texts devices state about themselves, of the headers the SPAN
+	// reader reads and of the root devices' description addresses: what core handed on since it started, and what the sensor did not
+	// send and why, counted since the sensor started (its heartbeat's drops; 0 while it is not online). UPnPReads is what became of
+	// the box's requests for those descriptions (sensor-active, since core started; zero without it).
+	IdentityTexts TextCounts     `json:"identity_texts"`
+	Headers       HeaderCounts   `json:"headers"`
+	UPnPLocations LocationCounts `json:"upnp_locations"`
+	UPnPReads     UPnPReads      `json:"upnp_reads"`
+}
+
+// TextCounts is Sensor.identity_texts: handed to the inventory, and not sent by the sensor: too long (199 bytes or more), over a
+// device's budget of the hour, from a proxy or reflector, from a router's forwarded copy, named by two cards, an mDNS record not paired
+// with its device, refused by core.
+type TextCounts struct {
+	Handed   int64 `json:"handed"`
+	TooLong  int64 `json:"too_long"`
+	Budget   int64 `json:"budget"`
+	Proxy    int64 `json:"proxy"`
+	OffLink  int64 `json:"off_link"`
+	Conflict int64 `json:"conflict"`
+	Unpaired int64 `json:"unpaired"`
+	Rejected int64 `json:"rejected"`
+}
+
+// HeaderCounts is Sensor.headers: the header texts handed to the inventory (a web server's Server line, a SIP or web User-Agent), and
+// what the reader left out and why (headers_* of the heartbeat).
+type HeaderCounts struct {
+	Handed        int64 `json:"handed"`
+	Budget        int64 `json:"budget"`
+	Conflict      int64 `json:"conflict"`
+	Forwarded     int64 `json:"forwarded"`
+	MultiIP       int64 `json:"multi_ip"`
+	Proxy         int64 `json:"proxy"`
+	ServerOffLink int64 `json:"server_offlink"`
+	Unbound       int64 `json:"unbound"`
+}
+
+// LocationCounts is Sensor.upnp_locations: the root devices' own description addresses handed to sensor-active, and the ones the
+// sensor left out: another host, a name or a port that is never asked (bad_location), not a root device (not_root), another
+// network's device (off_link), refused by core (rejected).
+type LocationCounts struct {
+	Handed      int64 `json:"handed"`
+	BadLocation int64 `json:"bad_location"`
+	NotRoot     int64 `json:"not_root"`
+	OffLink     int64 `json:"off_link"`
+	Rejected    int64 `json:"rejected"`
+}
+
+// UPnPReads is Sensor.upnp_reads: the requests for a device's description kept for later, sent and read; the failed ones by outcome;
+// the announcements not asked by reason (sensor-active INV-47).
+type UPnPReads struct {
+	Pending  int64            `json:"pending"`
+	Asked    int64            `json:"asked"`
+	Answered int64            `json:"answered"`
+	Failed   map[string]int64 `json:"failed"`
+	NotAsked map[string]int64 `json:"not_asked"`
 }
 
 // SpanStatus is Sensor.span_status.
@@ -335,11 +399,30 @@ func (s *Service) Status(ctx context.Context) ([]Sensor, error) {
 		}
 		if hb := s.lastBeat(); hb != nil {
 			out.KernelDropped = hb.drops["kernel_dropped"]
+			d := hb.drops
+			out.IdentityTexts = TextCounts{TooLong: d["says_too_long"], Budget: d["says_budget"], Proxy: d["says_proxy"], OffLink: d["says_off_link"],
+				Conflict: d["says_conflict"], Unpaired: d["says_unpaired"], Rejected: d["says_rejected"]}
+			out.Headers = HeaderCounts{Budget: d["headers_budget"], Conflict: d["headers_conflict"], Forwarded: d["headers_forwarded"], MultiIP: d["headers_multi_ip"],
+				Proxy: d["headers_proxy"], ServerOffLink: d["headers_server_offlink"], Unbound: d["headers_unbound"]}
+			out.UPnPLocations = LocationCounts{BadLocation: d["upnp_bad_location"], NotRoot: d["upnp_not_root"], OffLink: d["upnp_off_link"], Rejected: d["upnp_rejected"]}
 		}
 	case s.starting != nil && s.starting(): // the host is still starting its container: not a failure yet
 		out.Status = "starting"
 	case !r.lastSeen.Valid: // offline means it reported once; never heard from is not "lost contact"
 		out.Status = "never_connected"
+	}
+	out.IdentityTexts.Handed = s.saysStats.handed.Load()
+	out.Headers.Handed = s.saysStats.headers.Load()
+	out.UPnPLocations.Handed = s.locStats.handed.Load()
+	out.UPnPReads = UPnPReads{Failed: map[string]int64{}, NotAsked: map[string]int64{}}
+	if s.upnpReads != nil {
+		out.UPnPReads = s.upnpReads()
+		if out.UPnPReads.Failed == nil {
+			out.UPnPReads.Failed = map[string]int64{}
+		}
+		if out.UPnPReads.NotAsked == nil {
+			out.UPnPReads.NotAsked = map[string]int64{}
+		}
 	}
 	return []Sensor{out}, nil
 }

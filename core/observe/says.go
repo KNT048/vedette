@@ -34,6 +34,10 @@ const (
 	// SIP request a device sent itself, and the kind of system a web request's User-Agent names (a family token, never the text).
 	SaysSIPUA SaysKind = "sipua"
 	SaysWebUA SaysKind = "webua"
+	// SaysUPnPDesc is what the box read from the UPnP device description a device on the box's own network announced at its own
+	// address: a fixed text of allow-listed fields ("manufacturer=...; modelName=...; modelNumber=...; version=...; deviceType=..."),
+	// built by sensor-active from the worker's answer, never the document.
+	SaysUPnPDesc SaysKind = "upnpdesc"
 )
 
 // SaysRole is the part of the system that sends a kind.
@@ -58,11 +62,13 @@ var saysRoles = map[SaysKind][]SaysRole{
 	SaysSIPUA: {SaysFromPassive}, SaysWebUA: {SaysFromPassive},
 	// a web page's Server line: what the box's own scan heard, and what the passive sensor read from a reply of an on-link server
 	SaysHTTPServer: {SaysFromScan, SaysFromPassive}, SaysHTTPRealm: {SaysFromScan}, SaysRTSPServer: {SaysFromScan},
+	// a UPnP description: a request the box made to the device's own address (sensor-active), like a scan's
+	SaysUPnPDesc: {SaysFromScan},
 }
 
 // SaysKinds lists the kinds.
 func SaysKinds() []SaysKind {
-	return []SaysKind{SaysSysDescr, SaysSysObjID, SaysLLDP, SaysCDP, SaysMDNS, SaysDHCPVendor, SaysSSDPServer, SaysSIPUA, SaysWebUA, SaysHTTPServer, SaysHTTPRealm, SaysRTSPServer}
+	return []SaysKind{SaysSysDescr, SaysSysObjID, SaysLLDP, SaysCDP, SaysMDNS, SaysDHCPVendor, SaysSSDPServer, SaysSIPUA, SaysWebUA, SaysHTTPServer, SaysHTTPRealm, SaysRTSPServer, SaysUPnPDesc}
 }
 
 // SaysDerivedOnly says a kind's text is read and never kept (a DHCP vendor class, a web page's sign-in prompt): only what it said is.

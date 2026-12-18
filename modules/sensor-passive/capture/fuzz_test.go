@@ -287,6 +287,13 @@ func FuzzEngineHandle(f *testing.F) {
 				}
 				continue
 			}
+			if isLocation(o.Field) { // a root device's own LOCATION: about its MAC and its address, the LOCATION's host, a value core takes
+				l, _, err := sensorlink.ParseUPnPLocationValue(o.Value)
+				if _, ok := parseMAC(o.AssetHint.MAC); !ok || err != nil || l.IP != o.AssetHint.IP || !sensorlink.UPnPPortAllowed(l.Port) || o.Confidence != 0 {
+					t.Fatalf("bad location item %+v", o)
+				}
+				continue
+			}
 			if _, ok := parseMAC(o.AssetHint.MAC); !ok || len(o.Value) > maxValue || !printable(o.Value) || o.Confidence <= 0 || o.Confidence > 1 {
 				t.Fatalf("bad observation %+v", o)
 			}

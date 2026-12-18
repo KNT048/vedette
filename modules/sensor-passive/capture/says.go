@@ -40,6 +40,10 @@ func saysField(k observe.SaysKind) observe.Field {
 // isSays reports whether f is the field of a says item.
 func isSays(f observe.Field) bool { return strings.HasPrefix(string(f), sensorlink.SaysFieldPrefix) }
 
+// spare reports whether f is the field of an item that is queued, dropped first and sent again like a text: a says item or a root
+// device's LOCATION (upnploc.go).
+func spare(f observe.Field) bool { return isSays(f) || isLocation(f) }
+
 type saysKey struct {
 	m    mac
 	kind observe.SaysKind

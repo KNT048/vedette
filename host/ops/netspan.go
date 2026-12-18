@@ -585,6 +585,8 @@ func spanRefusal(block, card string) *server.Refusal {
 }
 
 func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSpanArgs) (any, error) {
+	o.spanMu.Lock()
+	defer o.spanMu.Unlock()
 	want := ""
 	if a.Iface != nil {
 		want = *a.Iface
@@ -593,8 +595,42 @@ func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSp
 	cur := prev.Card
 	if (st == fileAbsent && want == "") || (st == fileOK && want != "" && cur == want) {
 		rc.Log("The box already has this SPAN port; nothing to change.")
+		o.recordSpanIntent(ctx, want)
 		return api.NetApplyResult{}, nil
 	}
+	rc.Log("Writing the SPAN port setting.")
+	var next []byte
+	if want != "" {
+		next = renderSpanNetwork(want)
+	}
+	if f := o.changeSpan(ctx, prev.Raw, next, cur, want); f != nil {
+		if f.WriteFailed {
+			return nil, fail(api.CodeSpanNotApplied, "The SPAN port setting could not be written. Nothing was changed.")
+		}
+		msg := "The SPAN port was not changed: " + f.Why + " The previous setting was put back."
+		if !f.Undone {
+			msg = "The SPAN port could not be changed: " + f.Why + " Putting the previous setting back failed too; the details are in the box log."
+		}
+		return nil, fail(api.CodeSpanNotApplied, msg)
+	}
+	o.recordSpanIntent(ctx, want)
+	return api.NetApplyResult{Changed: true}, nil
+}
+
+// spanFailure is a SPAN change that did not stay: Why is a sentence for the person, Lost what the management side lost, Undone whether
+// the previous file is back, WriteFailed that the file could not even be written (nothing changed).
+type spanFailure struct {
+	Why         string
+	Lost        []string
+	Undone      bool
+	WriteFailed bool
+}
+
+// changeSpan is the one way the host changes its SPAN file: prev are the bytes there now (nil: no file), next the bytes to put (nil:
+// remove), cur and want the cards before and after ("" for none). It writes, tells networkd (networkctl reload, then reconfigure
+// of each card that exists), watches the management side settle (settleLoss), and puts prev back, byte for byte, when networkd did
+// not take it or management lost something. The caller holds spanMu. nil means the change stands.
+func (o *Ops) changeSpan(ctx context.Context, prev, next []byte, cur, want string) *spanFailure {
 	ref := o.netFacts().mgmtReference(cur, want)
 	put := func(b []byte) error {
 		if b == nil {
@@ -606,8 +642,8 @@ func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSp
 		if _, code, err := o.exec(ctx, binNetworkctl, "reload"); err != nil || code != 0 {
 			return errors.New("networkctl reload failed")
 		}
-		for _, c := range []string{cur, want} {
-			if c == "" || !o.cardExists(c) {
+		for i, c := range []string{cur, want} {
+			if c == "" || !o.cardExists(c) || (i == 1 && c == cur) {
 				continue // a card that is gone has nothing to reconfigure
 			}
 			if _, code, err := o.exec(ctx, binNetworkctl, "reconfigure", c); err != nil || code != 0 {
@@ -616,25 +652,16 @@ func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSp
 		}
 		return nil
 	}
-	undo := func(why string, lost []string) (any, error) {
+	undo := func(why string, lost []string) *spanFailure {
 		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), netStepTimeout)
 		defer cancel()
-		undone := put(prev.Raw) == nil && apply(uctx) == nil // the file as it was, byte for byte, in whatever format
+		undone := put(prev) == nil && apply(uctx) == nil // the file as it was, byte for byte, in whatever format
 		o.log.WarnContext(ctx, "the SPAN port change was undone", "why", why, "lost", strings.Join(lost, "; "), "undone", undone)
-		msg := "The SPAN port was not changed: " + why + " The previous setting was put back."
-		if !undone {
-			msg = "The SPAN port could not be changed: " + why + " Putting the previous setting back failed too; the details are in the box log."
-		}
-		return nil, fail(api.CodeSpanNotApplied, msg)
-	}
-	rc.Log("Writing the SPAN port setting.")
-	var next []byte
-	if want != "" {
-		next = renderSpanNetwork(want)
+		return &spanFailure{Why: why, Lost: lost, Undone: undone}
 	}
 	if err := put(next); err != nil {
 		o.log.ErrorContext(ctx, "could not write the SPAN network file", "error", err.Error())
-		return nil, fail(api.CodeSpanNotApplied, "The SPAN port setting could not be written. Nothing was changed.")
+		return &spanFailure{WriteFailed: true}
 	}
 	if err := apply(ctx); err != nil {
 		return undo("systemd-networkd did not take it.", nil)
@@ -646,7 +673,7 @@ func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSp
 	if len(lost) > 0 {
 		return undo("the box lost its management address or default route with it ("+strings.Join(lost, "; ")+").", lost)
 	}
-	return api.NetApplyResult{Changed: true}, nil
+	return nil
 }
 
 // cardExists reports whether the system lists a non-loopback interface of that name now.

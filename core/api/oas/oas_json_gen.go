@@ -292358,6 +292358,8 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) Decode(d *jx.Decoder
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc
 	default:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemID(v)
 	}
@@ -292418,6 +292420,8 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) Decode(d *jx
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc
 	default:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind(v)
 	}

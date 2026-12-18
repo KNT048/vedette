@@ -61,8 +61,8 @@ type DispatcherOptions struct {
 }
 
 // Dispatcher is the Prober that hands a job to the worker, and the sensorlink.Backend of the active role: the
-// listener of core serves Jobs, JobRunning, JobResult and ActiveHeartbeat to it. Create it with NewDispatcher. It has five
-// slots: two nmap and two nuclei (the slots 0 and 1 of core's engine lanes: ProbeSlot, NucleiRequest.Slot) and one snmp. A slot
+// listener of core serves Jobs, JobRunning, JobResult and ActiveHeartbeat to it. Create it with NewDispatcher. It has six
+// slots: two nmap and two nuclei (the slots 0 and 1 of core's engine lanes: ProbeSlot, NucleiRequest.Slot), one snmp and one upnp. A slot
 // holds one job; the worker gets as many jobs of a kind at once as its heartbeat's slots say (Slots: one for a worker of
 // protocol 5), so a person's scan runs beside a background one. The rules of a slot (lease, pickup, grace, cancel) are those of
 // SP-3 for all.
@@ -78,6 +78,7 @@ type Dispatcher struct {
 	nmapSlots [engineSlots]*slot
 	nucSlots  [engineSlots]*slot
 	snmpSlot  *slot // The SNMP reads, beside nmap and nuclei
+	upnpSlot  *slot // The UPnP description reads (upnp_dispatch.go)
 	// orphans are ids the worker reported that core does not hold, already answered with a cancel, with their kind when core
 	// handed them out ("" for an id core never handed out: one of a core that restarted).
 	orphans map[string]string
@@ -90,6 +91,7 @@ type Dispatcher struct {
 	nuclei   sensorlink.HeartbeatNuclei
 	snmp     bool                       // the worker's heartbeat says it runs snmp jobs (protocol 5)
 	snmpVend bool                       // ... and sends the second GET of vendor objects (snmp_vendor): only then does a job allow it
+	upnp     bool                       // the worker's heartbeat says it runs upnp jobs
 	wslots   *sensorlink.HeartbeatSlots // the worker's heartbeat's slots (protocol 6); nil: one job of each kind
 
 	packInvalid    bool   // the worker found the image's pack damaged (pack_invalid): not trusted until the image holds another pack
@@ -111,7 +113,7 @@ type slot struct {
 }
 
 func (d *Dispatcher) slots() []*slot {
-	return []*slot{d.nmapSlots[0], d.nmapSlots[1], d.nucSlots[0], d.nucSlots[1], d.snmpSlot}
+	return []*slot{d.nmapSlots[0], d.nmapSlots[1], d.nucSlots[0], d.nucSlots[1], d.snmpSlot, d.upnpSlot}
 }
 
 // engineSlots is the slots of the nmap and of the nuclei engine: core's run lanes have slot 0 (any run) and slot 1 (a person's).
@@ -210,7 +212,7 @@ type djob struct {
 // NewDispatcher returns a Dispatcher with a fresh instance nonce, the one the worker's lease is tied to.
 func NewDispatcher(o DispatcherOptions) *Dispatcher {
 	d := &Dispatcher{now: o.Now, tick: o.Tick, log: o.Log, container: o.ContainerOnly, wake: make(chan struct{}), orphans: map[string]string{}, handed: map[string]string{},
-		snmpSlot: &slot{kind: sensorlink.KindSNMP, maxSeconds: sensorlink.MaxSNMPSeconds}}
+		snmpSlot: &slot{kind: sensorlink.KindSNMP, maxSeconds: sensorlink.MaxSNMPSeconds}, upnpSlot: &slot{kind: sensorlink.KindUPnP, maxSeconds: sensorlink.MaxUPnPSeconds}}
 	for i := range engineSlots {
 		d.nmapSlots[i] = &slot{kind: sensorlink.KindNmap, maxSeconds: maxJobSeconds}
 		d.nucSlots[i] = &slot{kind: sensorlink.KindNuclei, maxSeconds: maxNucleiSeconds}
@@ -561,7 +563,7 @@ func (d *Dispatcher) outcome(j *djob) (Output, error) {
 	case res.Status == "refused":
 		d.log.Error("sensor_active_worker_refused_job", "reason", res.Reason) // core and worker disagree on the grammar, or the worker is not what it should be
 		return Output{}, fmt.Errorf("%w (%s)", ErrWorkerRefused, res.Reason)
-	case res.JSONL() != nil || res.JSONLB64 != "" || len(res.HostErrors) > 0 || len(res.SNMP) > 0:
+	case res.JSONL() != nil || res.JSONLB64 != "" || len(res.HostErrors) > 0 || len(res.SNMP) > 0 || len(res.UPnP) > 0:
 		return Output{}, fmt.Errorf("%w: nuclei or snmp output on an nmap job", ErrResultRejected)
 	case res.Reason == "nmap_missing":
 		d.mu.Lock()
@@ -697,6 +699,9 @@ func (d *Dispatcher) pollLocked(running []string) (rep sensorlink.JobsReply, rea
 		}
 		if s == d.snmpSlot && !d.snmp {
 			continue // the latest heartbeat says this worker runs no snmp job (protocol 4, or a downgrade since RunSNMP checked): wait
+		}
+		if s == d.upnpSlot && !d.upnp {
+			continue // the same for a upnp job: never to a worker that did not say upnp
 		}
 		if n := s.pending.spec.Nuclei; n != nil && n.Scope != "" && !d.nuclei.OwnIP {
 			continue // the latest heartbeat says this worker runs no own_ip job (an older worker, or a downgrade since RunNuclei checked): wait
@@ -838,6 +843,7 @@ func (d *Dispatcher) ActiveHeartbeat(_ context.Context, hb *sensorlink.ActiveHea
 	d.mu.Lock()
 	d.beatAt, d.haveBeat, d.nmap, d.nuclei, d.snmp, d.wslots = d.now(), true, hb.Nmap, hb.Nuclei, hb.SNMP, hb.Slots
 	d.snmpVend = hb.SNMP && hb.SNMPVendor
+	d.upnp = hb.UPnP
 	instance, hook := d.instance, d.onReport
 	d.mu.Unlock()
 	if hook != nil {

@@ -54,7 +54,10 @@ type Config struct {
 	// Says receives the texts devices state about themselves (the says items of a batch, INV-12): the inventory, which reads them
 	// for suggestions a person confirms. nil: they are dropped and counted (SaysStats).
 	Says observe.SaysSink
-	Meta capture.MetadataSink // the in-process capture of the tests (Run) only
+	// Locations receives the LOCATIONs of root devices (INV-14): sensor-active, which decides whether the box asks for the
+	// description. nil: they are dropped and counted (LocationStats).
+	Locations observe.LocationSink
+	Meta      capture.MetadataSink // the in-process capture of the tests (Run) only
 	// Mirror receives the mirror-port metadata a sensor posts (POST /metadata); nil drops it.
 	Mirror  MirrorMatcher
 	Host    Host
@@ -98,23 +101,24 @@ type Config struct {
 // PassiveHeartbeat; see Backend), keeps what the sensor reported, and answers the API. The capture itself runs in another process
 // (vedette-sensor passive, package capture) or, until SP-5, inside this one (Run). Create it with New.
 type Service struct {
-	db       *store.DB
-	audit    *audit.Log
-	sink     observe.Sink
-	says     observe.SaysSink
-	meta     capture.MetadataSink
-	mirror   MirrorMatcher
-	host     Host
-	clock    func() time.Time
-	log      *slog.Logger
-	version  string
-	name     func(ctx context.Context) string
-	open     func(string) (capture.Source, error)
-	openLAN  func(string) (capture.Source, error)
-	join     func(string) (capture.Membership, error)
-	asker    func(string, netip.Addr) (capture.Asker, error)
-	links    capture.LinkFacts
-	instance string // the nonce of this process, in every heartbeat reply
+	db        *store.DB
+	audit     *audit.Log
+	sink      observe.Sink
+	says      observe.SaysSink
+	locations observe.LocationSink
+	meta      capture.MetadataSink
+	mirror    MirrorMatcher
+	host      Host
+	clock     func() time.Time
+	log       *slog.Logger
+	version   string
+	name      func(ctx context.Context) string
+	open      func(string) (capture.Source, error)
+	openLAN   func(string) (capture.Source, error)
+	join      func(string) (capture.Membership, error)
+	asker     func(string, netip.Addr) (capture.Asker, error)
+	links     capture.LinkFacts
+	instance  string // the nonce of this process, in every heartbeat reply
 
 	enabled                                                        func() bool
 	knownMACs                                                      func(ctx context.Context) ([]string, error)
@@ -133,6 +137,7 @@ type Service struct {
 	seqMem    map[string]uint64 // last seq applied per epoch, in case saving it failed
 	budgetAt  time.Time         // when "budget exhausted" was last logged
 	saysStats saysCounters
+	locStats  saysCounters
 
 	wakeMu sync.Mutex
 	wake   chan struct{} // closed and replaced when an open config long poll should look again
@@ -161,7 +166,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.DB == nil || cfg.Audit == nil || cfg.Sink == nil || cfg.Host == nil {
 		return nil, errors.New("sensorpassive: New needs DB, Audit, Sink and Host")
 	}
-	s := &Service{db: cfg.DB, audit: cfg.Audit, sink: cfg.Sink, says: cfg.Says, meta: cfg.Meta, mirror: cfg.Mirror, host: cfg.Host, clock: cfg.Clock, log: cfg.Log,
+	s := &Service{db: cfg.DB, audit: cfg.Audit, sink: cfg.Sink, says: cfg.Says, locations: cfg.Locations, meta: cfg.Meta, mirror: cfg.Mirror, host: cfg.Host, clock: cfg.Clock, log: cfg.Log,
 		version: cfg.Version, name: cfg.Name, open: cfg.Open, openLAN: cfg.OpenLAN, join: cfg.Join, asker: cfg.OpenAsker, links: cfg.Links, recheck: cfg.ConfigRecheck, flushEvery: cfg.FlushEvery,
 		beatEvery: cfg.HeartbeatEvery, retryEvery: cfg.RetryEvery, summaryEvery: cfg.SummaryEvery, retryAfterCap: cfg.RetryAfterCap,
 		enabled: cfg.Enabled, knownMACs: cfg.KnownMACs, starting: cfg.Starting, budget: capture.NewFloodBudget(), repeats: newRepeatFilter(), unknown: map[string]bool{}, seqMem: map[string]uint64{}, wake: make(chan struct{})}

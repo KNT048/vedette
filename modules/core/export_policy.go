@@ -214,6 +214,7 @@ var exportPolicy = map[string]tablePolicy{
 	"sa_probe":               {export: "id time run_id shape rate hosts flags targets result"},
 	"sa_snmp_device":         {export: "asset_id read_from read_from_default version username auth priv secret_last4 priv_last4 port created_at updated_at last_checked_at last_status last_answer_at answer", skip: "secret_id priv_secret_id"}, // the community and v3 passwords stay in core_secret
 	"sa_snmp_notice":         {export: "id at text"},                                                                                                                                                                                             // which SNMP settings a merge of two devices kept
+	"sa_upnp":                {skipAll: true, skip: "asset_id mac ip heard_at pending_url pending_key pending_at keys last_get_at outcome failures next_at"},                                                                                     // the box's own memory of which device to ask for its UPnP description; a pending path is never taken away
 	"scan_event":             {export: "id ts cve product latency_min run_id result", json: "devices"},
 	"scan_probe":             {export: "id ts run_id ip label template request result"},
 	"scan_setting":           {export: "id stop_on_unresponsive unresponsive_after auto_rescan updated_at updated_by kev_read_at kev_read_cve"},

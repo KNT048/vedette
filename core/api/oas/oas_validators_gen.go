@@ -94898,6 +94898,8 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemID) Validate() error {
 		return nil
 	case "rtspserver":
 		return nil
+	case "upnpdesc":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -94928,6 +94930,8 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) Validate() er
 	case "httprealm":
 		return nil
 	case "rtspserver":
+		return nil
+	case "upnpdesc":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -102151,6 +102155,8 @@ func (s InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) Validate() er
 	case "httprealm":
 		return nil
 	case "rtspserver":
+		return nil
+	case "upnpdesc":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

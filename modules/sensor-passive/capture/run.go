@@ -1009,7 +1009,9 @@ func (r *Runner) deliver(ctx context.Context, eng *Engine, batch []observe.Obser
 			}
 			seen[rj.Index] = true
 			later[rj.Index] = rj.Code == "budget_exhausted"
-			if isSays(batch[rj.Index].Field) { // an older core does not know the says fields: invalid_item, counted apart
+			if isLocation(batch[rj.Index].Field) { // an older core does not know the LOCATION field either
+				eng.CountDrop("upnp_rejected")
+			} else if isSays(batch[rj.Index].Field) { // an older core does not know the says fields: invalid_item, counted apart
 				eng.CountDrop("says_rejected")
 			} else {
 				eng.CountDrop("observation_rejected")

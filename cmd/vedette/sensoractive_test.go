@@ -349,7 +349,7 @@ func TestSensorActiveOffDoesNothing(t *testing.T) {
 func TestSensorActiveIsWired(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
-	if n := s.count(`SELECT count(*) FROM sqlite_master WHERE name IN ('sa_probe', 'sa_snmp_device', 'sa_all_ports')`); n != 3 {
+	if n := s.count(`SELECT count(*) FROM sqlite_master WHERE name IN ('sa_probe', 'sa_snmp_device', 'sa_all_ports', 'sa_upnp')`); n != 4 {
 		t.Fatalf("%d sa_ tables", n)
 	}
 	js := sensorActiveJobs(*s.d)
@@ -360,13 +360,14 @@ func TestSensorActiveIsWired(t *testing.T) {
 		}
 		names = append(names, j.Name)
 	}
-	if !slices.Equal(names, []string{"window-tick", "prune-probes"}) {
+	if !slices.Equal(names, []string{"window-tick", "upnp-round", "prune-probes"}) {
 		t.Fatalf("jobs = %v", names)
 	}
-	if js[0].Every != time.Minute || js[1].Every != 24*time.Hour {
-		t.Fatalf("cadence = %v, %v", js[0].Every, js[1].Every)
+	if js[0].Every != time.Minute || js[1].Every != time.Minute || js[2].Every != 24*time.Hour {
+		t.Fatalf("cadence = %v, %v, %v", js[0].Every, js[1].Every, js[2].Every)
 	}
 	var _ sensoractive.Inventory = sensorInventory{}
+	var _ sensoractive.UPnPInventory = sensorInventory{}
 }
 
 func mustAddr(t *testing.T, s string) netip.Addr {

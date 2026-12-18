@@ -259,6 +259,9 @@ func (s *Service) prepareSays(it *saysItem, n ownNames) bool {
 // description holds the host name; the fingerprint finds it in the text as the device sent it), then the names the device gave
 // itself, then what any text can hold (addresses, host names, serial numbers, locations), with the rules of its shape.
 func redactKept(set *recog.Set, k observe.SaysKind, text string, n ownNames) string {
+	if k == observe.SaysUPnPDesc {
+		return redactUPnPDesc(text, n) // value by value: a value redaction would change goes whole (upnpdesc.go)
+	}
 	t := text
 	if f, ok := saysFile(k); ok {
 		t = set.Redact(f, t)
@@ -342,6 +345,8 @@ func (s *Service) rewriteSays(ctx context.Context, tx *sql.Tx, id string, full b
 			t = redactAgain(set, k, r.text, n)
 		case k == observe.SaysWebUA: // a family token of our own: no name of the device
 			continue
+		case k == observe.SaysUPnPDesc: // value by value, as at intake
+			t = redactUPnPDesc(r.text, n)
 		default:
 			if t = n.mask(r.text); t != r.text {
 				t = strings.TrimSpace(spacesRE.ReplaceAllString(t, " "))
@@ -647,5 +652,5 @@ func saysFile(k observe.SaysKind) (recog.File, bool) {
 	case observe.SaysSIPUA:
 		return recog.SIPUserAgents, true
 	}
-	return "", false // sysobjid (an object id), dhcp60 and httprealm (read, never kept), webua (a family token of our own)
+	return "", false // sysobjid (an object id), dhcp60 and httprealm (read, never kept), webua (a family token of our own), upnpdesc (fields of our own form, read by readUPnPDesc)
 }

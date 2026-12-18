@@ -10,6 +10,7 @@ import (
 	"github.com/knt048/vedette/core/modreg"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/sensorlink"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/core"
 	sensorpassive "github.com/knt048/vedette/modules/sensor-passive"
 	"github.com/knt048/vedette/modules/sensor-passive/capture"
@@ -36,7 +37,29 @@ func newSensorPassive(d deps) (*sensorpassive.Service, error) {
 		cfg.KnownMACs = d.Inventory.KnownMACs // uncapped
 		cfg.Says = d.Inventory                // the texts devices state about themselves, for suggestions a person confirms
 	}
+	cfg.Locations = activeLocations{db: d.DB, reg: d.Reg} // root devices' own LOCATIONs: sensor-active decides on a request (INV-47)
 	return sensorpassive.New(cfg)
+}
+
+// activeLocations hands the LOCATIONs the passive sensor heard to sensor-active, the one service of this database, while its module is
+// on. The service is built after this one (it needs the dispatcher of the sensor link); until it is, and without it, nothing is kept and
+// nothing is asked.
+type activeLocations struct {
+	db  *store.DB
+	reg *modreg.Registry
+}
+
+func (a activeLocations) RecordLocations(ctx context.Context, locs []observe.Location) error {
+	if a.reg != nil && !a.reg.Enabled("sensor-active") {
+		return nil
+	}
+	saMu.Lock()
+	s := saServices[a.db]
+	saMu.Unlock()
+	if s == nil {
+		return nil
+	}
+	return s.RecordLocations(ctx, locs)
 }
 
 // There is no capture job in core: packets are read only by the `sensor` container, which reaches

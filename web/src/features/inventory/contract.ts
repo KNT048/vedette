@@ -256,7 +256,7 @@ export const DeviceAddress = z.object({
   agent: z.boolean().describe('The address the device\'s agent reports from (an osquery node bound to the device, a Wazuh agent): it cannot be split off (409 agent_address), the agent\'s machine keeps it. Offer Split off on the other addresses only'),
 })
 /** The kinds of text a device says about itself that a suggestion is read from. */
-export const SuggestionSource = z.enum(['sysdescr', 'sysobjid', 'mdns', 'lldp', 'cdp', 'dhcp60', 'ssdpserver', 'sipua', 'webua', 'httpserver', 'httprealm', 'rtspserver'])
+export const SuggestionSource = z.enum(['sysdescr', 'sysobjid', 'mdns', 'lldp', 'cdp', 'dhcp60', 'ssdpserver', 'sipua', 'webua', 'httpserver', 'httprealm', 'rtspserver', 'upnpdesc'])
 export const Suggestion = z.object({
   id: SuggestionSource.describe('The key of "Not this" (POST …/suggestions/{id}/dismiss): the kind of text it was read from'),
   source_kind: SuggestionSource.describe('Where the text came from: sysdescr and sysobjid (the device\'s SNMP answer), mdns, lldp, cdp, ssdpserver (what it announced: an mDNS record, an LLDP or CDP description, the SERVER line of a UPnP announcement), dhcp60 (its DHCP vendor class), sipua and webua (the user agent of its own phone calls, and the kind of system its web requests name: information only, never confirmable), httpserver (its web server\'s Server line, from the box\'s own scan or a reply the sensor read), rtspserver and httprealm (what its video stream and its web page\'s sign-in prompt said to the box\'s own scan). The page says it in words'),

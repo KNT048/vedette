@@ -172457,6 +172457,7 @@ const (
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "httpserver"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm  InventoryGetInventoryDevicesIDOKSuggestionsItemID = "httprealm"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "rtspserver"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc   InventoryGetInventoryDevicesIDOKSuggestionsItemID = "upnpdesc"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKSuggestionsItemID values.
@@ -172474,6 +172475,7 @@ func (InventoryGetInventoryDevicesIDOKSuggestionsItemID) AllValues() []Inventory
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc,
 	}
 }
 
@@ -172503,6 +172505,8 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemID) MarshalText() ([]byte
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -172548,6 +172552,9 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) UnmarshalText(data [
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver
 		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -172575,6 +172582,7 @@ const (
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "httpserver"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm  InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "httprealm"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "rtspserver"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc   InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "upnpdesc"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind values.
@@ -172592,6 +172600,7 @@ func (InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) AllValues() []I
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc,
 	}
 }
 
@@ -172621,6 +172630,8 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) MarshalText()
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -172665,6 +172676,9 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) UnmarshalTex
 		return nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -185892,6 +185906,7 @@ const (
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "httpserver"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm  InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "httprealm"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "rtspserver"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindUpnpdesc   InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "upnpdesc"
 )
 
 // AllValues returns all InventoryPostInventoryDevicesIDSuggestionsKindDismissKind values.
@@ -185909,6 +185924,7 @@ func (InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) AllValues() []I
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindUpnpdesc,
 	}
 }
 
@@ -185938,6 +185954,8 @@ func (s InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) MarshalText()
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm:
 		return []byte(s), nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindUpnpdesc:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -185982,6 +186000,9 @@ func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) UnmarshalTex
 		return nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver:
 		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindUpnpdesc:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindUpnpdesc
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

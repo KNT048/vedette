@@ -54,13 +54,16 @@ func parseSSDPServer(server string) (model, os string) {
 	return model, ""
 }
 
-// ssdpMessage holds the headers read from an SSDP NOTIFY or search response. LOCATION is parsed for display
-// only: this module never fetches it (it is a URL chosen by whoever sent the packet, SYS-6).
+// ssdpMessage holds the headers read from an SSDP NOTIFY or search response. This module never fetches LOCATION (it is a URL
+// chosen by whoever sent the packet, SYS-6); it hands a root device's own LOCATION to core, under the rules of upnploc.go (INV-14).
 type ssdpMessage struct {
 	server   string // SERVER, e.g. "Linux/5.4 UPnP/1.0 MiniUPnPd/2.2"
 	usn      string
 	nt       string // NT of a NOTIFY or ST of a response
 	location string
+	nts      string // NTS of a NOTIFY ("ssdp:alive", "ssdp:byebye"); "" in a search response
+	// bootID and configID are BOOTID.UPNP.ORG and CONFIGID.UPNP.ORG (UPnP 1.1): a device changes CONFIGID when its description changes.
+	bootID, configID string
 }
 
 // parseSSDP reads a NOTIFY or a "200 OK" search response. Search requests (M-SEARCH) carry nothing about the
@@ -97,6 +100,12 @@ func parseSSDP(b []byte) (ssdpMessage, error) {
 			m.nt = v
 		case "LOCATION":
 			m.location = v
+		case "NTS":
+			m.nts = v
+		case "BOOTID.UPNP.ORG":
+			m.bootID = v
+		case "CONFIGID.UPNP.ORG":
+			m.configID = v
 		}
 	}
 	return m, nil

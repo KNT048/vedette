@@ -1,6 +1,6 @@
 // Package worker is the worker of the scan container (`vedette-sensor active`, sensor-protocol.md section 6.4). It
-// long-polls core for jobs, at most two nmap jobs, two nuclei jobs and one snmp job at a time (process slots by kind; the
-// snmp job is read-only GETs through gosnmp in this process, snmp.go), builds the command line
+// long-polls core for jobs, at most two nmap jobs, two nuclei jobs, one snmp job and one upnp job at a time (process slots by kind;
+// the snmp job is read-only GETs through gosnmp in this process, snmp.go; the upnp job one web request per device, upnp.go), builds the command line
 // itself from the job's fields (nmapargv for nmap; nucleiargv, the pack index and the pinned nuclei for nuclei: the same code
 // core used before it handed the job over), runs the program through core/exec in its own process group and posts the
 // result. It holds no scope and no consent: core decided before it dispatched; the worker only refuses what the grammar forbids,
@@ -90,6 +90,8 @@ type Config struct {
 	SNMPDial SNMPDialer
 	// SNMPTimeout is how long one SNMP request waits for its answer (default SNMPTimeout; tests make it short).
 	SNMPTimeout time.Duration
+	// UPnPNet is how the upnp job sees the machine's network (upnp.go); the zero value is the system's.
+	UPnPNet UPnPNet
 
 	Now       func() time.Time // the clock of the lease
 	Sleep     func(ctx context.Context, d time.Duration) error
@@ -108,6 +110,7 @@ type Worker struct {
 	nucleiCfg nucleiConfig
 	snmpDial  SNMPDialer
 	snmpWait  time.Duration
+	upnpNet   UPnPNet
 	version   string
 	log       *slog.Logger
 	now       func() time.Time
@@ -131,12 +134,13 @@ const (
 	kindNmap = iota
 	kindNuclei
 	kindSNMP
+	kindUPnP
 	numKinds
 )
 
 // slotsOf is how many jobs of each kind run at once: what the heartbeat says (sensorlink.HeartbeatSlots). A job takes any free
 // process slot of its kind; one that finds them all taken is refused as busy.
-var slotsOf = [numKinds]int{kindNmap: sensorlink.MaxNmapJobs, kindNuclei: sensorlink.MaxNucleiJobs, kindSNMP: sensorlink.MaxSNMPJobs}
+var slotsOf = [numKinds]int{kindNmap: sensorlink.MaxNmapJobs, kindNuclei: sensorlink.MaxNucleiJobs, kindSNMP: sensorlink.MaxSNMPJobs, kindUPnP: sensorlink.MaxUPnPJobs}
 
 type activeJob struct {
 	kind     int
@@ -153,7 +157,7 @@ func New(c Config) (*Worker, error) {
 	if c.Link == nil {
 		return nil, errors.New("worker: a Link is required")
 	}
-	w := &Worker{link: c.Link, nmapPath: c.NmapPath, snmpDial: c.SNMPDial, snmpWait: cmp.Or(c.SNMPTimeout, SNMPTimeout), version: c.Version, log: c.Log, now: c.Now, sleep: c.Sleep, wait: c.Wait, heartbeat: c.Heartbeat, tick: c.Tick}
+	w := &Worker{link: c.Link, nmapPath: c.NmapPath, snmpDial: c.SNMPDial, snmpWait: cmp.Or(c.SNMPTimeout, SNMPTimeout), upnpNet: c.UPnPNet, version: c.Version, log: c.Log, now: c.Now, sleep: c.Sleep, wait: c.Wait, heartbeat: c.Heartbeat, tick: c.Tick}
 	for k, n := range slotsOf {
 		w.cur[k] = make([]*activeJob, n)
 	}
@@ -408,6 +412,8 @@ func kindOf(kind string) (int, bool) {
 		return kindNuclei, true
 	case sensorlink.KindSNMP:
 		return kindSNMP, true
+	case sensorlink.KindUPnP:
+		return kindUPnP, true
 	}
 	return 0, false
 }
@@ -419,6 +425,8 @@ func (w *Worker) execute(ctx, jctx context.Context, cur *activeJob) *sensorlink.
 		return w.executeNuclei(ctx, jctx, cur)
 	case kindSNMP:
 		return w.executeSNMP(ctx, jctx, cur)
+	case kindUPnP:
+		return w.executeUPnP(ctx, jctx, cur)
 	}
 	argv, err := argvOf(cur.job)
 	if err != nil {
@@ -595,7 +603,7 @@ func (w *Worker) beat(ctx context.Context) {
 	// nmapargv's; they are advertised only with the nmap version their script lists were reviewed against (review r2 LOW-3). Which
 	// public address may be scanned is core's decision, made once when the scan starts: the worker checks no ownership itself.
 	full := present && ver == nmapargv.ReviewedNmapVersion
-	hb := &sensorlink.ActiveHeartbeat{Version: w.version, Nmap: sensorlink.HeartbeatNmap{Present: present, Version: ver, Full: full, Ports: true, Narrow: full, FullPorts: full}, Nuclei: w.nucleiStatus(ctx), SNMP: true, SNMPVendor: true,
+	hb := &sensorlink.ActiveHeartbeat{Version: w.version, Nmap: sensorlink.HeartbeatNmap{Present: present, Version: ver, Full: full, Ports: true, Narrow: full, FullPorts: full}, Nuclei: w.nucleiStatus(ctx), SNMP: true, SNMPVendor: true, UPnP: true,
 		Slots: &sensorlink.HeartbeatSlots{Nmap: slotsOf[kindNmap], Nuclei: slotsOf[kindNuclei]}}
 	inst, err := w.link.ActiveHeartbeat(ctx, hb)
 	if err != nil {

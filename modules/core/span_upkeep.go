@@ -54,10 +54,10 @@ type spanUpkeep struct {
 		Card   string    `json:"card"`
 		At     time.Time `json:"at,omitzero"`
 	} `json:"seen"`
-	HealedRowAt time.Time      `json:"healed_row_at,omitzero"`
-	UndoneRowAt time.Time      `json:"undone_row_at,omitzero"`
-	Told        string         `json:"told,omitempty"` // status|since of the episode whose audit row was written (contested, card missing)
-	Proposal    *spanProposal  `json:"proposal,omitempty"`
+	HealedRowAt time.Time     `json:"healed_row_at,omitzero"`
+	UndoneRowAt time.Time     `json:"undone_row_at,omitzero"`
+	Told        string        `json:"told,omitempty"` // status|since of the episode whose audit row was written (contested, card missing)
+	Proposal    *spanProposal `json:"proposal,omitempty"`
 }
 
 // spanProposal is the one attempt core made to set the saved card up again.

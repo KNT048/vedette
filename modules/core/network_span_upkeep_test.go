@@ -112,9 +112,9 @@ func TestNetworkSpanUpkeepRestoresTheSavedCard(t *testing.T) {
 	t.Parallel()
 	e := newNetEnv(t, netOpts{stepSpan: true})
 	e.unmanaged()
-	e.saveSpan(true, "")                  // saved by a version that did not keep the card
-	e.sensor.stored("eth1", true)         // the sensor knows it
-	e.spanAgain()                         // the host has no intent and no file: nothing to enforce
+	e.saveSpan(true, "")          // saved by a version that did not keep the card
+	e.sensor.stored("eth1", true) // the sensor knows it
+	e.spanAgain()                 // the host has no intent and no file: nothing to enforce
 	if _, err := e.m.ReadRoot(spanNetFile); err == nil {
 		t.Fatal("the file is there before the upkeep ran")
 	}

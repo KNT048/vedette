@@ -312,7 +312,7 @@ type faultHost struct {
 	getRunErr     atomic.Value // error
 	gate          chan struct{}
 	entered       chan struct{} // gets a signal when a read of state/net begins
-	onState       func() // runs inside the read of state/net
+	onState       func()        // runs inside the read of state/net
 	spanCalls     atomic.Int32
 	spanActors    atomic.Value // []string, the actor of every net.span
 	spanErr       atomic.Value // error answered to net.span instead of the host's answer

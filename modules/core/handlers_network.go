@@ -130,8 +130,8 @@ type NetworkHandlers struct {
 	// The SPAN upkeep (span_upkeep.go): the retries after a transient failure (under mu) and whether the host could not be read at the last look.
 	upkeepTry  upkeepTry
 	upkeepDown atomic.Bool
-	sensorOn string // the SPAN port the sensor was last told to use ("eth1/true", "/false"); "" before the first time
-	after    func(d time.Duration, f func())
+	sensorOn   string // the SPAN port the sensor was last told to use ("eth1/true", "/false"); "" before the first time
+	after      func(d time.Duration, f func())
 }
 
 type stateFlight struct {

@@ -737,6 +737,7 @@ func TestTell_TheOldTierFillIsAFirstRunSummary(t *testing.T) {
 	}{
 		{"a finding the fill made, an old reason", Finding{FirstSeen: t0}, pub3, fill, TellFirstRun, "older-20261109"},
 		{"a finding the fill made, a reason after it", Finding{FirstSeen: t0}, fresh, fill, TellNews, ""},
+		{"a finding a pass found the evening before the fill's day (the 24 h grace)", Finding{FirstSeen: t0.Add(-14 * time.Hour)}, pub3, fill, TellFirstRun, "older-20261109"},
 		{"a finding seen before the fill's day", Finding{FirstSeen: t0.AddDate(0, 0, -10)}, pub3, fill, TellBacklog, ""},
 		{"after the window", Finding{FirstSeen: t0}, pub3, Loads{OldTier: t0.Add(-FirstRunWindow - time.Hour)}, TellNews, ""},
 		{"no fill yet", Finding{FirstSeen: t0}, pub3, Loads{}, TellNews, ""},

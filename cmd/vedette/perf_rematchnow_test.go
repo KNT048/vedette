@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/pprof"
 	"slices"
 	"strconv"
 	"strings"
@@ -158,7 +159,20 @@ func TestPerfRematchNow(t *testing.T) {
 	}
 	t.Logf("devices: %d", len(ids))
 	timed("first pass after start (every device matched)")
-	timed("hourly pass (stamps kept)")
+	if f := os.Getenv("VEDETTE_PERF_HOURLY_PROF"); f != "" { // the hourly pass alone, as a CPU profile
+		pf, err := os.Create(f) //nolint:gosec // a measurement's own file
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pprof.StartCPUProfile(pf); err != nil {
+			t.Fatal(err)
+		}
+		timed("hourly pass (stamps kept)")
+		pprof.StopCPUProfile()
+		_ = pf.Close()
+	} else {
+		timed("hourly pass (stamps kept)")
+	}
 	if err := svc.RequestRematch(ctx, "admin@example.com"); err != nil {
 		t.Fatal(err)
 	}

@@ -145,7 +145,7 @@ func (s *Service) dueNow(ctx context.Context, r sourceRow, now time.Time, sched 
 	st := r.state()
 	due := st.Due(now, r.IntervalHours, lastDue)
 	if r.ID == recentFeedID { // An unfinished fill or walk goes on now, not a day after the last success
-		owed, err := s.st.recentOwed(ctx, r.URL)
+		owed, err := s.recentOwed(ctx, r.URL)
 		if err != nil { // the plain schedule this check
 			s.Log.Log(ctx, failLevel(ctx), "reading where the NVD pull of the catalogue stands failed", "error", err)
 		} else if owed {
@@ -157,7 +157,7 @@ func (s *Service) dueNow(ctx context.Context, r sourceRow, now time.Time, sched 
 		due = true
 	}
 	if r.ID == cveOrgFeedID && r.Failures == 0 { // The whole list is loading: it goes on at the next check
-		if owed, err := s.st.recordsOwed(ctx, r.URL); err != nil {
+		if owed, err := s.recordsOwed(ctx, r.URL); err != nil {
 			s.Log.Log(ctx, failLevel(ctx), "reading where the CVE records stand failed", "error", err)
 		} else if owed {
 			due = true

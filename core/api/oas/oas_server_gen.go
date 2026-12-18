@@ -794,13 +794,30 @@ type Handler interface {
 	//
 	// POST /core/network/management/revert
 	CorePostCoreNetworkManagementRevert(ctx context.Context) (*CorePostCoreNetworkManagementRevertOK, error)
+	// CorePostCoreNetworkNoticeDismiss implements core_post_core_network_notice_dismiss operation.
+	//
+	// Dismiss the one-time notice that an update made the box keep its network cards set up by itself
+	// (update_notice).
+	//
+	// POST /core/network/notice/dismiss
+	CorePostCoreNetworkNoticeDismiss(ctx context.Context) (*CorePostCoreNetworkNoticeDismissOK, error)
 	// CorePostCoreNetworkSpanReapply implements core_post_core_network_span_reapply operation.
 	//
 	// Set up the saved SPAN card on the box again now (also takes back control after the box stopped
-	// putting the setting back). 409 span_not_saved, span_card_missing, span_network_managed.
+	// putting the setting back, and manages a released card again). anyway: true uses a card a virtual
+	// machine or a container network uses (409 span_card_in_use for any other block). 409 span_not_saved,
+	// span_card_missing, span_network_managed, span_card_in_use.
 	//
 	// POST /core/network/span/reapply
-	CorePostCoreNetworkSpanReapply(ctx context.Context) (*CorePostCoreNetworkSpanReapplyOK, error)
+	CorePostCoreNetworkSpanReapply(ctx context.Context, req OptCorePostCoreNetworkSpanReapplyReq) (*CorePostCoreNetworkSpanReapplyOK, error)
+	// CorePostCoreNetworkSpanRelease implements core_post_core_network_span_release operation.
+	//
+	// Stop managing: the box removes the settings it wrote for the SPAN card, puts back what it replaced
+	// and keeps nothing for the card until Re-apply. Capture keeps listening. 409 span_network_managed
+	// (the box manages the whole network), change_pending.
+	//
+	// POST /core/network/span/release
+	CorePostCoreNetworkSpanRelease(ctx context.Context) (*CorePostCoreNetworkSpanReleaseOK, error)
 	// CorePostCoreOidcTest implements core_post_core_oidc_test operation.
 	//
 	// Try reading the IdP discovery document.

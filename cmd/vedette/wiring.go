@@ -1707,6 +1707,11 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Wake != nil {
 		cfg.Wake = func() { d.Wake("findings", "reconcile") } // a person's "Rematch now"
 	}
+	cfg.Reached = oldReachHoldOf(d.DB).set              // the older CVEs of the devices' software feeds keeps (feeds old tier)
+	cfg.OlderLoading = func(ctx context.Context) bool { // the coverage says their first fill is still to come
+		loading, err := fs.OldTierLoading(ctx)
+		return err == nil && loading
+	}
 	cfg.Urgency = urgencySources(d) // the urgency pass: feeds' signals, the devices' types and exposure, the intrusion alerts
 	if d.Bus != nil {
 		cfg.Publisher = findingsPublisher{d.Bus}

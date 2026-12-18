@@ -95,6 +95,11 @@ type Deps struct {
 	// Pins lists the CVEs an open finding references: the catalogue keeps them whatever their age (the retention rule). nil: none.
 	// They are only kept, never asked of a source by id.
 	Pins func(ctx context.Context) ([]string, error)
+	// Reach says what the last pass of the match over every device read (the CVEs of its match set, the products the devices run and
+	// whether a product is one): the catalogue keeps, for a week after a pass counted it, an older CVE of those products, and reads the
+	// CVE Program's and NVD's whole lists once to load them (the old tier, oldtier.go). ok is false until a pass counted every device
+	// since the box started. nil: no old tier (tests, a box without findings).
+	Reach func(ctx context.Context) (Reach, bool, error)
 	// Attacked lists the CVEs this box's intrusion alerts named since a time, with their first and latest alert (the ids module's
 	// alerts, through wiring): the reporting window keeps such a CVE for 12 months after its latest alert (SignalAttackedHere). nil:
 	// none (no intrusion detection).
@@ -140,6 +145,9 @@ type Service struct {
 
 	idleMu     sync.Mutex
 	distroIdle map[string]bool // The distribution feeds the last check found no device for
+
+	started         time.Time   // when this service was built: the start of the box, for the old tier's fallback (pruneReachOf)
+	oldTierFallback atomic.Bool // the last prune ran the plain rule because no pass counted every device (said in nvd-recent's note)
 
 	nvdMu    sync.Mutex
 	nvdAsked map[string]time.Time // when each CVE was last asked of NVD by id (fetchMissing)
@@ -188,7 +196,7 @@ func NewService(d Deps) (*Service, error) {
 	}
 	st := NewStore(d.DB)
 	st.zone = d.Zone
-	return &Service{Deps: d, st: st, locks: map[string]*feedGate{}}, nil
+	return &Service{Deps: d, st: st, locks: map[string]*feedGate{}, started: d.Clock()}, nil
 }
 
 // Store gives other modules the read methods (VulnByCVE, VulnsByProductKey, HasTemplate, IOCLookup, KevPairs).
@@ -237,7 +245,16 @@ func (s *Service) maintain(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	return writeDB(ctx, s.DB, func(tx *sql.Tx) error { return pruneCatalogue(ctx, tx, now, pinned) })
+	return s.prune(ctx, now, pinned)
+}
+
+// prune is the retention rule with the old tier: Deps.Reach says which older CVEs a pass counted.
+func (s *Service) prune(ctx context.Context, now time.Time, pinned []string) error {
+	reach, err := s.pruneReachOf(ctx, now)
+	if err != nil {
+		return err
+	}
+	return writeDB(ctx, s.DB, func(tx *sql.Tx) error { return pruneCatalogueTier(ctx, tx, now, pinned, reach) })
 }
 
 func (s *Service) now() time.Time { return s.Clock().UTC() }

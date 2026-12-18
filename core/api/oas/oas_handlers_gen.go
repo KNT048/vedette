@@ -15561,10 +15561,139 @@ func (s *Server) handleCorePostCoreNetworkManagementRevertRequest(args [0]string
 	}
 }
 
+// handleCorePostCoreNetworkNoticeDismissRequest handles core_post_core_network_notice_dismiss operation.
+//
+// Dismiss the one-time notice that an update made the box keep its network cards set up by itself
+// (update_notice).
+//
+// POST /core/network/notice/dismiss
+func (s *Server) handleCorePostCoreNetworkNoticeDismissRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CorePostCoreNetworkNoticeDismissOperation,
+			ID:   "core_post_core_network_notice_dismiss",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, CorePostCoreNetworkNoticeDismissOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response *CorePostCoreNetworkNoticeDismissOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CorePostCoreNetworkNoticeDismissOperation,
+			OperationSummary: "Dismiss the one-time notice that an update made the box keep its network cards set up by itself (update_notice)",
+			OperationID:      "core_post_core_network_notice_dismiss",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = *CorePostCoreNetworkNoticeDismissOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CorePostCoreNetworkNoticeDismiss(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CorePostCoreNetworkNoticeDismiss(ctx)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCorePostCoreNetworkNoticeDismissResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCorePostCoreNetworkSpanReapplyRequest handles core_post_core_network_span_reapply operation.
 //
 // Set up the saved SPAN card on the box again now (also takes back control after the box stopped
-// putting the setting back). 409 span_not_saved, span_card_missing, span_network_managed.
+// putting the setting back, and manages a released card again). anyway: true uses a card a virtual
+// machine or a container network uses (409 span_card_in_use for any other block). 409 span_not_saved,
+// span_card_missing, span_network_managed, span_card_in_use.
 //
 // POST /core/network/span/reapply
 func (s *Server) handleCorePostCoreNetworkSpanReapplyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -15627,22 +15756,37 @@ func (s *Server) handleCorePostCoreNetworkSpanReapplyRequest(args [0]string, arg
 	}
 
 	var rawBody []byte
+	request, rawBody, close, err := s.decodeCorePostCoreNetworkSpanReapplyRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
 
 	var response *CorePostCoreNetworkSpanReapplyOK
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CorePostCoreNetworkSpanReapplyOperation,
-			OperationSummary: "Set up the saved SPAN card on the box again now (also takes back control after the box stopped putting the setting back). 409 span_not_saved, span_card_missing, span_network_managed",
+			OperationSummary: "Set up the saved SPAN card on the box again now (also takes back control after the box stopped putting the setting back, and manages a released card again). anyway: true uses a card a virtual machine or a container network uses (409 span_card_in_use for any other block). 409 span_not_saved, span_card_missing, span_network_managed, span_card_in_use",
 			OperationID:      "core_post_core_network_span_reapply",
-			Body:             nil,
+			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
 			Raw:              r,
 		}
 
 		type (
-			Request  = struct{}
+			Request  = OptCorePostCoreNetworkSpanReapplyReq
 			Params   = struct{}
 			Response = *CorePostCoreNetworkSpanReapplyOK
 		)
@@ -15655,12 +15799,12 @@ func (s *Server) handleCorePostCoreNetworkSpanReapplyRequest(args [0]string, arg
 			mreq,
 			nil,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CorePostCoreNetworkSpanReapply(ctx)
+				response, err = s.h.CorePostCoreNetworkSpanReapply(ctx, request)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.CorePostCoreNetworkSpanReapply(ctx)
+		response, err = s.h.CorePostCoreNetworkSpanReapply(ctx, request)
 	}
 	if err != nil {
 		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
@@ -15680,6 +15824,134 @@ func (s *Server) handleCorePostCoreNetworkSpanReapplyRequest(args [0]string, arg
 	}
 
 	if err := encodeCorePostCoreNetworkSpanReapplyResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCorePostCoreNetworkSpanReleaseRequest handles core_post_core_network_span_release operation.
+//
+// Stop managing: the box removes the settings it wrote for the SPAN card, puts back what it replaced
+// and keeps nothing for the card until Re-apply. Capture keeps listening. 409 span_network_managed
+// (the box manages the whole network), change_pending.
+//
+// POST /core/network/span/release
+func (s *Server) handleCorePostCoreNetworkSpanReleaseRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CorePostCoreNetworkSpanReleaseOperation,
+			ID:   "core_post_core_network_span_release",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, CorePostCoreNetworkSpanReleaseOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response *CorePostCoreNetworkSpanReleaseOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CorePostCoreNetworkSpanReleaseOperation,
+			OperationSummary: "Stop managing: the box removes the settings it wrote for the SPAN card, puts back what it replaced and keeps nothing for the card until Re-apply. Capture keeps listening. 409 span_network_managed (the box manages the whole network), change_pending",
+			OperationID:      "core_post_core_network_span_release",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = *CorePostCoreNetworkSpanReleaseOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CorePostCoreNetworkSpanRelease(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CorePostCoreNetworkSpanRelease(ctx)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCorePostCoreNetworkSpanReleaseResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

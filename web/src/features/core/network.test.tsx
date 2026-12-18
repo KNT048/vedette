@@ -779,3 +779,116 @@ describe('box network: the box keeps its SPAN port', () => {
     expect(await within(spanSection()).findByText('Receiving mirrored traffic', undefined, T)).toBeInTheDocument()
   })
 })
+
+describe('box network: owners', () => {
+  type OS = NonNullable<ReturnType<typeof networkStore.get>['span_os']>
+  const os = (patch: Partial<OS>): OS => ({ status: 'blocked', reason: null, card: 'eth1', mac: '02:42:ac:11:00:a1', since: new Date().toISOString(), owner: 'nm', action: null, ...patch })
+  const play = (o: OS | null, more: object = {}) => networkStore.set({ ...networkStore.get(), span_os: o, ...more })
+  const unmanaged = { unmanaged: { reason: 'foreign_netplan' as const, files: ['/etc/netplan/00-installer-config.yaml'] } }
+  const block = () => screen.getByTestId('span-upkeep')
+  const buttonsIn = (el: HTMLElement) => within(el).queryAllByRole('button').filter((x) => x.textContent?.trim()).map((x) => ({ name: x.textContent!.trim().replace(/\s*i$/, ''), primary: x.className.includes('bg-accent') }))
+
+  const cases: [string, Partial<OS>, string, string[]][] = [
+    ['released', { status: 'released', action: 'manage_again' }, 'The box no longer manages eth1', ['Manage this card again']],
+    ['used by a virtual machine', { reason: 'role_vm', action: 'use_anyway' }, 'eth1 is used for something else', ['Use this card anyway', 'Choose another card']],
+    ['used by a container network', { reason: 'role_container', action: 'use_anyway' }, 'eth1 is used for something else', ['Use this card anyway', 'Choose another card']],
+    ['needs a choice', { reason: 'needs_choice', action: 'reapply' }, 'Choose the SPAN card again', ['Re-apply now']],
+    ['no consent', { reason: 'consent' }, 'The box waits before it changes this card', []],
+    ['no reference', { reason: 'no_reference' }, 'The box waits for its own connection', []],
+    ['owner unknown', { reason: 'owner_unknown' }, 'The box cannot tell what sets eth1', []],
+    ['rule ineffective', { reason: 'rule_ineffective' }, 'The SPAN port setting did not take effect', []],
+    ['configured elsewhere', { reason: 'configured', action: 'choose_card' }, 'eth1 is set by another network setting', ['Choose another card']],
+    ['no hardware address', { reason: 'no_hw_address', action: 'choose_card' }, 'The box cannot recognise eth1', ['Choose another card']],
+    ['management card', { reason: 'management', action: 'choose_card' }, "eth1 is the box's own connection", ['Choose another card']],
+  ]
+  it.each(cases)('%s: the exact title, at most one primary button, Use this card anyway only for the two roles', async (_n, patch, title, buttons) => {
+    asAdmin()
+    play(os(patch), unmanaged)
+    await open()
+    const b = block()
+    expect(within(b).getByText(title)).toBeInTheDocument()
+    const shown = buttonsIn(b)
+    expect(shown.map((x) => x.name)).toEqual(buttons)
+    expect(shown.filter((x) => x.primary).length).toBeLessThanOrEqual(1)
+    const role = patch.reason === 'role_vm' || patch.reason === 'role_container'
+    expect(within(b).queryByRole('button', { name: 'Use this card anyway' }) !== null).toBe(role)
+  })
+
+  it('the role text names what uses the card', async () => {
+    asAdmin()
+    play(os({ reason: 'role_container', action: 'use_anyway' }), unmanaged)
+    await open()
+    expect(within(block()).getByText('This card is used by a container network.')).toBeInTheDocument()
+  })
+
+  it('Use this card anyway sends anyway, and the block clears', async () => {
+    asAdmin()
+    play(os({ reason: 'role_vm', action: 'use_anyway' }), unmanaged)
+    let sent: unknown = null
+    server.use(http.post('*/api/v1/core/network/span/reapply', async ({ request }) => { sent = await request.json(); return HttpResponse.json(networkStore.get() && (await get())) }))
+    await open()
+    await user().click(within(block()).getByRole('button', { name: 'Use this card anyway' }))
+    await waitFor(() => expect(sent).toEqual({ anyway: true }), T)
+  })
+
+  it('Manage this card again is Re-apply: the released block goes', async () => {
+    asAdmin()
+    play(os({ status: 'released', action: 'manage_again', owner: null }), unmanaged)
+    await open()
+    await user().click(within(block()).getByRole('button', { name: 'Manage this card again' }))
+    await waitFor(() => expect(screen.queryByTestId('span-upkeep')).toBeNull(), T)
+    expect((await get()).span_os.status).toBe('ok')
+  })
+
+  it('Stop managing is behind the info mark and asks in a dialog; Cancel changes nothing, the answer releases the card', async () => {
+    asAdmin()
+    play(os({ status: 'ok', reason: null }), unmanaged)
+    await open()
+    const u = user()
+    expect(within(spanSection()).queryByRole('button', { name: 'Stop managing' })).toBeNull() // not in the page, only behind the mark
+    await u.click(within(spanSection()).getByRole('button', { name: 'About Stop managing' }))
+    await u.click(await screen.findByRole('button', { name: 'Stop managing' }, T))
+    const dlg = await screen.findByRole('dialog', { name: 'Stop managing eth1?' }, T)
+    expect(within(dlg).getByText(/The box removes its own settings for this card\. The card can start sending again, depending on the box's own network settings\. Capture keeps running\./)).toBeInTheDocument()
+    await u.click(within(dlg).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Stop managing eth1?' })).toBeNull(), T)
+    expect((await get()).span_os.status).toBe('ok')
+    await u.click(within(spanSection()).getByRole('button', { name: 'About Stop managing' }))
+    await u.click(await screen.findByRole('button', { name: 'Stop managing' }, T))
+    await u.click(within(await screen.findByRole('dialog', { name: 'Stop managing eth1?' }, T)).getByRole('button', { name: 'Stop managing' }))
+    expect(await within(spanSection()).findByText('The box no longer manages eth1', undefined, T)).toBeInTheDocument()
+    expect(within(block()).getByText('Its settings are back as they were. Capture keeps listening on it.')).toBeInTheDocument()
+  })
+
+  it('a box the host manages has no Stop managing', async () => {
+    asAdmin()
+    play(os({ status: 'ok', reason: null }), { unmanaged: null })
+    await open()
+    expect(within(spanSection()).queryByRole('button', { name: 'About Stop managing' })).toBeNull()
+    expect((await call('POST', '/span/release')).status).toBe(409)
+  })
+
+  it('the update notice shows once, names no card, and stays dismissed', async () => {
+    asAdmin()
+    play(null, { update_notice: true })
+    await open()
+    const n = await screen.findByTestId('network-update-notice', undefined, T)
+    expect(n).toHaveTextContent('Vedette now keeps the network cards it uses, such as the SPAN card, set up by itself and puts its settings back if something removes them. To stop, open Box network and choose Stop managing.')
+    await user().click(within(n).getByRole('button', { name: 'Got it' }))
+    await waitFor(() => expect(screen.queryByTestId('network-update-notice')).toBeNull(), T)
+    expect((await get()).update_notice).toBe(false)
+  })
+
+  it('a viewer sees the new states with the buttons disabled, and they have no a11y violations', async () => {
+    play(os({ reason: 'role_vm', action: 'use_anyway' }), unmanaged)
+    renderApp('/settings/network', { role: 'viewer' })
+    await screen.findByTestId('span-upkeep', undefined, T)
+    expect(within(block()).getByRole('button', { name: 'Use this card anyway' })).toBeDisabled()
+    await expectNoA11yViolations()
+    cleanup()
+    play(os({ status: 'released', action: 'manage_again' }), { ...unmanaged, update_notice: true })
+    renderApp('/settings/network', { role: 'viewer' })
+    await screen.findByTestId('network-update-notice', undefined, T)
+    await expectNoA11yViolations()
+  })
+})

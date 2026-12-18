@@ -693,7 +693,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestWindow_APersonsReopenOfAWindowCloseIsHeld`, `TestOpenQuestions_AnsweredAsStored`). Its pin keeps the CVE's data in the catalogue and the
   distributions' rows of the devices' packages (feeds INV-22a, INV-34), never puts it inside the window for other lines. An
   exploited CVE whose evidence is more than ten years old is inside the window: the matcher opens nothing for it and holds what is
-  open (INV-14z). The automatic research never takes a CVE outside the window (P-12). `TestWindow_AFindingLeavesOnlyByTheMatch`,
+  open (INV-14z). The automatic research never takes a CVE outside the window (P-12). After a pass that counted every device, findings hands feeds the CVEs of its match set and the products the devices run (`ServiceConfig.Reached`,
+  `Reach`; `MatchScope.KeepOld` keeps Windows rows only for the devices' own releases and leaves out the Linux operating systems, the kernel
+  and the distributions, `oldTierSkips`), from which feeds keeps the older CVEs of that software (feeds INV-34); an
+  entry outside the window never widens what the entries inside it are judged by on Windows (`winNamed`, `winBuildMonth`). The coverage says while
+  the first fill of those CVEs is owed (`Coverage.OlderLoading`). `TestMatchPass_ACompletePassHandsFeedsWhatItReached`,
+  `TestMatchAsset_OlderEntriesDoNotChangeAnInWindowWindowsVerdict`, `TestCoverage_SaysWhenTheOlderCVEsAreStillLoading`. `TestWindow_AFindingLeavesOnlyByTheMatch`,
   `TestWindow_AFindingTheWindowClosedOpensAgain`, `TestWindow_AnOldCVEOpensOnlyASureFinding`, `TestWindow_AnOldCVEOpensASureFindingOnEveryPath`,
   `TestWindow_AnOldCVEOnAnotherLine`, `TestWindow_OtherLinesTakeOnlySureLines`, `TestWindow_AHeldLineKeepsItsQuestion`,
   `TestWindow_APersonsMarkTheWindowTouchedIsJudgedAgain`, `TestWindow_AConfirmedFindingStaysOpen`, `TestWindow_NoQuestionAndCountedApart`.

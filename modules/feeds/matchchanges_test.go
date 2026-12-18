@@ -12,6 +12,7 @@ import (
 // matchTables or productTables before it ships (TestMatchTablesCoverTheFeedsTables).
 var matchNotRead = map[string]string{
 	"feeds_cve_copy":      "the record copies a re-read starts from; entries read the rows written from them",
+	"feeds_cve_old":       "which older CVEs the catalogue keeps (the prune and the fill read it); entries read the feeds_cve rows it keeps, whose writes are watched",
 	"feeds_distro_listed": "what the distribution files list, read whole through DistroFresh per DistroFreshStamp (every pull of its feeds changes it), not per CVE",
 	"feeds_line_cve":      "the line sources' word, read for every set (withLines, LineCVEs), never kept",
 	"feeds_line_status":   "the line sources' word, read for every set (withLines), never kept",
@@ -24,6 +25,7 @@ var matchNotRead = map[string]string{
 	"feeds_ioc":           "indicators of compromise (intrusion and blocking), not CVEs",
 	"feeds_ioc_source":    "indicators of compromise (intrusion and blocking), not CVEs",
 	"feeds_nvd_cursor":    "the pulls' positions",
+	"feeds_old_scope":     "the products the last fill of the older CVEs read for (whether a fill is owed), not entry data",
 	"feeds_source":        "read through MatchChange.Global (on/off, rev, freshness), never by row change: last_fetch moves on every pull",
 	"feeds_weekly_answer": "the weekly feed answers shown to a person",
 	"feeds_winrel":        "Windows releases, which findings learns at the start, not from the match set",

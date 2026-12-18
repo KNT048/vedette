@@ -32,6 +32,8 @@ type recordKeep struct {
 	askable  map[string]bool
 	cutoff   time.Time // a CVE published since is kept (the reporting window)
 	everyAge bool      // every published record is kept (an administrator reports CVEs of every age)
+	// old admits the older records of the devices' software (the old tier, oldtier.go); set by the pull from Deps.Reach, zero admits none.
+	old oldAdmit
 }
 
 // recordKeepOf reads the reporting window and the keep sets.
@@ -57,7 +59,7 @@ func recordKeepOf(ctx context.Context, q coredb.DBTX, now time.Time, pinned []st
 // keeps says whether a record read is stored: its CVE is in the catalogue or kept, or it was published inside the window (any day
 // while every age is reported).
 func (k recordKeep) keeps(r CVERecord) bool {
-	return k.have[r.CVE] || r.State == RecordPublished && !r.Published.IsZero() && (k.everyAge || !r.Published.Before(k.cutoff))
+	return k.have[r.CVE] || r.State == RecordPublished && !r.Published.IsZero() && (k.everyAge || !r.Published.Before(k.cutoff)) || k.old.record(r)
 }
 
 // recordWrite is what writeRecords did.
@@ -145,6 +147,11 @@ func writeRecords(ctx context.Context, tx *sql.Tx, recs []CVERecord, k recordKee
 		}
 		if _, err := st.ensure.ExecContext(ctx, r.CVE, ts); err != nil {
 			return out, fmt.Errorf("feeds: CVE record %s: %w", r.CVE, err)
+		}
+		if !k.have[r.CVE] && k.old.outside(r.Published) && k.old.record(r) { // kept only for the devices' software
+			if err := touchOld(ctx, tx, r.CVE, now); err != nil {
+				return out, err
+			}
 		}
 		var seen, hasNVD bool
 		if err := st.readAt.QueryRowContext(ctx, r.CVE).Scan(&seen, &hasNVD); err != nil {

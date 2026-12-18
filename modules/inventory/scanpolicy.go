@@ -124,7 +124,7 @@ func decideScan(f scanFacts, st Settings, box []netip.Addr) ScanDecision {
 	case !sc.On:
 		return refuse(compatReason(sc.Reason))
 	}
-	d := afterScope(st, f.kind, f.fragile, f.regular, f.firstScan)
+	d := afterScope(st, f)
 	d.Fragile, d.Unclassified, d.Never = f.fragile, f.kind == "unknown", f.regular == "never"
 	d.Scope, d.IP = sc.Reason, f.addr
 	return d
@@ -170,7 +170,7 @@ func decideSNMP(f scanFacts, st Settings, src string) ScanDecision {
 	case !st.InScope(f.addr) && src != SourceOn:
 		return deny(ReasonOutOfScope)
 	}
-	d := afterScope(st, f.kind, f.fragile, f.regular, f.firstScan)
+	d := afterScope(st, f)
 	d.Fragile, d.Unclassified, d.Never = f.fragile, f.kind == "unknown", f.regular == "never"
 	return d
 }
@@ -289,7 +289,7 @@ func decideVuln(f scanFacts, st Settings, box []netip.Addr, explicit, consented 
 	allow := func(rate int) ScanDecision {
 		return ScanDecision{Allowed: true, Rate: rate, Reason: ReasonOK, Careful: careful, IP: f.addr, Scope: sc.Reason}
 	}
-	permitted := f.regular == "allow" || (f.regular == "follow" && !unclassified && slices.Contains(st.RegularScanKinds, f.kind))
+	permitted := f.regular == "allow" || (f.regular == "follow" && !unclassified && f.regularKind(st))
 	switch {
 	case !careful, permitted:
 		return allow(st.Active.Rate)
@@ -307,6 +307,7 @@ func deny(reason string) ScanDecision { return ScanDecision{Reason: reason} }
 type scanFacts struct {
 	addr                  netip.Addr // zero when the device has no valid IP
 	origin, kind, regular string
+	orderKind             string // the type the order by source alone picks (sourceOrderKind), as kind acts; kind when none
 	// scanSrc is the stored network scan setting (SourceOn, SourceOff or "", the default), as a person left it, also while the device
 	// is ignored (ignored says that); snmpSrc is the SNMP setting as the policy applies it: off while ignored.
 	scanSrc, snmpSrc          string
@@ -335,7 +336,7 @@ const doubtSQL = `(inv_asset.mac IS NULL AND inv_asset.agent_key IS NULL AND (
 // scanCols are the columns scanFacts reads. Its first bound parameter, ?1, is the cutoff of doubtSQL: a query that reads them binds it
 // first (doubtCutoff), and its own "?" are numbered after it.
 const scanCols = `ip, origin, kind, fragile, regular_scan, first_scan_at, is_box, coalesce(scan_source, ''), ` + effectiveSNMP +
-	`, ignored_at IS NOT NULL, ` + doubtSQL + `, agent_key IS NOT NULL AND ip_agent_at IS NOT NULL`
+	`, ignored_at IS NOT NULL, ` + doubtSQL + `, agent_key IS NOT NULL AND ip_agent_at IS NOT NULL, coalesce(` + sourceOrderKindSQL + `, kind)`
 
 // doubtCutoff is the first parameter of scanCols: the sightings at a device's address that count for doubt are those since ipTrust.
 func (s *Service) doubtCutoff() string { return store.FormatTS(s.clock().Add(-ipTrust)) }
@@ -343,10 +344,11 @@ func (s *Service) doubtCutoff() string { return store.FormatTS(s.clock().Add(-ip
 // scan reads scanCols, after any leading destinations (the id of a batch row).
 func (f *scanFacts) scan(r interface{ Scan(...any) error }, lead ...any) error {
 	var ip, firstScan sql.NullString
-	if err := r.Scan(append(lead, &ip, &f.origin, &f.kind, &f.fragile, &f.regular, &firstScan, &f.isBox, &f.scanSrc, &f.snmpSrc, &f.ignored, &f.doubt, &f.agentAddr)...); err != nil {
+	if err := r.Scan(append(lead, &ip, &f.origin, &f.kind, &f.fragile, &f.regular, &firstScan, &f.isBox, &f.scanSrc, &f.snmpSrc, &f.ignored, &f.doubt, &f.agentAddr, &f.orderKind)...); err != nil {
 		return err
 	}
 	f.kind = devicetypes.ActsAs(f.kind) // the policies are keyed on the 13 kinds; a type acts as one of them
+	f.orderKind = devicetypes.ActsAs(f.orderKind)
 	f.firstScan = firstScan.Valid
 	if ip.Valid {
 		f.addr, _ = netip.ParseAddr(ip.String)
@@ -372,11 +374,19 @@ func (s *Service) scanFacts(ctx context.Context, assetID string) (scanFacts, Set
 // and a fragile or unclassified one after its first gentle scan. f.kind is the kind it acts as. The sweep never confirms such a device at
 // its address, so its silence there says nothing (resolve, #829).
 func sweepSkips(st Settings, f scanFacts) bool {
-	return f.isBox || f.ignored || (f.origin == "manual" && f.scanSrc != SourceOn) || f.scanSrc == SourceOff || f.regular == "never" || (f.firstScan && !afterScope(st, f.kind, f.fragile, f.regular, f.firstScan).Allowed)
+	return f.isBox || f.ignored || (f.origin == "manual" && f.scanSrc != SourceOn) || f.scanSrc == SourceOff || f.regular == "never" || (f.firstScan && !afterScope(st, f).Allowed)
+}
+
+// regularKind says the regular-scan types a person picked (RegularScanKinds) hold the device's type and also the type the order by
+// source alone picks (orderKind: a network scan's guess the device's own statement outranks, INV-44, INV-8), so the statement never
+// lifts the carefulness the guess's type was given.
+func (f scanFacts) regularKind(st Settings) bool {
+	return slices.Contains(st.RegularScanKinds, f.kind) && slices.Contains(st.RegularScanKinds, f.orderKind)
 }
 
 // afterScope is the rest of the policy once the device is known to be scannable by origin, address and scope.
-func afterScope(st Settings, kind string, fragile bool, regular string, hadFirstScan bool) ScanDecision {
+func afterScope(st Settings, f scanFacts) ScanDecision {
+	kind, fragile, regular, hadFirstScan := f.kind, f.fragile, f.regular, f.firstScan
 	unclassified := kind == "unknown"
 	if !fragile && !unclassified && regular != "never" {
 		return ScanDecision{Allowed: true, Rate: st.Active.Rate, Reason: ReasonOK}
@@ -384,7 +394,7 @@ func afterScope(st Settings, kind string, fragile bool, regular string, hadFirst
 	if !hadFirstScan {
 		return ScanDecision{Allowed: true, Rate: 1, Reason: ReasonFirstGentleScan}
 	}
-	if regular == "allow" || (regular == "follow" && !unclassified && slices.Contains(st.RegularScanKinds, kind)) {
+	if regular == "allow" || (regular == "follow" && !unclassified && f.regularKind(st)) {
 		return ScanDecision{Allowed: true, Rate: st.Active.Rate, Reason: ReasonOK}
 	}
 	if unclassified && !fragile {

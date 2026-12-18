@@ -1,6 +1,7 @@
 package inventory_test
 
 import (
+	"net/netip"
 	"slices"
 	"testing"
 
@@ -122,5 +123,53 @@ func TestNeverTouchKeepsAScanRouterAStatementOutranks(t *testing.T) {
 		if d, ok := gateways[mac]; ok {
 			t.Errorf("%s is never-touch from an untrusted type: %+v", mac, d)
 		}
+	}
+}
+
+// A person's regular-scan types (scan this fragile type on schedule) read both types too: a device whose statement "ap" outranks the
+// scan's guess "printer" is scanned on schedule only when both types are picked, never more often than before the statement won.
+func TestRegularScanTypesReadTheScanGuessToo(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.confirmScope("192.168.10.0/24")
+	guessed, stated := netip.MustParseAddr("192.168.10.50"), netip.MustParseAddr("192.168.10.51")
+	e.record(obs(guessed, macA, observe.Kind, "printer", observe.Nmap, 0.76), obs(guessed, macA, observe.Kind, "ap", observe.Passive, 0.5))
+	e.record(obs(stated, macB, observe.Kind, "ap", observe.Passive, 0.5))
+	follow := "follow"
+	for _, mac := range []string{macA, macB} {
+		id := e.idByMAC(mac)
+		if err := e.svc.MarkFirstScan(e.ctx(), id); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.svc.PatchDevice(e.ctx(), "it@acme.example", id, inventory.Patch{RegularScan: &follow}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	allowed := func(regular ...string) map[string]bool {
+		t.Helper()
+		st, err := e.svc.Settings(e.ctx())
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := inventory.SettingsInput{Settings: st, ScopeConfirmed: true}
+		in.RegularScanKinds = regular
+		if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, mac := range []string{macA, macB} {
+			d, err := e.svc.ScanPolicy(e.ctx(), e.idByMAC(mac))
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[mac] = d.Allowed
+		}
+		return out
+	}
+	if got := allowed("ap"); got[macA] || !got[macB] {
+		t.Errorf("access points picked: the device the scan guessed a printer allowed %v (want false), the stated one %v (want true)", got[macA], got[macB])
+	}
+	if got := allowed("ap", "printer"); !got[macA] {
+		t.Error("access points and printers picked: the device is still not scanned on schedule")
 	}
 }

@@ -41,7 +41,7 @@ const (
 
 // deviceLineFeeds are the line sources fetched only while a device runs (yes or maybe) a product they are read for (osvNeeds): when
 // none does nothing is fetched, the rows stay, and the Feeds page and the readiness panel say they are not needed (lineIdleNote).
-var deviceLineFeeds = map[string]bool{osvGoFeedID: true, openjdkFeedID: true}
+var deviceLineFeeds = map[string]bool{osvGoFeedID: true, openjdkFeedID: true, bulletinsFeedID: true}
 
 // buildOpenJDKLines pulls the OpenJDK facts while a device runs a product the source speaks for: the file and its signature (each read
 // whole under its cap, GitHub's release download redirecting to its asset host), the signature checked with the release keys
@@ -58,40 +58,53 @@ func (s *Service) buildOpenJDKLines(ctx context.Context, src sourceRow, p pullPl
 	if !need {
 		return p, errDistroNoDevice
 	}
-	if s.VerifyRelease == nil {
-		return p, fail(ErrBadConfig, "This build has no release keys to check the OpenJDK facts with, so they were not read; the stored statements were kept.")
-	}
-	ctx, cancel := context.WithTimeout(ctx, DefaultFetchTimeout)
-	defer cancel()
-	resp, err := s.Fetcher.Fetch(ctx, Request{URL: src.URL, MaxBytes: openjdkfacts.MaxBytes, RedirectHosts: recordHosts})
-	var se *StatusError
-	if errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusGone) && orEmpty(src.CatalogVersion) == "" {
-		// no release of the project's feed carries the facts yet, and none was ever applied here: nothing is wrong and nothing changes
-		// (once a version was applied, a release without the facts is a fault, below)
-		p.out = outcome{OK: true, Note: openjdkUnpublished}
-		return p, nil
-	}
+	data, sig, published, err := s.signedFacts(ctx, src, openjdkfacts.MaxBytes, "OpenJDK facts")
 	if err != nil {
 		return p, err
 	}
-	data := resp.Body
-	sigResp, err := s.Fetcher.Fetch(ctx, Request{URL: src.URL + ".minisig", MaxBytes: openjdkSigMax, RedirectHosts: recordHosts})
-	switch {
-	case errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusGone):
-		return p, fail(ErrBadSample, "The OpenJDK facts have no signature, so they were refused; the stored statements were kept.")
-	case errors.Is(err, ErrTooLarge):
-		return p, fail(ErrBadSample, "The OpenJDK facts' signature is larger than a signature, so they were refused; the stored statements were kept.")
-	case err != nil:
-		return p, err
+	if !published {
+		p.out = outcome{OK: true, Note: openjdkUnpublished}
+		return p, nil
 	}
-	stmts, st, version, err := openjdkRead(data, sigResp.Body, s.VerifyRelease, orEmpty(src.CatalogVersion), src.ID)
+	stmts, st, version, err := openjdkRead(data, sig, s.VerifyRelease, orEmpty(src.CatalogVersion), src.ID)
 	if err != nil {
 		return p, err
 	}
 	p.lines, p.hasLines = stmts, true
-	p.out = outcome{OK: true, Bytes: len(data) + len(sigResp.Body), CatalogVersion: version}
+	p.out = outcome{OK: true, Bytes: len(data) + len(sig), CatalogVersion: version}
 	p.out.fill(st, len(stmts))
 	return p, nil
+}
+
+// signedFacts downloads a facts file of the project's feed releases and its signature for source src (what names the file in the
+// Feeds page's sentences: "OpenJDK facts"): each read whole under its cap (the file's maxBytes, a signature's openjdkSigMax), GitHub's
+// release download redirecting to its asset host. published is false, with no error, when no release carries the file yet and none
+// was ever applied here: nothing is wrong and nothing changes (once a version was applied, a release without the file is a fault).
+// A build without release keys, a missing or oversized signature and a failed download are errors: the stored statements stay.
+func (s *Service) signedFacts(ctx context.Context, src sourceRow, maxBytes int64, what string) (data, sig []byte, published bool, err error) {
+	if s.VerifyRelease == nil {
+		return nil, nil, false, fail(ErrBadConfig, "This build has no release keys to check the %s with, so they were not read; the stored statements were kept.", what)
+	}
+	ctx, cancel := context.WithTimeout(ctx, DefaultFetchTimeout)
+	defer cancel()
+	resp, err := s.Fetcher.Fetch(ctx, Request{URL: src.URL, MaxBytes: maxBytes, RedirectHosts: recordHosts})
+	var se *StatusError
+	if errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusGone) && orEmpty(src.CatalogVersion) == "" {
+		return nil, nil, false, nil
+	}
+	if err != nil {
+		return nil, nil, false, err
+	}
+	sigResp, err := s.Fetcher.Fetch(ctx, Request{URL: src.URL + ".minisig", MaxBytes: openjdkSigMax, RedirectHosts: recordHosts})
+	switch {
+	case errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusGone):
+		return nil, nil, false, fail(ErrBadSample, "The %s have no signature, so they were refused; the stored statements were kept.", what)
+	case errors.Is(err, ErrTooLarge):
+		return nil, nil, false, fail(ErrBadSample, "The %s' signature is larger than a signature, so they were refused; the stored statements were kept.", what)
+	case err != nil:
+		return nil, nil, false, err
+	}
+	return resp.Body, sigResp.Body, true, nil
 }
 
 // openjdkRead reads a downloaded facts file and its signature for source id: the signature checked with verify over the file's

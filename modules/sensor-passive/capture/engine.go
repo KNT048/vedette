@@ -170,6 +170,7 @@ type Engine struct {
 	says       saysState              // what devices stated about themselves (says.go)
 	saysQueued int                    // says items in obs
 	binds      map[netip.Addr]binding // on-link address to MAC, for the header reader (headers.go)
+	macAddrs   map[mac]macAddr        // MAC to the on-link address it was last bound to (headers.go)
 	hdrSec     int64                  // the second the header reader's budget counts in
 	hdrN       int
 }
@@ -189,7 +190,7 @@ func newEngine(cfg engineConfig) (*Engine, error) {
 		ownMAC: map[mac]bool{}, ownIP: map[netip.Addr]bool{},
 		flows: map[flowKey]*flowVal{}, convs: map[flowKey]*convVal{}, sent: map[obsKey]time.Time{}, counters: map[string]uint64{},
 		others: map[mac]time.Time{}, seen: map[mac]time.Time{}, book: cfg.Devices, heard: cfg.Heard, askPort: cfg.AskPort, asked: cfg.Asked,
-		says: newSaysState(), binds: map[netip.Addr]binding{},
+		says: newSaysState(), binds: map[netip.Addr]binding{}, macAddrs: map[mac]macAddr{},
 	}
 	if e.book == nil {
 		e.book = newDeviceBook(bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour})

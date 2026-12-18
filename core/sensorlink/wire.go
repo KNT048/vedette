@@ -34,9 +34,10 @@ type Extract struct {
 	SNI   bool `json:"sni"`
 	HTTP  bool `json:"http"`
 	Flows bool `json:"flows"`
-	// Headers: read the Server of on-link web replies and the User-Agent of SIP and web requests (sensor-protocol 6.2); an older core
-	// that does not send it leaves it off.
-	Headers bool `json:"headers"`
+	// Headers: read the Server of on-link web replies and the User-Agent of SIP and web requests (sensor-protocol 6.1). Omitted when
+	// false, and core sets it only for a sensor whose heartbeat said headers (PassiveHeartbeat.Headers): an older sensor decodes the
+	// config strictly and would refuse a field it does not know. An older core does not send it: off.
+	Headers bool `json:"headers,omitempty"`
 }
 
 // Filter is one exclusion rule: Type is cidr, host or port.
@@ -124,6 +125,9 @@ type PassiveHeartbeat struct {
 	// CaptureError says why the capture on the chosen card is not running now (proto 4): one of CaptureErrors, "" (or
 	// absent) while it runs or while no card is chosen. Never the error text: that stays in the sensor's log.
 	CaptureError string `json:"capture_error,omitempty"`
+	// Headers says the sensor reads the headers of extract.headers (sensor-protocol 6.1): only then does core send that switch on.
+	// Optional, absent = false (an older sensor), like snmp_vendor of the active heartbeat.
+	Headers bool `json:"headers,omitempty"`
 }
 
 // The reasons a passive heartbeat may give in capture_error (sensor-protocol.md 6.3). A reason of a good shape outside this set is
@@ -658,7 +662,8 @@ var DropKeys = []string{
 	"metadata_failed", "new_macs_dropped", "new_macs_unconfirmed", "non_unicast_ip", "observation_failed", "observation_rejected",
 	"observations_dropped", "unusable_record", "value_empty", "value_meaningless", "value_truncated", "values_dropped", "vendor_rejected",
 	"mdns_proxy", "says_budget", "says_conflict", "says_off_link", "says_proxy", "says_rejected", "says_too_long", "says_unpaired",
-	"headers_budget", "headers_conflict", "headers_proxy", "headers_server_offlink", "headers_unbound",
+	"headers_budget", "headers_conflict", "headers_forwarded", "headers_multi_ip", "headers_proxy", "headers_server_offlink",
+	"headers_unbound",
 }
 
 // ValidDropKey reports whether k is in DropKeys.

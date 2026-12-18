@@ -320,6 +320,7 @@ func TestHeadersOffReadsNothing(t *testing.T) {
 	cfg.Extract.Headers = false
 	e, _ := newEngine(cfg)
 	e.Handle(arpAtTime(pktgen.PC, pktgen.PCIP, 0))
+	e.Handle(arpAtTime(pktgen.Laptop, pktgen.PCIP, 0)) // a conflict the binding table would count: off, it keeps nothing
 	e.Handle(tcpAt(pktgen.Router, pktgen.PC, pktgen.PCIP, pktgen.WebIP, 50000, 80, httpRequest("Microsoft-CryptoAPI/10.0"), time.Second))
 	e.Handle(udpAt(pktgen.Router, pktgen.PC, pktgen.PCIP, pktgen.RouterIP, 5060, 5060, sipRegister(gxpUA, viaOf(pktgen.PCIP)), time.Second))
 	e.Handle(tcpAt(pktgen.PC, pktgen.Router, hdrPublic, pktgen.PCIP, 80, 50000, httpReply("Apache"), time.Second))
@@ -328,6 +329,91 @@ func TestHeadersOffReadsNothing(t *testing.T) {
 	if c := headerCounters(e); len(c) != 0 {
 		t.Errorf("counters %v", c)
 	}
+	if len(e.binds) != 0 || len(e.macAddrs) != 0 {
+		t.Errorf("the binding table kept %d addresses with the switch off", len(e.binds))
+	}
+}
+
+// withTTL is p with the IPv4 TTL set (the reader does not check the header checksum, like the rest of the capture).
+func withTTL(p Packet, ttl byte) Packet {
+	p.Data = bytes.Clone(p.Data)
+	p.Data[14+8] = ttl
+	return p
+}
+
+// A packet a router or NAT forwarded arrives with its TTL decremented: a home router whose SIP ALG rewrote a phone's Via to its own
+// address (one Via, sent-by its own source) is not read; a phone (64), a Windows PC (128) and network gear (255) sending directly are.
+func TestForwardedPacketsAreNotReadByTheirTTL(t *testing.T) {
+	t.Parallel()
+	e, _ := newEngine(headersCfg())
+	e.Handle(arpAtTime(pktgen.Router, pktgen.RouterIP, 0))
+	e.Handle(arpAtTime(hdrPhone, hdrPhoneIP, 0))
+	e.Handle(arpAtTime(pktgen.PC, pktgen.PCIP, 0))
+	e.Handle(arpAtTime(pktgen.Printer, pktgen.PrinterIP, 0))
+	alg := sipRegister("Yealink SIP-T46G 28.81.0.40", viaOf(pktgen.RouterIP))
+	e.Handle(withTTL(udpAt(pktgen.Switch, pktgen.Router, pktgen.RouterIP, hdrPublic, 5060, 5060, alg, time.Second), 63))
+	e.Handle(withTTL(udpAt(pktgen.Router, hdrPhone, hdrPhoneIP, pktgen.RouterIP, 5060, 5060, sipRegister(gxpUA, viaOf(hdrPhoneIP)), time.Second), 64))
+	e.Handle(withTTL(tcpAt(pktgen.Router, pktgen.PC, pktgen.PCIP, pktgen.WebIP, 50000, 80, httpRequest("Microsoft-CryptoAPI/10.0"), time.Second), 128))
+	e.Handle(withTTL(tcpAt(pktgen.PC, pktgen.Printer, pktgen.PrinterIP, pktgen.PCIP, 80, 50001, httpReply("Acme-Printer-Web/2.1"), time.Second), 255))
+	obs, _ := e.Drain(pktgen.T0.Add(time.Second), true)
+	wantSays(t, obs, hdrPhone.String()+" sipua="+gxpUA, pktgen.PC.String()+" webua=Microsoft Windows", pktgen.Printer.String()+" httpserver=Acme-Printer-Web/2.1")
+	if n := e.Counters()["headers_forwarded"]; n != 1 {
+		t.Errorf("headers_forwarded = %d", n)
+	}
+}
+
+// A MAC bound to two on-link addresses within the hour carries more than one machine (a Wi-Fi repeater in MAC-NAT mode, proxy ARP):
+// nothing of it is read.
+func TestRepeaterMACWithTwoAddressesNotRead(t *testing.T) {
+	t.Parallel()
+	e, _ := newEngine(headersCfg())
+	rep := pktgen.MAC{0x02, 0x00, 0x5e, 0x10, 0x00, 0x73}
+	a, b := netip.MustParseAddr("192.168.10.80"), netip.MustParseAddr("192.168.10.81")
+	e.Handle(arpAtTime(rep, a, 0))
+	e.Handle(arpAtTime(rep, b, time.Second))
+	e.Handle(udpAt(pktgen.Router, rep, a, pktgen.RouterIP, 5060, 5060, sipRegister(gxpUA, viaOf(a)), 2*time.Second))
+	e.Handle(tcpAt(pktgen.Router, rep, b, pktgen.WebIP, 50000, 80, httpRequest("Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X)"), 2*time.Second))
+	obs, _ := e.Drain(pktgen.T0.Add(2*time.Second), true)
+	wantSays(t, obs)
+	if n := e.Counters()["headers_multi_ip"]; n != 2 {
+		t.Errorf("headers_multi_ip = %d", n)
+	}
+}
+
+// Off-link replies are counted once a conversation and never spend the budget of the reads: a bulk of internet replies does not
+// starve a phone's REGISTER.
+func TestOffLinkRepliesDoNotStarveReads(t *testing.T) {
+	t.Parallel()
+	e, _ := newEngine(headersCfg())
+	e.Handle(arpAtTime(pktgen.Router, pktgen.RouterIP, 0))
+	e.Handle(arpAtTime(hdrPhone, hdrPhoneIP, 0))
+	for i := range 1000 {
+		e.Handle(tcpAt(pktgen.PC, pktgen.Router, hdrPublic, pktgen.PCIP, 80, uint16(20000+i), httpReply("cloudflare"), time.Second))
+		e.Handle(tcpAt(pktgen.PC, pktgen.Router, hdrPublic, pktgen.PCIP, 80, uint16(20000+i), httpReply("cloudflare"), time.Second)) // the same conversation again
+	}
+	e.Handle(udpAt(pktgen.Router, hdrPhone, hdrPhoneIP, pktgen.RouterIP, 5060, 5060, sipRegister(gxpUA, viaOf(hdrPhoneIP)), time.Second))
+	obs, _ := e.Drain(pktgen.T0.Add(time.Second), true)
+	wantSays(t, obs, hdrPhone.String()+" sipua="+gxpUA)
+	if c := headerCounters(e); c["headers_budget"] != 0 || c["headers_server_offlink"] != 1000 {
+		t.Errorf("counters %v", c)
+	}
+}
+
+// A bare CR inside a value would join the next header into it once cleaned: such a value is no value. A last line the window or the
+// segment cut (no line feed) may be cut itself: not read.
+func TestHeaderValueWithABareCROrCutIsNotRead(t *testing.T) {
+	t.Parallel()
+	e, _ := newEngine(headersCfg())
+	e.Handle(arpAtTime(hdrPhone, hdrPhoneIP, 0))
+	e.Handle(arpAtTime(pktgen.Printer, pktgen.PrinterIP, 0))
+	cr := "REGISTER sip:pbx.example.org SIP/2.0\r\nVia: " + viaOf(hdrPhoneIP) + "\r\nUser-Agent: Foo\rAuthorization: Digest username=\"201\"\r\n\r\n"
+	e.Handle(udpAt(pktgen.Router, hdrPhone, hdrPhoneIP, pktgen.RouterIP, 5060, 5060, cr, time.Second))
+	cut := "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nServer: Acme-Printer-Web/2" // the segment ends inside the Server line
+	e.Handle(tcpAt(pktgen.PC, pktgen.Printer, pktgen.PrinterIP, pktgen.PCIP, 80, 50001, cut, time.Second))
+	long := "HTTP/1.1 200 OK\r\nX-Pad: " + strings.Repeat("p", hdrWindow-40) + "\r\nServer: Acme-Printer-Web/2.1 (build 7)\r\n\r\n" // the window ends inside it
+	e.Handle(tcpAt(pktgen.PC, pktgen.Printer, pktgen.PrinterIP, pktgen.PCIP, 80, 50002, long, time.Second))
+	obs, _ := e.Drain(pktgen.T0.Add(time.Second), true)
+	wantSays(t, obs)
 }
 
 // INV-3: of a request full of secrets only the family token leaves; no URL, path, cookie, credential, referrer or body is in any
@@ -477,23 +563,51 @@ func FuzzHTTPHeaders(f *testing.F) {
 		_ = headerShape(b)
 		h := readHeaderLines(b, false)
 		for _, v := range [][]byte{h.userAgent, h.server, h.viaHost} {
-			if len(v) > hdrWindow || (v != nil && !bytes.Contains(b, v)) {
+			if len(v) > hdrWindow || (v != nil && !bytes.Contains(b, v)) || hasControl(v) {
 				t.Fatalf("value %q", v)
 			}
 		}
 		e, _ := newEngine(headersCfg())
 		e.Handle(arpAtTime(pktgen.PC, pktgen.PCIP, 0))
 		e.Handle(tcpAt(pktgen.Router, pktgen.PC, pktgen.PCIP, pktgen.WebIP, 50000, 80, string(b), time.Second))
+		e.Handle(tcpAt(pktgen.Router, pktgen.PC, pktgen.PCIP, pktgen.WebIP, 80, 50001, string(b), time.Second)) // as a reply too
 		obs, _ := e.Drain(pktgen.T0.Add(time.Second), true)
+		servers := wholeValues(b, "server")
 		for _, o := range obs {
 			if o.Field == saysField(observe.SaysWebUA) && !slices.Contains(uaFamilies, o.Value) {
 				t.Fatalf("a web user agent left as text: %q", o.Value)
+			}
+			if o.Field == saysField(observe.SaysHTTPServer) && !servers[o.Value] {
+				t.Fatalf("a Server text that is not one whole Server line: %q", o.Value)
 			}
 		}
 	})
 }
 
-// FuzzSIP: a SIP datagram never panics the reader, and a sipua text it hands out is cleaned and under the cap.
+// wholeValues is, cleaned as say cleans it, the value of every line of b named name that ends with a line feed and holds no control
+// character: the only texts the reader may hand out for that header. Another header joined into a value is never one of them.
+func wholeValues(b []byte, name string) map[string]bool {
+	out := map[string]bool{}
+	lines := bytes.Split(b, []byte("\n"))
+	for _, l := range lines[:len(lines)-1] { // the last piece has no line feed
+		l = bytes.TrimRight(l, "\r")
+		c := bytes.IndexByte(l, ':')
+		if c <= 0 || !eqFold(bytes.TrimRight(l[:c], " \t"), name) {
+			continue
+		}
+		v := bytes.TrimSpace(l[c+1:])
+		if hasControl(v) {
+			continue
+		}
+		if text, cut := observe.SaysLines(string(v)); !cut {
+			out[text] = true
+		}
+	}
+	return out
+}
+
+// FuzzSIP: a SIP datagram never panics the reader, and a sipua text it hands out is cleaned, under the cap and one whole User-Agent
+// line (never another header joined in).
 func FuzzSIP(f *testing.F) {
 	f.Add([]byte(sipRegister(gxpUA, viaOf(hdrPhoneIP))))
 	f.Add([]byte("SIP/2.0 200 OK\r\nVia: x\r\n\r\n"))
@@ -503,9 +617,10 @@ func FuzzSIP(f *testing.F) {
 		e.Handle(arpAtTime(hdrPhone, hdrPhoneIP, 0))
 		e.Handle(udpAt(pktgen.Router, hdrPhone, hdrPhoneIP, pktgen.RouterIP, 5060, 5060, string(b), time.Second))
 		obs, _ := e.Drain(pktgen.T0.Add(time.Second), true)
+		uas := wholeValues(b, "user-agent")
 		for _, o := range obs {
-			if isSays(o.Field) && (!observe.ValidSaysText(o.Value) || len(o.Value) >= maxSaysLen) {
-				t.Fatalf("says item %+v", o)
+			if isSays(o.Field) && (!observe.ValidSaysText(o.Value) || len(o.Value) >= maxSaysLen || !uas[o.Value]) {
+				t.Fatalf("says item %+v: not one whole User-Agent line", o)
 			}
 		}
 	})

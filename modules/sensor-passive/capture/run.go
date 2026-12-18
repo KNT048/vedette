@@ -1113,7 +1113,7 @@ func (r *Runner) heartbeat(ctx context.Context) (*sensorlink.PassiveHeartbeat, e
 	if err != nil {
 		return nil, fmt.Errorf("list interfaces: %w", err)
 	}
-	hb := &sensorlink.PassiveHeartbeat{Version: r.version, Interfaces: []sensorlink.HeartbeatIface{}, Drops: map[string]int64{}}
+	hb := &sensorlink.PassiveHeartbeat{Version: r.version, Interfaces: []sensorlink.HeartbeatIface{}, Drops: map[string]int64{}, Headers: true}
 	for _, i := range ifaces {
 		if len(hb.Interfaces) == sensorlink.MaxHeartbeatIfaces {
 			break

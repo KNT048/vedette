@@ -119,6 +119,7 @@ type ipv4 struct {
 	payload  []byte
 	firstFrg bool // false for a fragment that is not the first: it has no L4 header
 	moreFrgs bool // a fragment that is not the last (the first one included): its payload is cut
+	ttl      uint8
 }
 
 func parseIPv4(b []byte) (ipv4, error) {
@@ -145,6 +146,7 @@ func parseIPv4(b []byte) (ipv4, error) {
 		payload:  b[ihl:total],
 		firstFrg: frag&0x1fff == 0,
 		moreFrgs: frag&0x2000 != 0,
+		ttl:      b[8],
 	}
 	return p, nil
 }

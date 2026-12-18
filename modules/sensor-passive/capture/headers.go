@@ -131,12 +131,12 @@ func readHeaderLines(p []byte, sip bool) headerFacts {
 	}
 	p = p[i+1:]
 	for len(p) > 0 {
-		var line []byte
-		if j := bytes.IndexByte(p, '\n'); j >= 0 {
-			line, p = p[:j], p[j+1:]
-		} else {
-			line, p = p, nil // cut by the window: read as far as it goes
+		j := bytes.IndexByte(p, '\n')
+		if j < 0 {
+			break // a line the window or the segment cut: its value may be cut too, so it is not read
 		}
+		line := p[:j]
+		p = p[j+1:]
 		line = bytes.TrimRight(line, "\r")
 		if len(line) == 0 {
 			break // the end of the headers
@@ -150,13 +150,16 @@ func readHeaderLines(p []byte, sip bool) headerFacts {
 			continue
 		}
 		name, value := bytes.TrimRight(line[:c], " \t"), bytes.TrimSpace(line[c+1:])
+		if hasControl(value) {
+			value = nil // a bare CR (or another control) inside a value would join the next header into it: no value
+		}
 		switch {
 		case eqFold(name, "user-agent"):
-			if h.userAgent == nil {
+			if h.userAgent == nil && value != nil {
 				h.userAgent = value
 			}
 		case eqFold(name, "server"):
-			if h.server == nil {
+			if h.server == nil && value != nil {
 				h.server = value
 			}
 		case eqFold(name, "via"), sip && eqFold(name, "v"):
@@ -172,6 +175,16 @@ func readHeaderLines(p []byte, sip bool) headerFacts {
 		}
 	}
 	return h
+}
+
+// hasControl says v holds a control character other than a tab.
+func hasControl(v []byte) bool {
+	for _, c := range v {
+		if c < 0x20 && c != '\t' || c == 0x7f {
+			return true
+		}
+	}
+	return false
 }
 
 // sentBy is the host of a SIP Via value ("SIP/2.0/UDP 192.168.10.23:5060;branch=z9hG4bK1"): the token after the protocol, up to a
@@ -198,6 +211,9 @@ type binding struct {
 // the TTL (two machines, or one that forges). A full table forgets what is older than the TTL; with no room the address stays
 // unbound (unreadable).
 func (e *Engine) noteBinding(a netip.Addr, m mac, now time.Time) {
+	if !e.span || !e.extract.Headers {
+		return // the table serves the header reader only: off, nothing is kept or counted
+	}
 	a = a.Unmap()
 	if !e.onLink(a) {
 		return // a routed client is never bound to the router's MAC: only addresses of the box's own networks are bound
@@ -222,7 +238,48 @@ func (e *Engine) noteBinding(a netip.Addr, m mac, now time.Time) {
 	}
 	b.m, b.at = m, ns
 	e.binds[a] = b
+	e.noteMACAddr(m, a, now)
 }
+
+// macAddr is the on-link address a MAC was last bound to, and when it was last bound to another one (0: never).
+type macAddr struct {
+	a         netip.Addr
+	at, multi int64
+}
+
+// noteMACAddr records that m was bound to on-link address a at now. A MAC bound to two addresses within the TTL carries more than
+// one machine's traffic or answers for others (a Wi-Fi repeater in MAC-NAT mode, proxy ARP): nothing of it is read for the TTL.
+func (e *Engine) noteMACAddr(m mac, a netip.Addr, now time.Time) {
+	ns := now.UnixNano()
+	x, ok := e.macAddrs[m]
+	if !ok && len(e.macAddrs) >= maxBindings {
+		if e.says.pruneDue("macaddrs", now) {
+			for k, v := range e.macAddrs {
+				if ns-v.at >= int64(bindTTL) && ns-v.multi >= int64(bindTTL) {
+					delete(e.macAddrs, k)
+				}
+			}
+		}
+		if len(e.macAddrs) >= maxBindings {
+			return // no room: not remembered, so read as one of many (multiAddr)
+		}
+	}
+	if ok && x.a != a && ns-x.at < int64(bindTTL) {
+		x.multi = ns
+	}
+	x.a, x.at = a, ns
+	e.macAddrs[m] = x
+}
+
+// multiAddr says m was bound to two on-link addresses within the TTL, or cannot be told (not remembered).
+func (e *Engine) multiAddr(m mac, now time.Time) bool {
+	x, ok := e.macAddrs[m]
+	return !ok || x.multi != 0 && now.UnixNano()-x.multi < int64(bindTTL)
+}
+
+// initialTTL says ttl is a common initial value (Linux and most devices 64, Windows 128, network gear 255, some stacks 32): a packet
+// that a router or NAT forwarded arrives with one of them decremented.
+func initialTTL(ttl uint8) bool { return ttl == 32 || ttl == 64 || ttl == 128 || ttl == 255 }
 
 // bound says on-link address a is bound to m now, with no conflict within the TTL.
 func (e *Engine) bound(a netip.Addr, m mac, now time.Time) bool {
@@ -276,14 +333,26 @@ func (e *Engine) readHeaders(f frame, ip ipv4, sport, dport uint16, payload []by
 	// Who it is about: a reply's server only on the box's link and bound to the frame's MAC; a request's sender on the link and
 	// bound, or of another network on the same wire under its own MAC (offLinkOwn: no router's).
 	onLink := e.onLink(ip.src)
-	switch {
-	case sh == shapeHTTPReply && !onLink:
-		if e.spendParse(now) && readHeaderLines(payload, false).server != nil {
-			e.drop("headers_server_offlink") // the yield the reply reader cannot have on a SPAN of the LAN side (M8)
+	if sh == shapeHTTPReply && !onLink {
+		// counted, never read, and without the budget of the reads: once a conversation, so a bulk of internet replies costs one
+		// pass over each first reply's headers and starves no read of the box's own network
+		if (ip.proto != protoTCP || e.firstOfFlow(ip, sport, dport)) && readHeaderLines(payload, false).server != nil {
+			e.drop("headers_server_offlink")
 		}
 		return
+	}
+	// a packet that a router or a NAT forwarded (a home router's SIP ALG, a second NAT router, a VM host) carries another machine's
+	// text under the forwarder's MAC: its TTL is no initial value any more
+	if !initialTTL(ip.ttl) {
+		e.drop("headers_forwarded")
+		return
+	}
+	switch {
 	case onLink && !e.bound(ip.src, f.src, now), !onLink && !e.says.offLinkOwn(f.src, now):
 		e.drop("headers_unbound")
+		return
+	case onLink && e.multiAddr(f.src, now):
+		e.drop("headers_multi_ip")
 		return
 	}
 	if ip.proto == protoTCP && !e.firstOfFlow(ip, sport, dport) {

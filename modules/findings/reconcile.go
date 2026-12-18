@@ -679,16 +679,12 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	if err != nil {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: %w", err))...)
 	}
-	vulns, outside, err := s.matchSet(ctx, NewMatchScope(assets, pinned))
+	win, err := s.matchSet(ctx, NewMatchScope(assets, pinned), "")
 	if err != nil {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: reading the catalogue: %w", err))...)
 	}
-	if n, err := s.closeOutside(ctx, "", outside); err != nil { // before the devices: their writes then read the findings as closed
-		failed = append(failed, fmt.Errorf("findings: reconcile: the reporting window: %w", err))
-	} else {
-		res.Closed += n
-	}
-	in := passInput{set: newMatchSet(vulns), ok: true, shadow: s.gateShadow.Load()}
+	vulns := win.vulns
+	in := passInput{set: win.set(), ok: true, shadow: s.gateShadow.Load()}
 	if s.cfg.HaveSince != nil {
 		if in.since, err = s.cfg.HaveSince(ctx); err != nil {
 			in.ok = false // every device is matched; its write reports the error
@@ -768,7 +764,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	s.stamps.keepOnly(matched)
 	if len(vulns) > 0 {
 		// A pass that could not count every device records nothing: the last complete coverage stands until a pass counts them all.
-		if missing := s.covers.pass(covered, s.now().UTC(), len(outside), in.shadow); len(missing) > 0 {
+		if missing := s.covers.pass(covered, s.now().UTC(), win.aside, in.shadow); len(missing) > 0 {
 			s.cfg.Log.WarnContext(ctx, "findings: the pass could not count every device; the last complete coverage stands", "devices", missing)
 		} else if err := s.storeCoverage(ctx); err != nil { // counts only: the pass's writes stand
 			if ctx.Err() != nil {
@@ -971,6 +967,7 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum U
 		dev = []Vuln{}
 	}
 	a.winList = dev // A Windows build's month is read from the device's whole list in both writes
+	a.windowLines = set.hold.linesOf(a.ID)
 	now := s.now()
 	gen := winrel.Generation() // before the match: Windows releases or updates learned while it runs make the next pass match again
 	// The device's rows are read once and each entry once: the whole match (its questions: which findings exist does not change them)
@@ -1023,7 +1020,7 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum U
 		}
 	}
 	if in.ok && stampable && how == countDone {
-		a.winList = nil // the stamp hashes the device as MatchInput gives it
+		a.winList, a.windowLines = nil, nil // the stamp hashes the device as MatchInput gives it (its findings stand for the holds)
 		if stamp, ok := s.matchStamp(a, in, idx, last.rows, now, gen); ok {
 			s.stamps.set(a.ID, stamp)
 		}
@@ -1076,6 +1073,7 @@ func (s *Service) orphanAssets(ctx context.Context, live map[string]bool) ([]str
 // the module is on and works through the possible CVEs as they become due; urgency (UrgencyJob) when the module starts, then every UrgencyEvery.
 func Jobs(svc *Service) []jobs.Job {
 	return []jobs.Job{{Module: "findings", Name: "reconcile", Every: ReconcileEvery, Run: func(ctx context.Context) error {
+		defer svc.pass.begin()() // the pass counts as running to the end of the job: a request in its tail would be dropped by the scheduler
 		_, err := svc.Reconcile(ctx)
 		svc.AutoIdentify(ctx) // after the match pass: the AI identifies the software it left without a product, in the background
 		svc.AutoRead(ctx)     // after the match pass: wakes the research worker for what the pass left undecided

@@ -155,8 +155,8 @@ type censusPkg struct {
 //     whose verdict is not an advisoryVerdict's verdict;
 //   - returns the matcher's "not affected" without a Match whose gate field states what the gate reads.
 //
-// Allowed beside gate.go: the reporting window's exit (window.go, a Trigger whose Via is outside_window), the trigger list of the
-// state machine (transition.go, TriggerKinds), and a producer's return of "not affected" with its proofs.
+// Allowed beside gate.go: the trigger list of the state machine (transition.go, TriggerKinds), and a producer's return of "not
+// affected" with its proofs. The reporting window closes nothing (M-15): a TrGone in window.go is flagged as any other.
 func closingCensus(fset *token.FileSet, w *watched, pkgs []censusPkg) censusResult {
 	res := censusResult{allowed: map[string]int{}}
 	for _, p := range pkgs {
@@ -307,20 +307,6 @@ func fieldValues(cl *ast.CompositeLit, st *types.Struct) map[string]ast.Expr {
 	return out
 }
 
-// literalOf is the composite literal of a watched struct type the node being visited is a field value of, and that struct; nil when
-// none.
-func (c *census) literalOf(n ast.Node, want types.Type) (*ast.CompositeLit, map[string]ast.Expr) {
-	p := c.parent(1)
-	if kv, ok := p.(*ast.KeyValueExpr); ok && kv.Value == n {
-		p = c.parent(2)
-	}
-	cl, ok := p.(*ast.CompositeLit)
-	if !ok || !is(c.info.Types[cl].Type, want) {
-		return nil, nil
-	}
-	return cl, fieldValues(cl, want.Underlying().(*types.Struct))
-}
-
 func (c *census) constString(e ast.Expr) (string, bool) {
 	tv, ok := c.info.Types[e]
 	if e == nil || !ok || tv.Value == nil || tv.Value.Kind() != constant.String {
@@ -381,8 +367,6 @@ func (c *census) visit(n ast.Node) {
 	switch {
 	case c.inGate():
 		c.res.allowed[kind]++
-	case kind == "TrGone" && c.own && c.name == "window.go" && c.windowExit(e):
-		c.res.allowed["outside_window"]++
 	case kind == "outNotAffected" && c.gateStated(e):
 		c.res.allowed["outNotAffected"]++
 	case kind == "outNotAffected":
@@ -454,16 +438,6 @@ func (c *census) checkLiteral(cl *ast.CompositeLit, fv map[string]ast.Expr) {
 		return
 	}
 	c.flag(cl, "settles a check with a verdict the gate did not give")
-}
-
-// windowExit says the TrGone being visited is the Kind of a Trigger literal whose Via is outside_window.
-func (c *census) windowExit(n ast.Expr) bool {
-	cl, fv := c.literalOf(n, c.w.trigger)
-	if cl == nil || fv["Kind"] != n {
-		return false
-	}
-	s, ok := c.constString(fv["Via"])
-	return ok && s == "outside_window"
 }
 
 // gateStated says the outNotAffected being visited is the second result of a return whose first is a Match literal with a gate field
@@ -643,7 +617,7 @@ func TestClosingGate_OneCloser(t *testing.T) {
 		t.Errorf("a closer outside the closing gate: %s", c)
 	}
 	// the census reads something: the gate's own closers and the producers' "not affected" are where it expects them
-	for _, k := range []string{"not_affected", "TrGone", "TrRecheck", "outside_window", "check", "outNotAffected"} {
+	for _, k := range []string{"not_affected", "TrGone", "TrRecheck", "check", "outNotAffected"} {
 		if res.allowed[k] == 0 {
 			t.Errorf("the census saw no allowed %s: what it reads was renamed or moved", k)
 		}

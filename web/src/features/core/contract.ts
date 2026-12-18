@@ -78,8 +78,9 @@ export const BoxStatus = z.object({
     ok: z.boolean().describe('true: that backup was made; false: it failed (its run on the Runs tab says why)'),
   }).nullable().optional().describe('The newest scheduled backup run that ended; null when none has ended (no schedule, or a container-only install)'),
   match: z.object({
-    last_at: ts.describe('When the last match pass ran'),
-  }).nullable().optional().describe('The last pass that matched the devices\' software against the vulnerability catalogue; null when the findings module is off or no pass has run'),
+    last_at: ts.nullable().describe('When the last match pass ran; null before the first one'),
+    running: z.boolean().describe('A match pass runs now, or one a person asked for waits to start'),
+  }).nullable().optional().describe('The last pass that matched the devices\' software against the vulnerability catalogue; null when the findings module is off, or no pass has run and none runs'),
 }).describe('Health basics of the box that every role may read: times, a yes/no and byte counts only')
 export const AuthOptions = z.object({ oidc: z.boolean() })
 

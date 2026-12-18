@@ -283,7 +283,7 @@ func distroMissedOf(dm *devMatch, state map[string]pairState, ji judgeInputs) (o
 		line := storedLine(s.ID)
 		for _, n := range in.pkgNames() { // every binary of the source rpm the row stands for, counted under the row's own name
 			for _, r := range rows[d.id+"|"+d.source(n)] {
-				if r.release != in.pkgRel {
+				if r.release != in.pkgRel || !dm.a.windowReads(ji.set.vulns[r.v], line) { // an entry the line does not read (the window) is no miss
 					continue
 				}
 				v := ji.set.vulns[r.v]

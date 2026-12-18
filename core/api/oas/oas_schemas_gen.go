@@ -3946,7 +3946,11 @@ type AiGetAiProfilesOKItemsItem struct {
 	// Openai = Chat Completions, anthropic = Messages, gemini = generateContent.
 	APIStyle AiGetAiProfilesOKItemsItemAPIStyle `json:"api_style"`
 	BaseURL  string                             `json:"base_url"`
-	ID       string                             `json:"id"`
+	// What the profile's real calls did in the last 24 hours, from the activity log: a profile can pass
+	// its connection test and still fail real calls (a gateway that cuts a long answer). Only GET
+	// /ai/profiles fills it; null when it made no call, or in the answer of a write.
+	Health NilAiGetAiProfilesOKItemsItemHealth `json:"health"`
+	ID     string                              `json:"id"`
 	// Last 4 characters of the key; the full key is never returned (SYS-4). null = no key yet (valid for
 	// internal profiles).
 	KeyLast4 NilString `json:"key_last4"`
@@ -3980,6 +3984,11 @@ func (s *AiGetAiProfilesOKItemsItem) GetAPIStyle() AiGetAiProfilesOKItemsItemAPI
 // GetBaseURL returns the value of BaseURL.
 func (s *AiGetAiProfilesOKItemsItem) GetBaseURL() string {
 	return s.BaseURL
+}
+
+// GetHealth returns the value of Health.
+func (s *AiGetAiProfilesOKItemsItem) GetHealth() NilAiGetAiProfilesOKItemsItemHealth {
+	return s.Health
 }
 
 // GetID returns the value of ID.
@@ -4045,6 +4054,11 @@ func (s *AiGetAiProfilesOKItemsItem) SetAPIStyle(val AiGetAiProfilesOKItemsItemA
 // SetBaseURL sets the value of BaseURL.
 func (s *AiGetAiProfilesOKItemsItem) SetBaseURL(val string) {
 	s.BaseURL = val
+}
+
+// SetHealth sets the value of Health.
+func (s *AiGetAiProfilesOKItemsItem) SetHealth(val NilAiGetAiProfilesOKItemsItemHealth) {
+	s.Health = val
 }
 
 // SetID sets the value of ID.
@@ -4149,6 +4163,83 @@ func (s *AiGetAiProfilesOKItemsItemAPIStyle) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type AiGetAiProfilesOKItemsItemHealth struct {
+	// Real calls (connection tests left out) that reached the profile in the last 24 hours.
+	Calls int `json:"calls"`
+	// Of them, calls that failed with no usable answer.
+	Failed int `json:"failed"`
+	// Its last failed call; null when none failed.
+	LastFailure NilAiGetAiProfilesOKItemsItemHealthLastFailure `json:"last_failure"`
+	// When its last call answered; null when none did in the 24 hours.
+	LastOk NilDateTime `json:"last_ok"`
+}
+
+// GetCalls returns the value of Calls.
+func (s *AiGetAiProfilesOKItemsItemHealth) GetCalls() int {
+	return s.Calls
+}
+
+// GetFailed returns the value of Failed.
+func (s *AiGetAiProfilesOKItemsItemHealth) GetFailed() int {
+	return s.Failed
+}
+
+// GetLastFailure returns the value of LastFailure.
+func (s *AiGetAiProfilesOKItemsItemHealth) GetLastFailure() NilAiGetAiProfilesOKItemsItemHealthLastFailure {
+	return s.LastFailure
+}
+
+// GetLastOk returns the value of LastOk.
+func (s *AiGetAiProfilesOKItemsItemHealth) GetLastOk() NilDateTime {
+	return s.LastOk
+}
+
+// SetCalls sets the value of Calls.
+func (s *AiGetAiProfilesOKItemsItemHealth) SetCalls(val int) {
+	s.Calls = val
+}
+
+// SetFailed sets the value of Failed.
+func (s *AiGetAiProfilesOKItemsItemHealth) SetFailed(val int) {
+	s.Failed = val
+}
+
+// SetLastFailure sets the value of LastFailure.
+func (s *AiGetAiProfilesOKItemsItemHealth) SetLastFailure(val NilAiGetAiProfilesOKItemsItemHealthLastFailure) {
+	s.LastFailure = val
+}
+
+// SetLastOk sets the value of LastOk.
+func (s *AiGetAiProfilesOKItemsItemHealth) SetLastOk(val NilDateTime) {
+	s.LastOk = val
+}
+
+type AiGetAiProfilesOKItemsItemHealthLastFailure struct {
+	At time.Time `json:"at"`
+	// The box's own sentence for the failure (the activity log's), never the key.
+	Reason string `json:"reason"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiProfilesOKItemsItemHealthLastFailure) GetAt() time.Time {
+	return s.At
+}
+
+// GetReason returns the value of Reason.
+func (s *AiGetAiProfilesOKItemsItemHealthLastFailure) GetReason() string {
+	return s.Reason
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiProfilesOKItemsItemHealthLastFailure) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiGetAiProfilesOKItemsItemHealthLastFailure) SetReason(val string) {
+	s.Reason = val
 }
 
 type AiGetAiProfilesOKItemsItemKind string
@@ -8827,7 +8918,11 @@ type AiPostAiProfilesOK struct {
 	// Openai = Chat Completions, anthropic = Messages, gemini = generateContent.
 	APIStyle AiPostAiProfilesOKAPIStyle `json:"api_style"`
 	BaseURL  string                     `json:"base_url"`
-	ID       string                     `json:"id"`
+	// What the profile's real calls did in the last 24 hours, from the activity log: a profile can pass
+	// its connection test and still fail real calls (a gateway that cuts a long answer). Only GET
+	// /ai/profiles fills it; null when it made no call, or in the answer of a write.
+	Health NilAiPostAiProfilesOKHealth `json:"health"`
+	ID     string                      `json:"id"`
 	// Last 4 characters of the key; the full key is never returned (SYS-4). null = no key yet (valid for
 	// internal profiles).
 	KeyLast4 NilString `json:"key_last4"`
@@ -8861,6 +8956,11 @@ func (s *AiPostAiProfilesOK) GetAPIStyle() AiPostAiProfilesOKAPIStyle {
 // GetBaseURL returns the value of BaseURL.
 func (s *AiPostAiProfilesOK) GetBaseURL() string {
 	return s.BaseURL
+}
+
+// GetHealth returns the value of Health.
+func (s *AiPostAiProfilesOK) GetHealth() NilAiPostAiProfilesOKHealth {
+	return s.Health
 }
 
 // GetID returns the value of ID.
@@ -8926,6 +9026,11 @@ func (s *AiPostAiProfilesOK) SetAPIStyle(val AiPostAiProfilesOKAPIStyle) {
 // SetBaseURL sets the value of BaseURL.
 func (s *AiPostAiProfilesOK) SetBaseURL(val string) {
 	s.BaseURL = val
+}
+
+// SetHealth sets the value of Health.
+func (s *AiPostAiProfilesOK) SetHealth(val NilAiPostAiProfilesOKHealth) {
+	s.Health = val
 }
 
 // SetID sets the value of ID.
@@ -9030,6 +9135,83 @@ func (s *AiPostAiProfilesOKAPIStyle) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type AiPostAiProfilesOKHealth struct {
+	// Real calls (connection tests left out) that reached the profile in the last 24 hours.
+	Calls int `json:"calls"`
+	// Of them, calls that failed with no usable answer.
+	Failed int `json:"failed"`
+	// Its last failed call; null when none failed.
+	LastFailure NilAiPostAiProfilesOKHealthLastFailure `json:"last_failure"`
+	// When its last call answered; null when none did in the 24 hours.
+	LastOk NilDateTime `json:"last_ok"`
+}
+
+// GetCalls returns the value of Calls.
+func (s *AiPostAiProfilesOKHealth) GetCalls() int {
+	return s.Calls
+}
+
+// GetFailed returns the value of Failed.
+func (s *AiPostAiProfilesOKHealth) GetFailed() int {
+	return s.Failed
+}
+
+// GetLastFailure returns the value of LastFailure.
+func (s *AiPostAiProfilesOKHealth) GetLastFailure() NilAiPostAiProfilesOKHealthLastFailure {
+	return s.LastFailure
+}
+
+// GetLastOk returns the value of LastOk.
+func (s *AiPostAiProfilesOKHealth) GetLastOk() NilDateTime {
+	return s.LastOk
+}
+
+// SetCalls sets the value of Calls.
+func (s *AiPostAiProfilesOKHealth) SetCalls(val int) {
+	s.Calls = val
+}
+
+// SetFailed sets the value of Failed.
+func (s *AiPostAiProfilesOKHealth) SetFailed(val int) {
+	s.Failed = val
+}
+
+// SetLastFailure sets the value of LastFailure.
+func (s *AiPostAiProfilesOKHealth) SetLastFailure(val NilAiPostAiProfilesOKHealthLastFailure) {
+	s.LastFailure = val
+}
+
+// SetLastOk sets the value of LastOk.
+func (s *AiPostAiProfilesOKHealth) SetLastOk(val NilDateTime) {
+	s.LastOk = val
+}
+
+type AiPostAiProfilesOKHealthLastFailure struct {
+	At time.Time `json:"at"`
+	// The box's own sentence for the failure (the activity log's), never the key.
+	Reason string `json:"reason"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiProfilesOKHealthLastFailure) GetAt() time.Time {
+	return s.At
+}
+
+// GetReason returns the value of Reason.
+func (s *AiPostAiProfilesOKHealthLastFailure) GetReason() string {
+	return s.Reason
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiProfilesOKHealthLastFailure) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiPostAiProfilesOKHealthLastFailure) SetReason(val string) {
+	s.Reason = val
 }
 
 type AiPostAiProfilesOKKind string
@@ -12558,7 +12740,11 @@ type AiPutAiProfilesIDOK struct {
 	// Openai = Chat Completions, anthropic = Messages, gemini = generateContent.
 	APIStyle AiPutAiProfilesIDOKAPIStyle `json:"api_style"`
 	BaseURL  string                      `json:"base_url"`
-	ID       string                      `json:"id"`
+	// What the profile's real calls did in the last 24 hours, from the activity log: a profile can pass
+	// its connection test and still fail real calls (a gateway that cuts a long answer). Only GET
+	// /ai/profiles fills it; null when it made no call, or in the answer of a write.
+	Health NilAiPutAiProfilesIDOKHealth `json:"health"`
+	ID     string                       `json:"id"`
 	// Last 4 characters of the key; the full key is never returned (SYS-4). null = no key yet (valid for
 	// internal profiles).
 	KeyLast4 NilString `json:"key_last4"`
@@ -12592,6 +12778,11 @@ func (s *AiPutAiProfilesIDOK) GetAPIStyle() AiPutAiProfilesIDOKAPIStyle {
 // GetBaseURL returns the value of BaseURL.
 func (s *AiPutAiProfilesIDOK) GetBaseURL() string {
 	return s.BaseURL
+}
+
+// GetHealth returns the value of Health.
+func (s *AiPutAiProfilesIDOK) GetHealth() NilAiPutAiProfilesIDOKHealth {
+	return s.Health
 }
 
 // GetID returns the value of ID.
@@ -12657,6 +12848,11 @@ func (s *AiPutAiProfilesIDOK) SetAPIStyle(val AiPutAiProfilesIDOKAPIStyle) {
 // SetBaseURL sets the value of BaseURL.
 func (s *AiPutAiProfilesIDOK) SetBaseURL(val string) {
 	s.BaseURL = val
+}
+
+// SetHealth sets the value of Health.
+func (s *AiPutAiProfilesIDOK) SetHealth(val NilAiPutAiProfilesIDOKHealth) {
+	s.Health = val
 }
 
 // SetID sets the value of ID.
@@ -12761,6 +12957,83 @@ func (s *AiPutAiProfilesIDOKAPIStyle) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type AiPutAiProfilesIDOKHealth struct {
+	// Real calls (connection tests left out) that reached the profile in the last 24 hours.
+	Calls int `json:"calls"`
+	// Of them, calls that failed with no usable answer.
+	Failed int `json:"failed"`
+	// Its last failed call; null when none failed.
+	LastFailure NilAiPutAiProfilesIDOKHealthLastFailure `json:"last_failure"`
+	// When its last call answered; null when none did in the 24 hours.
+	LastOk NilDateTime `json:"last_ok"`
+}
+
+// GetCalls returns the value of Calls.
+func (s *AiPutAiProfilesIDOKHealth) GetCalls() int {
+	return s.Calls
+}
+
+// GetFailed returns the value of Failed.
+func (s *AiPutAiProfilesIDOKHealth) GetFailed() int {
+	return s.Failed
+}
+
+// GetLastFailure returns the value of LastFailure.
+func (s *AiPutAiProfilesIDOKHealth) GetLastFailure() NilAiPutAiProfilesIDOKHealthLastFailure {
+	return s.LastFailure
+}
+
+// GetLastOk returns the value of LastOk.
+func (s *AiPutAiProfilesIDOKHealth) GetLastOk() NilDateTime {
+	return s.LastOk
+}
+
+// SetCalls sets the value of Calls.
+func (s *AiPutAiProfilesIDOKHealth) SetCalls(val int) {
+	s.Calls = val
+}
+
+// SetFailed sets the value of Failed.
+func (s *AiPutAiProfilesIDOKHealth) SetFailed(val int) {
+	s.Failed = val
+}
+
+// SetLastFailure sets the value of LastFailure.
+func (s *AiPutAiProfilesIDOKHealth) SetLastFailure(val NilAiPutAiProfilesIDOKHealthLastFailure) {
+	s.LastFailure = val
+}
+
+// SetLastOk sets the value of LastOk.
+func (s *AiPutAiProfilesIDOKHealth) SetLastOk(val NilDateTime) {
+	s.LastOk = val
+}
+
+type AiPutAiProfilesIDOKHealthLastFailure struct {
+	At time.Time `json:"at"`
+	// The box's own sentence for the failure (the activity log's), never the key.
+	Reason string `json:"reason"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPutAiProfilesIDOKHealthLastFailure) GetAt() time.Time {
+	return s.At
+}
+
+// GetReason returns the value of Reason.
+func (s *AiPutAiProfilesIDOKHealthLastFailure) GetReason() string {
+	return s.Reason
+}
+
+// SetAt sets the value of At.
+func (s *AiPutAiProfilesIDOKHealthLastFailure) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiPutAiProfilesIDOKHealthLastFailure) SetReason(val string) {
+	s.Reason = val
 }
 
 type AiPutAiProfilesIDOKKind string
@@ -195583,6 +195856,96 @@ func (o NilAiGetAiLogsDigestOKDigest) Or(d AiGetAiLogsDigestOKDigest) AiGetAiLog
 	return d
 }
 
+// NewNilAiGetAiProfilesOKItemsItemHealth returns new NilAiGetAiProfilesOKItemsItemHealth with value set to v.
+func NewNilAiGetAiProfilesOKItemsItemHealth(v AiGetAiProfilesOKItemsItemHealth) NilAiGetAiProfilesOKItemsItemHealth {
+	return NilAiGetAiProfilesOKItemsItemHealth{
+		Value: v,
+	}
+}
+
+// NilAiGetAiProfilesOKItemsItemHealth is nullable AiGetAiProfilesOKItemsItemHealth.
+type NilAiGetAiProfilesOKItemsItemHealth struct {
+	Value AiGetAiProfilesOKItemsItemHealth
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiProfilesOKItemsItemHealth) SetTo(v AiGetAiProfilesOKItemsItemHealth) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiProfilesOKItemsItemHealth) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiProfilesOKItemsItemHealth) SetToNull() {
+	o.Null = true
+	var v AiGetAiProfilesOKItemsItemHealth
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiProfilesOKItemsItemHealth) Get() (v AiGetAiProfilesOKItemsItemHealth, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiProfilesOKItemsItemHealth) Or(d AiGetAiProfilesOKItemsItemHealth) AiGetAiProfilesOKItemsItemHealth {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiGetAiProfilesOKItemsItemHealthLastFailure returns new NilAiGetAiProfilesOKItemsItemHealthLastFailure with value set to v.
+func NewNilAiGetAiProfilesOKItemsItemHealthLastFailure(v AiGetAiProfilesOKItemsItemHealthLastFailure) NilAiGetAiProfilesOKItemsItemHealthLastFailure {
+	return NilAiGetAiProfilesOKItemsItemHealthLastFailure{
+		Value: v,
+	}
+}
+
+// NilAiGetAiProfilesOKItemsItemHealthLastFailure is nullable AiGetAiProfilesOKItemsItemHealthLastFailure.
+type NilAiGetAiProfilesOKItemsItemHealthLastFailure struct {
+	Value AiGetAiProfilesOKItemsItemHealthLastFailure
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiProfilesOKItemsItemHealthLastFailure) SetTo(v AiGetAiProfilesOKItemsItemHealthLastFailure) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiProfilesOKItemsItemHealthLastFailure) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiProfilesOKItemsItemHealthLastFailure) SetToNull() {
+	o.Null = true
+	var v AiGetAiProfilesOKItemsItemHealthLastFailure
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiProfilesOKItemsItemHealthLastFailure) Get() (v AiGetAiProfilesOKItemsItemHealthLastFailure, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiProfilesOKItemsItemHealthLastFailure) Or(d AiGetAiProfilesOKItemsItemHealthLastFailure) AiGetAiProfilesOKItemsItemHealthLastFailure {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilAiGetAiProfilesOKItemsItemLastTest returns new NilAiGetAiProfilesOKItemsItemLastTest with value set to v.
 func NewNilAiGetAiProfilesOKItemsItemLastTest(v AiGetAiProfilesOKItemsItemLastTest) NilAiGetAiProfilesOKItemsItemLastTest {
 	return NilAiGetAiProfilesOKItemsItemLastTest{
@@ -195673,6 +196036,96 @@ func (o NilAiPostAiAskOKTable) Or(d AiPostAiAskOKTable) AiPostAiAskOKTable {
 	return d
 }
 
+// NewNilAiPostAiProfilesOKHealth returns new NilAiPostAiProfilesOKHealth with value set to v.
+func NewNilAiPostAiProfilesOKHealth(v AiPostAiProfilesOKHealth) NilAiPostAiProfilesOKHealth {
+	return NilAiPostAiProfilesOKHealth{
+		Value: v,
+	}
+}
+
+// NilAiPostAiProfilesOKHealth is nullable AiPostAiProfilesOKHealth.
+type NilAiPostAiProfilesOKHealth struct {
+	Value AiPostAiProfilesOKHealth
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiProfilesOKHealth) SetTo(v AiPostAiProfilesOKHealth) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiProfilesOKHealth) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiProfilesOKHealth) SetToNull() {
+	o.Null = true
+	var v AiPostAiProfilesOKHealth
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiProfilesOKHealth) Get() (v AiPostAiProfilesOKHealth, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiProfilesOKHealth) Or(d AiPostAiProfilesOKHealth) AiPostAiProfilesOKHealth {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiProfilesOKHealthLastFailure returns new NilAiPostAiProfilesOKHealthLastFailure with value set to v.
+func NewNilAiPostAiProfilesOKHealthLastFailure(v AiPostAiProfilesOKHealthLastFailure) NilAiPostAiProfilesOKHealthLastFailure {
+	return NilAiPostAiProfilesOKHealthLastFailure{
+		Value: v,
+	}
+}
+
+// NilAiPostAiProfilesOKHealthLastFailure is nullable AiPostAiProfilesOKHealthLastFailure.
+type NilAiPostAiProfilesOKHealthLastFailure struct {
+	Value AiPostAiProfilesOKHealthLastFailure
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiProfilesOKHealthLastFailure) SetTo(v AiPostAiProfilesOKHealthLastFailure) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiProfilesOKHealthLastFailure) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiProfilesOKHealthLastFailure) SetToNull() {
+	o.Null = true
+	var v AiPostAiProfilesOKHealthLastFailure
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiProfilesOKHealthLastFailure) Get() (v AiPostAiProfilesOKHealthLastFailure, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiProfilesOKHealthLastFailure) Or(d AiPostAiProfilesOKHealthLastFailure) AiPostAiProfilesOKHealthLastFailure {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilAiPostAiProfilesOKLastTest returns new NilAiPostAiProfilesOKLastTest with value set to v.
 func NewNilAiPostAiProfilesOKLastTest(v AiPostAiProfilesOKLastTest) NilAiPostAiProfilesOKLastTest {
 	return NilAiPostAiProfilesOKLastTest{
@@ -195757,6 +196210,96 @@ func (o NilAiPutAiConfigOKPaused) Get() (v AiPutAiConfigOKPaused, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o NilAiPutAiConfigOKPaused) Or(d AiPutAiConfigOKPaused) AiPutAiConfigOKPaused {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPutAiProfilesIDOKHealth returns new NilAiPutAiProfilesIDOKHealth with value set to v.
+func NewNilAiPutAiProfilesIDOKHealth(v AiPutAiProfilesIDOKHealth) NilAiPutAiProfilesIDOKHealth {
+	return NilAiPutAiProfilesIDOKHealth{
+		Value: v,
+	}
+}
+
+// NilAiPutAiProfilesIDOKHealth is nullable AiPutAiProfilesIDOKHealth.
+type NilAiPutAiProfilesIDOKHealth struct {
+	Value AiPutAiProfilesIDOKHealth
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPutAiProfilesIDOKHealth) SetTo(v AiPutAiProfilesIDOKHealth) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPutAiProfilesIDOKHealth) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPutAiProfilesIDOKHealth) SetToNull() {
+	o.Null = true
+	var v AiPutAiProfilesIDOKHealth
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPutAiProfilesIDOKHealth) Get() (v AiPutAiProfilesIDOKHealth, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPutAiProfilesIDOKHealth) Or(d AiPutAiProfilesIDOKHealth) AiPutAiProfilesIDOKHealth {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPutAiProfilesIDOKHealthLastFailure returns new NilAiPutAiProfilesIDOKHealthLastFailure with value set to v.
+func NewNilAiPutAiProfilesIDOKHealthLastFailure(v AiPutAiProfilesIDOKHealthLastFailure) NilAiPutAiProfilesIDOKHealthLastFailure {
+	return NilAiPutAiProfilesIDOKHealthLastFailure{
+		Value: v,
+	}
+}
+
+// NilAiPutAiProfilesIDOKHealthLastFailure is nullable AiPutAiProfilesIDOKHealthLastFailure.
+type NilAiPutAiProfilesIDOKHealthLastFailure struct {
+	Value AiPutAiProfilesIDOKHealthLastFailure
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPutAiProfilesIDOKHealthLastFailure) SetTo(v AiPutAiProfilesIDOKHealthLastFailure) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPutAiProfilesIDOKHealthLastFailure) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPutAiProfilesIDOKHealthLastFailure) SetToNull() {
+	o.Null = true
+	var v AiPutAiProfilesIDOKHealthLastFailure
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPutAiProfilesIDOKHealthLastFailure) Get() (v AiPutAiProfilesIDOKHealthLastFailure, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPutAiProfilesIDOKHealthLastFailure) Or(d AiPutAiProfilesIDOKHealthLastFailure) AiPutAiProfilesIDOKHealthLastFailure {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -23,7 +23,7 @@ func routerOS(t *testing.T, ver string) (Asset, Software) {
 
 // bulletinCover is the cover of the device makers' bulletins: raise-only, absent unknown, lines cut to major.minor.
 func bulletinCover(line string) LineCover {
-	return LineCover{Source: "vendor-bulletins", Product: "mikrotik|routeros", Ref: "https://example.com/routeros/7.23.4/changelog", StatedAt: lineCVEDay,
+	return LineCover{Source: "vendor-bulletins", Product: "mikrotik|routeros", Ref: "https://example.com/routeros/7.23.4/changelog", StatedAt: lineCVEDay, //nolint:misspell // RouterOS is the product name
 		Absent: "unknown", Listed: "semver_range", RaiseOnly: true, Line: line}
 }
 
@@ -37,7 +37,7 @@ func bulletinVuln(c LineCover, nvd []Affected, fixes ...[2]string) Vuln {
 }
 
 func routerOSNVD(end string) []Affected {
-	return []Affected{{CPE: "cpe:2.3:o:mikrotik:routeros:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "6.0", EndExcl: end}}}
+	return []Affected{{CPE: "cpe:2.3:o:mikrotik:routeros:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "6.0", EndExcl: end}}} //nolint:misspell // RouterOS is the product name
 }
 
 // outcomeOf is the match of the device's RouterOS line with v, and the same without any line source (what the record's rows decide).

@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	routerOSKey  = "mikrotik|routeros"
-	bulletinCVEA = "CVE-2026-31431" // RouterOS 7.25's changelog fixes it; no page of another line names it
-	bulletinCVEB = "CVE-2026-67276" // fixed in 6.49.21, 7.23.4 and 7.24.2
+	routerOSKey  = "mikrotik|routeros" //nolint:misspell // RouterOS is the product name
+	bulletinCVEA = "CVE-2026-31431"    // RouterOS 7.25's changelog fixes it; no page of another line names it
+	bulletinCVEB = "CVE-2026-67276"    // fixed in 6.49.21, 7.23.4 and 7.24.2
 )
 
 func bfact(source, url, date, cve, product, fixed, from string) bulletinfacts.Fact {

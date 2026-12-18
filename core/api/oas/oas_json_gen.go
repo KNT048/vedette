@@ -318401,10 +318401,17 @@ func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK) encodeFields(e
 		e.FieldStart("ok")
 		e.Bool(true)
 	}
+	{
+		if s.Outcome.Set {
+			e.FieldStart("outcome")
+			s.Outcome.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInventoryPostInventoryDevicesIDSuggestionsKindDismissOK = [1]string{
+var jsonFieldsNameOfInventoryPostInventoryDevicesIDSuggestionsKindDismissOK = [2]string{
 	0: "ok",
+	1: "outcome",
 }
 
 // Decode decodes InventoryPostInventoryDevicesIDSuggestionsKindDismissOK from json.
@@ -318427,6 +318434,16 @@ func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK) Decode(d *jx.D
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ok\"")
+			}
+		case "outcome":
+			if err := func() error {
+				s.Outcome.Reset()
+				if err := s.Outcome.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"outcome\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)

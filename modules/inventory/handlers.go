@@ -409,10 +409,13 @@ func (h *Handlers) InventoryPostInventoryDevicesIDSuggestionsKindDismiss(ctx con
 	if err != nil {
 		return nil, err
 	}
-	if err := h.svc.DismissSuggestion(ctx, who, params.ID, string(params.Kind)); err != nil {
+	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
+		return h.svc.DismissSuggestion(ctx, who, params.ID, string(params.Kind))
+	})
+	if err != nil {
 		return nil, fail(err)
 	}
-	return &oas.InventoryPostInventoryDevicesIDSuggestionsKindDismissOK{Ok: true}, nil
+	return convert[oas.InventoryPostInventoryDevicesIDSuggestionsKindDismissOK](okOutcome{true, o})
 }
 
 // InventoryGetInventoryRecog implements GET /inventory/recog (viewer).

@@ -30,7 +30,8 @@ func (e *applierEnv) suggestions(id string) []Suggestion {
 	return out
 }
 
-func (e *applierEnv) recogRow(id, kind, field, value, fp string) {
+func (e *applierEnv) recogRow(kind, field, value, fp string) {
+	const id = "a1"
 	e.t.Helper()
 	e.exec(`INSERT INTO inv_recog (asset_id, kind, field, value, mac, fp, certainty, text_at, derived_at) VALUES (?, ?, ?, ?, '', ?, 0.9, ?6, ?6)`, id, kind, field, value, fp, e.ts())
 }
@@ -90,11 +91,11 @@ func TestNotThisRejectsOnlyTheFieldsTheCardShowed(t *testing.T) {
 	t.Parallel()
 	e := newApplierEnv(t)
 	e.device("a1", "", "", "")
-	e.recogRow("a1", "sysdescr", "vendor", "Brother", "sd.vendor")
-	e.recogRow("a1", "sysdescr", "model", "DCP-T720DW", "sd.model")
-	e.recogRow("a1", "mdns", "vendor", "Brother Industries, Ltd.", "md.vendor") // hidden: the sysdescr card shows the maker
-	e.recogRow("a1", "mdns", "hint", "scanner", "md.hint")
-	e.recogRow("a1", "mdns", "family", "BrotherFamily", "md.family")
+	e.recogRow("sysdescr", "vendor", "Brother", "sd.vendor")
+	e.recogRow("sysdescr", "model", "DCP-T720DW", "sd.model")
+	e.recogRow("mdns", "vendor", "Brother Industries, Ltd.", "md.vendor") // hidden: the sysdescr card shows the maker
+	e.recogRow("mdns", "hint", "scanner", "md.hint")
+	e.recogRow("mdns", "family", "BrotherFamily", "md.family")
 	if got := e.suggestions("a1"); len(got) != 2 || got[0].Vendor != "Brother" || got[1].Vendor != "" || got[1].Type != "scanner" {
 		t.Fatalf("cards = %+v", got)
 	}

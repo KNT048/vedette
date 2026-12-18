@@ -190846,6 +190846,8 @@ func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) UnmarshalTex
 
 type InventoryPostInventoryDevicesIDSuggestionsKindDismissOK struct {
 	Ok bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
 }
 
 // GetOk returns the value of Ok.
@@ -190853,9 +190855,19 @@ func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK) GetOk() bool {
 	return s.Ok
 }
 
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
 // SetOk sets the value of Ok.
 func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK) SetOk(val bool) {
 	s.Ok = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
 }
 
 type InventoryPostInventoryDevicesIDSuspiciousOK struct {

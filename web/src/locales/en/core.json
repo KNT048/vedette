@@ -813,6 +813,7 @@
       "inventory.identity_reject_undone": "Take back a Not this of an applied identity",
       "inventory.identity_source_demoted": "A source's field became a suggestion after people rejected its values",
       "inventory.identity_source_restored": "A source's field applies again",
+      "inventory.identity_source_switched": "Turn a source of applied identities on or off",
       "inventory.identity_gate_reset": "Reset the rejections counted against a source's field",
       "network.ntp": "Change time server",
       "network.box_address": "Change box address",

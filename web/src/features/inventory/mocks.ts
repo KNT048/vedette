@@ -1596,7 +1596,7 @@ export const handlers = [
     if (!(suggestionsStore.get()[a.id] ?? []).some((x) => x.id === kind)) return fail(404, 'not_found', 'There is no such suggestion.')
     dismissedSuggestions.update((m) => ({ ...m, [a.id]: [...new Set([...(m[a.id] ?? []), kind])] }))
     audit('inventory.suggestion_dismissed', nameOf(a, a.kind), kind)
-    return HttpResponse.json({ ok: true })
+    return HttpResponse.json({ ok: true, outcome: startOutcome([a.id], false)() })
   }),
   http.get(`${API}/inventory/recog`, () => HttpResponse.json(recogStore.get())),
   http.get(`${API}/inventory/identity/gates`, () => HttpResponse.json({ items: identityGatesStore.get() })),

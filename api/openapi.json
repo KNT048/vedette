@@ -79567,6 +79567,10 @@
                     "ok": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "outcome": {
+                      "description": "What came of the write for the findings of the devices it changed",
+                      "$ref": "#/components/schemas/Outcome"
                     }
                   },
                   "required": [

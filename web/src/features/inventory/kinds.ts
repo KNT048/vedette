@@ -12,10 +12,12 @@ const CATEGORY_ICON: Record<string, LucideIcon> = {
 const TYPE_ICON: Record<string, LucideIcon> = { router: Router, nvr: Video, laptop: Laptop }
 export const kindIcon = (kind: AssetKind): LucideIcon => TYPE_ICON[kind] ?? CATEGORY_ICON[categoryOf(kind)] ?? CircleHelp
 
-/** What the list and the device page show as the type: the kind, or, while it is unknown, the type an applying source gave (INV-67:
- *  from what the device says, not confirmed: `applied`), else what the rules say it most likely is. */
+/** What the list and the device page show as the type: the type an applying source gave (INV-67: from what the device says, not
+ *  confirmed: `applied`) whenever the backend sends it, which it does only where it outranks the kind (an unknown kind, or a network
+ *  scan's guess: a person, an agent, SNMP and the device's own statement rank above it); else the kind, or while it is unknown what the
+ *  rules say it most likely is. */
 export function shownKind(d: { kind: AssetKind; guess?: KindGuess | null; applied?: { kind?: { value: string } } | null }): { kind: AssetKind; guessed: boolean; applied?: boolean } {
-  if (d.kind === 'unknown' && d.applied?.kind) return { kind: d.applied.kind.value as AssetKind, guessed: true, applied: true }
+  if (d.applied?.kind) return { kind: d.applied.kind.value as AssetKind, guessed: true, applied: true }
   return d.kind === 'unknown' && d.guess ? { kind: d.guess.kind, guessed: true } : { kind: d.kind, guessed: false }
 }
 /** "Network · Switch": the category, then the type. */

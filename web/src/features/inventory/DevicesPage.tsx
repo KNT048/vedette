@@ -29,7 +29,7 @@ import { AddDialog, METHODS, type Method } from './AddDialog'
 import { usePossibleSame, useDevices, useDevicesWhere, useSettings, useSoftwareMatches } from './api'
 import { deviceKeys, feedsOfRow, filterDevices, fromOldUrl, matchSoftware, scanValues, softwareMatches, softwareValues, type SameIds, type ScanIds, type SoftwareMatches } from './deviceQuery'
 import { kindIcon, shownKind } from './kinds'
-import { declaredSoftwareOnly, nameOf, neverSeen } from './nameOf'
+import { cardVendor, declaredSoftwareOnly, makerModel, namedByApplied, nameOf, neverSeen } from './nameOf'
 import { RiskMarker, riskRank } from './RiskMarker'
 import { PendingPanel } from './PendingPanel'
 import { IgnoredPanel } from './IgnoreDevice'
@@ -68,13 +68,14 @@ function TypeCell({ d, dense }: { d: DeviceRow; dense?: boolean }) {
   )
 }
 
-/** Maker and model, without saying the maker twice when the model already starts with it ("Fortinet FortiGate 60F" stays, a
- *  model "HP LaserJet Pro" under maker "HP" is not "HP HP LaserJet Pro"). */
+/** Maker and model of what the row shows (INV-67), joined as the name joins them (makerModel: "HP LaserJet Pro" under maker "HP", never
+ *  "HP HP LaserJet Pro"). A maker that is only the network card's is never put before a model: with a model the line shows the model
+ *  alone ("Brother DCP-T720DW", not "Chongqing Fugui Electronics Brother DCP-T720DW"), without one the card maker. */
 function hardwareLine(d: DeviceRow) {
-  const vendor = d.applied?.vendor?.value ?? d.vendor?.value ?? '' // what an applying source gave shows where no source states it (INV-67)
   const model = d.applied?.model?.value ?? d.model?.value ?? ''
-  if (vendor && model.toLowerCase().startsWith(vendor.toLowerCase())) return model
-  return [vendor, model].filter(Boolean).join(' ')
+  const applied = d.applied?.vendor?.value // what an applying source gave shows where no source states it (INV-67)
+  if (model && !applied && cardVendor(d.vendor)) return model
+  return makerModel(applied ?? d.vendor?.value ?? '', model)
 }
 
 /** Under the name: maker and model on one line cut with an ellipsis, then the OS. The OS or firmware version decides the CVE match, so it
@@ -314,10 +315,12 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
     { id: 'name', header: t('col.name'), accessorFn: (d) => nameOf(d, kindLabel(d.kind)), cell: ({ row }) => {
       const d = row.original
       const name = nameOf(d, kindLabel(d.kind))
+      const fromApplied = namedByApplied(d) // the name rests on a maker or model a source applied: not confirmed, said right after it
       return (
         <div className="w-52 min-w-0 lg:w-56 min-[1360px]:w-64 2xl:w-72">
           <div className="flex items-center gap-x-2">
             <RowTitle to={`/devices/${d.id}`} title={name} className="min-w-0 truncate">{name}</RowTitle>
+            {fromApplied ? <NotConfirmed v={fromApplied} /> : null}
             <NameChips d={d} dense /><SameChip id={d.id} others={same.others.get(d.id) ?? []} />
           </div>
           <HardwareLine d={d} />
@@ -373,6 +376,7 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
             <div className="grid min-w-0 flex-1 gap-1.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 {nameLink(d, 'min-w-0 [overflow-wrap:anywhere]')}
+                {(() => { const v = namedByApplied(d); return v ? <NotConfirmed v={v} /> : null })()}
                 <RiskMarker id={d.id} risk={d.risk} />
                 <NameChips d={d} dense />
               </div>

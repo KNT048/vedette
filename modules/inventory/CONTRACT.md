@@ -276,7 +276,8 @@ detail is in its doc comment.
   Recog applies is not offered again by a suggestion (`TestSuggestionLeavesOutWhatRecogApplies`). The
   **effective rank** (`effectiveIdentity`, `TestEffectiveRankTable`): an applied value shows only where no source states the field,
   Recog's above the AI layer's; for the maker above the card's IEEE maker (nmap's and the passive sensor's maker), for the OS above
-  nmap's fingerprint guess and a passive hint that states nothing; a person's value outranks every applied value (INV-41). The fold
+  nmap's fingerprint guess and a passive hint that states nothing, for the type above a network scan's type (a person > agent > SNMP >
+  passive > applied > nmap, scan; INV-44); a person's value outranks every applied value (INV-41). The fold
   (`RecomputeAsset`) is unchanged. **Entry points**: `SetApplied(ctx, tx, o, assetID, src, vals) (bool, error)` makes what `src` says of
   the device exactly `vals` in the caller's transaction (set-replace; nil withdraws every value of `src`); `ApplyIdentity(ctx, assetID,
   src, vals) (ApplyResult, error)` is the same in a write of its own and returns `Changed` and `Dropped`, the evidence ids of values left
@@ -486,10 +487,13 @@ detail is in its doc comment.
   `inventory.entry_cleaned` per entry, the device matched again. `TestEdit_ClaimsAreCheckedAgainstTheLine`,
   `TestCleanStoredClaims_DropsStrayPackageReleasesAndNamesLostAuthors`, `cmd/vedette/versionentry_matrix_test.go`.
 - **INV-42** nmap's OS guess is stored and shown but never matched, and is used only when nothing better names the OS.
-- **INV-44** What a device states about itself (SNMP; its own LLDP, CDP or MNDP announcement on its vendor's card) ranks above a
-  scan's guess: a person > agent > SNMP > announcement on the vendor's card > nmap's fingerprint > other passive hints. On the pages
-  only, an applied identity (INV-67) shows between a stated value and nmap's fingerprint guess, and a maker above a card's IEEE maker;
-  matching reads this order unchanged. The card is
+- **INV-44** What a device states about itself ranks above a network scan's guess, field by field, whatever the confidences. Type:
+  a person > agent > SNMP > the device's own statement (every passive type: LLDP capabilities, an mDNS service, an SSDP/UPnP or
+  WS-Discovery device type, a maker's discovery answer) > a network scan's type (nmap's fingerprint class, its OS-family and NTLM
+  hints, the port rule), confidence ordering only within a tier (`obs.rank`, `TestKindStatementOutranksScanGuess`). OS: a person >
+  agent > SNMP > announcement on the vendor's card (its own LLDP, CDP or MNDP announcement) > nmap's fingerprint > other passive
+  hints. On the pages only, an applied identity (INV-67) shows between a stated value and a scan's guess, and a maker above a card's
+  IEEE maker; matching reads this order unchanged. The card is
   the one confirmed at its address (INV-64), checked against the row's `card_ouis` of `content/catalog/network-os.json` by the one
   check findings reads too (`core/productid` `Statement.OnCard`). Which announcement counts for matching (`announcedOS`, the one
   reading of `MatchInput.StatedOS` and of the "os" software lines): an announcement can only add what is checked, never take away a
@@ -587,9 +591,16 @@ detail is in its doc comment.
   `TestContract_RemovingADeviceWithAnAgent`.
 - **INV-25** An osquery machine's first report approves the device it enrolled for (`ApproveEnrolled`, called by agent-intake).
 - **INV-26** `approved_at` is set by a person's approval or an agent's first report. One naming rule gives every device its shown
-  name (`DisplayName`): a maker that only a network scan or the passive sensor reports is the network card's (MAC prefix), so
-  without a model it gives way to the OS or firmware the device states, then reads "<maker> device". The box is just seen on
-  every read.
+  name (`DisplayName`, web `displayName` the same; both run the cases of `testdata/naming.json`): a person's name; the host name
+  unless it is a factory name that holds the device's own MAC (all 12 hex digits or the last 6, `FactoryName`); a hand-added device's
+  first product; its maker and model when the maker is not only the network card's (MAC prefix), a model with no maker, or a stated
+  maker alone; the factory host name; the card's maker with the model; the OS or firmware product it states; "<maker> device"; its
+  IP. A model that starts with the maker's first word is shown alone (`MakerModel`). On the device pages only (INV-67), the maker and
+  model are the ones the page shows: an applied maker of another company (first word) takes the card maker's place and an applied
+  model fills a missing one, ranked with a stated pair (an applied maker alone ranks below the OS product), and the name then carries
+  "not confirmed"; every other reader (findings, notify, audit, reports, the AI, MCP) names the device from what the sources observed
+  (`TestDisplayName_AppliedMakerOnPagesOnly`, `TestNoMatchingReaderSeesApplied`). The list's second line never puts a card-only maker
+  before a model. The box is just seen on every read.
 - **INV-36** The name a person gives (`user_name`) is separate from the host name the network reports.
 - **INV-38** An ignored device is known, not watched: every scan and SNMP policy refuses it (the scope says `ignored` before anything
   else a person's consent could cross), and its findings are listed apart. Ignoring changes no stored setting, so un-ignoring
@@ -605,7 +616,7 @@ detail is in its doc comment.
 - **INV-11** Deleting a device deletes its findings (the count is shown first); nothing keeps the device out afterwards (INV-59).
 - **INV-27** Device kinds come from `content/devicetypes/types.json`; each kind acts as one of the base kinds for fragility and
   scanning.
-- **INV-20** `TrustedKind` is true for a kind from a person or an agent, or from SNMP/nmap on an approved device.
+- **INV-20** `TrustedKind` is true for a kind from a person or an agent, or from SNMP/nmap on an approved device. `DevicesOfKind` lists a device while any such trusted observation names one of the kinds, whatever type wins (`trustedKindUnion`): a passive statement that outranks an approved nmap router keeps it on the never-touch list (`TestNeverTouchKeepsAScanRouterAStatementOutranks`).
 - **INV-40** The device badge comes from findings (`RiskSource.DeviceStatuses`); with findings off no device has one. Its count is open findings, the unit of every findings list. The merge preview's `exploited` is the open findings exploited or under attack of the devices taken (`ExploitedCounter`, the same adapter); with findings off it is 0.
 
 **Scanning scope and safety**
@@ -623,7 +634,7 @@ detail is in its doc comment.
   list), and the Devices search's `scan=included|off` (filtered before the list is capped). A person's merge clears the doubt; keeping
   two devices separate does not. `TestContract_ScanScopeEqualsThePolicies`, `TestContract_AddressDoubtPausesAnIncludedAddressOnlyDevice`,
   `TestContract_AnAddressOnlyTheAgentReportedIsPaused`.
-- **INV-8** A fragile or unclassified device is scanned lightly once when first seen, afterwards not scanned again (it still hears the passive sensor's multicast discovery question like any device on the LAN, sensor-passive INV-1).
+- **INV-8** A fragile or unclassified device is scanned lightly once when first seen, afterwards not scanned again (it still hears the passive sensor's multicast discovery question like any device on the LAN, sensor-passive INV-1). A device whose fragile flag no person set is fragile when its type, or the type the order by source alone picks (the network scan's guess a passive statement outranks, INV-44), acts as a fragile kind (`fragileKind`, on every observation and when the fragile kinds are saved, `TestFragileNeverDropsWhenAStatementOutranksTheScan`): the device's statement can make its scanning more careful, never less.
 - **INV-32** `active` is the one store of the safety settings every LAN engine shares (window, exclusions, rates).
 
 **Lists and readers**

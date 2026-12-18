@@ -1167,7 +1167,7 @@ func (s *Service) EffectiveIdentity(ctx context.Context, id string) (EffectiveId
 //	model  a person > agent > SNMP > nmap, scan > passive > applied
 //	OS     a person (the OS they set, or a manual observation) > agent > SNMP > an OS the device states > nmap stated > applied >
 //	       nmap's fingerprint guess > a passive hint that states nothing
-//	type   a person > agent > SNMP > nmap, scan > passive > applied
+//	type   a person > agent > SNMP > passive (the device's own statement) > applied > nmap, scan (a network scan's guess)
 //
 // The fold of the observations (RecomputeAsset) is unchanged: a card maker or a guess is still the device's value for matching.
 func effectiveIdentity(a AssetCore, osc *OSCorrection, applied map[AppliedSource]map[string]appliedRow) EffectiveIdentity {
@@ -1213,7 +1213,7 @@ func effectiveIdentity(a AssetCore, osc *OSCorrection, applied map[AppliedSource
 			kind.Source = *a.KindSource
 		}
 	}
-	out.Kind = pick(kind, false, "kind")
+	out.Kind = pick(kind, kind != nil && scanKind(obs{field: "kind", source: kind.Source}), "kind")
 	return out
 }
 

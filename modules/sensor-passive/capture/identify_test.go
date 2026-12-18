@@ -41,8 +41,8 @@ func TestDHCPVendorClassGivesAnOSHint(t *testing.T) {
 	}
 }
 
-// An LLDP Telephone capability (an IP desk phone, which also bridges its PC port) says iot, before Bridge says switch.
-func TestLLDPTelephoneIsIot(t *testing.T) {
+// An LLDP Telephone capability (an IP desk phone, which also bridges its PC port) says ip_phone, before Bridge says switch.
+func TestLLDPTelephoneIsAnIPPhone(t *testing.T) {
 	t.Parallel()
 	e, _ := newEngine(own)
 	e.Handle(Packet{At: pktgen.T0, Data: pktgen.LLDP(pktgen.Switch, pktgen.LLDPInfo{Chassis: pktgen.Switch, Port: "1", SysName: "phone-101", Caps: lldpCapBridge | lldpCapTelephone})})
@@ -53,8 +53,8 @@ func TestLLDPTelephoneIsIot(t *testing.T) {
 			kinds = append(kinds, o.Value)
 		}
 	}
-	if len(kinds) != 1 || kinds[0] != "iot" {
-		t.Errorf("kinds = %v, want [iot]", kinds)
+	if len(kinds) != 1 || kinds[0] != "ip_phone" {
+		t.Errorf("kinds = %v, want [ip_phone]", kinds)
 	}
 }
 

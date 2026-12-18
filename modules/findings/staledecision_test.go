@@ -100,3 +100,44 @@ func TestStoredDecision_AReadingStillSupportingOrPendingKeepsTheFinding(t *testi
 		})
 	}
 }
+
+// A transient nothing never closes a real finding: the catalogue missing the CVE for a pass, a pass that has nothing to say about the
+// pair (an AI reading in flight, a possible-check queue that is briefly empty: no statement, no question), a finding whose line the
+// device does not show. Only a positive statement of the current data, the distribution's fresh rows that list the CVE for no build of
+// the release, or the box's own reading that settles the pair "not affected", ends a finding resting on a stored decision.
+func TestStoredDecision_ATransientNothingClosesNothing(t *testing.T) {
+	t.Parallel()
+	widget := silPkg("s-1", "Acme", "Widget", "2.0", "2.0-1ubuntu3", "acme-widget", "acme|widget")
+	listed := func(v Vuln) Vuln {
+		v.Vendor, v.Product, v.Source = "Acme", "Widget", "cisa-kev"
+		return v
+	}
+	const cve = "CVE-2026-62102"
+	before := listed(silFresh(Vuln{CVE: cve, NVDAnswered: true, Distro: []DistroFix{silRow("ubuntu", "26.04", "acme-widget", "open", "")}, Published: silPublished}))
+	unlisted := listed(silFresh(Vuln{CVE: cve, NVDAnswered: true, Distro: []DistroFix{silRow("ubuntu", "24.04", "acme-widget", "fixed", "1.9-1ubuntu0.1")}, Published: silPublished}))
+	silent := listed(Vuln{CVE: cve, NVDAnswered: true, Published: silPublished}) // the distribution's data not fresh: no statement
+	other := listed(silFresh(Vuln{CVE: "CVE-2026-62103", NVDAnswered: true, Published: silPublished}))
+	for _, tc := range []struct {
+		name, set string
+		after     Vuln
+	}{
+		{"the catalogue lacks the CVE for a pass, the finding already not detected", `detected = 0`, other},
+		{"a pass with nothing to say about the pair (a reading in flight)", `detected = 1`, silent},
+		{"the finding's line is not one the device shows", `software_id = NULL`, unlisted},
+	} {
+		for _, origin := range []string{RangeAdvisory, RangeAIRead} {
+			t.Run(tc.name+"/"+origin, func(t *testing.T) {
+				t.Parallel()
+				w := newSilWorld(t, silUbuntu, widget)
+				if fs, _ := w.pass(t, before); len(fs) != 1 || fs[0].State != StateOpen {
+					t.Fatalf("setup: want one open finding, got %+v", fs)
+				}
+				w.e.exec(`UPDATE fnd_finding SET verified = 'device', range_origin = '` + origin + `', ` + tc.set)
+				fs, _ := w.pass(t, tc.after)
+				if len(fs) != 1 || fs[0].State != StateOpen {
+					t.Errorf("want the finding still open, got %+v", fs)
+				}
+			})
+		}
+	}
+}

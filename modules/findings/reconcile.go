@@ -265,7 +265,8 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			how, note = goneHow{via: ViaDataCorrected, by: answer.AnsweredBy, answer: true}, answeredNote(answer, clean(lines[f.SoftwareID].sw.Display))
 			g = gateGoneOf(a, lines, byCVE, vulns, f, how.via, true, shared, now)
 		}
-		if !g.closes() && !answered && storedDecisionGone(f, how, g, asked[k], said.settledNot[k]) {
+		_, hasLine := lines[f.SoftwareID]
+		if !g.closes() && !answered && storedDecisionGone(f, how, g, judged[f.CVE] && byCVE[f.CVE].CVE != "" && hasLine, asked[k], said.settledNot[k]) {
 			// the finding rested on a decision stored by a reading of the advisories (or of the AI) that nothing reads any more, and
 			// nothing else here opens it: it is decided again, and the current reading does not support it
 			how, note = goneHow{via: ViaDataCorrected}, staleDecisionNote

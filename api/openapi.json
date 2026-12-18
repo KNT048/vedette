@@ -44735,7 +44735,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "devices that run the product but that the platform rules of the findings prove are not affected; left out of matched"
+                      "description": "devices left out of matched because the findings decided them: the platform rules prove them not affected, or a device matched by its vendor only that the findings checked and hold neither a finding nor a question of the CVE for (its own lines decided it)"
                     }
                   },
                   "required": [

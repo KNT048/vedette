@@ -95,6 +95,38 @@ func (a feedsInventory) NotAffected(ctx context.Context, cve, vendor, product st
 	return out, nil
 }
 
+// feedsInventoryWord is feedsInventory with the findings' word on the devices the CVE page matched by a vendor's name
+// (feeds.FindingsWord), read from the findings' own tables while the findings module is on (on), so the page agrees with the device
+// page: a device the findings checked and hold nothing open for is never "maybe".
+type feedsInventoryWord struct {
+	feedsInventory
+	db *store.DB
+	on func() bool
+}
+
+// FindingsWord implements feeds.FindingsWord: findings.CVEWords; no word while the findings module is off.
+func (a feedsInventoryWord) FindingsWord(ctx context.Context, cve string, ids []string) (map[string]feeds.Word, error) {
+	out := map[string]feeds.Word{}
+	if a.on != nil && !a.on() {
+		return out, nil
+	}
+	got, err := findings.CVEWords(ctx, a.db, cve, ids)
+	if err != nil {
+		return nil, err
+	}
+	for id, w := range got {
+		switch w {
+		case findings.CVEWordFinding:
+			out[id] = feeds.WordFinding
+		case findings.CVEWordQuestion:
+			out[id] = feeds.WordQuestion
+		case findings.CVEWordClear:
+			out[id] = feeds.WordClear
+		}
+	}
+	return out, nil
+}
+
 // AddManualDevice declares the "I have this" device and returns its id, so feeds records it on the answer and the
 // "I have this" scope of findings (INV-11) covers that one device.
 func (a feedsInventory) AddManualDevice(ctx context.Context, tx *sql.Tx, actor string, d feeds.ManualDevice) (string, error) {

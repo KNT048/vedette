@@ -71,6 +71,23 @@ type PlatformChecker interface {
 	NotAffected(ctx context.Context, cve, vendor, product string, distro []DistroFix, ids []string) (map[string]bool, error)
 }
 
+// FindingsWord is an optional extension of Inventory (KF-CVEPAGE): what the findings decided for the CVE on each of ids (absent: no
+// word, the device not checked), so the CVE page never offers "maybe" by a vendor's name for a device whose own lines the findings read.
+// Without it the page answers by name only, as before.
+type FindingsWord interface {
+	FindingsWord(ctx context.Context, cve string, ids []string) (map[string]Word, error)
+}
+
+// Word is the findings' word on one device for one CVE.
+type Word string
+
+// The findings' words.
+const (
+	WordFinding  Word = "finding"  // an open finding of the CVE (or one handled as still affected)
+	WordQuestion Word = "question" // an open question about it: still a maybe
+	WordClear    Word = "clear"    // the device was checked and has neither: its own lines decided the CVE
+)
+
 func youHave(matched []MatchedAsset) YouHave {
 	out := HaveNo
 	for _, m := range matched {

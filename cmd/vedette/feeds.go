@@ -40,7 +40,8 @@ func feedsService(d deps) (*feeds.Service, error) {
 	// the OpenJDK facts are read only under a signature of the release keys
 	fd.VerifyRelease = releaseVerifier(d.PackTrust)
 	if d.Inventory != nil {
-		fd.Inventory = feedsInventory{d.Inventory}
+		reg := d.Reg
+		fd.Inventory = feedsInventoryWord{feedsInventory: feedsInventory{d.Inventory}, db: d.DB, on: func() bool { return reg == nil || reg.Enabled("findings") }}
 	}
 	db := d.DB
 	fd.Pins = func(ctx context.Context) ([]string, error) { return findings.PinnedCVEs(ctx, db) } // the catalogue keeps a finding's CVE

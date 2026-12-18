@@ -90171,8 +90171,9 @@ type FeedsGetFeedsCveIDOK struct {
 	// on no exploited list.
 	Matched  []FeedsGetFeedsCveIDOKMatchedItem `json:"matched"`
 	Modified NilString                         `json:"modified"`
-	// Devices that run the product but that the platform rules of the findings prove are not affected;
-	// left out of matched.
+	// Devices left out of matched because the findings decided them: the platform rules prove them not
+	// affected, or a device matched by its vendor only that the findings checked and hold neither a
+	// finding nor a question of the CVE for (its own lines decided it).
 	NotAffected  int         `json:"not_affected"`
 	NvdCheckedAt NilDateTime `json:"nvd_checked_at"`
 	// NVD's vulnStatus ("Analyzed", "Deferred" …); null until NVD answered.

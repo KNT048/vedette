@@ -290,6 +290,41 @@ func (s *Service) withoutNotAffected(ctx context.Context, v VulnRow, m []Matched
 	return slices.DeleteFunc(slices.Clone(m), func(a MatchedAsset) bool { return out[a.ID] })
 }
 
+// byFindingsWord reads the findings' word (FindingsWord) on the devices a vendor's name alone matched (maybe): a device the findings
+// checked with neither a finding nor a question of the CVE leaves the list (its own lines decided it: counted in not_affected), one with
+// an open finding is a yes, a question stays a maybe. A device matched by its product keeps its answer. A failed read keeps the list as
+// it is (INV-10).
+func (s *Service) byFindingsWord(ctx context.Context, v VulnRow, m []MatchedAsset) []MatchedAsset {
+	fw, ok := s.Inventory.(FindingsWord)
+	if !ok || !slices.ContainsFunc(m, func(a MatchedAsset) bool { return a.How == HaveMaybe }) {
+		return m
+	}
+	var ids []string
+	for _, a := range m {
+		if a.How == HaveMaybe {
+			ids = append(ids, a.ID)
+		}
+	}
+	words, err := fw.FindingsWord(ctx, v.CVE, ids)
+	if err != nil {
+		s.Log.WarnContext(ctx, "reading the findings' word on a CVE failed; answering by name", "cve", v.CVE, "error", err)
+		return m
+	}
+	out := make([]MatchedAsset, 0, len(m))
+	for _, a := range m {
+		if a.How == HaveMaybe {
+			switch words[a.ID] {
+			case WordClear:
+				continue
+			case WordFinding:
+				a.How = HaveYes
+			}
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
 // FeedsGetFeedsHot implements GET /feeds/hot (S-FEED-1, PRE-2, POST-2): the vulnerabilities added in the
 // window, grouped by product; rows are ordered you_have=yes first, then the number of CVEs, then the top EPSS.
 func (h *FeedHandlers) FeedsGetFeedsHot(ctx context.Context, params oas.FeedsGetFeedsHotParams) (*oas.FeedsGetFeedsHotOK, error) {
@@ -468,7 +503,7 @@ func (h *FeedHandlers) FeedsGetFeedsCveID(ctx context.Context, params oas.FeedsG
 		}
 		if match, on := h.s.matchOf(ctx, []Product{{v.Vendor, v.Product}}); listed && on {
 			all := match[v.Key()]
-			m := h.s.withoutNotAffected(ctx, v, all)
+			m := h.s.byFindingsWord(ctx, v, h.s.withoutNotAffected(ctx, v, all))
 			if m == nil {
 				m = []MatchedAsset{}
 			}

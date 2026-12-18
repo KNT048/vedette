@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -425,5 +426,51 @@ func TestOldTier_NeverAskedForByID(t *testing.T) {
 		if !hasCVE(t, e.db, c) {
 			t.Fatalf("%s left the catalogue while a pass reached it", c)
 		}
+	}
+}
+
+// The CVE Program's whole list, read for the old tier, stores an older record of a product the devices run and none other: the read of an
+// archive entry no longer stops at the window for an older one, it reads it and asks the tier.
+func TestOldTier_FillReadsTheListForTheDevicesProducts(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.only(cveOrgFeedID)
+	ctx := t.Context()
+	e.svc.DataDir = t.TempDir()
+	published := oldNow.AddDate(-3, 0, 0).Format(time.DateOnly)
+	other := oldNow.AddDate(-11, 0, 0).Format(time.DateOnly)
+	files := map[string][]byte{
+		"cves/2023/9xxx/CVE-2023-9001.json": recordJSON("CVE-2023-9001", published, `{"vendor":"acme","product":"box","versions":[{"version":"1.0","lessThan":"1.4","status":"affected"}]}`),
+		"cves/2023/9xxx/CVE-2023-9002.json": recordJSON("CVE-2023-9002", published, `{"vendor":"acme","product":"other","versions":[{"version":"1.0","lessThan":"1.4","status":"affected"}]}`),
+		"cves/2013/9xxx/CVE-2013-9003.json": recordJSON("CVE-2013-9003", other, `{"vendor":"acme","product":"box","versions":[{"version":"1.0","lessThan":"1.4","status":"affected"}]}`),
+	}
+	path := t.TempDir() + "/all.zip"
+	if err := os.WriteFile(path, dailyArchive(t, files), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	src, err := e.svc.st.source(ctx, cveOrgFeedID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func() {
+		t.Helper()
+		run := &recordRun{src: src, tl: newTally()}
+		if err := e.svc.readArchive(ctx, run, path, oldNow.Truncate(24*time.Hour), oldNow, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read() // no pass has counted every device: the window alone
+	for _, c := range []string{"CVE-2023-9001", "CVE-2023-9002", "CVE-2013-9003"} {
+		if hasCVE(t, e.db, c) {
+			t.Fatalf("%s kept before a pass counted every device", c)
+		}
+	}
+	e.svc.Reach = func(context.Context) (Reach, bool, error) { return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil }
+	read()
+	if !hasCVE(t, e.db, "CVE-2023-9001") || hasCVE(t, e.db, "CVE-2023-9002") || hasCVE(t, e.db, "CVE-2013-9003") {
+		t.Fatalf("kept by product and floor: %v %v %v", hasCVE(t, e.db, "CVE-2023-9001"), hasCVE(t, e.db, "CVE-2023-9002"), hasCVE(t, e.db, "CVE-2013-9003"))
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve_old WHERE cve = 'CVE-2023-9001'`); n != 1 {
+		t.Fatal("the stored record is not noted in the tier")
 	}
 }

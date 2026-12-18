@@ -140,6 +140,7 @@ var Operations = map[string]Operation{
 	"core_post_core_network_box_address_forget":                    {Method: "POST", Path: "/core/network/box-address/forget", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_management_confirm":                    {Method: "POST", Path: "/core/network/management/confirm", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_management_revert":                     {Method: "POST", Path: "/core/network/management/revert", MinRole: Admin, Tag: "core"},
+	"core_post_core_network_span_reapply":                          {Method: "POST", Path: "/core/network/span/reapply", MinRole: Admin, Tag: "core"},
 	"core_post_core_oidc_test":                                     {Method: "POST", Path: "/core/oidc/test", MinRole: Admin, Tag: "core"},
 	"core_post_core_setup":                                         {Method: "POST", Path: "/core/setup", MinRole: Public, Tag: "core"},
 	"core_post_core_setup_restore":                                 {Method: "POST", Path: "/core/setup/restore", MinRole: Public, Tag: "core"},

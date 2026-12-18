@@ -794,6 +794,13 @@ type Handler interface {
 	//
 	// POST /core/network/management/revert
 	CorePostCoreNetworkManagementRevert(ctx context.Context) (*CorePostCoreNetworkManagementRevertOK, error)
+	// CorePostCoreNetworkSpanReapply implements core_post_core_network_span_reapply operation.
+	//
+	// Set up the saved SPAN card on the box again now (also takes back control after the box stopped
+	// putting the setting back). 409 span_not_saved, span_card_missing, span_network_managed.
+	//
+	// POST /core/network/span/reapply
+	CorePostCoreNetworkSpanReapply(ctx context.Context) (*CorePostCoreNetworkSpanReapplyOK, error)
 	// CorePostCoreOidcTest implements core_post_core_oidc_test operation.
 	//
 	// Try reading the IdP discovery document.

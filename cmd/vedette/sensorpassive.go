@@ -127,6 +127,13 @@ func (s *spanSensor) SpanStats(ctx context.Context) (core.SpanMeasure, error) {
 	return core.SpanMeasure{Verdict: m.Verdict, PPS: m.PPS, OtherMACs: m.OtherMACs, LastPacket: m.LastPacket}, nil
 }
 
+func (s *spanSensor) SpanPort(ctx context.Context) (string, bool, error) {
+	if s.svc == nil {
+		return "", false, core.ErrNoSensor
+	}
+	return s.svc.SpanPort(ctx)
+}
+
 func (s *spanSensor) SetSpanPort(ctx context.Context, actor, iface string, span bool) error {
 	if s.svc == nil {
 		return core.ErrNoSensor

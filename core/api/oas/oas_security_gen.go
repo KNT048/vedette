@@ -141,6 +141,7 @@ var operationRolesSession = map[string][]string{
 	CorePostCoreNetworkBoxAddressForgetOperation:                   []string{},
 	CorePostCoreNetworkManagementConfirmOperation:                  []string{},
 	CorePostCoreNetworkManagementRevertOperation:                   []string{},
+	CorePostCoreNetworkSpanReapplyOperation:                        []string{},
 	CorePostCoreOidcTestOperation:                                  []string{},
 	CorePostCoreUpdatesApplyOperation:                              []string{},
 	CorePostCoreUpdatesBundleOperation:                             []string{},

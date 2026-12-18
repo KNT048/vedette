@@ -397,6 +397,19 @@ func (s *Service) spanStats(ctx context.Context, r sensorRow) (SpanStats, error)
 	return st, nil
 }
 
+// SpanPort reports what is stored of the card the sensor listens on: the interface ("" = the default card) and whether it is a SPAN port.
+// It reads the row only: it does not create it and does not ask the host, so a box that was never set up answers "", false.
+func (s *Service) SpanPort(ctx context.Context) (iface string, span bool, err error) {
+	r, err := s.row(ctx, s.db.Reader())
+	if errors.Is(err, ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return r.iface.String, r.span, nil
+}
+
 // SetInterface chooses the card the sensor listens on and whether it is a SPAN port (PRE-2, POST-2, INV-9). iface must be a card
 // of the box as the host reports it (Host.HostCards: the authority; never a list a sensor sent, so a sensor cannot steer
 // the capture onto a card it invented); a SPAN card has no IP address. Only when no host answers (container-only install)

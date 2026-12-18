@@ -122,6 +122,7 @@ const (
 	CorePostCoreNetworkBoxAddressForgetOperation                   OperationName = "CorePostCoreNetworkBoxAddressForget"
 	CorePostCoreNetworkManagementConfirmOperation                  OperationName = "CorePostCoreNetworkManagementConfirm"
 	CorePostCoreNetworkManagementRevertOperation                   OperationName = "CorePostCoreNetworkManagementRevert"
+	CorePostCoreNetworkSpanReapplyOperation                        OperationName = "CorePostCoreNetworkSpanReapply"
 	CorePostCoreOidcTestOperation                                  OperationName = "CorePostCoreOidcTest"
 	CorePostCoreSetupOperation                                     OperationName = "CorePostCoreSetup"
 	CorePostCoreSetupRestoreOperation                              OperationName = "CorePostCoreSetupRestore"

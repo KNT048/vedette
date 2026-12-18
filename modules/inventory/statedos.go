@@ -175,31 +175,50 @@ func statedReading(p productid.Product, version, source, seenAt string) *listed 
 	return &listed{id: id, reading: Reading{Source: source, Instance: instanceOS, Display: clip(p.Display, maxSwField), Version: v, CPE: cpe, Confidence: 0.9, FirstSeen: seenAt, SeenAt: seenAt}}
 }
 
-// withoutRepeated is wants without the device's own firmware (productid DeriveStatement) that another line of the device already holds:
-// a line of an operating system or firmware (a CPE of part o) whose own source is another with the same version (an nmap CPE read from the
-// device's page, an agent, a person). One firmware is one line, so a CVE it names is one finding, never two under two line keys.
+// withoutRepeated is wants without the device's own firmware (productid ReadOwnFirmware) that another line of the device already holds:
+// a line of an operating system or firmware (a CPE of part o) of the same maker (productid SameMaker of the CPE's vendor and the
+// firmware's brand) whose own source is another, with the same version (an nmap CPE read from the device's page, an agent, a person).
+// One firmware is one line, so a CVE it names is one finding, never two under two line keys; another maker's OS of the same version
+// (nmap's "Linux 2.6" on a phone stating firmware 2.6) is another product.
 func withoutRepeated(ctx context.Context, tx *sql.Tx, assetID string, wants []*listed) ([]*listed, error) {
 	if !slices.ContainsFunc(wants, func(w *listed) bool { return w.derived }) {
 		return wants, nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT ifnull(version, '') FROM inv_software WHERE asset_id = ? AND state = 'present'
+	rows, err := tx.QueryContext(ctx, `SELECT ifnull(version, ''), ifnull(cpe, '') FROM inv_software WHERE asset_id = ? AND state = 'present'
 		AND source NOT IN ('passive', 'snmp') AND (ifnull(cpe, '') LIKE 'cpe:2.3:o:%' OR ifnull(cpe, '') LIKE 'cpe:/o:%')`, assetID)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read the device's firmware lines: %w", err)
 	}
-	var held []string
+	type held struct{ version, vendor string }
+	var hs []held
 	for rows.Next() {
-		var v string
-		if err := rows.Scan(&v); err != nil {
+		var v, cpe string
+		if err := rows.Scan(&v, &cpe); err != nil {
 			_ = rows.Close()
 			return nil, fmt.Errorf("inventory: read the device's firmware lines: %w", err)
 		}
-		held = append(held, strings.ToLower(strings.TrimSpace(v)))
+		hs = append(hs, held{strings.ToLower(strings.TrimSpace(v)), cpeVendorOf(cpe)})
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, fmt.Errorf("inventory: read the device's firmware lines: %w", err)
 	}
 	return slices.DeleteFunc(wants, func(w *listed) bool {
-		return w.derived && slices.Contains(held, strings.ToLower(strings.TrimSpace(w.reading.Version)))
+		ver := strings.ToLower(strings.TrimSpace(w.reading.Version))
+		return w.derived && slices.ContainsFunc(hs, func(h held) bool { return h.version == ver && productid.SameMaker(w.id.vendor, h.vendor) })
 	}), nil
+}
+
+// cpeVendorOf is the vendor of a CPE in either form ("cpe:2.3:o:hp:..." and "cpe:/o:hp:..." are "hp"), "" when it has none.
+func cpeVendorOf(cpe string) string {
+	rest, ok := strings.CutPrefix(cpe, "cpe:2.3:")
+	if !ok {
+		if rest, ok = strings.CutPrefix(cpe, "cpe:/"); !ok {
+			return ""
+		}
+	}
+	parts := strings.SplitN(rest, ":", 3)
+	if len(parts) < 2 {
+		return ""
+	}
+	return strings.ReplaceAll(parts[1], `\`, "")
 }

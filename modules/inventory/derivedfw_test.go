@@ -198,3 +198,20 @@ func TestDerivedFirmwareOfALongModelIsWritten(t *testing.T) {
 	e.tick(time.Minute)
 	announceFirmware(e, grandstreamMAC, "Grandstream Networks, Inc.", strings.Repeat("GXP1610 ", 25), "Grandstream GXP1610 firmware 1.0.4.152")
 }
+
+// A line of another maker's OS that happens to have the same version (nmap's "Linux 2.6" guess of a phone's stack) is not the device's
+// firmware: the phone keeps its own firmware line beside it.
+func TestDerivedFirmwareIsNotAnotherMakersLineOfTheSameVersion(t *testing.T) {
+	e := newEnv(t)
+	ip := ipOf(grandstreamMAC)
+	announceFirmware(e, grandstreamMAC, "Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware 2.6")
+	if err := e.svc.ReplaceSoftware(e.ctx(), observe.AssetHint{IP: ip}, observe.Nmap, nil, []observe.Software{{Display: "Linux 2.6",
+		Vendor: "linux", Product: "linux kernel", Version: "2.6", CPE: "cpe:2.3:o:linux:linux_kernel:2.6:*:*:*:*:*:*:*", Confidence: 0.85}}); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(time.Minute)
+	announceFirmware(e, grandstreamMAC, "Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware 2.6") // the sync that reads both
+	if line, _, ver, _ := firmwareLine(e, e.idByMAC(grandstreamMAC)); line == "" || ver != "2.6" {
+		t.Errorf("the phone's firmware line beside another maker's OS of the same version: %q %q", line, ver)
+	}
+}

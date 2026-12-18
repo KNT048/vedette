@@ -338,7 +338,7 @@ detail is in its doc comment.
   the model at match time (findings INV-4k). The text must name the maker as words of its own; the card must be the maker's (`CardIsMaker`: the IEEE organisation of the card
   and the maker are one maker by string relation, never by a list's rows); the version must be one the generic reader understands
   (`versionscheme.Shape`) and orders only with another of its own shape and codes (`CompareShaped`). One firmware is one line: a line of
-  part o another source holds (an nmap CPE, an agent, a person) with the same version leaves the announcement without a line of its own
+  part o of the same maker another source holds (an nmap CPE, an agent, a person) with the same version leaves the announcement without a line of its own
   (`withoutRepeated`). A display longer than its field is clipped where a line is stored. `TestDerivedFirmware*` (`StaysWhenTheModelChanges`,
   `OfALongModelIsWritten`), `core/productid` `TestDeriveStatement`, `TestReadStatementForIsTheMakersFirmwareWhateverTheModel`.
 - **INV-45** An OS or firmware a person declared is a software line the matcher reads as the device's OS, and a stored decision on

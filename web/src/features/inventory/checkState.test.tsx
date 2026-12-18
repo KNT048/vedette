@@ -87,6 +87,7 @@ describe('Devices list: every device says where its check stands', () => {
       [red.id]: { check: { state: 'checking', checked_at: at, late: false, muted: false, reason: null } },
       [PHONE.id]: { risk: { code: 'checking', count: 0 }, check: { state: 'waiting_data', checked_at: null, late: false, muted: false, reason: null } },
       [AP.id]: { risk: null, check: { state: 'cannot_check', checked_at: at, late: false, muted: true, reason: 'version_unknown' } },
+      [BARE.id]: { risk: { code: 'checking', count: 0 }, check: { state: 'checking', checked_at: at, late: true, muted: false, reason: null } },
     }
     server.use(http.get(`${location.origin}/api/v1/inventory/devices`, () => HttpResponse.json({ ...real, items: real.items.map((d) => ({ ...d, ...patch[d.id] })) })))
     renderApp('/devices')
@@ -94,27 +95,37 @@ describe('Devices list: every device says where its check stands', () => {
     const row = (name: string) => within(table).getAllByRole('row').find((r) => within(r).queryByRole('link', { name }))!
     await waitFor(() => expect(within(row('CAM-YARD')).getByRole('link', { name: /^Version unknown: open the device/ })).toHaveAttribute('href', `/devices/${CAM.id}`), T)
     expect(row('CAM-YARD').querySelector('[data-detail="version_unknown"]')).not.toBeNull()
-    expect(within(row('odd-box')).getByText('Not checked')).toBeInTheDocument()
+    // a late check: the same badge code, worded "Check is late", never an endless spinner
+    expect(within(row('odd-box')).getByText('Check is late')).toBeInTheDocument()
+    expect(row('odd-box').querySelector('[data-detail="late"]')).not.toBeNull()
     expect(within(row('Pixel-9')).getByText('Waiting for data')).toBeInTheDocument()
     expect(within(row('AP-YARD')).getByText('Not checked')).toHaveAttribute('data-risk', 'muted')
     // a device with findings keeps its findings badge while it is checked again, with a spinner beside it
     const redRow = within(table).getAllByRole('row').find((r) => r.querySelector(`a[href="/devices/${red.id}?tab=findings&status=exploited"]`))!
     expect(within(redRow).getByTestId('rechecking')).toHaveTextContent('Checking again')
+    // a device that cannot be checked while its badge says what was found (maybe affected): a mark says it too
+    const both = real.items.find((d) => d.check?.state === 'cannot_check' && !d.check.muted && d.risk && d.risk.code !== 'cannot_check' && !patch[d.id])!
+    const bothRow = within(table).getAllByRole('row').find((r) => r.querySelector(`a[href^="/devices/${both.id}"]`))!
+    expect(within(bothRow).getByTestId('cannot-check-mark')).toHaveTextContent(/Version unknown|Not checked/)
     // a clean device that was checked says so, it does not read like one never checked ("–")
     const cleanRow = within(table).getAllByRole('row').find((r) => r.querySelector(`a[href="/devices/${clean.id}"]`))!
-    expect(cleanRow.querySelector('[data-risk="checked"]')).toHaveTextContent(/^Checked /)
+    expect(cleanRow.querySelector('[data-risk="checked"]')).toHaveTextContent('Checked') // a word, not a bare tick
     await expectNoA11yViolations()
   })
 
-  it('the Can\'t check chip lists the devices Vedette cannot check yet; the box gives the same answer (risk=cannot_check)', async () => {
+  it('"Can\'t check" is one set everywhere: the filter, Home\'s count and its link, a device whose badge is a finding badge included', async () => {
     const user = userEvent.setup()
-    const server = await get<{ items: DeviceRow[] }>('/inventory/devices?risk=cannot_check')
-    expect(server.items.map((d) => d.id)).toEqual(expect.arrayContaining([CAM.id, BARE.id, PHONE.id, AP.id]))
-    expect(server.items.every((d) => d.check?.state === 'cannot_check' && !d.check.muted)).toBe(true)
+    const rows = (await get<{ items: DeviceRow[] }>('/inventory/devices')).items
+    const cannot = rows.filter((d) => d.check?.state === 'cannot_check' && !d.check.muted)
+    // the sample has can't-check devices whose badge says something else (maybe affected, older build only)
+    expect(cannot.some((d) => d.risk && d.risk.code !== 'cannot_check')).toBe(true)
+    const o = await get<{ devices: { check: { cannot_check: number } } }>('/findings/overview')
+    expect(o.devices.check.cannot_check).toBe(cannot.length)
     renderApp('/devices')
     const table = await screen.findByRole('table', { name: 'Device list' }, T)
-    await toggleFilter(user, /^Can't check/)
-    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(server.items.length + 1), T)
+    await toggleFilter(user, new RegExp(`^Can't check ${cannot.length}$`))
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(cannot.length + 1), T)
+    for (const d of cannot) expect(within(table).getAllByRole('row').some((r) => r.querySelector(`a[href="/devices/${d.id}"]`))).toBe(true)
   })
 })
 
@@ -123,12 +134,20 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     renderApp(`/devices/${CAM.id}`, { role: 'operator' })
     const card = await screen.findByTestId('check-card', undefined, T)
     expect(card).toHaveTextContent('Vedette can\'t check this device yet')
-    expect(card).toHaveTextContent('Vedette knows it is a Hikvision DS-2CD2043G2, but not which version it runs.')
+    expect(card).toHaveTextContent('Known: Hikvision DS-2CD2043G2. Missing: which version it runs.')
     expect(within(card).getByRole('link', { name: 'turn on SNMP' })).toHaveAttribute('href', expect.stringContaining('#sources'))
     expect(await screen.findByText('No findings until Vedette knows a version', undefined, T)).toBeInTheDocument()
     expect(screen.queryByText('No open findings')).toBeNull()
     expect(screen.queryByTestId('checked-when')).toBeNull()
     await expectNoA11yViolations()
+  })
+
+  it('a device that cannot be checked and has CVEs to review: never "No open findings"; the not-checked state and the review link', async () => {
+    const nvr = (await get<{ items: DeviceRow[] }>('/inventory/devices')).items.find((d) => d.check?.state === 'cannot_check' && d.risk?.code === 'possible')!
+    renderApp(`/devices/${nvr.id}`, { role: 'operator' })
+    expect(await screen.findByText('No findings until Vedette knows a version', undefined, T)).toBeInTheDocument()
+    expect(screen.queryByText('No open findings')).toBeNull()
+    expect(screen.getByRole('link', { name: /needs? review/ })).toHaveAttribute('href', expect.stringContaining('tab=possible'))
   })
 
   it('a device Vedette knows nothing about: grey, and a phone gets only Don\'t ask', async () => {
@@ -151,10 +170,11 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     await user.type(within(dialog).getByRole('textbox', { name: /^Version/ }), '5.7.3')
     await user.click(within(dialog).getByRole('button', { name: 'Save version' }))
     await user.click(await within(dialog).findByRole('button', { name: 'Done' }, T))
-    expect(await screen.findByText('Checking against exploited CVEs…', undefined, T)).toBeInTheDocument()
+    expect(await screen.findByTestId('check-progress', undefined, T)).toHaveTextContent('Checking against exploited CVEs…')
     expect(screen.queryByTestId('check-card')).toBeNull()
     expect(await screen.findByTestId('checked-when', undefined, T)).toHaveTextContent(/^Checked /)
-    expect(screen.queryByText('Checking against exploited CVEs…')).toBeNull()
+    expect(screen.queryByTestId('check-progress')).toBeNull()
+    expect(screen.getByTestId('check-status')).toHaveTextContent(/^Checked /) // a screen reader hears the result
   })
 
   it('a version a source read is offered filled in, with where it comes from; a person still confirms it', async () => {
@@ -209,7 +229,8 @@ describe('Home: the clean claim names its scope', () => {
     renderApp('/')
     const line = await screen.findByTestId('home-coverage', undefined, T)
     expect(line).toHaveTextContent(`${c.checked} of ${m} devices checked`)
-    expect(line).toHaveAttribute('href', '/devices?q=risk%3Acannot_check')
+    expect(line).toHaveAttribute('href', '/devices?q=check%3Acannot_check')
+    expect(line).toHaveClass('link') // visibly a link
     expect(screen.queryByText('All clear')).toBeNull()
   })
 
@@ -220,16 +241,25 @@ describe('Home: the clean claim names its scope', () => {
     expect(await screen.findByText('Not every device checked', undefined, T)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/on the checked devices$/)
     expect(screen.getByText(/^38 devices can't be checked yet/)).toBeInTheDocument()
-    expect(screen.getByTestId('home-cannot-check')).toHaveAttribute('href', '/devices?q=risk%3Acannot_check')
+    expect(screen.getByTestId('home-cannot-check')).toHaveAttribute('href', '/devices?q=check%3Acannot_check')
     expect(screen.queryByText('All clear')).toBeNull()
+  })
+
+  it('devices a person chose not to be asked about are not checked either: no "All clear", the summary names the scope', async () => {
+    const real = await get<Record<string, unknown> & { devices: Record<string, unknown> }>('/findings/overview')
+    server.use(http.get(`${location.origin}/api/v1/findings/overview`, () => HttpResponse.json({ ...real, first: [], devices: { ...real.devices, check: { checked: 6, checking: 0, cannot_check: 0, muted: 3 } } })))
+    renderApp('/')
+    expect(await screen.findByText('Not every device checked', undefined, T)).toBeInTheDocument()
+    expect(screen.queryByText('All clear')).toBeNull()
+    expect(screen.getByText('6 checked · 3 not checked, you chose not to be asked')).toBeInTheDocument()
   })
 
   it('every device checked: All clear stays', async () => {
     const real = await get<Record<string, unknown> & { devices: Record<string, unknown> }>('/findings/overview')
-    server.use(http.get(`${location.origin}/api/v1/findings/overview`, () => HttpResponse.json({ ...real, first: [], devices: { ...real.devices, check: { checked: 12, checking: 0, cannot_check: 0, muted: 2 } } })))
+    server.use(http.get(`${location.origin}/api/v1/findings/overview`, () => HttpResponse.json({ ...real, first: [], devices: { ...real.devices, check: { checked: 12, checking: 0, cannot_check: 0, muted: 0 } } })))
     renderApp('/')
     expect(await screen.findByText('All clear', undefined, T)).toBeInTheDocument()
-    expect(screen.getByTestId('home-coverage')).toHaveTextContent('12 of 14 devices checked')
+    expect(screen.getByTestId('home-coverage')).toHaveTextContent('12 of 12 devices checked')
   })
 })
 

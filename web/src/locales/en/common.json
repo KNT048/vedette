@@ -138,6 +138,7 @@
       "checking": "Vedette is matching this device against the exploited CVEs. The result shows when the check ends.",
       "cannot_check": "Vedette can't check this device yet: nothing it knows of it has a version to match.",
       "waiting_data": "Vedette is still loading the exploited-vulnerability lists. It checks this device as soon as they are in.",
+      "late": "This check waits longer than usual. Vedette keeps trying; open the device to see when it was last checked.",
       "version_unknown": "Vedette knows what this device is or runs, but not which version, so no exploited CVE can be matched. Open it to add the version.",
       "nothing_known": "Vedette doesn't know what runs on this device, so it can't check it. Open it to see what would help."
     },
@@ -162,6 +163,7 @@
     "cannot_check_other": "Can't check yet",
     "detail": {
       "waiting_data": "Waiting for data",
+      "late": "Check is late",
       "version_unknown": "Version unknown",
       "nothing_known": "Not checked"
     }

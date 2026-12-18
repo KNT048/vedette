@@ -600,13 +600,16 @@ function FindingsTab({ id, summary, review, onOpen, activeId, check }: { id: str
   }, { replace: true, preventScrollReset: true })
   const none = summary && summary.open === 0 && !q && (!status || status === 'all')
   // "No open findings" only from a device that was checked: one still checking, waiting for the data or that cannot be checked says so
-  const unchecked = check?.state === 'checking' || check?.state === 'waiting_data'
+  const unchecked = !!check && check.state !== 'checked'
+  const reviewLink = <TextLink to={tabSearch(params, 'possible')}>{t('findings:device.reviewNote', { count: review })}</TextLink>
   return (
     <section id="device-findings" aria-label={t('findings:device.title')} className="grid gap-6">
-      {/* nothing open: a full empty state only when nothing waits below either (the CVEs maybe affected carry the tab then) */}
-      {none && review && !unchecked ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted"><ShieldCheck aria-hidden className="size-4 text-faint" />{t('findings:device.none')}
-          <TextLink to={tabSearch(params, 'possible')}>{t('findings:device.reviewNote', { count: review })}</TextLink></p>
-        : none ? <NoFindings check={check} fallback={<EmptyState icon={ShieldCheck} title={t('findings:device.none')}>{t('detail.noFindingsBody')}</EmptyState>} />
+      {/* nothing open: a device not checked says where its check stands (with the CVEs to review under it), never "No open findings";
+          a checked one gets the full empty state only when nothing waits below either (the CVEs maybe affected carry the tab then) */}
+      {none && unchecked ? <div className="grid gap-3"><NoFindings check={check} fallback={null} />{review ? <p className="text-sm">{reviewLink}</p> : null}</div>
+        : none && review ? <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted"><ShieldCheck aria-hidden className="size-4 text-faint" />{t('findings:device.none')}
+          {reviewLink}</p>
+        : none ? <EmptyState icon={ShieldCheck} title={t('findings:device.none')}>{t('detail.noFindingsBody')}</EmptyState>
         : <OpenList own pending={!params.get('status') && auto === undefined} state={{ group: 'device', status, q, device: id }} set={set} activeId={activeId} onOpen={onOpen} />}
       {handled ? <p className="text-meta"><TextLink to={`/findings?tab=closed&show=handled&device=${encodeURIComponent(id)}`}>{t('findings:device.handled', { count: handled })}</TextLink></p> : null}
     </section>
@@ -634,6 +637,7 @@ function Body() {
   const words = useOutcomeWords()
   const [adding, setAdding] = useState(false)
   const [addSeed, setAddSeed] = useState<string | undefined>() // the check card's "Add its firmware": the search typed in
+  const [addFirmware, setAddFirmware] = useState(false) // and whether the dialog asks for firmware (the version is what is missing)
   const [del, setDel] = useState(false)
   const [ign, setIgn] = useState(false)
   const [merging, setMerging] = useState(false)
@@ -774,7 +778,7 @@ function Body() {
       {a.ignored_at ? <IgnoredNotice d={d} /> : !a.approved ? <Approval d={d} /> : null}
       {declaredSoftwareOnly(a) ? <Notice tone="accent" title={t('declared.title')}>{t('declared.body')}</Notice> : null}
       {/* where its check stands when that needs a word or a step: can't check yet (with what to do), hidden, late */}
-      <CheckCard d={d} name={name} onAdd={(seed) => { setAddSeed(seed); setAdding(true) }} />
+      <CheckCard d={d} name={name} onAdd={(seed, firmware) => { setAddSeed(seed); setAddFirmware(firmware); setAdding(true) }} />
       <DeviceIncidents id={a.id} />
       <div className="grid items-start gap-x-8 gap-y-8 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0"><PageTabs label={t('detail.tabs.label')} tabs={tabs} /></div>
@@ -784,7 +788,7 @@ function Body() {
         </aside>
       </div>
       {findingsOn ? <FindingDrawer id={finding} onClose={() => openFinding(null)} /> : null}
-      <AddDeviceDialog open={adding} onOpenChange={(o) => { setAdding(o); if (!o) setAddSeed(undefined) }} deviceId={a.id} seed={addSeed} firmware={!!addSeed} />
+      <AddDeviceDialog open={adding} onOpenChange={(o) => { setAdding(o); if (!o) { setAddSeed(undefined); setAddFirmware(false) } }} deviceId={a.id} seed={addSeed} firmware={addFirmware} />
       {merging && admin && !a.is_box ? (
         <MergeFlow start={{ pickFor: { id: a.id, label: name, name: a.name, hostname: a.hostname, vendor: a.vendor, model: a.model, macs: (d.addresses ?? []).map((x) => x.mac).filter((x): x is string => !!x) },
           suggested: (d.possible_same ?? []).map((p) => ({ id: p.id, reason: p.reason, why: p.why })) }} onClose={() => setMerging(false)} onMerged={onMerged} />

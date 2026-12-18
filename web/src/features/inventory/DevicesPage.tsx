@@ -213,7 +213,7 @@ function DeviceSearch({ rows, top, now, query, same, bar, shown, count: withCoun
     { token: 'risk:exploited', label: t('search.chip.exploited'), count: count('risk', 'exploited') },
     { token: 'risk:update_recommended', label: t('search.chip.update'), count: count('risk', 'update_recommended') },
     // the devices Vedette cannot check yet (version unknown, or nothing known): the way to the coverage gap (Home's "Fix" leads here)
-    { token: 'risk:cannot_check', label: t('search.chip.cannotCheck'), count: count('risk', 'cannot_check') },
+    { token: 'check:cannot_check', label: t('search.chip.cannotCheck'), count: count('check', 'cannot_check') },
     { token: 'fragile', label: t('search.chip.fragile'), count: rows.filter((d) => d.fragile).length },
     { token: 'source:snmp', label: t('search.chip.snmp'), count: count('source', 'snmp') },
     { token: 'source:osquery', label: t('search.chip.osquery'), count: count('source', 'osquery') },

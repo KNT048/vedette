@@ -113,7 +113,7 @@ function NextAction({ item }: { item: FirstItem }) {
 }
 
 /** The devices Vedette can't check yet, in the Devices list (its filter). */
-const CANNOT_CHECK_LINK = `/devices?q=${encodeURIComponent('risk:cannot_check')}`
+const CANNOT_CHECK_LINK = `/devices?q=${encodeURIComponent('check:cannot_check')}`
 
 /** The added devices by check state (Overview.devices.check): M counts every added, watched device but the box itself (it reads its
  *  own packages), so "N of M devices checked" is not devices.total. */
@@ -121,11 +121,13 @@ function coverageOf(o: Overview) {
   // an answer without it (a hand-made one) counts nothing rather than break Home
   const c = o.devices.check ?? { checked: 0, checking: 0, cannot_check: 0, muted: 0 }
   const total = c.checked + c.checking + c.cannot_check + c.muted
-  return { ...c, total, partial: c.checking + c.cannot_check > 0 }
+  // a device a person chose not to be asked about is not checked either: it keeps the clean claim scoped
+  return { ...c, total, partial: c.checking + c.cannot_check + c.muted > 0 }
 }
 
 /** The headline when nothing is first to fix: all clear, or why Vedette cannot say so yet. "All clear" only when every device was
- *  checked: with devices that can't be checked yet (or are still checking) the clean claim names its scope. */
+ *  checked: with devices that can't be checked yet, still checking, or that a person chose not to be asked about, the clean claim
+ *  names its scope. */
 function Calm({ o, kevNotice }: { o: Overview; kevNotice: ReactNode }) {
   const { t } = useTranslation('feeds')
   const loading = useStillLoading()
@@ -137,13 +139,14 @@ function Calm({ o, kevNotice }: { o: Overview; kevNotice: ReactNode }) {
       <PageHeader lead={<Tag icon={ScanSearch}>{t('home.coverage.partial')}</Tag>}
         title={<Title>{o.open.findings ? t('home.coverage.nothingExploited') : t('home.coverage.noFindings')}</Title>}
         summary={cov.cannot_check ? <>{t('home.coverage.cannotCheck', { count: cov.cannot_check, formatted: fmtNumber(cov.cannot_check) })}{' '}<Link to={CANNOT_CHECK_LINK} className="link" data-testid="home-cannot-check">{t('home.coverage.show')}</Link></>
-          : t('home.coverage.checking', { count: cov.checking, formatted: fmtNumber(cov.checking) })} />
+          : cov.checking ? t('home.coverage.checking', { count: cov.checking, formatted: fmtNumber(cov.checking) })
+          : t('home.coverage.muted', { checked: fmtNumber(cov.checked), count: cov.muted, formatted: fmtNumber(cov.muted) })} />
     )
   }
   return (
     <PageHeader lead={<Tag tone="ok" icon={ShieldCheck}>{t('home.allClear')}</Tag>}
       title={<Title>{o.open.findings ? t('home.nothingExploited') : t('dash.emptyTitle')}</Title>}
-      summary={o.open.findings ? t('home.canWait') : t('dash.emptyBody', { count: o.devices.total })} />
+      summary={o.open.findings ? t('home.canWait') : t('dash.emptyBody', { count: coverageOf(o).total })} />
   )
 }
 
@@ -225,8 +228,8 @@ function Coverage({ o, fixes }: { o: Overview; fixes: string | null }) {
   const cov = coverageOf(o)
   const words = t('home.coverage.line', { count: cov.total, checked: fmtNumber(cov.checked), formatted: fmtNumber(cov.total) })
   const line = !cov.total ? null : cov.cannot_check
-    ? <Link to={CANNOT_CHECK_LINK} className="no-underline hover:text-muted hover:underline" title={t('home.coverage.lineTitle')} data-testid="home-coverage">{words}</Link>
-    : <span title={t('home.coverage.lineTitle')} data-testid="home-coverage">{words}</span>
+    ? <Link to={CANNOT_CHECK_LINK} className="link font-medium" title={t('home.coverage.lineTitle')} data-testid="home-coverage">{words}</Link>
+    : <span className="font-medium text-muted" title={t('home.coverage.lineTitle')} data-testid="home-coverage">{words}</span>
   if (!fixes && !line) return null
   return <>{fixes}{fixes && line ? <br /> : null}{line}</>
 }
@@ -308,7 +311,8 @@ function Waiting({ o }: { o: Overview }) {
     items.push(<ActionItem key="alerts" icon={BellRing} count={o.alerts.failed} tone="warn" to={admin ? '/settings/channels/history' : undefined}
       note={<span className="font-normal text-faint">{t('home.wait.alertsSent', { count: o.alerts.sent, formatted: fmtNumber(o.alerts.sent), days: o.alerts.days })}</span>}>{t('home.wait.alertsFailed', { count: o.alerts.failed })}</ActionItem>)
   }
-  if (o.input) items.push(<ActionItem key="input" icon={MessageCircleQuestion} count={o.input} to="/findings?tab=possible">{t('home.wait.input', { count: o.input })}</ActionItem>)
+  // what those devices wait for (a version, a product, a finding to confirm): not the same count as the devices Vedette can't check
+  if (o.input) items.push(<ActionItem key="input" icon={MessageCircleQuestion} count={o.input} to="/findings?tab=possible" note={<span className="font-normal text-faint">{t('home.wait.inputNote')}</span>}>{t('home.wait.input', { count: o.input })}</ActionItem>)
   // the public targets' exploited CVEs a scan found without proving them: in Needs review, counted apart from the open findings
   if (o.public_review) items.push(<ActionItem key="public" icon={Globe} count={o.public_review} to="/findings?tab=review">{t('home.wait.publicReview', { count: o.public_review })}</ActionItem>)
   if (o.possible.proposals) items.push(<ActionItem key="review" icon={Bot} count={o.possible.proposals} to="/findings?tab=review&show=confirm">{t('home.wait.review', { count: o.possible.proposals })}</ActionItem>)

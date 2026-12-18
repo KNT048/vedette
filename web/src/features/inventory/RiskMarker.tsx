@@ -6,7 +6,7 @@
 // checked never reads clean (Tenable's Assessed vs Discovered only, Rapid7's assessed_for_vulnerabilities).
 import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { CircleCheck, LoaderCircle } from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleDashed, Clock, LoaderCircle } from 'lucide-react'
 import { StatusBadge, type CheckDetail } from '@/components/common/status'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { DEVICE_STATUSES, type DeviceStatusCode } from '@/lib/statusCodes'
@@ -35,18 +35,38 @@ export const badgeOfRisk = (risk: DeviceRisk | null | undefined): DeviceBadgeVal
 
 /** What a checking or cannot_check badge says, from the check state: waiting for the data, version unknown, nothing known. */
 export const checkDetail = (check: DeviceCheckValue | undefined): CheckDetail | null =>
-  check?.state === 'waiting_data' ? 'waiting_data' : check?.state === 'cannot_check' ? check.reason : null
+  check?.state === 'waiting_data' ? 'waiting_data' : check?.state === 'checking' && check.late ? 'late' : check?.state === 'cannot_check' ? check.reason : null
 /** The device is being matched again while its badge shows what was found: a small spinner beside that badge. */
 const rechecking = (badge: DeviceBadgeValue, check: DeviceCheckValue | undefined) =>
   !!badge && badge.code !== 'checking' && (check?.state === 'checking' || check?.state === 'waiting_data')
 
-/** The small spinner beside a findings badge while the device is checked again (the badge keeps what was found). */
-function RecheckDot() {
+/** The small spinner beside a findings badge while the device is checked again (the badge keeps what was found); a clock when that
+ *  check is late, never an endless spinner. */
+function RecheckDot({ late }: { late: boolean }) {
   const { t } = useTranslation('inventory')
+  if (late) {
+    return (
+      <span className="inline-flex items-center text-warn" title={t('check.lateMark')} data-testid="recheck-late">
+        <Clock aria-hidden className="size-3.5" /><span className="sr-only">{t('check.lateMark')}</span>
+      </span>
+    )
+  }
   return (
     <span className="inline-flex items-center text-faint" title={t('check.rechecking')} data-testid="rechecking">
       <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
       <span className="sr-only">{t('check.rechecking')}</span>
+    </span>
+  )
+}
+
+/** A small mark beside another badge: the device cannot be checked yet (amber: its version is unknown; grey: nothing known). */
+function CannotCheckDot({ detail }: { detail: CheckDetail | null }) {
+  const { t } = useTranslation()
+  const words = t(`deviceStatus.detail.${detail === 'nothing_known' ? 'nothing_known' : 'version_unknown'}`)
+  const Icon = detail === 'nothing_known' ? CircleDashed : CircleAlert
+  return (
+    <span className={cn('inline-flex items-center', detail === 'nothing_known' ? 'text-faint' : 'text-warn')} title={words} data-testid="cannot-check-mark">
+      <Icon aria-hidden className="size-3.5" /><span className="sr-only">{words}</span>
     </span>
   )
 }
@@ -61,7 +81,10 @@ export function DeviceBadge({ id, badge, label, className, check, ...rest }: { i
   const count = badge.count
   const detail = checkDetail(check)
   const chip = <StatusBadge code={badge.code} count={count} older={badge.older_build} detail={detail} />
-  const dot = rechecking(badge, check) ? <RecheckDot /> : null
+  // the badge says what was found (maybe affected, older build only) while the device cannot be checked: a small mark says that too,
+  // so it never reads as checked (the "Can't check" filter holds it)
+  const dot = rechecking(badge, check) ? <RecheckDot late={!!check?.late} />
+    : badge.code !== 'cannot_check' && check?.state === 'cannot_check' && !check.muted ? <CannotCheckDot detail={checkDetail(check)} /> : null
   const to = deviceFindingsLink(id, badge.code)
   // already showing what it leads to (the device's Findings tab with that status, or the device itself): the badge, not a link to this page
   const at = new URL(to, 'http://x')
@@ -95,8 +118,8 @@ function QuietCheck({ check, className }: { check: NonNullable<DeviceCheckValue>
   if (check.state === 'checked') {
     const when = check.checked_at ? t('check.checkedAgo', { when: fmtRelative(check.checked_at) }) : t('check.checked')
     return (
-      <span className={cn('inline-flex items-center text-ok', className)} title={check.checked_at ? `${when} (${fmtDateTime(check.checked_at)})` : when} data-risk="checked">
-        <CircleCheck aria-hidden className="size-4" /><span className="sr-only">{when}</span>
+      <span className={cn('inline-flex items-center gap-1 whitespace-nowrap text-meta text-ok', className)} title={check.checked_at ? `${when} (${fmtDateTime(check.checked_at)})` : when} data-risk="checked">
+        <CircleCheck aria-hidden className="size-4" />{t('check.checked')}<span className="sr-only">{check.checked_at ? `, ${fmtRelative(check.checked_at)}` : ''}</span>
       </span>
     )
   }
@@ -111,7 +134,7 @@ type T = ReturnType<typeof useTranslation>['t']
 export const riskWord = (t: T, risk: DeviceRisk | null | undefined, check?: DeviceCheckValue) => {
   if (!risk) return ''
   const detail = risk.code === 'checking' || risk.code === 'cannot_check' ? checkDetail(check) : null
-  const usable = detail && (risk.code === 'checking' ? detail === 'waiting_data' : detail !== 'waiting_data')
+  const usable = detail && (risk.code === 'checking' ? detail === 'waiting_data' || detail === 'late' : detail === 'version_unknown' || detail === 'nothing_known')
   return usable ? t(`common:deviceStatus.detail.${detail}`) : t(`common:deviceStatus.${risk.code}`, { count: risk.count })
 }
 /** What the marker says to a screen reader and on hover, and where it leads. */

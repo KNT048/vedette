@@ -7,7 +7,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BellOff, CircleDashed, Hourglass, LoaderCircle, Pencil, Plus } from 'lucide-react'
+import { BellOff, CircleDashed, Clock, Hourglass, LoaderCircle, Pencil, Plus } from 'lucide-react'
 import { Notice } from '@/components/common/PageHeader'
 import { EmptyState } from '@/components/common/States'
 import { Slot } from '@/components/common/Slot'
@@ -64,20 +64,27 @@ export function versionTarget(d: DeviceDetail): VersionTarget {
   const line = a.software.find((s) => !s.not_installed && !hasVersion(s.version ?? '') && s.can_correct !== false)
   if (line) return { kind: 'line', sw: line }
   const reading = d.applied?.os
-  if (reading && hasVersion(reading.value)) return { kind: 'os', reading }
+  // a reading the same as the OS the device already shows adds nothing a person could confirm
+  const same = (x: string, y: string | undefined) => !!y && x.trim().toLowerCase() === y.trim().toLowerCase()
+  if (reading && hasVersion(reading.value) && !same(reading.value, a.os?.value)) return { kind: 'os', reading }
   if (a.os && a.os.basis !== 'guess' && !hasVersion(a.os.value)) return { kind: 'os' }
   const vendor = d.applied?.vendor?.value ?? a.vendor?.value ?? ''
   const model = d.applied?.model?.value ?? a.model?.value ?? ''
   return { kind: 'add', seed: [vendor, model].filter(Boolean).join(' ') }
 }
 
-/** What the device is known as, for "Vedette knows it is a <…>": its model, else its first software line, else its OS. */
-const knownAs = (d: DeviceDetail) => {
+/** What is known of the device, from the same values its page shows (the About rail's model, the Software tab's line, the OS): never a
+ *  claim of what it is. `unconfirmed`: the value is one a source applied (INV-67), said so beside it. */
+const knownAs = (d: DeviceDetail): { what: string; unconfirmed: boolean } => {
   const a = d.asset
+  // the page shows an applied value in place of the field (About: "· from its …, not confirmed"): so does this line
   const model = d.applied?.model?.value ?? a.model?.value
   const vendor = d.applied?.vendor?.value ?? a.vendor?.value
-  if (model) return vendor && !model.toLowerCase().startsWith(vendor.toLowerCase()) ? `${vendor} ${model}` : model
-  return a.software.find((s) => !s.not_installed)?.display ?? d.applied?.os?.value ?? a.os?.value ?? ''
+  const withVendor = !!vendor && !!model && !model.toLowerCase().startsWith(vendor.toLowerCase())
+  if (model) return { what: withVendor ? `${vendor} ${model}` : model, unconfirmed: !!d.applied?.model || (withVendor && !!d.applied?.vendor) }
+  const line = a.software.find((s) => !s.not_installed)?.display
+  if (line) return { what: line, unconfirmed: false }
+  return { what: a.os?.value ?? d.applied?.os?.value ?? '', unconfirmed: !a.os && !!d.applied?.os }
 }
 
 /** When a check ends (checking → anything else) the device's findings and Home are read again: what the match found shows at once. */
@@ -85,7 +92,8 @@ export function useCheckEnded(check: DeviceCheckValue) {
   const qc = useQueryClient()
   const was = useRef(check?.state)
   useEffect(() => {
-    if (was.current === 'checking' && check && check.state !== 'checking') void qc.invalidateQueries({ queryKey: ['findings'] })
+    // the end of a check, or of the wait for the first data load: what the match found shows at once
+    if ((was.current === 'checking' || was.current === 'waiting_data') && check && check.state !== was.current) void qc.invalidateQueries({ queryKey: ['findings'] })
     was.current = check?.state
   }, [check, qc])
 }
@@ -100,19 +108,21 @@ export function CheckedWhen({ check }: { check: DeviceCheckValue }) {
 /** The Findings tab when the device has no open finding, by its check state: only a checked device says "No open findings". */
 export function NoFindings({ check, fallback }: { check: DeviceCheckValue; fallback: React.ReactNode }) {
   const { t } = useTranslation('inventory')
+  // a late check: the card above says it; here only that there is no result yet
+  if (check?.state === 'checking' && check.late) return <EmptyState icon={Clock} title={t('check.lateTitle')} />
   if (check?.state === 'checking') {
     return (
-      <div role="status" data-testid="check-progress">
-        <EmptyState icon={LoaderCircle} title={t(check.late ? 'check.lateTitle' : 'check.runningTitle')}>
-          {check.late ? t('check.lateBody') : t('check.runningBody')}
+      <div data-testid="check-progress">
+        <EmptyState icon={LoaderCircle} title={t('check.runningTitle')}>
+          {t('check.runningBody')}
           {/* progress without a promise of time (the match queue can be busy): a bar that moves while the check runs */}
-          {check.late ? null : <span aria-hidden className="skeleton mx-auto mt-3 block h-1 w-40 rounded-full" />}
+          <span aria-hidden className="skeleton mx-auto mt-3 block h-1 w-40 rounded-full" />
         </EmptyState>
       </div>
     )
   }
   if (check?.state === 'waiting_data') return <EmptyState icon={Hourglass} title={t('check.waitingTitle')}>{t('check.waitingBody')}</EmptyState>
-  if (check?.state === 'cannot_check') return <EmptyState icon={CircleDashed} title={t('check.noneTitle')}>{t(check.muted ? 'check.noneBodyMuted' : 'check.noneBody')}</EmptyState>
+  if (check?.state === 'cannot_check') return <EmptyState icon={CircleDashed} title={t('check.noneTitle')}>{check.muted ? null : t('check.noneBody')}</EmptyState>
   return <>{fallback}</>
 }
 
@@ -121,14 +131,22 @@ export function NoFindings({ check, fallback }: { check: DeviceCheckValue; fallb
  * there), a hidden one (one quiet line, Show again), and a check that is late. One card, short words, the actions that fit the device;
  * nothing for a device that is checking (its badge and the Findings tab say it), checked, the box, a device not added, findings off.
  */
-export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; onAdd: (seed?: string) => void }) {
+export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; onAdd: (seed: string | undefined, firmware: boolean) => void }) {
+  const { t } = useTranslation('inventory')
   const a = d.asset
+  const c = d.check
   const can = useCan('operator')
   const out = useIdentityOutcome({ id: a.id, name })
   const [editing, setEditing] = useState<VersionTarget | null>(null)
   return (
     <>
       <CardBody d={d} onAdd={onAdd} onEdit={setEditing} />
+      {/* always there, so a screen reader hears where the check stands when it changes (the card and the progress come and go) */}
+      <p role="status" className="sr-only" data-testid="check-status">
+        {!c ? '' : c.state === 'checking' ? t(c.late ? 'check.lateMark' : 'check.runningTitle') : c.state === 'waiting_data' ? t('check.waitingTitle')
+          : c.state === 'checked' ? (c.checked_at ? t('check.checkedAgo', { when: fmtRelative(c.checked_at) }) : t('check.checked'))
+          : t(c.muted ? 'check.mutedNotice' : c.reason === 'version_unknown' ? 'check.versionTitle' : 'check.nothingTitle')}
+      </p>
       {/* outside the card: a saved version makes the device checking, the card goes, and the dialog stays to say what came of it */}
       {editing?.kind === 'line' ? <VersionDialog sw={editing.sw} assetId={a.id} deviceName={name} onClose={() => setEditing(null)} /> : null}
       {can ? <OsDialog d={d} out={out} suggested={editing?.kind === 'os' ? editing.reading?.value : undefined} open={editing?.kind === 'os'} onOpenChange={(v) => { if (!v) setEditing(null) }} /> : null}
@@ -136,7 +154,7 @@ export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; o
   )
 }
 
-function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (seed?: string) => void; onEdit: (v: VersionTarget) => void }) {
+function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (seed: string | undefined, firmware: boolean) => void; onEdit: (v: VersionTarget) => void }) {
   const { t } = useTranslation('inventory')
   const check = d.check
   const a = d.asset
@@ -146,7 +164,7 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (seed?: string
   if (!check) return null
   if (check.state === 'checking' && check.late) {
     return (
-      <Notice tone="warn" role="status" data-testid="check-card" title={t('check.lateNotice')}>
+      <Notice tone="warn" role="note" data-testid="check-card" title={t('check.lateNotice')}>
         {check.checked_at ? t('check.lateLast', { when: fmtRelative(check.checked_at) }) : t('check.lateNever')}
       </Notice>
     )
@@ -173,11 +191,12 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (seed?: string
   const reading = target.kind === 'os' ? target.reading : undefined
   const ports = a.services.length
   const open = () => {
-    if (target.kind === 'add') onAdd(target.seed || undefined)
+    if (target.kind === 'add') onAdd(target.seed || undefined, versionKnown)
     else onEdit(target)
   }
-  const what = knownAs(d)
-  const body = versionKnown ? (what ? t('check.versionBody', { what }) : t('check.versionBodyBare')) : t(`check.nothingBody.${bodyKey(a)}`)
+  const known = knownAs(d)
+  const what = known.unconfirmed ? t('check.unconfirmed', { what: known.what }) : known.what
+  const body = versionKnown ? (known.what ? t('check.versionBody', { what }) : t('check.versionBodyBare')) : t(`check.nothingBody.${bodyKey(a)}`)
   const tried = ports ? t('check.tried', { count: ports }) : ''
   return (
     <Notice tone={versionKnown ? 'warn' : 'off'} role="note" data-testid="check-card"

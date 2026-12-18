@@ -19,6 +19,12 @@
 // Bad files, bad claims and pages that cannot be read are listed in the summary and never stop the run; it fails only when the
 // reviewed feed cannot be read whole or a file cannot be written.
 //
+// With --identity-submissions DIR it also builds the identity feed (identity.go): the identity submissions under DIR (a top-level
+// directory of their own, never the research submissions) and the maintainer's identity withdrawals (--identity-maintainer) are
+// checked and merged into the feed at --identity-out, rewritten only when its items change; --identity-summary is the Markdown the
+// maintainer reviews before signing it, and --identity-known the verdicts of the public-data checks (default: identity-known.json
+// next to --identity-out). An NVD API key, when one is set in NVD_API_KEY, is sent to NVD only.
+//
 // With --openjdk-dir DIR it also writes the facts of the OpenJDK Vulnerability Group's advisories (openjdk.go), read from the pages a
 // person saved by hand into DIR (YYYY-MM-DD.html, an optional .meta, and index.html; nothing is fetched), to --openjdk-out (default:
 // openjdk.json next to --out), the file there being the current one whose version is counted on from. Without --submissions only
@@ -35,6 +41,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -57,10 +64,13 @@ func main() {
 	}
 }
 
-var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--maintainer DIR] --out FILE --summary FILE [--report FILE]] [--openjdk-dir DIR [--openjdk-out FILE]]")
+var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--maintainer DIR] --out FILE --summary FILE [--report FILE]] " +
+	"[--identity-submissions DIR [--identity-maintainer DIR] --identity-out FILE --identity-summary FILE [--identity-known FILE]] " +
+	"[--openjdk-dir DIR [--openjdk-out FILE]]")
 
 func newAggregator() *aggregator {
-	return &aggregator{read: evidence.NewReader(), cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4}
+	return &aggregator{read: evidence.NewReader(), cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4,
+		idSources: defaultIdentitySources()}
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggregator) error {
@@ -76,14 +86,23 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	reportPath := fs.String("report", "", "where to write the run's report as JSON for a release tool (optional)")
 	maxTime := fs.Duration("max-time", 40*time.Minute, "time for every fetch of the run; pages not read by then are tried on the next run")
 	ojDir := fs.String("openjdk-dir", "", "the directory of the OpenJDK advisory pages saved by hand (YYYY-MM-DD.html, .meta, index.html); read only, never fetched")
+	idSubs := fs.String("identity-submissions", "", "the directory of identity submission files (a top-level directory of its own, outside --submissions)")
+	idMaintainer := fs.String("identity-maintainer", "", "the directory of the maintainer's identity withdrawal files")
+	idOut := fs.String("identity-out", "", "the identity feed file to read and update (identity.json)")
+	idSummary := fs.String("identity-summary", "", "where to write the identity feed's Markdown summary for the reviewer")
+	idKnown := fs.String("identity-known", "", "the verdicts of the public-data checks to read and update (default: identity-known.json next to --identity-out)")
 	ojOut := fs.String("openjdk-out", "", "the OpenJDK facts file to read and update (default: openjdk.json next to --out)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return errUsage
 	}
-	research := *subs != ""
-	if fs.NArg() > 0 || *maxTime <= 0 || research && (*out == "" || *summary == "") || !research && *ojDir == "" ||
-		*ojDir != "" && *ojOut == "" && *out == "" {
+	research, identity := *subs != "", *idSubs != ""
+	if fs.NArg() > 0 || *maxTime <= 0 || research && (*out == "" || *summary == "") || !research && !identity && *ojDir == "" ||
+		*ojDir != "" && *ojOut == "" && *out == "" || identity && (*idOut == "" || *idSummary == "") ||
+		research && identity && (nested(*subs, *idSubs) || nested(*idSubs, *subs)) {
 		return errUsage
+	}
+	if identity && *idKnown == "" {
+		*idKnown = filepath.Join(filepath.Dir(*idOut), identityKnownFile)
 	}
 	if *ojDir != "" && *ojOut == "" {
 		*ojOut = filepath.Join(filepath.Dir(*out), openjdkfacts.File)
@@ -92,6 +111,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 		if err := a.research(ctx, *subs, *out, *summary, *maintainer, *reportPath, *maxTime, stdout); err != nil {
 			return err
 		}
+	}
+	if identity {
+		rep, err := a.identity(ctx, identityRun{subs: *idSubs, maintainer: *idMaintainer, out: *idOut, known: *idKnown, summary: *idSummary}, *maxTime)
+		if err != nil {
+			return err
+		}
+		_, _ = fmt.Fprint(stdout, identityLine(rep))
 	}
 	if *ojDir != "" {
 		return runOpenJDK(*ojDir, *ojOut, a.now(), stdout, stderr)
@@ -151,4 +177,15 @@ func writeFile(path string, data []byte) error {
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
 	return nil
+}
+
+// nested says dir is inner or inside it: the identity submissions are never read as research submissions, nor the other way.
+func nested(outer, inner string) bool {
+	o, err1 := filepath.Abs(outer)
+	i, err2 := filepath.Abs(inner)
+	if err1 != nil || err2 != nil {
+		return true
+	}
+	r, err := filepath.Rel(o, i)
+	return err == nil && (r == "." || r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)))
 }

@@ -236,6 +236,36 @@ describe('Possible findings under Needs review', () => {
     expect(document.querySelector('[data-status="possible"]')).toHaveTextContent('1 older-build only')
   })
 
+  it('AI calls that fail are told: the pause with its time and reason, the last failure and where to fix the model, not "checking"', async () => {
+    const { server } = await import('@/test/server')
+    const { http, HttpResponse } = await import('msw')
+    const stopped = 'The AI failed on 3 calls in a row (The AI provider returned an error for researching CVEs (Gateway model: provider server error (HTTP 524))); the research goes on later.'
+    const run = { running: false, total: 200, done: 0, lines_total: 903, lines_done: 0, advisory: 0, proposals: 0, readings: 0, undecided: 0, failed: 3, stopped, by: 'system', started_at: '2026-12-18T02:39:00Z', finished_at: '2026-12-18T02:45:00Z' }
+    server.use(http.get('*/api/v1/findings/possible/check', () => HttpResponse.json({ ready: true, reason: null, run,
+      last_failure: { at: '2026-12-18T02:44:59Z', reason: 'The AI provider returned an error for researching CVEs (Gateway model: provider server error (HTTP 524))' },
+      paused_until: '2026-12-18T03:45:00Z' })))
+    renderApp('/findings?tab=review')
+    await review()
+    const status = await screen.findByTestId('ai-status', {}, T)
+    expect(await within(status).findByText(/^Paused until .*: The AI failed on 3 calls in a row/, {}, T)).toBeInTheDocument()
+    expect(within(status).queryByText(/Your AI is checking/)).toBeNull()
+    const fail = within(status).getByTestId('ai-last-failure')
+    expect(fail).toHaveAttribute('title', expect.stringContaining('HTTP 524'))
+    expect(within(fail).getByRole('link', { name: 'Check the AI model' })).toHaveAttribute('href', '/settings/ai')
+  })
+
+  it('a person\'s check that runs while the automatic research rests reads as running, not paused', async () => {
+    const { server } = await import('@/test/server')
+    const { http, HttpResponse } = await import('msw')
+    const run = { running: true, total: 40, done: 5, lines_total: 40, lines_done: 5, advisory: 0, proposals: 0, readings: 0, undecided: 0, failed: 0, stopped: null, by: 'admin', started_at: '2026-12-18T03:00:00Z', finished_at: null }
+    server.use(http.get('*/api/v1/findings/possible/check', () => HttpResponse.json({ ready: true, reason: null, run, last_failure: null, paused_until: '2026-12-18T03:45:00Z' })))
+    renderApp('/findings?tab=review')
+    await review()
+    const status = await screen.findByTestId('ai-status', {}, T)
+    expect(await within(status).findByText('Your AI is checking 5 of 40', {}, T)).toBeInTheDocument()
+    expect(within(status).queryByText(/Paused/)).toBeNull()
+  })
+
   it('the last check says only what it decided: no line of zeros', async () => {
     const { server } = await import('@/test/server')
     const { http, HttpResponse } = await import('msw')

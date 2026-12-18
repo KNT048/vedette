@@ -292,6 +292,9 @@ func (s *Service) watchBudget(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := s.watchFailing(ctx); err != nil && !errors.Is(err, ErrAlertOff) {
+		sendErr = errors.Join(sendErr, err)
+	}
 	if sendErr != nil {
 		return fmt.Errorf("ai: send the budget alert: %w", sendErr)
 	}

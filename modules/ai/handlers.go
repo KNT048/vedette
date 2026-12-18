@@ -113,10 +113,10 @@ func (h *AIHandlers) AiPutAiConfig(ctx context.Context, req *oas.AiPutAiConfigRe
 }
 
 // AiGetAiProfiles implements GET /ai/profiles (viewer).
-func (h *AIHandlers) AiGetAiProfiles(context.Context) (*oas.AiGetAiProfilesOK, error) {
+func (h *AIHandlers) AiGetAiProfiles(ctx context.Context) (*oas.AiGetAiProfilesOK, error) {
 	return convert[oas.AiGetAiProfilesOK](struct {
 		Items []ProfileView `json:"items"`
-	}{h.svc.Profiles()})
+	}{h.svc.ProfilesWithHealth(ctx)})
 }
 
 // AiPostAiProfiles implements POST /ai/profiles (admin).

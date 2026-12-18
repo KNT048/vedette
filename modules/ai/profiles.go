@@ -43,6 +43,8 @@ type ProfileView struct {
 	Usable        bool      `json:"usable"`
 	UsedMonth     int       `json:"used_month"`
 	LastTest      *LastTest `json:"last_test"`
+	// Health is what the profile's real calls did in the last 24 hours (health.go); nil when it made none, or in a list read without it.
+	Health *ProfileHealth `json:"health"`
 }
 
 // LastTest is the last connection test of a saved profile as it is saved (S-AI-1): when, whether it worked, and on failure the

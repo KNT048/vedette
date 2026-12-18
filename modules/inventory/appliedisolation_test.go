@@ -36,7 +36,9 @@ var appliedReaders = []string{
 var appliedNames = []string{"SetApplied", "setApplied", "ApplyIdentity", "EffectiveIdentity", "effectiveIdentity", "appliedRowsOf", "RejectedApplied",
 	"rejectedOf", "RejectApplied", "UndoRejectApplied", "IdentityGates", "ResetIdentityGate", "IdentityLapse", "WithdrawSource", "moveApplied",
 	"recheckApplied", "admit", "atOrBelow", "SourceRecog", "SourceAI", "appliedSources", "fieldDemoted", "gates", "appliedGates",
-	"applyRecog", "reapplyRecog", "recogApplied", "appliedShown", "appliedShownAll", "AppliedIdentity", "AppliedShown"}
+	"applyRecog", "reapplyRecog", "recogApplied", "appliedShown", "appliedShownAll", "AppliedIdentity", "AppliedShown",
+	// the readers that return what a page shows from an applying source, and the field that carries it (Device.ShownApplied, Detail.ShownApplied)
+	"DevicesPage", "DetailPage", "ExportCSV", "ShownApplied"}
 
 // appliedUsers: "path" is every function of the file, "path:Func" one function ("(decl)": the declarations outside functions).
 var appliedUsers = []string{
@@ -59,10 +61,15 @@ var appliedUsers = []string{
 	"modules/inventory/recog.go:rederive",                                               // what Recog applies follows the readings
 	"modules/inventory/reads.go:filtered",                                               // the list, its search and the export show the effective identity
 	"modules/inventory/reads.go:DetailPage",                                             // the device page shows it
-	"modules/inventory/types.go:(decl)",                                                 // Device.Applied, Detail.Applied (set by the page and the export only)
+	"modules/inventory/types.go:(decl)",                                                 // Device.ShownApplied, Detail.ShownApplied (set by the page and the export only)
 	"modules/inventory/csv.go:ExportCSV",                                                // the export's maker, model and not_confirmed
 	"modules/inventory/handlers.go:InventoryPostInventoryDevicesIDIdentityFieldNotThis", // a person's Not this of an applied value
 	"modules/inventory/handlers.go:InventoryPostInventoryDevicesIDIdentityFieldNotThisUndo",
+	"modules/inventory/handlers.go:InventoryGetInventoryDevices",   // the list (DevicesPage)
+	"modules/inventory/handlers.go:InventoryGetInventoryDevicesID", // the device page (DetailPage)
+	"modules/inventory/handlers.go:InventoryGetInventoryExportCsv", // the export (ExportCSV)
+	"modules/inventory/reads.go:DevicesPage",
+	"modules/inventory/devicesquery.go:shows",                                           // the search's text matches an applied value the row shows
 	"modules/inventory/handlers.go:InventoryGetInventoryIdentityGates",                  // the window of each source's field
 	"modules/inventory/handlers.go:InventoryPostInventoryIdentityGatesSourceFieldReset", // an admin lifts a demotion
 	"cmd/vedette/inventory.go:inventoryJobs",                                            // the job identity-lapse

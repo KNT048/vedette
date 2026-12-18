@@ -107,7 +107,7 @@ func newEnv(t *testing.T, opts ...opt) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(inventory.WaitRecogPasses) // before the database closes
+	t.Cleanup(svc.WaitRecogPasses) // before the database closes
 	e.svc = svc
 	return e
 }

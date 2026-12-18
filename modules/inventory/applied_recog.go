@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"github.com/knt048/vedette/content/devicetypes"
@@ -73,7 +74,7 @@ func recogModelOK(model string, texts []string) bool {
 // recogApplyRevision names the gate table and the rules of this file: a box reads its texts again once when it changes (RecogPass).
 func recogApplyRevision(g gateTable) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "recog-apply 1\n%v\n", g[SourceRecog])
+	_, _ = fmt.Fprintf(h, "recog-apply 1\n%v\n", g[SourceRecog]) // a hash never fails to write
 	return hex.EncodeToString(h.Sum(nil))[:8]
 }
 
@@ -222,27 +223,92 @@ func (s *Service) applyRecog(ctx context.Context, tx *sql.Tx, id string) error {
 	return err
 }
 
-// recogPasses are the background passes of recogReapply (a test waits on it).
-var recogPasses sync.WaitGroup
+// recogBackground is Recog's pass over every device in the background: one at a time (a request during a pass makes it run once
+// more, never a second pass beside it), ended by the service's life (EndWith), a panic logged and survived.
+type recogBackground struct {
+	mu      sync.Mutex
+	running bool
+	again   bool
+	runs    int             // passes started, for the tests
+	life    context.Context // EndWith; nil: no end but the process's
+	wg      sync.WaitGroup
+}
+
+// EndWith ties the service's background work to ctx (the server's life): a pass running when it ends stops at its next read or write.
+func (s *Service) EndWith(ctx context.Context) {
+	s.recogBg.mu.Lock()
+	defer s.recogBg.mu.Unlock()
+	s.recogBg.life = ctx
+}
 
 // recogReapply is Recog's OnReapply hook: one device (a person's undo) is read again in the request, at once, so the answer and the
-// next page show the value; every device (a reset, the switch on, a lifted demotion) in the background, paged.
+// next page show the value; every device (a reset, the switch on, a lifted demotion) in the background (recogPassAll).
 func (s *Service) recogReapply(ctx context.Context, assetID string) {
-	if assetID != "" {
-		if err := s.db.Write(ctx, func(tx *sql.Tx) error { return s.applyRecog(ctx, tx, assetID) }); err != nil {
-			s.log.WarnContext(ctx, "inventory: Recog could not apply again to a device", "device", assetID, "error", err)
-		}
+	if assetID == "" {
+		s.recogPassAll(ctx)
 		return
 	}
-	bg := context.WithoutCancel(ctx)
-	recogPasses.Add(1)
+	if err := s.db.Write(ctx, func(tx *sql.Tx) error { return s.applyRecog(ctx, tx, assetID) }); err != nil {
+		s.log.WarnContext(ctx, "inventory: Recog could not apply again to a device", "device", assetID, "error", err)
+	}
+}
+
+// recogPassAll runs reapplyRecog in the background, cut loose from the request (store.Detach) and ended by the service's life.
+func (s *Service) recogPassAll(ctx context.Context) {
+	b := &s.recogBg
+	b.mu.Lock()
+	if b.running {
+		b.again = true
+		b.mu.Unlock()
+		return
+	}
+	b.running = true
+	bg := store.Detach(ctx)
+	if b.life != nil {
+		bg = lifeOf{Context: bg, life: b.life} //nolint:contextcheck // the pass outlives the request and ends with the service
+	}
+	b.wg.Add(1)
+	b.mu.Unlock()
 	go func() {
-		defer recogPasses.Done()
-		if err := s.reapplyRecog(bg); err != nil {
-			s.log.WarnContext(bg, "inventory: Recog could not apply again", "error", err)
+		defer b.wg.Done()
+		for {
+			b.mu.Lock()
+			b.runs++
+			b.mu.Unlock()
+			s.recogPassOnce(bg)
+			b.mu.Lock()
+			if !b.again || bg.Err() != nil {
+				b.running, b.again = false, false
+				b.mu.Unlock()
+				return
+			}
+			b.again = false // the requests made during this pass: one more pass covers them all
+			b.mu.Unlock()
 		}
 	}()
 }
+
+// recogPassOnce is one background pass; an error or a panic is logged, and the next request runs it again.
+func (s *Service) recogPassOnce(ctx context.Context) {
+	defer func() {
+		if r := recover(); r != nil {
+			s.log.ErrorContext(ctx, "inventory: Recog's pass over every device stopped", "panic", fmt.Sprint(r))
+		}
+	}()
+	if err := s.reapplyRecog(ctx); err != nil && ctx.Err() == nil {
+		s.log.WarnContext(ctx, "inventory: Recog could not apply again", "error", err)
+	}
+}
+
+// lifeOf has the values of its Context and the deadline, done channel and error of life.
+type lifeOf struct {
+	context.Context
+	life context.Context
+}
+
+func (c lifeOf) Deadline() (time.Time, bool) { return c.life.Deadline() }
+func (c lifeOf) Done() <-chan struct{}       { return c.life.Done() }
+func (c lifeOf) Err() error                  { return c.life.Err() }
 
 // reapplyRecog runs applyRecog over every device with a reading or a Recog value, a page of devices per write: the switch turned
 // on, an admin's reset, an undo that lifted a demotion.

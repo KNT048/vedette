@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -831,7 +832,7 @@ func (s *Service) rejectReadings(ctx context.Context, tx *sql.Tx, o *outbox, act
 		if key == "" {
 			continue
 		}
-		if err := rejectValue(ctx, tx, actor, id, f, key, srcs, now); err != nil {
+		if _, err := rejectValue(ctx, tx, actor, id, f, key, srcs, now); err != nil {
 			return err
 		}
 		judged[f] = slices.Contains(appliedFields, f)
@@ -986,27 +987,36 @@ func demotedKey(src AppliedSource, field string) string {
 
 // demotedAt is when src's field became a suggestion by people's answers ("" while it applies).
 func demotedAt(ctx context.Context, q querier, src AppliedSource, field string) (string, error) {
-	var at string
-	err := q.QueryRowContext(ctx, `SELECT value FROM inv_recog_state WHERE key = ?`, demotedKey(src, field)).Scan(&at)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("inventory: read whether a source's field is a suggestion: %w", err)
-	}
-	return at, nil
+	at, _, err := demotedState(ctx, q, src, field)
+	return at, err
 }
 
-// putDemoted marks src's field a suggestion since at, or lets it apply again (at "").
-func putDemoted(ctx context.Context, tx *sql.Tx, src AppliedSource, field, at string) error {
+// demotedState is when src's field became a suggestion and how many values were in its window then (its values are withdrawn since,
+// so the frozen window cannot count them again). "" and 0 while it applies.
+func demotedState(ctx context.Context, q querier, src AppliedSource, field string) (at string, applied int, err error) {
+	var v string
+	err = q.QueryRowContext(ctx, `SELECT value FROM inv_recog_state WHERE key = ?`, demotedKey(src, field)).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, nil
+	}
+	if err != nil {
+		return "", 0, fmt.Errorf("inventory: read whether a source's field is a suggestion: %w", err)
+	}
+	at, n, _ := strings.Cut(v, " ")
+	applied, _ = strconv.Atoi(n)
+	return at, applied, nil
+}
+
+// putDemoted marks src's field a suggestion since at, with the values in its window then, or lets it apply again (at "").
+func putDemoted(ctx context.Context, tx *sql.Tx, src AppliedSource, field, at string, applied int) error {
 	if at == "" {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_recog_state WHERE key = ?`, demotedKey(src, field)); err != nil {
 			return fmt.Errorf("inventory: let a source's field apply again: %w", err)
 		}
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES (?1, ?2, ?2, ?3)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`, demotedKey(src, field), at, systemActor); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES (?1, ?2, ?4, ?3)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`, demotedKey(src, field), fmt.Sprintf("%s %d", at, applied), systemActor, at); err != nil {
 		return fmt.Errorf("inventory: make a source's field a suggestion: %w", err)
 	}
 	return nil

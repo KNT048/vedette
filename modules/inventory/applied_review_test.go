@@ -3,6 +3,7 @@ package inventory
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -328,20 +329,45 @@ func TestRejectionsCountAfterAResetAndByName(t *testing.T) {
 	}
 }
 
-// Turning a rejection back asks Recog to read its texts again, so the value can apply without waiting for a new text.
-func TestUndoAsksForAPass(t *testing.T) {
+// Turning a rejection back reads the device again at once (its hook); only an undo that lifts a demotion also asks the next pass to
+// read every kept text again, since the field applies again on every device.
+func TestUndoAsksForAPassOnlyWhenItLifts(t *testing.T) {
 	t.Parallel()
 	e := newApplierEnv(t)
-	e.device("a1", "", "", "")
-	e.exec(`INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES ('pass:says', 'r1', ?1, 'system')`, e.ts())
-	if err := e.svc.RejectApplied(t.Context(), "op@example.test", "a1", "model", "AX100", SourceRecog); err != nil {
+	pass := func() {
+		e.exec(`INSERT OR REPLACE INTO inv_recog_state (key, value, updated_at, updated_by) VALUES ('pass:says', 'r1', ?1, 'system')`, e.ts())
+	}
+	passKept := func() bool { return e.count(`SELECT count(*) FROM inv_recog_state WHERE key = 'pass:says'`) == 1 }
+	for i := range 3 {
+		id := fmt.Sprintf("d%d", i)
+		e.device(id, "", "", "")
+		e.set(id, SourceRecog, val("model", fmt.Sprintf("AX%d00", i), e.reading(id, "sysdescr", "fp1"), e.ts()))
+	}
+	pass()
+	if err := e.svc.RejectApplied(t.Context(), "op@example.test", "d0", "model", "AX000", SourceRecog); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "a1", "model", "AX100", SourceRecog); err != nil {
+	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "d0", "model", "AX000", SourceRecog); err != nil {
 		t.Fatal(err)
 	}
-	if e.count(`SELECT count(*) FROM inv_recog_state WHERE key = 'pass:says'`) != 0 {
-		t.Error("the undo did not ask for a pass of the texts")
+	if !passKept() {
+		t.Error("an undo that lifted nothing asked for a pass over every text")
+	}
+	for i := range 3 {
+		if err := e.svc.RejectApplied(t.Context(), "op@example.test", fmt.Sprintf("d%d", i), "model", fmt.Sprintf("AX%d00", i), SourceRecog); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !e.gate(SourceRecog, "model").Demoted {
+		t.Fatal("3 of 3 did not demote")
+	}
+	pass()
+	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "d1", "model", "AX100", SourceRecog); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.WaitRecogPasses()
+	if passKept() {
+		t.Error("an undo that lifted a demotion did not ask for a pass")
 	}
 }
 

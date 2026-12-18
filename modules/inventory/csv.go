@@ -654,14 +654,14 @@ func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (
 		}
 		vendor, model, osText := obsValue(d.Vendor), obsValue(d.Model), obsValue(d.OS)
 		var unconfirmed []string
-		if d.Applied != nil {
-			for _, fv := range d.Applied.Fields() {
+		if d.ShownApplied != nil {
+			for _, fv := range d.ShownApplied.Fields() {
 				unconfirmed = append(unconfirmed, fv[0]+": "+fv[1])
 			}
 			for _, x := range []struct {
 				v   *AppliedShown
 				out *string
-			}{{d.Applied.Vendor, &vendor}, {d.Applied.Model, &model}, {d.Applied.OS, &osText}} {
+			}{{d.ShownApplied.Vendor, &vendor}, {d.ShownApplied.Model, &model}, {d.ShownApplied.OS, &osText}} {
 				if x.v != nil {
 					*x.out = x.v.Value
 				}

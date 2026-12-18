@@ -151,6 +151,9 @@ type Service struct {
 	retMu sync.Mutex
 	ret   retention // the prune job's unbroken-run state (retention.go)
 
+	// recogBg runs Recog's pass over every device in the background, one at a time, for the service's life (applied_recog.go).
+	recogBg recogBackground
+
 	staleMu sync.Mutex
 	stale   map[string]time.Time // device → when staleLog last logged it
 }

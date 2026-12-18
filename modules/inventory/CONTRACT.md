@@ -257,7 +257,9 @@ detail is in its doc comment.
   after the write committed, outside its transaction, with the device of an undone Not this and "" for every device (an admin's reset
   of the source's field, the source switched on, a demotion an undo lifted; `TestOnReapplyFiresAfterCommit`). Recog's own hook reads
   one device again in the request, so the answer and the next page show the value (`TestNotThisAndUndoApplyAtOnce`), and every device
-  in the background, paged. **The announced firmware stays the device's**: Recog reading a phone's SIP name and CDP text and applying
+  in the background, paged: one pass at a time (a request during a pass makes it run once more, `TestRecogPassesOneAtATime`), cut
+  loose from the request and ended by the server's life (`EndWith`, `TestRecogPassEndsWithTheService`), a panic logged. An undo asks
+  the next `RecogPass` to read every kept text again only when it lifted a demotion (`TestUndoAsksForAPassOnlyWhenItLifts`). **The announced firmware stays the device's**: Recog reading a phone's SIP name and CDP text and applying
   its maker and model leaves its OS line, version and everything matching reads unchanged
   (`TestAppliedIdentityLeavesTheAnnouncedFirmwareLine`). **Storage**: `inv_identity_applied` (one row per device, field and source: the value,
   its `value_key`, the evidence it rests on, an OS's catalogue line and version, certainty, when its text was heard and when it was
@@ -308,11 +310,13 @@ detail is in its doc comment.
   below, and the older answers of `inv_recog_dismissed` are copied with the same keys (`copyDismissed`, idempotent, first step of every
   `identity-lapse` pass; `TestDismissalsCopiedWithKeys`); that table is still written for a rollback and goes in a later release.
   **People's answers demote a source's field**: `inv_identity_tally` keeps the values each source applied of a field in the last
-  `identityWindowDays` (30) and whether a person rejected each; when at least `identityDemoteAt` (3) of them are rejected and those are at
-  least `identitySharePct` (5) percent of the values in the window (3 of 3 on a small box; 3 of 500 does not, 25 of 500 does) the field of
-  that source acts as a suggestion everywhere (`inv_recog_state` `applied:demoted:<source>:<field>` holds when; its values withdrawn from
-  every device, audit `inventory.identity_source_demoted`). Time alone does not lift it: the window of a demoted field ends when it was
-  demoted. An undone rejection that brings it under the bar lifts it (`inventory.identity_source_restored`; a rejection counts after a
+  `identityWindowDays` (30) and whether a person rejected each. The values in the window are those and every value the source applies of
+  the field now, however long ago it was first applied (a box past its first month is weighed by all it holds,
+  `TestDemotionCountsWhatTheSourceHolds`). When at least `identityDemoteAt` (3) of them are rejected and those are at least
+  `identitySharePct` (5) percent of the values in the window (3 of 3 on a small box; 3 of 500 does not, 25 of 500 does) the field of
+  that source acts as a suggestion everywhere (`inv_recog_state` `applied:demoted:<source>:<field>` holds when and how many values were in
+  the window then; its values withdrawn from every device, audit `inventory.identity_source_demoted`). Time alone does not lift it: the
+  window of a demoted field ends when it was demoted. A second Not this of a rejected value writes nothing. An undone rejection that brings it under the bar lifts it (`inventory.identity_source_restored`; a rejection counts after a
   reset of the window and when it names an OS by its name, `TestRejectionsCountAfterAResetAndByName`), and an admin resets it (`POST
   /inventory/identity/gates/{source}/{field}/reset`, audit `inventory.identity_gate_reset`; Recog applies again at once); `GET
   /inventory/identity/gates` shows every source's field with its window, rejections, bar and state, and the Recog card on Settings ›

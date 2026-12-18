@@ -329,7 +329,7 @@ func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limi
 	}
 	for i := range items {
 		if a, ok := applied[items[i].ID]; ok {
-			items[i].Applied = &a
+			items[i].ShownApplied = &a
 		}
 	}
 	if f.Q != "" { // the query found the candidates; a device stays when what its row shows holds the text, or one of its other addresses (INV-57)
@@ -361,7 +361,7 @@ func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limi
 			}
 		}
 		if !f.withApplied {
-			d.Applied = nil // read for the search only: no other reader of the list sees it
+			d.ShownApplied = nil // read for the search only: no other reader of the list sees it
 		}
 	}
 	return items, riskOK, nil
@@ -777,7 +777,7 @@ func (s *Service) DetailPage(ctx context.Context, id string) (Detail, error) {
 		return d, err
 	}
 	if a, ok := applied[id]; ok {
-		d.Applied = &a
+		d.ShownApplied = &a
 	}
 	scopes, err := s.scopes(ctx, s.db.Reader(), id)
 	if err != nil {

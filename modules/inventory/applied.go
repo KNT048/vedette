@@ -565,11 +565,15 @@ func trimTally(ctx context.Context, tx *sql.Tx, src AppliedSource, field, now st
 // rejectValue records a person's "Not this" of a value (field, key) for each of srcs and counts it against the window of each
 // source that applied the value (also when the window was reset since, and also when the person named an OS by its name and the
 // source applied it as a catalogue line).
-func rejectValue(ctx context.Context, tx *sql.Tx, actor, id, field, key string, srcs []AppliedSource, now string) error {
+func rejectValue(ctx context.Context, tx *sql.Tx, actor, id, field, key string, srcs []AppliedSource, now string) (written bool, err error) {
 	for _, x := range srcs {
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_rejected (asset_id, field, source, value_key, rejected_at, rejected_by) VALUES (?, ?, ?, ?, ?, ?)`,
-			id, field, string(x), key, now, actor); err != nil {
-			return fmt.Errorf("inventory: reject a value: %w", err)
+		r, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_rejected (asset_id, field, source, value_key, rejected_at, rejected_by) VALUES (?, ?, ?, ?, ?, ?)`,
+			id, field, string(x), key, now, actor)
+		if err != nil {
+			return false, fmt.Errorf("inventory: reject a value: %w", err)
+		}
+		if n, _ := r.RowsAffected(); n > 0 {
+			written = true
 		}
 		if !slices.Contains(appliedFields, field) {
 			continue
@@ -577,7 +581,7 @@ func rejectValue(ctx context.Context, tx *sql.Tx, actor, id, field, key string, 
 		keys := []string{key}
 		rows, err := appliedRowsOf(ctx, tx, id, x)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if r, ok := rows[field]; ok && (r.key == key || ValueKey(field, r.value) == key) {
 			if r.key != key {
@@ -585,31 +589,41 @@ func rejectValue(ctx context.Context, tx *sql.Tx, actor, id, field, key string, 
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_tally (source, field, asset_id, value_key, applied_at) VALUES (?, ?, ?, ?, ?)`,
 				string(x), field, id, r.key, r.appliedAt); err != nil {
-				return fmt.Errorf("inventory: count a rejected value: %w", err)
+				return false, fmt.Errorf("inventory: count a rejected value: %w", err)
 			}
 		}
 		for _, k := range keys {
 			if _, err := tx.ExecContext(ctx, `UPDATE inv_identity_tally SET rejected_at = ? WHERE source = ? AND field = ? AND asset_id = ? AND value_key = ? AND rejected_at = ''`,
 				now, string(x), field, id, k); err != nil {
-				return fmt.Errorf("inventory: count a rejected value: %w", err)
+				return false, fmt.Errorf("inventory: count a rejected value: %w", err)
 			}
 		}
 		if err := trimTally(ctx, tx, x, field, now); err != nil {
-			return err
+			return false, err
 		}
 	}
-	return nil
+	return written, nil
 }
 
-// window is how many values src applied of field in its window and how many of them a person rejected (a value rejected in the
-// window counts as applied in it too, so the share never passes 100 %).
+// window is how many values src applied of field in its window and how many of them a person rejected. The values applied in it
+// are the ones counted in it (applied or rejected since it starts) and every value src still applies of field now, however long ago
+// it was first applied: a value held for months is one the source applies today, so a box past its first month is weighed by all it
+// holds, not by the rejected values alone. A rejected value counts as applied too, so the share never passes 100 %. A demoted field
+// holds nothing (its values were withdrawn): its frozen window counts what it held when it was demoted (kept with the mark).
 func window(ctx context.Context, q querier, src AppliedSource, field, now string) (applied, rejected int, err error) {
 	cut, err := windowStart(ctx, q, src, field, now)
 	if err != nil {
 		return 0, 0, err
 	}
-	err = q.QueryRowContext(ctx, `SELECT coalesce(sum(applied_at >= ?3 OR rejected_at >= ?3), 0), coalesce(sum(rejected_at >= ?3), 0)
-		FROM inv_identity_tally WHERE source = ?1 AND field = ?2`, string(src), field, cut).Scan(&applied, &rejected)
+	_, frozen, err := demotedState(ctx, q, src, field)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer func() { applied = max(applied, frozen) }() // a demoted field holds nothing now: its window counts what it held then
+	err = q.QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM (SELECT asset_id, value_key FROM inv_identity_tally WHERE source = ?1 AND field = ?2 AND (applied_at >= ?3 OR rejected_at >= ?3)
+			UNION SELECT asset_id, value_key FROM inv_identity_applied WHERE source = ?1 AND field = ?2)),
+		(SELECT count(*) FROM inv_identity_tally WHERE source = ?1 AND field = ?2 AND rejected_at >= ?3)`, string(src), field, cut).Scan(&applied, &rejected)
 	if err != nil {
 		return 0, 0, fmt.Errorf("inventory: read the window of applied values: %w", err)
 	}
@@ -644,7 +658,7 @@ func (s *Service) judge(ctx context.Context, tx *sql.Tx, o *outbox, actor string
 		}
 		switch over := overBar(applied, rejected); {
 		case at == "" && over:
-			if err := putDemoted(ctx, tx, x, field, now); err != nil {
+			if err := putDemoted(ctx, tx, x, field, now, applied); err != nil {
 				return false, err
 			}
 			n, err := s.withdrawField(ctx, tx, o, x, field)
@@ -655,7 +669,7 @@ func (s *Service) judge(ctx context.Context, tx *sql.Tx, o *outbox, actor string
 				return false, err
 			}
 		case at != "" && !over:
-			if err := putDemoted(ctx, tx, x, field, ""); err != nil {
+			if err := putDemoted(ctx, tx, x, field, "", 0); err != nil {
 				return false, err
 			}
 			if err := s.auditTx(ctx, tx, actor, "inventory.identity_source_restored", "-", fmt.Sprintf("%s %s: %d of its %d values are rejected now; it applies again", sourceName(x), fieldWord[field], rejected, applied)); err != nil {
@@ -688,8 +702,12 @@ func (s *Service) RejectApplied(ctx context.Context, actor, assetID, field, valu
 		} else if r, ok := rows[field]; ok && (r.key == key || ValueKey(field, r.value) == key) {
 			seen = r.value
 		}
-		if err := rejectValue(ctx, tx, actor, assetID, field, key, srcs, s.now()); err != nil {
+		written, err := rejectValue(ctx, tx, actor, assetID, field, key, srcs, s.now())
+		if err != nil {
 			return err
+		}
+		if !written { // said before (a second click): nothing changes, no audit row
+			return nil
 		}
 		if err := s.auditTx(ctx, tx, actor, "inventory.identity_rejected", deviceName(ctx, tx, assetID), fmt.Sprintf("%s %s, from %s", fieldWord[field], seen, sourcesWord(srcs))); err != nil {
 			return err
@@ -744,17 +762,18 @@ func (s *Service) UndoRejectApplied(ctx context.Context, actor, assetID, field, 
 		if n == 0 {
 			return nil
 		}
-		if slices.Contains(srcs, SourceRecog) { // the value applies again at the next pass over the texts, not only when one is heard anew
-			if err := recogPassAgain(ctx, tx); err != nil {
-				return err
-			}
-		}
 		if err := s.auditTx(ctx, tx, actor, "inventory.identity_reject_undone", deviceName(ctx, tx, assetID), fmt.Sprintf("%s %s, from %s", fieldWord[field], key, sourcesWord(srcs))); err != nil {
 			return err
 		}
 		undone = true
-		lifted, err = s.judge(ctx, tx, o, actor, srcs, field)
-		return err
+		if lifted, err = s.judge(ctx, tx, o, actor, srcs, field); err != nil {
+			return err
+		}
+		// the device itself is read again by the hook below; a lifted field asks the next pass to read every kept text again too
+		if lifted && slices.Contains(srcs, SourceRecog) {
+			return recogPassAgain(ctx, tx)
+		}
+		return nil
 	})
 	if err != nil || !undone {
 		return err
@@ -882,7 +901,7 @@ func (s *Service) ResetIdentityGate(ctx context.Context, actor string, src Appli
 		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_identity_tally WHERE source = ? AND field = ?`, string(src), field); err != nil {
 			return fmt.Errorf("inventory: reset the window of a source: %w", err)
 		}
-		if err := putDemoted(ctx, tx, src, field, ""); err != nil {
+		if err := putDemoted(ctx, tx, src, field, "", 0); err != nil {
 			return err
 		}
 		if src == SourceRecog {

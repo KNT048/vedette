@@ -24,7 +24,7 @@ type gateTable map[AppliedSource]map[string]map[string]gate
 var suggestOnly = map[string]gate{"vendor": gateSuggest, "model": gateSuggest, "os": gateNever, "kind": gateSuggest}
 
 // appliedGates is the table the box runs with. A field applies when its corpus precision passes and it gave no wrong value on the
-// real devices it was checked on (CONTRACT INV-67 lists the counts); every other field stays a suggestion. Recog:
+// real devices it was checked on (the pull request that switches a field on lists the counts); every other field stays a suggestion. Recog:
 //   - sysdescr (the box's own SNMP read of the address): the maker (not a system vendor's on generic PC hardware) and the model (the
 //     model gate, recogModelOK); the type had no real device yet; the OS only ever as an allow-listed catalogue line, not yet.
 //   - lldp, mdns: maker, model and type; sipua: maker and model (its firmware never: the announced-OS path owns it); sysobjid: the

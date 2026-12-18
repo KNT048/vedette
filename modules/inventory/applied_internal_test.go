@@ -38,7 +38,7 @@ func newApplierEnv(t *testing.T) *applierEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(WaitRecogPasses) // before the database closes
+	t.Cleanup(svc.WaitRecogPasses) // before the database closes
 	all := map[string]gate{"vendor": gateApply, "model": gateApply, "os": gateLine, "kind": gateApply}
 	svc.gates = gateTable{
 		SourceRecog: {"sysdescr": all, "lldp": suggestOnly},
@@ -753,7 +753,7 @@ func TestDemotionByShareOfThirtyDays(t *testing.T) {
 			if _, err := e.svc.ResetIdentityGate(t.Context(), "op@example.test", SourceRecog, "model"); err != nil {
 				t.Fatal(err)
 			}
-			WaitRecogPasses()
+			e.svc.WaitRecogPasses()
 			e.set("new", SourceRecog, val("model", "NEW1", ev, e.ts()))
 			if !slices.Contains(e.applied("new", SourceRecog), "model=NEW1") || e.gate(SourceRecog, "model").Demoted || e.audits("inventory.identity_gate_reset") != 1 {
 				t.Error("the reset did not lift it")
@@ -766,7 +766,7 @@ func TestDemotionByShareOfThirtyDays(t *testing.T) {
 }
 
 // gate is the state of src's field as GET /inventory/identity/gates shows it.
-func (e *applierEnv) gate(src AppliedSource, field string) IdentityGate {
+func (e *applierEnv) gate(src AppliedSource, field string) IdentityGate { //nolint:unparam // one helper for every source's gate
 	e.t.Helper()
 	gates, err := e.svc.IdentityGates(e.t.Context())
 	if err != nil {

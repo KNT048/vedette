@@ -40,7 +40,7 @@ type DeviceFilter struct {
 	// Scan keeps the devices included one by one ("included": their network scan stored on, whatever their scope says now) or those
 	// the box does not scan by itself ("off": ScanScope.On false); "" keeps both.
 	Scan string
-	// withApplied: the rows carry what they show from an applying source (Device.Applied), for the page and the export only.
+	// withApplied: the rows carry what they show from an applying source (Device.ShownApplied), for the page and the export only.
 	withApplied bool
 	// appliedHits are the devices whose row shows an applied value that holds Q (filtered sets it before where).
 	appliedHits []string
@@ -354,7 +354,7 @@ func (d Device) shows(q string) bool {
 	if has(deref(d.UserName)) || has(deref(d.Hostname)) || d.IP != noIP && strings.Contains(d.IP, q) || has(obsValue(d.Vendor)) || has(obsValue(d.Model)) || has(obsValue(d.OS)) {
 		return true
 	}
-	if d.Applied != nil && slices.ContainsFunc(d.Applied.Fields(), func(f [2]string) bool { return has(f[1]) }) {
+	if d.ShownApplied != nil && slices.ContainsFunc(d.ShownApplied.Fields(), func(f [2]string) bool { return has(f[1]) }) {
 		return true
 	}
 	if hex, ok := macFragment(q); ok && strings.Contains(deref(d.MAC), hex) {

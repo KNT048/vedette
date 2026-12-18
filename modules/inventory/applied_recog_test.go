@@ -28,17 +28,6 @@ func (e *applierEnv) snmp(id, descr string) {
 	}
 }
 
-func (e *applierEnv) heard(mac string, k observe.SaysKind, texts ...string) {
-	e.t.Helper()
-	var says []observe.Says
-	for _, t := range texts {
-		says = append(says, observe.Says{Role: observe.SaysFromPassive, Kind: k, MAC: mac, Text: t, HeardAt: e.now})
-	}
-	if err := e.svc.RecordSays(e.t.Context(), says); err != nil {
-		e.t.Fatal(err)
-	}
-}
-
 // readingRow keeps one Recog reading with its value (field: vendor, model, os, hint).
 func (e *applierEnv) readingRow(id, kind, field, value, fp string) {
 	e.t.Helper()
@@ -248,7 +237,7 @@ func TestRecogOffWithdrawsAndOnAppliesAgain(t *testing.T) {
 	if err := e.svc.SetRecogEnabled(t.Context(), "op@example.test", true); err != nil {
 		t.Fatal(err)
 	}
-	WaitRecogPasses()
+	e.svc.WaitRecogPasses()
 	for _, id := range []string{"a1", "a2"} {
 		if got := e.applied(id, SourceRecog); len(got) != 2 {
 			t.Errorf("%s after on: %v", id, got)
@@ -372,12 +361,12 @@ func TestAppliedIdentityOnEveryPage(t *testing.T) {
 	for _, d := range page.Items {
 		switch d.ID {
 		case "a1":
-			if d.Applied == nil || d.Applied.Vendor == nil || d.Applied.Vendor.Value != "Arista" || d.Applied.Vendor.TextKind != "sysdescr" || !slices.Contains(d.Sources, "recog") {
-				t.Errorf("a1 row: %+v sources %v", d.Applied, d.Sources)
+			if d.ShownApplied == nil || d.ShownApplied.Vendor == nil || d.ShownApplied.Vendor.Value != "Arista" || d.ShownApplied.Vendor.TextKind != "sysdescr" || !slices.Contains(d.Sources, "recog") {
+				t.Errorf("a1 row: %+v sources %v", d.ShownApplied, d.Sources)
 			}
 		case "a2":
-			if d.Applied != nil || slices.Contains(d.Sources, "recog") {
-				t.Errorf("a2 row: %+v sources %v", d.Applied, d.Sources)
+			if d.ShownApplied != nil || slices.Contains(d.Sources, "recog") {
+				t.Errorf("a2 row: %+v sources %v", d.ShownApplied, d.Sources)
 			}
 		}
 	}
@@ -394,8 +383,8 @@ func TestAppliedIdentityOnEveryPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Applied == nil || d.Applied.Model == nil || d.Applied.Model.Value != "DCS-7050TX-128" || d.Applied.Model.ValueKey == "" {
-		t.Errorf("detail applied %+v", d.Applied)
+	if d.ShownApplied == nil || d.ShownApplied.Model == nil || d.ShownApplied.Model.Value != "DCS-7050TX-128" || d.ShownApplied.Model.ValueKey == "" {
+		t.Errorf("detail applied %+v", d.ShownApplied)
 	}
 	r, err := e.svc.ExportCSV(ctx, "op@example.test", DeviceFilter{})
 	if err != nil {
@@ -411,7 +400,7 @@ func TestAppliedIdentityOnEveryPage(t *testing.T) {
 	}
 	one, _ := e.svc.Device(ctx, "a1")
 	plain, _ := e.svc.Detail(ctx, "a1")
-	if slices.ContainsFunc(other.Items, func(d Device) bool { return d.Applied != nil }) || one.Applied != nil || plain.Applied != nil {
+	if slices.ContainsFunc(other.Items, func(d Device) bool { return d.ShownApplied != nil }) || one.ShownApplied != nil || plain.ShownApplied != nil {
 		t.Error("a reader of another module sees an applied value")
 	}
 }
@@ -439,8 +428,8 @@ func TestOnReapplyFiresAfterCommit(t *testing.T) {
 	e := newRecogEnv(t)
 	e.device("a1", "", "", "")
 	var calls []string
-	e.svc.OnReapply(SourceAI, func(ctx context.Context, assetID string) {
-		left := e.count(`SELECT count(*) FROM inv_identity_rejected WHERE asset_id = 'a1' AND source = 'ai'`)
+	e.svc.OnReapply(SourceAI, func(_ context.Context, assetID string) {
+		left := e.count(`SELECT count(*) FROM inv_identity_rejected WHERE asset_id = 'a1' AND source = 'ai'`) //nolint:contextcheck // the test's own context reads the committed state
 		calls = append(calls, fmt.Sprintf("%s/%d", assetID, left))
 	})
 	if err := e.svc.RejectApplied(t.Context(), "op@example.test", "a1", "model", "AX100", SourceAI); err != nil {
@@ -466,5 +455,98 @@ func TestOnReapplyFiresAfterCommit(t *testing.T) {
 	}
 	if want := []string{"a1/0", "/0", "/0"}; !slices.Equal(calls, want) {
 		t.Errorf("calls = %v, want %v", calls, want)
+	}
+}
+
+// The 5 % share is of every value the source holds now, not only the ones it first applied in the last 30 days: a box past its first
+// month, its values applied on day 0 and heard again since, is weighed by all it holds (100 held: 3 Not this do not demote; 500
+// held: 3 do not, 25 do).
+func TestDemotionCountsWhatTheSourceHolds(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		held, rejected int
+		demoted        bool
+	}{{100, 3, false}, {500, 3, false}, {500, 25, true}} {
+		t.Run(fmt.Sprintf("%d of %d", tc.rejected, tc.held), func(t *testing.T) {
+			t.Parallel()
+			e := newApplierEnv(t)
+			for i := range tc.held {
+				id := fmt.Sprintf("d%03d", i)
+				e.device(id, "", "", "")
+				e.set(id, SourceRecog, val("model", fmt.Sprintf("AX%d", i), e.reading(id, "sysdescr", "fp1"), e.ts()))
+			}
+			e.now = e.now.Add(31 * 24 * time.Hour)
+			e.exec(`UPDATE inv_recog SET text_at = ?1, derived_at = ?1`, e.ts())
+			for i := range tc.held { // heard again: the same value, a fresh time
+				e.set(fmt.Sprintf("d%03d", i), SourceRecog, val("model", fmt.Sprintf("AX%d", i), "sysdescr:fp1", e.ts()))
+			}
+			for i := range tc.rejected {
+				if err := e.svc.RejectApplied(t.Context(), "op@example.test", fmt.Sprintf("d%03d", i), "model", fmt.Sprintf("AX%d", i), SourceRecog); err != nil {
+					t.Fatal(err)
+				}
+			}
+			g := e.gate(SourceRecog, "model")
+			left := e.count(`SELECT count(*) FROM inv_identity_applied WHERE field = 'model'`)
+			if g.Demoted != tc.demoted || g.Applied != tc.held || (!tc.demoted && left != tc.held-tc.rejected) {
+				t.Errorf("gate %+v, %d models left", g, left)
+			}
+		})
+	}
+}
+
+// A second Not this of a value already rejected changes nothing and writes no second audit row.
+func TestRejectTwiceAuditsOnce(t *testing.T) {
+	t.Parallel()
+	e := newRecogEnv(t)
+	e.device("a1", "", "", "")
+	e.snmp("a1", aristaText)
+	for range 2 {
+		if err := e.svc.RejectApplied(t.Context(), "op@example.test", "a1", "model", "DCS-7050TX-128", SourceRecog); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := e.audits("inventory.identity_rejected"); n != 1 {
+		t.Errorf("%d audit rows", n)
+	}
+}
+
+// Recog's pass over every device runs one at a time: requests made while one runs make it run exactly once more.
+func TestRecogPassesOneAtATime(t *testing.T) {
+	t.Parallel()
+	e := newRecogEnv(t)
+	e.device("a1", "", "", "")
+	e.snmp("a1", aristaText)
+	// the writer is held while the requests come: the first pass waits for it, so every other request finds it running
+	if err := e.db.Write(t.Context(), func(*sql.Tx) error {
+		for range 5 {
+			e.svc.recogReapply(t.Context(), "")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.WaitRecogPasses()
+	e.svc.recogBg.mu.Lock()
+	runs := e.svc.recogBg.runs
+	e.svc.recogBg.mu.Unlock()
+	if runs != 2 {
+		t.Errorf("%d passes for 5 requests during one", runs)
+	}
+}
+
+// The background pass ends with the service: once its life is over, a pass applies nothing.
+func TestRecogPassEndsWithTheService(t *testing.T) {
+	t.Parallel()
+	e := newRecogEnv(t)
+	e.device("a1", "", "", "")
+	e.snmp("a1", aristaText)
+	e.exec(`DELETE FROM inv_identity_applied`)
+	life, stop := context.WithCancel(t.Context())
+	e.svc.EndWith(life)
+	stop()
+	e.svc.recogReapply(t.Context(), "")
+	e.svc.WaitRecogPasses()
+	if got := e.applied("a1", SourceRecog); len(got) != 0 {
+		t.Errorf("a pass after the service ended applied %v", got)
 	}
 }

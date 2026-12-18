@@ -39,11 +39,18 @@ type DeviceReader interface {
 	Candidates(ctx context.Context, texts []string) ([][]TextCandidate, error)
 	// Read asks the AI about at most 5 texts in one call (actor system); a value a text does not hold comes back empty.
 	Read(ctx context.Context, items []TextAsk) ([]TextReading, error)
+	// ReportPending says how many calls the texts due still need (0: none), so the other automatic AI jobs leave that many of today's
+	// reads to the reading, within the identifications' share.
+	ReportPending(calls int)
 	// Kept, Keep and Forget are the readings kept per text hash: read, replaced, and deleted for every text not in keep.
 	Kept(ctx context.Context, hashes []string) (map[string]KeptReading, error)
 	Keep(ctx context.Context, rs []KeptReading) error
 	Forget(ctx context.Context, keep []string) error
 }
+
+// ErrReadsUsedUp marks a Read refused because today's automatic AI reads, or the identifications' share of them, ran out (the reader
+// wraps it): the texts of the call stay pending. Any other stop (the AI unavailable or unreachable, the pass's time up) leaves none.
+var ErrReadsUsedUp = errors.New("inventory: today's automatic AI reads are used up")
 
 // TextCandidate is one catalogue product offered for a text: its id in the call, a readable name and the CVE data's "vendor:product".
 type TextCandidate struct{ ID, Title, Product string }
@@ -111,7 +118,8 @@ type readText struct {
 // AIIdentityPass is the job "ai-identity". With the source switched off, or the AI's values not to be held (no AI layer, the AI module
 // or its automatic reading off), it withdraws every value of the source. Otherwise it reads the devices that need the AI and the
 // rejections a person made of them, asks the AI about the texts that are due (as far as the reader may ask now), applies each device's
-// union and withdraws the values of every other device, then lets the reader forget the readings of texts no device keeps.
+// union and withdraws the values of every other device, then lets the reader forget the readings of texts no device keeps. It reports
+// the calls the texts due need (DeviceReader.ReportPending) whether or not it may ask now, and again after asking, the calls left.
 func (s *Service) AIIdentityPass(ctx context.Context) error {
 	on, err := sourceOn(ctx, s.db.Reader(), SourceAI)
 	if err != nil {
@@ -122,6 +130,9 @@ func (s *Service) AIIdentityPass(ctx context.Context) error {
 		hold, ask = s.reader.State(ctx)
 	}
 	if !on || !hold {
+		if s.reader != nil {
+			s.reader.ReportPending(0) // nothing is asked while the source or the AI's values are off
+		}
 		why := "the AI's automatic reading is off"
 		if !on {
 			why = "the source is switched off"
@@ -155,8 +166,13 @@ func (s *Service) AIIdentityPass(ctx context.Context) error {
 	if kept == nil {
 		kept = map[string]KeptReading{}
 	}
+	due, err := s.dueTexts(ctx, texts, kept, rejected)
+	if err != nil {
+		return err
+	}
+	s.reader.ReportPending(readCalls(len(due)))
 	if ask {
-		if err := s.askTexts(ctx, texts, kept, rejected); err != nil {
+		if err := s.askTexts(ctx, due, kept); err != nil {
 			return err
 		}
 	}
@@ -303,12 +319,10 @@ func groupTexts(devs []readDevice) []*readText {
 	return out
 }
 
-// askTexts asks the AI about the texts that are due, the texts the most devices keep first, at most readCallsPerRun calls of
-// readTextsPerCall texts, and keeps each answer (in kept too). A call refused for its text or answer is asked again one text a call in
-// the same pass (the daily share still holds every call), so one bad text does not hold the others back. A text waits after a failed call, is never asked again when every
-// device that keeps it rejected every value its reading gives, and is not sent when today's redaction with the names of a device
-// that keeps it would change it. The AI unavailable, a budget reached or the pass's time up ends the asking; what was kept stays.
-func (s *Service) askTexts(ctx context.Context, texts []*readText, kept map[string]KeptReading, rejected map[string]map[[2]string]bool) error {
+// dueTexts are the texts to ask the AI about, the texts the most devices keep first. A text waits after a failed call, is never asked
+// again when every device that keeps it rejected every value its reading gives, and is not sent when today's redaction with the names
+// of a device that keeps it would change it.
+func (s *Service) dueTexts(ctx context.Context, texts []*readText, kept map[string]KeptReading, rejected map[string]map[[2]string]bool) ([]*readText, error) {
 	now := s.clock().UTC()
 	var may []*readText
 	for _, t := range texts {
@@ -321,7 +335,7 @@ func (s *Service) askTexts(ctx context.Context, texts []*readText, kept map[stri
 		may = append(may, t)
 	}
 	if len(may) == 0 {
-		return nil
+		return nil, nil
 	}
 	words := make([]string, len(may))
 	for i, t := range may {
@@ -329,7 +343,7 @@ func (s *Service) askTexts(ctx context.Context, texts []*readText, kept map[stri
 	}
 	cands, err := s.reader.Candidates(ctx, words)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var due []*readText
 	for i, t := range may {
@@ -346,13 +360,36 @@ func (s *Service) askTexts(ctx context.Context, texts []*readText, kept map[stri
 	slices.SortStableFunc(due, func(a, b *readText) int {
 		return cmp.Or(cmp.Compare(len(b.holders), len(a.holders)), strings.Compare(a.hash, b.hash))
 	})
-	if len(due) > readCallsPerRun*readTextsPerCall {
+	return due, nil
+}
+
+// readCalls is the calls n texts due need, readTextsPerCall a call, at most one pass's (readCallsPerRun): a larger backlog is reported
+// again by every pass, so the reads held for it never exceed what the next pass can use.
+func readCalls(n int) int { return min((n+readTextsPerCall-1)/readTextsPerCall, readCallsPerRun) }
+
+// askTexts asks the AI about the texts due (dueTexts), at most readCallsPerRun calls of readTextsPerCall texts, and keeps each answer
+// (in kept too). A call refused for its text or answer is asked again one text a call in the same pass (the daily share still holds
+// every call), so one bad text does not hold the others back; a text of a call that failed otherwise waits a day. The AI unavailable, a
+// budget reached or the pass's time up ends the asking; what was kept stays. At the end it reports the calls the texts not taken by a
+// call still need: none when the asking stopped for anything but today's reads (ErrReadsUsedUp), so an AI that cannot run holds no
+// read of the other jobs.
+func (s *Service) askTexts(ctx context.Context, due []*readText, kept map[string]KeptReading) error {
+	now := s.clock().UTC()
+	beyond := max(0, len(due)-readCallsPerRun*readTextsPerCall) // due, past this pass's calls
+	if beyond > 0 {
 		due = due[:readCallsPerRun*readTextsPerCall]
 	}
 	var queue [][]*readText
 	for i := 0; i < len(due); i += readTextsPerCall {
 		queue = append(queue, due[i:min(i+readTextsPerCall, len(due))])
 	}
+	defer func() { // the texts no call took: still pending
+		left := beyond
+		for _, b := range queue {
+			left += len(b)
+		}
+		s.reader.ReportPending(readCalls(left))
+	}()
 	streak := 0
 	for len(queue) > 0 {
 		batch := queue[0]
@@ -365,6 +402,11 @@ func (s *Service) askTexts(ctx context.Context, texts []*readText, kept map[stri
 		if err != nil {
 			if readStops(ctx, err) {
 				s.log.InfoContext(ctx, "inventory: the AI's reading of device texts stops for this pass", "error", err)
+				if errors.Is(err, ErrReadsUsedUp) {
+					queue = append(queue, batch) // never read: its texts are still pending
+				} else {
+					queue, beyond = nil, 0 // the AI cannot run now: nothing is held for it, the next pass reports again
+				}
 				return nil
 			}
 			hook, refused := readRefused(err)

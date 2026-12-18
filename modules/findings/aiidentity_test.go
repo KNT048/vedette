@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -21,7 +22,10 @@ type fakeIdentifier struct {
 	private  []string
 	examples map[string]string // ExampleCVE's answer by "kind:vendor:product"
 	sent     []IdentifyRequest
+	reports  []int // every ReportPending, in order
 }
+
+func (f *fakeIdentifier) ReportPending(calls int) { f.reports = append(f.reports, calls) }
 
 func (f *fakeIdentifier) Products(context.Context) ([]CatalogueName, error) { return f.products, nil }
 
@@ -355,7 +359,7 @@ func TestAIIdentity_NotThisProductIsThePersonsClose(t *testing.T) {
 func TestAIIdentity_Budget(t *testing.T) {
 	t.Parallel()
 	e, fc, fi := identityWorld(t)
-	fc.budget = ReadBudget{Auto: true, Reached: true}
+	fc.budget = ReadBudget{Auto: true, IdentifyReached: true}
 	if e.svc.AutoIdentify(t.Context()) {
 		t.Error("the identification started with today's reads used up")
 	}
@@ -371,6 +375,79 @@ func TestAIIdentity_Budget(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM fnd_identity`); n != 0 {
 		t.Errorf("%d rows stored from a call the budget stopped", n)
 	}
+}
+
+// Each run reports the calls its names due need, before it asks and again after; a call refused because today's reads ran out leaves
+// them pending, an AI that cannot run (unavailable, unreachable, the fuse, the run's time up) leaves none, so a lasting failure never
+// holds the other jobs' reads; a run held by the budget before it starts leaves the last report as it was, and nothing to identify
+// reports none.
+func TestAIIdentity_ReportsPendingCalls(t *testing.T) {
+	t.Parallel()
+	e, fc, fi := identityWorld(t)
+	fi.err = &CheckStop{Reason: "No AI model can explain findings now."}
+	runIdentify(t, e)
+	if len(fi.sent) != 1 || !slices.Equal(fi.reports, []int{1, 0}) {
+		t.Errorf("calls %d, reports %v: an AI that cannot run holds no read", len(fi.sent), fi.reports)
+	}
+	fi.err, fi.reports = &CheckStop{Reason: "Today's automatic AI reads are used up.", DailyReads: true}, nil
+	runIdentify(t, e)
+	if len(fi.sent) != 2 || !slices.Equal(fi.reports, []int{1, 1}) {
+		t.Errorf("calls %d, reports %v: the call refused for today's reads leaves its names pending", len(fi.sent), fi.reports)
+	}
+	fc.budget = ReadBudget{Auto: true, IdentifyReached: true}
+	if e.svc.AutoIdentify(t.Context()) || !slices.Equal(fi.reports, []int{1, 1}) {
+		t.Errorf("reports %v: a run the budget holds before it starts changes no report", fi.reports)
+	}
+	fi.err, fi.reports = nil, nil
+	runIdentify(t, e)
+	if !slices.Equal(fi.reports, []int{1, 0}) {
+		t.Errorf("reports %v: once answered, nothing is pending", fi.reports)
+	}
+	fi.reports = nil
+	runIdentify(t, e)
+	if !slices.Equal(fi.reports, []int{0}) {
+		t.Errorf("reports %v: nothing due reports none", fi.reports)
+	}
+}
+
+// A backlog larger than a run asks reports at most one run's calls: the reserve slides along with the runs, never more than the
+// identification can use before its next report.
+func TestAIIdentity_ABigBacklogReportsOneRunsCalls(t *testing.T) {
+	t.Parallel()
+	e, _, fi := identityWorld(t)
+	syl := []string{"ka", "lo", "mi", "nu", "pe", "ra", "si", "to", "vu", "we", "zo"}
+	pc := e.inv.match["pc-01"]
+	for i := range 110 {
+		name := "Widget Helper " + syl[i/11] + syl[i%11] + "x"
+		pc.Software = append(pc.Software, Software{ID: fmt.Sprintf("sw-pc-01-h%d", i), Display: name, Vendor: "Acme Software, Inc.", Product: name,
+			Version: "1.0", Source: "agent"})
+	}
+	e.inv.match["pc-01"] = pc
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	runIdentify(t, e)
+	perRun := identityAutoMax / identityBatch
+	if len(fi.sent) != perRun || len(fi.reports) != 2 || fi.reports[0] != perRun || fi.reports[1] < 1 || fi.reports[1] > perRun {
+		t.Errorf("calls %d, reports %v: want %d calls and no report above them, the names past the run still pending", len(fi.sent), fi.reports, perRun)
+	}
+}
+
+// The identification is held by its own share of the day only: the reads of the other jobs used up (they leave the identifications'
+// pending calls) do not stop it.
+func TestAIIdentity_RunsWhileOnlyTheOtherJobsReadsAreUsedUp(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		e, fc, fi := identityWorld(t)
+		fc.budget = ReadBudget{Auto: true, Reached: true}
+		if !e.svc.AutoIdentify(t.Context()) {
+			t.Fatal("the identification did not start while its own share was left")
+		}
+		synctest.Wait()
+		if len(fi.sent) != 1 || !slices.Equal(fi.reports, []int{1, 0}) {
+			t.Errorf("calls %d, reports %v: want the one call made and nothing left", len(fi.sent), fi.reports)
+		}
+	})
 }
 
 // Without an AI the line stays unlinked and is counted as identity none: nothing runs, nothing is sent.

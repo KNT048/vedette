@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"context"
 	"errors"
 	"testing"
 )
@@ -71,5 +72,55 @@ func TestRematch_TheHourlyJobMarksThePassRunning(t *testing.T) {
 	}
 	if e.svc.MatchRunning() {
 		t.Error("the pass reads as running after the job ended")
+	}
+}
+
+// readyProbe is a checker that only says, when asked if it can run, what it was asked in the middle of.
+type readyProbe struct {
+	PossibleChecker
+	onReady func()
+}
+
+func (p readyProbe) Ready(context.Context) error {
+	p.onReady()
+	return errors.New("no AI profile")
+}
+
+func reconcileJob(t *testing.T, e *env) func(context.Context) error {
+	t.Helper()
+	for _, j := range Jobs(e.svc) {
+		if j.Name == "reconcile" {
+			return j.Run
+		}
+	}
+	t.Fatal("no reconcile job")
+	return nil
+}
+
+func TestRematch_ThePassIsRunningUntilTheJobEnds(t *testing.T) {
+	e := newEnv(t)
+	e.svc.cfg.Wake = func() {}
+	var during bool
+	e.svc.cfg.Checker = readyProbe{onReady: func() { during = e.svc.MatchRunning() }} // the work after the pass
+	if err := reconcileJob(t, e)(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !during {
+		t.Error("the pass read as finished while the job still ran its tail: a request then is dropped by the scheduler and stays asked")
+	}
+	if e.svc.MatchRunning() {
+		t.Error("still running after the job ended")
+	}
+}
+
+func TestRematch_APanicClearsThePass(t *testing.T) {
+	e := newEnv(t)
+	e.feeds.onMatchSet = func() { panic("boom") }
+	func() {
+		defer func() { _ = recover() }()
+		_ = reconcileJob(t, e)(t.Context())
+	}()
+	if e.svc.MatchRunning() {
+		t.Error("a panic in the pass left it marked as running")
 	}
 }

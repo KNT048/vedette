@@ -99,7 +99,7 @@ func (h *statusHandlers) backup(ctx context.Context) *boxBackup {
 	return newest
 }
 
-// match is when the last match pass ran (findings' coverage of it); null while the findings module is off or before the first pass.
+// match is when the last match pass ran (findings' coverage of it); and whether one runs now; null while the findings module is off, or no pass has run and none runs.
 func (h *statusHandlers) match(ctx context.Context) *boxMatch {
 	if h.d.Findings == nil || h.d.Reg != nil && !h.d.Reg.Enabled("findings") {
 		return nil

@@ -1268,7 +1268,18 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-4d** Questions are computed in the same match pass and written in the same transaction as the findings (`fnd_question`).
 - **INV-4e** `Reachability` sorts every exploited-list entry into the first class that explains whether it can reach a device; the
   result of each run is kept in `fnd_reach_run`.
-- **INV-4f** A finding needs version evidence on every path; a product-name-only match is a question.
+- **INV-4f** A finding needs version evidence on every path; a product-name-only match is a question. On a line without a version
+  Vedette can read (none given, or one it cannot read), rows that list every version of the product as affected (NVD's row with no
+  range, a CVE record's "every version is affected") are no version evidence either (`versionBacked`, `Match.every`): only whether the
+  product runs there is missing. Such a CVE opens no finding, whatever its age, and is never dropped: it is asked about on each such
+  line as its own question (`everyAsked`, `Unchecked.every`, undecided `every_version`, so a possible CVE with its exploited flag, in the
+  line's Needs your input item beside its "add the version" item), not read by a check of advisories (`checkable`). A person's
+  "affected" answer (it runs on this device) makes the finding, confirmed by them, which the next match keeps; a version typed on the
+  line decides it as any version does (inside every version: a version finding). Exceptions that carry a version or a person's scope
+  stay: "I have this" (INV-11), a CPE's literal version, a firmware line's stated version (INV-4k), and a CVE a safe check reads
+  (`HasTemplate`: the scan plans its checks from the findings). `TestEveryVersion_ALineWithoutAReadableVersionOpensNoFinding`,
+  `TestEveryVersion_AnEarlierFindingIsNameOnlyNow`, `TestEveryVersion_TypingAVersionMakesTheFinding`,
+  `TestEveryVersion_AnOldCVEIsStillAsked`, `TestEveryVersion_EachLineIsAskedAbout`, `TestEveryVersion_ConfirmingItRunsHereMakesTheFinding`.
 - **INV-4g** A question is asked only when an answer can change the verdict. A CVE on no exploited list is compared only with a
   version the device or a person gives (its agent, its SNMP answer, the network OS release it states over SNMP or LLDP, also when
   another source recorded that very release, the firmware it states on its management interface, a person's entry); against a

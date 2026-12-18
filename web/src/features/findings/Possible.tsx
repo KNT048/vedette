@@ -559,6 +559,8 @@ export function inputOf(l: PossibleLine): LineInput {
   const r = l.rows.find((x) => x.state === 'possible')
   if (!l.software || !r) return null
   if (r.kind === 'version_needed' || r.undecided.reason === 'no_version' || r.undecided.reason === 'version_from_network') return 'version'
+  // every version listed: the person confirms it runs here (Mark as affected) or types the version, which decides it
+  if (r.undecided.reason === 'every_version') return r.software?.version ? 'change_version' : 'version'
   if (r.undecided.reason === 'version_scheme_mismatch') return 'change_version'
   // a platform question the box worked the answers out for asks which system; one stored before that offers "Another system"
   if (isSystemRow(r)) return !systemRowsOf(l).length ? null : platformGroup(systemRowsOf(l)) ? 'platform' : 'system'

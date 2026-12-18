@@ -38,6 +38,11 @@ func TestEveryVersion_ALineWithoutAReadableVersionOpensNoFinding(t *testing.T) {
 		if len(qs) == 1 && checkable(qs[0]) { // the vendor's advisory cannot say whether the product runs here
 			t.Errorf("version %q: the question is checkable: %+v", ver, qs[0])
 		}
+		if len(qs) == 1 { // what decides it is the person's word or the version, whether a version was given or not
+			if c := PossibleCause(PossibleItem{Question: qs[0], State: PossibleOpen}, ReadState{}); c != CauseVersionNeeded {
+				t.Errorf("version %q: cause %q, want %s", ver, c, CauseVersionNeeded)
+			}
+		}
 	}
 }
 

@@ -312,7 +312,7 @@ export function useCause() {
 export function useReason() {
   const { t } = useTranslation('findings')
   return (r: PossibleRow) => {
-    const words = { software: r.software?.name ?? t('possible.theSoftware'), version: r.software?.version ?? '', line: r.line ?? r.software?.version ?? '', fixes: r.fixes.join(', ') }
+    const words = { software: r.software?.name ?? t('possible.theSoftware'), version: r.software?.version ?? '', line: r.line ?? r.software?.version ?? '', fixes: r.fixes.join(', '), device: r.device.name }
     if (r.undecided.reason === 'eol_line_unlisted' && r.kind === 'older_line') return t(r.fixes.length ? 'possible.reason.older_line' : 'possible.reason.older_line_none', words)
     return t(`possible.reason.${r.undecided.reason}`, words)
   }

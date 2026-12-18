@@ -69,7 +69,8 @@ func (s *Service) matchSet(ctx context.Context, scope MatchScope, assetID string
 // is judged as inside the window); one an earlier release closed as outside_window, which was closed only because its CVE grew older
 // than the window and opens again when the match still detects it (transition's detected-again note); and a person's mark that close
 // left no longer detected (its no_longer_detected event via outside_window), so a "patched" a newer reading contradicts opens again and
-// a mitigation is still seen.
+// a mitigation is still seen; and a person's close their own "not affected" answer to the pair's question made (answerClosedBy), so the
+// question stays with its answer and the close stays reversible (asked again when the line's version changes, read by their reopen).
 func (s *Service) windowHolds(ctx context.Context, assetID string, outside map[string]bool) (windowHold, error) {
 	cves, err := json.Marshal(slices.Sorted(maps.Keys(outside)))
 	if err != nil {
@@ -78,7 +79,10 @@ func (s *Service) windowHolds(ctx context.Context, assetID string, outside map[s
 	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT DISTINCT f.cve, f.asset_id, coalesce(f.software_id, '') FROM fnd_finding f
 WHERE `+eqOrAll("f.asset_id", "?1", assetID)+` AND f.cve IN (SELECT value FROM json_each(?2))
 AND (f.state = 'open' OR f.detected = 1 OR f.via = ?3 OR EXISTS (SELECT 1 FROM fnd_finding_event e WHERE e.finding_id = f.id
-AND e.kind = ?4 AND json_extract(e.detail, '$.via') = ?3))`, assetID, string(cves), string(ViaOutsideWindow), string(EvNoLongerDetected))
+AND e.kind = ?4 AND json_extract(e.detail, '$.via') = ?3)
+OR f.via = ?5 AND EXISTS (SELECT 1 FROM fnd_question q WHERE q.asset_id = f.asset_id AND ifnull(q.software_id, '') = ifnull(f.software_id, '')
+AND q.cve = f.cve AND q.answer = ?6 AND q.answered_how = ?7 AND q.answered_by = f.resolved_by))`, assetID, string(cves), string(ViaOutsideWindow),
+		string(EvNoLongerDetected), string(ViaPerson), AnswerNotAffected, AnsweredByPerson)
 	if err != nil {
 		return nil, fmt.Errorf("findings: the reporting window: %w", err)
 	}

@@ -170,7 +170,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   same write (`replaceQuestions` returns the cleared answers; `TrHeld` with `Answered`, a reopened event and audit row "reopened: the
   version changed after <person> answered not affected; the question is asked again", no status change), so it never stays "not
   relevant" beside the open question (`TestHeld_APersonsNotAffectedAnswerClosesIt`, `TestHeld_AnAnswersCloseOpensAgain`,
-  `TestHeld_AnAnswerForAnotherVersionClosesNothing`, `TestHeld_AnAnswersCloseReopensWhenTheVersionChanges`). The gate reads the line as the
+  `TestHeld_AnAnswerForAnotherVersionClosesNothing`, `TestHeld_AnAnswersCloseReopensWhenTheVersionChanges`). The answer decides at
+  once: a "not affected" answer to a question whose pair has an open (held) finding or an earlier release's window close asks a match
+  of the device (`AnswerQuestion` through `rematch`; under Settle within its wait), not the next hourly pass. For a CVE outside the
+  reporting window the line a person's answer closed keeps reading it (`windowHolds`), so the question stays with its answer and the
+  close stays reversible (`TestHeld_AnAnswerThroughThePageDecidesTheHeldFindingAtOnce`, on the shape of a real case: the distribution's
+  build of HTTP Server 2.4.62 the agent reports, NVD's range holding it, the distribution silent). The gate reads the line as the
   build the match read it as (`swInfo.build`): an agent's package row is its distribution's build of the device's release, a package
   release a person gave is the build of the distribution the device's stated OS names (`platformOS`) at its release there, any other
   row the upstream build, so a distribution's statement never closes an upstream install and the statement the match decided on

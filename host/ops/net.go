@@ -159,7 +159,10 @@ func (o *Ops) checkNetApply(_ context.Context, a api.NetApplyArgs) error {
 	if r := o.CheckBackend(); r != nil {
 		return r
 	}
-	if _, st := o.readSpanNetwork(); st == fileBroken {
+	if sf, st := o.readSpanNetwork(); st == fileBroken {
+		if sf.Newer > 0 {
+			return spanFileRefusal(sf, "apply again")
+		}
 		return refuse412(api.CodeSpanBackendUnsupported, "/"+spanNetDir+"/"+spanNetName+" is not the file Vedette wrote (it was changed or replaced), and systemd-networkd would still apply it to the card it names. Remove it, then apply again.")
 	}
 	return nil
@@ -170,7 +173,8 @@ func (o *Ops) checkNetApply(_ context.Context, a api.NetApplyArgs) error {
 // systemd-networkd: the card chosen as the management card or a new SPAN card would keep no address or the old setting.
 // networkd is told at once; netplan apply tells it again. It reports whether a file was removed.
 func (o *Ops) dropStaleSpan(ctx context.Context, rc *server.RunContext) (bool, error) {
-	card, st := o.readSpanNetwork()
+	sf, st := o.readSpanNetwork()
+	card := sf.Card
 	if st != fileOK {
 		return false, nil
 	}
@@ -182,7 +186,7 @@ func (o *Ops) dropStaleSpan(ctx context.Context, rc *server.RunContext) (bool, e
 		o.log.WarnContext(ctx, "networkctl reload after removing the old SPAN file failed; netplan apply reloads it")
 		return true, nil
 	}
-	if o.cardExists(card) {
+	if card != "" && o.cardExists(card) {
 		if _, code, err := o.exec(ctx, binNetworkctl, "reconfigure", card); err != nil || code != 0 {
 			o.log.WarnContext(ctx, "networkctl reconfigure after removing the old SPAN file failed", "card", card)
 		}

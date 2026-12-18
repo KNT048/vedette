@@ -141,15 +141,16 @@ type matchSet struct {
 	fwMu         sync.Mutex
 	fwVendors    map[string][]string
 	matchSetOnce // the distribution's rows and the exploited names the coverage reads (coverjudge.go)
-	// outside says some entry is outside the reporting window (Vuln.OutsideWindow); hold is the devices that read such an entry, by
-	// CVE (windowHolds): no other device reads it.
+	// outside says some entry is outside the reporting window (Vuln.OutsideWindow); hold is the devices and lines that read such an
+	// entry, by CVE (windowHolds): no other device reads it, and on a device only the lines hold names (Asset.windowLines).
 	outside bool
-	hold    map[string]map[string]bool
+	hold    windowHold
 }
 
-// reads says whether device id reads entry i: every entry inside the reporting window, and one outside it only where a finding holds it.
+// reads says whether device id reads entry i: every entry inside the reporting window, and one outside it only where a finding holds it
+// (on the lines Asset.windowLines names).
 func (m *matchSet) reads(i int, id string) bool {
-	return !m.vulns[i].OutsideWindow || m.hold[m.vulns[i].CVE][id]
+	return !m.vulns[i].OutsideWindow || m.hold[m.vulns[i].CVE][id] != nil
 }
 
 // cveSetOnce is the set's CVEs, computed once per pass.

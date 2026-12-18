@@ -563,7 +563,7 @@ func (s *Service) matchDevice(ctx context.Context, assetID string) (res UpsertRe
 	}
 	ph.mark("catalogue")
 	dev := win.set().forDevice(a)
-	a.winList = dev
+	a.winList, a.windowLines = dev, win.hold.linesOf(a.ID)
 	ph.mark("entries")
 	res, err = s.upsert(ctx, a, dev, cveSet(win.vulns), nil, true)
 	if err != nil {
@@ -666,7 +666,7 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 			if !ok {
 				return nil // deleted (or ignored) since the match was computed
 			}
-			fresh.winList = a.winList
+			fresh.winList, fresh.windowLines = a.winList, a.windowLines
 			if changed = !reflect.DeepEqual(fresh, a); changed {
 				a = fresh // its entries stay the ones read for the older reading: a product it did not run waits for the next pass
 			}
@@ -967,6 +967,7 @@ func (s *Service) matchOne(ctx context.Context, assetID, cve string) (Asset, Mat
 		return Asset{}, MatchResult{}, false, fmt.Errorf("findings: reading the catalogue: %w", err)
 	}
 	dev := win.set().forDevice(a)
+	a.windowLines = win.hold.linesOf(a.ID)
 	i := slices.IndexFunc(dev, func(v Vuln) bool { return v.CVE == cve })
 	if i < 0 {
 		return Asset{}, MatchResult{}, false, nil

@@ -612,18 +612,21 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   published before the last 12 months, no exploited-list entry, no exploited signal, no public exploit dated in the last 12 months, no
   intrusion alert of this network naming it in the last 12 months, and
   CVEs of every age not reported): `Vuln.OutsideWindow`. The window decides which CVEs may open something new, never that a finding
-  goes: the matcher reads such an entry only on a device that holds a finding of it (`windowHolds`: open, still detected, or closed as
-  `outside_window` by an earlier release; in the pass, the match of one device and `matchOne`, through `matchSet.reads`). There the
-  finding is judged as any other and leaves only through the match and the closing gate (`version_moved` or `software_removed` with
+  goes: the matcher reads such an entry only on a software line that holds a finding of it (`windowHolds`: open, still detected, closed as
+  `outside_window` by an earlier release, or a person's mark that earlier close left no longer detected, its `no_longer_detected` event
+  via `outside_window`; the line-less network OS finding holds the stated OS row; in the pass, the match of one device and `matchOne`,
+  through `matchSet.reads` for the device and `Asset.windowLines` per row in `devMatch.read`). There the finding is judged as any other and leaves only through the match and the closing gate (`version_moved` or `software_removed` with
   credit, held while nothing proves it gone, M-3a); nothing closes because a CVE grew old, and a proved or confirmed flaw stays
-  reported whatever its age. On every other device the CVE is no finding and no question (not "undecided": out of scope): a device that
-  runs the same version but has no finding of it gets none. A finding an earlier release closed as `outside_window` while the device
+  reported whatever its age. On every other line, of the same device too, the CVE is no finding and no question (not "undecided": out of
+  scope): another device on the same version, or a second line of the product on the device (a second install, a new line, a merged
+  device), gets none. A person's "patched" a newer reading contradicts opens again (`still_detected`). A finding an earlier release closed as `outside_window` while the device
   was still affected opens again at the next match (`detected_again`, with the note that it was closed only because the CVE grew older
   than the reporting window, in its event, history and audit row). Its pin keeps the CVE's data in the catalogue and the
-  distributions' rows of the devices' packages (feeds INV-22a, INV-34), never puts it inside the window for other devices. An
+  distributions' rows of the devices' packages (feeds INV-22a, INV-34), never puts it inside the window for other lines. An
   exploited CVE whose evidence is more than ten years old is inside the window: the matcher opens nothing for it and holds what is
   open (INV-14z). `TestWindow_AFindingLeavesOnlyByTheMatch`, `TestWindow_AFindingTheWindowClosedOpensAgain`,
-  `TestWindow_AnOldCVEOpensNothingNew`, `TestWindow_AConfirmedFindingStaysOpen`, `TestWindow_NoQuestionAndCountedApart`.
+  `TestWindow_AnOldCVEOpensNothingNew`, `TestWindow_AnOldCVEOpensNothingOnAnotherLine`,
+  `TestWindow_APersonsMarkTheWindowTouchedIsJudgedAgain`, `TestWindow_AConfirmedFindingStaysOpen`, `TestWindow_NoQuestionAndCountedApart`.
 
 ## Possible findings and the check of their advisories
 

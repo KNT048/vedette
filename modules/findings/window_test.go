@@ -172,6 +172,72 @@ func TestWindow_AnOldCVEOpensNothingNew(t *testing.T) {
 	}
 }
 
+// The hold is per line: a device that holds a finding of an old CVE on one line gains another line of the product after the CVE left
+// the window (a second install, a new line, a merged device). That line gets no finding and no question of the old CVE, whatever its
+// version; the held line is still judged. Both match paths.
+func TestWindow_AnOldCVEOpensNothingOnAnotherLine(t *testing.T) {
+	t.Parallel()
+	for _, version := range []string{"2.3.0", ""} {
+		for _, pass := range []bool{true, false} {
+			t.Run(fmt.Sprintf("version=%q/pass=%v", version, pass), func(t *testing.T) {
+				t.Parallel()
+				e, match := oldQuillWorld(t, pass)
+				match()
+				e.advance(time.Hour)
+				e.feeds.vulns = []Vuln{quillOld(true)}
+				a := quillDevice("a-1", "2.4.0")
+				sib := quillDevice("a-1", version).Software[0]
+				sib.ID = "s-a-1b"
+				a.Software = append(a.Software, sib)
+				e.device(a)
+				match()
+				if f := e.only(t); f.SoftwareID != "s-a-1" || f.State != StateOpen || !f.Detected {
+					t.Fatalf("the held line's finding: %+v", f)
+				}
+				if n := e.count(`SELECT count(*) FROM fnd_question WHERE asset_id = 'a-1'`); n != 0 {
+					t.Fatalf("%d questions about the old CVE", n)
+				}
+			})
+		}
+	}
+}
+
+// A finding a person had handled that the earlier releases' window close touched (it left it handled but no longer detected, with a
+// no_longer_detected event via outside_window) is judged again: a "patched" mark a newer reading of the device contradicts opens again.
+func TestWindow_APersonsMarkTheWindowTouchedIsJudgedAgain(t *testing.T) {
+	t.Parallel()
+	for _, pass := range []bool{true, false} {
+		t.Run(fmt.Sprintf("pass=%v", pass), func(t *testing.T) {
+			t.Parallel()
+			e, match := oldQuillWorld(t, pass)
+			match()
+			id := e.only(t).ID
+			e.advance(time.Hour)
+			marked := *e.clock
+			if err := e.db.Write(t.Context(), func(tx *sql.Tx) error { // a person's "patched", then the earlier releases' window close
+				if _, err := tx.ExecContext(t.Context(), `UPDATE fnd_finding SET state = 'handled', resolution = 'patched', via = 'person',
+resolved_by = 'qa@example.com', resolved_at = ?, detected = 0 WHERE id = ?`, store.FormatTS(marked), id); err != nil {
+					return err
+				}
+				_, err := tx.ExecContext(t.Context(), `INSERT INTO fnd_finding_event (finding_id, ts, actor, kind, detail)
+VALUES (?, ?, 'system', 'no_longer_detected', '{"via":"outside_window"}')`, id, store.FormatTS(marked.Add(time.Minute)))
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			e.advance(time.Hour)
+			e.feeds.vulns = []Vuln{quillOld(true)}
+			a := quillDevice("a-1", "2.4.0")
+			a.Software[0].SeenAt = *e.clock // a reading newer than the mark still shows the affected version
+			e.device(a)
+			match()
+			if f := e.only(t); f.State != StateOpen || !f.Detected {
+				t.Fatalf("the person's mark the window touched: %+v", f)
+			}
+		})
+	}
+}
+
 // A finding a person confirmed stays open outside the window: a flaw proved on the device is reported whatever its age.
 func TestWindow_AConfirmedFindingStaysOpen(t *testing.T) {
 	t.Parallel()

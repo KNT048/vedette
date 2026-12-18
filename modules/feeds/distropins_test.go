@@ -3,6 +3,7 @@ package feeds
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"testing"
 
 	"github.com/knt048/vedette/core/store"
@@ -46,6 +47,18 @@ func TestDistroPullKeepsTheRowsOfAPinnedOldCVE(t *testing.T) {
 			}
 			if n := count(t, e.db, `SELECT count(*) FROM feeds_distro_fix WHERE cve = 'CVE-2026-0001'`); n != 2 {
 				t.Fatalf("%d rows of the tier CVE", n)
+			}
+			if c.pins == nil {
+				return
+			}
+			// the pins cannot be read: the pull fails and keeps the rows it has, never drops them from under a finding
+			e.svc.Pins = func(context.Context) ([]string, error) { return nil, errors.New("the findings cannot be read") }
+			o.body("/tracker.json", `"v2"`, debianTierJSON)
+			if err := e.svc.Fetch(t.Context(), debianTrackerFeedID); err == nil {
+				t.Fatal("a pull that could not read the pins succeeded")
+			}
+			if n := count(t, e.db, `SELECT count(*) FROM feeds_distro_fix WHERE cve = '`+old+`'`); n != 1 {
+				t.Fatalf("after a failed read of the pins: %d rows of %s", n, old)
 			}
 		})
 	}

@@ -319,7 +319,7 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 		if want.Tier, ready, err = s.st.tierCVEs(ctx, s.now()); err != nil {
 			return p, err
 		}
-		// the CVEs a finding pins are read by the match pass on that finding's device whatever their age (findings M-15): their rows of
+		// the CVEs a finding pins are read by the match pass on that finding's line whatever their age (findings M-15): their rows of
 		// the devices' packages stay, so a package finding is still judged by the distribution's word once its CVE is older than the
 		// window. A failure to learn them fails the pull, which keeps the rows it has (never drops them from under a finding).
 		pins, err := s.pinned(ctx)

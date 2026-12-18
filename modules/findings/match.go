@@ -201,6 +201,9 @@ type Asset struct {
 	// winList is the whole stored exploited list a Windows release row's build month is read from when
 	// the match gets only a part of it (Reconcile's backlog and recent writes); nil: the match's own list.
 	winList []Vuln
+	// windowLines are the device's (CVE, line) pairs (lineKey, storedLine) that hold a CVE outside the reporting window (windowHolds):
+	// such an entry is read on those lines alone (windowReads). nil: none.
+	windowLines map[string]bool
 	// memo keeps what is derived from the device's whole row list once while the list stays the same (deviceMemo); nil: derived at
 	// each use.
 	memo *deviceMemo
@@ -1141,6 +1144,9 @@ func (d *devMatch) read(vi int) *entryRead {
 	var asks []Unchecked    // askRow's rows, kept below only on a line no other row of it has a word on
 	every := d.speakRows(v) // false: only the rows speakRows marked (and keyed ones) can say anything about v
 	for _, i := range rows {
+		if !d.a.windowReads(v, storedLine(d.sws[i].ID)) { // an old CVE is read only on a line a finding of it holds (window.go)
+			continue
+		}
 		keyed := keyedBy(d.keys[i], r.ek)
 		if !keyed && !every && d.speakAt[i] != d.speakGen {
 			if skippedPair != nil { // tests: the pair read anyway must say nothing

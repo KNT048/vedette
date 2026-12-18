@@ -967,6 +967,7 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum U
 		dev = []Vuln{}
 	}
 	a.winList = dev // A Windows build's month is read from the device's whole list in both writes
+	a.windowLines = set.hold.linesOf(a.ID)
 	now := s.now()
 	gen := winrel.Generation() // before the match: Windows releases or updates learned while it runs make the next pass match again
 	// The device's rows are read once and each entry once: the whole match (its questions: which findings exist does not change them)
@@ -1019,7 +1020,7 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum U
 		}
 	}
 	if in.ok && stampable && how == countDone {
-		a.winList = nil // the stamp hashes the device as MatchInput gives it
+		a.winList, a.windowLines = nil, nil // the stamp hashes the device as MatchInput gives it (its findings stand for the holds)
 		if stamp, ok := s.matchStamp(a, in, idx, last.rows, now, gen); ok {
 			s.stamps.set(a.ID, stamp)
 		}

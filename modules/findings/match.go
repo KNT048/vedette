@@ -205,7 +205,7 @@ type Asset struct {
 	// the match gets only a part of it (Reconcile's backlog and recent writes); nil: the match's own list.
 	winList []Vuln
 	// windowLines are the device's (CVE, line) pairs (lineKey, storedLine) that hold a CVE outside the reporting window (windowHolds):
-	// such an entry is read on those lines alone (windowReads). nil: none.
+	// such an entry is read in full on those lines, for a sure finding only on every other line (windowMode). nil: none.
 	windowLines map[string]bool
 	// memo keeps what is derived from the device's whole row list once while the list stays the same (deviceMemo); nil: derived at
 	// each use.
@@ -345,9 +345,9 @@ type Vuln struct {
 	DateAdded  time.Time // when CISA added the entry to KEV; zero when unknown (Reconcile treats that as backlog)
 	// Published is the day NVD published the CVE; zero when unknown, which counts as recent (never old).
 	Published time.Time
-	// OutsideWindow: the CVE is outside the reporting window (feeds Store.OutsideWindow). The matcher reads such an entry only on a
-	// device a finding of it holds (window.go, windowHolds), where that finding is judged as any other; elsewhere it opens no finding and
-	// asks no question.
+	// OutsideWindow: the CVE is outside the reporting window (feeds Store.OutsideWindow). A line that holds a finding of it reads it in
+	// full (window.go, windowHolds), where that finding is judged as any other; every other line reads it for a sure finding only
+	// (sureOld) and is never asked a question about it.
 	OutsideWindow bool
 	// HasTemplate: a safe scan template checks the CVE (nuclei). The age rule never drops such a pair (#803): the
 	// scan engines plan their checks from the device's findings, so the finding must stay for a scan to confirm or clear it.
@@ -696,6 +696,9 @@ type Match struct {
 	// releases only), or the suspected finding of a triaged exploited CVE (triagedAffected): never the device's confirmed word
 	upstream bool
 	every    bool // NVD lists every version of the product as affected: the version cannot change it (#803)
+	// everyRow: a version match on a row of every version (NVD's version-less row, the CVE record's "every version is affected"), which
+	// no version decides; byDistro: the distribution's own word on its package decided it (distroMatch). Read by sureOld.
+	everyRow, byDistro bool
 	// lineUnlisted: a "no proof" whose version is on a release line the rows do not speak for (unlistedLine): undecided, asked about
 	// with ranges_start_at_branch_only, never a finding and never closed on it.
 	lineUnlisted bool
@@ -1150,9 +1153,6 @@ func (d *devMatch) read(vi int) *entryRead {
 	var asks []Unchecked    // askRow's rows, kept below only on a line no other row of it has a word on
 	every := d.speakRows(v) // false: only the rows speakRows marked (and keyed ones) can say anything about v
 	for _, i := range rows {
-		if !d.a.windowReads(v, storedLine(d.sws[i].ID)) { // an old CVE is read only on a line a finding of it holds (window.go)
-			continue
-		}
 		keyed := keyedBy(d.keys[i], r.ek)
 		if !keyed && !every && d.speakAt[i] != d.speakGen {
 			if skippedPair != nil { // tests: the pair read anyway must say nothing
@@ -1163,6 +1163,10 @@ func (d *devMatch) read(vi int) *entryRead {
 			}
 			continue
 		}
+		if d.a.windowMode(v, storedLine(d.sws[i].ID)) == readSure { // an old CVE on a line no finding of it holds (window.go)
+			r.sureRow(e, i, keyed)
+			continue
+		}
 		r.row(e, &asks, i, keyed)
 	}
 	if len(asks) > 0 {
@@ -1170,6 +1174,33 @@ func (d *devMatch) read(vi int) *entryRead {
 	}
 	d.reads[vi] = e
 	return e
+}
+
+// sureRow adds row i's reading of an entry outside the reporting window, on a line that holds no finding of it, to e: its match when
+// sureOld takes it (with the row's outcome, for the coverage), and nothing else. The row is read as any row, into a reading of its own.
+func (r *rowReader) sureRow(e *entryRead, i int, keyed bool) {
+	own := &entryRead{bestRow: -1}
+	var none []Unchecked
+	r.row(own, &none, i, keyed)
+	sure := false
+	for _, m := range own.matched {
+		if !sureOld(m, r.d.infos[i], r.v, r.d.now) {
+			continue
+		}
+		sure = true
+		e.matched = append(e.matched, m)
+		if e.best == nil || betterMatch(m, *e.best) {
+			e.best, e.bestRow = &m, i
+		}
+	}
+	if !sure {
+		return
+	}
+	for _, o := range own.outs {
+		if o.out == outMatch {
+			e.outs = append(e.outs, o)
+		}
+	}
 }
 
 // skippedPair, set by tests, is told of every (entry, row) pair read skipped and whether reading it would have said nothing (silent).
@@ -2367,6 +2398,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	case tri == Yes:
 		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero() ||
 			!schemed && !isWin && (patchLevelDecided(in, v, key, within) || cnaExactDecided(s, in, v, origin, key, within))
+		m.everyRow = within.fromZero() || within.IsZero() && every
 		if v.Ransomware || v.EPSS >= 0.5 {
 			m.Severity = SeverityCritical
 		}

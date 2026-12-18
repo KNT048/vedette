@@ -2,7 +2,9 @@ package findings
 
 import (
 	"context"
+	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/knt048/vedette/core/store"
@@ -119,9 +121,11 @@ func (s *Service) startRun(units []checkUnit) {
 }
 
 // dueUnits is what the automatic research takes now: nothing while the AI cannot run, the automatic reading is off or its budget (the
-// daily number, the research share of the month) is used up, or the worker rests after a stop; else every due unit (exploited first,
-// then CVSS, the longest waiting line first), less those whose pages could not be read in the last day, those waiting for their retry
-// time and those just taken (researchSettle).
+// daily number, the research share of the month) is used up, the worker rests after a stop, or no full match pass ran since the start;
+// else every due unit (exploited first, then CVSS, the longest waiting line first), less those whose pages could not be read in the
+// last day, those waiting for their retry time, those just taken (researchSettle) and those of a CVE outside the reporting window
+// (windowOut): the research reads a CVE's reference pages by its id, and an older CVE asked for by id would tell which software the
+// network runs. A person's own check (StartPossibleCheck) reads them.
 func (s *Service) dueUnits(ctx context.Context) []checkUnit {
 	if s.cfg.Checker == nil || s.cfg.Checker.Ready(ctx) != nil {
 		return nil
@@ -136,6 +140,10 @@ func (s *Service) dueUnits(ctx context.Context) []checkUnit {
 	if paused {
 		return nil
 	}
+	older, known := s.older.read()
+	if !known { // no full pass since the start: which CVEs are outside the reporting window is not known yet
+		return nil
+	}
 	items, err := s.possibleItems(ctx, "")
 	if err != nil {
 		s.cfg.Log.WarnContext(ctx, "findings: reading possible findings for the research failed", "error", err)
@@ -148,8 +156,9 @@ func (s *Service) dueUnits(ctx context.Context) []checkUnit {
 	s.check.mu.Unlock()
 	units := s.unitsToCheck(ctx, items)
 	s.check.mu.Lock()
-	// a finding's due line from check.due too: one whose pages could not be read waits a day like a possible CVE's
-	units = slices.DeleteFunc(units, func(u checkUnit) bool { return s.waiting(u.key, now) || recent(u.key) })
+	// a finding's due line from check.due too: one whose pages could not be read waits a day like a possible CVE's; never a CVE outside
+	// the reporting window (its pages are fetched by its id)
+	units = slices.DeleteFunc(units, func(u checkUnit) bool { return s.waiting(u.key, now) || recent(u.key) || older[u.cve] })
 	s.check.mu.Unlock()
 	if len(units) > possibleAutoMax {
 		units = units[:possibleAutoMax]
@@ -246,4 +255,47 @@ func (s *Service) ResumeResearch() {
 	s.check.rq.pause = time.Time{}
 	s.check.mu.Unlock()
 	s.wakeResearch()
+}
+
+// windowOut is the CVEs outside the reporting window (Vuln.OutsideWindow) that the last full match pass read, with those a match of one
+// device read since: the automatic research never takes them (dueUnits). known is false until the first full pass after a start.
+type windowOut struct {
+	mu    sync.Mutex
+	cves  map[string]bool
+	known bool
+}
+
+// note records the CVEs of vulns outside the reporting window: the whole set of a full pass (full) replaces what is kept, a device's
+// match adds its own, into a new map (a reader may hold the one read returned).
+func (w *windowOut) note(vulns []Vuln, full bool) {
+	var add []string
+	for _, v := range vulns {
+		if v.OutsideWindow {
+			add = append(add, v.CVE)
+		}
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	switch {
+	case full:
+		next := make(map[string]bool, len(add))
+		for _, c := range add {
+			next[c] = true
+		}
+		w.cves, w.known = next, true
+	case !w.known: // a device's match before the first full pass: that pass reads every one
+	case slices.ContainsFunc(add, func(c string) bool { return !w.cves[c] }):
+		next := maps.Clone(w.cves)
+		for _, c := range add {
+			next[c] = true
+		}
+		w.cves = next
+	}
+}
+
+// read is the CVEs kept and whether a full pass ran since the start. The map is read only.
+func (w *windowOut) read() (map[string]bool, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.cves, w.known
 }

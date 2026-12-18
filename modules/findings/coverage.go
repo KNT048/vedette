@@ -76,8 +76,8 @@ type Coverage struct {
 	Devices int       `json:"devices"` // devices the pass matched
 	Lines   int       `json:"lines"`   // their software lines (and the network OS a device states without one)
 	Pairs   int       `json:"pairs"`   // (line, CVE) the catalogue relates on them
-	// OutsideWindow is how many CVEs of the pass's match set (CVEs naming a product the devices run) it set aside as outside the
-	// reporting window (window.go): not judged, neither decided nor undecided, not in Pairs.
+	// OutsideWindow is how many CVEs of the pass's match set (CVEs naming a product the devices run) are outside the reporting window
+	// with no finding holding them (window.go): read for a sure finding only, neither decided nor undecided, not in Pairs.
 	OutsideWindow int              `json:"outside_window"`
 	Decided       []CoverageSource `json:"decided"`  // by source, the most pairs first
 	Possible      []CoverageCause  `json:"possible"` // by cause, the most first
@@ -626,6 +626,9 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			s := dm.sws[i]
 			// a row the record names, or one its distribution's data speaks for (a CVE only the distribution lists for its package)
 			if reached[i] || s.Guess || !keyedBy(dm.keys[i], ek) && (!dm.named[i][vi] || !recordNames(s, dm.infos[i], v) && !distroSpeaks(dm.infos[i], v)) {
+				continue
+			}
+			if dm.a.windowMode(v, storedLine(s.ID)) == readSure { // an old CVE on a line that holds no finding of it: no pair (M-15)
 				continue
 			}
 			line, class := storedLine(s.ID), CoverageOtherRecordUnread

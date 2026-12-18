@@ -348,6 +348,9 @@ export const CveRow = z.object({
   other_hardware: OtherHardware.nullable().describe('The same as the finding\'s View: the vendor lists the CVE only on other hardware than the device\'s model. The device\'s list offers "Not relevant" for all such findings at once, but for an exploited CVE (kept exploited), one at a time. null otherwise and once handled'),
   ransomware: z.boolean().describe('The exploited list says ransomware campaigns use the CVE (KevInfo.ransomware): the row carries the Ransomware tag, on a device or a public target alike'),
   rest_fix: Fix.nullable().describe('The CVE\'s own fix when the step it is listed under names a release not known to fix it (part of the step\'s rest): the row says what it needs instead ("needs 15.1R7-S7", "no fixed release named"). null when the step\'s release fixes it'),
+  older: z.boolean().describe('An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the "Older CVE" tag (the rows are ranked by their evidence of exploitation first, then their age); it says nothing about how the finding was found. Computed by the server from the CVE\'s publication day and the finding\'s status'),
+  epss: z.number().min(0).max(1).nullable().describe('FIRST\'s EPSS score of the CVE; null when none. Orders the rows of one status: the highest first (none last)'),
+  published: z.iso.date().nullable().describe('The day NVD published the CVE (YYYY-MM-DD); null when not known. After EPSS, the newer CVE comes first. Rows are ordered by status, then epss, then published, then severity, then the CVE id, on the server and wherever the page puts several blocks\' rows together'),
 }).describe('One CVE of a list, a link to its finding, with the status lines its finding\'s page shows')
 export const StepRest = z.object({
   fix: Fix.describe('Their own fix: another release, a fixed release not named (unknown), no fix yet, the upstream release of a distribution\'s package, or a package only a subscription carries'),
@@ -372,9 +375,10 @@ export const FixBlock = z.object({
   status: OpenStatus.describe('The most urgent status inside the block'),
   cause: cve.describe('The CVE that gives the block its status'),
   severity: SeverityCounts,
-  findings: z.array(CveRow).min(1).describe('Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id'),
+  findings: z.array(CveRow).min(1).describe('Every open finding of the block: the most urgent status first, then the highest EPSS (none last), then the newer CVE, then the most severe (no score last), then the CVE id. cause is the first'),
   ai_found: z.number().int().min(0).describe('How many of its findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it'),
   community_found: z.number().int().min(0).describe('How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says "N found by your AI" for the rest and "From the community" for these'),
+  older: z.number().int().min(0).describe('How many of its findings are older CVEs (CveRow.older): the block says "N of these are older CVEs, published before <day>" without opening it'),
   rest: z.array(StepRest).describe('What the block\'s release is not known to fix among its findings, the most findings first (their rows carry rest_fix). Empty when it fixes all'),
   line_change: z.boolean().describe('The block\'s release is on another release line than the device runs (Junos OS 15.1 → 23.2): the row says to check the device can run it, else protect it another way or plan to replace it'),
   cause_rest: z.boolean().describe('cause is part of rest: the block is as urgent as its most urgent finding (an exploited CVE with no fix yet is never buried), and its release does not fix that CVE, which the row says'),
@@ -412,6 +416,7 @@ export const FixCard = z.object({
   severity: SeverityCounts,
   ai_found: z.number().int().min(0).describe('How many of its findings the AI found (CveRow.ai), on every device'),
   community_found: z.number().int().min(0).describe('How many of ai_found rest on research other Vedette boxes shared (CveRow.community), on every device'),
+  older: z.number().int().min(0).describe('How many of its findings are older CVEs (CveRow.older), on every device'),
   items: z.array(FixDevice).min(1).describe('Every device the fix applies to, the most urgent first. A device\'s CVEs: its card in GET /findings/devices?device=<id> (the block with the same fix key)'),
 }).describe('One fix across devices: "Update OpenSSH to 10.6: 3 devices, 61 findings"')
 export const FixCards = z.object({
@@ -782,7 +787,7 @@ export const Coverage = z.object({
   devices: coverageCount.describe('Devices the pass matched (a device the pass found unchanged keeps the counts of its last full match)'),
   lines: coverageCount.describe('Their software lines, and the network OS a device states without one'),
   pairs: coverageCount.describe('(software line, CVE) pairs the catalogue relates on them'),
-  outside_window: coverageCount.describe('CVEs naming a product the devices run that the pass set aside as outside the reporting window (published before the last 12 months, no evidence of exploitation in the wild, no public exploit in that time): not judged, so neither decided nor undecided and not in pairs. 0 while CVEs of every age are reported'),
+  outside_window: coverageCount.describe('Older CVEs naming a product the devices run (outside the reporting window: published before the last 12 months, no evidence of exploitation in the wild, no public exploit in that time) that the pass checked only for an affected version and that opened nothing: a line that runs an affected version gets a finding, any other line is asked nothing, so they are neither decided nor undecided and not in pairs. 0 while CVEs of every age are reported'),
   decided: z.array(z.object({
     by: z.string().max(64).describe('The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, reviewed_database, advisory, ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix (the distribution lists the package affected with no fix yet for a CVE no exploitation signal names: affected, no finding until the fix or a signal comes; no_fix counts them by reason), or released_after_fix (not affected: the device\'s release of the distribution was published after the distribution fixed the CVE in every release its data lists for the package, and the data does not list the device\'s release; the distribution\'s own build only)'),
     affected: coverageCount, not_affected: coverageCount,

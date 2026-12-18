@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/modules/sensor-passive/internal/pktgen"
 )
 
@@ -277,6 +278,14 @@ func FuzzEngineHandle(f *testing.F) {
 			t.Fatalf("metadata from the discovery card: %+v", meta[0])
 		}
 		for _, o := range obs {
+			if isSays(o.Field) { // a text a device stated: about a MAC, no address, a kind of the passive role, a text core takes
+				k := observe.SaysKind(strings.TrimPrefix(string(o.Field), sensorlink.SaysFieldPrefix))
+				if _, ok := parseMAC(o.AssetHint.MAC); !ok || o.AssetHint.IP.IsValid() || !observe.SaysAllowed(k, observe.SaysFromPassive) ||
+					!observe.ValidSaysText(o.Value) || len(o.Value) >= maxSaysLen || o.Confidence != 0 {
+					t.Fatalf("bad says item %+v", o)
+				}
+				continue
+			}
 			if _, ok := parseMAC(o.AssetHint.MAC); !ok || len(o.Value) > maxValue || !printable(o.Value) || o.Confidence <= 0 || o.Confidence > 1 {
 				t.Fatalf("bad observation %+v", o)
 			}

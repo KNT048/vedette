@@ -34,6 +34,7 @@ func newSensorPassive(d deps) (*sensorpassive.Service, error) {
 	}
 	if d.Inventory != nil { // the devices that exist do not count as new ones for the budget
 		cfg.KnownMACs = d.Inventory.KnownMACs // uncapped
+		cfg.Says = d.Inventory                // the texts devices state about themselves, for suggestions a person confirms
 	}
 	return sensorpassive.New(cfg)
 }

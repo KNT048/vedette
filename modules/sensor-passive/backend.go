@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/knt048/vedette/core/observe"
@@ -238,6 +239,7 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 	}
 	var rejected []sensorlink.Rejected
 	var items []kept
+	var says []observe.Observation // the texts devices stated (sensorlink.SaysFieldPrefix): to the says sink after the observations
 	allowed := max(0, MaxItemsPerMinute-s.winItems)
 	for i, it := range req.Items {
 		if i >= allowed { // over the cap of the minute: not even read
@@ -253,6 +255,10 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 			continue
 		}
 		if s.repeats.seen(o, now) { // written lately: acknowledged, not written again
+			continue
+		}
+		if saysItem(o.Field) { // no flood budget: it never makes a device or a value of one (the inventory drops a text of an unknown MAC)
+			says = append(says, o)
 			continue
 		}
 		items = append(items, kept{index: i, obs: o, claim: capture.Claim{MAC: o.AssetHint.MAC, IP: o.AssetHint.IP, Field: o.Field, Value: o.Value}})
@@ -332,6 +338,7 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 			s.repeats.add(items[i].obs, now)
 		}
 	}
+	s.recordSays(ctx, says, now) // after the observations: a device the batch's own rows made can receive its text
 	s.winItems += len(req.Items)
 	if err := s.advance(ctx, req.Epoch, seq); err != nil {
 		s.log.WarnContext(ctx, "sensor-passive: saving the batch number failed; the batch is in", "error", err)
@@ -341,6 +348,49 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 		rejected = []sensorlink.Rejected{}
 	}
 	return sensorlink.ObservationsReply{AckSeq: req.Seq, Rejected: rejected}, nil
+}
+
+// SaysStats counts what became of the texts devices stated about themselves (says items) that core took from the sensor.
+type SaysStats struct {
+	Handed int64 // handed to the inventory (which keeps, reads or drops each by its own rules)
+	NoSink int64 // dropped: no says sink is wired
+	Failed int64 // dropped: the inventory failed to take them (the batch itself is in)
+}
+
+// SaysStats returns the counters.
+func (s *Service) SaysStats() SaysStats {
+	return SaysStats{Handed: s.saysStats.handed.Load(), NoSink: s.saysStats.noSink.Load(), Failed: s.saysStats.failed.Load()}
+}
+
+type saysCounters struct{ handed, noSink, failed atomic.Int64 }
+
+// saysItem reports whether f is the field of a says item.
+func saysItem(f observe.Field) bool { return strings.HasPrefix(string(f), sensorlink.SaysFieldPrefix) }
+
+// recordSays hands the checked says items of a batch to the says sink, as rows of the passive role named by their MAC. A failure is
+// logged and counted and does not fail the batch: a text is stated again within the hour, the observations are what must not be lost.
+func (s *Service) recordSays(ctx context.Context, obs []observe.Observation, now time.Time) {
+	if len(obs) == 0 {
+		return
+	}
+	if s.says == nil {
+		s.saysStats.noSink.Add(int64(len(obs)))
+		return
+	}
+	rows := make([]observe.Says, len(obs))
+	for i, o := range obs {
+		rows[i] = observe.Says{Role: observe.SaysFromPassive, Kind: observe.SaysKind(strings.TrimPrefix(string(o.Field), sensorlink.SaysFieldPrefix)),
+			MAC: o.AssetHint.MAC, Text: o.Value, HeardAt: o.SeenAt}
+	}
+	if err := s.says.RecordSays(ctx, rows); err != nil {
+		s.saysStats.failed.Add(int64(len(rows)))
+		s.log.WarnContext(ctx, "sensor-passive: the texts devices stated were not kept; the rest of the batch is in", "count", len(rows), "error", err)
+		return
+	}
+	s.saysStats.handed.Add(int64(len(rows)))
+	for _, o := range obs {
+		s.repeats.add(o, now)
+	}
 }
 
 // off reports whether the module is switched off.
@@ -422,6 +472,9 @@ func checkItem(it sensorlink.ObservationItem, now time.Time) (observe.Observatio
 		}
 		o.AssetHint.IP = a
 	}
+	if strings.HasPrefix(it.Field, sensorlink.SaysFieldPrefix) {
+		return checkSays(o, it, now)
+	}
 	f := observe.Field(it.Field)
 	if !observe.ValidField(f) {
 		return o, codeInvalidItem
@@ -447,6 +500,21 @@ func checkItem(it sensorlink.ObservationItem, now time.Time) (observe.Observatio
 	}
 	o.Field, o.Value, o.Source, o.SeenAt = f, it.Value, observe.Passive, it.SeenAt
 	o.Confidence = min(it.Confidence, limit) // the scale of what a passive sensor can know (INV-5)
+	return o, ""
+}
+
+// checkSays checks a says item (sensor-protocol.md 6.2): a kind the passive role may send, about a MAC and no address, a text the
+// inventory takes; its confidence means nothing and is set to 0. o holds the checked MAC.
+func checkSays(o observe.Observation, it sensorlink.ObservationItem, now time.Time) (observe.Observation, string) {
+	k := observe.SaysKind(strings.TrimPrefix(it.Field, sensorlink.SaysFieldPrefix))
+	if !slices.Contains(observe.SaysKinds(), k) || !observe.SaysAllowed(k, observe.SaysFromPassive) || it.MAC == "" || it.IP != "" ||
+		!observe.ValidSaysText(it.Value) || math.IsNaN(it.Confidence) || it.Confidence < 0 || it.Confidence > 1 {
+		return observe.Observation{}, codeInvalidItem
+	}
+	if it.SeenAt.Before(now.Add(-seenBack)) || it.SeenAt.After(now.Add(seenAhead)) {
+		return observe.Observation{}, codeOutOfWindow
+	}
+	o.Field, o.Value, o.Source, o.SeenAt, o.Confidence = observe.Field(it.Field), it.Value, observe.Passive, it.SeenAt, 0
 	return o, ""
 }
 

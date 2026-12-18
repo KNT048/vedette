@@ -256,10 +256,10 @@ export const DeviceAddress = z.object({
   agent: z.boolean().describe('The address the device\'s agent reports from (an osquery node bound to the device, a Wazuh agent): it cannot be split off (409 agent_address), the agent\'s machine keeps it. Offer Split off on the other addresses only'),
 })
 /** The kinds of text a device says about itself that a suggestion is read from. */
-export const SuggestionSource = z.enum(['sysdescr', 'sysobjid', 'mdns', 'lldp', 'cdp', 'dhcp60', 'httpserver', 'httprealm', 'rtspserver'])
+export const SuggestionSource = z.enum(['sysdescr', 'sysobjid', 'mdns', 'lldp', 'cdp', 'dhcp60', 'ssdpserver', 'httpserver', 'httprealm', 'rtspserver'])
 export const Suggestion = z.object({
   id: SuggestionSource.describe('The key of "Not this" (POST …/suggestions/{id}/dismiss): the kind of text it was read from'),
-  source_kind: SuggestionSource.describe('Where the text came from: sysdescr and sysobjid (the device\'s SNMP answer), mdns, lldp, cdp (what it announced), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page, its video stream and its sign-in prompt said to the box\'s own scan). The page says it in words'),
+  source_kind: SuggestionSource.describe('Where the text came from: sysdescr and sysobjid (the device\'s SNMP answer), mdns, lldp, cdp, ssdpserver (what it announced: an mDNS record, an LLDP or CDP description, the SERVER line of a UPnP announcement), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page, its video stream and its sign-in prompt said to the box\'s own scan). The page says it in words'),
   heard_at: dt.describe('When the text was heard; never older than 30 days'),
   certainty: z.number().min(0).max(1).describe('How sure the fingerprint is; the page says "Possibly" under 0.9'),
   vendor: z.string().max(200).optional().describe('Confirm sends it as PATCH vendor (INV-66); only present where no person and no source states the maker'),

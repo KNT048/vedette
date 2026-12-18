@@ -27,11 +27,12 @@ const (
 )
 
 type cdpFrame struct {
-	deviceID string     // TLV 1: a host name, a serial or a name with a MAC in it, printable text
-	sysName  string     // TLV 0x14, printable text
-	version  string     // TLV 5, the line breaks made spaces
-	platform string     // TLV 6, printable text
-	addr     netip.Addr // the first unicast IPv4 address of TLV 2, else of TLV 0x16
+	deviceID   string     // TLV 1: a host name, a serial or a name with a MAC in it, printable text
+	sysName    string     // TLV 0x14, printable text
+	version    string     // TLV 5, the line breaks made spaces
+	versionRaw string     // TLV 5 as sent, its line breaks kept: the says text is cut by whole lines (observe.SaysLines)
+	platform   string     // TLV 6, printable text
+	addr       netip.Addr // the first unicast IPv4 address of TLV 2, else of TLV 0x16
 }
 
 // parseCDP reads a CDP PDU. A TLV that overruns the PDU or claims fewer than its own 4 header bytes makes the frame malformed;
@@ -65,6 +66,7 @@ func parseCDP(b []byte) (cdpFrame, error) {
 		case cdpSysName:
 			f.sysName, _ = cleanText(string(v), 255)
 		case cdpVersion:
+			f.versionRaw = string(v)
 			f.version, _ = cleanText(strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(string(v)), 255)
 		case cdpPlatform:
 			f.platform, _ = cleanText(string(v), 255)

@@ -292176,6 +292176,8 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) Decode(d *jx.Decoder
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm:
@@ -292230,6 +292232,8 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) Decode(d *jx
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm:

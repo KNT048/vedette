@@ -53,6 +53,10 @@ type LineCover struct {
 	// NeedsRanges: the source's convention rows hold only where NVD's or the CVE record's rows name the product (none of them covering
 	// the version): a CVE nobody else has assessed is not decided by the convention alone (line-sources.json convention_needs_ranges).
 	NeedsRanges bool
+	// RaiseOnly: the source's statements can open a finding, never close or downgrade one (line-sources.json raise_only): its affected
+	// rows read as any affected row, with the fix release they name, and every fixed, not affected, outside-the-ranges or
+	// unlisted-line verdict of it decides nothing (lineJudgeRank), so the CVE record's own rows decide as without the source.
+	RaiseOnly bool
 }
 
 // LineAbsence is a build known to ship none of the parts a statement places its CVE in: the catalogue's name of the build ("Temurin"),
@@ -265,7 +269,7 @@ func notShipped(p productid.Product, ver string, others []LineCover) (lineRead, 
 	slices.SortFunc(others, func(a, b LineCover) int { return strings.Compare(a.Source, b.Source) })
 	for _, c := range others {
 		i := slices.IndexFunc(c.AbsentFrom, func(a LineAbsence) bool { return a.Build == p.Distribution })
-		if i < 0 || len(c.Parts) == 0 {
+		if i < 0 || len(c.Parts) == 0 || c.RaiseOnly {
 			continue
 		}
 		if a := c.AbsentFrom[i]; a.FromLine == "" || lineFrom(line, a.FromLine) {
@@ -370,6 +374,9 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 	best := lineRead{}
 	rank := map[lineVerdict]int{lineAffected: 4, lineFixed: 3, lineUnaffected: 2, lineHidden: 1}
 	pick := func(got lineVerdict, r LineRow, c LineCover, conv bool, until string) {
+		if c.RaiseOnly && got != lineAffected && got != lineHidden {
+			return // a raise-only source never closes: a fixed, not affected or outside-the-ranges read of it decides nothing
+		}
 		if got != lineNone && (rank[got] > rank[best.verdict] || rank[got] == rank[best.verdict] && best.convention && !conv) {
 			best = out
 			best.verdict, best.row, best.cover, best.convention, best.until = got, r, c, conv, until
@@ -450,7 +457,7 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 	var assessed, notAssessed lineRead
 	for _, src := range slices.Sorted(maps.Keys(covers)) {
 		c := covers[src]
-		if c.rank() != rk || c.Listed == ListedOSVRanges {
+		if c.rank() != rk || c.Listed == ListedOSVRanges || c.RaiseOnly {
 			continue
 		}
 		sup, ok := supportOf(v.LineSupport, p.Key, line)

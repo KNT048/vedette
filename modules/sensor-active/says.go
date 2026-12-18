@@ -18,12 +18,14 @@ import (
 // saysMaxAge is how old a stored answer may be and still be handed over: the inventory's retention of a text (30 days).
 const saysMaxAge = 30 * 24 * time.Hour
 
-// storedAnswer is the JSON kept of an answer (sa_snmp_device.answer): the cleaned values, and whether the description was cut at the
-// cap when it was cleaned (an answer stored before the flag existed has none: a description of 199 characters or more counts as cut,
-// the cleaning trims a space off a cut text).
+// storedAnswer is the JSON kept of an answer (sa_snmp_device.answer): the cleaned values, the says text of the description (its leading
+// whole lines, descrSays) and whether that text was cut. An answer stored before the says text existed has neither or only the flag:
+// its cleaned description is handed over, and without the flag a description of 199 characters or more counts as cut (the cleaning
+// trims a space off a cut text).
 type storedAnswer struct {
 	sensorlink.SNMPValues
-	Cut *bool `json:"cut,omitempty"`
+	Cut       *bool  `json:"cut,omitempty"`
+	SaysDescr string `json:"says_descr,omitempty"`
 }
 
 func (a storedAnswer) cut() bool {
@@ -33,21 +35,26 @@ func (a storedAnswer) cut() bool {
 	return utf8.RuneCountInString(a.SysDescr) >= maxSNMPText-1
 }
 
-// descrCut says the description of an answer was cut when it was cleaned.
-func descrCut(v sensorlink.SNMPValues) bool {
-	_, cut := cleanSNMPCut(v.SysDescr)
-	return cut
+// descrSays is the says text of a device's description: its leading whole lines (observe.SaysLines), so that a description of several
+// lines (Cisco IOS: product and version first, then support, copyright and build lines, about 240 bytes) keeps its first lines instead
+// of being cut in the middle of one. Only a first line too long on its own is cut: the cleaned description is then handed over marked
+// cut, and the inventory neither keeps nor reads it.
+func descrSays(raw string) (text string, cut bool) {
+	if text, cut := observe.SaysLines(raw); !cut {
+		return text, false
+	}
+	return cleanSNMP(raw), true
 }
 
-// saysOf are the says rows of one answer of the device asset, heard at at. A text that cleaning cut (200 characters) reaches the
-// inventory at its cap and is not kept there: a version past the cut is never read.
-func saysOf(asset string, v sensorlink.SNMPValues, at time.Time, cut bool) []observe.Says {
+// saysOf are the says rows of one answer of the device asset, heard at at: its object id and descr, the says text of its description.
+// A cut description reaches the inventory marked cut and is not kept there: a version past the cut is never read.
+func saysOf(asset string, v sensorlink.SNMPValues, at time.Time, descr string, cut bool) []observe.Says {
 	f := identifySNMP(v)
 	var out []observe.Says
 	for _, x := range []struct {
 		kind observe.SaysKind
 		text string
-	}{{observe.SaysSysObjID, f.SysObjectID}, {observe.SaysSysDescr, f.SysDescr}} {
+	}{{observe.SaysSysObjID, f.SysObjectID}, {observe.SaysSysDescr, descr}} {
 		if x.text != "" {
 			out = append(out, observe.Says{Role: observe.SaysFromSNMP, Kind: x.kind, Device: asset, Text: x.text, HeardAt: at, Cut: cut && x.kind == observe.SaysSysDescr})
 		}
@@ -55,8 +62,8 @@ func saysOf(asset string, v sensorlink.SNMPValues, at time.Time, cut bool) []obs
 	return out
 }
 
-// saySNMP hands the texts of an answer over.
-func (s *Service) saySNMP(ctx context.Context, asset string, v sensorlink.SNMPValues, at string, cut bool) error {
+// saySNMP hands the texts of an answer over; descr and cut are the says text of its description (descrSays).
+func (s *Service) saySNMP(ctx context.Context, asset string, v sensorlink.SNMPValues, at string, descr string, cut bool) error {
 	if s.says == nil {
 		return nil
 	}
@@ -64,7 +71,7 @@ func (s *Service) saySNMP(ctx context.Context, asset string, v sensorlink.SNMPVa
 	if err != nil {
 		t = s.clock()
 	}
-	if say := saysOf(asset, v, t, cut); len(say) > 0 {
+	if say := saysOf(asset, v, t, descr, cut); len(say) > 0 {
 		if err := s.says.RecordSays(ctx, say); err != nil {
 			return fmt.Errorf("sensoractive: recording what a device said: %w", err)
 		}
@@ -116,7 +123,11 @@ func (s *Service) handSaysBack(ctx context.Context) {
 			if json.Unmarshal([]byte(r.answer), &v) != nil {
 				continue
 			}
-			if err := s.saySNMP(ctx, r.id, v.SNMPValues, r.at, v.cut()); err != nil {
+			descr, cut := v.SaysDescr, v.cut()
+			if descr == "" { // stored before the says text: the cleaned description, one line
+				descr = v.SysDescr
+			}
+			if err := s.saySNMP(ctx, r.id, v.SNMPValues, r.at, descr, cut); err != nil {
 				s.log.WarnContext(ctx, "sensoractive: handing a stored SNMP answer over failed", "device", r.id, "error", err)
 				return
 			}

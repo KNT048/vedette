@@ -18,6 +18,7 @@ type dhcpMessage struct {
 	serverID    netip.Addr // option 54: the server a client in the SELECTING state answers
 	hostname    string     // option 12, only when it is a valid host name
 	vendorClass string     // option 60, printable text
+	vendorRaw   string     // option 60 as sent (at most 255 bytes): the says text, cleaned by the engine
 	clientID    []byte     // option 61
 }
 
@@ -80,6 +81,7 @@ func parseDHCP(b []byte) (dhcpMessage, error) {
 				m.msgType = v[0]
 			}
 		case 60:
+			m.vendorRaw = string(v)
 			if s, ok := cleanText(string(v), 200); ok {
 				m.vendorClass = s
 			}

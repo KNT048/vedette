@@ -165,6 +165,8 @@ type Engine struct {
 	heard      *heardClock
 	askPort    *atomic.Uint32
 	asked      askedIDs
+	says       saysState // what devices stated about themselves (says.go)
+	saysQueued int       // says items in obs
 }
 
 // newEngine compiles the filters and the own-address sets.
@@ -182,6 +184,7 @@ func newEngine(cfg engineConfig) (*Engine, error) {
 		ownMAC: map[mac]bool{}, ownIP: map[netip.Addr]bool{},
 		flows: map[flowKey]*flowVal{}, convs: map[flowKey]*convVal{}, sent: map[obsKey]time.Time{}, counters: map[string]uint64{},
 		others: map[mac]time.Time{}, seen: map[mac]time.Time{}, book: cfg.Devices, heard: cfg.Heard, askPort: cfg.AskPort, asked: cfg.Asked,
+		says: newSaysState(),
 	}
 	if e.book == nil {
 		e.book = newDeviceBook(bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour})
@@ -658,6 +661,8 @@ func (e *Engine) handleLLDP(f frame, now time.Time) {
 	if !sameBlock(who, f.src) {
 		return
 	}
+	// The description itself goes only as a says text (says.go): read for a suggestion a person confirms, never an attribute.
+	e.say(now, who, observe.SaysLLDP, l.sysDescRaw)
 	// Only a model and an OS read from a known layout, never the description itself (sysdesc.go).
 	if model, os := parseSysDesc(l.sysDesc); model != "" || os != "" {
 		if model != "" {
@@ -705,6 +710,7 @@ func (e *Engine) handleCDP(f frame, now time.Time) {
 	if c.addr.IsValid() {
 		e.addAddress(now, who, observe.StatedIP, c.addr, ConfStatedIP)
 	}
+	e.say(now, who, observe.SaysCDP, c.versionRaw) // CDP is never forwarded: the software version is the sender's
 	vendor := vendorOf(who)
 	descModel, os := cdpOS(c.version, c.platform, vendor)
 	model := cdpModel(c.platform, vendor)
@@ -925,6 +931,7 @@ func (e *Engine) handleDHCP(f frame, b []byte, now time.Time) {
 		if os := dhcpOS(m.vendorClass); os != "" {
 			e.add(now, m.clientMAC, m.clientIP, observe.OS, os, ConfDHCPOS)
 		}
+		e.say(now, m.clientMAC, observe.SaysDHCPVendor, m.vendorRaw) // core reads it and keeps only what it says, never the text
 		// A REQUEST in the SELECTING state (RFC 2131 4.3.2: option 50 and option 54, no ciaddr) takes the address the server named
 		// in its offer: the address the client is about to hold (intended), not yet bound (the server's ACK binds it).
 		if m.msgType == 3 && m.requestedIP.IsValid() && m.serverID.IsValid() && !m.clientIP.IsValid() {
@@ -962,9 +969,14 @@ func (e *Engine) handleMDNS(f frame, ip ipv4, b []byte, now time.Time, answer bo
 	// An A record of the sender's own address, in an answer to 224.0.0.251 (never forwarded): the sender is on the wire whatever its
 	// subnet, so the address is its own (selfSource); an answer sent elsewhere keeps the on-link rule.
 	aHint := hint
-	if neverForwarded(ip.dst) && e.selfSource(ip) {
+	linkWide := neverForwarded(ip.dst) && e.selfSource(ip)
+	if linkWide {
 		aHint = ip.src.Unmap()
 	}
+	// A sender whose SRV records name more than one host (a reflector, a sleep proxy) speaks for others: no service type or TXT
+	// record of it is read as its own (says.go, mdnsOwnerOf).
+	owner := e.mdnsOwnerOf(f.src, m, ip.src, now)
+	proxied := false
 	for _, r := range m.records {
 		switch r.rtype {
 		case dnsTypeA:
@@ -976,13 +988,29 @@ func (e *Engine) handleMDNS(f frame, ip ipv4, b []byte, now time.Time, answer bo
 		case dnsTypePTR:
 			svc, ok := strings.CutSuffix(strings.ToLower(r.name), ".local")
 			if k, found := mdnsKinds[svc]; ok && found {
+				if owner.proxy {
+					proxied = true
+					continue
+				}
 				e.add(now, f.src, hint, observe.Kind, k.kind, k.conf)
 			}
 		case dnsTypeTXT:
 			if v, conf, ok := mdnsModel(strings.ToLower(r.name), txtPairs(r.data)); ok {
+				if owner.proxy {
+					proxied = true
+					continue
+				}
 				e.add(now, f.src, hint, observe.Model, v, conf)
 			}
 		}
+	}
+	if proxied {
+		e.drop("mdns_proxy")
+	}
+	// The texts go only from a message to the link (never forwarded: the sender is on the wire) or from an answer to the box's own
+	// question (askAnswer: on-link), never from one a router may have forwarded with its own MAC.
+	if linkWide || answer {
+		e.sayMDNS(now, f.src, m, owner)
 	}
 }
 
@@ -1112,7 +1140,16 @@ func (e *Engine) handleSSDP(f frame, ip ipv4, b []byte, now time.Time) {
 	if !f.src.usable() {
 		return
 	}
-	hint := e.linkHint(ip.src) // a multicast router forwards SSDP with its own MAC and the far sender's address
+	// A multicast router forwards SSDP with its own MAC and the far sender's address: what a sender off the box's link says is about
+	// nobody this frame names, so nothing of it is read.
+	if !e.onLink(ip.src) {
+		if m.server != "" {
+			e.drop("says_off_link")
+		}
+		return
+	}
+	hint := ip.src.Unmap()
+	e.say(now, f.src, observe.SaysSSDPServer, m.server)
 	// Only a model (and a firmware) read from a known layout, never the header itself (ssdp.go).
 	model, os := parseSSDPServer(m.server)
 	if model != "" {
@@ -1324,7 +1361,7 @@ func (e *Engine) Drain(now time.Time, final bool) ([]observe.Observation, []Meta
 		}
 	}
 	obs, meta := e.obs, e.meta
-	e.obs, e.meta = nil, nil
+	e.obs, e.meta, e.saysQueued = nil, nil, 0
 	return obs, meta
 }
 
@@ -1334,6 +1371,10 @@ func (e *Engine) Unmark(obs []observe.Observation) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for _, o := range obs {
+		if isSays(o.Field) {
+			e.forgetSays(o)
+			continue
+		}
 		delete(e.sent, obsKey{o.AssetHint.MAC, o.AssetHint.IP.String(), string(o.Field), o.Value})
 	}
 }
@@ -1357,14 +1398,32 @@ func (e *Engine) Requeue(obs []observe.Observation) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.obs = append(append(make([]observe.Observation, 0, len(obs)+len(e.obs)), obs...), e.obs...)
+	for _, o := range obs {
+		if isSays(o.Field) {
+			e.saysQueued++
+		}
+	}
 	if over := len(e.obs) - maxPending; over > 0 {
 		e.discardOldest(over)
 	}
 }
 
-// discardOldest drops the n oldest queued observations, counts them, and forgets that they were sent so that they may come
-// again. The caller holds mu.
+// discardOldest drops n queued items, counts them, and forgets that they were sent so that they may come again: the oldest says
+// items first (a device states its text again within the hour, and a text without the device's rows reaches nothing), then the
+// oldest observations. The caller holds mu.
 func (e *Engine) discardOldest(n int) {
+	for n > 0 && e.saysQueued > 0 {
+		i := slices.IndexFunc(e.obs, func(o observe.Observation) bool { return isSays(o.Field) })
+		if i < 0 {
+			e.saysQueued = 0
+			break
+		}
+		e.forgetSays(e.obs[i])
+		e.drop("observations_dropped")
+		e.obs = slices.Delete(e.obs, i, i+1)
+		e.saysQueued--
+		n--
+	}
 	n = min(n, len(e.obs))
 	for _, o := range e.obs[:n] {
 		delete(e.sent, obsKey{o.AssetHint.MAC, o.AssetHint.IP.String(), string(o.Field), o.Value})

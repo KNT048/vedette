@@ -36,10 +36,6 @@ const (
 	// seen, seen_at, review}: kind not_seen (a network reading after the mark still reached the flaw) or review_due (its review day came).
 	// Each is published once per mark (findings).
 	EventMitigationCheck = "findings.finding.mitigation_check"
-	// EventExploitedAsked: findings asked for the first time whether a product runs on a device for exploited CVEs whose rows list every
-	// version of it as affected, the line having no version Vedette can read {asset_id, device, items: [{cve, software}], more}: no finding
-	// opens for them, so one notice per event asks the person (exploitedAsked). findings lists only CVEs that are news.
-	EventExploitedAsked  = "findings.question.exploited_asked"
 	EventAssetDiscovered = "inventory.asset.discovered"
 	EventAssetApproved   = "inventory.asset.approved" // B9: {asset_id, actor}
 	EventAssetIgnored    = "inventory.asset.ignored"  // {asset_id, actor}: a person said the device needs no watching
@@ -71,7 +67,6 @@ func (s *Service) Subscriber() events.Subscriber {
 		EventUrgencyRaised:        s.urgencyRaised,
 		EventFirstRun:             s.urgencyFirstRun,
 		EventMitigationCheck:      s.mitigationCheck,
-		EventExploitedAsked:       s.exploitedAsked,
 		EventAssetDiscovered:      s.assetEvent,
 		EventAssetApproved:        s.assetApproved,
 		EventAssetIgnored:         s.assetIgnored,
@@ -113,9 +108,6 @@ const (
 	// review day came. The finding stays mitigated in both.
 	NoticeMitigationNotSeen NoticeEvent = "mitigation_not_seen"
 	NoticeReviewDue         NoticeEvent = "review_due"
-	// NoticeExploitedAsked: exploited CVEs that affect every version of a product on a device whose version Vedette cannot read; no finding
-	// is open for them, the person confirms it runs there or adds its version.
-	NoticeExploitedAsked NoticeEvent = "exploited_asked"
 )
 
 // NoticeEvent is the finding event a vulnerability notice tells. The column is an open vocabulary (a shape check); these are the ones notify
@@ -124,7 +116,7 @@ type NoticeEvent string
 
 // NoticeEvents lists every event notify writes.
 var NoticeEvents = []NoticeEvent{NoticeCreated, NoticeUrgencyChanged, NoticeReopened, NoticeAcceptanceExpired, NoticeFirstRun, NoticeMitigationNotSeen,
-	NoticeReviewDue, NoticeExploitedAsked}
+	NoticeReviewDue}
 
 // Valid reports whether e is "" or one of NoticeEvents.
 func (e NoticeEvent) Valid() bool { return e == "" || slices.Contains(NoticeEvents, e) }

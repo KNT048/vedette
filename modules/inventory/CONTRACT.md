@@ -200,7 +200,8 @@ detail is in its doc comment.
   passive hint are not statements), not rejected (a person's "Not this", the shared rejection of INV-67: a dismissed value is hidden
   by its value key, so another version of a dismissed system whose name ends in a version stays hidden, which the OS editor corrects), not older than 30 days, not
   of a denied fingerprint (`content/recog/deny.txt`, checked at read time), while `inv_recog_state` `enabled` is not `false` (`PUT /inventory/recog`, admin, audit
-  `inventory.suggestions_switch`: effective at once). **Confirm is no route of its own**: the page sends `PATCH /inventory/devices/{id}`
+  `inventory.suggestions_switch`: effective at once; the same switch withdraws or applies again what Recog applies, INV-67), and not a
+  field Recog applies to the device (it is on the identity line already, INV-67). **Confirm is no route of its own**: the page sends `PATCH /inventory/devices/{id}`
   with the ticked fields of the suggestion (maker, model, OS, type), the request the editors send, so what it leaves is what typing leaves
   (INV-41, INV-66; `TestConfirmEqualsTyping`). A system without a version (`os_confirmable` false) is shown, never confirmable: as a
   person's OS it would replace what the device's agent, SNMP answer and LLDP state later (`MatchInput`). The type is read from what the
@@ -234,15 +235,43 @@ detail is in its doc comment.
   texts; inventory's own words, never an observation source, so `Record` refuses them, `TestSensorsCannotWriteAppliedSources`) is applied
   without a click where the **gate table** (`appliedGates`, per source, kind of text and field: never, suggestion, applied, or an OS only
   as an allow-listed catalogue line with its version) allows it. A source's field is switched on in the table only when it passes the
-  bar: its precision on its own corpus and on the labelled real corpus, and no wrong value on the real devices it was checked on. **No
-  field of any source applies in this release** (`TestNoSourceAppliesYet`); an OS never applies from a text other than the SNMP
-  description, and the AI layer never gives a type. **Storage**: `inv_identity_applied` (one row per device, field and source: the value,
+  bar: its precision on its own corpus and on the labelled real corpus, and no wrong value on the real devices it was checked on. **What
+  applies** (`TestTheBoxGateTable`): Recog's maker and model from the SNMP description, its maker, model and type from an LLDP
+  announcement and an mDNS record, its maker and model from a SIP name, and the maker of an SNMP object id's enterprise number; every
+  other kind and field is a suggestion (the SNMP description's type, CDP, the UPnP description, web requests, the banners, DHCP), no OS
+  applies yet, and nothing of the AI layer. An OS never applies from a text other than the SNMP description, and the AI layer never
+  gives a type. **The Recog source** (`applied_recog.go`): per field, every fresh, allowed reading of the device that is not rejected must
+  name one value (a maker by its brand or as the same company; any disagreement applies none of that field, `TestKindsDisagreeApplyNothing`),
+  and one of them must come from a kind the table applies the field from; a model must pass the model gate (`recogModelOK`: at least 4
+  characters with a letter and a digit, no version inside it, at most 3 words whose last is not a device word, no interface word, every
+  word of a longer model with a capital or a digit, not a range the text calls a series; `TestModelGateV2`); a system vendor's maker is
+  not applied when the device's description names generic PC hardware (i86pc, amd64, x86_64, Intel(R), Xeon, a VMware machine), nor an
+  enterprise number's maker on such a device (`TestGenericHardwareGivesNoMaker`); the deny list's field form (`<fingerprint id> <field>`
+  in `content/recog/deny.txt`) keeps a field of a fingerprint a suggestion (a JetDirect card's firmware code as the printer's model,
+  `TestFieldDenyList`); a model or type heard on the network applies only next to the device's maker, which the card check reads
+  (`TestHeardTextAppliesOnlyWithItsMaker`). Every path that changes a device's readings ends in `rederive`, which ends in `applyRecog`
+  (new text, expiry, merge, split, a redaction pass, `RecogPass`, whose revision includes the gate table and these rules, so an upgrade
+  reads the texts again once: `TestRecogPassFollowsTheGateTable`); the Recog switch (`PUT /inventory/recog`) off withdraws every
+  Recog value (`WithdrawSource`), on applies them again from the kept readings (`TestRecogOffWithdrawsAndOnAppliesAgain`). **Re-derive
+  hooks**: `OnReapply(src, fn)` registers, once per source while wiring, what a source does to derive its values again; it is called
+  after the write committed, outside its transaction, with the device of an undone Not this and "" for every device (an admin's reset
+  of the source's field, the source switched on, a demotion an undo lifted; `TestOnReapplyFiresAfterCommit`). Recog's own hook reads
+  one device again in the request, so the answer and the next page show the value (`TestNotThisAndUndoApplyAtOnce`), and every device
+  in the background, paged. **The announced firmware stays the device's**: Recog reading a phone's SIP name and CDP text and applying
+  its maker and model leaves its OS line, version and everything matching reads unchanged
+  (`TestAppliedIdentityLeavesTheAnnouncedFirmwareLine`). **Storage**: `inv_identity_applied` (one row per device, field and source: the value,
   its `value_key`, the evidence it rests on, an OS's catalogue line and version, certainty, when its text was heard and when it was
   applied), apart from the observations: `inv_asset` and `inv_observation` keep what the sources observed
   (`TestApplierTablesAndNoObservationRows`). **Who reads what**: every reader that matches, decides scan policy, a kind for behaviour
   or a response reads the folded, non-applied identity (`makerModel`, `readAnnounced`, `syncStatedOS`, `MatchInput`, `matchView`,
-  `personsModel`, `detectedOS`, `packageLine`, `ScanPolicy`, `UPnPPolicy`, response's device events); only the pages read the effective
-  identity (`EffectiveIdentity`), by opt-in; `TestNoMatchingReaderSeesApplied` (AST over the repository, reviewed lists) holds it. The
+  `personsModel`, `detectedOS`, `packageLine`, `ScanPolicy`, `UPnPPolicy`, response's device events; an applied type changes neither
+  careful nor regular scanning, `TestAppliedKindNeitherCarefulNorRegular`); only the pages read the effective identity, by opt-in, through
+  the one rank (`effectiveIdentity`, `appliedShown`): the device page (`DetailPage`: `applied`), the device list and its review cards
+  (`DevicesPage`: `applied` per row, and `recog` among its sources), the search (`source:recog`, and its text matches an applied value
+  the row shows) and the CSV export (maker and model as the row shows them; the type stays the device's own, which an import reads back
+  as a person's; `not_confirmed` names each applied value), `TestAppliedIdentityOnEveryPage`; `Devices`, `Device` and `Detail`, which
+  other modules read, never carry it; `TestNoMatchingReaderSeesApplied` (AST over the repository, reviewed lists) holds it. A field
+  Recog applies is not offered again by a suggestion (`TestSuggestionLeavesOutWhatRecogApplies`). The
   **effective rank** (`effectiveIdentity`, `TestEffectiveRankTable`): an applied value shows only where no source states the field,
   Recog's above the AI layer's; for the maker above the card's IEEE maker (nmap's and the passive sensor's maker), for the OS above
   nmap's fingerprint guess and a passive hint that states nothing; a person's value outranks every applied value (INV-41). The fold
@@ -278,22 +307,25 @@ detail is in its doc comment.
   never reads the table. The suggestions read and write the same rejection (INV-65): a dismissed suggestion writes it for Recog and
   below, and the older answers of `inv_recog_dismissed` are copied with the same keys (`copyDismissed`, idempotent, first step of every
   `identity-lapse` pass; `TestDismissalsCopiedWithKeys`); that table is still written for a rollback and goes in a later release.
-  **People's answers demote a source's field**: `inv_identity_tally` keeps each source's last `identityWindow` (10) applied values of a
-  field and whether each was rejected; at `identityDemoteAt` (2) rejected among them the field of that source acts as a suggestion
-  everywhere (its values withdrawn from every device, audit `inventory.identity_source_demoted`); an undone rejection that brings the
-  count below lifts it (`inventory.identity_source_restored`; a rejection counts after a reset of the window and when it names an OS by
-  its name, `TestRejectionsCountAfterAResetAndByName`), and an admin resets the window (`POST
-  /inventory/identity/gates/{source}/{field}/reset`, audit `inventory.identity_gate_reset`; a Recog reset reads the kept texts again at
-  the next pass); `GET /inventory/identity/gates` shows every source's field with its window, rejections and state
-  (`TestDemotionAtTwoOfTheLastTen`, `TestUndoLiftsADemotion`). The tally is not tied to the device: a device deleted later does not
+  **People's answers demote a source's field**: `inv_identity_tally` keeps the values each source applied of a field in the last
+  `identityWindowDays` (30) and whether a person rejected each; when at least `identityDemoteAt` (3) of them are rejected and those are at
+  least `identitySharePct` (5) percent of the values in the window (3 of 3 on a small box; 3 of 500 does not, 25 of 500 does) the field of
+  that source acts as a suggestion everywhere (`inv_recog_state` `applied:demoted:<source>:<field>` holds when; its values withdrawn from
+  every device, audit `inventory.identity_source_demoted`). Time alone does not lift it: the window of a demoted field ends when it was
+  demoted. An undone rejection that brings it under the bar lifts it (`inventory.identity_source_restored`; a rejection counts after a
+  reset of the window and when it names an OS by its name, `TestRejectionsCountAfterAResetAndByName`), and an admin resets it (`POST
+  /inventory/identity/gates/{source}/{field}/reset`, audit `inventory.identity_gate_reset`; Recog applies again at once); `GET
+  /inventory/identity/gates` shows every source's field with its window, rejections, bar and state, and the Recog card on Settings ›
+  Privacy lists a demoted field with Reset for an admin (`TestDemotionByShareOfThirtyDays`, `TestUndoLiftsADemotion`). A person's Not
+  this of a value the page shows is `POST /inventory/devices/{id}/identity/{field}/not-this` (operator; its undo `…/not-this/undo`). The tally is not tied to the device: a device deleted later does not
   take back what people said. **Lapse**: the job `identity-lapse` (not housekeeping: it runs while the inventory is on) runs the rules
   again over every device that holds an applied value, a page of 200 at a time, and withdraws what no longer passes: a text counts as
   heard when it was last heard (`inv_says.last_seen`, `inv_recog.text_at`), not when the value was applied
   (`TestLapseJobWithdrawsEverySource`, `TestLapseReadsWhenTheTextWasLastHeard`). **A source's switch**: `inv_recog_state` key
   `applied:<source>` is `off` for a source switched off, checked inside the write of every value (`SetApplied`, `ApplyIdentity`) so a
   late answer or the next pass applies nothing; `WithdrawSource` sets it and withdraws every value of the source, paged, with one audit
-  row and the count; `SetSourceOn` clears it (audit `inventory.identity_source_switched`; Recog reads its texts again)
-  (`TestWithdrawSourceLasts`). An undone rejection of Recog's value asks for a pass over the texts at once. **Moves**: a merge moves the
+  row and the count; `SetSourceOn` clears it (audit `inventory.identity_source_switched`; the source's re-derive hook runs for every device)
+  (`TestWithdrawSourceLasts`). An undone rejection of Recog's value applies it again at once from the device's readings. **Moves**: a merge moves the
   applied values, rejections and counted values (a counted value both devices hold stays rejected if either was; a demotion the merge
   lifts or brings is audited) and runs the rules again over the kept device (`joinSays` → `moveApplied`,
   `TestJoinMovesAppliedAndRejected`, `TestMergeKeepsTheRejectedCount`, `TestMergeThatFoldsTwoRejectionsIsAudited`); a split moves none

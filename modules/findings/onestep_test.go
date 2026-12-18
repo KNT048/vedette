@@ -12,8 +12,8 @@ import (
 // oneStepWorld is a network where each CVE of a device names a different fixed release of the device's own train, the way VMware writes
 // them: two ESXi hosts on 8.0 Update 3 (the same machine seen twice, as a scan and an API reading often do) with CVEs fixed in 8.0 U3d,
 // U3i, U3j, U3k and in the security patch 8.0 U3se (build 24659227, a build the build table does not list), and a Junos switch on 15.1
-// whose two CVEs are fixed in releases of two lines where neither is known to fix the other's CVE: Juniper's rows of the first name no
-// release of 23.2 at all.
+// whose two CVEs are fixed in releases of two lines: Juniper's rows of the first name no release of 23.2 at all, and 23.2R2-S7.7 is past
+// every release they list.
 func oneStepWorld(t *testing.T) *env {
 	t.Helper()
 	esxiKey, junosKey := productid.Key("VMware", "ESXi"), productid.Key("Juniper", "Junos OS")
@@ -137,8 +137,8 @@ func TestOneStep_Count_LinesInSeveralSteps(t *testing.T) {
 }
 
 // The ESXi hosts get one step, the newest release of the train (U3k), with the counts of every CVE; the finding page keeps each CVE's
-// own fixed release; the Junos switch gets one step too (each of its two releases fixes one CVE: the one on its own release line),
-// whose row names the release the other CVE needs.
+// own fixed release; the Junos switch gets one step too, 23.2R2-S7.7: the release of the one CVE of its own line is also past every release
+// the other CVE's rows list, so it clears both and its row has no rest.
 func TestOneStep_OneStepPerLineAndItsRestSaysSo(t *testing.T) {
 	t.Parallel()
 	e := oneStepWorld(t)
@@ -153,7 +153,7 @@ func TestOneStep_OneStepPerLineAndItsRestSaysSo(t *testing.T) {
 		sum += c.Findings
 	}
 	slices.Sort(titles)
-	want := []string{"Juniper Junos OS 19.1R3-S9", "VMware ESXi 8.0 U3k (build 25595708)"}
+	want := []string{"Juniper Junos OS 23.2R2-S7.7", "VMware ESXi 8.0 U3k (build 25595708)"}
 	if !slices.Equal(titles, want) {
 		t.Errorf("By fix steps %v, want %v", titles, want)
 	}
@@ -169,9 +169,9 @@ func TestOneStep_OneStepPerLineAndItsRestSaysSo(t *testing.T) {
 			switch {
 			case c.Fix.Product == "VMware ESXi" && (len(rest) != 0 || d.LineChange):
 				t.Errorf("%s on %s: rest %v, line change %v", ptrOr(c.Fix.Version), d.Device.Name, rest, d.LineChange)
-			case c.Fix.Product == "Juniper Junos OS" && (!slices.Equal(rest, []string{"23.2R2-S7.7×1"}) || !d.LineChange):
-				// 19.1R3-S9 is on another release line than the switch's 15.1R7.9: the row says so
-				t.Errorf("%s on %s: rest %v (want [23.2R2-S7.7×1]), line change %v (want true)", ptrOr(c.Fix.Version), d.Device.Name, rest, d.LineChange)
+			case c.Fix.Product == "Juniper Junos OS" && (len(rest) != 0 || !d.LineChange):
+				// 23.2R2-S7.7 is on another release line than the switch's 15.1R7.9: the row says so
+				t.Errorf("%s on %s: rest %v (want none), line change %v (want true)", ptrOr(c.Fix.Version), d.Device.Name, rest, d.LineChange)
 			}
 		}
 	}
@@ -207,5 +207,101 @@ func TestCombine_AnUnreadableVersionLeavesTheOthersCombined(t *testing.T) {
 		if fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("%s: blocks %v, want %v", kind, got, want)
 		}
+	}
+}
+
+// crossTrainWorld is a Junos switch on 15.1 with these CVEs (each a list of spans of Junos OS rows).
+func crossTrainWorld(t *testing.T, cves map[string][][3]string) *env {
+	t.Helper()
+	junosKey := productid.Key("Juniper", "Junos OS")
+	e := newEnv(t)
+	e.feeds.vulns = nil
+	for cve, spans := range cves {
+		e.feeds.vulns = append(e.feeds.vulns, Vuln{CVE: cve, NVDAnswered: true, Origin: RangeCNA, RangesFrom: RangesCVEOrg, Schemed: schemedRows(t, "juniper-junos", junosKey, spans...)})
+	}
+	a := Asset{ID: "jx-1", Name: "jx-1", Model: "EX4200-48T", Software: []Software{{ID: "s-jx-1", Display: "Juniper Junos OS", Vendor: "Juniper",
+		Product: "Junos OS", Version: "15.1R7.1", CPE: "cpe:2.3:o:juniper:junos:15.1r7.1:*:*:*:*:*:*:*", Source: "snmp"}}}
+	e.inv.assets = map[string]AssetView{a.ID: {ID: a.ID, Hostname: ptr(a.ID), IP: "192.0.2.80", Kind: "server", Approved: true}}
+	e.inv.match = map[string]Asset{a.ID: a}
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+// stepAndRest is the one step By fix lists for the line of crossTrainWorld, its findings and its rest.
+func stepAndRest(t *testing.T, e *env) string {
+	t.Helper()
+	fx, err := e.svc.ByFix(t.Context(), ListFilter{}, Page{Limit: PageMax})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fx.Items) != 1 || len(fx.Items[0].Items) != 1 {
+		t.Fatalf("want one step on one device, got %d steps", len(fx.Items))
+	}
+	c, d := fx.Items[0], fx.Items[0].Items[0]
+	var rest []string
+	for _, r := range d.Rest {
+		rest = append(rest, fmt.Sprintf("%s×%d", ptrOr(r.Fix.Version), r.Findings))
+	}
+	return fmt.Sprintf("%s %d %v", ptrOr(c.Fix.Version), d.Findings, rest)
+}
+
+// A line whose findings are fixed in several release trains gets the one release that clears the most of them across the trains: a
+// release past every release a CVE's rows list as affected is not matched by it (the vendor's rows may never name the release's own
+// train), so the step does not read as the fix of a third of the line. Before: the step "23.2R2-S7.7" cleared the one CVE fixed in its own train and the rest was the
+// five others in their own groups.
+func TestOneStep_ALineFixedInSeveralTrainsGetsTheReleaseThatClearsThemAll(t *testing.T) {
+	t.Parallel()
+	e := crossTrainWorld(t, map[string][][3]string{
+		"CVE-2026-95001": {{"0", "19.1R3-S9", ""}},
+		"CVE-2026-95002": {{"0", "20.4R3-S10", ""}},
+		"CVE-2026-95003": {{"0", "21.2R3-S9", ""}},
+		"CVE-2026-95004": {{"0", "21.2R3-S9", ""}, {"22.1", "22.1R3-S2", ""}, {"14.1X53", "14.1X53-D51", ""}}, // a special release of an older line
+		"CVE-2026-95005": {{"0", "23.2R2-S7.7", ""}},
+	})
+	if got, want := stepAndRest(t, e), "23.2R2-S7.7 5 []"; got != want {
+		t.Errorf("step, findings and rest %q, want %q", got, want)
+	}
+	// the matcher agrees: the switch on that release matches none of the five
+	a := e.inv.match["jx-1"]
+	a.Software = slices.Clone(a.Software)
+	a.Software[0].Version, a.Software[0].CPE = "23.2R2-S7.7", "cpe:2.3:o:juniper:junos:23.2r2-s7.7:*:*:*:*:*:*:*"
+	have := map[string]bool{}
+	for _, v := range e.feeds.vulns {
+		have[v.CVE] = true
+	}
+	res := MatchAsset(a, e.feeds.vulns, have, t0)
+	for _, m := range slices.Concat(res.New, res.Existing) {
+		if m.silenced == "" {
+			t.Errorf("%s still matches on 23.2R2-S7.7", m.CVE)
+		}
+	}
+}
+
+// A release the rows of a CVE still cover is never named as clearing it: 23.2R2-S7.7 is inside the rows of one CVE, so the step is the
+// release that clears the most (21.2R3-S9, past the rows of three) and the CVE only 23.2R2-S7.7 fixes stays in the rest.
+func TestOneStep_AReleaseInsideACVEsRowsDoesNotClearIt(t *testing.T) {
+	t.Parallel()
+	e := crossTrainWorld(t, map[string][][3]string{
+		"CVE-2026-95011": {{"0", "19.1R3-S9", ""}},
+		"CVE-2026-95012": {{"0", "21.2R3-S9", ""}},
+		"CVE-2026-95013": {{"0", "21.2R3-S9", ""}, {"23.2", "", "99.1R1"}}, // 23.2R2-S7.7 is inside its rows
+		"CVE-2026-95014": {{"0", "23.2R2-S7.7", ""}},
+	})
+	if got, want := stepAndRest(t, e), "21.2R3-S9 4 [23.2R2-S7.7×1]"; got != want {
+		t.Errorf("step, findings and rest %q, want %q", got, want)
+	}
+}
+
+// A line whose fixes are all in its own train keeps its step: nothing the cross-train rule reads applies.
+func TestOneStep_ALineFixedInOneTrainKeepsItsStep(t *testing.T) {
+	t.Parallel()
+	e := crossTrainWorld(t, map[string][][3]string{
+		"CVE-2026-95101": {{"0", "15.1R7-S2", ""}},
+		"CVE-2026-95102": {{"0", "15.1R7-S6", ""}},
+	})
+	if got, want := stepAndRest(t, e), "15.1R7-S6 2 []"; got != want {
+		t.Errorf("step, findings and rest %q, want %q", got, want)
 	}
 }

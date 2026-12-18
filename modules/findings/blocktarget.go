@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/knt048/vedette/core/versionscheme"
 )
 
 // The release a block names must clear every CVE the block lists. The newest of the findings' own fixes does not always: a CVE fixed
@@ -283,7 +285,7 @@ func schemeParts(a Asset, s Software, in swInfo, v Vuln) *fixedParts {
 	}
 	p := fixedParts{outside: func(x string) bool {
 		rel, ok := scheme.Release(x)
-		return ok && !st.listedOnly && trainCleared(rel, spans, st.spansTold)
+		return ok && !st.listedOnly && (trainCleared(rel, spans, st.spansTold) || !st.unread && !st.dropped && pastEverySpan(rel, spans))
 	}}
 	for _, sp := range spans {
 		if sp.End != nil && !sp.EndIncl && !sp.End.LineStart {
@@ -291,4 +293,30 @@ func schemeParts(a Asset, s Software, in swInfo, v Vuln) *fixedParts {
 		}
 	}
 	return &p
+}
+
+// pastEverySpan says release x is later than every release the vendor's rows list as affected, and the rows state a fix: the rule the
+// matcher reads a version by when a CVE's rows all end before it (pastAffected, INV-14y). The train x is on may be one the vendor's
+// rows never name (Junos 23.2 beside a CVE of 19.1 to 21.1), which trainCleared cannot prove: the release is past everything the CVE
+// lists, so the matcher does not match it. Every span must have an end that is earlier than x (an end of another variant by its release line), none may be
+// open, and at least one must be a fixed release (an excluded end), so a CVE whose rows only say "up to" stays as it was.
+func pastEverySpan(x versionscheme.Version, spans []versionscheme.Span) bool {
+	fixed := false
+	for _, sp := range spans {
+		if sp.End == nil || sp.End.LineStart {
+			return false
+		}
+		c, ok := versionscheme.Compare(*sp.End, x)
+		if !ok { // another variant (a Junos X or F release) never compares: its line, a release line of its own, says whether it is earlier
+			c = slices.Compare(sp.End.Line, x.Line)
+			if sp.End.Variant == x.Variant || c >= 0 {
+				return false
+			}
+		}
+		if c > 0 || c == 0 && sp.EndIncl {
+			return false
+		}
+		fixed = fixed || !sp.EndIncl
+	}
+	return fixed
 }

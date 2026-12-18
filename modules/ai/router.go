@@ -84,6 +84,10 @@ type RouterConfig struct {
 	Meter       *Meter
 	// Factory builds the client of a profile; nil = Profile.Provider. Tests inject fakes here.
 	Factory func(Profile) (provider.Provider, error)
+	// Calls, when set, notes every request the router hands to a profile and how it ended (the profiles' health, health.go); a
+	// connection test (Probe) is not noted. Now is its clock (time.Now when nil).
+	Calls *callLog
+	Now   func() time.Time
 	// CallTimeout bounds one attempt, or the request's own timeout when longer (provider.Request.Timeout, a research turn). Zero = 90 s.
 	// The caller's context can only shorten it.
 	CallTimeout time.Duration
@@ -99,7 +103,8 @@ type routerState struct {
 type Router struct {
 	st      atomic.Pointer[routerState]
 	meter   *Meter
-	factory func(Profile) (provider.Provider, error)
+	factory func(Profile) (provider.Provider, error) // the client of a call, its requests noted when the router has a call log
+	probe   func(Profile) (provider.Provider, error) // the client of a connection test, not noted
 	timeout time.Duration
 }
 
@@ -132,6 +137,20 @@ func NewRouter(c RouterConfig) (*Router, error) {
 	r.st.Store(st)
 	if r.factory == nil {
 		r.factory = Profile.Provider
+	}
+	r.probe = r.factory
+	if log := c.Calls; log != nil {
+		build, now := r.factory, c.Now
+		if now == nil {
+			now = time.Now
+		}
+		r.factory = func(p Profile) (provider.Provider, error) {
+			cl, err := build(p)
+			if err != nil {
+				return nil, err
+			}
+			return observed{inner: cl, p: p, log: log, now: now}, nil
+		}
 	}
 	if r.timeout <= 0 {
 		r.timeout = 90 * time.Second
@@ -436,7 +455,7 @@ const probeEstimate = 200
 // bills for the test, not the first request only; the caller writes it to the activity log, which the meter is seeded from). The prompts hold no
 // customer data, so the privacy rule does not apply. p.MonthlyBudget is the cap checked for the profile.
 func (r *Router) Probe(ctx context.Context, p Profile, now func() time.Time) (provider.ProbeResult, error) {
-	cl, err := r.factory(p)
+	cl, err := r.probe(p)
 	if err != nil {
 		return provider.ProbeResult{}, err
 	}

@@ -52,17 +52,19 @@ func (h *FindingHandlers) FindingsGetFindingsCoverage(ctx context.Context) (*oas
 
 // possibleCheckState is contract.ts PossibleCheckState.
 type possibleCheckState struct {
-	Ready  bool      `json:"ready"`
-	Reason *string   `json:"reason"`
-	Run    *CheckRun `json:"run"`
+	Ready       bool          `json:"ready"`
+	Reason      *string       `json:"reason"`
+	Run         *CheckRun     `json:"run"`
+	LastFailure *CheckFailure `json:"last_failure"`
+	PausedUntil *string       `json:"paused_until"`
 }
 
 // FindingsGetFindingsPossibleCheck implements findings_get_findings_possible_check: whether a check can run and how the last stands.
 func (h *FindingHandlers) FindingsGetFindingsPossibleCheck(ctx context.Context) (*oas.FindingsGetFindingsPossibleCheckOK, error) {
-	run, ready := h.svc.CheckStatus(ctx)
-	out := possibleCheckState{Ready: ready == nil, Run: run}
-	if ready != nil {
-		msg := ready.Error()
+	st := h.svc.CheckState(ctx)
+	out := possibleCheckState{Ready: st.Ready == nil, Run: st.Run, LastFailure: st.LastFailure, PausedUntil: st.PausedUntil}
+	if st.Ready != nil {
+		msg := st.Ready.Error()
 		out.Reason = &msg
 	}
 	return Into[oas.FindingsGetFindingsPossibleCheckOK](out)

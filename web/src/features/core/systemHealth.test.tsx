@@ -65,4 +65,25 @@ describe('system health rows from the box status', () => {
     expect(r.textContent).toMatch(/Matched/)
     expect(within(r).queryByRole('button')).toBeNull()
   })
+
+  it('the card follows the pass to its end: Matched a moment ago, the button enabled, no stale error', async () => {
+    let running = true
+    let last = new Date(Date.now() - 2 * 3_600_000).toISOString()
+    server.use(
+      http.get('*/api/v1/core/status', () => HttpResponse.json({ disk: null, scheduled_backup: null, match: { last_at: last, running } })),
+      http.post('*/api/v1/findings/rematch', () => HttpResponse.json({ error: { code: 'busy', message: 'Devices are being matched already.' } }, { status: 409 })),
+    )
+    const user = userEvent.setup()
+    renderApp('/settings/system')
+    const r = await row('match')
+    await within(r).findAllByText('Matching…')
+    expect(within(r).getByRole('button')).toBeDisabled()
+    running = false // the pass ends: nobody touches the page
+    last = new Date().toISOString()
+    expect(await within(r).findByText(/^Matched (just now|\d+ seconds? ago)/, undefined, { timeout: 8000 })).toBeTruthy()
+    expect(within(r).getByRole('button', { name: 'Rematch now' })).toBeEnabled()
+    expect(r.textContent).not.toMatch(/Already matching|Could not start/)
+    await user.click(within(r).getByRole('button', { name: 'Rematch now' })) // a 409 now says so, until the next pass ends
+    expect(await within(r).findByText('Already matching')).toBeTruthy()
+  }, 15_000)
 })

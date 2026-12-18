@@ -142,6 +142,7 @@
       "running": "Matching…",
       "rematch": "Rematch now",
       "busy": "Already matching",
+      "notStarted": "Matching cannot start now",
       "failed": "Could not start matching"
     },
     "sensor": {

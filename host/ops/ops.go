@@ -242,6 +242,7 @@ type Ops struct {
 	spanHealing   atomic.Bool
 	spanOS        atomic.Pointer[api.NetSpanOS]
 	spanBadLogged atomic.Bool
+	networkKept   atomic.Bool // ReleaseNetwork found the keep-network marker and kept the host's own files
 	spanContested atomic.Bool // the flap guard stopped the upkeep in this process (the intent file could not keep it)
 	// The owners of the SPAN card (netown.go, netowner.go, netroles.go): spanOwner is the tool the last look named; mgmtSeeded (under
 	// spanMu) says the list of management cards was refreshed once in this process; startedAt is when Start ran; nmMemo and

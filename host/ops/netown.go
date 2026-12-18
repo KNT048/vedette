@@ -27,8 +27,8 @@ const (
 	netOwnMgmtCap = 8
 	// netConsentV is the version of what the box agrees to; a release that widens it asks again.
 	netConsentV = 1
-	// installConsentMarker is what the installer leaves after it printed what the host does with the network (the installer of the
-	// next release; an older installer never writes it).
+	// installConsentMarker is what the installer leaves after it printed what the host does with the network, just before it
+	// installs the host package (an older installer never writes it).
 	installConsentMarker = "var/lib/vedette-install/network-consent"
 
 	// An owner other than networkd is acted on only after this many looks that saw it and this long after the host started;

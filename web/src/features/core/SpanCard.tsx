@@ -13,7 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { fmtNumber, fmtRelative } from '@/lib/format'
 import { useNetworkActions, useSpanStatus } from './api'
 import { useGate } from './parts'
-import { SpanStatusBlock, upkeepProblem } from './SpanUpkeep'
+import { SpanStatusBlock, StopManaging, UpdateNotice, upkeepProblem } from './SpanUpkeep'
 import { FILTER_TYPES, filterProblem, normaliseFilter, type FilterType } from './networkRules'
 import type { NetworkState, SpanConfig, SpanStatus } from './types'
 import { errorText } from '@/lib/errorText'
@@ -74,8 +74,14 @@ export function SpanCard({ d, readOnly = false }: { d: NetworkState; readOnly?: 
   return (
     <Section id="span" title={t('network.span.title')} description={t('network.span.desc')} info={t('network.span.descInfo')} stories={['S-CORE-8', 'S-INV-1', 'S-LOG-4']}>
       <div className="grid max-w-3xl gap-5">
+        <UpdateNotice d={d} />
         <SpanStatusBlock d={d}><Status iface={d.span.interface} /></SpanStatusBlock>
-        {upkeepProblem(d.span_os) ? null : <p className="-mt-3 text-meta text-muted">{t('network.span.statusNote')}</p>}
+        {upkeepProblem(d.span_os) ? null : (
+          <div className="-mt-3 flex items-center gap-1">
+            <p className="text-meta text-muted">{t('network.span.statusNote')}</p>
+            <StopManaging d={d} />
+          </div>
+        )}
         {readOnly ? (
           <Notice tone="off" role="note" className="mb-0" title={t('network.span.kept')} info={t('network.span.keptInfo')}
             actions={<Button disabled={gate.disabled} busy={span.isPending} busyLabel={t('common:busy.turningOff')} title={gate.title} onClick={() => {

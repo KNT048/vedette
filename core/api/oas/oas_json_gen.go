@@ -34057,9 +34057,13 @@ func (s *CoreGetCoreNetworkOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unmanaged")
 		s.Unmanaged.Encode(e)
 	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
 }
 
-var jsonFieldsNameOfCoreGetCoreNetworkOK = [11]string{
+var jsonFieldsNameOfCoreGetCoreNetworkOK = [12]string{
 	0:  "box_address",
 	1:  "decoy_ips",
 	2:  "default_ntp",
@@ -34071,6 +34075,7 @@ var jsonFieldsNameOfCoreGetCoreNetworkOK = [11]string{
 	8:  "span_os",
 	9:  "span_status",
 	10: "unmanaged",
+	11: "update_notice",
 }
 
 // Decode decodes CoreGetCoreNetworkOK from json.
@@ -34212,6 +34217,18 @@ func (s *CoreGetCoreNetworkOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unmanaged\"")
 			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -34223,7 +34240,7 @@ func (s *CoreGetCoreNetworkOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -35711,6 +35728,10 @@ func (s *CoreGetCoreNetworkOKSpanOs) encodeFields(e *jx.Encoder) {
 		s.MAC.Encode(e)
 	}
 	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -35724,13 +35745,14 @@ func (s *CoreGetCoreNetworkOKSpanOs) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCoreGetCoreNetworkOKSpanOs = [6]string{
+var jsonFieldsNameOfCoreGetCoreNetworkOKSpanOs = [7]string{
 	0: "action",
 	1: "card",
 	2: "mac",
-	3: "reason",
-	4: "since",
-	5: "status",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
 }
 
 // Decode decodes CoreGetCoreNetworkOKSpanOs from json.
@@ -35772,8 +35794,18 @@ func (s *CoreGetCoreNetworkOKSpanOs) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mac\"")
 			}
-		case "reason":
+		case "owner":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -35783,7 +35815,7 @@ func (s *CoreGetCoreNetworkOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "since":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -35793,7 +35825,7 @@ func (s *CoreGetCoreNetworkOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -35812,7 +35844,7 @@ func (s *CoreGetCoreNetworkOKSpanOs) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -35880,6 +35912,10 @@ func (s *CoreGetCoreNetworkOKSpanOsAction) Decode(d *jx.Decoder) error {
 		*s = CoreGetCoreNetworkOKSpanOsActionTakeBack
 	case CoreGetCoreNetworkOKSpanOsActionChooseCard:
 		*s = CoreGetCoreNetworkOKSpanOsActionChooseCard
+	case CoreGetCoreNetworkOKSpanOsActionManageAgain:
+		*s = CoreGetCoreNetworkOKSpanOsActionManageAgain
+	case CoreGetCoreNetworkOKSpanOsActionUseAnyway:
+		*s = CoreGetCoreNetworkOKSpanOsActionUseAnyway
 	default:
 		*s = CoreGetCoreNetworkOKSpanOsAction(v)
 	}
@@ -35896,6 +35932,48 @@ func (s CoreGetCoreNetworkOKSpanOsAction) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CoreGetCoreNetworkOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CoreGetCoreNetworkOKSpanOsOwner as json.
+func (s CoreGetCoreNetworkOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CoreGetCoreNetworkOKSpanOsOwner from json.
+func (s *CoreGetCoreNetworkOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCoreNetworkOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CoreGetCoreNetworkOKSpanOsOwner(v) {
+	case CoreGetCoreNetworkOKSpanOsOwnerNetworkd:
+		*s = CoreGetCoreNetworkOKSpanOsOwnerNetworkd
+	case CoreGetCoreNetworkOKSpanOsOwnerNm:
+		*s = CoreGetCoreNetworkOKSpanOsOwnerNm
+	case CoreGetCoreNetworkOKSpanOsOwnerNone:
+		*s = CoreGetCoreNetworkOKSpanOsOwnerNone
+	default:
+		*s = CoreGetCoreNetworkOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CoreGetCoreNetworkOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCoreNetworkOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -35930,6 +36008,8 @@ func (s *CoreGetCoreNetworkOKSpanOsStatus) Decode(d *jx.Decoder) error {
 		*s = CoreGetCoreNetworkOKSpanOsStatusContested
 	case CoreGetCoreNetworkOKSpanOsStatusHasAddress:
 		*s = CoreGetCoreNetworkOKSpanOsStatusHasAddress
+	case CoreGetCoreNetworkOKSpanOsStatusReleased:
+		*s = CoreGetCoreNetworkOKSpanOsStatusReleased
 	default:
 		*s = CoreGetCoreNetworkOKSpanOsStatus(v)
 	}
@@ -61641,9 +61721,13 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unmanaged")
 		s.Unmanaged.Encode(e)
 	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkBoxAddressForgetOK = [11]string{
+var jsonFieldsNameOfCorePostCoreNetworkBoxAddressForgetOK = [12]string{
 	0:  "box_address",
 	1:  "decoy_ips",
 	2:  "default_ntp",
@@ -61655,6 +61739,7 @@ var jsonFieldsNameOfCorePostCoreNetworkBoxAddressForgetOK = [11]string{
 	8:  "span_os",
 	9:  "span_status",
 	10: "unmanaged",
+	11: "update_notice",
 }
 
 // Decode decodes CorePostCoreNetworkBoxAddressForgetOK from json.
@@ -61796,6 +61881,18 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unmanaged\"")
 			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -61807,7 +61904,7 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -63295,6 +63392,10 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) encodeFields(e *jx.Encoder
 		s.MAC.Encode(e)
 	}
 	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -63308,13 +63409,14 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) encodeFields(e *jx.Encoder
 	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkBoxAddressForgetOKSpanOs = [6]string{
+var jsonFieldsNameOfCorePostCoreNetworkBoxAddressForgetOKSpanOs = [7]string{
 	0: "action",
 	1: "card",
 	2: "mac",
-	3: "reason",
-	4: "since",
-	5: "status",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
 }
 
 // Decode decodes CorePostCoreNetworkBoxAddressForgetOKSpanOs from json.
@@ -63356,8 +63458,18 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) Decode(d *jx.Decoder) erro
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mac\"")
 			}
-		case "reason":
+		case "owner":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -63367,7 +63479,7 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "since":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -63377,7 +63489,7 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -63396,7 +63508,7 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) Decode(d *jx.Decoder) erro
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -63464,6 +63576,10 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOsAction) Decode(d *jx.Decoder
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsActionTakeBack
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsActionChooseCard:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsActionChooseCard
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsActionManageAgain:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsActionManageAgain
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsActionUseAnyway:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsActionUseAnyway
 	default:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsAction(v)
 	}
@@ -63480,6 +63596,48 @@ func (s CorePostCoreNetworkBoxAddressForgetOKSpanOsAction) MarshalJSON() ([]byte
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner as json.
+func (s CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner from json.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner(v) {
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNetworkd:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNetworkd
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone
+	default:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -63514,6 +63672,8 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus) Decode(d *jx.Decoder
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusContested
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHasAddress:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHasAddress
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusReleased:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusReleased
 	default:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus(v)
 	}
@@ -64062,9 +64222,13 @@ func (s *CorePostCoreNetworkManagementConfirmOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unmanaged")
 		s.Unmanaged.Encode(e)
 	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkManagementConfirmOK = [11]string{
+var jsonFieldsNameOfCorePostCoreNetworkManagementConfirmOK = [12]string{
 	0:  "box_address",
 	1:  "decoy_ips",
 	2:  "default_ntp",
@@ -64076,6 +64240,7 @@ var jsonFieldsNameOfCorePostCoreNetworkManagementConfirmOK = [11]string{
 	8:  "span_os",
 	9:  "span_status",
 	10: "unmanaged",
+	11: "update_notice",
 }
 
 // Decode decodes CorePostCoreNetworkManagementConfirmOK from json.
@@ -64217,6 +64382,18 @@ func (s *CorePostCoreNetworkManagementConfirmOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unmanaged\"")
 			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -64228,7 +64405,7 @@ func (s *CorePostCoreNetworkManagementConfirmOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -65716,6 +65893,10 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) encodeFields(e *jx.Encode
 		s.MAC.Encode(e)
 	}
 	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -65729,13 +65910,14 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) encodeFields(e *jx.Encode
 	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkManagementConfirmOKSpanOs = [6]string{
+var jsonFieldsNameOfCorePostCoreNetworkManagementConfirmOKSpanOs = [7]string{
 	0: "action",
 	1: "card",
 	2: "mac",
-	3: "reason",
-	4: "since",
-	5: "status",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
 }
 
 // Decode decodes CorePostCoreNetworkManagementConfirmOKSpanOs from json.
@@ -65777,8 +65959,18 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mac\"")
 			}
-		case "reason":
+		case "owner":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -65788,7 +65980,7 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "since":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -65798,7 +65990,7 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -65817,7 +66009,7 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) Decode(d *jx.Decoder) err
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -65885,6 +66077,10 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOsAction) Decode(d *jx.Decode
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsActionTakeBack
 	case CorePostCoreNetworkManagementConfirmOKSpanOsActionChooseCard:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsActionChooseCard
+	case CorePostCoreNetworkManagementConfirmOKSpanOsActionManageAgain:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsActionManageAgain
+	case CorePostCoreNetworkManagementConfirmOKSpanOsActionUseAnyway:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsActionUseAnyway
 	default:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsAction(v)
 	}
@@ -65901,6 +66097,48 @@ func (s CorePostCoreNetworkManagementConfirmOKSpanOsAction) MarshalJSON() ([]byt
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePostCoreNetworkManagementConfirmOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkManagementConfirmOKSpanOsOwner as json.
+func (s CorePostCoreNetworkManagementConfirmOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkManagementConfirmOKSpanOsOwner from json.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkManagementConfirmOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkManagementConfirmOKSpanOsOwner(v) {
+	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNetworkd:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNetworkd
+	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm
+	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone
+	default:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkManagementConfirmOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -65935,6 +66173,8 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOsStatus) Decode(d *jx.Decode
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatusContested
 	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusHasAddress:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatusHasAddress
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusReleased:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatusReleased
 	default:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatus(v)
 	}
@@ -66387,9 +66627,13 @@ func (s *CorePostCoreNetworkManagementRevertOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unmanaged")
 		s.Unmanaged.Encode(e)
 	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkManagementRevertOK = [11]string{
+var jsonFieldsNameOfCorePostCoreNetworkManagementRevertOK = [12]string{
 	0:  "box_address",
 	1:  "decoy_ips",
 	2:  "default_ntp",
@@ -66401,6 +66645,7 @@ var jsonFieldsNameOfCorePostCoreNetworkManagementRevertOK = [11]string{
 	8:  "span_os",
 	9:  "span_status",
 	10: "unmanaged",
+	11: "update_notice",
 }
 
 // Decode decodes CorePostCoreNetworkManagementRevertOK from json.
@@ -66542,6 +66787,18 @@ func (s *CorePostCoreNetworkManagementRevertOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unmanaged\"")
 			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -66553,7 +66810,7 @@ func (s *CorePostCoreNetworkManagementRevertOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -68041,6 +68298,10 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOs) encodeFields(e *jx.Encoder
 		s.MAC.Encode(e)
 	}
 	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -68054,13 +68315,14 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOs) encodeFields(e *jx.Encoder
 	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkManagementRevertOKSpanOs = [6]string{
+var jsonFieldsNameOfCorePostCoreNetworkManagementRevertOKSpanOs = [7]string{
 	0: "action",
 	1: "card",
 	2: "mac",
-	3: "reason",
-	4: "since",
-	5: "status",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
 }
 
 // Decode decodes CorePostCoreNetworkManagementRevertOKSpanOs from json.
@@ -68102,8 +68364,18 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOs) Decode(d *jx.Decoder) erro
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mac\"")
 			}
-		case "reason":
+		case "owner":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -68113,7 +68385,7 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOs) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "since":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -68123,7 +68395,7 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOs) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -68142,7 +68414,7 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOs) Decode(d *jx.Decoder) erro
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -68210,6 +68482,10 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOsAction) Decode(d *jx.Decoder
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsActionTakeBack
 	case CorePostCoreNetworkManagementRevertOKSpanOsActionChooseCard:
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsActionChooseCard
+	case CorePostCoreNetworkManagementRevertOKSpanOsActionManageAgain:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsActionManageAgain
+	case CorePostCoreNetworkManagementRevertOKSpanOsActionUseAnyway:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsActionUseAnyway
 	default:
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsAction(v)
 	}
@@ -68226,6 +68502,48 @@ func (s CorePostCoreNetworkManagementRevertOKSpanOsAction) MarshalJSON() ([]byte
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePostCoreNetworkManagementRevertOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkManagementRevertOKSpanOsOwner as json.
+func (s CorePostCoreNetworkManagementRevertOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkManagementRevertOKSpanOsOwner from json.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkManagementRevertOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkManagementRevertOKSpanOsOwner(v) {
+	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNetworkd:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerNetworkd
+	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm
+	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone
+	default:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkManagementRevertOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -68260,6 +68578,8 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOsStatus) Decode(d *jx.Decoder
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatusContested
 	case CorePostCoreNetworkManagementRevertOKSpanOsStatusHasAddress:
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatusHasAddress
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusReleased:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatusReleased
 	default:
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatus(v)
 	}
@@ -68652,6 +68972,2411 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanagedReason) UnmarshalJSON(dat
 }
 
 // Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("box_address")
+		s.BoxAddress.Encode(e)
+	}
+	{
+		e.FieldStart("decoy_ips")
+		e.ArrStart()
+		for _, elem := range s.DecoyIps {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("default_ntp")
+		e.Str(s.DefaultNtp)
+	}
+	{
+		e.FieldStart("interfaces")
+		e.ArrStart()
+		for _, elem := range s.Interfaces {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("management")
+		s.Management.Encode(e)
+	}
+	{
+		e.FieldStart("ntp")
+		s.Ntp.Encode(e)
+	}
+	{
+		e.FieldStart("pending")
+		s.Pending.Encode(e)
+	}
+	{
+		e.FieldStart("span")
+		s.Span.Encode(e)
+	}
+	{
+		e.FieldStart("span_os")
+		s.SpanOs.Encode(e)
+	}
+	{
+		e.FieldStart("span_status")
+		s.SpanStatus.Encode(e)
+	}
+	{
+		e.FieldStart("unmanaged")
+		s.Unmanaged.Encode(e)
+	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOK = [12]string{
+	0:  "box_address",
+	1:  "decoy_ips",
+	2:  "default_ntp",
+	3:  "interfaces",
+	4:  "management",
+	5:  "ntp",
+	6:  "pending",
+	7:  "span",
+	8:  "span_os",
+	9:  "span_status",
+	10: "unmanaged",
+	11: "update_notice",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOK from json.
+func (s *CorePostCoreNetworkNoticeDismissOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOK to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "box_address":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.BoxAddress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"box_address\"")
+			}
+		case "decoy_ips":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.DecoyIps = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.DecoyIps = append(s.DecoyIps, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decoy_ips\"")
+			}
+		case "default_ntp":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.DefaultNtp = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"default_ntp\"")
+			}
+		case "interfaces":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Interfaces = make([]CorePostCoreNetworkNoticeDismissOKInterfacesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem CorePostCoreNetworkNoticeDismissOKInterfacesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Interfaces = append(s.Interfaces, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interfaces\"")
+			}
+		case "management":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Management.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"management\"")
+			}
+		case "ntp":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Ntp.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ntp\"")
+			}
+		case "pending":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Pending.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pending\"")
+			}
+		case "span":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Span.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span\"")
+			}
+		case "span_os":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.SpanOs.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_os\"")
+			}
+		case "span_status":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.SpanStatus.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_status\"")
+			}
+		case "unmanaged":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.Unmanaged.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unmanaged\"")
+			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOK) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKBoxAddress) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKBoxAddress) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("address")
+		s.Address.Encode(e)
+	}
+	{
+		e.FieldStart("default")
+		s.Default.Encode(e)
+	}
+	{
+		e.FieldStart("link_base")
+		s.LinkBase.Encode(e)
+	}
+	{
+		e.FieldStart("previous")
+		e.ArrStart()
+		for _, elem := range s.Previous {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("self_signed")
+		e.Bool(s.SelfSigned)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKBoxAddress = [5]string{
+	0: "address",
+	1: "default",
+	2: "link_base",
+	3: "previous",
+	4: "self_signed",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKBoxAddress from json.
+func (s *CorePostCoreNetworkNoticeDismissOKBoxAddress) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKBoxAddress to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "address":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Address.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		case "default":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Default.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"default\"")
+			}
+		case "link_base":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.LinkBase.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"link_base\"")
+			}
+		case "previous":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Previous = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Previous = append(s.Previous, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"previous\"")
+			}
+		case "self_signed":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.SelfSigned = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"self_signed\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKBoxAddress")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKBoxAddress) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKBoxAddress[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKBoxAddress) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKBoxAddress) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKInterfacesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKInterfacesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("address")
+		s.Address.Encode(e)
+	}
+	{
+		e.FieldStart("link")
+		e.Bool(s.Link)
+	}
+	{
+		e.FieldStart("mac")
+		e.Str(s.MAC)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("role")
+		s.Role.Encode(e)
+	}
+	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
+		e.FieldStart("speed")
+		s.Speed.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKInterfacesItem = [7]string{
+	0: "address",
+	1: "link",
+	2: "mac",
+	3: "name",
+	4: "role",
+	5: "span_block",
+	6: "speed",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKInterfacesItem from json.
+func (s *CorePostCoreNetworkNoticeDismissOKInterfacesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKInterfacesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "address":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Address.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		case "link":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Link = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"link\"")
+			}
+		case "mac":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.MAC = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mac\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "role":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Role.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"role\"")
+			}
+		case "span_block":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Speed.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"speed\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKInterfacesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKInterfacesItem) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKInterfacesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKInterfacesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKInterfacesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKInterfacesItemRole as json.
+func (s CorePostCoreNetworkNoticeDismissOKInterfacesItemRole) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKInterfacesItemRole from json.
+func (s *CorePostCoreNetworkNoticeDismissOKInterfacesItemRole) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKInterfacesItemRole to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkNoticeDismissOKInterfacesItemRole(v) {
+	case CorePostCoreNetworkNoticeDismissOKInterfacesItemRoleManagement:
+		*s = CorePostCoreNetworkNoticeDismissOKInterfacesItemRoleManagement
+	case CorePostCoreNetworkNoticeDismissOKInterfacesItemRoleSpan:
+		*s = CorePostCoreNetworkNoticeDismissOKInterfacesItemRoleSpan
+	case CorePostCoreNetworkNoticeDismissOKInterfacesItemRoleUnused:
+		*s = CorePostCoreNetworkNoticeDismissOKInterfacesItemRoleUnused
+	default:
+		*s = CorePostCoreNetworkNoticeDismissOKInterfacesItemRole(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkNoticeDismissOKInterfacesItemRole) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKInterfacesItemRole) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKManagement) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKManagement) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("address")
+		s.Address.Encode(e)
+	}
+	{
+		e.FieldStart("dns")
+		e.ArrStart()
+		for _, elem := range s.DNS {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("gateway")
+		s.Gateway.Encode(e)
+	}
+	{
+		e.FieldStart("mode")
+		s.Mode.Encode(e)
+	}
+	{
+		e.FieldStart("prefix")
+		s.Prefix.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKManagement = [5]string{
+	0: "address",
+	1: "dns",
+	2: "gateway",
+	3: "mode",
+	4: "prefix",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKManagement from json.
+func (s *CorePostCoreNetworkNoticeDismissOKManagement) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKManagement to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "address":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Address.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		case "dns":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.DNS = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.DNS = append(s.DNS, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"dns\"")
+			}
+		case "gateway":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Gateway.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"gateway\"")
+			}
+		case "mode":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Mode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mode\"")
+			}
+		case "prefix":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Prefix.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"prefix\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKManagement")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKManagement) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKManagement[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKManagement) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKManagement) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKManagementMode as json.
+func (s CorePostCoreNetworkNoticeDismissOKManagementMode) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKManagementMode from json.
+func (s *CorePostCoreNetworkNoticeDismissOKManagementMode) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKManagementMode to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkNoticeDismissOKManagementMode(v) {
+	case CorePostCoreNetworkNoticeDismissOKManagementModeDhcp:
+		*s = CorePostCoreNetworkNoticeDismissOKManagementModeDhcp
+	case CorePostCoreNetworkNoticeDismissOKManagementModeStatic:
+		*s = CorePostCoreNetworkNoticeDismissOKManagementModeStatic
+	default:
+		*s = CorePostCoreNetworkNoticeDismissOKManagementMode(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkNoticeDismissOKManagementMode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKManagementMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKNtp) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKNtp) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("mode")
+		s.Mode.Encode(e)
+	}
+	{
+		e.FieldStart("servers")
+		e.ArrStart()
+		for _, elem := range s.Servers {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKNtp = [2]string{
+	0: "mode",
+	1: "servers",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKNtp from json.
+func (s *CorePostCoreNetworkNoticeDismissOKNtp) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKNtp to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "mode":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Mode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mode\"")
+			}
+		case "servers":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Servers = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Servers = append(s.Servers, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"servers\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKNtp")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKNtp) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKNtp[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKNtp) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKNtp) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKNtpMode as json.
+func (s CorePostCoreNetworkNoticeDismissOKNtpMode) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKNtpMode from json.
+func (s *CorePostCoreNetworkNoticeDismissOKNtpMode) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKNtpMode to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkNoticeDismissOKNtpMode(v) {
+	case CorePostCoreNetworkNoticeDismissOKNtpModeDefault:
+		*s = CorePostCoreNetworkNoticeDismissOKNtpModeDefault
+	case CorePostCoreNetworkNoticeDismissOKNtpModeCustom:
+		*s = CorePostCoreNetworkNoticeDismissOKNtpModeCustom
+	default:
+		*s = CorePostCoreNetworkNoticeDismissOKNtpMode(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkNoticeDismissOKNtpMode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKNtpMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKPending) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKPending) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("expires_at")
+		json.EncodeDateTime(e, s.ExpiresAt)
+	}
+	{
+		e.FieldStart("previous_address")
+		s.PreviousAddress.Encode(e)
+	}
+	{
+		e.FieldStart("reboot_at")
+		s.RebootAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("window_s")
+		e.Int(s.WindowS)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKPending = [4]string{
+	0: "expires_at",
+	1: "previous_address",
+	2: "reboot_at",
+	3: "window_s",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKPending from json.
+func (s *CorePostCoreNetworkNoticeDismissOKPending) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKPending to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "expires_at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.ExpiresAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"expires_at\"")
+			}
+		case "previous_address":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.PreviousAddress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"previous_address\"")
+			}
+		case "reboot_at":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.RebootAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reboot_at\"")
+			}
+		case "window_s":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.WindowS = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"window_s\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKPending")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKPending) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKPending[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKPending) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKPending) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpan) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKSpan) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("cpu_percent")
+		e.Int(s.CPUPercent)
+	}
+	{
+		e.FieldStart("enabled")
+		e.Bool(s.Enabled)
+	}
+	{
+		e.FieldStart("extract")
+		s.Extract.Encode(e)
+	}
+	{
+		e.FieldStart("filters")
+		e.ArrStart()
+		for _, elem := range s.Filters {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("interface")
+		s.Interface.Encode(e)
+	}
+	{
+		e.FieldStart("memory_mb")
+		e.Int(s.MemoryMB)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpan = [6]string{
+	0: "cpu_percent",
+	1: "enabled",
+	2: "extract",
+	3: "filters",
+	4: "interface",
+	5: "memory_mb",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpan from json.
+func (s *CorePostCoreNetworkNoticeDismissOKSpan) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKSpan to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "cpu_percent":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.CPUPercent = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cpu_percent\"")
+			}
+		case "enabled":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Enabled = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"enabled\"")
+			}
+		case "extract":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Extract.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"extract\"")
+			}
+		case "filters":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Filters = make([]CorePostCoreNetworkNoticeDismissOKSpanFiltersItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem CorePostCoreNetworkNoticeDismissOKSpanFiltersItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Filters = append(s.Filters, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"filters\"")
+			}
+		case "interface":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Interface.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interface\"")
+			}
+		case "memory_mb":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int()
+				s.MemoryMB = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"memory_mb\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKSpan")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpan) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpan[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpan) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpan) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanExtract) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanExtract) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("dns")
+		e.Bool(s.DNS)
+	}
+	{
+		e.FieldStart("flows")
+		e.Bool(s.Flows)
+	}
+	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
+		e.FieldStart("http_host")
+		e.Bool(s.HTTPHost)
+	}
+	{
+		e.FieldStart("tls_sni")
+		e.Bool(s.TLSSni)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanExtract = [5]string{
+	0: "dns",
+	1: "flows",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanExtract from json.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanExtract) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKSpanExtract to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "dns":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.DNS = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"dns\"")
+			}
+		case "flows":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Flows = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"flows\"")
+			}
+		case "headers":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.HTTPHost = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"http_host\"")
+			}
+		case "tls_sni":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.TLSSni = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tls_sni\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKSpanExtract")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanExtract) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanExtract[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanExtract) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanExtract) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanFiltersItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanFiltersItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("type")
+		s.Type.Encode(e)
+	}
+	{
+		e.FieldStart("value")
+		e.Str(s.Value)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanFiltersItem = [2]string{
+	0: "type",
+	1: "value",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanFiltersItem from json.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanFiltersItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKSpanFiltersItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "type":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Type.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"type\"")
+			}
+		case "value":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Value = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"value\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKSpanFiltersItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanFiltersItem) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanFiltersItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanFiltersItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanFiltersItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKSpanFiltersItemType as json.
+func (s CorePostCoreNetworkNoticeDismissOKSpanFiltersItemType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanFiltersItemType from json.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanFiltersItemType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKSpanFiltersItemType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkNoticeDismissOKSpanFiltersItemType(v) {
+	case CorePostCoreNetworkNoticeDismissOKSpanFiltersItemTypeCidr:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanFiltersItemTypeCidr
+	case CorePostCoreNetworkNoticeDismissOKSpanFiltersItemTypeHost:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanFiltersItemTypeHost
+	case CorePostCoreNetworkNoticeDismissOKSpanFiltersItemTypePort:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanFiltersItemTypePort
+	default:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanFiltersItemType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkNoticeDismissOKSpanFiltersItemType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanFiltersItemType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOs) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOs) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("action")
+		s.Action.Encode(e)
+	}
+	{
+		e.FieldStart("card")
+		s.Card.Encode(e)
+	}
+	{
+		e.FieldStart("mac")
+		s.MAC.Encode(e)
+	}
+	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+	{
+		e.FieldStart("since")
+		s.Since.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanOs = [7]string{
+	0: "action",
+	1: "card",
+	2: "mac",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanOs from json.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOs) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKSpanOs to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "action":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Action.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"action\"")
+			}
+		case "card":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Card.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"card\"")
+			}
+		case "mac":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.MAC.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mac\"")
+			}
+		case "owner":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		case "since":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"since\"")
+			}
+		case "status":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKSpanOs")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanOs) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanOs[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOs) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOs) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKSpanOsAction as json.
+func (s CorePostCoreNetworkNoticeDismissOKSpanOsAction) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanOsAction from json.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOsAction) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKSpanOsAction to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkNoticeDismissOKSpanOsAction(v) {
+	case CorePostCoreNetworkNoticeDismissOKSpanOsActionReapply:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsActionReapply
+	case CorePostCoreNetworkNoticeDismissOKSpanOsActionTakeBack:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsActionTakeBack
+	case CorePostCoreNetworkNoticeDismissOKSpanOsActionChooseCard:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsActionChooseCard
+	case CorePostCoreNetworkNoticeDismissOKSpanOsActionManageAgain:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsActionManageAgain
+	case CorePostCoreNetworkNoticeDismissOKSpanOsActionUseAnyway:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsActionUseAnyway
+	default:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsAction(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkNoticeDismissOKSpanOsAction) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKSpanOsOwner as json.
+func (s CorePostCoreNetworkNoticeDismissOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanOsOwner from json.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkNoticeDismissOKSpanOsOwner(v) {
+	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNetworkd:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNetworkd
+	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm
+	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone
+	default:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkNoticeDismissOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKSpanOsStatus as json.
+func (s CorePostCoreNetworkNoticeDismissOKSpanOsStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanOsStatus from json.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOsStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKSpanOsStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkNoticeDismissOKSpanOsStatus(v) {
+	case CorePostCoreNetworkNoticeDismissOKSpanOsStatusOk:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsStatusOk
+	case CorePostCoreNetworkNoticeDismissOKSpanOsStatusHealed:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsStatusHealed
+	case CorePostCoreNetworkNoticeDismissOKSpanOsStatusRestoring:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsStatusRestoring
+	case CorePostCoreNetworkNoticeDismissOKSpanOsStatusCardMissing:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsStatusCardMissing
+	case CorePostCoreNetworkNoticeDismissOKSpanOsStatusBlocked:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsStatusBlocked
+	case CorePostCoreNetworkNoticeDismissOKSpanOsStatusContested:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsStatusContested
+	case CorePostCoreNetworkNoticeDismissOKSpanOsStatusHasAddress:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsStatusHasAddress
+	case CorePostCoreNetworkNoticeDismissOKSpanOsStatusReleased:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsStatusReleased
+	default:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkNoticeDismissOKSpanOsStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanOsStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanStatus) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanStatus) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("interface")
+		s.Interface.Encode(e)
+	}
+	{
+		e.FieldStart("last_packet_at")
+		s.LastPacketAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("other_macs")
+		e.Int(s.OtherMacs)
+	}
+	{
+		e.FieldStart("packets_per_s")
+		e.Int(s.PacketsPerS)
+	}
+	{
+		e.FieldStart("verdict")
+		s.Verdict.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanStatus = [5]string{
+	0: "interface",
+	1: "last_packet_at",
+	2: "other_macs",
+	3: "packets_per_s",
+	4: "verdict",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanStatus from json.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKSpanStatus to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "interface":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Interface.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interface\"")
+			}
+		case "last_packet_at":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.LastPacketAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_packet_at\"")
+			}
+		case "other_macs":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.OtherMacs = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"other_macs\"")
+			}
+		case "packets_per_s":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.PacketsPerS = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"packets_per_s\"")
+			}
+		case "verdict":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Verdict.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"verdict\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKSpanStatus")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanStatus) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKSpanStatus[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKSpanStatusVerdict as json.
+func (s CorePostCoreNetworkNoticeDismissOKSpanStatusVerdict) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanStatusVerdict from json.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanStatusVerdict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKSpanStatusVerdict to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkNoticeDismissOKSpanStatusVerdict(v) {
+	case CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictOff:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictOff
+	case CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictOk:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictOk
+	case CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictOwnOnly:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictOwnOnly
+	case CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictNoTraffic:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictNoTraffic
+	case CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictNoLink:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictNoLink
+	case CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictSensorUnreachable:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanStatusVerdictSensorUnreachable
+	default:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanStatusVerdict(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkNoticeDismissOKSpanStatusVerdict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKSpanStatusVerdict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKUnmanaged) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkNoticeDismissOKUnmanaged) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("files")
+		e.ArrStart()
+		for _, elem := range s.Files {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKUnmanaged = [2]string{
+	0: "files",
+	1: "reason",
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKUnmanaged from json.
+func (s *CorePostCoreNetworkNoticeDismissOKUnmanaged) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKUnmanaged to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "files":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Files = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Files = append(s.Files, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"files\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkNoticeDismissOKUnmanaged")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKUnmanaged) {
+					name = jsonFieldsNameOfCorePostCoreNetworkNoticeDismissOKUnmanaged[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKUnmanaged) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKUnmanaged) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKUnmanagedReason as json.
+func (s CorePostCoreNetworkNoticeDismissOKUnmanagedReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKUnmanagedReason from json.
+func (s *CorePostCoreNetworkNoticeDismissOKUnmanagedReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkNoticeDismissOKUnmanagedReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkNoticeDismissOKUnmanagedReason(v) {
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonForeignNetplan:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonForeignNetplan
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable
+	default:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkNoticeDismissOKUnmanagedReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkNoticeDismissOKUnmanagedReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *CorePostCoreNetworkSpanReapplyOK) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -68712,9 +71437,13 @@ func (s *CorePostCoreNetworkSpanReapplyOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unmanaged")
 		s.Unmanaged.Encode(e)
 	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkSpanReapplyOK = [11]string{
+var jsonFieldsNameOfCorePostCoreNetworkSpanReapplyOK = [12]string{
 	0:  "box_address",
 	1:  "decoy_ips",
 	2:  "default_ntp",
@@ -68726,6 +71455,7 @@ var jsonFieldsNameOfCorePostCoreNetworkSpanReapplyOK = [11]string{
 	8:  "span_os",
 	9:  "span_status",
 	10: "unmanaged",
+	11: "update_notice",
 }
 
 // Decode decodes CorePostCoreNetworkSpanReapplyOK from json.
@@ -68867,6 +71597,18 @@ func (s *CorePostCoreNetworkSpanReapplyOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unmanaged\"")
 			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -68878,7 +71620,7 @@ func (s *CorePostCoreNetworkSpanReapplyOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -70366,6 +73108,10 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) encodeFields(e *jx.Encoder) {
 		s.MAC.Encode(e)
 	}
 	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -70379,13 +73125,14 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkSpanReapplyOKSpanOs = [6]string{
+var jsonFieldsNameOfCorePostCoreNetworkSpanReapplyOKSpanOs = [7]string{
 	0: "action",
 	1: "card",
 	2: "mac",
-	3: "reason",
-	4: "since",
-	5: "status",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
 }
 
 // Decode decodes CorePostCoreNetworkSpanReapplyOKSpanOs from json.
@@ -70427,8 +73174,18 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mac\"")
 			}
-		case "reason":
+		case "owner":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -70438,7 +73195,7 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "since":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -70448,7 +73205,7 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -70467,7 +73224,7 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -70535,6 +73292,10 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOsAction) Decode(d *jx.Decoder) err
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsActionTakeBack
 	case CorePostCoreNetworkSpanReapplyOKSpanOsActionChooseCard:
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsActionChooseCard
+	case CorePostCoreNetworkSpanReapplyOKSpanOsActionManageAgain:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsActionManageAgain
+	case CorePostCoreNetworkSpanReapplyOKSpanOsActionUseAnyway:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsActionUseAnyway
 	default:
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsAction(v)
 	}
@@ -70551,6 +73312,48 @@ func (s CorePostCoreNetworkSpanReapplyOKSpanOsAction) MarshalJSON() ([]byte, err
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePostCoreNetworkSpanReapplyOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReapplyOKSpanOsOwner as json.
+func (s CorePostCoreNetworkSpanReapplyOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReapplyOKSpanOsOwner from json.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReapplyOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkSpanReapplyOKSpanOsOwner(v) {
+	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNetworkd:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNetworkd
+	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm
+	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone
+	default:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkSpanReapplyOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -70585,6 +73388,8 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOsStatus) Decode(d *jx.Decoder) err
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatusContested
 	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusHasAddress:
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatusHasAddress
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusReleased:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatusReleased
 	default:
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatus(v)
 	}
@@ -70972,6 +73777,2474 @@ func (s CorePostCoreNetworkSpanReapplyOKUnmanagedReason) MarshalJSON() ([]byte, 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePostCoreNetworkSpanReapplyOKUnmanagedReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReapplyReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReapplyReq) encodeFields(e *jx.Encoder) {
+	{
+		if s.Anyway.Set {
+			e.FieldStart("anyway")
+			s.Anyway.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReapplyReq = [1]string{
+	0: "anyway",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReapplyReq from json.
+func (s *CorePostCoreNetworkSpanReapplyReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReapplyReq to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "anyway":
+			if err := func() error {
+				s.Anyway.Reset()
+				if err := s.Anyway.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"anyway\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReapplyReq")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReapplyReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReapplyReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("box_address")
+		s.BoxAddress.Encode(e)
+	}
+	{
+		e.FieldStart("decoy_ips")
+		e.ArrStart()
+		for _, elem := range s.DecoyIps {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("default_ntp")
+		e.Str(s.DefaultNtp)
+	}
+	{
+		e.FieldStart("interfaces")
+		e.ArrStart()
+		for _, elem := range s.Interfaces {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("management")
+		s.Management.Encode(e)
+	}
+	{
+		e.FieldStart("ntp")
+		s.Ntp.Encode(e)
+	}
+	{
+		e.FieldStart("pending")
+		s.Pending.Encode(e)
+	}
+	{
+		e.FieldStart("span")
+		s.Span.Encode(e)
+	}
+	{
+		e.FieldStart("span_os")
+		s.SpanOs.Encode(e)
+	}
+	{
+		e.FieldStart("span_status")
+		s.SpanStatus.Encode(e)
+	}
+	{
+		e.FieldStart("unmanaged")
+		s.Unmanaged.Encode(e)
+	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOK = [12]string{
+	0:  "box_address",
+	1:  "decoy_ips",
+	2:  "default_ntp",
+	3:  "interfaces",
+	4:  "management",
+	5:  "ntp",
+	6:  "pending",
+	7:  "span",
+	8:  "span_os",
+	9:  "span_status",
+	10: "unmanaged",
+	11: "update_notice",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOK from json.
+func (s *CorePostCoreNetworkSpanReleaseOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOK to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "box_address":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.BoxAddress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"box_address\"")
+			}
+		case "decoy_ips":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.DecoyIps = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.DecoyIps = append(s.DecoyIps, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decoy_ips\"")
+			}
+		case "default_ntp":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.DefaultNtp = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"default_ntp\"")
+			}
+		case "interfaces":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Interfaces = make([]CorePostCoreNetworkSpanReleaseOKInterfacesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem CorePostCoreNetworkSpanReleaseOKInterfacesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Interfaces = append(s.Interfaces, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interfaces\"")
+			}
+		case "management":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Management.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"management\"")
+			}
+		case "ntp":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Ntp.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ntp\"")
+			}
+		case "pending":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Pending.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pending\"")
+			}
+		case "span":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Span.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span\"")
+			}
+		case "span_os":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.SpanOs.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_os\"")
+			}
+		case "span_status":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.SpanStatus.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_status\"")
+			}
+		case "unmanaged":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.Unmanaged.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unmanaged\"")
+			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOK) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKBoxAddress) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKBoxAddress) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("address")
+		s.Address.Encode(e)
+	}
+	{
+		e.FieldStart("default")
+		s.Default.Encode(e)
+	}
+	{
+		e.FieldStart("link_base")
+		s.LinkBase.Encode(e)
+	}
+	{
+		e.FieldStart("previous")
+		e.ArrStart()
+		for _, elem := range s.Previous {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("self_signed")
+		e.Bool(s.SelfSigned)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKBoxAddress = [5]string{
+	0: "address",
+	1: "default",
+	2: "link_base",
+	3: "previous",
+	4: "self_signed",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKBoxAddress from json.
+func (s *CorePostCoreNetworkSpanReleaseOKBoxAddress) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKBoxAddress to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "address":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Address.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		case "default":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Default.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"default\"")
+			}
+		case "link_base":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.LinkBase.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"link_base\"")
+			}
+		case "previous":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Previous = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Previous = append(s.Previous, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"previous\"")
+			}
+		case "self_signed":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.SelfSigned = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"self_signed\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKBoxAddress")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKBoxAddress) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKBoxAddress[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKBoxAddress) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKBoxAddress) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKInterfacesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKInterfacesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("address")
+		s.Address.Encode(e)
+	}
+	{
+		e.FieldStart("link")
+		e.Bool(s.Link)
+	}
+	{
+		e.FieldStart("mac")
+		e.Str(s.MAC)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("role")
+		s.Role.Encode(e)
+	}
+	{
+		e.FieldStart("span_block")
+		s.SpanBlock.Encode(e)
+	}
+	{
+		e.FieldStart("speed")
+		s.Speed.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKInterfacesItem = [7]string{
+	0: "address",
+	1: "link",
+	2: "mac",
+	3: "name",
+	4: "role",
+	5: "span_block",
+	6: "speed",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKInterfacesItem from json.
+func (s *CorePostCoreNetworkSpanReleaseOKInterfacesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKInterfacesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "address":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Address.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		case "link":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Link = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"link\"")
+			}
+		case "mac":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.MAC = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mac\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "role":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Role.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"role\"")
+			}
+		case "span_block":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.SpanBlock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"span_block\"")
+			}
+		case "speed":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Speed.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"speed\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKInterfacesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKInterfacesItem) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKInterfacesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKInterfacesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKInterfacesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKInterfacesItemRole as json.
+func (s CorePostCoreNetworkSpanReleaseOKInterfacesItemRole) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKInterfacesItemRole from json.
+func (s *CorePostCoreNetworkSpanReleaseOKInterfacesItemRole) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKInterfacesItemRole to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkSpanReleaseOKInterfacesItemRole(v) {
+	case CorePostCoreNetworkSpanReleaseOKInterfacesItemRoleManagement:
+		*s = CorePostCoreNetworkSpanReleaseOKInterfacesItemRoleManagement
+	case CorePostCoreNetworkSpanReleaseOKInterfacesItemRoleSpan:
+		*s = CorePostCoreNetworkSpanReleaseOKInterfacesItemRoleSpan
+	case CorePostCoreNetworkSpanReleaseOKInterfacesItemRoleUnused:
+		*s = CorePostCoreNetworkSpanReleaseOKInterfacesItemRoleUnused
+	default:
+		*s = CorePostCoreNetworkSpanReleaseOKInterfacesItemRole(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkSpanReleaseOKInterfacesItemRole) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKInterfacesItemRole) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKManagement) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKManagement) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("address")
+		s.Address.Encode(e)
+	}
+	{
+		e.FieldStart("dns")
+		e.ArrStart()
+		for _, elem := range s.DNS {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("gateway")
+		s.Gateway.Encode(e)
+	}
+	{
+		e.FieldStart("mode")
+		s.Mode.Encode(e)
+	}
+	{
+		e.FieldStart("prefix")
+		s.Prefix.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKManagement = [5]string{
+	0: "address",
+	1: "dns",
+	2: "gateway",
+	3: "mode",
+	4: "prefix",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKManagement from json.
+func (s *CorePostCoreNetworkSpanReleaseOKManagement) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKManagement to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "address":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Address.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		case "dns":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.DNS = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.DNS = append(s.DNS, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"dns\"")
+			}
+		case "gateway":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Gateway.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"gateway\"")
+			}
+		case "mode":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Mode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mode\"")
+			}
+		case "prefix":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Prefix.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"prefix\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKManagement")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKManagement) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKManagement[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKManagement) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKManagement) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKManagementMode as json.
+func (s CorePostCoreNetworkSpanReleaseOKManagementMode) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKManagementMode from json.
+func (s *CorePostCoreNetworkSpanReleaseOKManagementMode) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKManagementMode to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkSpanReleaseOKManagementMode(v) {
+	case CorePostCoreNetworkSpanReleaseOKManagementModeDhcp:
+		*s = CorePostCoreNetworkSpanReleaseOKManagementModeDhcp
+	case CorePostCoreNetworkSpanReleaseOKManagementModeStatic:
+		*s = CorePostCoreNetworkSpanReleaseOKManagementModeStatic
+	default:
+		*s = CorePostCoreNetworkSpanReleaseOKManagementMode(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkSpanReleaseOKManagementMode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKManagementMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKNtp) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKNtp) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("mode")
+		s.Mode.Encode(e)
+	}
+	{
+		e.FieldStart("servers")
+		e.ArrStart()
+		for _, elem := range s.Servers {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKNtp = [2]string{
+	0: "mode",
+	1: "servers",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKNtp from json.
+func (s *CorePostCoreNetworkSpanReleaseOKNtp) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKNtp to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "mode":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Mode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mode\"")
+			}
+		case "servers":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Servers = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Servers = append(s.Servers, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"servers\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKNtp")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKNtp) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKNtp[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKNtp) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKNtp) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKNtpMode as json.
+func (s CorePostCoreNetworkSpanReleaseOKNtpMode) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKNtpMode from json.
+func (s *CorePostCoreNetworkSpanReleaseOKNtpMode) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKNtpMode to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkSpanReleaseOKNtpMode(v) {
+	case CorePostCoreNetworkSpanReleaseOKNtpModeDefault:
+		*s = CorePostCoreNetworkSpanReleaseOKNtpModeDefault
+	case CorePostCoreNetworkSpanReleaseOKNtpModeCustom:
+		*s = CorePostCoreNetworkSpanReleaseOKNtpModeCustom
+	default:
+		*s = CorePostCoreNetworkSpanReleaseOKNtpMode(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkSpanReleaseOKNtpMode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKNtpMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKPending) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKPending) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("expires_at")
+		json.EncodeDateTime(e, s.ExpiresAt)
+	}
+	{
+		e.FieldStart("previous_address")
+		s.PreviousAddress.Encode(e)
+	}
+	{
+		e.FieldStart("reboot_at")
+		s.RebootAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("window_s")
+		e.Int(s.WindowS)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKPending = [4]string{
+	0: "expires_at",
+	1: "previous_address",
+	2: "reboot_at",
+	3: "window_s",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKPending from json.
+func (s *CorePostCoreNetworkSpanReleaseOKPending) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKPending to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "expires_at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.ExpiresAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"expires_at\"")
+			}
+		case "previous_address":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.PreviousAddress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"previous_address\"")
+			}
+		case "reboot_at":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.RebootAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reboot_at\"")
+			}
+		case "window_s":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.WindowS = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"window_s\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKPending")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKPending) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKPending[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKPending) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKPending) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpan) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKSpan) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("cpu_percent")
+		e.Int(s.CPUPercent)
+	}
+	{
+		e.FieldStart("enabled")
+		e.Bool(s.Enabled)
+	}
+	{
+		e.FieldStart("extract")
+		s.Extract.Encode(e)
+	}
+	{
+		e.FieldStart("filters")
+		e.ArrStart()
+		for _, elem := range s.Filters {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("interface")
+		s.Interface.Encode(e)
+	}
+	{
+		e.FieldStart("memory_mb")
+		e.Int(s.MemoryMB)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpan = [6]string{
+	0: "cpu_percent",
+	1: "enabled",
+	2: "extract",
+	3: "filters",
+	4: "interface",
+	5: "memory_mb",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpan from json.
+func (s *CorePostCoreNetworkSpanReleaseOKSpan) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKSpan to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "cpu_percent":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.CPUPercent = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cpu_percent\"")
+			}
+		case "enabled":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Enabled = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"enabled\"")
+			}
+		case "extract":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Extract.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"extract\"")
+			}
+		case "filters":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Filters = make([]CorePostCoreNetworkSpanReleaseOKSpanFiltersItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem CorePostCoreNetworkSpanReleaseOKSpanFiltersItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Filters = append(s.Filters, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"filters\"")
+			}
+		case "interface":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Interface.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interface\"")
+			}
+		case "memory_mb":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int()
+				s.MemoryMB = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"memory_mb\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKSpan")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpan) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpan[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpan) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpan) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanExtract) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanExtract) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("dns")
+		e.Bool(s.DNS)
+	}
+	{
+		e.FieldStart("flows")
+		e.Bool(s.Flows)
+	}
+	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
+		e.FieldStart("http_host")
+		e.Bool(s.HTTPHost)
+	}
+	{
+		e.FieldStart("tls_sni")
+		e.Bool(s.TLSSni)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanExtract = [5]string{
+	0: "dns",
+	1: "flows",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanExtract from json.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanExtract) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKSpanExtract to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "dns":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.DNS = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"dns\"")
+			}
+		case "flows":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Flows = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"flows\"")
+			}
+		case "headers":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.HTTPHost = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"http_host\"")
+			}
+		case "tls_sni":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.TLSSni = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tls_sni\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKSpanExtract")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanExtract) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanExtract[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanExtract) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanExtract) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanFiltersItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanFiltersItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("type")
+		s.Type.Encode(e)
+	}
+	{
+		e.FieldStart("value")
+		e.Str(s.Value)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanFiltersItem = [2]string{
+	0: "type",
+	1: "value",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanFiltersItem from json.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanFiltersItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKSpanFiltersItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "type":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Type.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"type\"")
+			}
+		case "value":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Value = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"value\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKSpanFiltersItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanFiltersItem) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanFiltersItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanFiltersItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanFiltersItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKSpanFiltersItemType as json.
+func (s CorePostCoreNetworkSpanReleaseOKSpanFiltersItemType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanFiltersItemType from json.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanFiltersItemType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKSpanFiltersItemType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkSpanReleaseOKSpanFiltersItemType(v) {
+	case CorePostCoreNetworkSpanReleaseOKSpanFiltersItemTypeCidr:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanFiltersItemTypeCidr
+	case CorePostCoreNetworkSpanReleaseOKSpanFiltersItemTypeHost:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanFiltersItemTypeHost
+	case CorePostCoreNetworkSpanReleaseOKSpanFiltersItemTypePort:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanFiltersItemTypePort
+	default:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanFiltersItemType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkSpanReleaseOKSpanFiltersItemType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanFiltersItemType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOs) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOs) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("action")
+		s.Action.Encode(e)
+	}
+	{
+		e.FieldStart("card")
+		s.Card.Encode(e)
+	}
+	{
+		e.FieldStart("mac")
+		s.MAC.Encode(e)
+	}
+	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+	{
+		e.FieldStart("since")
+		s.Since.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanOs = [7]string{
+	0: "action",
+	1: "card",
+	2: "mac",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanOs from json.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOs) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKSpanOs to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "action":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Action.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"action\"")
+			}
+		case "card":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Card.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"card\"")
+			}
+		case "mac":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.MAC.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mac\"")
+			}
+		case "owner":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		case "since":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"since\"")
+			}
+		case "status":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKSpanOs")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanOs) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanOs[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOs) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOs) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKSpanOsAction as json.
+func (s CorePostCoreNetworkSpanReleaseOKSpanOsAction) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanOsAction from json.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOsAction) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKSpanOsAction to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkSpanReleaseOKSpanOsAction(v) {
+	case CorePostCoreNetworkSpanReleaseOKSpanOsActionReapply:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsActionReapply
+	case CorePostCoreNetworkSpanReleaseOKSpanOsActionTakeBack:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsActionTakeBack
+	case CorePostCoreNetworkSpanReleaseOKSpanOsActionChooseCard:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsActionChooseCard
+	case CorePostCoreNetworkSpanReleaseOKSpanOsActionManageAgain:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsActionManageAgain
+	case CorePostCoreNetworkSpanReleaseOKSpanOsActionUseAnyway:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsActionUseAnyway
+	default:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsAction(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkSpanReleaseOKSpanOsAction) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKSpanOsOwner as json.
+func (s CorePostCoreNetworkSpanReleaseOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanOsOwner from json.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkSpanReleaseOKSpanOsOwner(v) {
+	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNetworkd:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNetworkd
+	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm
+	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone
+	default:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkSpanReleaseOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKSpanOsStatus as json.
+func (s CorePostCoreNetworkSpanReleaseOKSpanOsStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanOsStatus from json.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOsStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKSpanOsStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkSpanReleaseOKSpanOsStatus(v) {
+	case CorePostCoreNetworkSpanReleaseOKSpanOsStatusOk:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsStatusOk
+	case CorePostCoreNetworkSpanReleaseOKSpanOsStatusHealed:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsStatusHealed
+	case CorePostCoreNetworkSpanReleaseOKSpanOsStatusRestoring:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsStatusRestoring
+	case CorePostCoreNetworkSpanReleaseOKSpanOsStatusCardMissing:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsStatusCardMissing
+	case CorePostCoreNetworkSpanReleaseOKSpanOsStatusBlocked:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsStatusBlocked
+	case CorePostCoreNetworkSpanReleaseOKSpanOsStatusContested:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsStatusContested
+	case CorePostCoreNetworkSpanReleaseOKSpanOsStatusHasAddress:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsStatusHasAddress
+	case CorePostCoreNetworkSpanReleaseOKSpanOsStatusReleased:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsStatusReleased
+	default:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkSpanReleaseOKSpanOsStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanOsStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanStatus) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanStatus) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("interface")
+		s.Interface.Encode(e)
+	}
+	{
+		e.FieldStart("last_packet_at")
+		s.LastPacketAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("other_macs")
+		e.Int(s.OtherMacs)
+	}
+	{
+		e.FieldStart("packets_per_s")
+		e.Int(s.PacketsPerS)
+	}
+	{
+		e.FieldStart("verdict")
+		s.Verdict.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanStatus = [5]string{
+	0: "interface",
+	1: "last_packet_at",
+	2: "other_macs",
+	3: "packets_per_s",
+	4: "verdict",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanStatus from json.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKSpanStatus to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "interface":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Interface.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"interface\"")
+			}
+		case "last_packet_at":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.LastPacketAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_packet_at\"")
+			}
+		case "other_macs":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.OtherMacs = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"other_macs\"")
+			}
+		case "packets_per_s":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.PacketsPerS = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"packets_per_s\"")
+			}
+		case "verdict":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Verdict.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"verdict\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKSpanStatus")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanStatus) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKSpanStatus[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKSpanStatusVerdict as json.
+func (s CorePostCoreNetworkSpanReleaseOKSpanStatusVerdict) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanStatusVerdict from json.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanStatusVerdict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKSpanStatusVerdict to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkSpanReleaseOKSpanStatusVerdict(v) {
+	case CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictOff:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictOff
+	case CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictOk:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictOk
+	case CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictOwnOnly:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictOwnOnly
+	case CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictNoTraffic:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictNoTraffic
+	case CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictNoLink:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictNoLink
+	case CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictSensorUnreachable:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanStatusVerdictSensorUnreachable
+	default:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanStatusVerdict(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkSpanReleaseOKSpanStatusVerdict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKSpanStatusVerdict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKUnmanaged) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostCoreNetworkSpanReleaseOKUnmanaged) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("files")
+		e.ArrStart()
+		for _, elem := range s.Files {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKUnmanaged = [2]string{
+	0: "files",
+	1: "reason",
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKUnmanaged from json.
+func (s *CorePostCoreNetworkSpanReleaseOKUnmanaged) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKUnmanaged to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "files":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Files = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Files = append(s.Files, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"files\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostCoreNetworkSpanReleaseOKUnmanaged")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKUnmanaged) {
+					name = jsonFieldsNameOfCorePostCoreNetworkSpanReleaseOKUnmanaged[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKUnmanaged) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKUnmanaged) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKUnmanagedReason as json.
+func (s CorePostCoreNetworkSpanReleaseOKUnmanagedReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKUnmanagedReason from json.
+func (s *CorePostCoreNetworkSpanReleaseOKUnmanagedReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostCoreNetworkSpanReleaseOKUnmanagedReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostCoreNetworkSpanReleaseOKUnmanagedReason(v) {
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonForeignNetplan:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonForeignNetplan
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable
+	default:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostCoreNetworkSpanReleaseOKUnmanagedReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostCoreNetworkSpanReleaseOKUnmanagedReason) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -90190,9 +95463,13 @@ func (s *CorePutCoreNetworkBoxAddressOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unmanaged")
 		s.Unmanaged.Encode(e)
 	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkBoxAddressOK = [11]string{
+var jsonFieldsNameOfCorePutCoreNetworkBoxAddressOK = [12]string{
 	0:  "box_address",
 	1:  "decoy_ips",
 	2:  "default_ntp",
@@ -90204,6 +95481,7 @@ var jsonFieldsNameOfCorePutCoreNetworkBoxAddressOK = [11]string{
 	8:  "span_os",
 	9:  "span_status",
 	10: "unmanaged",
+	11: "update_notice",
 }
 
 // Decode decodes CorePutCoreNetworkBoxAddressOK from json.
@@ -90345,6 +95623,18 @@ func (s *CorePutCoreNetworkBoxAddressOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unmanaged\"")
 			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -90356,7 +95646,7 @@ func (s *CorePutCoreNetworkBoxAddressOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -91844,6 +97134,10 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOs) encodeFields(e *jx.Encoder) {
 		s.MAC.Encode(e)
 	}
 	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -91857,13 +97151,14 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOs) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkBoxAddressOKSpanOs = [6]string{
+var jsonFieldsNameOfCorePutCoreNetworkBoxAddressOKSpanOs = [7]string{
 	0: "action",
 	1: "card",
 	2: "mac",
-	3: "reason",
-	4: "since",
-	5: "status",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
 }
 
 // Decode decodes CorePutCoreNetworkBoxAddressOKSpanOs from json.
@@ -91905,8 +97200,18 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOs) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mac\"")
 			}
-		case "reason":
+		case "owner":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -91916,7 +97221,7 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "since":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -91926,7 +97231,7 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -91945,7 +97250,7 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOs) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -92013,6 +97318,10 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOsAction) Decode(d *jx.Decoder) error
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsActionTakeBack
 	case CorePutCoreNetworkBoxAddressOKSpanOsActionChooseCard:
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsActionChooseCard
+	case CorePutCoreNetworkBoxAddressOKSpanOsActionManageAgain:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsActionManageAgain
+	case CorePutCoreNetworkBoxAddressOKSpanOsActionUseAnyway:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsActionUseAnyway
 	default:
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsAction(v)
 	}
@@ -92029,6 +97338,48 @@ func (s CorePutCoreNetworkBoxAddressOKSpanOsAction) MarshalJSON() ([]byte, error
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePutCoreNetworkBoxAddressOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePutCoreNetworkBoxAddressOKSpanOsOwner as json.
+func (s CorePutCoreNetworkBoxAddressOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePutCoreNetworkBoxAddressOKSpanOsOwner from json.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePutCoreNetworkBoxAddressOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePutCoreNetworkBoxAddressOKSpanOsOwner(v) {
+	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNetworkd:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerNetworkd
+	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm
+	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone
+	default:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePutCoreNetworkBoxAddressOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -92063,6 +97414,8 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOsStatus) Decode(d *jx.Decoder) error
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatusContested
 	case CorePutCoreNetworkBoxAddressOKSpanOsStatusHasAddress:
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatusHasAddress
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusReleased:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatusReleased
 	default:
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatus(v)
 	}
@@ -92611,9 +97964,13 @@ func (s *CorePutCoreNetworkInterfacesOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unmanaged")
 		s.Unmanaged.Encode(e)
 	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkInterfacesOK = [11]string{
+var jsonFieldsNameOfCorePutCoreNetworkInterfacesOK = [12]string{
 	0:  "box_address",
 	1:  "decoy_ips",
 	2:  "default_ntp",
@@ -92625,6 +97982,7 @@ var jsonFieldsNameOfCorePutCoreNetworkInterfacesOK = [11]string{
 	8:  "span_os",
 	9:  "span_status",
 	10: "unmanaged",
+	11: "update_notice",
 }
 
 // Decode decodes CorePutCoreNetworkInterfacesOK from json.
@@ -92766,6 +98124,18 @@ func (s *CorePutCoreNetworkInterfacesOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unmanaged\"")
 			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -92777,7 +98147,7 @@ func (s *CorePutCoreNetworkInterfacesOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -94265,6 +99635,10 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOs) encodeFields(e *jx.Encoder) {
 		s.MAC.Encode(e)
 	}
 	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -94278,13 +99652,14 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOs) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkInterfacesOKSpanOs = [6]string{
+var jsonFieldsNameOfCorePutCoreNetworkInterfacesOKSpanOs = [7]string{
 	0: "action",
 	1: "card",
 	2: "mac",
-	3: "reason",
-	4: "since",
-	5: "status",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
 }
 
 // Decode decodes CorePutCoreNetworkInterfacesOKSpanOs from json.
@@ -94326,8 +99701,18 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOs) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mac\"")
 			}
-		case "reason":
+		case "owner":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -94337,7 +99722,7 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "since":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -94347,7 +99732,7 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -94366,7 +99751,7 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOs) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -94434,6 +99819,10 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOsAction) Decode(d *jx.Decoder) error
 		*s = CorePutCoreNetworkInterfacesOKSpanOsActionTakeBack
 	case CorePutCoreNetworkInterfacesOKSpanOsActionChooseCard:
 		*s = CorePutCoreNetworkInterfacesOKSpanOsActionChooseCard
+	case CorePutCoreNetworkInterfacesOKSpanOsActionManageAgain:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsActionManageAgain
+	case CorePutCoreNetworkInterfacesOKSpanOsActionUseAnyway:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsActionUseAnyway
 	default:
 		*s = CorePutCoreNetworkInterfacesOKSpanOsAction(v)
 	}
@@ -94450,6 +99839,48 @@ func (s CorePutCoreNetworkInterfacesOKSpanOsAction) MarshalJSON() ([]byte, error
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePutCoreNetworkInterfacesOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePutCoreNetworkInterfacesOKSpanOsOwner as json.
+func (s CorePutCoreNetworkInterfacesOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePutCoreNetworkInterfacesOKSpanOsOwner from json.
+func (s *CorePutCoreNetworkInterfacesOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePutCoreNetworkInterfacesOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePutCoreNetworkInterfacesOKSpanOsOwner(v) {
+	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNetworkd:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerNetworkd
+	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNm:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerNm
+	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNone:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerNone
+	default:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePutCoreNetworkInterfacesOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePutCoreNetworkInterfacesOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -94484,6 +99915,8 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOsStatus) Decode(d *jx.Decoder) error
 		*s = CorePutCoreNetworkInterfacesOKSpanOsStatusContested
 	case CorePutCoreNetworkInterfacesOKSpanOsStatusHasAddress:
 		*s = CorePutCoreNetworkInterfacesOKSpanOsStatusHasAddress
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusReleased:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsStatusReleased
 	default:
 		*s = CorePutCoreNetworkInterfacesOKSpanOsStatus(v)
 	}
@@ -95126,9 +100559,13 @@ func (s *CorePutCoreNetworkManagementOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unmanaged")
 		s.Unmanaged.Encode(e)
 	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkManagementOK = [11]string{
+var jsonFieldsNameOfCorePutCoreNetworkManagementOK = [12]string{
 	0:  "box_address",
 	1:  "decoy_ips",
 	2:  "default_ntp",
@@ -95140,6 +100577,7 @@ var jsonFieldsNameOfCorePutCoreNetworkManagementOK = [11]string{
 	8:  "span_os",
 	9:  "span_status",
 	10: "unmanaged",
+	11: "update_notice",
 }
 
 // Decode decodes CorePutCoreNetworkManagementOK from json.
@@ -95281,6 +100719,18 @@ func (s *CorePutCoreNetworkManagementOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unmanaged\"")
 			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -95292,7 +100742,7 @@ func (s *CorePutCoreNetworkManagementOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -96780,6 +102230,10 @@ func (s *CorePutCoreNetworkManagementOKSpanOs) encodeFields(e *jx.Encoder) {
 		s.MAC.Encode(e)
 	}
 	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -96793,13 +102247,14 @@ func (s *CorePutCoreNetworkManagementOKSpanOs) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkManagementOKSpanOs = [6]string{
+var jsonFieldsNameOfCorePutCoreNetworkManagementOKSpanOs = [7]string{
 	0: "action",
 	1: "card",
 	2: "mac",
-	3: "reason",
-	4: "since",
-	5: "status",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
 }
 
 // Decode decodes CorePutCoreNetworkManagementOKSpanOs from json.
@@ -96841,8 +102296,18 @@ func (s *CorePutCoreNetworkManagementOKSpanOs) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mac\"")
 			}
-		case "reason":
+		case "owner":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -96852,7 +102317,7 @@ func (s *CorePutCoreNetworkManagementOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "since":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -96862,7 +102327,7 @@ func (s *CorePutCoreNetworkManagementOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -96881,7 +102346,7 @@ func (s *CorePutCoreNetworkManagementOKSpanOs) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -96949,6 +102414,10 @@ func (s *CorePutCoreNetworkManagementOKSpanOsAction) Decode(d *jx.Decoder) error
 		*s = CorePutCoreNetworkManagementOKSpanOsActionTakeBack
 	case CorePutCoreNetworkManagementOKSpanOsActionChooseCard:
 		*s = CorePutCoreNetworkManagementOKSpanOsActionChooseCard
+	case CorePutCoreNetworkManagementOKSpanOsActionManageAgain:
+		*s = CorePutCoreNetworkManagementOKSpanOsActionManageAgain
+	case CorePutCoreNetworkManagementOKSpanOsActionUseAnyway:
+		*s = CorePutCoreNetworkManagementOKSpanOsActionUseAnyway
 	default:
 		*s = CorePutCoreNetworkManagementOKSpanOsAction(v)
 	}
@@ -96965,6 +102434,48 @@ func (s CorePutCoreNetworkManagementOKSpanOsAction) MarshalJSON() ([]byte, error
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePutCoreNetworkManagementOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePutCoreNetworkManagementOKSpanOsOwner as json.
+func (s CorePutCoreNetworkManagementOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePutCoreNetworkManagementOKSpanOsOwner from json.
+func (s *CorePutCoreNetworkManagementOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePutCoreNetworkManagementOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePutCoreNetworkManagementOKSpanOsOwner(v) {
+	case CorePutCoreNetworkManagementOKSpanOsOwnerNetworkd:
+		*s = CorePutCoreNetworkManagementOKSpanOsOwnerNetworkd
+	case CorePutCoreNetworkManagementOKSpanOsOwnerNm:
+		*s = CorePutCoreNetworkManagementOKSpanOsOwnerNm
+	case CorePutCoreNetworkManagementOKSpanOsOwnerNone:
+		*s = CorePutCoreNetworkManagementOKSpanOsOwnerNone
+	default:
+		*s = CorePutCoreNetworkManagementOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePutCoreNetworkManagementOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePutCoreNetworkManagementOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -96999,6 +102510,8 @@ func (s *CorePutCoreNetworkManagementOKSpanOsStatus) Decode(d *jx.Decoder) error
 		*s = CorePutCoreNetworkManagementOKSpanOsStatusContested
 	case CorePutCoreNetworkManagementOKSpanOsStatusHasAddress:
 		*s = CorePutCoreNetworkManagementOKSpanOsStatusHasAddress
+	case CorePutCoreNetworkManagementOKSpanOsStatusReleased:
+		*s = CorePutCoreNetworkManagementOKSpanOsStatusReleased
 	default:
 		*s = CorePutCoreNetworkManagementOKSpanOsStatus(v)
 	}
@@ -97683,9 +103196,13 @@ func (s *CorePutCoreNetworkNtpOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unmanaged")
 		s.Unmanaged.Encode(e)
 	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkNtpOK = [11]string{
+var jsonFieldsNameOfCorePutCoreNetworkNtpOK = [12]string{
 	0:  "box_address",
 	1:  "decoy_ips",
 	2:  "default_ntp",
@@ -97697,6 +103214,7 @@ var jsonFieldsNameOfCorePutCoreNetworkNtpOK = [11]string{
 	8:  "span_os",
 	9:  "span_status",
 	10: "unmanaged",
+	11: "update_notice",
 }
 
 // Decode decodes CorePutCoreNetworkNtpOK from json.
@@ -97838,6 +103356,18 @@ func (s *CorePutCoreNetworkNtpOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unmanaged\"")
 			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -97849,7 +103379,7 @@ func (s *CorePutCoreNetworkNtpOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -99337,6 +104867,10 @@ func (s *CorePutCoreNetworkNtpOKSpanOs) encodeFields(e *jx.Encoder) {
 		s.MAC.Encode(e)
 	}
 	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -99350,13 +104884,14 @@ func (s *CorePutCoreNetworkNtpOKSpanOs) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkNtpOKSpanOs = [6]string{
+var jsonFieldsNameOfCorePutCoreNetworkNtpOKSpanOs = [7]string{
 	0: "action",
 	1: "card",
 	2: "mac",
-	3: "reason",
-	4: "since",
-	5: "status",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
 }
 
 // Decode decodes CorePutCoreNetworkNtpOKSpanOs from json.
@@ -99398,8 +104933,18 @@ func (s *CorePutCoreNetworkNtpOKSpanOs) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mac\"")
 			}
-		case "reason":
+		case "owner":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -99409,7 +104954,7 @@ func (s *CorePutCoreNetworkNtpOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "since":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -99419,7 +104964,7 @@ func (s *CorePutCoreNetworkNtpOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -99438,7 +104983,7 @@ func (s *CorePutCoreNetworkNtpOKSpanOs) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -99506,6 +105051,10 @@ func (s *CorePutCoreNetworkNtpOKSpanOsAction) Decode(d *jx.Decoder) error {
 		*s = CorePutCoreNetworkNtpOKSpanOsActionTakeBack
 	case CorePutCoreNetworkNtpOKSpanOsActionChooseCard:
 		*s = CorePutCoreNetworkNtpOKSpanOsActionChooseCard
+	case CorePutCoreNetworkNtpOKSpanOsActionManageAgain:
+		*s = CorePutCoreNetworkNtpOKSpanOsActionManageAgain
+	case CorePutCoreNetworkNtpOKSpanOsActionUseAnyway:
+		*s = CorePutCoreNetworkNtpOKSpanOsActionUseAnyway
 	default:
 		*s = CorePutCoreNetworkNtpOKSpanOsAction(v)
 	}
@@ -99522,6 +105071,48 @@ func (s CorePutCoreNetworkNtpOKSpanOsAction) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePutCoreNetworkNtpOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePutCoreNetworkNtpOKSpanOsOwner as json.
+func (s CorePutCoreNetworkNtpOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePutCoreNetworkNtpOKSpanOsOwner from json.
+func (s *CorePutCoreNetworkNtpOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePutCoreNetworkNtpOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePutCoreNetworkNtpOKSpanOsOwner(v) {
+	case CorePutCoreNetworkNtpOKSpanOsOwnerNetworkd:
+		*s = CorePutCoreNetworkNtpOKSpanOsOwnerNetworkd
+	case CorePutCoreNetworkNtpOKSpanOsOwnerNm:
+		*s = CorePutCoreNetworkNtpOKSpanOsOwnerNm
+	case CorePutCoreNetworkNtpOKSpanOsOwnerNone:
+		*s = CorePutCoreNetworkNtpOKSpanOsOwnerNone
+	default:
+		*s = CorePutCoreNetworkNtpOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePutCoreNetworkNtpOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePutCoreNetworkNtpOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -99556,6 +105147,8 @@ func (s *CorePutCoreNetworkNtpOKSpanOsStatus) Decode(d *jx.Decoder) error {
 		*s = CorePutCoreNetworkNtpOKSpanOsStatusContested
 	case CorePutCoreNetworkNtpOKSpanOsStatusHasAddress:
 		*s = CorePutCoreNetworkNtpOKSpanOsStatusHasAddress
+	case CorePutCoreNetworkNtpOKSpanOsStatusReleased:
+		*s = CorePutCoreNetworkNtpOKSpanOsStatusReleased
 	default:
 		*s = CorePutCoreNetworkNtpOKSpanOsStatus(v)
 	}
@@ -100171,9 +105764,13 @@ func (s *CorePutCoreNetworkSpanOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unmanaged")
 		s.Unmanaged.Encode(e)
 	}
+	{
+		e.FieldStart("update_notice")
+		e.Bool(s.UpdateNotice)
+	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkSpanOK = [11]string{
+var jsonFieldsNameOfCorePutCoreNetworkSpanOK = [12]string{
 	0:  "box_address",
 	1:  "decoy_ips",
 	2:  "default_ntp",
@@ -100185,6 +105782,7 @@ var jsonFieldsNameOfCorePutCoreNetworkSpanOK = [11]string{
 	8:  "span_os",
 	9:  "span_status",
 	10: "unmanaged",
+	11: "update_notice",
 }
 
 // Decode decodes CorePutCoreNetworkSpanOK from json.
@@ -100326,6 +105924,18 @@ func (s *CorePutCoreNetworkSpanOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unmanaged\"")
 			}
+		case "update_notice":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.UpdateNotice = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"update_notice\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -100337,7 +105947,7 @@ func (s *CorePutCoreNetworkSpanOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -101825,6 +107435,10 @@ func (s *CorePutCoreNetworkSpanOKSpanOs) encodeFields(e *jx.Encoder) {
 		s.MAC.Encode(e)
 	}
 	{
+		e.FieldStart("owner")
+		s.Owner.Encode(e)
+	}
+	{
 		e.FieldStart("reason")
 		s.Reason.Encode(e)
 	}
@@ -101838,13 +107452,14 @@ func (s *CorePutCoreNetworkSpanOKSpanOs) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkSpanOKSpanOs = [6]string{
+var jsonFieldsNameOfCorePutCoreNetworkSpanOKSpanOs = [7]string{
 	0: "action",
 	1: "card",
 	2: "mac",
-	3: "reason",
-	4: "since",
-	5: "status",
+	3: "owner",
+	4: "reason",
+	5: "since",
+	6: "status",
 }
 
 // Decode decodes CorePutCoreNetworkSpanOKSpanOs from json.
@@ -101886,8 +107501,18 @@ func (s *CorePutCoreNetworkSpanOKSpanOs) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mac\"")
 			}
-		case "reason":
+		case "owner":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Owner.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"owner\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -101897,7 +107522,7 @@ func (s *CorePutCoreNetworkSpanOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "since":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Since.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -101907,7 +107532,7 @@ func (s *CorePutCoreNetworkSpanOKSpanOs) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"since\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -101926,7 +107551,7 @@ func (s *CorePutCoreNetworkSpanOKSpanOs) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -101994,6 +107619,10 @@ func (s *CorePutCoreNetworkSpanOKSpanOsAction) Decode(d *jx.Decoder) error {
 		*s = CorePutCoreNetworkSpanOKSpanOsActionTakeBack
 	case CorePutCoreNetworkSpanOKSpanOsActionChooseCard:
 		*s = CorePutCoreNetworkSpanOKSpanOsActionChooseCard
+	case CorePutCoreNetworkSpanOKSpanOsActionManageAgain:
+		*s = CorePutCoreNetworkSpanOKSpanOsActionManageAgain
+	case CorePutCoreNetworkSpanOKSpanOsActionUseAnyway:
+		*s = CorePutCoreNetworkSpanOKSpanOsActionUseAnyway
 	default:
 		*s = CorePutCoreNetworkSpanOKSpanOsAction(v)
 	}
@@ -102010,6 +107639,48 @@ func (s CorePutCoreNetworkSpanOKSpanOsAction) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePutCoreNetworkSpanOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePutCoreNetworkSpanOKSpanOsOwner as json.
+func (s CorePutCoreNetworkSpanOKSpanOsOwner) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePutCoreNetworkSpanOKSpanOsOwner from json.
+func (s *CorePutCoreNetworkSpanOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePutCoreNetworkSpanOKSpanOsOwner to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePutCoreNetworkSpanOKSpanOsOwner(v) {
+	case CorePutCoreNetworkSpanOKSpanOsOwnerNetworkd:
+		*s = CorePutCoreNetworkSpanOKSpanOsOwnerNetworkd
+	case CorePutCoreNetworkSpanOKSpanOsOwnerNm:
+		*s = CorePutCoreNetworkSpanOKSpanOsOwnerNm
+	case CorePutCoreNetworkSpanOKSpanOsOwnerNone:
+		*s = CorePutCoreNetworkSpanOKSpanOsOwnerNone
+	default:
+		*s = CorePutCoreNetworkSpanOKSpanOsOwner(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePutCoreNetworkSpanOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePutCoreNetworkSpanOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -102044,6 +107715,8 @@ func (s *CorePutCoreNetworkSpanOKSpanOsStatus) Decode(d *jx.Decoder) error {
 		*s = CorePutCoreNetworkSpanOKSpanOsStatusContested
 	case CorePutCoreNetworkSpanOKSpanOsStatusHasAddress:
 		*s = CorePutCoreNetworkSpanOKSpanOsStatusHasAddress
+	case CorePutCoreNetworkSpanOKSpanOsStatusReleased:
+		*s = CorePutCoreNetworkSpanOKSpanOsStatusReleased
 	default:
 		*s = CorePutCoreNetworkSpanOKSpanOsStatus(v)
 	}
@@ -333834,6 +339507,50 @@ func (s *NilCoreGetCoreNetworkOKSpanOsAction) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CoreGetCoreNetworkOKSpanOsOwner as json.
+func (o NilCoreGetCoreNetworkOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CoreGetCoreNetworkOKSpanOsOwner from json.
+func (o *NilCoreGetCoreNetworkOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCoreGetCoreNetworkOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CoreGetCoreNetworkOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCoreGetCoreNetworkOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCoreGetCoreNetworkOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CoreGetCoreNetworkOKUnmanaged as json.
 func (o NilCoreGetCoreNetworkOKUnmanaged) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -335418,6 +341135,50 @@ func (s *NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction) UnmarshalJSON(dat
 	return s.Decode(d)
 }
 
+// Encode encodes CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner as json.
+func (o NilCorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner from json.
+func (o *NilCorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkBoxAddressForgetOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CorePostCoreNetworkBoxAddressForgetOKUnmanaged as json.
 func (o NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -335590,6 +341351,50 @@ func (s NilCorePostCoreNetworkManagementConfirmOKSpanOsAction) MarshalJSON() ([]
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilCorePostCoreNetworkManagementConfirmOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkManagementConfirmOKSpanOsOwner as json.
+func (o NilCorePostCoreNetworkManagementConfirmOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePostCoreNetworkManagementConfirmOKSpanOsOwner from json.
+func (o *NilCorePostCoreNetworkManagementConfirmOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkManagementConfirmOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkManagementConfirmOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkManagementConfirmOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkManagementConfirmOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -335770,6 +341575,50 @@ func (s *NilCorePostCoreNetworkManagementRevertOKSpanOsAction) UnmarshalJSON(dat
 	return s.Decode(d)
 }
 
+// Encode encodes CorePostCoreNetworkManagementRevertOKSpanOsOwner as json.
+func (o NilCorePostCoreNetworkManagementRevertOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePostCoreNetworkManagementRevertOKSpanOsOwner from json.
+func (o *NilCorePostCoreNetworkManagementRevertOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkManagementRevertOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkManagementRevertOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkManagementRevertOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkManagementRevertOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CorePostCoreNetworkManagementRevertOKUnmanaged as json.
 func (o NilCorePostCoreNetworkManagementRevertOKUnmanaged) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -335810,6 +341659,226 @@ func (s NilCorePostCoreNetworkManagementRevertOKUnmanaged) MarshalJSON() ([]byte
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilCorePostCoreNetworkManagementRevertOKUnmanaged) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKPending as json.
+func (o NilCorePostCoreNetworkNoticeDismissOKPending) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKPending from json.
+func (o *NilCorePostCoreNetworkNoticeDismissOKPending) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkNoticeDismissOKPending to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkNoticeDismissOKPending
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkNoticeDismissOKPending) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkNoticeDismissOKPending) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKSpanOs as json.
+func (o NilCorePostCoreNetworkNoticeDismissOKSpanOs) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanOs from json.
+func (o *NilCorePostCoreNetworkNoticeDismissOKSpanOs) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkNoticeDismissOKSpanOs to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkNoticeDismissOKSpanOs
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkNoticeDismissOKSpanOs) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkNoticeDismissOKSpanOs) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKSpanOsAction as json.
+func (o NilCorePostCoreNetworkNoticeDismissOKSpanOsAction) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanOsAction from json.
+func (o *NilCorePostCoreNetworkNoticeDismissOKSpanOsAction) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkNoticeDismissOKSpanOsAction to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkNoticeDismissOKSpanOsAction
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkNoticeDismissOKSpanOsAction) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkNoticeDismissOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKSpanOsOwner as json.
+func (o NilCorePostCoreNetworkNoticeDismissOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKSpanOsOwner from json.
+func (o *NilCorePostCoreNetworkNoticeDismissOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkNoticeDismissOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkNoticeDismissOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkNoticeDismissOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkNoticeDismissOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkNoticeDismissOKUnmanaged as json.
+func (o NilCorePostCoreNetworkNoticeDismissOKUnmanaged) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CorePostCoreNetworkNoticeDismissOKUnmanaged from json.
+func (o *NilCorePostCoreNetworkNoticeDismissOKUnmanaged) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkNoticeDismissOKUnmanaged to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkNoticeDismissOKUnmanaged
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkNoticeDismissOKUnmanaged) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkNoticeDismissOKUnmanaged) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -335946,6 +342015,50 @@ func (s *NilCorePostCoreNetworkSpanReapplyOKSpanOsAction) UnmarshalJSON(data []b
 	return s.Decode(d)
 }
 
+// Encode encodes CorePostCoreNetworkSpanReapplyOKSpanOsOwner as json.
+func (o NilCorePostCoreNetworkSpanReapplyOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReapplyOKSpanOsOwner from json.
+func (o *NilCorePostCoreNetworkSpanReapplyOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkSpanReapplyOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkSpanReapplyOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkSpanReapplyOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkSpanReapplyOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CorePostCoreNetworkSpanReapplyOKUnmanaged as json.
 func (o NilCorePostCoreNetworkSpanReapplyOKUnmanaged) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -335986,6 +342099,226 @@ func (s NilCorePostCoreNetworkSpanReapplyOKUnmanaged) MarshalJSON() ([]byte, err
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilCorePostCoreNetworkSpanReapplyOKUnmanaged) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKPending as json.
+func (o NilCorePostCoreNetworkSpanReleaseOKPending) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKPending from json.
+func (o *NilCorePostCoreNetworkSpanReleaseOKPending) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkSpanReleaseOKPending to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkSpanReleaseOKPending
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkSpanReleaseOKPending) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkSpanReleaseOKPending) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKSpanOs as json.
+func (o NilCorePostCoreNetworkSpanReleaseOKSpanOs) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanOs from json.
+func (o *NilCorePostCoreNetworkSpanReleaseOKSpanOs) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkSpanReleaseOKSpanOs to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkSpanReleaseOKSpanOs
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkSpanReleaseOKSpanOs) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkSpanReleaseOKSpanOs) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKSpanOsAction as json.
+func (o NilCorePostCoreNetworkSpanReleaseOKSpanOsAction) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanOsAction from json.
+func (o *NilCorePostCoreNetworkSpanReleaseOKSpanOsAction) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkSpanReleaseOKSpanOsAction to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkSpanReleaseOKSpanOsAction
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkSpanReleaseOKSpanOsAction) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkSpanReleaseOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKSpanOsOwner as json.
+func (o NilCorePostCoreNetworkSpanReleaseOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKSpanOsOwner from json.
+func (o *NilCorePostCoreNetworkSpanReleaseOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkSpanReleaseOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkSpanReleaseOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkSpanReleaseOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkSpanReleaseOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReleaseOKUnmanaged as json.
+func (o NilCorePostCoreNetworkSpanReleaseOKUnmanaged) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CorePostCoreNetworkSpanReleaseOKUnmanaged from json.
+func (o *NilCorePostCoreNetworkSpanReleaseOKUnmanaged) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePostCoreNetworkSpanReleaseOKUnmanaged to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePostCoreNetworkSpanReleaseOKUnmanaged
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePostCoreNetworkSpanReleaseOKUnmanaged) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePostCoreNetworkSpanReleaseOKUnmanaged) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -337310,6 +343643,50 @@ func (s *NilCorePutCoreNetworkBoxAddressOKSpanOsAction) UnmarshalJSON(data []byt
 	return s.Decode(d)
 }
 
+// Encode encodes CorePutCoreNetworkBoxAddressOKSpanOsOwner as json.
+func (o NilCorePutCoreNetworkBoxAddressOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePutCoreNetworkBoxAddressOKSpanOsOwner from json.
+func (o *NilCorePutCoreNetworkBoxAddressOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePutCoreNetworkBoxAddressOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePutCoreNetworkBoxAddressOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePutCoreNetworkBoxAddressOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePutCoreNetworkBoxAddressOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CorePutCoreNetworkBoxAddressOKUnmanaged as json.
 func (o NilCorePutCoreNetworkBoxAddressOKUnmanaged) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -337482,6 +343859,50 @@ func (s NilCorePutCoreNetworkInterfacesOKSpanOsAction) MarshalJSON() ([]byte, er
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilCorePutCoreNetworkInterfacesOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePutCoreNetworkInterfacesOKSpanOsOwner as json.
+func (o NilCorePutCoreNetworkInterfacesOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePutCoreNetworkInterfacesOKSpanOsOwner from json.
+func (o *NilCorePutCoreNetworkInterfacesOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePutCoreNetworkInterfacesOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePutCoreNetworkInterfacesOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePutCoreNetworkInterfacesOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePutCoreNetworkInterfacesOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -337662,6 +344083,50 @@ func (s *NilCorePutCoreNetworkManagementOKSpanOsAction) UnmarshalJSON(data []byt
 	return s.Decode(d)
 }
 
+// Encode encodes CorePutCoreNetworkManagementOKSpanOsOwner as json.
+func (o NilCorePutCoreNetworkManagementOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePutCoreNetworkManagementOKSpanOsOwner from json.
+func (o *NilCorePutCoreNetworkManagementOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePutCoreNetworkManagementOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePutCoreNetworkManagementOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePutCoreNetworkManagementOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePutCoreNetworkManagementOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CorePutCoreNetworkManagementOKUnmanaged as json.
 func (o NilCorePutCoreNetworkManagementOKUnmanaged) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -337838,6 +344303,50 @@ func (s *NilCorePutCoreNetworkNtpOKSpanOsAction) UnmarshalJSON(data []byte) erro
 	return s.Decode(d)
 }
 
+// Encode encodes CorePutCoreNetworkNtpOKSpanOsOwner as json.
+func (o NilCorePutCoreNetworkNtpOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePutCoreNetworkNtpOKSpanOsOwner from json.
+func (o *NilCorePutCoreNetworkNtpOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePutCoreNetworkNtpOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePutCoreNetworkNtpOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePutCoreNetworkNtpOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePutCoreNetworkNtpOKSpanOsOwner) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CorePutCoreNetworkNtpOKUnmanaged as json.
 func (o NilCorePutCoreNetworkNtpOKUnmanaged) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -338010,6 +344519,50 @@ func (s NilCorePutCoreNetworkSpanOKSpanOsAction) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilCorePutCoreNetworkSpanOKSpanOsAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePutCoreNetworkSpanOKSpanOsOwner as json.
+func (o NilCorePutCoreNetworkSpanOKSpanOsOwner) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CorePutCoreNetworkSpanOKSpanOsOwner from json.
+func (o *NilCorePutCoreNetworkSpanOKSpanOsOwner) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePutCoreNetworkSpanOKSpanOsOwner to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePutCoreNetworkSpanOKSpanOsOwner
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePutCoreNetworkSpanOKSpanOsOwner) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePutCoreNetworkSpanOKSpanOsOwner) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -380215,6 +386768,39 @@ func (s OptCorePostCoreConnectionsReqToolsItemAccess) MarshalJSON() ([]byte, err
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptCorePostCoreConnectionsReqToolsItemAccess) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostCoreNetworkSpanReapplyReq as json.
+func (o OptCorePostCoreNetworkSpanReapplyReq) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CorePostCoreNetworkSpanReapplyReq from json.
+func (o *OptCorePostCoreNetworkSpanReapplyReq) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptCorePostCoreNetworkSpanReapplyReq to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptCorePostCoreNetworkSpanReapplyReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptCorePostCoreNetworkSpanReapplyReq) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

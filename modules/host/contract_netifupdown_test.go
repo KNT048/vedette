@@ -34,12 +34,16 @@ func ifupBox(h *healEnv, text string) {
 }
 
 // quietAfterUdev gives the card no address once udev was told to trigger: the rule shows its effect.
-func quietAfterUdev(box *interface{ Marked(string) bool }) func(*ops.Config, *ops.Deps) {
+func quietAfterUdev(box *interface {
+	Marked(string) bool
+	WriteRoot(string, string)
+}) func(*ops.Config, *ops.Deps) {
 	return func(_ *ops.Config, d *ops.Deps) {
 		prior := d.Interfaces
 		d.Interfaces = func() ([]ops.HostIface, error) {
 			l, err := prior()
 			if *box != nil && (*box).Marked("udev") {
+				(*box).WriteRoot("proc/sys/net/ipv6/conf/eth1/disable_ipv6", "1\n") // the rule's SYSCTL, as udev applies it
 				for i := range l {
 					if l[i].Name == "eth1" {
 						l[i].Addrs = nil
@@ -65,7 +69,10 @@ func takenItems(h *healEnv) string { return h.ownFile() }
 
 func TestContract_NetIfupdown_APlainStanzaIsTakenOverAfterTheOwnerIsSteadyAndThenLeftAlone(t *testing.T) {
 	t.Parallel()
-	var box interface{ Marked(string) bool }
+	var box interface {
+		Marked(string) bool
+		WriteRoot(string, string)
+	}
 	h := startHeal(t, func(h *healEnv) { ifupBox(h, ifupBase); box = h.m; h.putIntent(t, intentText(eth1Intent)) }, quietAfterUdev(&box))
 	if got, _ := h.m.ReadRoot(interfacesFile); got != ifupBase || len(ifupCalls(h)) != 0 {
 		t.Fatalf("the host wrote in its first look: %q %v", got, ifupCalls(h))
@@ -199,7 +206,10 @@ func TestContract_NetIfupdown_TheGuardPutsTheStanzaBack(t *testing.T) {
 		}
 	})
 	t.Run("the management side loses its default route", func(t *testing.T) {
-		var box interface{ Marked(string) bool }
+		var box interface {
+			Marked(string) bool
+			WriteRoot(string, string)
+		}
 		var hp *healEnv
 		lost := false
 		h := startHeal(t, func(h *healEnv) { ifupBox(h, ifupBase); hp, box = h, h.m; h.putIntent(t, intentText(eth1Intent)) }, quietAfterUdev(&box),
@@ -255,7 +265,10 @@ func TestContract_NetIfupdown_APersonsChoiceTakesTheStanzaOverAtOnceAndChoosingN
 		h.refused(t, "net.span", api.NetSpanArgs{Iface: card("eth1"), Proposal: true}, http.StatusPreconditionFailed, api.CodeSpanNeedsChoice)
 	})
 	t.Run("consent: taken at once, restored by choosing none", func(t *testing.T) {
-		var box interface{ Marked(string) bool }
+		var box interface {
+			Marked(string) bool
+			WriteRoot(string, string)
+		}
 		h := startHeal(t, func(h *healEnv) { ifupBox(h, ifupBase); box = h.m }, quietAfterUdev(&box))
 		h.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
 		if got, _ := h.m.ReadRoot(interfacesFile); got != ifupTaken {
@@ -279,7 +292,10 @@ func TestContract_NetIfupdown_APersonsChoiceTakesTheStanzaOverAtOnceAndChoosingN
 
 func TestContract_NetIfupdown_StopManagingAndThePackageReleasePutTheStanzaBack(t *testing.T) {
 	t.Parallel()
-	var box interface{ Marked(string) bool }
+	var box interface {
+		Marked(string) bool
+		WriteRoot(string, string)
+	}
 	h := startHeal(t, func(h *healEnv) { ifupBox(h, ifupBase); box = h.m }, quietAfterUdev(&box))
 	h.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
 	if got, _ := h.m.ReadRoot(interfacesFile); got != ifupTaken {

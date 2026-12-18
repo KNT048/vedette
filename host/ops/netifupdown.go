@@ -385,7 +385,7 @@ func (o *Ops) sweepIfupTemps() {
 			if !ifupHostTemp.MatchString(e.Name()) {
 				continue
 			}
-			name := path.Join(dir, e.Name())
+			name := ifupRel(dir, e.Name())
 			if st, err := top.Lstat(name); err == nil && st.Mode().IsRegular() && st.Mode().Perm() == 0o600 {
 				_ = top.Remove(name)
 			}

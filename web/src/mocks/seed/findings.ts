@@ -206,8 +206,8 @@ export function seedFindingRecords(): FindingRecord[] {
     open({ id: 'fv-fw01-fos-2', asset_id: 'a-fw01', cve: 'CVE-2024-23113', software: fortios, verified: 'device', basis: 'device_version',
       fix: fixOf('fortinet:fortios', 'FortiOS', 'update', '7.2.7', null, 'https://fortiguard.example.com/psirt/FG-IR-24-029'), layer: 4, reasons: [edge(280)] }, 30),
     open({ id: 'fv-fw01-ssh-1', asset_id: 'a-fw01', cve: 'CVE-2026-123159', software: ssh, verified: 'device', basis: 'package', fix: fixOf(OPENSSH, 'OpenSSH', 'update', '10.6'), layer: 5, reasons: [] }, 12),
-    open({ id: 'fv-fw01-ssh-2', asset_id: 'a-fw01', cve: 'CVE-2026-123158', software: ssh, verified: 'device', basis: 'package', fix: fixOf(OPENSSH, 'OpenSSH', 'update', '10.6'), layer: 5, reasons: [] }, 12),
-    open({ id: 'fv-fw01-ssh-3', asset_id: 'a-fw01', cve: 'CVE-2026-123160', software: ssh, verified: 'device', basis: 'package', fix: fixOf(OPENSSH, 'OpenSSH', 'update', '10.6'), layer: 5, reasons: [] }, 12),
+    open({ id: 'fv-fw01-ssh-2', asset_id: 'a-fw01', cve: 'CVE-2026-123158', software: ssh, verified: 'device', basis: 'package', fix: fixOf(OPENSSH, 'OpenSSH', 'update', '10.6'), layer: 5, reasons: [], older: true, epss: 0.31, published: '2025-08-02' }, 12),
+    open({ id: 'fv-fw01-ssh-3', asset_id: 'a-fw01', cve: 'CVE-2026-123160', software: ssh, verified: 'device', basis: 'package', fix: fixOf(OPENSSH, 'OpenSSH', 'update', '10.6'), layer: 5, reasons: [], epss: 0.02, published: '2026-09-14' }, 12),
     // RT-BACKUP: updated past the fix the CVE record states for the 7.13 line; a range per line is no proof, so it stays open until confirmed.
     open({ id: 'fv-rt02-ros-1', asset_id: 'a-rt02', cve: 'CVE-2026-124310', software: { id: 's-rt02-ros', name: 'RouterOS', version: '7.14' }, verified: 'device',
       basis: 'device_version', fix: fixOf('mikrotik:routeros', 'RouterOS', 'update', '7.13.5'), layer: 5, reasons: [],

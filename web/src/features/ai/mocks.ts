@@ -106,7 +106,7 @@ const draftTests = collection<Record<string, { p: StoredProfile; test: LastTest;
 const me = () => currentUser()?.id ?? ''
 const draftTestOf = (p: StoredProfile) => { const d = draftTests.get()[me()]; return d && Date.now() - d.at <= 15 * 60_000 && sameConnection(d.p, p) ? d.test : null }
 const endDraftTest = () => draftTests.update((m) => { const n = { ...m }; delete n[me()]; return n })
-const profileView = (p: StoredProfile): AiProfile => ({ ...p, key_lost: false, usable: aiProfileUsable(p), used_month: profileUsed(p), last_test: lastTests.get()[p.id] ?? null })
+const profileView = (p: StoredProfile): AiProfile => ({ ...p, key_lost: false, usable: aiProfileUsable(p), used_month: profileUsed(p), last_test: lastTests.get()[p.id] ?? null, health: null })
 const jobsReady = () => Object.fromEntries(AI_JOBS.map((j) => [j.id, aiCandidates(j.id).length > 0])) as Record<AiJob, boolean>
 /** The automatic reading of vendor advisories (sample data: on, 300 calls a day, 42 made today). */
 const autoReads = collection<{ on: boolean; daily: number; today: number }>('ai_auto_read', () => ({ on: true, daily: 300, today: 42 }), () => ({ on: true, daily: 300, today: 0 }))

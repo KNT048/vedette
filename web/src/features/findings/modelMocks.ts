@@ -537,7 +537,7 @@ export const modelHandlers = [
       named: [{ software: 'GrafanaOSS', exploited: 'Grafana Labs Grafana', installations: 2 }, { software: 'PHP 8.4 - Non-thread safe', exploited: 'PHP Group PHP', installations: 1 }] },
     distro_missed: { pairs: 0, exploited: 0, packages: [] },
   } satisfies Coverage)),
-  http.get(`${API}/findings/possible/check`, () => read(() => ({ ready: false, reason: 'The preview has no AI model to check maybe-affected CVEs with.', run: null }) satisfies PossibleCheckState)),
+  http.get(`${API}/findings/possible/check`, () => read(() => ({ ready: false, reason: 'The preview has no AI model to check maybe-affected CVEs with.', run: null, last_failure: null, paused_until: null }) satisfies PossibleCheckState)),
   http.post(`${API}/findings/possible/check`, () => guard('operator') ?? fail(409, 'ai_unavailable', 'The preview has no AI model to check maybe-affected CVEs with.')),
   http.post(`${API}/findings/possible/:id/confirm`, () => guard('operator') ?? fail(404, 'not_found', 'No such proposal: it was answered, rejected or the evidence changed.')),
   http.post(`${API}/findings/possible/checks/:key/reject`, () => guard('operator') ?? fail(404, 'not_found', 'No such proposal: it was answered, rejected or the evidence changed.')),

@@ -272,6 +272,7 @@ type Service struct {
 	modelsMu     sync.Mutex             // guards modelsAt (the rate limit of ListModels)
 	modelsAt     map[string][]time.Time // per admin: when the last model-list calls started
 	cfg          Config
+	calls        callLog // every request a profile got and how it ended (the profiles' health, health.go)
 	router       *Router
 	meter        *Meter
 	loc          *time.Location                  // the box time zone: the day of the meter and of "today" in the usage view
@@ -394,7 +395,7 @@ func (s *Service) build(sn *snapshot, loc *time.Location) error {
 	if factory == nil {
 		factory = func(p Profile) (provider.Provider, error) { return p.provider(s.own()) }
 	}
-	router, err := NewRouter(RouterConfig{Profiles: sn.libProfiles(), Assignments: sn.assign, Meter: meter, Factory: factory})
+	router, err := NewRouter(RouterConfig{Profiles: sn.libProfiles(), Assignments: sn.assign, Meter: meter, Factory: factory, Calls: &s.calls, Now: s.cfg.Clock})
 	if err != nil {
 		return fmt.Errorf("saved settings: %w", err)
 	}

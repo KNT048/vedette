@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net"
 	"net/netip"
 	"os"
 	"path"
@@ -31,48 +32,176 @@ const (
 	maxNetworkFile = 64 << 10
 	maxLinkState   = 16 << 10
 	maxProcScan    = 1 << 16
-	// spanSettlePolls is how many NetPoll steps the management side is watched after networkctl: networkd applies a
-	// reconfigure in the background, so a move would show within a second or two.
+	// After networkctl the management side is looked at every NetPoll, spanSettleLooks times at most, and judged at the end: undone only
+	// for something it lost that is still lost then. It may stop early, after at least spanSettlePolls looks, when the last two lost
+	// nothing. A daemon-reload makes netplan's generator rewrite its files in /run, and the next networkctl reload then reconfigures
+	// the management card too (DHCP lease dropped and taken again, the router-advertised route gone for about a second): measured
+	// on Ubuntu 24.04 and Debian 13 as 1.0 s and 0.26 s gaps that a look at fixed instants read as "management moved".
 	spanSettlePolls = 3
+	spanSettleLooks = 10 // with the default NetPoll of 1 s: 10 s
+
+	// spanFormatHeader starts the first line of every text of the file from format 1 on; a text without it is format 0.
+	spanFormatHeader = "# vedette-span format="
+	// spanFormatRead is the newest format this host reads; a file of a newer one is a later Vedette's (the host was rolled back):
+	// left as it is and named, never called edited. This host still writes format 0.
+	spanFormatRead = 1
 )
 
 // networkdDirs are the directories systemd-networkd reads .network files from; a link's NETWORK_FILE outside them is not
 // trusted (the card counts as configured).
 var networkdDirs = []string{"etc/systemd/network", "run/systemd/network", "usr/local/lib/systemd/network", "usr/lib/systemd/network", "lib/systemd/network"}
 
-// renderSpanNetwork is the whole file for card; card is a validIfaceName (no glob character, no space, no newline).
+// spanLinkNetwork is the part of the file every format shares: up, no address, no link-local address, no router advertisement.
+const spanLinkNetwork = "[Link]\nRequiredForOnline=no\nActivationPolicy=always-up\n\n" +
+	"[Network]\nDHCP=no\nLinkLocalAddressing=no\nIPv6AcceptRA=no\nConfigureWithoutCarrier=yes\n"
+
+// renderSpanNetwork is the whole file for card (format 0, matched by name); card is a validIfaceName (no glob character, no
+// space, no newline).
 func renderSpanNetwork(card string) []byte {
 	return []byte("# Written by vedette-host. Do not edit: the host rewrites this file.\n" +
 		"# The SPAN port: up, listening only, with no address (Settings > Box network > Interfaces).\n" +
-		"[Match]\nName=" + card + "\n\n" +
-		"[Link]\nRequiredForOnline=no\nActivationPolicy=always-up\n\n" +
-		"[Network]\nDHCP=no\nLinkLocalAddressing=no\nIPv6AcceptRA=no\nConfigureWithoutCarrier=yes\n")
+		"[Match]\nName=" + card + "\n\n" + spanLinkNetwork)
 }
 
-// readSpanNetwork is the card the host's file names: fileOK with the card when the file is byte for byte what the host
-// renders, fileAbsent when there is none, fileBroken for anything else (a link, a file someone edited).
-func (o *Ops) readSpanNetwork() (string, fileState) {
+// renderSpanNetworkMAC is format 1: the card matched by its burned-in address (key spanKeyPerm) or, for a card without one, by
+// its current address (spanKeyMAC), so a card that moves to another slot or name keeps the setting and a card that takes the old
+// name does not get it. hint is the card's name when written (a validIfaceName), in a comment only. A later release writes it;
+// this one reads it, so a host rolled back from that release still knows the file.
+func renderSpanNetworkMAC(key, mac, hint string) []byte {
+	return []byte(spanFormatHeader + "1\n" +
+		"# Written by vedette-host. Do not edit: the host puts this file back.\n" +
+		"# The SPAN port (" + hint + " when written): up, listening only, with no address (Settings > Box network).\n" +
+		"[Match]\n" + key + "=" + mac + "\n\n" + spanLinkNetwork)
+}
+
+const (
+	spanKeyPerm = "PermanentMACAddress"
+	spanKeyMAC  = "MACAddress"
+)
+
+// spanFile is the host's SPAN file as read: Raw are its bytes (nil when absent), Card the card it applies to now ("" when no card
+// of the box matches it: a card unplugged, or a format this host does not read), MAC the address a format-1 file matches, Newer the
+// format number of a file from a later Vedette (0 otherwise).
+type spanFile struct {
+	Raw    []byte
+	Card   string
+	MAC    string
+	Format int
+	Newer  int
+}
+
+// readSpanNetwork reads the host's file: fileOK when its bytes are exactly a text the host renders, in any format it reads (the
+// card resolved by name, or by address among the cards now), fileAbsent when there is none, fileBroken for anything else (a link, a
+// file someone edited, or a later Vedette's file, which sets Newer).
+func (o *Ops) readSpanNetwork() (spanFile, fileState) {
 	r, err := os.OpenRoot(o.path(spanNetDir))
 	if errors.Is(err, os.ErrNotExist) {
-		return "", fileAbsent
+		return spanFile{}, fileAbsent
 	}
 	if err != nil {
-		return "", fileBroken
+		return spanFile{}, fileBroken
 	}
 	defer func() { _ = r.Close() }()
 	b, st := readNoFollow(r, spanNetName, maxNetworkFile)
 	if st != fileOK {
-		return "", st
+		return spanFile{}, st
+	}
+	sf, ok := parseSpanNetwork(b)
+	if !ok {
+		return sf, fileBroken
+	}
+	if sf.MAC != "" {
+		sf.Card = o.cardByMAC(sf.MAC, sf.Format == 1 && bytes.Contains(b, []byte("\n"+spanKeyPerm+"=")))
+	}
+	return sf, fileOK
+}
+
+// parseSpanNetwork is readSpanNetwork on bytes, without the card lookup of a format-1 file: ok only for a text the host renders
+// byte for byte. A file whose first line names a format above spanFormatRead comes back not ok with Newer set.
+func parseSpanNetwork(b []byte) (spanFile, bool) {
+	sf := spanFile{Raw: b}
+	first, _, _ := bytes.Cut(b, []byte("\n"))
+	if v, ok := bytes.CutPrefix(first, []byte(spanFormatHeader)); ok {
+		n, err := strconv.Atoi(string(v))
+		switch {
+		case err != nil || n < 1:
+			return sf, false
+		case n > spanFormatRead:
+			sf.Newer = n
+			return sf, false
+		}
+		sf.Format = n
+		_, rest, ok := bytes.Cut(b, []byte("\n[Match]\n"))
+		if !ok {
+			return sf, false
+		}
+		line, _, _ := bytes.Cut(rest, []byte("\n"))
+		key, mac, ok := strings.Cut(string(line), "=")
+		_, hintRest, okHint := bytes.Cut(b, []byte("\n# The SPAN port ("))
+		hint, _, _ := bytes.Cut(hintRest, []byte(" "))
+		if !ok || !okHint || (key != spanKeyPerm && key != spanKeyMAC) || !validMAC(mac) || !validIfaceName(string(hint)) ||
+			!bytes.Equal(renderSpanNetworkMAC(key, mac, string(hint)), b) {
+			return sf, false
+		}
+		sf.MAC = mac
+		return sf, true
 	}
 	_, rest, ok := bytes.Cut(b, []byte("\nName="))
 	if !ok {
-		return "", fileBroken
+		return sf, false
 	}
 	card, _, _ := bytes.Cut(rest, []byte("\n"))
 	if !validIfaceName(string(card)) || !bytes.Equal(renderSpanNetwork(string(card)), b) {
-		return "", fileBroken
+		return sf, false
 	}
-	return string(card), fileOK
+	sf.Card = string(card)
+	return sf, true
+}
+
+// validMAC is a unicast Ethernet address as net.HardwareAddr prints it (six lower-case hex pairs with colons), not all zeros.
+func validMAC(s string) bool {
+	hw, err := net.ParseMAC(s)
+	return err == nil && len(hw) == 6 && hw.String() == s && hw[0]&1 == 0 && !bytes.Equal(hw, make(net.HardwareAddr, 6))
+}
+
+// cardByMAC is the card that holds mac now: by its burned-in address (the kernel's link list) when perm, else by its current
+// address. "" when no card does, or when the burned-in addresses cannot be read.
+func (o *Ops) cardByMAC(mac string, perm bool) string {
+	if perm {
+		if o.d.LinkKinds == nil {
+			return ""
+		}
+		links, err := o.d.LinkKinds()
+		if err != nil {
+			return ""
+		}
+		for _, l := range links {
+			if l.PermMAC == mac && validIfaceName(l.Name) {
+				return l.Name
+			}
+		}
+		return ""
+	}
+	ifaces, err := o.d.Interfaces()
+	if err != nil {
+		return ""
+	}
+	for _, h := range ifaces {
+		if !h.Loopback && h.MAC == mac {
+			return h.Name
+		}
+	}
+	return ""
+}
+
+// spanFileRefusal is the 412 for a SPAN file the host may not replace: a later Vedette's file, or one that is not the host's text.
+// what ends the sentence: what the person does once the file is gone.
+func spanFileRefusal(sf spanFile, what string) *server.Refusal {
+	if sf.Newer > 0 {
+		return refuse412(api.CodeSpanBackendUnsupported, "/"+spanNetDir+"/"+spanNetName+" was written by a later Vedette release (file format "+
+			strconv.Itoa(sf.Newer)+") and this release does not read it, so it is left as it is. Update Vedette again, or remove the file, then "+what+".")
+	}
+	return refuse412(api.CodeSpanBackendUnsupported, "/"+spanNetDir+"/"+spanNetName+" is not the file Vedette wrote (it was changed or replaced). Remove it, then "+what+".")
 }
 
 // spanBackend is why no card of this box can be the SPAN port through net.span: NetworkManager runs, or systemd-networkd
@@ -107,26 +236,33 @@ func (o *Ops) spanBackend() string {
 	return ""
 }
 
-// defaultRouteIfaces are the cards that carry any default route, IPv4 (every table line of /proc/net/route with destination and
-// mask 0, UP) or IPv6: the cards the box reaches its network by.
+// defaultRouteIfaces are the cards that carry any default route, IPv4 or IPv6: the cards the box reaches its network by.
 func (o *Ops) defaultRouteIfaces() map[string]bool {
-	out := map[string]bool{}
-	if f, err := os.Open(o.path("proc/net/route")); err == nil {
-		sc := bufio.NewScanner(f)
-		sc.Buffer(make([]byte, 0, 512), 4096)
-		for n := 0; sc.Scan() && n < maxRouteLines; n++ {
-			x := strings.Fields(sc.Text())
-			if len(x) < 8 || x[1] != "00000000" || x[7] != "00000000" {
-				continue
-			}
-			if flags, err := strconv.ParseUint(x[3], 16, 32); err == nil && flags&rtfUp != 0 {
-				out[x[0]] = true
-			}
-		}
-		_ = f.Close()
-	}
+	out := o.defaultRoute4Ifaces()
 	for _, r := range o.defaultRoutes6() {
 		out[r.Iface] = true
+	}
+	return out
+}
+
+// defaultRoute4Ifaces are the cards of every IPv4 default route (each table line of /proc/net/route with destination and mask 0, UP).
+func (o *Ops) defaultRoute4Ifaces() map[string]bool {
+	out := map[string]bool{}
+	f, err := os.Open(o.path("proc/net/route"))
+	if err != nil {
+		return out
+	}
+	defer func() { _ = f.Close() }()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 512), 4096)
+	for n := 0; sc.Scan() && n < maxRouteLines; n++ {
+		x := strings.Fields(sc.Text())
+		if len(x) < 8 || x[1] != "00000000" || x[7] != "00000000" {
+			continue
+		}
+		if flags, err := strconv.ParseUint(x[3], 16, 32); err == nil && flags&rtfUp != 0 {
+			out[x[0]] = true
+		}
 	}
 	return out
 }
@@ -268,32 +404,113 @@ func quietNetwork(b []byte) bool {
 	return true
 }
 
-// mgmtSnapshot is what the box reaches its network by: the cards of the default routes with their IPv4 addresses that are not
-// link-local, and the IPv6 default routes. net.span compares it before and after.
-func (o *Ops) mgmtSnapshot() string {
-	routes := o.defaultRouteIfaces()
+// cardFacts is what one card gives the box: whether it carries an IPv4 and an IPv6 default route (any gateway), and its IPv4
+// addresses that are not link-local. Gateway identity, route order and lease times are not facts: they change without harm.
+type cardFacts struct {
+	V4Default bool
+	V6Default bool
+	V4        []netip.Prefix
+}
+
+// netFacts are the facts of every card but loopback, by name.
+type netFacts map[string]cardFacts
+
+// netFacts reads them now.
+func (o *Ops) netFacts() netFacts {
+	r4 := o.defaultRoute4Ifaces()
+	r6 := map[string]bool{}
+	for _, r := range o.defaultRoutes6() {
+		r6[r.Iface] = true
+	}
 	ifaces, _ := o.d.Interfaces()
-	var parts []string
-	for name := range routes {
-		var addrs []string
-		for _, h := range ifaces {
-			if h.Name != name {
-				continue
-			}
-			for _, p := range h.Addrs {
-				if p.Addr().Is4() && !p.Addr().IsLinkLocalUnicast() {
-					addrs = append(addrs, p.String())
-				}
+	out := netFacts{}
+	for _, h := range ifaces {
+		if h.Loopback {
+			continue
+		}
+		f := cardFacts{V4Default: r4[h.Name], V6Default: r6[h.Name]}
+		for _, p := range h.Addrs {
+			if p.Addr().Is4() && !p.Addr().IsLinkLocalUnicast() {
+				f.V4 = append(f.V4, p)
 			}
 		}
-		slices.Sort(addrs)
-		parts = append(parts, name+"="+strings.Join(addrs, ","))
+		out[h.Name] = f
 	}
-	for _, r := range o.defaultRoutes6() {
-		parts = append(parts, "v6:"+r.Iface+">"+r.Gateway)
+	// A route on a card the interface list does not show (it went between the two reads) still counts.
+	for _, m := range []map[string]bool{r4, r6} {
+		for name := range m {
+			if _, ok := out[name]; !ok {
+				out[name] = cardFacts{V4Default: r4[name], V6Default: r6[name]}
+			}
+		}
 	}
-	slices.Sort(parts)
-	return strings.Join(parts, ";")
+	return out
+}
+
+// mgmtReference is the part of f a SPAN change must not take away: the cards that carry a default route. A box with no default
+// route at all is judged by the IPv4 addresses of its other cards (every card but the ones the change is about), so it is never
+// changed blind.
+func (f netFacts) mgmtReference(change ...string) netFacts {
+	ref := netFacts{}
+	for name, c := range f {
+		if c.V4Default || c.V6Default {
+			ref[name] = c
+		}
+	}
+	if len(ref) > 0 {
+		return ref
+	}
+	for name, c := range f {
+		if len(c.V4) > 0 && !slices.Contains(change, name) {
+			ref[name] = cardFacts{V4: c.V4}
+		}
+	}
+	return ref
+}
+
+// lostFrom lists what f (a reference) had that now lacks, sorted: a default route of a family on a card that had one, an address a card held.
+// Gains and changes are not losses: a repair that gives management an address must not be undone.
+func (f netFacts) lostFrom(now netFacts) []string {
+	var out []string
+	for name, a := range f {
+		b := now[name]
+		if a.V4Default && !b.V4Default {
+			out = append(out, name+": its IPv4 default route")
+		}
+		if a.V6Default && !b.V6Default {
+			out = append(out, name+": its IPv6 default route")
+		}
+		for _, p := range a.V4 {
+			if !slices.Contains(b.V4, p) {
+				out = append(out, name+": "+p.String())
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// settleLoss watches the management side after a change, one look per NetPoll, and answers what is still lost at the end (nil:
+// nothing). It ends early, after at least spanSettlePolls looks, once the last two looks lost nothing; otherwise it looks
+// spanSettleLooks times and judges the last look, so a gap of a second while networkd reconfigures the management card is not a loss.
+// ok is false when ctx ended first. look reads the facts (netFacts in production).
+func (o *Ops) settleLoss(ctx context.Context, ref netFacts, look func() netFacts) (lost []string, ok bool) {
+	clean := 0
+	for i := 1; i <= spanSettleLooks; i++ {
+		if !o.d.Sleep(ctx, o.d.NetPoll) {
+			return nil, false
+		}
+		lost = ref.lostFrom(look())
+		if len(lost) > 0 {
+			clean = 0
+			continue
+		}
+		clean++
+		if i >= spanSettlePolls && clean >= 2 {
+			return nil, true
+		}
+	}
+	return lost, true
 }
 
 func (o *Ops) cmdNetSpan() server.Command {
@@ -315,8 +532,8 @@ func (o *Ops) checkNetSpan(_ context.Context, a api.NetSpanArgs) error {
 	if u, _ := o.netBackend(); u == nil {
 		return refuse412(api.CodeSpanNetworkManaged, "Vedette manages this box's network: its SPAN port is set with the rest of the network.")
 	}
-	if _, st := o.readSpanNetwork(); st == fileBroken {
-		return refuse412(api.CodeSpanBackendUnsupported, "/"+spanNetDir+"/"+spanNetName+" is not the file Vedette wrote (it was changed or replaced). Remove it, then choose the SPAN port again.")
+	if sf, st := o.readSpanNetwork(); st == fileBroken {
+		return spanFileRefusal(sf, "choose the SPAN port again")
 	}
 	if a.Iface == nil {
 		return nil
@@ -364,17 +581,18 @@ func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSp
 	if a.Iface != nil {
 		want = *a.Iface
 	}
-	cur, _ := o.readSpanNetwork()
-	if cur == want {
+	prev, st := o.readSpanNetwork()
+	cur := prev.Card
+	if (st == fileAbsent && want == "") || (st == fileOK && want != "" && cur == want) {
 		rc.Log("The box already has this SPAN port; nothing to change.")
 		return api.NetApplyResult{}, nil
 	}
-	before := o.mgmtSnapshot()
-	put := func(card string) error {
-		if card == "" {
+	ref := o.netFacts().mgmtReference(cur, want)
+	put := func(b []byte) error {
+		if b == nil {
 			return o.removeIn(spanNetDir, spanNetName)
 		}
-		return o.writeIn(spanNetDir, spanNetName, renderSpanNetwork(card), 0o644)
+		return o.writeIn(spanNetDir, spanNetName, b, 0o644)
 	}
 	apply := func(ctx context.Context) error {
 		if _, code, err := o.exec(ctx, binNetworkctl, "reload"); err != nil || code != 0 {
@@ -390,11 +608,11 @@ func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSp
 		}
 		return nil
 	}
-	undo := func(why string) (any, error) {
+	undo := func(why string, lost []string) (any, error) {
 		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), netStepTimeout)
 		defer cancel()
-		undone := put(cur) == nil && apply(uctx) == nil
-		o.log.WarnContext(ctx, "the SPAN port change was undone", "why", why, "undone", undone)
+		undone := put(prev.Raw) == nil && apply(uctx) == nil // the file as it was, byte for byte, in whatever format
+		o.log.WarnContext(ctx, "the SPAN port change was undone", "why", why, "lost", strings.Join(lost, "; "), "undone", undone)
 		msg := "The SPAN port was not changed: " + why + " The previous setting was put back."
 		if !undone {
 			msg = "The SPAN port could not be changed: " + why + " Putting the previous setting back failed too; the details are in the box log."
@@ -402,20 +620,23 @@ func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSp
 		return nil, fail(api.CodeSpanNotApplied, msg)
 	}
 	rc.Log("Writing the SPAN port setting.")
-	if err := put(want); err != nil {
+	var next []byte
+	if want != "" {
+		next = renderSpanNetwork(want)
+	}
+	if err := put(next); err != nil {
 		o.log.ErrorContext(ctx, "could not write the SPAN network file", "error", err.Error())
 		return nil, fail(api.CodeSpanNotApplied, "The SPAN port setting could not be written. Nothing was changed.")
 	}
 	if err := apply(ctx); err != nil {
-		return undo("systemd-networkd did not take it.")
+		return undo("systemd-networkd did not take it.", nil)
 	}
-	for range spanSettlePolls {
-		if !sleepCtx(ctx, o.d.NetPoll) {
-			return undo("the change was interrupted.")
-		}
-		if o.mgmtSnapshot() != before {
-			return undo("the box's management address or default route changed with it.")
-		}
+	lost, ok := o.settleLoss(ctx, ref, o.netFacts)
+	if !ok {
+		return undo("the change was interrupted.", nil)
+	}
+	if len(lost) > 0 {
+		return undo("the box lost its management address or default route with it ("+strings.Join(lost, "; ")+").", lost)
 	}
 	return api.NetApplyResult{Changed: true}, nil
 }

@@ -21,6 +21,7 @@ import { BOX_ID, isQuiet, metaStore, stateOf } from '@/features/inventory/mocks'
 import { openIncidents, sentSince } from '@/features/notify/mocks'
 import { dayAfter, untilOk } from './accept'
 import { checkOfQuestion, possibleCounts } from './possibleMocks'
+import { deviceCheck } from './checkMocks'
 import { OPEN_FINDING_STATUSES as OPEN_STATUSES, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
 import { FIRST_TOP, MAX_HANDLE, MITIGATION_REVIEW_DAYS, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
 import { isPublicId, isWeak, PUBLIC_SEVERITY, publicAssets, publicFacts, publicRef, seedPublicRecords } from './publicMocks'
@@ -262,6 +263,17 @@ export function deviceStatus(assetId: string): DeviceStatus {
   return n ? { code: 'possible', count: n, ...(c.older_build ? { older_build: c.older_build } : {}) } : null
 }
 
+/** The badge the Devices list, the device page and Home show (DeviceStatusOf): the findings layer, else checking (its match is still to
+ *  come: waiting for the data counts), else possible, else cannot_check when a person did not hide it, else null (checked and clean). */
+export function deviceBadge(assetId: string): DeviceStatus {
+  const s = deviceStatus(assetId)
+  if (s && s.code !== 'possible') return s
+  const c = deviceCheck(assetsStore.get().find((a) => a.id === assetId))
+  if (c && (c.state === 'checking' || c.state === 'waiting_data')) return { code: 'checking', count: 0 }
+  if (s) return s
+  return c?.state === 'cannot_check' && !c.muted ? { code: 'cannot_check', count: 0 } : null
+}
+
 /** The open findings of these devices that are exploited or under attack (layers 1 and 2), ignored devices included: what a merge carries. */
 export const exploitedFindings = (ids: string[]) => rows().filter((r) => ids.includes(r.asset_id) && r.state === 'open' && r.layer <= 2).length
 
@@ -457,7 +469,16 @@ export function overview(): Overview {
   const open = openRows()
   const assets = assetsStore.get().filter((a) => !isIgnored(a.id))
   const byStatus = { under_attack: 0, exploited: 0, public_exploit: 0, critical_edge: 0, update_recommended: 0, possible: 0, checking: 0, cannot_check: 0 }
-  for (const a of assets) { const s = deviceStatus(a.id); if (s) byStatus[s.code] += 1 }
+  for (const a of assets) { const s = deviceBadge(a.id); if (s) byStatus[s.code] += 1 }
+  // the added, watched devices by their check state (the four add up to their number): Home's "6 of 44 devices checked"
+  const check = { checked: 0, checking: 0, cannot_check: 0, muted: 0 }
+  for (const a of assets) {
+    const c = deviceCheck(a)
+    if (!c) continue
+    if (c.state === 'checking' || c.state === 'waiting_data') check.checking += 1
+    else if (c.state === 'cannot_check') check[c.muted ? 'muted' : 'cannot_check'] += 1
+    else check.checked += 1
+  }
   // devices with open findings by their most urgent status, the box included (it carries no badge on the real box)
   const affected = statusCounts([...groupBy(open, (r) => r.asset_id).values()].map(mostUrgent))
   const first = [...groupBy(open, (r) => `${r.asset_id}\n${r.fix.key}`).values()].map((g) => ({ device: deviceRef(g[0]!.asset), block: block(g) }))
@@ -477,7 +498,7 @@ export function overview(): Overview {
     fixes: { total: fixes.length, exploited: fixes.filter((g) => mostUrgent(g).layer <= 2).length },
     exploited: exploitedEvidence(open),
     // the state rule (inventory DeviceCounts): the added devices the Devices list holds, and the To review count
-    devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, check: { checked: assets.length - byStatus.checking - byStatus.cannot_check, checking: byStatus.checking, cannot_check: byStatus.cannot_check, muted: 0 }, affected },
+    devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, check, affected },
     input: inputItems().filter((i) => i.kind !== 'devices_not_added').length,
     possible: possibleCounts(),
     public_review: publicReview().total,

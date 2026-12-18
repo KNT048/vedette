@@ -4,7 +4,7 @@ import { ScanSearch } from 'lucide-react'
 import type { Feature } from '@/app/feature'
 import { Loading } from '@/components/common/States'
 import { ScansRunningIndicator } from './ScanNow'
-import { DevicesActions, DevicesHeaderActions } from './DeviceActions'
+import { DeviceCheckNow, DevicesActions, DevicesHeaderActions } from './DeviceActions'
 import { LastChecks } from './LastChecks'
 import { runsHref, SCANS } from './places'
 
@@ -38,6 +38,8 @@ export const feature: Feature = {
     'devices.header': DevicesHeaderActions as ComponentType<Record<string, unknown>>,
     // The last device check, vulnerability check and SNMP read of the device, on its Overview tab
     'device.panels': LastChecks as ComponentType<Record<string, unknown>>,
+    // "Check this device now" on the device page's card of a device Vedette cannot check yet (features/inventory CheckCard)
+    'device.checkNow': DeviceCheckNow as ComponentType<Record<string, unknown>>,
   },
   // Not a settings page any more: the settings search still finds "Scans" (and its words) and opens it in the main menu.
   settings: [{ id: 'scanning', label: 'common:shell.scans', group: 'detection', module: 'core', minRole: 'viewer', order: 10, element: null, to: SCANS }],

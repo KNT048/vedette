@@ -19,7 +19,7 @@ import { firstCheckWords, isLocalIp, ScanOnAddField, useScanOnAdd } from '@/feat
  *  never a nameless, addressless row); `software` on a device (its page); `declared`, a product with no device (Settings › Declared software). */
 export type AddMode = 'device' | 'software' | 'declared'
 
-export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode; onDone: () => void; deviceId?: string; listOpenRef: RefObject<boolean> }) {
+export function AddForm({ mode, onDone, deviceId, listOpenRef, seed }: { mode: AddMode; onDone: () => void; deviceId?: string; listOpenRef: RefObject<boolean>; seed?: string }) {
   const { t } = useTranslation(['inventory', 'scanning'])
   const navigate = useNavigate()
   const [product, setProduct] = useState<ChosenProduct | null>(null)
@@ -48,10 +48,12 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
     setProductErr(product ? null : t(mode === 'device' ? 'add.needProductDevice' : 'add.needProduct'))
     if (!product || bad) return
     setError(null)
+    // left empty (the person does not know it): added all the same, and the outcome says what that means, as the device then shows
+    const noVersion = version.trim() ? '' : ` ${t('add.noVersionNote')}`
     if (mode === 'software' && deviceId) {
       addSoftware.mutate({ ...productFields(product), version: version.trim() || undefined }, {
         onSuccess: (r) => {
-          say.toast(r.outcome, { said: r.kev_cves > 0 ? t('add.softwareDoneKev', { name: product.display, count: r.kev_cves }) : t('add.softwareDone', { name: product.display }), device: { id: deviceId, name: product.display }, here: true })
+          say.toast(r.outcome, { said: (r.kev_cves > 0 ? t('add.softwareDoneKev', { name: product.display, count: r.kev_cves }) : t('add.softwareDone', { name: product.display })) + noVersion, device: { id: deviceId, name: product.display }, here: true })
           onDone()
         },
         onError: (er) => setError(errorText(er)),
@@ -69,7 +71,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
           : (r.kev_cves > 0 ? t('add.doneDeviceKev', { name: device, product: r.display, count: r.kev_cves }) : t('add.doneDevice', { name: device, product: r.display }))
         // its first check, asked for now (an address to check, the device included): the outcome says when it comes
         const first = includes && ip.trim() ? firstCheckWords(t, scan, await scan.firstChecks([r.id])) : ''
-        say.toast(r.outcome, { said: first ? `${msg} ${first}` : msg, device: { id: r.id, name: device || r.display } }, mode === 'declared' ? undefined : { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${r.id}`) } })
+        say.toast(r.outcome, { said: (first ? `${msg} ${first}` : msg) + noVersion, device: { id: r.id, name: device || r.display } }, mode === 'declared' ? undefined : { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${r.id}`) } })
         onDone()
       },
       onError: (er) => {
@@ -102,7 +104,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
           </Field>
         </div>
       ) : null}
-      <ProductPicker value={product} onChange={(p) => { setProduct(p); if (p) setProductErr(null) }} label={mode === 'device' ? t('add.productRuns') : t('add.product')} listOpenRef={listOpenRef} error={productErr} />
+      <ProductPicker value={product} onChange={(p) => { setProduct(p); if (p) setProductErr(null) }} label={mode === 'device' ? t('add.productRuns') : t('add.product')} listOpenRef={listOpenRef} error={productErr} seed={seed} />
       <Field label={t('add.version')} htmlFor="add-version" hint={product?.version_hint || t('add.versionHint')}>
         <Input id="add-version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder={t('add.versionPlaceholder')} maxLength={40} />
       </Field>
@@ -119,14 +121,16 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
 
 /** S-INV-2: pick a suggestion, Add = 3 clicks. "Add software" on a device page (`deviceId`) and Settings › Declared software
  *  (`declared`) use it on its own; adding a device goes through the Add a device dialog (AddDialog, #849). */
-export function AddDeviceDialog({ open, onOpenChange, deviceId, declared }: { open: boolean; onOpenChange: (o: boolean) => void; deviceId?: string; declared?: boolean }) {
+/** `seed`: the product search typed in when it opens, and `firmware` its words (the check card's "Add its firmware" of a device whose
+ *  maker and model are known and whose version is not). */
+export function AddDeviceDialog({ open, onOpenChange, deviceId, declared, seed, firmware }: { open: boolean; onOpenChange: (o: boolean) => void; deviceId?: string; declared?: boolean; seed?: string; firmware?: boolean }) {
   const { t } = useTranslation('inventory')
   const listOpenRef = useRef(false)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={declared ? t('declaredPage.addTitle') : t('add.softwareTitle')} description={declared ? t('declaredPage.addBody') : t('add.softwareBody')} info={declared ? t('declaredPage.addInfo') : undefined}
+      <DialogContent title={declared ? t('declaredPage.addTitle') : firmware ? t('add.firmwareTitle') : t('add.softwareTitle')} description={declared ? t('declaredPage.addBody') : firmware ? t('add.firmwareBody') : t('add.softwareBody')} info={declared ? t('declaredPage.addInfo') : undefined}
         onEscapeKeyDown={(e) => { if (listOpenRef.current) e.preventDefault() }}>
-        <AddForm mode={declared ? 'declared' : 'software'} deviceId={deviceId} onDone={() => onOpenChange(false)} listOpenRef={listOpenRef} />
+        <AddForm mode={declared ? 'declared' : 'software'} deviceId={deviceId} onDone={() => onOpenChange(false)} listOpenRef={listOpenRef} seed={seed} />
       </DialogContent>
     </Dialog>
   )

@@ -34,6 +34,17 @@ export function DevicesHeaderActions() {
   return active ? <ScanNowButton targets="lan" variant="ghost" iconOnPhone forecast /> : null
 }
 
+/** Slot `device.checkNow` of the device page's check card (a device Vedette cannot check yet, S-INV-1): "Check this device now", the
+ *  identification that may read the versions it runs, as Last checks offers it. Nothing while active scanning is off or when the device
+ *  can never be picked (Last checks says why there). */
+export function DeviceCheckNow({ assetId, asset }: { assetId: string; asset?: Parameters<typeof factsOf>[0] }) {
+  const active = useModuleEnabled('sensor-active') === true
+  const d = asset ? factsOf(asset) : undefined
+  const { identify } = useDeviceButtons(assetId, d)
+  if (!active || identify) return null
+  return <ScanNowButton targets={[assetId]} devices={d ? [d] : undefined} size="sm" variant="secondary" forecast />
+}
+
 /** #850 H3, slot `device.actions` of the device page: "Check this device now" (nmap identification), and "Run vulnerability
  *  checks now" while the vulnerability checks (Preview) are on. A device a pick can never reach (the box, no IP, ignored, not local,
  *  excluded, never scan) gets the reason instead of a button that can only fail (#877); a device outside the automatic scans keeps

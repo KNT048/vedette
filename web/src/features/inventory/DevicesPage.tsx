@@ -212,6 +212,8 @@ function DeviceSearch({ rows, top, now, query, same, bar, shown, count: withCoun
     // The devices that carry risk first, as Defender's exposure filter does
     { token: 'risk:exploited', label: t('search.chip.exploited'), count: count('risk', 'exploited') },
     { token: 'risk:update_recommended', label: t('search.chip.update'), count: count('risk', 'update_recommended') },
+    // the devices Vedette cannot check yet (version unknown, or nothing known): the way to the coverage gap (Home's "Fix" leads here)
+    { token: 'check:cannot_check', label: t('search.chip.cannotCheck'), count: count('check', 'cannot_check') },
     { token: 'fragile', label: t('search.chip.fragile'), count: rows.filter((d) => d.fragile).length },
     { token: 'source:snmp', label: t('search.chip.snmp'), count: count('source', 'snmp') },
     { token: 'source:osquery', label: t('search.chip.osquery'), count: count('source', 'osquery') },
@@ -334,7 +336,7 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
       )
     } },
     // The risk marker, sortable (worst first on the first click); empty for a clean device
-    { id: 'risk', header: t('risk.column'), sortDescFirst: true, accessorFn: (d) => riskRank(d.risk), cell: ({ row }) => row.original.risk ? <RiskMarker id={row.original.id} risk={row.original.risk} /> : <span className="text-faint" aria-label={t('risk.none')}>–</span> },
+    { id: 'risk', header: t('risk.column'), sortDescFirst: true, accessorFn: (d) => riskRank(d.risk), cell: ({ row }) => row.original.risk || row.original.check?.state === 'checked' || row.original.check?.muted ? <RiskMarker id={row.original.id} risk={row.original.risk} check={row.original.check} /> : <span className="text-faint" aria-label={t('risk.none')}>–</span> },
     { id: 'ip', header: t('col.ip'), accessorFn: (d) => d.ip, cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{row.original.ip}</span> },
     { id: 'kind', header: t('col.kind'), accessorFn: (d) => { const k = shownKind(d).kind; return `${kindLabel(k)} ${categoryLabel(categoryOf(k))}` }, cell: ({ row }) => <TypeCell d={row.original} dense /> },
     // M2: with software: in the search the list answers "which devices run it, at which version" (the old Software tab), as runZero does.
@@ -383,7 +385,7 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 {nameLink(d, 'min-w-0 [overflow-wrap:anywhere]')}
                 {(() => { const v = namedByApplied(d); return v ? <NotConfirmed v={v} /> : null })()}
-                <RiskMarker id={d.id} risk={d.risk} />
+                <RiskMarker id={d.id} risk={d.risk} check={d.check} />
                 <NameChips d={d} dense />
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted">

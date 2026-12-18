@@ -158,7 +158,7 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect((await screen.findAllByRole('option', { name: /FortiGate/ }, T)).length).toBeGreaterThan(0)
     await user.keyboard('{ArrowDown}{Enter}') // pick with the keyboard
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Product it runs' })).toHaveAttribute('readonly'))
-    await user.type(screen.getByLabelText(/Version/), '7.2.5')
+    await user.type(screen.getByRole('textbox', { name: /^Version/ }), '7.2.5')
     await user.type(screen.getByLabelText('Host name'), 'Branch firewall')
     await user.type(screen.getByLabelText(/IP address/), '192.168.30.1')
     await user.click(screen.getByRole('button', { name: 'Add' }))

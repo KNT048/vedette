@@ -55,7 +55,8 @@ export function VersionDialog({ sw, assetId, deviceName, onClose: leave }: { sw:
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent title={t('software.editTitle', { name: sw.display })} description={t('software.editBody')} info={t('software.editBodyInfo')}>
+      {/* a line with no version yet is given one ("Type the version" on the device's check card): the title says set, not change */}
+      <DialogContent title={t(sw.version?.trim() ? 'software.editTitle' : 'software.setTitle', { name: sw.display })} description={t('software.editBody')} info={t('software.editBodyInfo')}>
         <form onSubmit={save} className="grid gap-4" noValidate>
           <Field label={t('add.version')} htmlFor="sw-version" hint={withPkg ? t('add.versionHint') : t('software.versionVendorHint')}>
             <Input id="sw-version" value={value} readOnly={!!result} maxLength={40} placeholder={t('add.versionPlaceholder')} aria-describedby="sw-version-hint" onChange={(e) => { setValue(e.target.value); setError(null); setConflict(null) }} />

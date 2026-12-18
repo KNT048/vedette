@@ -20,12 +20,13 @@ export const productFields = (p: ChosenProduct) => (p.custom ? { vendor: p.vendo
  * A standard ARIA combobox: up/down/Enter on the keyboard, the number of results is readable by a screen reader.
  */
 /** `error`: why the form cannot be sent without a product (shown under the field, which is marked invalid); null or absent when none. */
-export function ProductPicker({ value, onChange, label, listOpenRef, error }: { value: ChosenProduct | null; onChange: (v: ChosenProduct | null) => void; label: string; listOpenRef?: RefObject<boolean>; error?: string | null }) {
+/** `seed`: the search typed in when the field opens (a device's maker and model, from its page's "Add its firmware"); the person still picks. */
+export function ProductPicker({ value, onChange, label, listOpenRef, error, seed }: { value: ChosenProduct | null; onChange: (v: ChosenProduct | null) => void; label: string; listOpenRef?: RefObject<boolean>; error?: string | null; seed?: string }) {
   const { t } = useTranslation('inventory')
   const uid = useId()
   const inputId = `${uid}-input`
   const listId = `${uid}-list`
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(seed ?? '')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [custom, setCustom] = useState(false)

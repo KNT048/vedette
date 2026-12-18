@@ -547,6 +547,8 @@ func (s *Service) buildLines(ctx context.Context, src sourceRow, p pullPlan, dec
 		return s.buildDotnetLines(ctx, src, p)
 	case DecoderOpenJDK:
 		return s.buildOpenJDKLines(ctx, src, p)
+	case DecoderBulletins:
+		return s.buildBulletinLines(ctx, src, p)
 	}
 	cat, err := lineCat()
 	if err != nil {

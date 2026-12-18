@@ -609,7 +609,7 @@ func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSp
 		}
 	}
 	if want == "" {
-		if f := o.removeSpanAll(ctx, own, prev, ""); f != nil {
+		if f := o.removeSpanAll(ctx, &own, prev, ""); f != nil {
 			return nil, spanFailureError(f)
 		}
 		o.recordSpanIntent(ctx, "", by, false)
@@ -625,7 +625,7 @@ func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSp
 		return api.NetApplyResult{}, nil
 	}
 	rc.Log("Writing the SPAN port setting.")
-	if f := o.removeStale(ctx, own, view.Kind, mac, prev); f != nil {
+	if f := o.removeStale(ctx, &own, view.Kind, mac, prev); f != nil {
 		return nil, spanFailureError(f)
 	}
 	if need.Need == "edited" {
@@ -634,7 +634,7 @@ func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSp
 			return nil, fail(api.CodeSpanNotApplied, "The SPAN port setting could not be written. Nothing was changed.")
 		}
 	}
-	if f := o.spanChange(ctx, view.Kind, want, mac, prev, need.Need); f != nil {
+	if f := o.spanChange(ctx, view.Kind, want, mac, prev, need, &own); f != nil {
 		return nil, spanFailureError(f)
 	}
 	o.recordSpanIntent(ctx, want, by, a.Anyway)
@@ -791,11 +791,11 @@ func (o *Ops) changeSpan(ctx context.Context, prev, next []byte, cur, want strin
 
 // spanChange sets the card for the owner in view. need is what needOf found (it tells an NetworkManager change that only needs the
 // profile up, or only the companion file, from a full one).
-func (o *Ops) spanChange(ctx context.Context, kind, card, mac string, prev spanFile, need string) *spanFailure {
+func (o *Ops) spanChange(ctx context.Context, kind, card, mac string, prev spanFile, need spanNeed, own *netOwn) *spanFailure {
 	switch kind {
 	case api.NetSpanOwnerNM:
 		w := spanWrite{Ref: o.netFacts().mgmtReference(card), Tool: "NetworkManager"}
-		switch need {
+		switch need.Need {
 		case "inactive": // another profile holds the card: take the host's up; nothing to undo (the profile was there before)
 			w.Apply = func(ctx context.Context) error { return o.upNM(ctx, card) }
 		case "companion":
@@ -806,6 +806,11 @@ func (o *Ops) spanChange(ctx context.Context, kind, card, mac string, prev spanF
 			w.Undo = func(ctx context.Context) error { return o.removeNM(ctx, mac) }
 		}
 		return o.guardedSpanWrite(ctx, w)
+	case api.NetSpanOwnerIfupdown:
+		if need.Need == needTakeover {
+			return o.takeOver(ctx, card, mac, need.Ifup.Edits, own)
+		}
+		fallthrough // the stanzas are commented out already: only the rule is missing
 	case api.NetSpanOwnerNone:
 		return o.guardedSpanWrite(ctx, spanWrite{
 			Ref: o.netFacts().mgmtReference(card), Tool: "udev",
@@ -831,9 +836,22 @@ func (o *Ops) waitEffect(ctx context.Context, card string) error {
 }
 
 // removeKind takes one owner's files for the card away: systemd-networkd's file (through the guard), NetworkManager's profile
-// and companion file, or the udev rule. It leaves what is not the host's.
-func (o *Ops) removeKind(ctx context.Context, kind, mac string, sf spanFile) *spanFailure {
+// and companion file, the udev rule, or (ifupdown) the marker on the stanzas, put back with ifup. It leaves what is not the host's.
+func (o *Ops) removeKind(ctx context.Context, kind, mac string, sf spanFile, own *netOwn) *spanFailure {
 	switch kind {
+	case api.NetSpanOwnerIfupdown:
+		// The stanzas go back (ifup runs), then the rule goes; the rule acts only when the card appears, so the order is free.
+		if err := o.restoreTaken(ctx, own, func(it takenItem) bool { return mac == "" || it.MAC == mac }); err != nil {
+			return &spanFailure{Why: "the box could not put the card's network settings back: " + err.Error()}
+		}
+		if mac == "" { // every card: what the marker still shows goes back too, whatever the records say
+			if err := o.restoreByMarker(ctx); err != nil {
+				return &spanFailure{Why: "the box could not put the card's network settings back: " + err.Error()}
+			}
+		}
+		if err := o.removeUdev(ctx); err != nil {
+			return &spanFailure{Why: "the udev rule could not be removed: " + err.Error()}
+		}
 	case api.NetSpanOwnerNM:
 		if err := o.removeNM(ctx, mac); err != nil {
 			return &spanFailure{Why: "NetworkManager did not let go of the profile: " + err.Error()}
@@ -851,14 +869,14 @@ func (o *Ops) removeKind(ctx context.Context, kind, mac string, sf spanFile) *sp
 }
 
 // removeStale removes what an earlier choice left: the files of another owner, or of another card of the same owner.
-func (o *Ops) removeStale(ctx context.Context, own netOwn, kind, mac string, prev spanFile) *spanFailure {
+func (o *Ops) removeStale(ctx context.Context, own *netOwn, kind, mac string, prev spanFile) *spanFailure {
 	if kind != api.NetSpanOwnerNetworkd {
-		if f := o.removeKind(ctx, api.NetSpanOwnerNetworkd, "", prev); f != nil {
+		if f := o.removeKind(ctx, api.NetSpanOwnerNetworkd, "", prev, own); f != nil {
 			return f
 		}
 	}
 	if ow := own.Owner; ow != nil && ow.Kind != "" && ow.Kind != api.NetSpanOwnerNetworkd && (ow.Kind != kind || ow.MAC != mac) {
-		if f := o.removeKind(ctx, ow.Kind, ow.MAC, prev); f != nil {
+		if f := o.removeKind(ctx, ow.Kind, ow.MAC, prev, own); f != nil {
 			return f
 		}
 	}
@@ -867,7 +885,7 @@ func (o *Ops) removeStale(ctx context.Context, own netOwn, kind, mac string, pre
 
 // removePrevOwner removes the files of the owner a switch left and cleanPrev has not removed yet, so a person who changes or
 // clears the SPAN card between the switch and the cleanup leaves nothing of the earlier owner behind.
-func (o *Ops) removePrevOwner(ctx context.Context, own netOwn, kind, mac string, prev spanFile) *spanFailure {
+func (o *Ops) removePrevOwner(ctx context.Context, own *netOwn, kind, mac string, prev spanFile) *spanFailure {
 	ow := own.Owner
 	if ow == nil || ow.Prev == "" || ow.Prev == api.NetSpanOwnerNetworkd {
 		return nil
@@ -875,16 +893,19 @@ func (o *Ops) removePrevOwner(ctx context.Context, own netOwn, kind, mac string,
 	if ow.Prev == kind && ow.MAC == mac {
 		return nil // the card is going to that owner: its files are the new ones
 	}
-	return o.removeKind(ctx, ow.Prev, ow.MAC, prev)
+	return o.removeKind(ctx, ow.Prev, ow.MAC, prev, own)
 }
 
 // removeSpanAll is net.span with no card: every file of the host for the card goes.
-func (o *Ops) removeSpanAll(ctx context.Context, own netOwn, prev spanFile, _ string) *spanFailure {
-	if f := o.removeKind(ctx, api.NetSpanOwnerNetworkd, "", prev); f != nil {
+func (o *Ops) removeSpanAll(ctx context.Context, own *netOwn, prev spanFile, _ string) *spanFailure {
+	if f := o.removeKind(ctx, api.NetSpanOwnerNetworkd, "", prev, own); f != nil {
 		return f
 	}
-	if ow := own.Owner; ow != nil && ow.Kind != "" && ow.Kind != api.NetSpanOwnerNetworkd {
-		if f := o.removeKind(ctx, ow.Kind, ow.MAC, prev); f != nil {
+	if f := o.removeKind(ctx, api.NetSpanOwnerIfupdown, "", prev, own); f != nil { // whoever the owner is: the records or the marker may be left
+		return f
+	}
+	if ow := own.Owner; ow != nil && ow.Kind != "" && ow.Kind != api.NetSpanOwnerNetworkd && ow.Kind != api.NetSpanOwnerIfupdown {
+		if f := o.removeKind(ctx, ow.Kind, ow.MAC, prev, own); f != nil {
 			return f
 		}
 	}

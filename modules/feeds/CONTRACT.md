@@ -457,7 +457,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   party's left-out entry gets none.
   `TestParseCVERecord_ALeftOutProductKeepsItsSystems`.
   Juniper's fixed release of each maintenance branch after lessThan ("22.3 before 22.3R2-S2, 22.3R3-S1") is one row per branch
-  (`branchFixes`: 22.3 to 22.3R2-S2, 22.3R3 to 22.3R3-S1; each later row starts at the release after the branch the fix before it closes, so "18.4R1-S7, 18.4R3-S2" is 18.4 to 18.4R1-S7 and 18.4R2 to 18.4R3-S2, the branch between two fixes staying affected: `branchStartAfter`; a plain R fix that is the next branch starts it fixed and has no row; reader `ranges-24`), so the Junos scheme reads
+  (`branchFixes`: 22.3 to 22.3R2-S2, 22.3R3 to 22.3R3-S1; each later row starts at the release after the branch the fix before it closes, so "18.4R1-S7, 18.4R3-S2" is 18.4 to 18.4R1-S7 and 18.4R2 to 18.4R3-S2, the branch between two fixes staying affected: `branchStartAfter`; a plain R fix that is the next branch starts it fixed and has no row; reader `ranges-24`)
+  A Junos OS entry limited to a list of models too long for one name, ended by a semicolon or joined with "and" keeps each model name as a
+  model row (`splitModels`; the row only supports "not affected" outside its models, as any model-limited row): a text that says "all",
+  "non-", "except", "other" or "not", or a name with a quote or backslash, stays left out. Junos OS Evolved is not a scheme product and
+  stays out. `TestParseCVERecord_JunosModelListsAreKeptAsModelRows`., so the Junos scheme reads
   the vendor's word; a list in another form stays as written and decides nothing. Two such rows of one train are not a conflict
   (`versionscheme.Conflicts`: they name stretches that do not overlap). `TestParseCVERecord_JuniperFixPerBranch`.
   A range inside one letter-release branch ("1.1.1" lessThan "1.1.1zk", OpenSSL's 1.x beside its numeric 3.x ranges) is left out

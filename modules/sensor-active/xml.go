@@ -218,20 +218,11 @@ func scriptText(s string) string {
 }
 
 // ntlmInfo is the part of an NTLM CHALLENGE that nmap's rdp-ntlm-info or http-ntlm-info printed (nmapargv.Scripts): the
-// Windows version and build the device itself put in the challenge, and its computer name. Only values of the expected form are kept.
+// Windows version and build the device itself put in the challenge, when it has the expected form. The challenge's names (computer,
+// domain and forest: its target info) are never read (INV-14).
 type ntlmInfo struct {
 	version string // Product_Version, "10.0.22631": major.minor.build, without the monthly update revision
 	port    int    // the port whose script gave version
-	dnsName string // DNS_Computer_Name
-	nbName  string // NetBIOS_Computer_Name
-}
-
-// name is the device's own name: its DNS name, else its NetBIOS name.
-func (n ntlmInfo) name() string {
-	if n.dnsName != "" {
-		return n.dnsName
-	}
-	return n.nbName
 }
 
 // ntlmScripts are the scripts whose output is read; any other <script> is ignored.
@@ -258,10 +249,7 @@ type selfSays struct {
 // field is the value of one key, "" when the device did not state it.
 func (s selfSays) field(k string) string { return s.fields[k] }
 
-var (
-	ntlmVersionRE = regexp.MustCompile(`^(?:[1-9]|10)\.[0-9]{1,2}\.[0-9]{3,5}$`)
-	ntlmNameRE    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
-)
+var ntlmVersionRE = regexp.MustCompile(`^(?:[1-9]|10)\.[0-9]{1,2}\.[0-9]{3,5}$`)
 
 // addSays keeps one field a self-statement script read: the first value of a key on a port wins.
 func (h *host) addSays(port int, script, key, value string) {
@@ -278,21 +266,11 @@ func (h *host) addSays(port int, script, key, value string) {
 	}
 }
 
-// setNTLM keeps one <elem> of an NTLM script: the first well-formed value of each field wins (a host with RDP and HTTP answers twice).
+// setNTLM keeps the version of an NTLM script: the first well-formed one wins (a host with RDP and HTTP answers twice). Every other
+// <elem> (the names of the device, its domain and its forest) is dropped.
 func (h *host) setNTLM(port int, key, value string) {
-	switch key {
-	case "Product_Version":
-		if h.ntlm.version == "" && ntlmVersionRE.MatchString(value) {
-			h.ntlm.version, h.ntlm.port = value, port
-		}
-	case "DNS_Computer_Name":
-		if h.ntlm.dnsName == "" && ntlmNameRE.MatchString(value) {
-			h.ntlm.dnsName = value
-		}
-	case "NetBIOS_Computer_Name":
-		if h.ntlm.nbName == "" && ntlmNameRE.MatchString(value) {
-			h.ntlm.nbName = value
-		}
+	if key == "Product_Version" && h.ntlm.version == "" && ntlmVersionRE.MatchString(value) {
+		h.ntlm.version, h.ntlm.port = value, port
 	}
 }
 

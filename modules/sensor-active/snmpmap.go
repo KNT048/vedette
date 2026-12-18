@@ -99,7 +99,7 @@ var (
 	enterpriseOID = regexp.MustCompile(`^\.?1\.3\.6\.1\.4\.1\.([1-9][0-9]{0,9})((?:\.[0-9]{1,10}){0,40})$`)
 	oidTailRE     = regexp.MustCompile(`^(?:\.[0-9]{1,10}){1,40}$`)
 	anyOID        = regexp.MustCompile(`^\.?[0-2](?:\.[0-9]{1,10}){1,60}$`)
-	// hostnameRE is what a sysName must look like to be the device's name (the NTLM rule of INV-14).
+	// hostnameRE is what a sysName must look like to be the device's name: a plain host name, no space or control character.
 	hostnameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
 	// modelRE is what an ENTITY-MIB model name must look like to be the model.
 	modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._/+()-]{0,63}$`)

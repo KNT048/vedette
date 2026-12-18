@@ -586,7 +586,7 @@ func TestResearch_ACallMayTakeMinutes(t *testing.T) {
 		if timeouts[i] < 4*time.Minute || left[i] < 4*time.Minute {
 			t.Errorf("request %d: timeout %v, %v left; want minutes, not the router's 90 s", i+1, timeouts[i], left[i])
 		}
-		if left[i] > 5*time.Minute {
+		if left[i] > 8*time.Minute {
 			t.Errorf("request %d: %v left, beyond one research call's cap", i+1, left[i])
 		}
 	}

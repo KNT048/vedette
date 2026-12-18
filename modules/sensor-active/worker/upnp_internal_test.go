@@ -341,7 +341,7 @@ func testWorker(nw UPnPNet) *Worker {
 }
 
 func upnpJobOf(ts ...sensorlink.UPnPTarget) *activeJob {
-	return &activeJob{kind: kindUPnP, job: sensorlink.Job{ID: "j1", Kind: sensorlink.KindUPnP, TimeoutS: 30, UPnP: &sensorlink.UPnPJob{Targets: ts}}}
+	return &activeJob{kind: kindUPnP, job: sensorlink.Job{ID: "job-1", Kind: sensorlink.KindUPnP, TimeoutS: 30, UPnP: &sensorlink.UPnPJob{Targets: ts}}}
 }
 
 func tgt(ip string) sensorlink.UPnPTarget {

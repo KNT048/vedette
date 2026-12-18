@@ -3,6 +3,7 @@ package host_test
 import (
 	"context"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -130,5 +131,45 @@ func TestContract_NetRelease_ARemoveWithNoIntentStillTakesTheHostsKeyfileAway(t 
 	}
 	if len(h.m.Calls("nmcli")) != 0 {
 		t.Fatalf("nmcli ran with NetworkManager stopped: %v", h.m.Calls("nmcli"))
+	}
+}
+
+// The keep-network marker an update (install.sh --uninstall --keep-data) leaves: the release keeps the card's file, no tool runs for
+// the card, and a host that starts again on the same state finds the file as it was.
+func TestContract_NetRelease_AFreshKeepNetworkMarkerKeepsTheCardsFilesAcrossTheUpdate(t *testing.T) {
+	t.Parallel()
+	h := startHeal(t, func(h *healEnv) { h.putIntent(t, intentText(eth1Intent)) })
+	before, _ := h.m.ReadRoot(spanFile)
+	if before != spanFileEth1 {
+		t.Fatalf("the file = %q", before)
+	}
+	marker := "var/lib/vedette-install/keep-network"
+	h.m.WriteRoot(marker, "")
+	now := h.clock.Now()
+	if err := os.Chtimes(h.m.Root+"/"+marker, now, now); err != nil {
+		t.Fatal(err)
+	}
+	tools := func() int {
+		n := 0
+		for _, b := range []string{"networkctl", "nmcli", "udevadm"} {
+			n += len(h.m.Calls(b))
+		}
+		return n
+	}
+	calls := tools()
+	if err := h.o.ReleaseNetwork(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := h.m.ReadRoot(spanFile); after != before {
+		t.Fatalf("the file changed: %q", after)
+	}
+	if _, err := os.Lstat(h.m.Root + "/" + marker); !os.IsNotExist(err) {
+		t.Fatalf("the marker stayed: %v", err)
+	}
+	if tools() != calls {
+		t.Fatalf("a tool ran for the card: %d calls before, %d after", calls, tools())
+	}
+	if !h.o.NetworkKept() {
+		t.Fatal("the release did not say it kept the files")
 	}
 }

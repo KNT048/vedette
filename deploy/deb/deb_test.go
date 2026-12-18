@@ -447,6 +447,11 @@ func TestScripts_Rules(t *testing.T) {
 	if strings.Count(pre, "-release-network") != 1 || i < 0 || stop < 0 || up < 0 || stop >= i || i >= up {
 		t.Error("prerm must run `" + rel + "` once, on remove and deconfigure after the unit is stopped, and not on upgrade")
 	}
+	// the keep-network marker an update leaves is read by the binary, not by the script: an older installer and a newer one then
+	// agree, and the script stays this one line
+	if strings.Contains(pre, "keep-network") || strings.Contains(pre, "vedette-install") {
+		t.Error("prerm must not know the installer's markers: -release-network reads them")
+	}
 }
 
 // An upgrade restarts a vedette-host that is running (try-restart: a stopped unit stays stopped, a first install starts

@@ -76,6 +76,13 @@ type Unchecked struct {
 	// answers: platform_unknown, and not_comparable of Attribute AttrPlatform, the answers with what each decides
 	// (platformAnswersFor); nil otherwise.
 	answers []UncheckedAnswer
+	// every: the row has no version Vedette can read and the entry's rows list every version of the product as affected (Match.every):
+	// no version is missing from the rows, only whether the product runs here, which a person confirms (an affected answer) or a version
+	// typed on the line decides. Undecided every_version.
+	every bool
+	// identity: every, the product the AI or the package's metadata chose for the line, which the match rests on (Evidence.Identity);
+	// nil otherwise. Kept on the question (QuestionDetail.Identity).
+	identity *IdentityNote
 }
 
 // explainUnchecked adds to each unchecked row with no version data its question needs (no_nvd_data, no_nvd_versions) what the reason
@@ -116,6 +123,10 @@ func (d *devMatch) explainUnchecked(us []Unchecked, vulns []Vuln) {
 			in = d.own[i].info
 		}
 		own := rowEntries(s, in, v)
+		if u.every { // no attribute, line or notation decides it: whether the product runs here does
+			u.undecided = undecidedOf(*u, own)
+			continue
+		}
 		switch u.Reason {
 		case UncheckedNotComparable:
 			u.Attribute = blockingAttribute(in, v, keyIDs(v))
@@ -193,6 +204,8 @@ func platformOnly(in swInfo, v Vuln) []Affected {
 func undecidedOf(u Unchecked, own []Affected) *Undecided {
 	out := &Undecided{}
 	switch {
+	case u.every: // the rows list every version: only whether the product runs here is missing
+		out.Reason = UndecidedEveryVersion
 	case u.Reason == UncheckedDistroSilent && u.silence == CauseVersionNeeded: // an agent's package row without its release or source
 		out.Reason = UndecidedPackage
 	case u.Reason == UncheckedDistroSilent:

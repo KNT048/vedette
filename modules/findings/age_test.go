@@ -42,12 +42,13 @@ func TestMatchAsset_OldKEVDropsOnlyProductOnly(t *testing.T) {
 		"product only, just over a year": {nas("6.1.1"), productOnly(t0.Add(-AgeLimit - time.Hour)), "", false},
 		// review r1 #1 of #803: a safe scan template checks it, so the finding stays for the scan to confirm or clear it
 		"old, product only, scan template": {nas("6.1.1"), func() []Vuln { v := productOnly(old); v[0].HasTemplate = true; return v }(), BasisProduct, false},
-		// review r1 #3: NVD lists every version as affected, so no version could change it: it stays
+		// NVD lists every version as affected and the line gives none: the name alone, no finding (INV-4f); the CVE stays asked
+		// about on the line (TestEveryVersion_AnOldCVEIsStillAsked)
 		"old, every version, no version given": {nas(""), func() []Vuln {
 			v := qnapVuln(Affected{CPE: qnapCPE})
 			v.Published, v.DateAdded = old, old
 			return []Vuln{v}
-		}(), BasisProduct, false},
+		}(), "", false},
 		// review r2 R of #803: KEV news is never hidden: an old CVE CISA added today is recent
 		"old published, added today, product only": {nas("6.1.1"), func() []Vuln { v := productOnly(old); v[0].DateAdded = t0; return v }(), nameOnly, false},
 		"old published, unknown date added":        {nas("6.1.1"), func() []Vuln { v := productOnly(old); v[0].DateAdded = time.Time{}; return v }(), nameOnly, false},

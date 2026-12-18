@@ -98,9 +98,10 @@ func TestMatchAsset_CISAKeyUnknownIsUnchecked(t *testing.T) {
 	if r := MatchAsset(agent, []Vuln{scan}, nil, t0); len(r.New) != 1 || len(r.NameOnly) != 0 { // review r1 H1 of #939: on any row
 		t.Fatalf("scannable on the agent's row: %+v", r)
 	}
-	// "every version" (NVD) without a version and a version inside a range stay findings
+	// "every version" (NVD) without a version is the name alone (INV-4f): no finding, the CVE asked about; a version inside a range
+	// stays a finding
 	every := qnapVuln(Affected{CPE: qnapCPE})
-	if r := MatchAsset(nas(""), []Vuln{every}, nil, t0); len(r.New) != 1 || r.New[0].Basis != BasisProduct || len(r.NameOnly) != 0 {
+	if r := MatchAsset(nas(""), []Vuln{every}, nil, t0); len(r.New) != 0 || len(r.NameOnly) != 1 || len(everyRows(r)) != 1 {
 		t.Fatalf("every version, no version: %+v", r)
 	}
 	if r := MatchAsset(nas("6.1.1"), []Vuln{qnapVuln(Affected{CPE: qnapCPE, Range: VersionRange{EndExcl: "6.1.2"}})}, nil, t0); len(r.New) != 1 || r.New[0].Basis != BasisVersion {
@@ -108,13 +109,14 @@ func TestMatchAsset_CISAKeyUnknownIsUnchecked(t *testing.T) {
 	}
 }
 
-// Review r1 of #939, M1 and M2: NVD's "every version" is version evidence for a row whose version Vedette cannot read too, and which
-// row wins never decides whether the CVE is a finding (both orders).
+// Review r1 of #939, M1 and M2, and INV-4f: NVD's "every version" is no version evidence for a row whose version Vedette cannot read
+// (only whether the product runs there is missing: it is asked about), and which row wins never decides whether the CVE is a finding
+// (both orders).
 func TestMatchAsset_EveryVersionAndRowOrder(t *testing.T) {
 	t.Parallel()
 	every := qnapVuln(Affected{CPE: qnapCPE})
 	for _, ver := range []string{"", "15.2(4)M3", "R7000-V1.0.11.100_10.2.100"} {
-		if r := MatchAsset(nas(ver), []Vuln{every}, nil, t0); len(r.New) != 1 || len(r.NameOnly) != 0 || !r.New[0].every {
+		if r := MatchAsset(nas(ver), []Vuln{every}, nil, t0); len(r.New) != 0 || len(r.NameOnly) != 1 || !r.NameOnly[0].every || len(everyRows(r)) != 1 {
 			t.Errorf("every version, version %q: %+v", ver, r)
 		}
 	}
@@ -123,7 +125,7 @@ func TestMatchAsset_EveryVersionAndRowOrder(t *testing.T) {
 	unordered := qnapVuln(Affected{CPE: qnapCPE, Range: VersionRange{EndExcl: "next"}})
 	for name, rows := range map[string][]Software{"agent first": {agent, bare}, "bare first": {bare, agent}} {
 		a := Asset{ID: "a", Name: "nas", Software: rows}
-		if r := MatchAsset(a, []Vuln{every}, nil, t0); len(r.New) != 1 || len(r.NameOnly) != 0 {
+		if r := MatchAsset(a, []Vuln{every}, nil, t0); len(r.New) != 0 || len(r.NameOnly) != 1 || len(everyRows(r)) != 2 {
 			t.Errorf("%s, every version: %+v", name, r)
 		}
 		// neither row has version evidence: no finding whatever the order, and the agent's row is the one listed

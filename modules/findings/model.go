@@ -527,6 +527,9 @@ type QuestionDetail struct {
 	// device's release and the source package as its data names them: the possible counts group what the distribution has not
 	// assessed by them (PossibleCounts.DistroWaiting). nil otherwise, and on a question stored before it was kept.
 	Distro *DistroWait `json:"distro,omitempty"`
+	// Identity: every_version, the product the AI or the package's metadata chose for the line (no person confirmed it), whose rows list
+	// every version (Unchecked.identity): the question rests on that choice. nil otherwise.
+	Identity *IdentityNote `json:"identity,omitempty"`
 }
 
 // DistroWait is the distribution's build a question waits for the distribution's word on (QuestionDetail.Distro).
@@ -558,6 +561,7 @@ type Undecided struct {
 // The undecided reasons (Undecided.Reason). A closed list: a test checks every possible CVE carries one of them.
 const (
 	UndecidedNoVersion        = "no_version"                  // the line has no version the box can read
+	UndecidedEveryVersion     = "every_version"               // the line has no version the box can read and the rows list every version as affected
 	UndecidedNetworkVersion   = "version_from_network"        // only a version read from the network, which a CVE on no exploited list is not compared with
 	UndecidedPlatform         = "platform_unknown"            // the CVE affects some platforms only and nothing says which this device runs
 	UndecidedPackage          = "package_unknown"             // the distribution's package release decides and is not known
@@ -588,7 +592,7 @@ const (
 var distroSilentReasons = []string{DistroNotListed, DistroTriaging, DistroOtherPackages, DistroOtherReleases, DistroOtherBuild, DistroNoData}
 
 // UndecidedReasons lists every reason.
-var UndecidedReasons = []string{UndecidedNoVersion, UndecidedPlatform, UndecidedPackage, UndecidedAttribute, UndecidedSchemeMismatch, UndecidedNVDPending,
+var UndecidedReasons = []string{UndecidedNoVersion, UndecidedEveryVersion, UndecidedPlatform, UndecidedPackage, UndecidedAttribute, UndecidedSchemeMismatch, UndecidedNVDPending,
 	UndecidedNoRanges, UndecidedNotNamed, UndecidedPlatformOnly, UndecidedExactOnly, UndecidedListedNoFix, UndecidedRangesDoNotCover, UndecidedOtherCVEsRanges, UndecidedBranchOnly, UndecidedEOLUnlisted, UndecidedThirdPartyBuild, UndecidedNoReference, UndecidedFetchFailed,
 	UndecidedUnparsedVendor, UndecidedAIUnsure, UndecidedNetworkVersion, DistroNotListed, DistroOtherPackages, DistroOtherReleases, DistroOtherBuild,
 	DistroNoData, DistroTriaging}

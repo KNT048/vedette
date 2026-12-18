@@ -312,7 +312,7 @@ export function useCause() {
 export function useReason() {
   const { t } = useTranslation('findings')
   return (r: PossibleRow) => {
-    const words = { software: r.software?.name ?? t('possible.theSoftware'), version: r.software?.version ?? '', line: r.line ?? r.software?.version ?? '', fixes: r.fixes.join(', ') }
+    const words = { software: r.software?.name ?? t('possible.theSoftware'), version: r.software?.version ?? '', line: r.line ?? r.software?.version ?? '', fixes: r.fixes.join(', '), device: r.device.name }
     if (r.undecided.reason === 'eol_line_unlisted' && r.kind === 'older_line') return t(r.fixes.length ? 'possible.reason.older_line' : 'possible.reason.older_line_none', words)
     return t(`possible.reason.${r.undecided.reason}`, words)
   }
@@ -559,6 +559,8 @@ export function inputOf(l: PossibleLine): LineInput {
   const r = l.rows.find((x) => x.state === 'possible')
   if (!l.software || !r) return null
   if (r.kind === 'version_needed' || r.undecided.reason === 'no_version' || r.undecided.reason === 'version_from_network') return 'version'
+  // every version listed: the person confirms it runs here (Mark as affected) or types the version, which decides it
+  if (r.undecided.reason === 'every_version') return r.software?.version ? 'change_version' : 'version'
   if (r.undecided.reason === 'version_scheme_mismatch') return 'change_version'
   // a platform question the box worked the answers out for asks which system; one stored before that offers "Another system"
   if (isSystemRow(r)) return !systemRowsOf(l).length ? null : platformGroup(systemRowsOf(l)) ? 'platform' : 'system'

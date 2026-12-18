@@ -29,26 +29,28 @@ import (
 //
 // A new reader fails the test until its function is reviewed into the list.
 var recogReaders = []string{
-	"core/recog/",                  // the engine itself
-	"content/recog/",               // its data
-	"modules/inventory/recog.go",   // derive, read, dismiss, switch, pass
-	"modules/inventory/says.go",    // intake, redaction, prune, merge and split moves
-	"modules/inventory/service.go", // the type of Config.Recog, the data a test stands in; nothing else
+	"core/recog/",                   // the engine itself
+	"content/recog/",                // its data
+	"modules/inventory/recog.go",    // derive, read, dismiss, switch, pass
+	"modules/inventory/says.go",     // intake, redaction, prune, merge and split moves
+	"modules/inventory/upnpdesc.go", // the reader and the redaction of a UPnP description's fields (no Recog file reads them)
+	"modules/inventory/service.go",  // the type of Config.Recog, the data a test stands in; nothing else
 	"modules/core/export_policy.go",
 	"scripts/recog/",
 }
 
 // recogUsers: "path" is every function of the file, "path:Func" one function ("(decl)": the declarations outside functions).
 var recogUsers = []string{
-	"modules/inventory/recog.go", "modules/inventory/says.go",
-	"modules/inventory/reads.go:Detail",     // the suggestions of the page
-	"modules/inventory/types.go:(decl)",     // Detail.Suggestions
-	"modules/inventory/service.go:(decl)",   // the fingerprint data of the Service
-	"modules/inventory/service.go:New",      // loads it before the first write
-	"modules/inventory/join.go:joinAs",      // a merge moves the texts
-	"modules/inventory/observe.go:Record",   // a host name heard masks it in the texts kept before (remaskSays)
-	"modules/inventory/manual.go:patchTx",   // a name a person gives masks it in the texts kept before (remaskSays)
-	"modules/inventory/mergesplit.go:Split", // a split gives back a card's texts
+	"modules/inventory/recog.go", "modules/inventory/says.go", "modules/inventory/upnpdesc.go",
+	"modules/inventory/upnppolicy.go:UPnPPolicy", // nothing is asked of a device while suggestions are off: nothing would read the answer
+	"modules/inventory/reads.go:Detail",          // the suggestions of the page
+	"modules/inventory/types.go:(decl)",          // Detail.Suggestions
+	"modules/inventory/service.go:(decl)",        // the fingerprint data of the Service
+	"modules/inventory/service.go:New",           // loads it before the first write
+	"modules/inventory/join.go:joinAs",           // a merge moves the texts
+	"modules/inventory/observe.go:Record",        // a host name heard masks it in the texts kept before (remaskSays)
+	"modules/inventory/manual.go:patchTx",        // a name a person gives masks it in the texts kept before (remaskSays)
+	"modules/inventory/mergesplit.go:Split",      // a split gives back a card's texts
 	"modules/inventory/handlers.go:InventoryPostInventoryDevicesIDSuggestionsKindDismiss",
 	"modules/inventory/handlers.go:InventoryGetInventoryRecog",
 	"modules/inventory/handlers.go:InventoryPutInventoryRecog",

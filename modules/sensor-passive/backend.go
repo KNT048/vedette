@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/knt048/vedette/core/localnet"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/core/store"
@@ -252,6 +253,7 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 	var rejected []sensorlink.Rejected
 	var items []kept
 	var says []observe.Observation // the texts devices stated (sensorlink.SaysFieldPrefix): to the says sink after the observations
+	var locs []observe.Observation // root devices' own LOCATIONs (sensorlink.UPnPLocationField): to the location sink, last
 	allowed := max(0, MaxItemsPerMinute-s.winItems)
 	for i, it := range req.Items {
 		if i >= allowed { // over the cap of the minute: not even read
@@ -271,6 +273,10 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 		}
 		if saysItem(o.Field) { // no flood budget: it never makes a device or a value of one (the inventory drops a text of an unknown MAC)
 			says = append(says, o)
+			continue
+		}
+		if string(o.Field) == sensorlink.UPnPLocationField { // nor does a LOCATION (sensor-active drops one of an unknown card)
+			locs = append(locs, o)
 			continue
 		}
 		items = append(items, kept{index: i, obs: o, claim: capture.Claim{MAC: o.AssetHint.MAC, IP: o.AssetHint.IP, Field: o.Field, Value: o.Value}})
@@ -351,6 +357,7 @@ func (s *Service) Observations(ctx context.Context, req *sensorlink.Observations
 		}
 	}
 	s.recordSays(ctx, says, now) // after the observations: a device the batch's own rows made can receive its text
+	s.recordLocations(ctx, locs, now)
 	s.winItems += len(req.Items)
 	if err := s.advance(ctx, req.Epoch, seq); err != nil {
 		s.log.WarnContext(ctx, "sensor-passive: saving the batch number failed; the batch is in", "error", err)
@@ -374,7 +381,7 @@ func (s *Service) SaysStats() SaysStats {
 	return SaysStats{Handed: s.saysStats.handed.Load(), NoSink: s.saysStats.noSink.Load(), Failed: s.saysStats.failed.Load()}
 }
 
-type saysCounters struct{ handed, noSink, failed atomic.Int64 }
+type saysCounters struct{ handed, noSink, failed, headers atomic.Int64 }
 
 // saysItem reports whether f is the field of a says item.
 func saysItem(f observe.Field) bool { return strings.HasPrefix(string(f), sensorlink.SaysFieldPrefix) }
@@ -400,6 +407,11 @@ func (s *Service) recordSays(ctx context.Context, obs []observe.Observation, now
 		return
 	}
 	s.saysStats.handed.Add(int64(len(rows)))
+	for _, r := range rows {
+		if r.Kind == observe.SaysSIPUA || r.Kind == observe.SaysWebUA || r.Kind == observe.SaysHTTPServer { // the header reader's kinds
+			s.saysStats.headers.Add(1)
+		}
+	}
 	for _, o := range obs {
 		s.repeats.add(o, now)
 	}
@@ -487,6 +499,9 @@ func checkItem(it sensorlink.ObservationItem, now time.Time) (observe.Observatio
 	if strings.HasPrefix(it.Field, sensorlink.SaysFieldPrefix) {
 		return checkSays(o, it, now)
 	}
+	if it.Field == sensorlink.UPnPLocationField {
+		return checkLocation(o, it, now)
+	}
 	f := observe.Field(it.Field)
 	if !observe.ValidField(f) {
 		return o, codeInvalidItem
@@ -528,6 +543,58 @@ func checkSays(o observe.Observation, it sensorlink.ObservationItem, now time.Ti
 	}
 	o.Field, o.Value, o.Source, o.SeenAt, o.Confidence = observe.Field(it.Field), it.Value, observe.Passive, it.SeenAt, 0
 	return o, ""
+}
+
+// checkLocation checks a LOCATION item (sensor-protocol.md 6.2, INV-14): about a MAC and the address it was sent from, a local
+// unicast IPv4; a value of the grammar (sensorlink.ParseUPnPLocationValue) whose host is that address, on a port that may be asked.
+// Its confidence means nothing and is set to 0. o holds the checked MAC and IP.
+func checkLocation(o observe.Observation, it sensorlink.ObservationItem, now time.Time) (observe.Observation, string) {
+	if it.MAC == "" || !o.AssetHint.IP.IsValid() || !localnet.Addr(o.AssetHint.IP) || math.IsNaN(it.Confidence) || it.Confidence < 0 || it.Confidence > 1 {
+		return observe.Observation{}, codeInvalidItem
+	}
+	loc, _, err := sensorlink.ParseUPnPLocationValue(it.Value)
+	if err != nil || loc.IP != o.AssetHint.IP || !sensorlink.UPnPPortAllowed(loc.Port) {
+		return observe.Observation{}, codeInvalidItem
+	}
+	if it.SeenAt.Before(now.Add(-seenBack)) || it.SeenAt.After(now.Add(seenAhead)) {
+		return observe.Observation{}, codeOutOfWindow
+	}
+	o.Field, o.Value, o.Source, o.SeenAt, o.Confidence = observe.Field(it.Field), it.Value, observe.Passive, it.SeenAt, 0
+	return o, ""
+}
+
+// recordLocations hands the checked LOCATIONs of a batch to the location sink (sensor-active). A failure is logged and counted and does
+// not fail the batch: a device announces itself again within the half hour.
+func (s *Service) recordLocations(ctx context.Context, obs []observe.Observation, now time.Time) {
+	if len(obs) == 0 {
+		return
+	}
+	if s.locations == nil {
+		s.locStats.noSink.Add(int64(len(obs)))
+		return
+	}
+	locs := make([]observe.Location, 0, len(obs))
+	for _, o := range obs {
+		l, key, err := sensorlink.ParseUPnPLocationValue(o.Value) // checked by checkLocation: cannot fail
+		if err != nil {
+			continue
+		}
+		locs = append(locs, observe.Location{MAC: o.AssetHint.MAC, IP: o.AssetHint.IP, URL: l.String(), Key: key, HeardAt: o.SeenAt})
+	}
+	if err := s.locations.RecordLocations(ctx, locs); err != nil {
+		s.locStats.failed.Add(int64(len(locs)))
+		s.log.WarnContext(ctx, "sensor-passive: the UPnP description addresses devices announced were not kept; the rest of the batch is in", "count", len(locs), "error", err)
+		return
+	}
+	s.locStats.handed.Add(int64(len(locs)))
+	for _, o := range obs {
+		s.repeats.add(o, now)
+	}
+}
+
+// LocationStats counts what became of the LOCATIONs core took from the sensor (as SaysStats).
+func (s *Service) LocationStats() SaysStats {
+	return SaysStats{Handed: s.locStats.handed.Load(), NoSink: s.locStats.noSink.Load(), Failed: s.locStats.failed.Load()}
 }
 
 // hexByte is the first octet of a MAC in the protocol's form.

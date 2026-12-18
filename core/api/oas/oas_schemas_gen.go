@@ -175765,6 +175765,7 @@ const (
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "httpserver"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm  InventoryGetInventoryDevicesIDOKSuggestionsItemID = "httprealm"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "rtspserver"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc   InventoryGetInventoryDevicesIDOKSuggestionsItemID = "upnpdesc"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKSuggestionsItemID values.
@@ -175782,6 +175783,7 @@ func (InventoryGetInventoryDevicesIDOKSuggestionsItemID) AllValues() []Inventory
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc,
 	}
 }
 
@@ -175811,6 +175813,8 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemID) MarshalText() ([]byte
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -175856,6 +175860,9 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) UnmarshalText(data [
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver
 		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDUpnpdesc
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -175883,6 +175890,7 @@ const (
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "httpserver"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm  InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "httprealm"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "rtspserver"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc   InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "upnpdesc"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind values.
@@ -175900,6 +175908,7 @@ func (InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) AllValues() []I
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc,
 	}
 }
 
@@ -175929,6 +175938,8 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) MarshalText()
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -175973,6 +175984,9 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) UnmarshalTex
 		return nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindUpnpdesc
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -182232,9 +182246,13 @@ type InventoryGetInventorySensorsOKSensorsItem struct {
 	CaptureError NilInventoryGetInventorySensorsOKSensorsItemCaptureError `json:"capture_error"`
 	// True: interface is a stored choice (the SPAN port of Settings → Box network, or the card chosen
 	// with PATCH on a container-only install); false: interface is the default card or null.
-	Chosen      bool   `json:"chosen"`
-	DevicesSeen int    `json:"devices_seen"`
-	ID          string `json:"id"`
+	Chosen      bool `json:"chosen"`
+	DevicesSeen int  `json:"devices_seen"`
+	// What became of the headers the SPAN reader reads.
+	Headers InventoryGetInventorySensorsOKSensorsItemHeaders `json:"headers"`
+	ID      string                                           `json:"id"`
+	// What became of the texts devices state about themselves (suggestions).
+	IdentityTexts InventoryGetInventorySensorsOKSensorsItemIdentityTexts `json:"identity_texts"`
 	// The port the sensor listens on: the card chosen (the SPAN port when SPAN is on), else the default
 	// card, the management port; null: none. Set in Settings → Box network; on a container-only install
 	// with PATCH /inventory/sensors/{id}.
@@ -182256,8 +182274,13 @@ type InventoryGetInventorySensorsOKSensorsItem struct {
 	// container (an appliance after setup or after the module is turned on: the start is being retried,
 	// for up to 10 minutes, or was confirmed less than 3 minutes ago). A container-only install never says
 	// starting: the customer starts it.
-	Status  InventoryGetInventorySensorsOKSensorsItemStatus `json:"status"`
-	Version NilString                                       `json:"version"`
+	Status InventoryGetInventorySensorsOKSensorsItemStatus `json:"status"`
+	// What became of the UPnP description addresses devices announce.
+	UpnpLocations InventoryGetInventorySensorsOKSensorsItemUpnpLocations `json:"upnp_locations"`
+	// What became of the box's requests for the UPnP description each device announces (active discovery,
+	// since core started).
+	UpnpReads InventoryGetInventorySensorsOKSensorsItemUpnpReads `json:"upnp_reads"`
+	Version   NilString                                          `json:"version"`
 }
 
 // GetCaptureError returns the value of CaptureError.
@@ -182275,9 +182298,19 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) GetDevicesSeen() int {
 	return s.DevicesSeen
 }
 
+// GetHeaders returns the value of Headers.
+func (s *InventoryGetInventorySensorsOKSensorsItem) GetHeaders() InventoryGetInventorySensorsOKSensorsItemHeaders {
+	return s.Headers
+}
+
 // GetID returns the value of ID.
 func (s *InventoryGetInventorySensorsOKSensorsItem) GetID() string {
 	return s.ID
+}
+
+// GetIdentityTexts returns the value of IdentityTexts.
+func (s *InventoryGetInventorySensorsOKSensorsItem) GetIdentityTexts() InventoryGetInventorySensorsOKSensorsItemIdentityTexts {
+	return s.IdentityTexts
 }
 
 // GetInterface returns the value of Interface.
@@ -182320,6 +182353,16 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) GetStatus() InventoryGetInve
 	return s.Status
 }
 
+// GetUpnpLocations returns the value of UpnpLocations.
+func (s *InventoryGetInventorySensorsOKSensorsItem) GetUpnpLocations() InventoryGetInventorySensorsOKSensorsItemUpnpLocations {
+	return s.UpnpLocations
+}
+
+// GetUpnpReads returns the value of UpnpReads.
+func (s *InventoryGetInventorySensorsOKSensorsItem) GetUpnpReads() InventoryGetInventorySensorsOKSensorsItemUpnpReads {
+	return s.UpnpReads
+}
+
 // GetVersion returns the value of Version.
 func (s *InventoryGetInventorySensorsOKSensorsItem) GetVersion() NilString {
 	return s.Version
@@ -182340,9 +182383,19 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) SetDevicesSeen(val int) {
 	s.DevicesSeen = val
 }
 
+// SetHeaders sets the value of Headers.
+func (s *InventoryGetInventorySensorsOKSensorsItem) SetHeaders(val InventoryGetInventorySensorsOKSensorsItemHeaders) {
+	s.Headers = val
+}
+
 // SetID sets the value of ID.
 func (s *InventoryGetInventorySensorsOKSensorsItem) SetID(val string) {
 	s.ID = val
+}
+
+// SetIdentityTexts sets the value of IdentityTexts.
+func (s *InventoryGetInventorySensorsOKSensorsItem) SetIdentityTexts(val InventoryGetInventorySensorsOKSensorsItemIdentityTexts) {
+	s.IdentityTexts = val
 }
 
 // SetInterface sets the value of Interface.
@@ -182383,6 +182436,16 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) SetSpanStatus(val InventoryG
 // SetStatus sets the value of Status.
 func (s *InventoryGetInventorySensorsOKSensorsItem) SetStatus(val InventoryGetInventorySensorsOKSensorsItemStatus) {
 	s.Status = val
+}
+
+// SetUpnpLocations sets the value of UpnpLocations.
+func (s *InventoryGetInventorySensorsOKSensorsItem) SetUpnpLocations(val InventoryGetInventorySensorsOKSensorsItemUpnpLocations) {
+	s.UpnpLocations = val
+}
+
+// SetUpnpReads sets the value of UpnpReads.
+func (s *InventoryGetInventorySensorsOKSensorsItem) SetUpnpReads(val InventoryGetInventorySensorsOKSensorsItemUpnpReads) {
+	s.UpnpReads = val
 }
 
 // SetVersion sets the value of Version.
@@ -182443,6 +182506,222 @@ func (s *InventoryGetInventorySensorsOKSensorsItemCaptureError) UnmarshalText(da
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// What became of the headers the SPAN reader reads.
+type InventoryGetInventorySensorsOKSensorsItemHeaders struct {
+	// Left out: over a device's budget. Counted by the sensor since it started and read from its
+	// heartbeat; 0 while it is not online.
+	Budget int `json:"budget"`
+	// Left out: one card for several systems. Counted by the sensor since it started and read from its
+	// heartbeat; 0 while it is not online.
+	Conflict int `json:"conflict"`
+	// Left out: a packet a router forwarded. Counted by the sensor since it started and read from its
+	// heartbeat; 0 while it is not online.
+	Forwarded int `json:"forwarded"`
+	// Header texts (a web server's Server line, a SIP or web User-Agent) core handed to the inventory
+	// since it started.
+	Handed int `json:"handed"`
+	// Left out: a card seen with several addresses. Counted by the sensor since it started and read from
+	// its heartbeat; 0 while it is not online.
+	MultiIP int `json:"multi_ip"`
+	// Left out: a proxy. Counted by the sensor since it started and read from its heartbeat; 0 while it is
+	// not online.
+	Proxy int `json:"proxy"`
+	// Left out: a web server off the box's network. Counted by the sensor since it started and read from
+	// its heartbeat; 0 while it is not online.
+	ServerOfflink int `json:"server_offlink"`
+	// Left out: a card the box has not bound to an address. Counted by the sensor since it started and
+	// read from its heartbeat; 0 while it is not online.
+	Unbound int `json:"unbound"`
+}
+
+// GetBudget returns the value of Budget.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) GetBudget() int {
+	return s.Budget
+}
+
+// GetConflict returns the value of Conflict.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) GetConflict() int {
+	return s.Conflict
+}
+
+// GetForwarded returns the value of Forwarded.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) GetForwarded() int {
+	return s.Forwarded
+}
+
+// GetHanded returns the value of Handed.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) GetHanded() int {
+	return s.Handed
+}
+
+// GetMultiIP returns the value of MultiIP.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) GetMultiIP() int {
+	return s.MultiIP
+}
+
+// GetProxy returns the value of Proxy.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) GetProxy() int {
+	return s.Proxy
+}
+
+// GetServerOfflink returns the value of ServerOfflink.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) GetServerOfflink() int {
+	return s.ServerOfflink
+}
+
+// GetUnbound returns the value of Unbound.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) GetUnbound() int {
+	return s.Unbound
+}
+
+// SetBudget sets the value of Budget.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) SetBudget(val int) {
+	s.Budget = val
+}
+
+// SetConflict sets the value of Conflict.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) SetConflict(val int) {
+	s.Conflict = val
+}
+
+// SetForwarded sets the value of Forwarded.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) SetForwarded(val int) {
+	s.Forwarded = val
+}
+
+// SetHanded sets the value of Handed.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) SetHanded(val int) {
+	s.Handed = val
+}
+
+// SetMultiIP sets the value of MultiIP.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) SetMultiIP(val int) {
+	s.MultiIP = val
+}
+
+// SetProxy sets the value of Proxy.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) SetProxy(val int) {
+	s.Proxy = val
+}
+
+// SetServerOfflink sets the value of ServerOfflink.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) SetServerOfflink(val int) {
+	s.ServerOfflink = val
+}
+
+// SetUnbound sets the value of Unbound.
+func (s *InventoryGetInventorySensorsOKSensorsItemHeaders) SetUnbound(val int) {
+	s.Unbound = val
+}
+
+// What became of the texts devices state about themselves (suggestions).
+type InventoryGetInventorySensorsOKSensorsItemIdentityTexts struct {
+	// Not sent: over the 12 new texts one device may send in an hour. Counted by the sensor since it
+	// started and read from its heartbeat; 0 while it is not online.
+	Budget int `json:"budget"`
+	// Not sent: a host name two cards named. Counted by the sensor since it started and read from its
+	// heartbeat; 0 while it is not online.
+	Conflict int `json:"conflict"`
+	// Texts devices stated about themselves (LLDP, CDP, mDNS, SSDP, DHCP and the header reader) that core
+	// handed to the inventory since it started.
+	Handed int `json:"handed"`
+	// Not sent: an SSDP announcement a router forwarded. Counted by the sensor since it started and read
+	// from its heartbeat; 0 while it is not online.
+	OffLink int `json:"off_link"`
+	// Not sent: a proxy or reflector repeating other devices' mDNS. Counted by the sensor since it started
+	// and read from its heartbeat; 0 while it is not online.
+	Proxy int `json:"proxy"`
+	// Refused by core (an older core does not know the field). Counted by the sensor since it started and
+	// read from its heartbeat; 0 while it is not online.
+	Rejected int `json:"rejected"`
+	// Not sent: 199 bytes or more, possibly cut. Counted by the sensor since it started and read from its
+	// heartbeat; 0 while it is not online.
+	TooLong int `json:"too_long"`
+	// Not sent: an mDNS record not tied to its device. Counted by the sensor since it started and read
+	// from its heartbeat; 0 while it is not online.
+	Unpaired int `json:"unpaired"`
+}
+
+// GetBudget returns the value of Budget.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) GetBudget() int {
+	return s.Budget
+}
+
+// GetConflict returns the value of Conflict.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) GetConflict() int {
+	return s.Conflict
+}
+
+// GetHanded returns the value of Handed.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) GetHanded() int {
+	return s.Handed
+}
+
+// GetOffLink returns the value of OffLink.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) GetOffLink() int {
+	return s.OffLink
+}
+
+// GetProxy returns the value of Proxy.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) GetProxy() int {
+	return s.Proxy
+}
+
+// GetRejected returns the value of Rejected.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) GetRejected() int {
+	return s.Rejected
+}
+
+// GetTooLong returns the value of TooLong.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) GetTooLong() int {
+	return s.TooLong
+}
+
+// GetUnpaired returns the value of Unpaired.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) GetUnpaired() int {
+	return s.Unpaired
+}
+
+// SetBudget sets the value of Budget.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) SetBudget(val int) {
+	s.Budget = val
+}
+
+// SetConflict sets the value of Conflict.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) SetConflict(val int) {
+	s.Conflict = val
+}
+
+// SetHanded sets the value of Handed.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) SetHanded(val int) {
+	s.Handed = val
+}
+
+// SetOffLink sets the value of OffLink.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) SetOffLink(val int) {
+	s.OffLink = val
+}
+
+// SetProxy sets the value of Proxy.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) SetProxy(val int) {
+	s.Proxy = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// SetTooLong sets the value of TooLong.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) SetTooLong(val int) {
+	s.TooLong = val
+}
+
+// SetUnpaired sets the value of Unpaired.
+func (s *InventoryGetInventorySensorsOKSensorsItemIdentityTexts) SetUnpaired(val int) {
+	s.Unpaired = val
 }
 
 // Live mirrored-traffic health, the same as Settings → Box network.
@@ -182602,6 +182881,169 @@ func (s *InventoryGetInventorySensorsOKSensorsItemStatus) UnmarshalText(data []b
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// What became of the UPnP description addresses devices announce.
+type InventoryGetInventorySensorsOKSensorsItemUpnpLocations struct {
+	// Left out: another host, a name, or a port that is never asked. Counted by the sensor since it
+	// started and read from its heartbeat; 0 while it is not online.
+	BadLocation int `json:"bad_location"`
+	// Root devices' own UPnP description addresses core handed to active discovery since it started.
+	Handed int `json:"handed"`
+	// Left out: not a root device. Counted by the sensor since it started and read from its heartbeat; 0
+	// while it is not online.
+	NotRoot int `json:"not_root"`
+	// Left out: a device of another network, read by its card only. Counted by the sensor since it started
+	// and read from its heartbeat; 0 while it is not online.
+	OffLink int `json:"off_link"`
+	// Refused by core. Counted by the sensor since it started and read from its heartbeat; 0 while it is
+	// not online.
+	Rejected int `json:"rejected"`
+}
+
+// GetBadLocation returns the value of BadLocation.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpLocations) GetBadLocation() int {
+	return s.BadLocation
+}
+
+// GetHanded returns the value of Handed.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpLocations) GetHanded() int {
+	return s.Handed
+}
+
+// GetNotRoot returns the value of NotRoot.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpLocations) GetNotRoot() int {
+	return s.NotRoot
+}
+
+// GetOffLink returns the value of OffLink.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpLocations) GetOffLink() int {
+	return s.OffLink
+}
+
+// GetRejected returns the value of Rejected.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpLocations) GetRejected() int {
+	return s.Rejected
+}
+
+// SetBadLocation sets the value of BadLocation.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpLocations) SetBadLocation(val int) {
+	s.BadLocation = val
+}
+
+// SetHanded sets the value of Handed.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpLocations) SetHanded(val int) {
+	s.Handed = val
+}
+
+// SetNotRoot sets the value of NotRoot.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpLocations) SetNotRoot(val int) {
+	s.NotRoot = val
+}
+
+// SetOffLink sets the value of OffLink.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpLocations) SetOffLink(val int) {
+	s.OffLink = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpLocations) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// What became of the box's requests for the UPnP description each device announces (active discovery,
+// since core started).
+type InventoryGetInventorySensorsOKSensorsItemUpnpReads struct {
+	// Requests whose description was read.
+	Answered int `json:"answered"`
+	// Requests sent (one web request each).
+	Asked int `json:"asked"`
+	// Requests that failed, by outcome: timeout, refused, status, redirect, too_big, encoding, not_xml,
+	// parse, mac_moved, off_link, error.
+	Failed InventoryGetInventorySensorsOKSensorsItemUpnpReadsFailed `json:"failed"`
+	// Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored,
+	// by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid,
+	// off, rate, ….
+	NotAsked InventoryGetInventorySensorsOKSensorsItemUpnpReadsNotAsked `json:"not_asked"`
+	// Requests kept until the device may be asked.
+	Pending int `json:"pending"`
+}
+
+// GetAnswered returns the value of Answered.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReads) GetAnswered() int {
+	return s.Answered
+}
+
+// GetAsked returns the value of Asked.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReads) GetAsked() int {
+	return s.Asked
+}
+
+// GetFailed returns the value of Failed.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReads) GetFailed() InventoryGetInventorySensorsOKSensorsItemUpnpReadsFailed {
+	return s.Failed
+}
+
+// GetNotAsked returns the value of NotAsked.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReads) GetNotAsked() InventoryGetInventorySensorsOKSensorsItemUpnpReadsNotAsked {
+	return s.NotAsked
+}
+
+// GetPending returns the value of Pending.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReads) GetPending() int {
+	return s.Pending
+}
+
+// SetAnswered sets the value of Answered.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReads) SetAnswered(val int) {
+	s.Answered = val
+}
+
+// SetAsked sets the value of Asked.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReads) SetAsked(val int) {
+	s.Asked = val
+}
+
+// SetFailed sets the value of Failed.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReads) SetFailed(val InventoryGetInventorySensorsOKSensorsItemUpnpReadsFailed) {
+	s.Failed = val
+}
+
+// SetNotAsked sets the value of NotAsked.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReads) SetNotAsked(val InventoryGetInventorySensorsOKSensorsItemUpnpReadsNotAsked) {
+	s.NotAsked = val
+}
+
+// SetPending sets the value of Pending.
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReads) SetPending(val int) {
+	s.Pending = val
+}
+
+// Requests that failed, by outcome: timeout, refused, status, redirect, too_big, encoding, not_xml,
+// parse, mac_moved, off_link, error.
+type InventoryGetInventorySensorsOKSensorsItemUpnpReadsFailed map[string]int
+
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReadsFailed) init() InventoryGetInventorySensorsOKSensorsItemUpnpReadsFailed {
+	m := *s
+	if m == nil {
+		m = map[string]int{}
+		*s = m
+	}
+	return m
+}
+
+// Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored,
+// by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid,
+// off, rate, ….
+type InventoryGetInventorySensorsOKSensorsItemUpnpReadsNotAsked map[string]int
+
+func (s *InventoryGetInventorySensorsOKSensorsItemUpnpReadsNotAsked) init() InventoryGetInventorySensorsOKSensorsItemUpnpReadsNotAsked {
+	m := *s
+	if m == nil {
+		m = map[string]int{}
+		*s = m
+	}
+	return m
 }
 
 type InventoryGetInventorySettingsOK struct {
@@ -185458,9 +185900,13 @@ type InventoryPatchInventorySensorsIDOK struct {
 	CaptureError NilInventoryPatchInventorySensorsIDOKCaptureError `json:"capture_error"`
 	// True: interface is a stored choice (the SPAN port of Settings → Box network, or the card chosen
 	// with PATCH on a container-only install); false: interface is the default card or null.
-	Chosen      bool   `json:"chosen"`
-	DevicesSeen int    `json:"devices_seen"`
-	ID          string `json:"id"`
+	Chosen      bool `json:"chosen"`
+	DevicesSeen int  `json:"devices_seen"`
+	// What became of the headers the SPAN reader reads.
+	Headers InventoryPatchInventorySensorsIDOKHeaders `json:"headers"`
+	ID      string                                    `json:"id"`
+	// What became of the texts devices state about themselves (suggestions).
+	IdentityTexts InventoryPatchInventorySensorsIDOKIdentityTexts `json:"identity_texts"`
 	// The port the sensor listens on: the card chosen (the SPAN port when SPAN is on), else the default
 	// card, the management port; null: none. Set in Settings → Box network; on a container-only install
 	// with PATCH /inventory/sensors/{id}.
@@ -185482,8 +185928,13 @@ type InventoryPatchInventorySensorsIDOK struct {
 	// container (an appliance after setup or after the module is turned on: the start is being retried,
 	// for up to 10 minutes, or was confirmed less than 3 minutes ago). A container-only install never says
 	// starting: the customer starts it.
-	Status  InventoryPatchInventorySensorsIDOKStatus `json:"status"`
-	Version NilString                                `json:"version"`
+	Status InventoryPatchInventorySensorsIDOKStatus `json:"status"`
+	// What became of the UPnP description addresses devices announce.
+	UpnpLocations InventoryPatchInventorySensorsIDOKUpnpLocations `json:"upnp_locations"`
+	// What became of the box's requests for the UPnP description each device announces (active discovery,
+	// since core started).
+	UpnpReads InventoryPatchInventorySensorsIDOKUpnpReads `json:"upnp_reads"`
+	Version   NilString                                   `json:"version"`
 }
 
 // GetCaptureError returns the value of CaptureError.
@@ -185501,9 +185952,19 @@ func (s *InventoryPatchInventorySensorsIDOK) GetDevicesSeen() int {
 	return s.DevicesSeen
 }
 
+// GetHeaders returns the value of Headers.
+func (s *InventoryPatchInventorySensorsIDOK) GetHeaders() InventoryPatchInventorySensorsIDOKHeaders {
+	return s.Headers
+}
+
 // GetID returns the value of ID.
 func (s *InventoryPatchInventorySensorsIDOK) GetID() string {
 	return s.ID
+}
+
+// GetIdentityTexts returns the value of IdentityTexts.
+func (s *InventoryPatchInventorySensorsIDOK) GetIdentityTexts() InventoryPatchInventorySensorsIDOKIdentityTexts {
+	return s.IdentityTexts
 }
 
 // GetInterface returns the value of Interface.
@@ -185546,6 +186007,16 @@ func (s *InventoryPatchInventorySensorsIDOK) GetStatus() InventoryPatchInventory
 	return s.Status
 }
 
+// GetUpnpLocations returns the value of UpnpLocations.
+func (s *InventoryPatchInventorySensorsIDOK) GetUpnpLocations() InventoryPatchInventorySensorsIDOKUpnpLocations {
+	return s.UpnpLocations
+}
+
+// GetUpnpReads returns the value of UpnpReads.
+func (s *InventoryPatchInventorySensorsIDOK) GetUpnpReads() InventoryPatchInventorySensorsIDOKUpnpReads {
+	return s.UpnpReads
+}
+
 // GetVersion returns the value of Version.
 func (s *InventoryPatchInventorySensorsIDOK) GetVersion() NilString {
 	return s.Version
@@ -185566,9 +186037,19 @@ func (s *InventoryPatchInventorySensorsIDOK) SetDevicesSeen(val int) {
 	s.DevicesSeen = val
 }
 
+// SetHeaders sets the value of Headers.
+func (s *InventoryPatchInventorySensorsIDOK) SetHeaders(val InventoryPatchInventorySensorsIDOKHeaders) {
+	s.Headers = val
+}
+
 // SetID sets the value of ID.
 func (s *InventoryPatchInventorySensorsIDOK) SetID(val string) {
 	s.ID = val
+}
+
+// SetIdentityTexts sets the value of IdentityTexts.
+func (s *InventoryPatchInventorySensorsIDOK) SetIdentityTexts(val InventoryPatchInventorySensorsIDOKIdentityTexts) {
+	s.IdentityTexts = val
 }
 
 // SetInterface sets the value of Interface.
@@ -185609,6 +186090,16 @@ func (s *InventoryPatchInventorySensorsIDOK) SetSpanStatus(val InventoryPatchInv
 // SetStatus sets the value of Status.
 func (s *InventoryPatchInventorySensorsIDOK) SetStatus(val InventoryPatchInventorySensorsIDOKStatus) {
 	s.Status = val
+}
+
+// SetUpnpLocations sets the value of UpnpLocations.
+func (s *InventoryPatchInventorySensorsIDOK) SetUpnpLocations(val InventoryPatchInventorySensorsIDOKUpnpLocations) {
+	s.UpnpLocations = val
+}
+
+// SetUpnpReads sets the value of UpnpReads.
+func (s *InventoryPatchInventorySensorsIDOK) SetUpnpReads(val InventoryPatchInventorySensorsIDOKUpnpReads) {
+	s.UpnpReads = val
 }
 
 // SetVersion sets the value of Version.
@@ -185669,6 +186160,222 @@ func (s *InventoryPatchInventorySensorsIDOKCaptureError) UnmarshalText(data []by
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// What became of the headers the SPAN reader reads.
+type InventoryPatchInventorySensorsIDOKHeaders struct {
+	// Left out: over a device's budget. Counted by the sensor since it started and read from its
+	// heartbeat; 0 while it is not online.
+	Budget int `json:"budget"`
+	// Left out: one card for several systems. Counted by the sensor since it started and read from its
+	// heartbeat; 0 while it is not online.
+	Conflict int `json:"conflict"`
+	// Left out: a packet a router forwarded. Counted by the sensor since it started and read from its
+	// heartbeat; 0 while it is not online.
+	Forwarded int `json:"forwarded"`
+	// Header texts (a web server's Server line, a SIP or web User-Agent) core handed to the inventory
+	// since it started.
+	Handed int `json:"handed"`
+	// Left out: a card seen with several addresses. Counted by the sensor since it started and read from
+	// its heartbeat; 0 while it is not online.
+	MultiIP int `json:"multi_ip"`
+	// Left out: a proxy. Counted by the sensor since it started and read from its heartbeat; 0 while it is
+	// not online.
+	Proxy int `json:"proxy"`
+	// Left out: a web server off the box's network. Counted by the sensor since it started and read from
+	// its heartbeat; 0 while it is not online.
+	ServerOfflink int `json:"server_offlink"`
+	// Left out: a card the box has not bound to an address. Counted by the sensor since it started and
+	// read from its heartbeat; 0 while it is not online.
+	Unbound int `json:"unbound"`
+}
+
+// GetBudget returns the value of Budget.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) GetBudget() int {
+	return s.Budget
+}
+
+// GetConflict returns the value of Conflict.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) GetConflict() int {
+	return s.Conflict
+}
+
+// GetForwarded returns the value of Forwarded.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) GetForwarded() int {
+	return s.Forwarded
+}
+
+// GetHanded returns the value of Handed.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) GetHanded() int {
+	return s.Handed
+}
+
+// GetMultiIP returns the value of MultiIP.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) GetMultiIP() int {
+	return s.MultiIP
+}
+
+// GetProxy returns the value of Proxy.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) GetProxy() int {
+	return s.Proxy
+}
+
+// GetServerOfflink returns the value of ServerOfflink.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) GetServerOfflink() int {
+	return s.ServerOfflink
+}
+
+// GetUnbound returns the value of Unbound.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) GetUnbound() int {
+	return s.Unbound
+}
+
+// SetBudget sets the value of Budget.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) SetBudget(val int) {
+	s.Budget = val
+}
+
+// SetConflict sets the value of Conflict.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) SetConflict(val int) {
+	s.Conflict = val
+}
+
+// SetForwarded sets the value of Forwarded.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) SetForwarded(val int) {
+	s.Forwarded = val
+}
+
+// SetHanded sets the value of Handed.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) SetHanded(val int) {
+	s.Handed = val
+}
+
+// SetMultiIP sets the value of MultiIP.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) SetMultiIP(val int) {
+	s.MultiIP = val
+}
+
+// SetProxy sets the value of Proxy.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) SetProxy(val int) {
+	s.Proxy = val
+}
+
+// SetServerOfflink sets the value of ServerOfflink.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) SetServerOfflink(val int) {
+	s.ServerOfflink = val
+}
+
+// SetUnbound sets the value of Unbound.
+func (s *InventoryPatchInventorySensorsIDOKHeaders) SetUnbound(val int) {
+	s.Unbound = val
+}
+
+// What became of the texts devices state about themselves (suggestions).
+type InventoryPatchInventorySensorsIDOKIdentityTexts struct {
+	// Not sent: over the 12 new texts one device may send in an hour. Counted by the sensor since it
+	// started and read from its heartbeat; 0 while it is not online.
+	Budget int `json:"budget"`
+	// Not sent: a host name two cards named. Counted by the sensor since it started and read from its
+	// heartbeat; 0 while it is not online.
+	Conflict int `json:"conflict"`
+	// Texts devices stated about themselves (LLDP, CDP, mDNS, SSDP, DHCP and the header reader) that core
+	// handed to the inventory since it started.
+	Handed int `json:"handed"`
+	// Not sent: an SSDP announcement a router forwarded. Counted by the sensor since it started and read
+	// from its heartbeat; 0 while it is not online.
+	OffLink int `json:"off_link"`
+	// Not sent: a proxy or reflector repeating other devices' mDNS. Counted by the sensor since it started
+	// and read from its heartbeat; 0 while it is not online.
+	Proxy int `json:"proxy"`
+	// Refused by core (an older core does not know the field). Counted by the sensor since it started and
+	// read from its heartbeat; 0 while it is not online.
+	Rejected int `json:"rejected"`
+	// Not sent: 199 bytes or more, possibly cut. Counted by the sensor since it started and read from its
+	// heartbeat; 0 while it is not online.
+	TooLong int `json:"too_long"`
+	// Not sent: an mDNS record not tied to its device. Counted by the sensor since it started and read
+	// from its heartbeat; 0 while it is not online.
+	Unpaired int `json:"unpaired"`
+}
+
+// GetBudget returns the value of Budget.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) GetBudget() int {
+	return s.Budget
+}
+
+// GetConflict returns the value of Conflict.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) GetConflict() int {
+	return s.Conflict
+}
+
+// GetHanded returns the value of Handed.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) GetHanded() int {
+	return s.Handed
+}
+
+// GetOffLink returns the value of OffLink.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) GetOffLink() int {
+	return s.OffLink
+}
+
+// GetProxy returns the value of Proxy.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) GetProxy() int {
+	return s.Proxy
+}
+
+// GetRejected returns the value of Rejected.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) GetRejected() int {
+	return s.Rejected
+}
+
+// GetTooLong returns the value of TooLong.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) GetTooLong() int {
+	return s.TooLong
+}
+
+// GetUnpaired returns the value of Unpaired.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) GetUnpaired() int {
+	return s.Unpaired
+}
+
+// SetBudget sets the value of Budget.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) SetBudget(val int) {
+	s.Budget = val
+}
+
+// SetConflict sets the value of Conflict.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) SetConflict(val int) {
+	s.Conflict = val
+}
+
+// SetHanded sets the value of Handed.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) SetHanded(val int) {
+	s.Handed = val
+}
+
+// SetOffLink sets the value of OffLink.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) SetOffLink(val int) {
+	s.OffLink = val
+}
+
+// SetProxy sets the value of Proxy.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) SetProxy(val int) {
+	s.Proxy = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// SetTooLong sets the value of TooLong.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) SetTooLong(val int) {
+	s.TooLong = val
+}
+
+// SetUnpaired sets the value of Unpaired.
+func (s *InventoryPatchInventorySensorsIDOKIdentityTexts) SetUnpaired(val int) {
+	s.Unpaired = val
 }
 
 // Live mirrored-traffic health, the same as Settings → Box network.
@@ -185828,6 +186535,169 @@ func (s *InventoryPatchInventorySensorsIDOKStatus) UnmarshalText(data []byte) er
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// What became of the UPnP description addresses devices announce.
+type InventoryPatchInventorySensorsIDOKUpnpLocations struct {
+	// Left out: another host, a name, or a port that is never asked. Counted by the sensor since it
+	// started and read from its heartbeat; 0 while it is not online.
+	BadLocation int `json:"bad_location"`
+	// Root devices' own UPnP description addresses core handed to active discovery since it started.
+	Handed int `json:"handed"`
+	// Left out: not a root device. Counted by the sensor since it started and read from its heartbeat; 0
+	// while it is not online.
+	NotRoot int `json:"not_root"`
+	// Left out: a device of another network, read by its card only. Counted by the sensor since it started
+	// and read from its heartbeat; 0 while it is not online.
+	OffLink int `json:"off_link"`
+	// Refused by core. Counted by the sensor since it started and read from its heartbeat; 0 while it is
+	// not online.
+	Rejected int `json:"rejected"`
+}
+
+// GetBadLocation returns the value of BadLocation.
+func (s *InventoryPatchInventorySensorsIDOKUpnpLocations) GetBadLocation() int {
+	return s.BadLocation
+}
+
+// GetHanded returns the value of Handed.
+func (s *InventoryPatchInventorySensorsIDOKUpnpLocations) GetHanded() int {
+	return s.Handed
+}
+
+// GetNotRoot returns the value of NotRoot.
+func (s *InventoryPatchInventorySensorsIDOKUpnpLocations) GetNotRoot() int {
+	return s.NotRoot
+}
+
+// GetOffLink returns the value of OffLink.
+func (s *InventoryPatchInventorySensorsIDOKUpnpLocations) GetOffLink() int {
+	return s.OffLink
+}
+
+// GetRejected returns the value of Rejected.
+func (s *InventoryPatchInventorySensorsIDOKUpnpLocations) GetRejected() int {
+	return s.Rejected
+}
+
+// SetBadLocation sets the value of BadLocation.
+func (s *InventoryPatchInventorySensorsIDOKUpnpLocations) SetBadLocation(val int) {
+	s.BadLocation = val
+}
+
+// SetHanded sets the value of Handed.
+func (s *InventoryPatchInventorySensorsIDOKUpnpLocations) SetHanded(val int) {
+	s.Handed = val
+}
+
+// SetNotRoot sets the value of NotRoot.
+func (s *InventoryPatchInventorySensorsIDOKUpnpLocations) SetNotRoot(val int) {
+	s.NotRoot = val
+}
+
+// SetOffLink sets the value of OffLink.
+func (s *InventoryPatchInventorySensorsIDOKUpnpLocations) SetOffLink(val int) {
+	s.OffLink = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *InventoryPatchInventorySensorsIDOKUpnpLocations) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// What became of the box's requests for the UPnP description each device announces (active discovery,
+// since core started).
+type InventoryPatchInventorySensorsIDOKUpnpReads struct {
+	// Requests whose description was read.
+	Answered int `json:"answered"`
+	// Requests sent (one web request each).
+	Asked int `json:"asked"`
+	// Requests that failed, by outcome: timeout, refused, status, redirect, too_big, encoding, not_xml,
+	// parse, mac_moved, off_link, error.
+	Failed InventoryPatchInventorySensorsIDOKUpnpReadsFailed `json:"failed"`
+	// Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored,
+	// by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid,
+	// off, rate, ….
+	NotAsked InventoryPatchInventorySensorsIDOKUpnpReadsNotAsked `json:"not_asked"`
+	// Requests kept until the device may be asked.
+	Pending int `json:"pending"`
+}
+
+// GetAnswered returns the value of Answered.
+func (s *InventoryPatchInventorySensorsIDOKUpnpReads) GetAnswered() int {
+	return s.Answered
+}
+
+// GetAsked returns the value of Asked.
+func (s *InventoryPatchInventorySensorsIDOKUpnpReads) GetAsked() int {
+	return s.Asked
+}
+
+// GetFailed returns the value of Failed.
+func (s *InventoryPatchInventorySensorsIDOKUpnpReads) GetFailed() InventoryPatchInventorySensorsIDOKUpnpReadsFailed {
+	return s.Failed
+}
+
+// GetNotAsked returns the value of NotAsked.
+func (s *InventoryPatchInventorySensorsIDOKUpnpReads) GetNotAsked() InventoryPatchInventorySensorsIDOKUpnpReadsNotAsked {
+	return s.NotAsked
+}
+
+// GetPending returns the value of Pending.
+func (s *InventoryPatchInventorySensorsIDOKUpnpReads) GetPending() int {
+	return s.Pending
+}
+
+// SetAnswered sets the value of Answered.
+func (s *InventoryPatchInventorySensorsIDOKUpnpReads) SetAnswered(val int) {
+	s.Answered = val
+}
+
+// SetAsked sets the value of Asked.
+func (s *InventoryPatchInventorySensorsIDOKUpnpReads) SetAsked(val int) {
+	s.Asked = val
+}
+
+// SetFailed sets the value of Failed.
+func (s *InventoryPatchInventorySensorsIDOKUpnpReads) SetFailed(val InventoryPatchInventorySensorsIDOKUpnpReadsFailed) {
+	s.Failed = val
+}
+
+// SetNotAsked sets the value of NotAsked.
+func (s *InventoryPatchInventorySensorsIDOKUpnpReads) SetNotAsked(val InventoryPatchInventorySensorsIDOKUpnpReadsNotAsked) {
+	s.NotAsked = val
+}
+
+// SetPending sets the value of Pending.
+func (s *InventoryPatchInventorySensorsIDOKUpnpReads) SetPending(val int) {
+	s.Pending = val
+}
+
+// Requests that failed, by outcome: timeout, refused, status, redirect, too_big, encoding, not_xml,
+// parse, mac_moved, off_link, error.
+type InventoryPatchInventorySensorsIDOKUpnpReadsFailed map[string]int
+
+func (s *InventoryPatchInventorySensorsIDOKUpnpReadsFailed) init() InventoryPatchInventorySensorsIDOKUpnpReadsFailed {
+	m := *s
+	if m == nil {
+		m = map[string]int{}
+		*s = m
+	}
+	return m
+}
+
+// Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored,
+// by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid,
+// off, rate, ….
+type InventoryPatchInventorySensorsIDOKUpnpReadsNotAsked map[string]int
+
+func (s *InventoryPatchInventorySensorsIDOKUpnpReadsNotAsked) init() InventoryPatchInventorySensorsIDOKUpnpReadsNotAsked {
+	m := *s
+	if m == nil {
+		m = map[string]int{}
+		*s = m
+	}
+	return m
 }
 
 type InventoryPatchInventorySensorsIDReq struct {
@@ -189200,6 +190070,7 @@ const (
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "httpserver"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm  InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "httprealm"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "rtspserver"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindUpnpdesc   InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "upnpdesc"
 )
 
 // AllValues returns all InventoryPostInventoryDevicesIDSuggestionsKindDismissKind values.
@@ -189217,6 +190088,7 @@ func (InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) AllValues() []I
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindUpnpdesc,
 	}
 }
 
@@ -189246,6 +190118,8 @@ func (s InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) MarshalText()
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm:
 		return []byte(s), nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindUpnpdesc:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -189290,6 +190164,9 @@ func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) UnmarshalTex
 		return nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver:
 		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindUpnpdesc:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindUpnpdesc
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

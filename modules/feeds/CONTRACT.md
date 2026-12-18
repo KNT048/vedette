@@ -812,6 +812,22 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   release read through the product's `version_map` ("8u512" = 1.8.0_512), or `unaffected`; a train whose release the product's
   scheme does not read, or reads as another release line, gives no row (counted). `TestOpenJDKStatements`, `TestOpenJDKLinesPull`.
   A line source may be marked `raise_only` (line-sources.json, `LineCover.RaiseOnly`): its statements can open a finding but never close or downgrade one. Findings keeps its affected rows and the fix release they name, and reads every fixed, not affected, outside-the-ranges, absent-convention or unlisted-line verdict of it as deciding nothing (findings M-13). Default false; no shipped source sets it yet.
+- **INV-63** Device makers' security bulletins (`vendor-bulletins`, on by default, every 6 hours, rank `vendor`, listed `semver_range`,
+  absent `unknown`, `raise_only`, line rule `major.minor`; `lines_bulletins.go`) are never read from the makers' sites by a box: the
+  project's feed tool reads MikroTik's security notices and RouterOS changelogs into `bulletins.json` (`core/bulletinfacts`: per fact a
+  CVE, a catalogue product, the release that fixes it, the first affected release when the page names one, the page's day and
+  address), which the release key signs (statement header `vedette bulletin facts v1`) and the feed repository's latest GitHub release
+  carries. The box fetches it as it fetches the OpenJDK facts (`signedFacts`: only while a device runs a product the source is read
+  for, RouterOS; file and `.minisig` under their caps; `Deps.VerifyRelease` over `bulletinfacts.Statement` before
+  `bulletinfacts.Parse`; an older version refused; a 404 before any applied version is an ok pull noting the facts are not published
+  yet). Per (product, CVE) one statement, linking the page of its newest fact and dated by it; per fact one explicit `affected` row on
+  the release line of its fixed release (`Fixed` that release; `Introduced` its first affected release only when that reads as a
+  release of the same line before the fix; of two fixes on one line the lower), the line cut by the source's rule where the product has
+  no trains (line-sources.json `line`, the same cut findings reads by). A fact whose fixed release does not read as a release of the
+  product in this build (`bulletinfacts.Release`) gives no row (counted). No row is ever `unaffected`, and a line no fact names gets no
+  row: "7.25 includes the fix" does not say 7.24 ever shipped the flaw, and a raise-only row there would open a finding nothing can
+  close, so other lines are left to the other sources. It is the first shipped `raise_only` source: its rows open findings and close
+  none (findings M-13). `TestBulletinStatements`, `TestBulletinStatements_WhatIsLeftOut`, `TestBulletinLinesPull`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:

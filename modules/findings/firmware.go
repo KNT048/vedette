@@ -203,6 +203,12 @@ func (f *fwName) unread(c CPE, af Affected, ver string) bool {
 	if af.HardwareRead && len(af.Hardware) > 0 && !slices.ContainsFunc(af.Hardware, f.hardwareHolds) {
 		return true
 	}
+	return otherNotation(c, af, ver)
+}
+
+// otherNotation says a bound of row af (parsed c), or the one version it names, is written in another notation than ver
+// (versionscheme.SameShape): the row cannot be read against the line, though it may be about it.
+func otherNotation(c CPE, af Affected, ver string) bool {
 	r := af.Range
 	if r.IsZero() {
 		lit, ok := c.Version.Literal()
@@ -217,6 +223,23 @@ func (f *fwName) unread(c CPE, af Affected, ver string) bool {
 		}
 	}
 	return false
+}
+
+// fwNotationUnread says row af (parsed c) names the line's derived firmware, NVD's hardware list (when read) holds its model, and the row
+// is written in another notation than the line (otherNotation): a row that may be about the device and cannot be read, so the closing
+// gate takes no proof from the other rows beside it. A row whose hardware list leaves the model out is about other hardware, not this.
+func (in swInfo) fwNotationUnread(c CPE, af Affected) bool {
+	f := fwOf(in.ids)
+	if f == nil {
+		return false
+	}
+	if own, _ := f.applies(c); !own {
+		return false
+	}
+	if af.HardwareRead && len(af.Hardware) > 0 && !slices.ContainsFunc(af.Hardware, f.hardwareHolds) {
+		return false
+	}
+	return otherNotation(c, af, in.ver)
 }
 
 // zeroStart says start bound b is 0 written in any number of groups ("0", "0.0", "0.0.0"): the CVE format's "from the first version",

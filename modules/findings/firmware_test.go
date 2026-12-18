@@ -396,6 +396,13 @@ func TestFirmware_AnUnreadRowHoldsTheOthersProofs(t *testing.T) {
 	if would, cause, _ := gateWould(a, s, in, v, []*gateShadow{rangeProofs(in, v, keyIDs(v))}); would == "not_affected" {
 		t.Errorf("gate %s (%s): the readable row proved not affected beside a row it cannot read", would, cause)
 	}
+	// a row whose hardware list leaves the model out is about other hardware: it holds nothing, and the model's own row past the fix closes
+	other := fwVuln("CVE-2026-0304", Affected{CPE: cpe, Range: VersionRange{EndExcl: "4.10"}, Hardware: []string{"hp:m426fdw"}, HardwareRead: true},
+		Affected{CPE: cpe, Range: VersionRange{EndExcl: "20180101"}, Hardware: []string{"hp:m426fdw"}, HardwareRead: true},
+		Affected{CPE: cpe, Range: VersionRange{EndExcl: "4.10"}, Hardware: []string{"hp:m426fdn"}, HardwareRead: true})
+	if would, cause, _ := gateWould(a, s, in, other, []*gateShadow{rangeProofs(in, other, keyIDs(other))}); would != "not_affected" {
+		t.Errorf("gate %s (%s): rows of other hardware held the model's own proof", would, cause)
+	}
 	dated := fwDevice("HP", "hp", "M426fdn", "94:57:a5:68:6c:ab", "HP LaserJet M426fdn firmware 20170728", "20170728")
 	if got, _ := fwCVEs(t, dated, fwVuln("CVE-2026-0303", Affected{CPE: cpe, Range: VersionRange{StartIncl: "0.0", EndExcl: "20180101"}})); len(got) != 1 {
 		t.Errorf("a range from 0.0 in the line's own notation: findings %v, want one", got)

@@ -254,6 +254,18 @@ describe('Possible findings under Needs review', () => {
     expect(within(fail).getByRole('link', { name: 'Check the AI model' })).toHaveAttribute('href', '/settings/ai')
   })
 
+  it('a person\'s check that runs while the automatic research rests reads as running, not paused', async () => {
+    const { server } = await import('@/test/server')
+    const { http, HttpResponse } = await import('msw')
+    const run = { running: true, total: 40, done: 5, lines_total: 40, lines_done: 5, advisory: 0, proposals: 0, readings: 0, undecided: 0, failed: 0, stopped: null, by: 'admin', started_at: '2026-12-18T03:00:00Z', finished_at: null }
+    server.use(http.get('*/api/v1/findings/possible/check', () => HttpResponse.json({ ready: true, reason: null, run, last_failure: null, paused_until: '2026-12-18T03:45:00Z' })))
+    renderApp('/findings?tab=review')
+    await review()
+    const status = await screen.findByTestId('ai-status', {}, T)
+    expect(await within(status).findByText('Your AI is checking 5 of 40', {}, T)).toBeInTheDocument()
+    expect(within(status).queryByText(/Paused/)).toBeNull()
+  })
+
   it('the last check says only what it decided: no line of zeros', async () => {
     const { server } = await import('@/test/server')
     const { http, HttpResponse } = await import('msw')

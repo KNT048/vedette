@@ -2,108 +2,146 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"strings"
+	"sync"
 	"time"
 
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/ai/provider"
 )
 
 // Profile health from real calls. A connection test sends a few tokens, so a profile can pass it and still fail every real call (a
-// gateway that cuts a long answer, a model that cannot answer in the format a job needs). The Profiles page shows, next to the last
-// test, what the profile's real calls of the last 24 hours did, from the activity log; and a profile whose background calls all failed
-// for an hour raises one notice a day.
+// gateway that cuts a long answer, a model that cannot answer in the format a job needs). The router notes every request it hands to a
+// profile and how it ended (callLog); the Profiles page shows, next to the last test, what the profile's requests of the last 24 hours
+// did, and a profile whose requests of the last hour all failed raises one notice a day. Counted per request, not per activity row: a
+// primary that fails before its fallback answers is a failure of the primary. Only the provider's own outcome counts: a request the
+// caller cancelled, or one never sent (a cap, the privacy rule), is not the profile's doing. Kept in memory: since the box started.
 
-// healthWindow is the span of real calls a profile's health reads.
+// healthWindow is the span of requests a profile's health reads.
 const healthWindow = 24 * time.Hour
 
-// ProfileHealth is what a profile's real calls (connection tests left out) did in the last 24 hours. nil on a profile with no call.
+// callLogMax caps the requests kept per profile: a day of a busy box's automatic work fits.
+const callLogMax = 2000
+
+// ProfileHealth is what a profile's requests (connection tests left out) did in the last 24 hours since the box started. nil on a
+// profile with no request.
 type ProfileHealth struct {
-	Calls  int     `json:"calls"`   // calls that reached the profile
-	Failed int     `json:"failed"`  // of them, failed with no usable answer
-	LastOK *string `json:"last_ok"` // when its last call answered; nil when none did in the window
-	// LastFailure is its last failed call: when, and the box's own sentence for it (the activity log's summary); nil when none failed.
+	Calls  int     `json:"calls"`   // requests the profile got
+	Failed int     `json:"failed"`  // of them, failed by the provider (an error, a timeout, an answer that could not be read)
+	LastOK *string `json:"last_ok"` // when its last request answered; nil when none did
+	// LastFailure is its last failed request: when, and the box's own sentence (the profile, the kind of failure, the HTTP status, never
+	// the provider's text); nil when none failed.
 	LastFailure *HealthFailure `json:"last_failure"`
 }
 
-// HealthFailure is one failed call as the health shows it.
+// HealthFailure is one failed request as the health shows it.
 type HealthFailure struct {
 	At     string `json:"at"`
 	Reason string `json:"reason"`
 }
 
-// profileHealth reads the health of every profile with a real call since `since`, by profile id. Rows of a request that was never sent
-// (outcome not_sent or capped) and connection tests are left out. trigger narrows the rows to a trigger prefix ("" = every call).
-func (s *Service) profileHealth(ctx context.Context, since time.Time, trigger string) (map[string]*ProfileHealth, error) {
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT profile_id, result, ts, summary FROM ai_activity
-		WHERE ts >= ? AND profile_id IS NOT NULL AND profile_id <> '' AND job <> 'connection-test' AND outcome IS NULL
-		AND substr(trigger, 1, ?) = ? ORDER BY seq`, store.FormatTS(since), len(trigger), trigger)
+type callRec struct {
+	at     time.Time
+	ok     bool
+	reason string
+}
+
+// callLog is the requests of each profile, by profile id.
+type callLog struct {
+	mu sync.Mutex
+	by map[string][]callRec
+}
+
+// note records one request of profile p that ended with err. A refusal is an answer of the model, a cancelled or never-finished call
+// the caller's doing: neither counts.
+func (l *callLog) note(p Profile, at time.Time, err error) {
+	rec := callRec{at: at, ok: err == nil}
 	if err != nil {
-		return nil, fmt.Errorf("ai: read the profiles' calls: %w", err)
+		var pe *provider.Error
+		if !errors.As(err, &pe) || errors.Is(pe, provider.ErrRefused) {
+			return
+		}
+		rec.reason = p.Name + ": " + pe.Kind.Error()
+		if pe.Status != 0 {
+			rec.reason += fmt.Sprintf(" (HTTP %d)", pe.Status)
+		}
 	}
-	defer func() { _ = rows.Close() }()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.by == nil {
+		l.by = map[string][]callRec{}
+	}
+	rs := append(l.by[p.ID], rec)
+	cut := 0
+	for cut < len(rs) && (at.Sub(rs[cut].at) > healthWindow || len(rs)-cut > callLogMax) {
+		cut++
+	}
+	l.by[p.ID] = append([]callRec(nil), rs[cut:]...)
+}
+
+// health is the health of every profile with a request since `since`.
+func (l *callLog) health(since time.Time) map[string]*ProfileHealth {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	out := map[string]*ProfileHealth{}
-	for rows.Next() {
-		var id, result, ts, summary string
-		if err := rows.Scan(&id, &result, &ts, &summary); err != nil {
-			return nil, fmt.Errorf("ai: read the profiles' calls: %w", err)
-		}
-		h := out[id]
-		if h == nil {
-			h = &ProfileHealth{}
-			out[id] = h
-		}
-		h.Calls++
-		if result == string(ResultError) {
+	for id, rs := range l.by {
+		var h ProfileHealth
+		for _, r := range rs {
+			if r.at.Before(since) {
+				continue
+			}
+			h.Calls++
+			at := store.FormatTS(r.at)
+			if r.ok {
+				h.LastOK = &at
+				continue
+			}
 			h.Failed++
-			h.LastFailure = &HealthFailure{At: ts, Reason: failureReason(summary)}
-			continue
+			h.LastFailure = &HealthFailure{At: at, Reason: r.reason}
 		}
-		at := ts
-		h.LastOK = &at
+		if h.Calls > 0 {
+			out[id] = &h
+		}
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("ai: read the profiles' calls: %w", err)
-	}
-	return out, nil
+	return out
 }
 
-// failureReason is the reason of a failed call as the activity log words it, from the profiles' reasons on (without the job's own
-// tag and the "No profile answered: " before them).
-func failureReason(summary string) string {
-	if _, after, ok := strings.Cut(summary, "No profile answered: "); ok {
-		summary = after
-	}
-	return cleanLine(summary, 300)
+// observed is a provider whose every request is noted in the call log.
+type observed struct {
+	inner provider.Provider
+	p     Profile
+	log   *callLog
+	now   func() time.Time
 }
 
-// ProfilesWithHealth is Profiles with each profile's health of the last 24 hours (GET /ai/profiles). A health that cannot be read
-// leaves every profile's health nil: the list itself still answers.
-func (s *Service) ProfilesWithHealth(ctx context.Context) []ProfileView {
+func (o observed) Complete(ctx context.Context, r provider.Request) (provider.Response, error) {
+	resp, err := o.inner.Complete(ctx, r)
+	o.log.note(o.p, o.now(), err)
+	return resp, err
+}
+
+func (o observed) String() string { return "provider(observed)" }
+
+// ProfilesWithHealth is Profiles with each profile's health of the last 24 hours (GET /ai/profiles).
+func (s *Service) ProfilesWithHealth(_ context.Context) []ProfileView {
 	views := s.Profiles()
-	hs, err := s.profileHealth(ctx, s.cfg.Clock().Add(-healthWindow), "")
-	if err != nil {
-		s.cfg.Log.WarnContext(ctx, "ai: the profiles' health could not be read", "error", err)
-		return views
-	}
+	hs := s.calls.health(s.cfg.Clock().Add(-healthWindow))
 	for i := range views {
 		views[i].Health = hs[views[i].ID]
 	}
 	return views
 }
 
-// failingNoticeCalls is how many background calls of the last hour, all failed, make a profile's notice: fewer is a passing fault.
+// failingNoticeCalls is how many requests of the last hour, all failed, make a profile's notice: fewer is a passing fault.
 const failingNoticeCalls = 3
 
-// watchFailing raises one notice a day per profile whose background calls of the last hour all failed (at least failingNoticeCalls):
-// the box's own work (research, identification, reading) is not getting done, and nothing else would tell a person. Run by the budget
-// watch, every 5 minutes.
+// watchFailing raises one notice a day per profile whose requests of the last hour all failed (at least failingNoticeCalls): the box's
+// own work (research, identification, reading) and a person's questions are not getting answered, and nothing else would tell. Run by
+// the budget watch, every 5 minutes.
 func (s *Service) watchFailing(ctx context.Context) error {
 	now := s.cfg.Clock()
-	hs, err := s.profileHealth(ctx, now.Add(-time.Hour), "system:")
-	if err != nil {
-		return err
-	}
+	hs := s.calls.health(now.Add(-time.Hour))
 	day := now.In(s.loc).Format("2006-01-02")
 	names := map[string]string{}
 	for _, p := range s.snap.Load().profiles {
@@ -114,10 +152,10 @@ func (s *Service) watchFailing(ctx context.Context) error {
 		if !ok || h.Calls < failingNoticeCalls || h.Failed < h.Calls {
 			continue
 		}
-		title := fmt.Sprintf("The AI model %q failed every background call for the last hour", name)
-		text := fmt.Sprintf("%d of %d calls of the box's own AI work (checking possible findings, identifying software, reading advisories) "+
-			"failed in the last hour. The last one: %s. The work waits and is asked again later. Open Settings, AI: test the model, or route "+
-			"the jobs to another model or add a fallback.", h.Failed, h.Calls, h.LastFailure.Reason)
+		title := fmt.Sprintf("The AI model %q failed every call for the last hour", name)
+		text := fmt.Sprintf("%d of %d requests to it failed in the last hour, so the box's AI work (checking possible findings, identifying "+
+			"software, reading advisories) is not getting done. The last one: %s. The work waits and is asked again later. Open Settings, AI: "+
+			"test the model, or route the jobs to another model or add a fallback.", h.Failed, h.Calls, h.LastFailure.Reason)
 		if err := s.cfg.Alert(ctx, "ai-profile-failing-"+day+"-"+id, title, text, false); err != nil {
 			return err
 		}

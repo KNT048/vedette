@@ -3946,9 +3946,10 @@ type AiGetAiProfilesOKItemsItem struct {
 	// Openai = Chat Completions, anthropic = Messages, gemini = generateContent.
 	APIStyle AiGetAiProfilesOKItemsItemAPIStyle `json:"api_style"`
 	BaseURL  string                             `json:"base_url"`
-	// What the profile's real calls did in the last 24 hours, from the activity log: a profile can pass
-	// its connection test and still fail real calls (a gateway that cuts a long answer). Only GET
-	// /ai/profiles fills it; null when it made no call, or in the answer of a write.
+	// What the profile's real requests did in the last 24 hours (since the box started), counted per
+	// request so a primary that fails before its fallback answers counts: a profile can pass its
+	// connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles
+	// fills it; null when it got no request, or in the answer of a write.
 	Health NilAiGetAiProfilesOKItemsItemHealth `json:"health"`
 	ID     string                              `json:"id"`
 	// Last 4 characters of the key; the full key is never returned (SYS-4). null = no key yet (valid for
@@ -4166,9 +4167,10 @@ func (s *AiGetAiProfilesOKItemsItemAPIStyle) UnmarshalText(data []byte) error {
 }
 
 type AiGetAiProfilesOKItemsItemHealth struct {
-	// Real calls (connection tests left out) that reached the profile in the last 24 hours.
+	// Requests the profile got in the last 24 hours since the box started (connection tests, refusals,
+	// cancelled and never-sent calls left out).
 	Calls int `json:"calls"`
-	// Of them, calls that failed with no usable answer.
+	// Of them, requests the provider failed: an error, a timeout, an answer that could not be read.
 	Failed int `json:"failed"`
 	// Its last failed call; null when none failed.
 	LastFailure NilAiGetAiProfilesOKItemsItemHealthLastFailure `json:"last_failure"`
@@ -8918,9 +8920,10 @@ type AiPostAiProfilesOK struct {
 	// Openai = Chat Completions, anthropic = Messages, gemini = generateContent.
 	APIStyle AiPostAiProfilesOKAPIStyle `json:"api_style"`
 	BaseURL  string                     `json:"base_url"`
-	// What the profile's real calls did in the last 24 hours, from the activity log: a profile can pass
-	// its connection test and still fail real calls (a gateway that cuts a long answer). Only GET
-	// /ai/profiles fills it; null when it made no call, or in the answer of a write.
+	// What the profile's real requests did in the last 24 hours (since the box started), counted per
+	// request so a primary that fails before its fallback answers counts: a profile can pass its
+	// connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles
+	// fills it; null when it got no request, or in the answer of a write.
 	Health NilAiPostAiProfilesOKHealth `json:"health"`
 	ID     string                      `json:"id"`
 	// Last 4 characters of the key; the full key is never returned (SYS-4). null = no key yet (valid for
@@ -9138,9 +9141,10 @@ func (s *AiPostAiProfilesOKAPIStyle) UnmarshalText(data []byte) error {
 }
 
 type AiPostAiProfilesOKHealth struct {
-	// Real calls (connection tests left out) that reached the profile in the last 24 hours.
+	// Requests the profile got in the last 24 hours since the box started (connection tests, refusals,
+	// cancelled and never-sent calls left out).
 	Calls int `json:"calls"`
-	// Of them, calls that failed with no usable answer.
+	// Of them, requests the provider failed: an error, a timeout, an answer that could not be read.
 	Failed int `json:"failed"`
 	// Its last failed call; null when none failed.
 	LastFailure NilAiPostAiProfilesOKHealthLastFailure `json:"last_failure"`
@@ -12740,9 +12744,10 @@ type AiPutAiProfilesIDOK struct {
 	// Openai = Chat Completions, anthropic = Messages, gemini = generateContent.
 	APIStyle AiPutAiProfilesIDOKAPIStyle `json:"api_style"`
 	BaseURL  string                      `json:"base_url"`
-	// What the profile's real calls did in the last 24 hours, from the activity log: a profile can pass
-	// its connection test and still fail real calls (a gateway that cuts a long answer). Only GET
-	// /ai/profiles fills it; null when it made no call, or in the answer of a write.
+	// What the profile's real requests did in the last 24 hours (since the box started), counted per
+	// request so a primary that fails before its fallback answers counts: a profile can pass its
+	// connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles
+	// fills it; null when it got no request, or in the answer of a write.
 	Health NilAiPutAiProfilesIDOKHealth `json:"health"`
 	ID     string                       `json:"id"`
 	// Last 4 characters of the key; the full key is never returned (SYS-4). null = no key yet (valid for
@@ -12960,9 +12965,10 @@ func (s *AiPutAiProfilesIDOKAPIStyle) UnmarshalText(data []byte) error {
 }
 
 type AiPutAiProfilesIDOKHealth struct {
-	// Real calls (connection tests left out) that reached the profile in the last 24 hours.
+	// Requests the profile got in the last 24 hours since the box started (connection tests, refusals,
+	// cancelled and never-sent calls left out).
 	Calls int `json:"calls"`
-	// Of them, calls that failed with no usable answer.
+	// Of them, requests the provider failed: an error, a timeout, an answer that could not be read.
 	Failed int `json:"failed"`
 	// Its last failed call; null when none failed.
 	LastFailure NilAiPutAiProfilesIDOKHealthLastFailure `json:"last_failure"`
@@ -116307,8 +116313,9 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) UnmarshalText(data 
 }
 
 type FindingsGetFindingsPossibleCheckOK struct {
-	// The last AI call of a check that failed since the box started: its items wait for their retry. Shown
-	// only, it decides nothing; null when none failed.
+	// The last AI call of a check that failed since the box started and since the AI last answered: its
+	// items wait for their retry. Shown only, it decides nothing; null when none failed or the AI answered
+	// since.
 	LastFailure NilFindingsGetFindingsPossibleCheckOKLastFailure `json:"last_failure"`
 	// The research worker rests until then after a stop (AI calls failed in a row, a budget reached); a
 	// person's check still runs. null when it does not rest.
@@ -116373,7 +116380,8 @@ func (s *FindingsGetFindingsPossibleCheckOK) SetRun(val NilFindingsGetFindingsPo
 
 type FindingsGetFindingsPossibleCheckOKLastFailure struct {
 	At time.Time `json:"at"`
-	// The box's own sentence for the failed AI call (the profile, the kind of failure, the HTTP status).
+	// The box's own sentence for the failed AI call: the profile, the kind of failure, the HTTP status,
+	// and the provider's error message scrubbed of keys when it gave one.
 	Reason string `json:"reason"`
 }
 

@@ -1397,6 +1397,9 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 			continue
 		}
 		streak.Store(0)
+		s.check.mu.Lock()
+		s.check.lastFail = nil // the AI answers again: an older failure no longer explains anything
+		s.check.mu.Unlock()
 		s.hold(keys, time.Time{}, "", "")
 		if slices.ContainsFunc(ans.Steps, func(st ResearchStep) bool { return st.Web != "" && st.Web != "none" && st.Error == "" }) {
 			webRead[vendor] = true

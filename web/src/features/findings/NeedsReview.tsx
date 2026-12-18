@@ -151,8 +151,9 @@ function AiStatus({ counts }: { counts: PossibleCounts }) {
   const run = s?.run
   const parts: ReactNode[] = []
   if (s && !s.ready) parts.push(<Fragment key="no">{s.reason ?? t('possible.check.notReady')} <Link to="/settings/ai" className="link">{t('possible.check.setUp')}</Link></Fragment>)
-  else if (s?.paused_until) parts.push(<span key="paused" role="status" className="text-warn">{t('nr.ai.paused', { when: fmtDateTime(s.paused_until), why: run?.stopped ?? '' })}</span>)
+  // a person's check runs while the automatic research rests: a running check is said first
   else if (run?.running) parts.push(<span key="run" role="status">{t(run.failed ? 'nr.ai.runningFailed' : 'nr.ai.running', { done: fmt(run.done), total: fmt(run.total), failed: fmt(run.failed) })}</span>)
+  else if (s?.paused_until) parts.push(<span key="paused" role="status" className="text-warn">{t(run?.stopped ? 'nr.ai.paused' : 'nr.ai.pausedNoWhy', { when: fmtDateTime(s.paused_until), why: run?.stopped ?? '' })}</span>)
   else if (run?.finished_at) parts.push(<span key="last">{t(run.stopped ? 'nr.ai.stopped' : 'nr.ai.last', { date: fmtDate(run.finished_at), why: run.stopped })}</span>)
   else parts.push(<span key="idle">{t('nr.ai.idle')}</span>)
   // the AI's calls fail: say the last failure and where to fix it, instead of letting "checking" stand for work that is not getting done

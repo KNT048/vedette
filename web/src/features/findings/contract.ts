@@ -752,8 +752,8 @@ export const PossibleCheckState = z.object({
   ready: z.boolean().describe('A check can run now (the AI assistant on, a profile for explaining findings)'),
   reason: z.string().nullable().describe('Why not, when ready is false'),
   run: PossibleCheckRun.nullable().describe('The last check since the box started; null when none'),
-  last_failure: z.object({ at: iso, reason: z.string().describe("The box's own sentence for the failed AI call (the profile, the kind of failure, the HTTP status)") }).nullable()
-    .describe('The last AI call of a check that failed since the box started: its items wait for their retry. Shown only, it decides nothing; null when none failed'),
+  last_failure: z.object({ at: iso, reason: z.string().describe("The box's own sentence for the failed AI call: the profile, the kind of failure, the HTTP status, and the provider's error message scrubbed of keys when it gave one") }).nullable()
+    .describe('The last AI call of a check that failed since the box started and since the AI last answered: its items wait for their retry. Shown only, it decides nothing; null when none failed or the AI answered since'),
   paused_until: iso.nullable().describe('The research worker rests until then after a stop (AI calls failed in a row, a budget reached); a person\'s check still runs. null when it does not rest'),
 })
 export const ReviewList = z.object({

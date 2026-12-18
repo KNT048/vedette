@@ -20,12 +20,12 @@ export const AiProfile = z.object({
   last_test: z.object({ at: iso, ok: z.boolean(), detail: z.string().describe("On failure the box's own sentence, which may name the server's host but never the key or the provider's raw text; empty on success") }).nullable()
     .describe('Last connection test of the profile as saved (S-AI-1). null = not tested since it was added or its address, model, key or place changed. A test the same admin ran in the Add or Edit dialog of exactly the settings saved (within 15 minutes) counts; the request cannot carry one'),
   health: z.object({
-    calls: z.number().int().min(0).describe('Real calls (connection tests left out) that reached the profile in the last 24 hours'),
-    failed: z.number().int().min(0).describe('Of them, calls that failed with no usable answer'),
+    calls: z.number().int().min(0).describe('Requests the profile got in the last 24 hours since the box started (connection tests, refusals, cancelled and never-sent calls left out)'),
+    failed: z.number().int().min(0).describe('Of them, requests the provider failed: an error, a timeout, an answer that could not be read'),
     last_ok: iso.nullable().describe('When its last call answered; null when none did in the 24 hours'),
     last_failure: z.object({ at: iso, reason: z.string().describe("The box's own sentence for the failure (the activity log's), never the key") }).nullable()
       .describe('Its last failed call; null when none failed'),
-  }).nullable().describe("What the profile's real calls did in the last 24 hours, from the activity log: a profile can pass its connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles fills it; null when it made no call, or in the answer of a write"),
+  }).nullable().describe("What the profile's real requests did in the last 24 hours (since the box started), counted per request so a primary that fails before its fallback answers counts: a profile can pass its connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles fills it; null when it got no request, or in the answer of a write"),
 })
 export const ProfileInput = z.object({
   id: z.string().optional().describe('Present when editing or testing a saved profile: leave the key blank to keep the old key, only while the provider type and the server address (scheme, host and port) stay the same; another address needs the key entered again'),

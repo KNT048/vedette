@@ -6066,13 +6066,13 @@
                                     "type": "integer",
                                     "minimum": 0,
                                     "maximum": 9007199254740991,
-                                    "description": "Real calls (connection tests left out) that reached the profile in the last 24 hours"
+                                    "description": "Requests the profile got in the last 24 hours since the box started (connection tests, refusals, cancelled and never-sent calls left out)"
                                   },
                                   "failed": {
                                     "type": "integer",
                                     "minimum": 0,
                                     "maximum": 9007199254740991,
-                                    "description": "Of them, calls that failed with no usable answer"
+                                    "description": "Of them, requests the provider failed: an error, a timeout, an answer that could not be read"
                                   },
                                   "last_ok": {
                                     "anyOf": [
@@ -6127,7 +6127,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "What the profile's real calls did in the last 24 hours, from the activity log: a profile can pass its connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles fills it; null when it made no call, or in the answer of a write"
+                            "description": "What the profile's real requests did in the last 24 hours (since the box started), counted per request so a primary that fails before its fallback answers counts: a profile can pass its connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles fills it; null when it got no request, or in the answer of a write"
                           }
                         },
                         "required": [
@@ -6379,13 +6379,13 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991,
-                              "description": "Real calls (connection tests left out) that reached the profile in the last 24 hours"
+                              "description": "Requests the profile got in the last 24 hours since the box started (connection tests, refusals, cancelled and never-sent calls left out)"
                             },
                             "failed": {
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991,
-                              "description": "Of them, calls that failed with no usable answer"
+                              "description": "Of them, requests the provider failed: an error, a timeout, an answer that could not be read"
                             },
                             "last_ok": {
                               "anyOf": [
@@ -6440,7 +6440,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "What the profile's real calls did in the last 24 hours, from the activity log: a profile can pass its connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles fills it; null when it made no call, or in the answer of a write"
+                      "description": "What the profile's real requests did in the last 24 hours (since the box started), counted per request so a primary that fails before its fallback answers counts: a profile can pass its connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles fills it; null when it got no request, or in the answer of a write"
                     }
                   },
                   "required": [
@@ -6765,13 +6765,13 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991,
-                              "description": "Real calls (connection tests left out) that reached the profile in the last 24 hours"
+                              "description": "Requests the profile got in the last 24 hours since the box started (connection tests, refusals, cancelled and never-sent calls left out)"
                             },
                             "failed": {
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991,
-                              "description": "Of them, calls that failed with no usable answer"
+                              "description": "Of them, requests the provider failed: an error, a timeout, an answer that could not be read"
                             },
                             "last_ok": {
                               "anyOf": [
@@ -6826,7 +6826,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "What the profile's real calls did in the last 24 hours, from the activity log: a profile can pass its connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles fills it; null when it made no call, or in the answer of a write"
+                      "description": "What the profile's real requests did in the last 24 hours (since the box started), counted per request so a primary that fails before its fallback answers counts: a profile can pass its connection test and still fail real calls (a gateway that cuts a long answer). Only GET /ai/profiles fills it; null when it got no request, or in the answer of a write"
                     }
                   },
                   "required": [
@@ -64179,7 +64179,7 @@
                             },
                             "reason": {
                               "type": "string",
-                              "description": "The box's own sentence for the failed AI call (the profile, the kind of failure, the HTTP status)"
+                              "description": "The box's own sentence for the failed AI call: the profile, the kind of failure, the HTTP status, and the provider's error message scrubbed of keys when it gave one"
                             }
                           },
                           "required": [
@@ -64192,7 +64192,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "The last AI call of a check that failed since the box started: its items wait for their retry. Shown only, it decides nothing; null when none failed"
+                      "description": "The last AI call of a check that failed since the box started and since the AI last answered: its items wait for their retry. Shown only, it decides nothing; null when none failed or the AI answered since"
                     },
                     "paused_until": {
                       "anyOf": [

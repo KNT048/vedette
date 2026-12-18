@@ -1646,6 +1646,7 @@
       "running": "Your AI is checking {{done}} of {{total}}",
       "runningFailed": "Your AI is checking {{done}} of {{total}}; {{failed}} could not be checked and wait for a retry",
       "paused": "Paused until {{when}}: {{why}}",
+      "pausedNoWhy": "The automatic check is paused until {{when}}",
       "lastFailure": "The AI's last call failed {{when}}.",
       "fix": "Check the AI model",
       "last": "Last check {{date}}",

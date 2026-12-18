@@ -108,7 +108,8 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     const md = readFileSync(resolve(__dirname, '../../../../PRIVACY.md'), 'utf8').split('\n').find((l) => l.startsWith('**Mirror port traffic stays on the box.**'))
     const note = (core as { privacy: { mirrorNote: { bodyInfo: string } } }).privacy.mirrorNote
     expect(note.bodyInfo).toBe(plain(md!))
-    expect(note.bodyInfo).toContain('never the content of the traffic')
+    expect(note.bodyInfo).toContain('It never reads or keeps pages, files, cookies, web addresses, accounts or messages.')
+    expect(note.bodyInfo).toContain('from devices on your own network only')
     expect(note.bodyInfo).toContain('keeps only the matches')
   })
   it('the package-origin paragraph is word for word on the page', () => {

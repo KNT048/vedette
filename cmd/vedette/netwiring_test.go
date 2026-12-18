@@ -159,7 +159,7 @@ func TestWiringWithoutAHostCoreDoesNotReadItsOwnInterfaces(t *testing.T) {
 		t.Fatalf("Interfaces = %v %v, want no cards and no error", got, err)
 	}
 	x, filters, err := netHost{box: s.d.Network}.SpanOptions(t.Context())
-	if err != nil || !x.DNS || !x.Flows || len(filters) != 0 {
+	if err != nil || !x.DNS || !x.Flows || !x.Headers || len(filters) != 0 { // the headers switch reaches the sensor, on by default
 		t.Errorf("options = %+v %v %v", x, filters, err)
 	}
 }

@@ -16950,8 +16950,11 @@ func (s *CoreGetCoreNetworkOKSpan) SetMemoryMB(val int) {
 
 // What is read from mirrored traffic. Packet contents are never stored.
 type CoreGetCoreNetworkOKSpanExtract struct {
-	DNS      bool `json:"dns"`
-	Flows    bool `json:"flows"`
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
 	HTTPHost bool `json:"http_host"`
 	TLSSni   bool `json:"tls_sni"`
 }
@@ -16964,6 +16967,11 @@ func (s *CoreGetCoreNetworkOKSpanExtract) GetDNS() bool {
 // GetFlows returns the value of Flows.
 func (s *CoreGetCoreNetworkOKSpanExtract) GetFlows() bool {
 	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CoreGetCoreNetworkOKSpanExtract) GetHeaders() bool {
+	return s.Headers
 }
 
 // GetHTTPHost returns the value of HTTPHost.
@@ -16984,6 +16992,11 @@ func (s *CoreGetCoreNetworkOKSpanExtract) SetDNS(val bool) {
 // SetFlows sets the value of Flows.
 func (s *CoreGetCoreNetworkOKSpanExtract) SetFlows(val bool) {
 	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CoreGetCoreNetworkOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
 }
 
 // SetHTTPHost sets the value of HTTPHost.
@@ -31036,8 +31049,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpan) SetMemoryMB(val int) {
 
 // What is read from mirrored traffic. Packet contents are never stored.
 type CorePostCoreNetworkBoxAddressForgetOKSpanExtract struct {
-	DNS      bool `json:"dns"`
-	Flows    bool `json:"flows"`
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
 	HTTPHost bool `json:"http_host"`
 	TLSSni   bool `json:"tls_sni"`
 }
@@ -31050,6 +31066,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) GetDNS() bool {
 // GetFlows returns the value of Flows.
 func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) GetFlows() bool {
 	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) GetHeaders() bool {
+	return s.Headers
 }
 
 // GetHTTPHost returns the value of HTTPHost.
@@ -31070,6 +31091,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) SetDNS(val bool) {
 // SetFlows sets the value of Flows.
 func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) SetFlows(val bool) {
 	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
 }
 
 // SetHTTPHost sets the value of HTTPHost.
@@ -31992,8 +32018,11 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpan) SetMemoryMB(val int) {
 
 // What is read from mirrored traffic. Packet contents are never stored.
 type CorePostCoreNetworkManagementConfirmOKSpanExtract struct {
-	DNS      bool `json:"dns"`
-	Flows    bool `json:"flows"`
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
 	HTTPHost bool `json:"http_host"`
 	TLSSni   bool `json:"tls_sni"`
 }
@@ -32006,6 +32035,11 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) GetDNS() bool {
 // GetFlows returns the value of Flows.
 func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) GetFlows() bool {
 	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) GetHeaders() bool {
+	return s.Headers
 }
 
 // GetHTTPHost returns the value of HTTPHost.
@@ -32026,6 +32060,11 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) SetDNS(val bool) {
 // SetFlows sets the value of Flows.
 func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) SetFlows(val bool) {
 	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
 }
 
 // SetHTTPHost sets the value of HTTPHost.
@@ -32934,8 +32973,11 @@ func (s *CorePostCoreNetworkManagementRevertOKSpan) SetMemoryMB(val int) {
 
 // What is read from mirrored traffic. Packet contents are never stored.
 type CorePostCoreNetworkManagementRevertOKSpanExtract struct {
-	DNS      bool `json:"dns"`
-	Flows    bool `json:"flows"`
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
 	HTTPHost bool `json:"http_host"`
 	TLSSni   bool `json:"tls_sni"`
 }
@@ -32948,6 +32990,11 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) GetDNS() bool {
 // GetFlows returns the value of Flows.
 func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) GetFlows() bool {
 	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) GetHeaders() bool {
+	return s.Headers
 }
 
 // GetHTTPHost returns the value of HTTPHost.
@@ -32968,6 +33015,11 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) SetDNS(val bool) {
 // SetFlows sets the value of Flows.
 func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) SetFlows(val bool) {
 	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
 }
 
 // SetHTTPHost sets the value of HTTPHost.
@@ -44209,8 +44261,11 @@ func (s *CorePutCoreNetworkBoxAddressOKSpan) SetMemoryMB(val int) {
 
 // What is read from mirrored traffic. Packet contents are never stored.
 type CorePutCoreNetworkBoxAddressOKSpanExtract struct {
-	DNS      bool `json:"dns"`
-	Flows    bool `json:"flows"`
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
 	HTTPHost bool `json:"http_host"`
 	TLSSni   bool `json:"tls_sni"`
 }
@@ -44223,6 +44278,11 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) GetDNS() bool {
 // GetFlows returns the value of Flows.
 func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) GetFlows() bool {
 	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) GetHeaders() bool {
+	return s.Headers
 }
 
 // GetHTTPHost returns the value of HTTPHost.
@@ -44243,6 +44303,11 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) SetDNS(val bool) {
 // SetFlows sets the value of Flows.
 func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) SetFlows(val bool) {
 	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
 }
 
 // SetHTTPHost sets the value of HTTPHost.
@@ -45167,8 +45232,11 @@ func (s *CorePutCoreNetworkInterfacesOKSpan) SetMemoryMB(val int) {
 
 // What is read from mirrored traffic. Packet contents are never stored.
 type CorePutCoreNetworkInterfacesOKSpanExtract struct {
-	DNS      bool `json:"dns"`
-	Flows    bool `json:"flows"`
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
 	HTTPHost bool `json:"http_host"`
 	TLSSni   bool `json:"tls_sni"`
 }
@@ -45181,6 +45249,11 @@ func (s *CorePutCoreNetworkInterfacesOKSpanExtract) GetDNS() bool {
 // GetFlows returns the value of Flows.
 func (s *CorePutCoreNetworkInterfacesOKSpanExtract) GetFlows() bool {
 	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePutCoreNetworkInterfacesOKSpanExtract) GetHeaders() bool {
+	return s.Headers
 }
 
 // GetHTTPHost returns the value of HTTPHost.
@@ -45201,6 +45274,11 @@ func (s *CorePutCoreNetworkInterfacesOKSpanExtract) SetDNS(val bool) {
 // SetFlows sets the value of Flows.
 func (s *CorePutCoreNetworkInterfacesOKSpanExtract) SetFlows(val bool) {
 	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePutCoreNetworkInterfacesOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
 }
 
 // SetHTTPHost sets the value of HTTPHost.
@@ -46182,8 +46260,11 @@ func (s *CorePutCoreNetworkManagementOKSpan) SetMemoryMB(val int) {
 
 // What is read from mirrored traffic. Packet contents are never stored.
 type CorePutCoreNetworkManagementOKSpanExtract struct {
-	DNS      bool `json:"dns"`
-	Flows    bool `json:"flows"`
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
 	HTTPHost bool `json:"http_host"`
 	TLSSni   bool `json:"tls_sni"`
 }
@@ -46196,6 +46277,11 @@ func (s *CorePutCoreNetworkManagementOKSpanExtract) GetDNS() bool {
 // GetFlows returns the value of Flows.
 func (s *CorePutCoreNetworkManagementOKSpanExtract) GetFlows() bool {
 	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePutCoreNetworkManagementOKSpanExtract) GetHeaders() bool {
+	return s.Headers
 }
 
 // GetHTTPHost returns the value of HTTPHost.
@@ -46216,6 +46302,11 @@ func (s *CorePutCoreNetworkManagementOKSpanExtract) SetDNS(val bool) {
 // SetFlows sets the value of Flows.
 func (s *CorePutCoreNetworkManagementOKSpanExtract) SetFlows(val bool) {
 	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePutCoreNetworkManagementOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
 }
 
 // SetHTTPHost sets the value of HTTPHost.
@@ -47237,8 +47328,11 @@ func (s *CorePutCoreNetworkNtpOKSpan) SetMemoryMB(val int) {
 
 // What is read from mirrored traffic. Packet contents are never stored.
 type CorePutCoreNetworkNtpOKSpanExtract struct {
-	DNS      bool `json:"dns"`
-	Flows    bool `json:"flows"`
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
 	HTTPHost bool `json:"http_host"`
 	TLSSni   bool `json:"tls_sni"`
 }
@@ -47251,6 +47345,11 @@ func (s *CorePutCoreNetworkNtpOKSpanExtract) GetDNS() bool {
 // GetFlows returns the value of Flows.
 func (s *CorePutCoreNetworkNtpOKSpanExtract) GetFlows() bool {
 	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePutCoreNetworkNtpOKSpanExtract) GetHeaders() bool {
+	return s.Headers
 }
 
 // GetHTTPHost returns the value of HTTPHost.
@@ -47271,6 +47370,11 @@ func (s *CorePutCoreNetworkNtpOKSpanExtract) SetDNS(val bool) {
 // SetFlows sets the value of Flows.
 func (s *CorePutCoreNetworkNtpOKSpanExtract) SetFlows(val bool) {
 	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePutCoreNetworkNtpOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
 }
 
 // SetHTTPHost sets the value of HTTPHost.
@@ -48246,8 +48350,11 @@ func (s *CorePutCoreNetworkSpanOKSpan) SetMemoryMB(val int) {
 
 // What is read from mirrored traffic. Packet contents are never stored.
 type CorePutCoreNetworkSpanOKSpanExtract struct {
-	DNS      bool `json:"dns"`
-	Flows    bool `json:"flows"`
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
 	HTTPHost bool `json:"http_host"`
 	TLSSni   bool `json:"tls_sni"`
 }
@@ -48260,6 +48367,11 @@ func (s *CorePutCoreNetworkSpanOKSpanExtract) GetDNS() bool {
 // GetFlows returns the value of Flows.
 func (s *CorePutCoreNetworkSpanOKSpanExtract) GetFlows() bool {
 	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePutCoreNetworkSpanOKSpanExtract) GetHeaders() bool {
+	return s.Headers
 }
 
 // GetHTTPHost returns the value of HTTPHost.
@@ -48280,6 +48392,11 @@ func (s *CorePutCoreNetworkSpanOKSpanExtract) SetDNS(val bool) {
 // SetFlows sets the value of Flows.
 func (s *CorePutCoreNetworkSpanOKSpanExtract) SetFlows(val bool) {
 	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePutCoreNetworkSpanOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
 }
 
 // SetHTTPHost sets the value of HTTPHost.
@@ -48580,13 +48697,12 @@ func (s *CorePutCoreNetworkSpanOKUnmanagedReason) UnmarshalText(data []byte) err
 }
 
 type CorePutCoreNetworkSpanReq struct {
-	CPUPercent int  `json:"cpu_percent"`
-	Enabled    bool `json:"enabled"`
-	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CorePutCoreNetworkSpanReqExtract       `json:"extract"`
-	Filters   []CorePutCoreNetworkSpanReqFiltersItem `json:"filters"`
-	Interface NilString                              `json:"interface"`
-	MemoryMB  int                                    `json:"memory_mb"`
+	CPUPercent int                                    `json:"cpu_percent"`
+	Enabled    bool                                   `json:"enabled"`
+	Extract    CorePutCoreNetworkSpanReqExtract       `json:"extract"`
+	Filters    []CorePutCoreNetworkSpanReqFiltersItem `json:"filters"`
+	Interface  NilString                              `json:"interface"`
+	MemoryMB   int                                    `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -48649,12 +48765,13 @@ func (s *CorePutCoreNetworkSpanReq) SetMemoryMB(val int) {
 	s.MemoryMB = val
 }
 
-// What is read from mirrored traffic. Packet contents are never stored.
 type CorePutCoreNetworkSpanReqExtract struct {
-	DNS      bool `json:"dns"`
-	Flows    bool `json:"flows"`
-	HTTPHost bool `json:"http_host"`
-	TLSSni   bool `json:"tls_sni"`
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// Left out: the stored value stays (on by default).
+	Headers  OptBool `json:"headers"`
+	HTTPHost bool    `json:"http_host"`
+	TLSSni   bool    `json:"tls_sni"`
 }
 
 // GetDNS returns the value of DNS.
@@ -48665,6 +48782,11 @@ func (s *CorePutCoreNetworkSpanReqExtract) GetDNS() bool {
 // GetFlows returns the value of Flows.
 func (s *CorePutCoreNetworkSpanReqExtract) GetFlows() bool {
 	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePutCoreNetworkSpanReqExtract) GetHeaders() OptBool {
+	return s.Headers
 }
 
 // GetHTTPHost returns the value of HTTPHost.
@@ -48685,6 +48807,11 @@ func (s *CorePutCoreNetworkSpanReqExtract) SetDNS(val bool) {
 // SetFlows sets the value of Flows.
 func (s *CorePutCoreNetworkSpanReqExtract) SetFlows(val bool) {
 	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePutCoreNetworkSpanReqExtract) SetHeaders(val OptBool) {
+	s.Headers = val
 }
 
 // SetHTTPHost sets the value of HTTPHost.
@@ -172762,8 +172889,11 @@ type InventoryGetInventoryDevicesIDOKSuggestionsItem struct {
 	OsConfirmable OptBool `json:"os_confirmable"`
 	// Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp,
 	// ssdpserver (what it announced: an mDNS record, an LLDP or CDP description, the SERVER line of a UPnP
-	// announcement), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web
-	// page, its video stream and its sign-in prompt said to the box's own scan). The page says it in words.
+	// announcement), dhcp60 (its DHCP vendor class), sipua and webua (the user agent of its own phone
+	// calls, and the kind of system its web requests name: information only, never confirmable),
+	// httpserver (its web server's Server line, from the box's own scan or a reply the sensor read),
+	// rtspserver and httprealm (what its video stream and its web page's sign-in prompt said to the box's
+	// own scan). The page says it in words.
 	SourceKind InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind `json:"source_kind"`
 	// A device type id ("printer"), read from what the text says of the hardware only; Confirm sends it as
 	// PATCH kind, as the type editor does; only present while the device has no type.
@@ -172884,6 +173014,8 @@ const (
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp        InventoryGetInventoryDevicesIDOKSuggestionsItemID = "cdp"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60     InventoryGetInventoryDevicesIDOKSuggestionsItemID = "dhcp60"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "ssdpserver"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDSipua      InventoryGetInventoryDevicesIDOKSuggestionsItemID = "sipua"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDWebua      InventoryGetInventoryDevicesIDOKSuggestionsItemID = "webua"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "httpserver"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm  InventoryGetInventoryDevicesIDOKSuggestionsItemID = "httprealm"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "rtspserver"
@@ -172899,6 +173031,8 @@ func (InventoryGetInventoryDevicesIDOKSuggestionsItemID) AllValues() []Inventory
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDSipua,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDWebua,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver,
@@ -172921,6 +173055,10 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemID) MarshalText() ([]byte
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSipua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDWebua:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver:
 		return []byte(s), nil
@@ -172957,6 +173095,12 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) UnmarshalText(data [
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver
 		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSipua:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDSipua
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDWebua:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDWebua
+		return nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver
 		return nil
@@ -172973,8 +173117,11 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) UnmarshalText(data [
 
 // Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp,
 // ssdpserver (what it announced: an mDNS record, an LLDP or CDP description, the SERVER line of a UPnP
-// announcement), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web
-// page, its video stream and its sign-in prompt said to the box's own scan). The page says it in words.
+// announcement), dhcp60 (its DHCP vendor class), sipua and webua (the user agent of its own phone
+// calls, and the kind of system its web requests name: information only, never confirmable),
+// httpserver (its web server's Server line, from the box's own scan or a reply the sensor read),
+// rtspserver and httprealm (what its video stream and its web page's sign-in prompt said to the box's
+// own scan). The page says it in words.
 type InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind string
 
 const (
@@ -172985,6 +173132,8 @@ const (
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp        InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "cdp"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60     InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "dhcp60"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "ssdpserver"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSipua      InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "sipua"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindWebua      InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "webua"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "httpserver"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm  InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "httprealm"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "rtspserver"
@@ -173000,6 +173149,8 @@ func (InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) AllValues() []I
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSipua,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindWebua,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver,
@@ -173022,6 +173173,10 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) MarshalText()
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSipua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindWebua:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver:
 		return []byte(s), nil
@@ -173057,6 +173212,12 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) UnmarshalTex
 		return nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSipua:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSipua
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindWebua:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindWebua
 		return nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver
@@ -186288,6 +186449,8 @@ const (
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp        InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "cdp"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60     InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "dhcp60"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSsdpserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "ssdpserver"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSipua      InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "sipua"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindWebua      InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "webua"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "httpserver"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm  InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "httprealm"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "rtspserver"
@@ -186303,6 +186466,8 @@ func (InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) AllValues() []I
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSsdpserver,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSipua,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindWebua,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver,
@@ -186325,6 +186490,10 @@ func (s InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) MarshalText()
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60:
 		return []byte(s), nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSsdpserver:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSipua:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindWebua:
 		return []byte(s), nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver:
 		return []byte(s), nil
@@ -186360,6 +186529,12 @@ func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) UnmarshalTex
 		return nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSsdpserver:
 		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSsdpserver
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSipua:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSipua
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindWebua:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindWebua
 		return nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver:
 		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver

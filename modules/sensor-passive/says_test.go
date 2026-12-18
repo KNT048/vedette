@@ -51,7 +51,8 @@ func TestSaysItemsAreCheckedAtTheEdge(t *testing.T) {
 		{"unknown kind", saysIt(macN(2), "toaster", "x"), "invalid_item"},
 		{"no kind", saysIt(macN(2), "", "x"), "invalid_item"},
 		{"an SNMP kind", saysIt(macN(2), observe.SaysSysDescr, junos), "invalid_item"},
-		{"a scan kind", saysIt(macN(2), observe.SaysHTTPServer, "Boa/0.94.14"), "invalid_item"},
+		{"a scan kind", saysIt(macN(2), observe.SaysRTSPServer, "Boa/0.94.14"), "invalid_item"},
+		{"a Server line of the header reader", saysIt(macN(6), observe.SaysHTTPServer, "Boa/0.94.14"), ""},
 		{"with an address", withIP, "invalid_item"},
 		{"an address and no MAC", ipOnly, "invalid_item"},
 		{"group MAC", saysIt("01:00:5e:00:00:01", observe.SaysLLDP, junos), "invalid_item"},
@@ -76,15 +77,15 @@ func TestSaysItemsAreCheckedAtTheEdge(t *testing.T) {
 		}
 	}
 	rows, _ := e.says.rows()
-	if len(rows) != 4 {
-		t.Fatalf("%d rows handed over, want the 4 good ones: %+v", len(rows), rows)
+	if len(rows) != 5 {
+		t.Fatalf("%d rows handed over, want the 5 good ones: %+v", len(rows), rows)
 	}
 	for _, x := range rows {
 		if x.Role != observe.SaysFromPassive || x.MAC == "" || x.Device != "" || !x.HeardAt.Equal(pktgen.T0) || x.Cut || !observe.SaysAllowed(x.Kind, x.Role) {
 			t.Errorf("row %+v", x)
 		}
 	}
-	if st := e.svc.SaysStats(); st.Handed != 4 || st.Failed != 0 || st.NoSink != 0 {
+	if st := e.svc.SaysStats(); st.Handed != 5 || st.Failed != 0 || st.NoSink != 0 {
 		t.Errorf("stats %+v", st)
 	}
 }
@@ -110,7 +111,8 @@ func TestPassiveKindRoleBinding(t *testing.T) {
 			t.Errorf("kind %s: code %q, passive may send it: %v", k, got[i], !want)
 		}
 	}
-	for _, k := range []observe.SaysKind{observe.SaysLLDP, observe.SaysCDP, observe.SaysMDNS, observe.SaysDHCPVendor, observe.SaysSSDPServer} {
+	for _, k := range []observe.SaysKind{observe.SaysLLDP, observe.SaysCDP, observe.SaysMDNS, observe.SaysDHCPVendor, observe.SaysSSDPServer,
+		observe.SaysSIPUA, observe.SaysWebUA, observe.SaysHTTPServer} {
 		if !observe.SaysAllowed(k, observe.SaysFromPassive) {
 			t.Errorf("the passive role may not send %s", k)
 		}

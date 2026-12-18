@@ -12323,13 +12323,18 @@
                             },
                             "flows": {
                               "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
                             }
                           },
                           "required": [
                             "dns",
                             "tls_sni",
                             "http_host",
-                            "flows"
+                            "flows",
+                            "headers"
                           ],
                           "additionalProperties": false,
                           "description": "What is read from mirrored traffic. Packet contents are never stored."
@@ -12799,13 +12804,18 @@
                             },
                             "flows": {
                               "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
                             }
                           },
                           "required": [
                             "dns",
                             "tls_sni",
                             "http_host",
-                            "flows"
+                            "flows",
+                            "headers"
                           ],
                           "additionalProperties": false,
                           "description": "What is read from mirrored traffic. Packet contents are never stored."
@@ -13272,13 +13282,18 @@
                             },
                             "flows": {
                               "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
                             }
                           },
                           "required": [
                             "dns",
                             "tls_sni",
                             "http_host",
-                            "flows"
+                            "flows",
+                            "headers"
                           ],
                           "additionalProperties": false,
                           "description": "What is read from mirrored traffic. Packet contents are never stored."
@@ -13756,13 +13771,18 @@
                             },
                             "flows": {
                               "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
                             }
                           },
                           "required": [
                             "dns",
                             "tls_sni",
                             "http_host",
-                            "flows"
+                            "flows",
+                            "headers"
                           ],
                           "additionalProperties": false,
                           "description": "What is read from mirrored traffic. Packet contents are never stored."
@@ -14254,13 +14274,18 @@
                             },
                             "flows": {
                               "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
                             }
                           },
                           "required": [
                             "dns",
                             "tls_sni",
                             "http_host",
-                            "flows"
+                            "flows",
+                            "headers"
                           ],
                           "additionalProperties": false,
                           "description": "What is read from mirrored traffic. Packet contents are never stored."
@@ -14708,13 +14733,18 @@
                             },
                             "flows": {
                               "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
                             }
                           },
                           "required": [
                             "dns",
                             "tls_sni",
                             "http_host",
-                            "flows"
+                            "flows",
+                            "headers"
                           ],
                           "additionalProperties": false,
                           "description": "What is read from mirrored traffic. Packet contents are never stored."
@@ -15162,13 +15192,18 @@
                             },
                             "flows": {
                               "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
                             }
                           },
                           "required": [
                             "dns",
                             "tls_sni",
                             "http_host",
-                            "flows"
+                            "flows",
+                            "headers"
                           ],
                           "additionalProperties": false,
                           "description": "What is read from mirrored traffic. Packet contents are never stored."
@@ -15647,13 +15682,18 @@
                             },
                             "flows": {
                               "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
                             }
                           },
                           "required": [
                             "dns",
                             "tls_sni",
                             "http_host",
-                            "flows"
+                            "flows",
+                            "headers"
                           ],
                           "additionalProperties": false,
                           "description": "What is read from mirrored traffic. Packet contents are never stored."
@@ -15948,6 +15988,10 @@
                       },
                       "flows": {
                         "type": "boolean"
+                      },
+                      "headers": {
+                        "description": "Left out: the stored value stays (on by default)",
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -15956,8 +16000,7 @@
                       "http_host",
                       "flows"
                     ],
-                    "additionalProperties": false,
-                    "description": "What is read from mirrored traffic. Packet contents are never stored."
+                    "additionalProperties": false
                   },
                   "filters": {
                     "type": "array",
@@ -16192,13 +16235,18 @@
                             },
                             "flows": {
                               "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
                             }
                           },
                           "required": [
                             "dns",
                             "tls_sni",
                             "http_host",
-                            "flows"
+                            "flows",
+                            "headers"
                           ],
                           "additionalProperties": false,
                           "description": "What is read from mirrored traffic. Packet contents are never stored."
@@ -75771,6 +75819,8 @@
                               "cdp",
                               "dhcp60",
                               "ssdpserver",
+                              "sipua",
+                              "webua",
                               "httpserver",
                               "httprealm",
                               "rtspserver"
@@ -75787,11 +75837,13 @@
                               "cdp",
                               "dhcp60",
                               "ssdpserver",
+                              "sipua",
+                              "webua",
                               "httpserver",
                               "httprealm",
                               "rtspserver"
                             ],
-                            "description": "Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp, ssdpserver (what it announced: an mDNS record, an LLDP or CDP description, the SERVER line of a UPnP announcement), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page, its video stream and its sign-in prompt said to the box's own scan). The page says it in words"
+                            "description": "Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp, ssdpserver (what it announced: an mDNS record, an LLDP or CDP description, the SERVER line of a UPnP announcement), dhcp60 (its DHCP vendor class), sipua and webua (the user agent of its own phone calls, and the kind of system its web requests name: information only, never confirmable), httpserver (its web server's Server line, from the box's own scan or a reply the sensor read), rtspserver and httprealm (what its video stream and its web page's sign-in prompt said to the box's own scan). The page says it in words"
                           },
                           "heard_at": {
                             "type": "string",
@@ -78136,6 +78188,8 @@
                 "cdp",
                 "dhcp60",
                 "ssdpserver",
+                "sipua",
+                "webua",
                 "httpserver",
                 "httprealm",
                 "rtspserver"

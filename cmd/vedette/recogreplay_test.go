@@ -60,15 +60,19 @@ func replayName(corpus []replayText, i int) string {
 	return fmt.Sprintf("%s text %.60q, situation %d", corpus[i/replayScenarios].kind, corpus[i/replayScenarios].text, i%replayScenarios)
 }
 
-// replayText is one text of the corpus and the kind of text it is said as.
+// replayText is one text of the corpus, the kind of text it is said as and its sender ("": the kind's first role).
 type replayText struct {
 	kind observe.SaysKind
 	text string
+	role observe.SaysRole
 }
 
 // says is the text as its sender sends it: an SNMP answer or a scan names the device, the passive sensor names the card.
 func (r replayText) says(device, mac string, at time.Time) observe.Says {
-	x := observe.Says{Role: observe.SaysRoleOf(r.kind), Kind: r.kind, Device: device, Text: r.text, HeardAt: at}
+	x := observe.Says{Role: r.role, Kind: r.kind, Device: device, Text: r.text, HeardAt: at}
+	if x.Role == "" {
+		x.Role = observe.SaysRoleOf(r.kind)
+	}
 	if x.Role == observe.SaysFromPassive {
 		x.Device, x.MAC = "", mac
 	}
@@ -101,7 +105,7 @@ func replayCorpus(t *testing.T) []replayText {
 				continue
 			}
 			if n++; n%30 == 0 {
-				out = append(out, replayText{observe.SaysSysDescr, ex.Text})
+				out = append(out, replayText{kind: observe.SaysSysDescr, text: ex.Text})
 			}
 		}
 	}
@@ -112,7 +116,7 @@ func replayCorpus(t *testing.T) []replayText {
 			for _, ex := range fp.Examples {
 				if r, ok := set.ReadFile(f, ex.Text); !ex.Negative && ok && len(ex.Text) < observe.MaxSaysText && (r.Vendor != "" || r.Model != "") {
 					if k++; k%6 == 0 {
-						out = append(out, replayText{kind, ex.Text})
+						out = append(out, replayText{kind: kind, text: ex.Text})
 					}
 				}
 			}
@@ -120,14 +124,14 @@ func replayCorpus(t *testing.T) []replayText {
 	}
 	for _, oid := range []string{"1.3.6.1.4.1.12356.101.1.306", "1.3.6.1.4.1.12356.106.1", "1.3.6.1.4.1.25461.2.3.21", "1.3.6.1.4.1.11863.5.7", "1.3.6.1.4.1.9.1.1763",
 		"1.3.6.1.4.1.11.2.3.7.11.134", "1.3.6.1.4.1.2636.1.1.1.2.31", "1.3.6.1.4.1.9.6.1.83.10.3", "1.3.6.1.4.1.232.9.4.11.1", "1.3.6.1.4.1.12356.101.1.99999", "1.3.6.1.4.1.8072.3.2.10"} {
-		out = append(out, replayText{observe.SaysSysObjID, oid})
+		out = append(out, replayText{kind: observe.SaysSysObjID, text: oid})
 	}
 	for _, l := range []string{"Hipcam RealServer/V1.0", "HP HTTP Server; HP Officejet 6500 E709n - CB057A; Serial Number: SG1; Rainbow {abc}", "nginx/1.18.0 (Ubuntu)",
 		"JUNOS 15.1R7.9 web", "Acme/1.0 gw.example.com 10.1.2.3 aa:bb:cc:dd:ee:ff"} {
-		out = append(out, replayText{observe.SaysHTTPServer, l}, replayText{observe.SaysRTSPServer, l})
+		out = append(out, replayText{kind: observe.SaysHTTPServer, text: l}, replayText{kind: observe.SaysRTSPServer, text: l})
 	}
 	for _, l := range []string{`Basic realm="DCS-930L"`, `Basic realm="access"`, `Digest realm="JUNOS 15.1R7.9", qop="auth"`, `Basic realm="` + strings.Repeat("x", 80) + `"`} {
-		out = append(out, replayText{observe.SaysHTTPRealm, l})
+		out = append(out, replayText{kind: observe.SaysHTTPRealm, text: l})
 	}
 	// what devices announce and the passive sensor hands over: descriptions as LLDP and CDP texts, mDNS rows, DHCP vendor classes and
 	// the SERVER lines of UPnP announcements, as measured on real networks and in each maker's own shape
@@ -136,26 +140,51 @@ func replayCorpus(t *testing.T) []replayText {
 		for _, ex := range fp.Examples {
 			if r, ok := set.ReadSNMP("", ex.Text); !ex.Negative && ok && len(ex.Text) < observe.MaxSaysText && (r.Vendor != "" || r.OS != "") {
 				if k++; k%60 == 0 {
-					out = append(out, replayText{observe.SaysLLDP, ex.Text}, replayText{observe.SaysCDP, ex.Text})
+					out = append(out, replayText{kind: observe.SaysLLDP, text: ex.Text}, replayText{kind: observe.SaysCDP, text: ex.Text})
 				}
 			}
 		}
 	}
 	for _, l := range []string{"MikroTik RouterOS 7.25.2 (stable) 2026-11-20 11:11:10 RB760iGS", "FPT RouterOS 7.25.2 (stable) 2026-11-20 11:11:10 RB760iGS",
 		"Juniper Networks, Inc. ex4200-48t , version 12.3R12.4 Build date: 2016-04-06 UTC", "Grandstream GXP1610 1.0.4.152", "JUNOS 15.1R7.9"} {
-		out = append(out, replayText{observe.SaysLLDP, l}, replayText{observe.SaysCDP, l})
+		out = append(out, replayText{kind: observe.SaysLLDP, text: l}, replayText{kind: observe.SaysCDP, text: l})
 	}
 	for _, l := range []string{"model=MacBookPro18,3", "osxvers=22", "am=AppleTV6,2", "md=Chromecast", "md=Google Nest Mini", "md=Eve Energy 20EBO8301",
 		"ty=Brother HL-L2350DW series", "product=(Brother HL-L2350DW series)", "usb_MFG=Brother", "usb_MDL=HL-L2350DW series", "mfg=EPSON", "mdl=ET-2750 Series",
 		"product=(LaserJet Pro M404-M405)", "ty=JUNOS 15.1R7.9"} {
-		out = append(out, replayText{observe.SaysMDNS, l})
+		out = append(out, replayText{kind: observe.SaysMDNS, text: l})
 	}
 	for _, l := range []string{"MSFT 5.0", "android-dhcp-13", "udhcp 1.36.1", "Mfg=Xerox;Typ=MFP;Mod=VersaLink C405;Ser=ABC123456;Loc=Print Room", "dhcpcd-9.4.1:Linux-6.1.0:armv7l:BCM2835"} {
-		out = append(out, replayText{observe.SaysDHCPVendor, l})
+		out = append(out, replayText{kind: observe.SaysDHCPVendor, text: l})
 	}
 	for _, l := range []string{"HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0", "Linux/3.10.104, UPnP/1.0, Portable SDK for UPnP devices/1.6.21", "Linux UPnP/1.0 Sonos/47.2-59120 (ZPS3)",
 		"Linux/3.14 UPnP/1.0 MiniUPnPd/2.2", "FRITZ!Box 7590 UPnP/1.0 AVM FRITZ!Box 7590 154.07.57", "Acme/1.0 gw.example.com 10.1.2.3 aa:bb:cc:dd:ee:ff"} {
-		out = append(out, replayText{observe.SaysSSDPServer, l})
+		out = append(out, replayText{kind: observe.SaysSSDPServer, text: l})
+	}
+	// what the passive sensor reads from headers (switch headers): a phone's SIP user agent (a sample of Recog's readable examples and
+	// the measured and hostile ones), the family tokens of web requests (and texts that are none), the Server line of an on-link web
+	// server's reply, as the scan's kind from the passive role
+	k = 0
+	for _, fp := range set.Fingerprints(recog.SIPUserAgents) {
+		for _, ex := range fp.Examples {
+			if _, ok := set.ReadFile(recog.SIPUserAgents, ex.Text); !ex.Negative && ok && len(ex.Text) < observe.MaxSaysText {
+				if k++; k%5 == 0 {
+					out = append(out, replayText{kind: observe.SaysSIPUA, text: ex.Text})
+				}
+			}
+		}
+	}
+	for _, l := range []string{"Grandstream GXP1610 1.0.4.152", "Yealink SIP-T46G 28.81.0.40", "Grandstream HT802 1.0.3.2", "PolycomVVX-VVX_400-UA/4.1.4.7430_010203040506",
+		"Asterisk PBX 18.2.0", "JUNOS 15.1R7.9 sip", "Linphone/5.2.0 (belle-sip/5.2.0)"} {
+		out = append(out, replayText{kind: observe.SaysSIPUA, text: l})
+	}
+	for _, l := range []string{"Microsoft Windows", "Apple Mac OS X", "Apple iOS", "Google Android", "Linux", "Google Chrome OS",
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "JUNOS"} {
+		out = append(out, replayText{kind: observe.SaysWebUA, text: l})
+	}
+	for _, l := range []string{"Linux UPnP/1.0 Sonos/47.2-59120 (ZPS3)", "HP HTTP Server; HP Officejet 6500 E709n - CB057A; Serial Number: SG1; Rainbow {abc}",
+		"Hipcam RealServer/V1.0", "Apache", "cloudflare", "Angie", "nginx/1.18.0 (Ubuntu)", "JUNOS 15.1R7.9 web", "Acme/1.0 gw.example.com 10.1.2.3 aa:bb:cc:dd:ee:ff"} {
+		out = append(out, replayText{kind: observe.SaysHTTPServer, text: l, role: observe.SaysFromPassive})
 	}
 	hostile := []string{
 		"Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)",
@@ -178,7 +207,7 @@ func replayCorpus(t *testing.T) []replayText {
 			}
 			return r
 		}, h); cleaned != "" {
-			out = append(out, replayText{observe.SaysSysDescr, cleaned})
+			out = append(out, replayText{kind: observe.SaysSysDescr, text: cleaned})
 		}
 	}
 	if len(out) < 60 {

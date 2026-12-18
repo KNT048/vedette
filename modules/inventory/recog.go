@@ -131,6 +131,8 @@ func (d *deriver) read(k observe.SaysKind, oid, text string) derived {
 			r.res, r.ok = realmResult(r.res, r.ok)
 		case observe.SaysRTSPServer:
 			r.res, r.ok = d.set.ReadFile(recog.RTSPServers, text)
+		case observe.SaysSIPUA:
+			r.res, r.ok = d.set.ReadFile(recog.SIPUserAgents, text)
 		}
 	}
 	d.memo[key] = r
@@ -305,8 +307,9 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 		}
 		out = append(out, rd)
 	}
-	// the Server lines of the box's own scan and of a UPnP announcement: the newest result of each field wins
-	for _, k := range []observe.SaysKind{observe.SaysHTTPServer, observe.SaysSSDPServer, observe.SaysRTSPServer} {
+	// the Server lines of a web page (the box's own scan, or a reply the passive sensor read), of a UPnP announcement and of a video
+	// stream, and a phone's SIP user agent: the newest result of each field wins
+	for _, k := range []observe.SaysKind{observe.SaysHTTPServer, observe.SaysSSDPServer, observe.SaysSIPUA, observe.SaysRTSPServer} {
 		if !kinds[k] {
 			continue
 		}
@@ -320,6 +323,14 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 				rd.present, rd.textAt, rd.mac = true, r.lastSeen, r.mac
 			}
 			rd.res = merge(rd.res, x.res)
+		}
+		out = append(out, rd)
+	}
+	if kinds[observe.SaysWebUA] {
+		rd := reading{kind: observe.SaysWebUA}
+		if fam, at, mac, ok := webuaFamily(of(observe.SaysWebUA), store.FormatTS(s.clock().UTC().Add(-WebUATTL))); ok {
+			rd.present, rd.textAt, rd.mac = true, at, mac
+			rd.res = recog.Result{ID: webuaFP, OS: fam, Certainty: webuaCertainty}
 		}
 		out = append(out, rd)
 	}
@@ -339,6 +350,31 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 		}
 	}
 	return nil
+}
+
+// webuaFP names the reading of a web request's family (no fingerprint of the data: the sensor's own token).
+const webuaFP = "webua:family"
+
+// webuaCertainty: a family from web requests is "Possibly", below the system a device states.
+const webuaCertainty = 0.5
+
+// webuaFamily is what the web requests of a device say of its system: the family when the device's tokens of the last 7 days (rows
+// heard since since) name exactly one. Two families or more (one card for several systems: a NAT, a proxy, a computer with virtual
+// machines; measured: a package manager's "Linux" and a browser's "Apple Mac OS X" from one MAC) say nothing: the rows stay, so the
+// rule holds until they expire, and the reading is none.
+func webuaFamily(rows []saysRow, since string) (fam, at, mac string, ok bool) {
+	for _, r := range rows {
+		if r.lastSeen < since {
+			continue
+		}
+		if fam != "" && r.text != fam {
+			return "", "", "", false
+		}
+		if fam == "" {
+			fam, at, mac = r.text, r.lastSeen, r.mac
+		}
+	}
+	return fam, at, mac, fam != ""
 }
 
 // fillFrom gives a the fields of b that a has not, each with the row and certainty that read it.
@@ -446,6 +482,9 @@ const recogPassPage = 200
 // own transaction, so a restart starts over harmlessly (the readings are replaced, never added to). It announces nothing to anyone:
 // no part of the box depends on a reading.
 func (s *Service) RecogPass(ctx context.Context) error {
+	if err := s.RedactPass(ctx); err != nil { // a new redaction revision first: what is read again is what is kept now
+		return err
+	}
 	need, err := s.RecogPassNeeded(ctx, "says")
 	if err != nil || !need {
 		return err
@@ -509,7 +548,7 @@ type Suggestion struct {
 	Family string `json:"family,omitempty"`
 }
 
-var suggestionOrder = []string{"sysdescr", "sysobjid", "mdns", "lldp", "cdp", "httpserver", "ssdpserver", "rtspserver", "httprealm", "dhcp60"}
+var suggestionOrder = []string{"sysdescr", "sysobjid", "mdns", "lldp", "cdp", "httpserver", "ssdpserver", "sipua", "rtspserver", "httprealm", "dhcp60", "webua"}
 
 var nonAlnumRE = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -584,7 +623,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 			_ = rows.Close()
 			return nil, fmt.Errorf("inventory: read the suggestions: %w", err)
 		}
-		if set.Denied(fp) {
+		if set.Denied(fp) || (kind == string(observe.SaysWebUA) && at < store.FormatTS(s.clock().UTC().Add(-WebUATTL))) {
 			continue
 		}
 		byKind[kind] = append(byKind[kind], suggestionRow{field, value, fp, c, at})

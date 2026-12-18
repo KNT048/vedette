@@ -35375,6 +35375,10 @@ func (s *CoreGetCoreNetworkOKSpanExtract) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Flows)
 	}
 	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
 		e.FieldStart("http_host")
 		e.Bool(s.HTTPHost)
 	}
@@ -35384,11 +35388,12 @@ func (s *CoreGetCoreNetworkOKSpanExtract) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCoreGetCoreNetworkOKSpanExtract = [4]string{
+var jsonFieldsNameOfCoreGetCoreNetworkOKSpanExtract = [5]string{
 	0: "dns",
 	1: "flows",
-	2: "http_host",
-	3: "tls_sni",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
 }
 
 // Decode decodes CoreGetCoreNetworkOKSpanExtract from json.
@@ -35424,8 +35429,20 @@ func (s *CoreGetCoreNetworkOKSpanExtract) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
-		case "http_host":
+		case "headers":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.HTTPHost = bool(v)
@@ -35437,7 +35454,7 @@ func (s *CoreGetCoreNetworkOKSpanExtract) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"http_host\"")
 			}
 		case "tls_sni":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.TLSSni = bool(v)
@@ -35458,7 +35475,7 @@ func (s *CoreGetCoreNetworkOKSpanExtract) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -62651,6 +62668,10 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) encodeFields(e *jx.En
 		e.Bool(s.Flows)
 	}
 	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
 		e.FieldStart("http_host")
 		e.Bool(s.HTTPHost)
 	}
@@ -62660,11 +62681,12 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) encodeFields(e *jx.En
 	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkBoxAddressForgetOKSpanExtract = [4]string{
+var jsonFieldsNameOfCorePostCoreNetworkBoxAddressForgetOKSpanExtract = [5]string{
 	0: "dns",
 	1: "flows",
-	2: "http_host",
-	3: "tls_sni",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
 }
 
 // Decode decodes CorePostCoreNetworkBoxAddressForgetOKSpanExtract from json.
@@ -62700,8 +62722,20 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) Decode(d *jx.Decoder)
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
-		case "http_host":
+		case "headers":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.HTTPHost = bool(v)
@@ -62713,7 +62747,7 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) Decode(d *jx.Decoder)
 				return errors.Wrap(err, "decode field \"http_host\"")
 			}
 		case "tls_sni":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.TLSSni = bool(v)
@@ -62734,7 +62768,7 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanExtract) Decode(d *jx.Decoder)
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -64779,6 +64813,10 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) encodeFields(e *jx.E
 		e.Bool(s.Flows)
 	}
 	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
 		e.FieldStart("http_host")
 		e.Bool(s.HTTPHost)
 	}
@@ -64788,11 +64826,12 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) encodeFields(e *jx.E
 	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkManagementConfirmOKSpanExtract = [4]string{
+var jsonFieldsNameOfCorePostCoreNetworkManagementConfirmOKSpanExtract = [5]string{
 	0: "dns",
 	1: "flows",
-	2: "http_host",
-	3: "tls_sni",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
 }
 
 // Decode decodes CorePostCoreNetworkManagementConfirmOKSpanExtract from json.
@@ -64828,8 +64867,20 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) Decode(d *jx.Decoder
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
-		case "http_host":
+		case "headers":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.HTTPHost = bool(v)
@@ -64841,7 +64892,7 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) Decode(d *jx.Decoder
 				return errors.Wrap(err, "decode field \"http_host\"")
 			}
 		case "tls_sni":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.TLSSni = bool(v)
@@ -64862,7 +64913,7 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanExtract) Decode(d *jx.Decoder
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -66811,6 +66862,10 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) encodeFields(e *jx.En
 		e.Bool(s.Flows)
 	}
 	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
 		e.FieldStart("http_host")
 		e.Bool(s.HTTPHost)
 	}
@@ -66820,11 +66875,12 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) encodeFields(e *jx.En
 	}
 }
 
-var jsonFieldsNameOfCorePostCoreNetworkManagementRevertOKSpanExtract = [4]string{
+var jsonFieldsNameOfCorePostCoreNetworkManagementRevertOKSpanExtract = [5]string{
 	0: "dns",
 	1: "flows",
-	2: "http_host",
-	3: "tls_sni",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
 }
 
 // Decode decodes CorePostCoreNetworkManagementRevertOKSpanExtract from json.
@@ -66860,8 +66916,20 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) Decode(d *jx.Decoder)
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
-		case "http_host":
+		case "headers":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.HTTPHost = bool(v)
@@ -66873,7 +66941,7 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) Decode(d *jx.Decoder)
 				return errors.Wrap(err, "decode field \"http_host\"")
 			}
 		case "tls_sni":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.TLSSni = bool(v)
@@ -66894,7 +66962,7 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanExtract) Decode(d *jx.Decoder)
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -87996,6 +88064,10 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) encodeFields(e *jx.Encoder) 
 		e.Bool(s.Flows)
 	}
 	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
 		e.FieldStart("http_host")
 		e.Bool(s.HTTPHost)
 	}
@@ -88005,11 +88077,12 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) encodeFields(e *jx.Encoder) 
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkBoxAddressOKSpanExtract = [4]string{
+var jsonFieldsNameOfCorePutCoreNetworkBoxAddressOKSpanExtract = [5]string{
 	0: "dns",
 	1: "flows",
-	2: "http_host",
-	3: "tls_sni",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
 }
 
 // Decode decodes CorePutCoreNetworkBoxAddressOKSpanExtract from json.
@@ -88045,8 +88118,20 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) Decode(d *jx.Decoder) error 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
-		case "http_host":
+		case "headers":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.HTTPHost = bool(v)
@@ -88058,7 +88143,7 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"http_host\"")
 			}
 		case "tls_sni":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.TLSSni = bool(v)
@@ -88079,7 +88164,7 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanExtract) Decode(d *jx.Decoder) error 
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -90124,6 +90209,10 @@ func (s *CorePutCoreNetworkInterfacesOKSpanExtract) encodeFields(e *jx.Encoder) 
 		e.Bool(s.Flows)
 	}
 	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
 		e.FieldStart("http_host")
 		e.Bool(s.HTTPHost)
 	}
@@ -90133,11 +90222,12 @@ func (s *CorePutCoreNetworkInterfacesOKSpanExtract) encodeFields(e *jx.Encoder) 
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkInterfacesOKSpanExtract = [4]string{
+var jsonFieldsNameOfCorePutCoreNetworkInterfacesOKSpanExtract = [5]string{
 	0: "dns",
 	1: "flows",
-	2: "http_host",
-	3: "tls_sni",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
 }
 
 // Decode decodes CorePutCoreNetworkInterfacesOKSpanExtract from json.
@@ -90173,8 +90263,20 @@ func (s *CorePutCoreNetworkInterfacesOKSpanExtract) Decode(d *jx.Decoder) error 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
-		case "http_host":
+		case "headers":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.HTTPHost = bool(v)
@@ -90186,7 +90288,7 @@ func (s *CorePutCoreNetworkInterfacesOKSpanExtract) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"http_host\"")
 			}
 		case "tls_sni":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.TLSSni = bool(v)
@@ -90207,7 +90309,7 @@ func (s *CorePutCoreNetworkInterfacesOKSpanExtract) Decode(d *jx.Decoder) error 
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -92346,6 +92448,10 @@ func (s *CorePutCoreNetworkManagementOKSpanExtract) encodeFields(e *jx.Encoder) 
 		e.Bool(s.Flows)
 	}
 	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
 		e.FieldStart("http_host")
 		e.Bool(s.HTTPHost)
 	}
@@ -92355,11 +92461,12 @@ func (s *CorePutCoreNetworkManagementOKSpanExtract) encodeFields(e *jx.Encoder) 
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkManagementOKSpanExtract = [4]string{
+var jsonFieldsNameOfCorePutCoreNetworkManagementOKSpanExtract = [5]string{
 	0: "dns",
 	1: "flows",
-	2: "http_host",
-	3: "tls_sni",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
 }
 
 // Decode decodes CorePutCoreNetworkManagementOKSpanExtract from json.
@@ -92395,8 +92502,20 @@ func (s *CorePutCoreNetworkManagementOKSpanExtract) Decode(d *jx.Decoder) error 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
-		case "http_host":
+		case "headers":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.HTTPHost = bool(v)
@@ -92408,7 +92527,7 @@ func (s *CorePutCoreNetworkManagementOKSpanExtract) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"http_host\"")
 			}
 		case "tls_sni":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.TLSSni = bool(v)
@@ -92429,7 +92548,7 @@ func (s *CorePutCoreNetworkManagementOKSpanExtract) Decode(d *jx.Decoder) error 
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -94610,6 +94729,10 @@ func (s *CorePutCoreNetworkNtpOKSpanExtract) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Flows)
 	}
 	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
 		e.FieldStart("http_host")
 		e.Bool(s.HTTPHost)
 	}
@@ -94619,11 +94742,12 @@ func (s *CorePutCoreNetworkNtpOKSpanExtract) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkNtpOKSpanExtract = [4]string{
+var jsonFieldsNameOfCorePutCoreNetworkNtpOKSpanExtract = [5]string{
 	0: "dns",
 	1: "flows",
-	2: "http_host",
-	3: "tls_sni",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
 }
 
 // Decode decodes CorePutCoreNetworkNtpOKSpanExtract from json.
@@ -94659,8 +94783,20 @@ func (s *CorePutCoreNetworkNtpOKSpanExtract) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
-		case "http_host":
+		case "headers":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.HTTPHost = bool(v)
@@ -94672,7 +94808,7 @@ func (s *CorePutCoreNetworkNtpOKSpanExtract) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"http_host\"")
 			}
 		case "tls_sni":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.TLSSni = bool(v)
@@ -94693,7 +94829,7 @@ func (s *CorePutCoreNetworkNtpOKSpanExtract) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -96805,6 +96941,10 @@ func (s *CorePutCoreNetworkSpanOKSpanExtract) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Flows)
 	}
 	{
+		e.FieldStart("headers")
+		e.Bool(s.Headers)
+	}
+	{
 		e.FieldStart("http_host")
 		e.Bool(s.HTTPHost)
 	}
@@ -96814,11 +96954,12 @@ func (s *CorePutCoreNetworkSpanOKSpanExtract) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkSpanOKSpanExtract = [4]string{
+var jsonFieldsNameOfCorePutCoreNetworkSpanOKSpanExtract = [5]string{
 	0: "dns",
 	1: "flows",
-	2: "http_host",
-	3: "tls_sni",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
 }
 
 // Decode decodes CorePutCoreNetworkSpanOKSpanExtract from json.
@@ -96854,8 +96995,20 @@ func (s *CorePutCoreNetworkSpanOKSpanExtract) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
-		case "http_host":
+		case "headers":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Headers = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
+		case "http_host":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.HTTPHost = bool(v)
@@ -96867,7 +97020,7 @@ func (s *CorePutCoreNetworkSpanOKSpanExtract) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"http_host\"")
 			}
 		case "tls_sni":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.TLSSni = bool(v)
@@ -96888,7 +97041,7 @@ func (s *CorePutCoreNetworkSpanOKSpanExtract) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -97663,6 +97816,12 @@ func (s *CorePutCoreNetworkSpanReqExtract) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Flows)
 	}
 	{
+		if s.Headers.Set {
+			e.FieldStart("headers")
+			s.Headers.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("http_host")
 		e.Bool(s.HTTPHost)
 	}
@@ -97672,11 +97831,12 @@ func (s *CorePutCoreNetworkSpanReqExtract) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePutCoreNetworkSpanReqExtract = [4]string{
+var jsonFieldsNameOfCorePutCoreNetworkSpanReqExtract = [5]string{
 	0: "dns",
 	1: "flows",
-	2: "http_host",
-	3: "tls_sni",
+	2: "headers",
+	3: "http_host",
+	4: "tls_sni",
 }
 
 // Decode decodes CorePutCoreNetworkSpanReqExtract from json.
@@ -97712,8 +97872,18 @@ func (s *CorePutCoreNetworkSpanReqExtract) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
 			}
+		case "headers":
+			if err := func() error {
+				s.Headers.Reset()
+				if err := s.Headers.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"headers\"")
+			}
 		case "http_host":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.HTTPHost = bool(v)
@@ -97725,7 +97895,7 @@ func (s *CorePutCoreNetworkSpanReqExtract) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"http_host\"")
 			}
 		case "tls_sni":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.TLSSni = bool(v)
@@ -97746,7 +97916,7 @@ func (s *CorePutCoreNetworkSpanReqExtract) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -293158,6 +293328,10 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) Decode(d *jx.Decoder
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSipua:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDSipua
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDWebua:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDWebua
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm:
@@ -293214,6 +293388,10 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) Decode(d *jx
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSipua:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSipua
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindWebua:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindWebua
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm:

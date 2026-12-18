@@ -50,6 +50,8 @@ func (s *Service) currentConfig(ctx context.Context) (sensorlink.Config, error) 
 		s.log.ErrorContext(ctx, "sensor-passive: SPAN options cannot be read, telling the sensor not to capture", "error", err)
 		return sensorlink.Config{Filters: []sensorlink.Filter{}}, nil
 	}
+	// The header switch goes only to a sensor that said it reads it: an older sensor decodes the config strictly and would refuse it.
+	x.Headers = x.Headers && s.readsHeaders()
 	cfg.Extract = x
 	if f != nil {
 		cfg.Filters = f
@@ -136,8 +138,12 @@ func (s *Service) PassiveHeartbeat(ctx context.Context, hb *sensorlink.PassiveHe
 		}
 		capErr = sensorlink.CaptureFailed
 	}
-	s.hb = &heartbeat{at: now, ifaces: slices.Clone(hb.Interfaces), drops: known, version: hb.Version, captureErr: capErr}
+	changed := s.hb == nil || s.hb.headers != hb.Headers
+	s.hb = &heartbeat{at: now, ifaces: slices.Clone(hb.Interfaces), drops: known, version: hb.Version, captureErr: capErr, headers: hb.Headers}
 	s.hbMu.Unlock()
+	if changed { // what the config may carry changed: an open long poll answers with it
+		s.ConfigChanged()
+	}
 	return s.instance, nil
 }
 
@@ -186,6 +192,12 @@ const (
 // MaxItemsPerMinute is how many items core takes from the passive role in a minute, whatever they say (the legitimate rate is
 // far below: new devices and values are budgeted in the capture too). The rest is rejected budget_exhausted without being read.
 const MaxItemsPerMinute = 6000
+
+// readsHeaders says the sensor's last heartbeat said it reads the headers of extract.headers.
+func (s *Service) readsHeaders() bool {
+	hb := s.lastBeat()
+	return hb != nil && hb.headers
+}
 
 // Observations implements sensorlink.Backend: POST /observations. In order: the module switch (under the lock, SYS-5), the cap of
 // items a minute, the check of each item (a bad one goes into rejected[] and the batch goes on), the addresses of the box (a sensor

@@ -190,6 +190,18 @@ func (f deviceFacts) makerHeld() bool {
 	return f.vendor != "" && slices.Contains([]string{"manual", "declared", "agent", "snmp"}, f.vendorSource)
 }
 
+// contradicts says why a reading whose maker is maker is about another machine than the device ("" when it is not): the device's own
+// sources state another maker, or the card confirmed at its address names a whole device of another maker.
+func (f deviceFacts) contradicts(maker string) string {
+	if f.makerHeld() && !productid.SameMaker(f.vendor, maker) && !productid.SameMaker(maker, f.vendor) {
+		return "its maker is not the device's"
+	}
+	if f.ipMAC != "" && productid.WholeDeviceCard(f.ipMAC) && !productid.CardIsMaker(f.ipMAC, maker) {
+		return "its maker is not the maker of the device's card"
+	}
+	return ""
+}
+
 // cleanApplied is v as a row, or false when it is no value of its field: a field it cannot be, an empty, long or unprintable value,
 // no evidence, a certainty out of range or a time that is not a store timestamp.
 func cleanApplied(v AppliedValue) (appliedRow, bool) {
@@ -254,11 +266,8 @@ func (s *Service) admit(ctx context.Context, tx *sql.Tx, id string, src AppliedS
 		if c.row.field != "vendor" {
 			continue
 		}
-		if facts.makerHeld() && !productid.SameMaker(facts.vendor, c.row.value) && !productid.SameMaker(c.row.value, facts.vendor) {
-			return want, everyField("its maker is not the device's"), dropped, invalid, nil
-		}
-		if facts.ipMAC != "" && productid.WholeDeviceCard(facts.ipMAC) && !productid.CardIsMaker(facts.ipMAC, c.row.value) {
-			return want, everyField("its maker is not the maker of the device's card"), dropped, invalid, nil
+		if why := facts.contradicts(c.row.value); why != "" {
+			return want, everyField(why), dropped, invalid, nil
 		}
 	}
 	rejected, err := rejectedOf(ctx, tx, id, src)
@@ -644,13 +653,14 @@ func (s *Service) UndoRejectApplied(ctx context.Context, actor, assetID, field, 
 	if err := s.requireDevice(ctx, assetID); err != nil {
 		return err
 	}
-	return s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-		srcs := atOrBelow(src)
+	srcs := atOrBelow(src)
+	var n int64
+	err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
+		n = 0
 		before, err := demotedOf(ctx, tx, srcs, field)
 		if err != nil {
 			return err
 		}
-		var n int64
 		for _, x := range srcs {
 			// The rejection counted against the tally row of the value the source applied, which may sit under another key than
 			// the one the person gave (an OS named by its name, applied as a catalogue line): that row carries the same stamp.
@@ -689,6 +699,10 @@ func (s *Service) UndoRejectApplied(ctx context.Context, actor, assetID, field, 
 		}
 		return s.noteDemotions(ctx, tx, o, actor, srcs, field, before)
 	})
+	if err == nil && n > 0 {
+		s.reapplied(ctx, srcs, assetID)
+	}
+	return err
 }
 
 // rejectionKey checks a person's "Not this" and gives its key.
@@ -855,6 +869,9 @@ func (s *Service) ResetIdentityGate(ctx context.Context, actor string, src Appli
 		g, err = s.gateOf(ctx, tx, src, field)
 		return err
 	})
+	if err == nil {
+		s.reapplied(ctx, []AppliedSource{src}, "")
+	}
 	return g, err
 }
 
@@ -918,7 +935,7 @@ func (s *Service) SetSourceOn(ctx context.Context, actor string, src AppliedSour
 	if !src.valid() {
 		return fmt.Errorf("inventory: %q is no applying source", src)
 	}
-	return s.db.Write(ctx, func(tx *sql.Tx) error {
+	err := s.db.Write(ctx, func(tx *sql.Tx) error {
 		if err := putSourceState(ctx, tx, actor, src, on, s.now()); err != nil {
 			return err
 		}
@@ -929,6 +946,30 @@ func (s *Service) SetSourceOn(ctx context.Context, actor string, src AppliedSour
 		}
 		return s.auditTx(ctx, tx, actor, "inventory.identity_source_switched", "-", sourceName(src)+": "+map[bool]string{true: "on", false: "off"}[on])
 	})
+	if err == nil && on {
+		s.reapplied(ctx, []AppliedSource{src}, "")
+	}
+	return err
+}
+
+// OnReapply registers what to do when src's values should be derived again at once: fn(ctx, assetID) runs after the write of a
+// person's undone "Not this" commits (assetID the device; for the source the person saw and every source ranked below it), and after
+// an admin's reset of one of src's fields and src switched on commit ("": every device). It runs outside the transaction and must not
+// block; a failed write calls nothing. Registered once per source while the binary wires the services, before any write.
+func (s *Service) OnReapply(src AppliedSource, fn func(ctx context.Context, assetID string)) {
+	if s.reapply == nil {
+		s.reapply = map[AppliedSource]func(ctx context.Context, assetID string){}
+	}
+	s.reapply[src] = fn
+}
+
+// reapplied calls the hook of each of srcs that has one (OnReapply), after a write committed.
+func (s *Service) reapplied(ctx context.Context, srcs []AppliedSource, assetID string) {
+	for _, x := range srcs {
+		if fn := s.reapply[x]; fn != nil {
+			fn(ctx, assetID)
+		}
+	}
 }
 
 // pageApplied calls fn for every device that holds a value of src ("" for any source), identityPage devices per write.

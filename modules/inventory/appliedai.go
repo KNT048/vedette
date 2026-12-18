@@ -1,0 +1,745 @@
+package inventory
+
+import (
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/store"
+)
+
+// The AI layer of the identity applier (CONTRACT INV-68). A device that every layer of the box left without a stated maker or model
+// (its effective identity: a person, an agent, SNMP, a scan, the passive sensor or a Recog value applied above the AI's) and that kept
+// a text it says about itself within SaysTTL has that text read by the customer's AI: one call per distinct text, never per device,
+// through the binary's DeviceReader (the inventory imports neither the ai module nor the catalogue of CVE products). The reader keeps
+// one reading per text; the job applies, per device, the union of the readings of the texts it keeps now as the source "ai", through
+// the same rules as every applying source (SetApplied: the gate table, the rejections, SaysTTL, the maker and card checks). It runs as
+// the job "ai-identity", never on a request: every pass derives every device's AI values again from the kept readings, so a person's
+// undone "Not this", a reset gate or the source switched on applies at the next pass without asking the AI again.
+
+// DeviceReader is the AI layer's reading of what devices say about themselves, as the binary wires it (the ai module and the feeds
+// catalogue).
+type DeviceReader interface {
+	// State says whether the AI's values may stay (the AI module on and its automatic reading on) and whether the AI may be asked now
+	// (a profile can run it, and the identification's share of today's automatic reads is left).
+	State(ctx context.Context) (hold, ask bool)
+	// Candidates are, for each text, the catalogue products whose maker the text names (at most 20 each).
+	Candidates(ctx context.Context, texts []string) ([][]TextCandidate, error)
+	// Read asks the AI about at most 5 texts in one call (actor system); a value a text does not hold comes back empty.
+	Read(ctx context.Context, items []TextAsk) ([]TextReading, error)
+	// Kept, Keep and Forget are the readings kept per text hash: read, replaced, and deleted for every text not in keep.
+	Kept(ctx context.Context, hashes []string) (map[string]KeptReading, error)
+	Keep(ctx context.Context, rs []KeptReading) error
+	Forget(ctx context.Context, keep []string) error
+}
+
+// TextCandidate is one catalogue product offered for a text: its id in the call, a readable name and the CVE data's "vendor:product".
+type TextCandidate struct{ ID, Title, Product string }
+
+// TextAsk is one text of a call.
+type TextAsk struct {
+	Index      int
+	Kind, Text string
+	Candidates []TextCandidate
+}
+
+// TextReading is the AI's reading of one text, checked against it: Product is a candidate's id or "".
+type TextReading struct {
+	Index                                      int
+	CannotTell                                 bool
+	Maker, Model, Version, Product, Confidence string
+}
+
+// KeptReading is the reading kept of a text: Set names the candidates it was read with, Product is the chosen candidate's
+// "vendor:product" or "".
+type KeptReading struct {
+	Hash, Set                                  string
+	At                                         time.Time
+	CannotTell                                 bool
+	Maker, Model, Version, Product, Confidence string
+}
+
+// SetDeviceReader sets the door the AI's reading goes through (the binary sets it once while wiring, before the jobs start).
+func (s *Service) SetDeviceReader(r DeviceReader) { s.reader = r }
+
+// The limits of the AI's reading of device texts.
+const (
+	readTextsPerCall = 5                   // the texts of one call
+	readCallsPerRun  = 4                   // the calls of one pass
+	readRecheck      = 30 * 24 * time.Hour // a reading that gives nothing is asked again after this
+	readFailedWait   = 24 * time.Hour      // the texts of a call that failed wait this long
+	readFailStreak   = 3                   // failed calls in a row that end the pass's asking
+	readCandidateMax = 20
+)
+
+// readKind says the AI reads texts of kind k: a family token of a web request names the system a person runs, not the device, and an
+// object id holds no word a value could be checked against.
+func readKind(k string) bool {
+	kind := observe.SaysKind(k)
+	return kind != observe.SaysWebUA && kind != observe.SaysSysObjID && !observe.SaysDerivedOnly(kind)
+}
+
+// readDevice is a device the AI reads for, with the texts it keeps.
+type readDevice struct {
+	id    string
+	texts []saysText
+}
+
+// saysText is one text a device keeps: its kind, hash, text and when the device last said it.
+type saysText struct{ kind, hash, text, heard string }
+
+// readText is one distinct text a pass may ask about, with the devices that keep it.
+type readText struct {
+	hash, kind, text string
+	holders          []string
+	cands            []TextCandidate
+	set              string
+}
+
+// AIIdentityPass is the job "ai-identity". With the source switched off, or the AI's values not to be held (no AI layer, the AI module
+// or its automatic reading off), it withdraws every value of the source. Otherwise it reads the devices that need the AI and the
+// rejections a person made of them, asks the AI about the texts that are due (as far as the reader may ask now), applies each device's
+// union and withdraws the values of every other device, then lets the reader forget the readings of texts no device keeps.
+func (s *Service) AIIdentityPass(ctx context.Context) error {
+	on, err := sourceOn(ctx, s.db.Reader(), SourceAI)
+	if err != nil {
+		return err
+	}
+	hold, ask := false, false
+	if s.reader != nil {
+		hold, ask = s.reader.State(ctx)
+	}
+	if !on || !hold {
+		why := "the AI's automatic reading is off"
+		if !on {
+			why = "the source is switched off"
+		}
+		return s.pageApplied(ctx, SourceAI, func(tx *sql.Tx, o *outbox, id string) error {
+			_, err := s.setApplied(ctx, tx, o, id, SourceAI, nil, why)
+			return err
+		})
+	}
+	devs, err := s.readDevices(ctx)
+	if err != nil {
+		return err
+	}
+	ids := make([]string, len(devs))
+	for i, d := range devs {
+		ids[i] = d.id
+	}
+	rejected, err := s.readRejected(ctx, ids)
+	if err != nil {
+		return err
+	}
+	texts := groupTexts(devs)
+	hashes := make([]string, len(texts))
+	for i, t := range texts {
+		hashes[i] = t.hash
+	}
+	kept, err := s.reader.Kept(ctx, hashes)
+	if err != nil {
+		return err
+	}
+	if kept == nil {
+		kept = map[string]KeptReading{}
+	}
+	if ask {
+		if err := s.askTexts(ctx, texts, kept, rejected); err != nil {
+			return err
+		}
+	}
+	if err := s.applyReadings(ctx, devs, kept, rejected); err != nil {
+		return err
+	}
+	all, err := s.saysHashes(ctx)
+	if err != nil {
+		return err
+	}
+	return s.reader.Forget(ctx, all)
+}
+
+// readDevices are the devices the AI reads for: not ignored, not the box, with a text of a kind it reads heard within SaysTTL, and
+// whose effective identity has no maker or no model of a source ranked above the AI (a card's maker is not one).
+func (s *Service) readDevices(ctx context.Context) ([]readDevice, error) {
+	q := s.db.Reader()
+	cut := store.FormatTS(s.clock().UTC().Add(-SaysTTL))
+	rows, err := q.QueryContext(ctx, `SELECT a.id, coalesce(v.source, ''), a.model_obs_id IS NOT NULL FROM inv_asset a
+		LEFT JOIN inv_observation v ON v.id = a.vendor_obs_id
+		WHERE a.ignored_at IS NULL AND a.is_box = 0 AND EXISTS (SELECT 1 FROM inv_says s WHERE s.asset_id = a.id AND s.last_seen >= ?) ORDER BY a.id`, cut)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: list devices for the AI: %w", err)
+	}
+	var maybe []string
+	for rows.Next() {
+		var id, vendorSource string
+		var model bool
+		if err := rows.Scan(&id, &vendorSource, &model); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		if vendorSource != "" && !CardVendor(vendorSource) && model {
+			continue // a source states both: nothing to ask
+		}
+		maybe = append(maybe, id)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("inventory: list devices for the AI: %w", err)
+	}
+	need := map[string]bool{}
+	for start := 0; start < len(maybe); start += identityPage {
+		page := maybe[start:min(start+identityPage, len(maybe))]
+		args := make([]any, len(page))
+		for i, id := range page {
+			args[i] = id
+		}
+		items, err := s.loadDevices(ctx, q, `WHERE a.id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(page)), ",")+`)`, 0, args...)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range items {
+			recog, err := appliedRowsOf(ctx, q, d.ID, SourceRecog)
+			if err != nil {
+				return nil, err
+			}
+			ei := effectiveIdentity(d.AssetCore, nil, map[AppliedSource]map[string]appliedRow{SourceRecog: recog})
+			vendor := ei.Vendor != nil && (ei.Vendor.Applied || !CardVendor(ei.Vendor.Source))
+			if !vendor || ei.Model == nil {
+				need[d.ID] = true
+			}
+		}
+	}
+	if len(need) == 0 {
+		return nil, nil
+	}
+	trows, err := q.QueryContext(ctx, `SELECT asset_id, kind, text_hash, text, last_seen FROM inv_says WHERE last_seen >= ? ORDER BY asset_id, kind, text_hash`, cut)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: read texts for the AI: %w", err)
+	}
+	by := map[string]*readDevice{}
+	var out []*readDevice
+	for trows.Next() {
+		var id string
+		var t saysText
+		if err := trows.Scan(&id, &t.kind, &t.hash, &t.text, &t.heard); err != nil {
+			_ = trows.Close()
+			return nil, err
+		}
+		if !need[id] || !readKind(t.kind) {
+			continue
+		}
+		d := by[id]
+		if d == nil {
+			d = &readDevice{id: id}
+			by[id] = d
+			out = append(out, d)
+		}
+		d.texts = append(d.texts, t)
+	}
+	if err := errors.Join(trows.Err(), trows.Close()); err != nil {
+		return nil, fmt.Errorf("inventory: read texts for the AI: %w", err)
+	}
+	list := make([]readDevice, len(out))
+	for i, d := range out {
+		list[i] = *d
+	}
+	return list, nil
+}
+
+// readRejected is, per device, the values a person said "Not this" of for the AI (a rejection of a source ranked above it holds for
+// it too: RejectApplied writes it for both), as (field, value key).
+func (s *Service) readRejected(ctx context.Context, ids []string) (map[string]map[[2]string]bool, error) {
+	all, err := s.RejectedApplied(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]map[[2]string]bool{}
+	for id, keys := range all {
+		for _, k := range keys {
+			if k.Source != SourceAI {
+				continue
+			}
+			if out[id] == nil {
+				out[id] = map[[2]string]bool{}
+			}
+			out[id][[2]string{k.Field, k.ValueKey}] = true
+		}
+	}
+	return out, nil
+}
+
+// groupTexts is every distinct text of the devices once, by hash, with the devices that keep it (an SNMP description first when the
+// same text came as two kinds).
+func groupTexts(devs []readDevice) []*readText {
+	by := map[string]*readText{}
+	var out []*readText
+	for _, d := range devs {
+		for _, t := range d.texts {
+			x := by[t.hash]
+			if x == nil {
+				x = &readText{hash: t.hash, kind: t.kind, text: t.text}
+				by[t.hash] = x
+				out = append(out, x)
+			}
+			if t.kind == string(observe.SaysSysDescr) {
+				x.kind = t.kind
+			}
+			if !slices.Contains(x.holders, d.id) {
+				x.holders = append(x.holders, d.id)
+			}
+		}
+	}
+	return out
+}
+
+// askTexts asks the AI about the texts that are due, the texts the most devices keep first, at most readCallsPerRun calls of
+// readTextsPerCall texts, and keeps each answer (in kept too). A call refused for its text or answer is asked again one text a call in
+// the same pass (the daily share still holds every call), so one bad text does not hold the others back. A text waits after a failed call, is never asked again when every
+// device that keeps it rejected every value its reading gives, and is not sent when today's redaction with the names of a device
+// that keeps it would change it. The AI unavailable, a budget reached or the pass's time up ends the asking; what was kept stays.
+func (s *Service) askTexts(ctx context.Context, texts []*readText, kept map[string]KeptReading, rejected map[string]map[[2]string]bool) error {
+	now := s.clock().UTC()
+	var may []*readText
+	for _, t := range texts {
+		if s.readWaiting(t.hash, now) {
+			continue
+		}
+		if k, ok := kept[t.hash]; ok && everyValueRejected(k, t, rejected) {
+			continue
+		}
+		may = append(may, t)
+	}
+	if len(may) == 0 {
+		return nil
+	}
+	words := make([]string, len(may))
+	for i, t := range may {
+		words[i] = t.text
+	}
+	cands, err := s.reader.Candidates(ctx, words)
+	if err != nil {
+		return err
+	}
+	var due []*readText
+	for i, t := range may {
+		if i < len(cands) {
+			t.cands = withoutRejectedLines(cands[i], t.holders, rejected)
+		}
+		t.set = candidateSet(t.cands)
+		k, ok := kept[t.hash]
+		if !readDue(k, ok, t.set, now) || !s.sendable(ctx, t) {
+			continue
+		}
+		due = append(due, t)
+	}
+	slices.SortStableFunc(due, func(a, b *readText) int {
+		return cmp.Or(cmp.Compare(len(b.holders), len(a.holders)), strings.Compare(a.hash, b.hash))
+	})
+	if len(due) > readCallsPerRun*readTextsPerCall {
+		due = due[:readCallsPerRun*readTextsPerCall]
+	}
+	var queue [][]*readText
+	for i := 0; i < len(due); i += readTextsPerCall {
+		queue = append(queue, due[i:min(i+readTextsPerCall, len(due))])
+	}
+	streak := 0
+	for len(queue) > 0 {
+		batch := queue[0]
+		queue = queue[1:]
+		items := make([]TextAsk, len(batch))
+		for j, t := range batch {
+			items[j] = TextAsk{Index: j + 1, Kind: t.kind, Text: t.text, Candidates: t.cands}
+		}
+		readings, err := s.reader.Read(ctx, items)
+		if err != nil {
+			if readStops(ctx, err) {
+				s.log.InfoContext(ctx, "inventory: the AI's reading of device texts stops for this pass", "error", err)
+				return nil
+			}
+			hook, refused := readRefused(err)
+			if !hook { // a hook's block says nothing of whether the AI can read: it does not count toward the streak
+				streak++
+			}
+			if refused && len(batch) > 1 { // one text may be the cause: each is asked alone, now, and only one refused alone waits
+				s.log.InfoContext(ctx, "inventory: a reading of device texts was refused; its texts are asked one at a time", "texts", len(batch), "error", err)
+				singles := make([][]*readText, len(batch))
+				for j, t := range batch {
+					singles[j] = []*readText{t}
+				}
+				queue = append(singles, queue...)
+			} else {
+				s.readFail(batch, now.Add(readFailedWait))
+				s.log.WarnContext(ctx, "inventory: a reading of device texts failed; its texts wait a day", "texts", len(batch), "error", err)
+			}
+			if streak >= readFailStreak {
+				return nil
+			}
+			continue
+		}
+		streak = 0
+		got := keptFrom(batch, readings, now)
+		if err := s.reader.Keep(ctx, got); err != nil {
+			return err
+		}
+		for _, k := range got {
+			kept[k.Hash] = k
+		}
+	}
+	return nil
+}
+
+// keptFrom is what is kept of the readings of a batch: a text the answer has no reading of is kept as one that tells nothing (asked
+// again after readRecheck), a chosen product by the candidate's "vendor:product".
+func keptFrom(batch []*readText, readings []TextReading, now time.Time) []KeptReading {
+	by := map[int]TextReading{}
+	for _, r := range readings {
+		if _, dup := by[r.Index]; !dup {
+			by[r.Index] = r
+		}
+	}
+	out := make([]KeptReading, len(batch))
+	for j, t := range batch {
+		k := KeptReading{Hash: t.hash, Set: t.set, At: now, CannotTell: true, Confidence: "low"}
+		if r, ok := by[j+1]; ok {
+			k = KeptReading{Hash: t.hash, Set: t.set, At: now, CannotTell: r.CannotTell, Maker: r.Maker, Model: r.Model, Version: r.Version, Confidence: r.Confidence}
+			if i := slices.IndexFunc(t.cands, func(c TextCandidate) bool { return c.ID == r.Product }); r.Product != "" && i >= 0 {
+				k.Product = t.cands[i].Product
+			}
+		}
+		out[j] = k
+	}
+	return out
+}
+
+// readUsable says a kept reading gives a value: it tells, it is sure enough (high or medium) and it holds a maker, a model or a product.
+func readUsable(k KeptReading) bool {
+	return !k.CannotTell && (k.Confidence == "high" || k.Confidence == "medium") && (k.Maker != "" || k.Model != "" || k.Product != "")
+}
+
+// readDue says a text is asked (again): never read, read with other candidates, or read as giving nothing readRecheck ago.
+func readDue(k KeptReading, found bool, set string, now time.Time) bool {
+	return !found || k.Set != set || (!readUsable(k) && now.Sub(k.At) >= readRecheck)
+}
+
+// candidateSet names a text's candidates: the same products give the same name, whatever their order or ids.
+func candidateSet(cs []TextCandidate) string {
+	ps := make([]string, len(cs))
+	for i, c := range cs {
+		ps[i] = c.Product
+	}
+	slices.Sort(ps)
+	h := sha256.Sum256([]byte(strings.Join(ps, "\n")))
+	return hex.EncodeToString(h[:8])
+}
+
+// withoutRejectedLines leaves out the candidates every device that keeps the text rejected as its system, so the AI is never asked
+// about a rejected product again, and caps them.
+func withoutRejectedLines(cs []TextCandidate, holders []string, rejected map[string]map[[2]string]bool) []TextCandidate {
+	var out []TextCandidate
+	for _, c := range cs {
+		if p, ok := catalogueLine(c.Product); ok && !slices.ContainsFunc(holders, func(h string) bool { return !rejected[h][[2]string{"os", ValueKey("os", p.Key)}] }) {
+			continue
+		}
+		out = append(out, c)
+	}
+	if len(out) > readCandidateMax {
+		out = out[:readCandidateMax]
+	}
+	return out
+}
+
+// everyValueRejected says every device that keeps t rejected every value its reading k gives (a reading that gives none is not).
+func everyValueRejected(k KeptReading, t *readText, rejected map[string]map[[2]string]bool) bool {
+	if !readUsable(k) {
+		return false
+	}
+	for _, h := range t.holders {
+		if len(textValues(k, saysText{kind: t.kind, hash: t.hash, text: t.text}, rejected[h])) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// sendable says text t may go to the AI as it is: the redaction of today with the names of each device that keeps it leaves it
+// unchanged (a name heard since, a rule of a newer release). The kept texts were redacted when kept; this is the check at send time.
+func (s *Service) sendable(ctx context.Context, t *readText) bool {
+	set := s.recogSet()
+	if set == nil {
+		return false
+	}
+	for _, h := range t.holders {
+		n, err := s.ownNamesOf(ctx, s.db.Reader(), h)
+		if err != nil {
+			s.log.WarnContext(ctx, "inventory: the names of a device could not be read; its text is not sent", "error", err)
+			return false
+		}
+		if redactAgain(set, observe.SaysKind(t.kind), t.text, n) != t.text {
+			return false
+		}
+	}
+	return true
+}
+
+// readStops says the error of a call ends the pass's asking: its time is up, the AI is unavailable (409), a budget or today's share is
+// reached (429) or the provider cannot be reached. A refusal of the call's text or answer is that call's alone.
+func readStops(ctx context.Context, err error) bool {
+	if ctx.Err() != nil {
+		return true
+	}
+	ae, ok := apierr.As(err)
+	if !ok {
+		return false
+	}
+	switch ae.Code {
+	case "blocked_by_hook", "ai_bad_format", "ai_cut_off":
+		return false
+	}
+	return ae.Status == http.StatusConflict || ae.Status == http.StatusTooManyRequests || ae.Code == "unreachable"
+}
+
+// readRefused says the error refused the call's text or answer (a hook's block, an answer out of format or cut off): that text alone
+// may be the cause. hook: a hook's block, which says nothing of whether the AI can read at all.
+func readRefused(err error) (hook, refused bool) {
+	ae, ok := apierr.As(err)
+	if !ok {
+		return false, false
+	}
+	switch ae.Code {
+	case "blocked_by_hook":
+		return ae.Extra["retry_after"] == nil, ae.Extra["retry_after"] == nil // hooks that could not finish decided nothing
+	case "ai_bad_format", "ai_cut_off":
+		return false, true
+	}
+	return false, false
+}
+
+func (s *Service) readWaiting(hash string, now time.Time) bool {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
+	until, ok := s.readFailed[hash]
+	return ok && now.Before(until)
+}
+
+func (s *Service) readFail(batch []*readText, until time.Time) {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
+	if s.readFailed == nil {
+		s.readFailed = map[string]time.Time{}
+	}
+	for h, t := range s.readFailed { // forget what no longer waits
+		if !t.After(until.Add(-readFailedWait)) {
+			delete(s.readFailed, h)
+		}
+	}
+	for _, t := range batch {
+		s.readFailed[t.hash] = until
+	}
+}
+
+// readCertainty is the certainty of a value of a reading of that confidence; 0 for one that applies nothing.
+func readCertainty(confidence string) float64 {
+	switch confidence {
+	case "high":
+		return 0.9
+	case "medium":
+		return 0.7
+	}
+	return 0
+}
+
+// textValues are the values reading k of text t gives the device that keeps it, without the ones it rejected: the maker and the model
+// of a reading that is sure enough, and the system only from an SNMP description whose reading chose a product of the catalogue and
+// states its version, as that catalogue line. A value the text does not hold is never given, whatever the reader kept (the ai module
+// checks it too): the model as one or more whole runs of the text's letters and digits side by side, the version as a whole word, the
+// maker as whole runs of the text or the vendor of the chosen product.
+func textValues(k KeptReading, t saysText, rej map[[2]string]bool) []AppliedValue {
+	cert := readCertainty(k.Confidence)
+	if k.CannotTell || cert == 0 {
+		return nil
+	}
+	runs := textRuns(t.text)
+	holds := func(v string) bool { return runsHold(runs, strings.Join(textRuns(v), "")) }
+	chosen, _, _ := strings.Cut(k.Product, ":")
+	var out []AppliedValue
+	add := func(v AppliedValue, held bool) {
+		v.Value = strings.TrimSpace(v.Value)
+		if !held || v.Value == "" || len(v.Value) > 200 || !cleanText(v.Value) {
+			return
+		}
+		key := ValueKey(v.Field, v.Value)
+		if key == "" || rej[[2]string{v.Field, key}] || (v.Product != "" && rej[[2]string{v.Field, ValueKey(v.Field, v.Product)}]) {
+			return
+		}
+		out = append(out, v)
+	}
+	add(AppliedValue{Field: "vendor", Value: k.Maker, Evidence: t.hash, Certainty: cert, HeardAt: t.heard},
+		holds(k.Maker) || (chosen != "" && normText(chosen) == normText(k.Maker)))
+	add(AppliedValue{Field: "model", Value: k.Model, Evidence: t.hash, Certainty: cert, HeardAt: t.heard}, holds(k.Model))
+	if t.kind == string(observe.SaysSysDescr) && k.Product != "" && k.Version != "" && cleanText(k.Version) {
+		if p, ok := catalogueLine(k.Product); ok {
+			add(AppliedValue{Field: "os", Value: cmp.Or(p.Display, p.Product) + " " + k.Version, Evidence: t.hash, Product: p.Key, Version: k.Version,
+				Certainty: cert, HeardAt: t.heard}, versionWritten(t.text, k.Version))
+		}
+	}
+	return out
+}
+
+// textRuns are the runs of letters and digits of s, lower-cased ("DCP-T720DW" is dcp, t720dw).
+func textRuns(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// runsHold says folded value f is one or more runs side by side, whole: "dcpt720dw" is dcp and t720dw, but "hp" is no part of "php"
+// and "r7000" none of "r7000p".
+func runsHold(runs []string, f string) bool {
+	if f == "" {
+		return false
+	}
+	for i := range runs {
+		joined := ""
+		for _, r := range runs[i:] {
+			if joined += r; len(joined) >= len(f) {
+				break
+			}
+		}
+		if joined == f {
+			return true
+		}
+	}
+	return false
+}
+
+// versionWritten says text writes version v as a whole word, case aside: "JUNOS 15.1R7.9" writes "15.1R7.9" but not "15.1".
+func versionWritten(text, v string) bool {
+	t, v := strings.ToLower(text), strings.ToLower(v)
+	part := func(b byte) bool { return b == '.' || b >= 'a' && b <= 'z' || b >= '0' && b <= '9' }
+	for from := 0; ; {
+		i := strings.Index(t[from:], v)
+		if i < 0 {
+			return false
+		}
+		i += from
+		if (i == 0 || !part(t[i-1])) && (i+len(v) == len(t) || !part(t[i+len(v)])) {
+			return true
+		}
+		from = i + 1
+	}
+}
+
+// catalogueLine is the product of Vedette's catalogue a candidate's "vendor:product" names: by its key, else as a CVE range names it
+// (an operating system, hardware, an application, or a CVE record's product key).
+func catalogueLine(product string) (productid.Product, bool) {
+	v, p, ok := strings.Cut(product, ":")
+	if !ok || v == "" || p == "" {
+		return productid.Product{}, false
+	}
+	if pr, ok := productid.ByKey(productid.Key(v, p)); ok && pr.Key != "" {
+		return pr, true
+	}
+	for _, part := range []string{"o", "h", "a", ""} {
+		if pr, ok := productid.ByRangeName(part, v, p); ok && pr.Key != "" {
+			return pr, true
+		}
+	}
+	return productid.Product{}, false
+}
+
+// applyReadings makes the AI's values of each device the union of the readings of the texts it keeps now (one reading going does not
+// take another's value), and withdraws the values of every device the AI no longer reads for (a source states its maker and model now,
+// it was ignored, or its texts lapsed). A value left out because its text is no longer the device's is logged.
+func (s *Service) applyReadings(ctx context.Context, devs []readDevice, kept map[string]KeptReading, rejected map[string]map[[2]string]bool) error {
+	want := map[string][]AppliedValue{}
+	for _, d := range devs {
+		facts, err := readDeviceFacts(ctx, s.db.Reader(), d.id)
+		if err != nil {
+			return err
+		}
+		var vals []AppliedValue
+		for _, t := range d.texts {
+			k, ok := kept[t.hash]
+			if !ok {
+				continue
+			}
+			tv := textValues(k, t, rejected[d.id])
+			// a text whose maker is another machine's (a network chip's Server line) takes only its own values out; the applier's own
+			// check of the union would take every value of the device
+			if slices.ContainsFunc(tv, func(v AppliedValue) bool { return v.Field == "vendor" && facts.contradicts(v.Value) != "" }) {
+				continue
+			}
+			vals = append(vals, tv...)
+		}
+		want[d.id] = vals
+	}
+	apply := func(tx *sql.Tx, o *outbox, id string) error {
+		vals, read := want[id]
+		why := ""
+		if !read {
+			why = "the AI no longer reads for it"
+		}
+		res, err := s.setApplied(ctx, tx, o, id, SourceAI, vals, why)
+		if err != nil {
+			return err
+		}
+		if len(res.Dropped) > 0 {
+			s.log.DebugContext(ctx, "inventory: the AI's values left out, their text is no longer the device's", "device", id, "evidence", res.Dropped)
+		}
+		return nil
+	}
+	done := map[string]bool{}
+	if err := s.pageApplied(ctx, SourceAI, func(tx *sql.Tx, o *outbox, id string) error {
+		done[id] = true
+		return apply(tx, o, id)
+	}); err != nil {
+		return err
+	}
+	var rest []string
+	for _, d := range devs {
+		if !done[d.id] && len(want[d.id]) > 0 {
+			rest = append(rest, d.id)
+		}
+	}
+	for start := 0; start < len(rest); start += identityPage {
+		page := rest[start:min(start+identityPage, len(rest))]
+		if err := s.write(ctx, func(tx *sql.Tx, o *outbox) error {
+			for _, id := range page {
+				if err := apply(tx, o, id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// saysHashes is the hash of every text some device keeps.
+func (s *Service) saysHashes(ctx context.Context) ([]string, error) {
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT text_hash FROM inv_says`)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: read the texts kept: %w", err)
+	}
+	var out []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, errors.Join(rows.Err(), rows.Close())
+}

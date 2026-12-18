@@ -42,9 +42,12 @@ var appliedGates = gateTable{
 		"httprealm":  suggestOnly,
 		"dhcp60":     suggestOnly,
 	},
+	// The AI layer passed its bar for maker and model (a labelled corpus of 38 device texts and the real devices of a test network: no
+	// wrong maker or model after the box's checks); they apply as values Vedette has not confirmed, demoted by people's "Not this". Its
+	// OS stays a suggestion until the catalogue-line path takes it.
 	SourceAI: {
-		"sysdescr": {"vendor": gateSuggest, "model": gateSuggest, "os": gateSuggest, "kind": gateNever},
-		"*":        {"vendor": gateSuggest, "model": gateSuggest, "os": gateNever, "kind": gateNever},
+		"sysdescr": {"vendor": gateApply, "model": gateApply, "os": gateSuggest, "kind": gateNever},
+		"*":        {"vendor": gateApply, "model": gateApply, "os": gateNever, "kind": gateNever},
 	},
 }
 

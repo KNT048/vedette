@@ -423,8 +423,9 @@ func TestAINothingCalledForAStatedDevice(t *testing.T) {
 	}
 }
 
-// With the box's own gate table (every AI field a suggestion), the reading is asked and kept, and nothing is applied.
-func TestAIGatesAsTheyAreApplyNothing(t *testing.T) {
+// With the box's own gate table, the AI's maker and model apply (as values Vedette has not confirmed) and its OS stays a suggestion,
+// even from an SNMP description with a catalogue line.
+func TestAIGatesApplyMakerAndModelNotTheOS(t *testing.T) {
 	t.Parallel()
 	e, f := readerEnv(t)
 	e.svc.gates = appliedGates
@@ -436,8 +437,11 @@ func TestAIGatesAsTheyAreApplyNothing(t *testing.T) {
 	if len(f.calls) != 1 || len(f.kept) != 1 {
 		t.Fatalf("calls %d, kept %d", len(f.calls), len(f.kept))
 	}
-	if n := e.count(`SELECT count(*) FROM inv_identity_applied`); n != 0 {
-		t.Errorf("%d values applied through the box's gate table", n)
+	if n := e.count(`SELECT count(*) FROM inv_identity_applied WHERE source = 'ai' AND field IN ('vendor', 'model')`); n != 2 {
+		t.Errorf("%d of maker and model applied, want 2", n)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_identity_applied WHERE field = 'os'`); n != 0 {
+		t.Errorf("%d OS values applied: the AI's OS stays a suggestion", n)
 	}
 }
 

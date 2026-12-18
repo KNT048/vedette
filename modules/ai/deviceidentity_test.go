@@ -108,3 +108,27 @@ func TestIdentifyDevices_DropsNonMakersAndNonVersions(t *testing.T) {
 		t.Errorf("reading 2 %+v: a version range is no version", r)
 	}
 }
+
+// The model is the device's own: the maker's name in front of it is cut, and the name of the chosen operating system is no model.
+func TestIdentifyDevices_TheModelIsTheDevicesOwn(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	items := []ai.DeviceTextItem{
+		{Index: 1, Kind: "ssdpserver", Text: "HP-iLO-4/2.77 UPnP/1.0 HP-iLO/2.0"},
+		{Index: 2, Kind: "sysdescr", Text: "VMware ESXi 8.0.3 build-24022510 VMware, Inc. x86_64",
+			Candidates: []ai.DeviceCandidate{{ID: "c1", Title: "VMware ESXi", Product: "vmware:esxi"}}},
+	}
+	a.fake.setAnswer(`{"items":[` +
+		`{"index":1,"cannot_tell":false,"maker":"HP","model":"HP-iLO-4","version":"2.77","product":"","confidence":"high","reason":"x"},` +
+		`{"index":2,"cannot_tell":false,"maker":"VMware","model":"ESXi","version":"8.0.3","product":"c1","confidence":"high","reason":"x"}]}`)
+	ans, err := a.svc.IdentifyDevices(a.ctx(), "admin@example.com", items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := ans.Readings[0]; r.Model != "iLO-4" {
+		t.Errorf("reading 1 model %q, want iLO-4 without the maker", r.Model)
+	}
+	if r := ans.Readings[1]; r.Model != "" || r.Maker != "VMware" || r.Product != "c1" {
+		t.Errorf("reading 2 %+v: ESXi is the OS, not a model", r)
+	}
+}

@@ -23,7 +23,8 @@ type Edit = 'os' | 'kind' | 'vendor' | 'model'
  *  own statement, INV-41 and INV-66), so the page cannot tell it from typing. Each field has its own tick: a right system never drags a
  *  wrong type along. A system without a version ("Linux") is shown as information only: saved as the person's OS it would stand for
  *  what the device itself states later. Edit first opens the editor of the first field with the value typed in; Not this hides the
- *  suggestion for this device. Under 90 % sure the card says "Possibly". */
+ *  suggestion for this device. Under 90 % sure the card says "Possibly". The kind of system a device's web requests name (webua) is
+ *  said as "Seems to run ...": information only, with no Confirm and no Edit first. */
 export function SuggestionCard({ d, out, onEdit }: { d: DeviceDetail; out: IdentityOutcome; onEdit: (field: Edit, suggested?: string) => void }) {
   if (!d.suggestions.length) return null
   return (
@@ -39,7 +40,10 @@ function One({ d, s, out, onEdit }: { d: DeviceDetail; s: Suggestion; out: Ident
   const act = useDeviceAction(d.asset.id)
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const path = `/inventory/devices/${encodeURIComponent(d.asset.id)}`
-  const facts: { key: Field; label: string; value: string; confirmable: boolean }[] = [
+  // the kind of system a device's web requests name is information only: one card can carry several systems, and a family typed as
+  // the person's OS would stand for what the device itself states later
+  const fromWeb = s.source_kind === 'webua'
+  const facts: { key: Field; label: string; value: string; confirmable: boolean }[] = fromWeb ? [] : [
     ...(s.os ? [{ key: 'os' as const, label: t('suggestion.field.os'), value: s.os, confirmable: !!s.os_confirmable }] : []),
     ...(s.vendor ? [{ key: 'vendor' as const, label: t('suggestion.field.vendor'), value: s.vendor, confirmable: true }] : []),
     ...(s.model ? [{ key: 'model' as const, label: t('suggestion.field.model'), value: s.model, confirmable: true }] : []),
@@ -75,22 +79,27 @@ function One({ d, s, out, onEdit }: { d: DeviceDetail; s: Suggestion; out: Ident
   return (
     <section role="group" aria-label={t('suggestion.label')} data-testid={id} className="grid gap-2 rounded-md bg-subtle p-3">
       <div className="grid gap-0.5">
-        <p className="flex items-center gap-1.5 text-sm font-medium"><Sparkles className="size-4 text-muted" aria-hidden />{t(sure ? 'suggestion.likely' : 'suggestion.possibly')}</p>
-        <p className="text-meta text-muted">{t('suggestion.from', { source: t(`suggestion.source.${s.source_kind}`), when: fmtRelative(s.heard_at) })}</p>
+        <p className="flex items-center gap-1.5 text-sm font-medium"><Sparkles className="size-4 text-muted" aria-hidden />
+          {fromWeb ? t('suggestion.seemsToRun', { os: s.os, source: t('suggestion.source.webua') }) : t(sure ? 'suggestion.likely' : 'suggestion.possibly')}</p>
+        <p className="text-meta text-muted">{fromWeb ? t('suggestion.heard', { when: fmtRelative(s.heard_at) })
+          : t('suggestion.from', { source: t(`suggestion.source.${s.source_kind}`), when: fmtRelative(s.heard_at) })}</p>
       </div>
-      <ul className="grid gap-1 text-sm">
-        {facts.map((f) => (
-          <li key={f.key} className="flex flex-wrap items-center gap-x-2" data-testid={`suggestion-${f.key}`}>
-            {f.confirmable ? (
-              <Checkbox id={`${id}-${f.key}`} checked={!off.includes(f.key)} disabled={!can || busy} aria-label={t('suggestion.tick', { field: f.label })}
-                onCheckedChange={(v) => setOff((o) => (v ? o.filter((x) => x !== f.key) : [...o, f.key]))} />
-            ) : null}
-            <span className="text-muted">{f.label}</span>
-            <span className="[overflow-wrap:anywhere]">{f.value}</span>
-          </li>
-        ))}
-      </ul>
-      {chosen.length ? <p className="text-caption text-muted">{t('suggestion.note', { what })}</p> : <p className="text-caption text-muted">{t('suggestion.noteContext')}</p>}
+      {facts.length ? (
+        <ul className="grid gap-1 text-sm">
+          {facts.map((f) => (
+            <li key={f.key} className="flex flex-wrap items-center gap-x-2" data-testid={`suggestion-${f.key}`}>
+              {f.confirmable ? (
+                <Checkbox id={`${id}-${f.key}`} checked={!off.includes(f.key)} disabled={!can || busy} aria-label={t('suggestion.tick', { field: f.label })}
+                  onCheckedChange={(v) => setOff((o) => (v ? o.filter((x) => x !== f.key) : [...o, f.key]))} />
+              ) : null}
+              <span className="text-muted">{f.label}</span>
+              <span className="[overflow-wrap:anywhere]">{f.value}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {fromWeb ? <p className="text-caption text-muted">{t('suggestion.webuaNote')}</p>
+        : chosen.length ? <p className="text-caption text-muted">{t('suggestion.note', { what })}</p> : <p className="text-caption text-muted">{t('suggestion.noteContext')}</p>}
       {hasInfoOnly ? <p className="text-caption text-muted">{t('suggestion.familyOnly')}</p> : null}
       <span className="flex flex-wrap gap-2">
         {facts.some((f) => f.confirmable) ? <Button size="sm" disabled={!can || busy || !chosen.length} busy={confirm.isPending} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => confirm.mutate()}>{t('suggestion.confirm')}</Button> : null}

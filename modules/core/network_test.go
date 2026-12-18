@@ -423,7 +423,7 @@ func (e *netEnv) configured() {
 
 func spanBody(extra map[string]any) map[string]any {
 	b := map[string]any{
-		"enabled": true, "interface": "eth1", "extract": map[string]any{"dns": true, "tls_sni": true, "http_host": false, "flows": true},
+		"enabled": true, "interface": "eth1", "extract": map[string]any{"dns": true, "tls_sni": true, "http_host": false, "flows": true, "headers": true},
 		"filters": []any{map[string]any{"type": "cidr", "value": "10.0.5.0/24"}}, "cpu_percent": 25, "memory_mb": 512,
 	}
 	for k, v := range extra {
@@ -765,7 +765,8 @@ func TestNetworkSpanSettingsAreChecked(t *testing.T) {
 	wantStatus(t, put(map[string]any{"interface": "eth0"}), 409, "span_on_management")
 	wantStatus(t, put(map[string]any{"interface": "wlan9"}), 400, "bad_interface")
 	wantStatus(t, put(map[string]any{"interface": nil}), 400, "no_interface")
-	wantStatus(t, put(map[string]any{"extract": map[string]any{"dns": false, "tls_sni": false, "http_host": false, "flows": false}}), 400, "nothing_selected")
+	wantStatus(t, put(map[string]any{"extract": map[string]any{"dns": false, "tls_sni": false, "http_host": false, "flows": false, "headers": false}}), 400, "nothing_selected")
+
 	for _, f := range []map[string]any{
 		{"type": "cidr", "value": "10.0.5.0"}, {"type": "cidr", "value": "10.0.0.0/7"}, {"type": "cidr", "value": ""}, {"type": "host", "value": "bad host!"},
 		{"type": "host", "value": "1.2.3"}, {"type": "port", "value": "0"}, {"type": "port", "value": "65536"}, {"type": "port", "value": "http"},
@@ -1737,4 +1738,45 @@ func TestNetworkBoxAddressLinks(t *testing.T) {
 	if v, ok := r.BoxAddress.LinkBase.Get(); !ok || v != "https://192.168.1.50:8443" || !r.BoxAddress.SelfSigned {
 		t.Fatalf("box_address = %+v", r.BoxAddress)
 	}
+}
+
+// The headers switch is on by default, also for a box whose stored settings were saved before it existed (the key is missing there),
+// is kept off when an admin turns it off and on again when turned on, across a restart, and is what the sensor reads.
+func TestNetworkSpanHeadersSwitch(t *testing.T) {
+	t.Parallel()
+	e := newNetEnv(t, netOpts{})
+	e.configured()
+	if sp, err := e.nh.SpanSettings(t.Context()); err != nil || !sp.Extract.Headers {
+		t.Fatalf("a new box: headers %v, %v", sp.Extract.Headers, err)
+	}
+	e.exec(`INSERT INTO core_setting (key, value, updated_at, updated_by) VALUES ('core_network_span', '{"enabled":false,"extract":{"dns":true,"tls_sni":true,"http_host":true,"flows":false},"filters":[],"cpu_percent":25,"memory_mb":512}', '2026-11-09T08:00:00.000Z', 'old')
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`)
+	if sp, err := e.nh.SpanSettings(t.Context()); err != nil || !sp.Extract.Headers || sp.Extract.Flows {
+		t.Fatalf("a box saved before the switch: %+v, %v", sp.Extract, err)
+	}
+	if r := e.admin.get("/core/network"); jval(r, "span", "extract", "headers") != true {
+		t.Errorf("the page shows %v", r.JSON["span"])
+	}
+	for _, on := range []bool{false, true, false} {
+		r := e.admin.put("/core/network/span", spanBody(map[string]any{"extract": map[string]any{"dns": true, "tls_sni": true, "http_host": true, "flows": true, "headers": on}}))
+		wantOK(t, r, 200)
+		e.nh = e.newHandlers(t, netOpts{}) // a restart
+		if jval(e.admin.get("/core/network"), "span", "extract", "headers") != on {
+			t.Errorf("headers %v did not survive", on)
+		}
+		if sp, err := e.nh.SpanSettings(t.Context()); err != nil || sp.Extract.Headers != on {
+			t.Errorf("the sensor reads headers %v, want %v (%v)", sp.Extract.Headers, on, err)
+		}
+	}
+	// a client written before the switch PUTs the four old ones: accepted, and the stored value stays, off and on alike
+	for _, stored := range []bool{false, true} {
+		wantOK(t, e.admin.put("/core/network/span", spanBody(map[string]any{"extract": map[string]any{"dns": true, "tls_sni": true, "http_host": true, "flows": true, "headers": stored}})), 200)
+		r := e.admin.put("/core/network/span", spanBody(map[string]any{"extract": map[string]any{"dns": true, "tls_sni": false, "http_host": true, "flows": true}}))
+		wantOK(t, r, 200)
+		if jval(r, "span", "extract", "headers") != stored || jval(r, "span", "extract", "tls_sni") != false {
+			t.Errorf("a PUT without headers over %v: %v", stored, r.JSON["span"])
+		}
+	}
+	// headers alone is a choice: SPAN may run with only it
+	wantOK(t, e.admin.put("/core/network/span", spanBody(map[string]any{"extract": map[string]any{"dns": false, "tls_sni": false, "http_host": false, "flows": false, "headers": true}})), 200)
 }

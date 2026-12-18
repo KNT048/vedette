@@ -193,12 +193,16 @@ func (h *NetworkHandlers) netErr(ctx context.Context, err error) error {
 
 // ---- stored settings ----
 
-// SpanExtract says what is read from mirrored traffic (packet contents are never stored).
+// SpanExtract says what is read from mirrored traffic (packet contents are never stored). Headers: the Server line of the replies of
+// web servers on the box's own network and the User-Agent of the SIP and web requests of its devices (of a web request only the kind
+// of system). On by default, also for a box whose stored settings predate it: the stored value is read over the defaults, so a
+// missing key stays on.
 type SpanExtract struct {
 	DNS      bool `json:"dns"`
 	TLSSNI   bool `json:"tls_sni"`
 	HTTPHost bool `json:"http_host"`
 	Flows    bool `json:"flows"`
+	Headers  bool `json:"headers"`
 }
 
 // SpanSettings is what core keeps of the SPAN capture: the host only knows which card it is.
@@ -211,7 +215,7 @@ type SpanSettings struct {
 }
 
 func defaultSpan() SpanSettings {
-	return SpanSettings{Extract: SpanExtract{DNS: true, TLSSNI: true, HTTPHost: true, Flows: true}, Filters: []SpanFilter{}, CPUPercent: 25, MemoryMB: 512}
+	return SpanSettings{Extract: SpanExtract{DNS: true, TLSSNI: true, HTTPHost: true, Flows: true, Headers: true}, Filters: []SpanFilter{}, CPUPercent: 25, MemoryMB: 512}
 }
 
 // SpanSettings returns the stored SPAN settings (the defaults before the first save). The passive sensor reads
@@ -1351,9 +1355,17 @@ func (h *NetworkHandlers) CorePutCoreNetworkSpan(ctx context.Context, req *oas.C
 	if err != nil {
 		return nil, err
 	}
+	stored, err := h.SpanSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	headers := stored.Extract.Headers // a client written before the switch leaves it out: what is stored stays (on by default)
+	if v, ok := req.Extract.Headers.Get(); ok {
+		headers = v
+	}
 	sp := SpanSettings{
 		Enabled:    req.Enabled,
-		Extract:    SpanExtract{DNS: req.Extract.DNS, TLSSNI: req.Extract.TLSSni, HTTPHost: req.Extract.HTTPHost, Flows: req.Extract.Flows},
+		Extract:    SpanExtract{DNS: req.Extract.DNS, TLSSNI: req.Extract.TLSSni, HTTPHost: req.Extract.HTTPHost, Flows: req.Extract.Flows, Headers: headers},
 		CPUPercent: req.CPUPercent, MemoryMB: req.MemoryMB, Filters: []SpanFilter{},
 	}
 	name := ""
@@ -1376,7 +1388,7 @@ func (h *NetworkHandlers) CorePutCoreNetworkSpan(ctx context.Context, req *oas.C
 	if sp.Enabled && name == "" {
 		return nil, invalid(CodeNoInterface, "Choose the port that receives the mirrored traffic before turning SPAN on.")
 	}
-	if sp.Enabled && !sp.Extract.DNS && !sp.Extract.TLSSNI && !sp.Extract.HTTPHost && !sp.Extract.Flows {
+	if sp.Enabled && !sp.Extract.DNS && !sp.Extract.TLSSNI && !sp.Extract.HTTPHost && !sp.Extract.Flows && !sp.Extract.Headers {
 		return nil, invalid(CodeNothingSelected, "Choose at least one thing to read from the mirrored traffic, or turn SPAN off.")
 	}
 	seen := map[string]bool{}

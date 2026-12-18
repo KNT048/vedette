@@ -42,10 +42,12 @@ const (
 	HTTPServers File = "http_servers"
 	HTTPWWWAuth File = "http_wwwauth" //nolint:gosec // G101: the name of a fingerprint file, not a credential
 	RTSPServers File = "rtsp_servers"
+	// The User-Agent (or Server) a device's own SIP request names, which the passive sensor reads.
+	SIPUserAgents File = "sip_user_agents"
 )
 
 // Files lists the files in the order they are loaded.
-var Files = []File{SNMPSysDescr, SNMPSysObjectID, MDNSDeviceInfo, DHCPVendorClass, HTTPServers, HTTPWWWAuth, RTSPServers}
+var Files = []File{SNMPSysDescr, SNMPSysObjectID, MDNSDeviceInfo, DHCPVendorClass, HTTPServers, HTTPWWWAuth, RTSPServers, SIPUserAgents}
 
 type param struct {
 	pos   int

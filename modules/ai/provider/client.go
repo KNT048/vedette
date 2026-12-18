@@ -156,12 +156,23 @@ type httpClient struct {
 // post sends a JSON body to base+path and returns the (size-capped) body of a 2xx answer, within the client's timeout or the request's
 // own when longer (Request.Timeout). Every other outcome is an error whose message never contains the key or the URL.
 func (h *httpClient) post(ctx context.Context, timeout time.Duration, path string, headers map[string]string, body any) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, max(h.timeout, timeout))
+	defer cancel()
+	resp, err := h.send(ctx, path, "application/json", headers, body)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return h.readAll(ctx, resp)
+}
+
+// send posts body to base+path and returns the answer whatever its status; the caller reads and closes its body. An error never
+// contains the key or the URL.
+func (h *httpClient) send(ctx context.Context, path, accept string, headers map[string]string, body any) (*http.Response, error) {
 	payload, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("ai provider: encode request: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, max(h.timeout, timeout))
-	defer cancel()
 	u := *h.base
 	u.Path += path
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(payload))
@@ -169,7 +180,7 @@ func (h *httpClient) post(ctx context.Context, timeout time.Duration, path strin
 		return nil, newErr(ErrRequest, 0, "request could not be built", h.key)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
@@ -177,7 +188,11 @@ func (h *httpClient) post(ctx context.Context, timeout time.Duration, path strin
 	if err != nil {
 		return nil, h.transportErr(ctx, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
+	return resp, nil
+}
+
+// readAll reads the (size-capped) body of an answer: the body of a 2xx answer, the classified error of any other.
+func (h *httpClient) readAll(ctx context.Context, resp *http.Response) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(resp.Body, h.maxBody+1))
 	if err != nil {
 		return nil, h.transportErr(ctx, err)
@@ -222,12 +237,29 @@ func statusErr(status int, body []byte, key Secret) *Error {
 		kind = ErrAuth
 	case status == http.StatusTooManyRequests:
 		kind = ErrRateLimited
-	case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout:
+	case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout || status == 522 || status == 524:
+		// 522 and 524 are a gateway in front of the provider (Cloudflare) that stopped waiting for it: a time limit, not a fault
 		kind = ErrTimeout
 	case status >= 500:
 		kind = ErrServer
 	}
+	if status >= 520 && status <= 530 { // a gateway's own page (HTML) says nothing useful: say what the code means
+		return newErr(kind, status, gatewayText(status), key)
+	}
 	return newErr(kind, status, errorText(body), key)
+}
+
+// gatewayText says what a gateway's 52x code means (Cloudflare's codes, also used by other gateways in front of a provider).
+func gatewayText(status int) string {
+	switch status {
+	case 522, 524:
+		return fmt.Sprintf("the gateway in front of the provider stopped waiting for its answer (HTTP %d)", status)
+	case 521, 523:
+		return fmt.Sprintf("the gateway in front of the provider could not reach it (HTTP %d)", status)
+	case 525, 526:
+		return fmt.Sprintf("the gateway in front of the provider could not make a secure connection to it (HTTP %d)", status)
+	}
+	return fmt.Sprintf("the gateway in front of the provider reported an error (HTTP %d)", status)
 }
 
 // errorText pulls a message out of the common error shapes ({"error":{"message":..}}, {"error":"..."}),

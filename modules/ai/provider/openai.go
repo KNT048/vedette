@@ -3,6 +3,9 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"maps"
+	"time"
 )
 
 // openAI speaks Chat Completions: POST {base}/chat/completions with a bearer key (omitted when there is
@@ -30,11 +33,42 @@ func (o *openAI) Complete(ctx context.Context, r Request) (Response, error) {
 	if o.h.key.IsSet() {
 		headers["Authorization"] = "Bearer " + o.h.key.Reveal()
 	}
-	data, err := o.h.post(ctx, r.Timeout, "/chat/completions", headers, body)
+	return o.stream(ctx, r.Timeout, headers, body)
+}
+
+// stream sends the request streamed (stream.go) and decodes the folded answer like a non-streamed one. A server that ignores "stream"
+// answers a plain body, decoded as it is; one that refuses the streaming fields (400, 404, 415 or 422 before any event) is asked once
+// more without them, as before streaming.
+func (o *openAI) stream(ctx context.Context, timeout time.Duration, headers map[string]string, body map[string]any) (Response, error) {
+	streamed := maps.Clone(body)
+	streamed["stream"] = true
+	streamed["stream_options"] = map[string]any{"include_usage": true}
+	f := &oaiFold{key: o.h.key, limit: o.h.maxBody}
+	plain, done, err := o.h.postEvents(ctx, timeout, "/chat/completions", headers, streamed, f.add)
+	switch {
+	case errors.Is(err, errStreamPlain):
+		return decodeOpenAI(plain)
+	case refusesStreaming(err):
+		data, err := o.h.post(ctx, timeout, "/chat/completions", headers, body)
+		if err != nil {
+			return Response{}, err
+		}
+		return decodeOpenAI(data)
+	case err != nil:
+		return Response{}, err
+	}
+	data, err := f.body(done)
 	if err != nil {
 		return Response{}, err
 	}
 	return decodeOpenAI(data)
+}
+
+// refusesStreaming says whether err is a server's refusal of the request as sent, which a server that does not know the streaming
+// fields gives.
+func refusesStreaming(err error) bool {
+	var pe *Error
+	return errors.As(err, &pe) && pe.Kind == ErrRequest && (pe.Status == 400 || pe.Status == 404 || pe.Status == 415 || pe.Status == 422)
 }
 
 type oaiToolCall struct {

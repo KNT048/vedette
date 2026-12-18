@@ -66,6 +66,9 @@ type NetlinkLink struct {
 	Type   uint16 // ARPHRD_*: 1 is Ethernet
 	Kind   string // IFLA_INFO_KIND: veth, bridge, vlan, openvswitch, team, ... "" for a NIC
 	Master int    // IFLA_MASTER index, 0: none
+	// PermMAC is the card's burned-in address (IFLA_PERM_ADDRESS, kernel 5.6+), lower-case with colons; "" when the kernel gives
+	// none (virtual links, some USB cards). It does not change when a name or the current address changes.
+	PermMAC string
 }
 
 // AddrInfo is what the caller knows of a link's addresses and routes; the package does not read them.

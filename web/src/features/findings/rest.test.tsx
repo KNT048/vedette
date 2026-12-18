@@ -17,6 +17,8 @@ describe('useStepWords', () => {
     expect(result.current.tag(step, fix('update', '15.1R7-S7'))).toBe('Needs 15.1R7-S7')
     expect(result.current.lineChange(step, '15.1R7.9')).toContain('23.2R2-S7.7 is on another release line than 15.1R7.9')
     expect(result.current.line(step, [])).toBe('')
+    expect(result.current.line(step, [{ fix: fix('unknown', null), findings: 9 }, { fix: fix('update', '15.1R7-S7'), findings: 1 }], 389))
+      .toBe('This update clears 379 of 389. Not fixed by it: 9 CVEs name no fixed release (see the vendor advisory) · 1 CVE needs 15.1R7-S7.')
   })
 
   it('tells an upstream release on a distribution package, a missing package and a subscription apart', () => {

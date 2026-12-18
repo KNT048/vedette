@@ -47,7 +47,7 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
       sub={block.fix.kind === 'none_yet' || block.fix.kind === 'unknown' ? t('byDevice.affects', { count: block.findings.length }) : t('byDevice.fixes', { count: rows.length })}
       badges={<><StatusBadge code={block.status} /><FixLink fix={block.fix} cve={block.cause} /><AiFoundCount count={block.ai_found} community={block.community_found} /><OlderCount count={block.older} /></>}
       meta={[block.findings.length > 1 || block.cause_rest ? t(block.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: block.cause }) : null,
-        [block.line_change ? words.lineChange(block.fix, block.software?.version) : '', words.line(block.fix, block.rest)].filter(Boolean).join(' ') || null]}
+        [block.line_change ? words.lineChange(block.fix, block.software?.version) : '', words.line(block.fix, block.rest, block.findings.length)].filter(Boolean).join(' ') || null]}
       actions={rows.length ? <Button size="sm" disabled={!can} title={need} aria-label={t('byDevice.handleBlockOf', { fix: what, device: device.name })}
         onClick={() => onHandle({ device, rows, fix: block.fix.key, software: block.software?.id ?? null, complete: !narrowed })}>{t('byDevice.handleBlock')}</Button> : undefined}>
       {open ? <div id={panel}><CveList rows showStatus ordered label={t('byDevice.cvesOf', { fix: what })}

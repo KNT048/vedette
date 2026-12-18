@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/jobs"
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/winrel"
 )
@@ -415,6 +416,8 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 //     feed withdrew while it still calls the installed version affected (withdrawn: checkedDetections): shared_research_withdrawn, an
 //     exit that only undoes what the item did (the CVE is undecided again on the line). Before a version move: the withdrawal, not the
 //     move, is why it went;
+//   - a finding that rested on a shared identification (Evidence.Identity.Shared) whose product the line no longer takes (the identity
+//     feed withdrew it, or this box's own AI answered for the name): shared_research_withdrawn too, the same exit, with its own note;
 //   - anything else (range data changed, an answer about the platform): data_corrected.
 func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match, withdrawn bool) goneHow {
 	l, ok := lines[f.SoftwareID]
@@ -435,6 +438,9 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match,
 	}
 	if withdrawn && f.RangeOrigin == RangeAIRead && f.Evidence != nil && f.Evidence.Community {
 		return goneHow{via: ViaSharedWithdrawn}
+	}
+	if sharedIdentityGone(l.sw, f) {
+		return goneHow{via: ViaSharedWithdrawn, identity: true}
 	}
 	cur, pkg := l.reading.Version, false
 	// a line with a package release is matched on it (detectionOf, scanLine): whatever the basis, except the device's version read
@@ -464,6 +470,17 @@ type goneHow struct {
 	via                 Via
 	from, to, by        string
 	corrected, rejected bool
+	identity            bool // shared_research_withdrawn of a shared identification, not of a reading (sharedIdentityGone)
+}
+
+// sharedIdentityGone says finding f rested on a shared identification (Evidence.Identity.Shared) and line sw no longer takes its
+// product from any identification: the identity feed withdrew it, or this box's own AI answered otherwise for the name.
+func sharedIdentityGone(sw Software, f Finding) bool {
+	if f.Evidence == nil || f.Evidence.Identity == nil || !f.Evidence.Identity.Shared {
+		return false
+	}
+	n, p := f.Evidence.Identity, sw.AIProduct
+	return p == nil || p.Family || productid.NormKey(p.Vendor, p.Product) != productid.NormKey(n.Vendor, n.Product)
 }
 
 // enteredBy is the person who entered the version of a line that is a person's entry ("" for a source's reading, or when not known).

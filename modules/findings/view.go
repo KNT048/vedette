@@ -94,10 +94,14 @@ func (s *Service) View(ctx context.Context, id string) (View, error) {
 	}
 	if f.Evidence != nil && f.Evidence.Identity != nil {
 		iv := &IdentityView{IdentityNote: *f.Evidence.Identity}
-		if iv.Method == IdentityMetadata { // no AI took part: the reason is which of the package's fields pointed at the vendor
+		switch {
+		case iv.Method == IdentityMetadata: // no AI took part: the reason is which of the package's fields pointed at the vendor
 			iv.Reason = iv.Basis
-		} else if iv.Reason, iv.Model, err = identityReason(ctx, q, iv.IdentityNote); err != nil {
-			s.cfg.Log.WarnContext(ctx, "findings: the AI's identification of a finding could not be read", "finding", f.ID, "error", err)
+		case iv.Shared: // another box's AI chose it: its reason and model never leave that box
+		default:
+			if iv.Reason, iv.Model, err = identityReason(ctx, q, iv.IdentityNote); err != nil {
+				s.cfg.Log.WarnContext(ctx, "findings: the AI's identification of a finding could not be read", "finding", f.ID, "error", err)
+			}
 		}
 		v.Identity = iv
 	}
@@ -890,6 +894,9 @@ type identityJS struct {
 	Confirmed *confirmedJS `json:"confirmed"`
 }
 
+// identityAISharedJS is contract.ts AiIdentity.method of a product the identity feed gave the line (IdentityNote.Shared).
+const identityAISharedJS = "ai_shared"
+
 // confirmedJS is contract.ts AiIdentity.confirmed.
 type confirmedJS struct {
 	By string `json:"by"`
@@ -900,7 +907,11 @@ func identityOfView(v *IdentityView) *identityJS {
 	if v == nil {
 		return nil
 	}
-	out := &identityJS{Method: v.Method, Title: cmpNonEmpty(v.Title, v.Product), Vendor: v.Vendor, Product: v.Product, Reason: v.Reason, Model: v.Model}
+	m := v.Method
+	if v.Shared && m == IdentityAI {
+		m = identityAISharedJS
+	}
+	out := &identityJS{Method: m, Title: cmpNonEmpty(v.Title, v.Product), Vendor: v.Vendor, Product: v.Product, Reason: v.Reason, Model: v.Model}
 	if v.ConfirmedBy != "" {
 		out.Confirmed = &confirmedJS{By: v.ConfirmedBy, At: store.FormatTS(v.ConfirmedAt)}
 	}

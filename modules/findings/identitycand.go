@@ -75,11 +75,7 @@ func mergeCatalogue(names []CatalogueName) []CatalogueProduct {
 		if !n.Kev {
 			continue
 		}
-		key, title := productid.Key(n.Vendor, n.Product), strings.Join(strings.Fields(n.Product), " ")
-		if v := strings.Join(strings.Fields(n.Vendor), " "); !strings.HasPrefix(strings.ToLower(title), strings.ToLower(v)) {
-			title = v + " " + title
-		}
-		title = clipRunes(title, 120)
+		key, title := productid.Key(n.Vendor, n.Product), kevTitle(n.Vendor, n.Product)
 		if i, ok := at[productid.NormKey(n.Vendor, n.Product)]; ok {
 			out[i].Kev, out[i].Title = key, title
 			continue
@@ -88,6 +84,15 @@ func mergeCatalogue(names []CatalogueName) []CatalogueProduct {
 		out = append(out, CatalogueProduct{Vendor: n.Vendor, Product: n.Product, Kev: key, Title: title, CVEs: n.CVEs, Exploited: n.Exploited})
 	}
 	return out
+}
+
+// kevTitle is an exploited-list product's readable name: its product, after its vendor unless the product starts with it.
+func kevTitle(vendor, product string) string {
+	title := strings.Join(strings.Fields(product), " ")
+	if v := strings.Join(strings.Fields(vendor), " "); !strings.HasPrefix(strings.ToLower(title), strings.ToLower(v)) {
+		title = v + " " + title
+	}
+	return clipRunes(title, 120)
 }
 
 // key is the product's identity among candidates: its normalised vendor and product (mergeCatalogue keeps one per key).

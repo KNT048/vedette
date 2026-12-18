@@ -48,7 +48,7 @@ type DeviceRef struct {
 
 // NameFacts is what the naming rule reads of the device (DisplayName), with product as its first software.
 func (r DeviceRef) NameFacts(product string) NameFacts {
-	return NameFacts{UserName: deref(r.UserName), Hostname: deref(r.Hostname), Vendor: r.Vendor, Model: r.Model, CardVendor: CardVendor(r.VendorSource),
+	return NameFacts{UserName: deref(r.UserName), Hostname: deref(r.Hostname), MAC: r.MAC, Vendor: r.Vendor, Model: r.Model, CardVendor: CardVendor(r.VendorSource),
 		OS: NamingOS(r.OS, r.OSSource, r.OSBasis), IP: r.IP, Origin: r.Origin, Product: product}
 }
 

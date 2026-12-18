@@ -495,10 +495,25 @@ func kindList(kinds []string) (string, []any) {
 	return "(" + strings.TrimSuffix(strings.Repeat("?,", len(kinds)), ",") + ")", args
 }
 
-// applyFragilePolicy sets fragile on every device whose flag was not set by hand: a device whose type acts as one of kinds.
+// fragileKind is the fragile flag the types give a device whose flag was not set by hand (INV-8): its type (the winner), or the type
+// the order by source alone picks (sourceOrderKind: a network scan's guess that a passive statement outranks), acts as one of kinds.
+// So the device's own statement can make its scanning more careful, never less.
+func fragileKind(kinds []string, winner, bySource string) bool {
+	return slices.Contains(kinds, devicetypes.ActsAs(winner)) || bySource != "" && slices.Contains(kinds, devicetypes.ActsAs(bySource))
+}
+
+// sourceOrderKindSQL is sourceOrderKind of the device inv_asset in SQL: its type observation first by source alone, then confidence,
+// seen_at and id. NULL when no type was observed.
+const sourceOrderKindSQL = `(SELECT o.value FROM inv_observation o WHERE o.asset_id = inv_asset.id AND o.field = 'kind' AND o.source <> 'declared'
+	ORDER BY CASE o.source WHEN 'manual' THEN 5 WHEN 'agent' THEN 4 WHEN 'snmp' THEN 3 WHEN 'nmap' THEN 2 WHEN 'scan' THEN 2 WHEN 'passive' THEN 1 ELSE 0 END DESC,
+	o.confidence DESC, o.seen_at DESC, o.id LIMIT 1)`
+
+// applyFragilePolicy sets fragile on every device whose flag was not set by hand, as recomputeColumns does (fragileKind): a device
+// whose type, or the type the order by source alone picks, acts as one of kinds.
 func applyFragilePolicy(ctx context.Context, tx *sql.Tx, kinds []string) error {
 	list, args := kindList(devicetypes.ActingAs(kinds))
-	_, err := tx.ExecContext(ctx, `UPDATE inv_asset SET fragile = (kind IN `+list+`) WHERE fragile_manual = 0 AND fragile <> (kind IN `+list+`)`, append(args, args...)...) //nolint:gosec // list is only "?" placeholders, the kinds travel as arguments
+	is := `(kind IN ` + list + ` OR coalesce(` + sourceOrderKindSQL + ` IN ` + list + `, 0))`
+	_, err := tx.ExecContext(ctx, `UPDATE inv_asset SET fragile = `+is+` WHERE fragile_manual = 0 AND fragile <> `+is, slices.Concat(args, args, args, args)...) //nolint:gosec // list is only "?" placeholders, the kinds travel as arguments
 	if err != nil {
 		return fmt.Errorf("inventory: apply fragile policy: %w", err)
 	}

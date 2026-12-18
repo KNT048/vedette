@@ -30,7 +30,7 @@ import { useAgentReport, useAskReport, useDevice, useDeviceAction } from './api'
 import { askErrorText, outdatedText } from './agentProgram'
 import { DetectedNotice } from './DetectedNotice'
 import { SuggestionCard } from './SuggestionCard'
-import { AppliedLine } from './AppliedLine'
+import { AppliedLine, NotConfirmed } from './AppliedLine'
 import { IdentityTextDialog, type TextField } from './IdentityText'
 import { LastChange } from './LastChange'
 import { useOutcomeWords } from '@/components/common/ActionResult'
@@ -56,7 +56,7 @@ import { VersionDialog } from './VersionDialog'
 import { EnteredNote } from './EnteredNote'
 import { NotInstalledDialog } from './NotInstalledDialog'
 import { shownKind } from './kinds'
-import { badUserName, declaredSoftwareOnly, hasSourcesCard, nameOf, neverSeen } from './nameOf'
+import { badUserName, declaredSoftwareOnly, hasSourcesCard, namedByApplied, nameOf, neverSeen } from './nameOf'
 import { DeviceSources } from './DeviceSources'
 import { DeviceIncidents } from './DeviceIncidents'
 import { PossibleSameNotice } from './SameDevice'
@@ -70,6 +70,9 @@ import { badgeOfRisk, DeviceBadge, RiskMarker, riskDescription, riskWord } from 
 import { errorText } from '@/lib/errorText'
 
 const ONE = { offset: 0, limit: 1 }
+
+/** The device page's name: the naming rule over the maker and model the page shows (INV-26, INV-67), in its title, dialogs and toasts. */
+const pageName = (d: DeviceDetail) => nameOf({ ...d.asset, applied: d.applied }, kindLabel(d.asset.kind))
 /** The address key of the Findings tab's search text (as before). */
 const FINDINGS_Q = 'device-findings.q'
 /** Where the parts of the old Overview tab went, by their anchor. */
@@ -134,7 +137,7 @@ function About({ d }: { d: DeviceDetail }) {
   const { t } = useTranslation('inventory')
   const can = useCan('operator')
   const a = d.asset
-  const out = useIdentityOutcome({ id: a.id, name: nameOf(a, kindLabel(a.kind)) })
+  const out = useIdentityOutcome({ id: a.id, name: pageName(d) })
   const [editing, setEditing] = useState<'os' | 'kind' | TextField | null>(null)
   const [suggested, setSuggested] = useState<string | undefined>() // Edit first on a suggestion: the text the OS dialog opens with
   const row = (label: ReactNode, value: ReactNode, id: string, edit?: ReactNode) => (
@@ -217,7 +220,7 @@ function RenameForm({ d, onClose }: { d: DeviceDetail; onClose: () => void }) {
   const act = useDeviceAction(d.asset.id)
   const saved = d.asset.name ?? ''
   const [text, setText] = useState(saved)
-  const fallback = nameOf({ ...d.asset, name: null }, kindLabel(d.asset.kind)) // the default name: what an empty name shows
+  const fallback = nameOf({ ...d.asset, applied: d.applied, name: null }, kindLabel(d.asset.kind)) // the default name: what an empty name shows
   const next = text.trim()
   const bad = badUserName(next) // the characters the backend refuses (#929)
   const [refused, setRefused] = useState('') // why the server refused the last save, under the field (#929)
@@ -352,7 +355,7 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
   const can = useCan('operator')
   const act = useDeviceAction(d.asset.id)
   const words = useOutcomeWords()
-  const here = { id: d.asset.id, name: nameOf(d.asset, kindLabel(d.asset.kind)) }
+  const here = { id: d.asset.id, name: pageName(d) }
   const [editing, setEditing] = useState<SoftwareLine | null>(null)
   const [gone, setGone] = useState<SoftwareLine | null>(null)
   // "Ask the agent now" (agent-intake INV-23) for the agent's rows: only while an osquery agent reads the device and a new ask is possible
@@ -525,8 +528,8 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
             {actions(sw)}
           </div>
         )} />
-      <VersionDialog key={editing?.id ?? ''} sw={editing} assetId={d.asset.id} deviceName={nameOf(d.asset, kindLabel(d.asset.kind))} onClose={() => setEditing(null)} />
-      <NotInstalledDialog sw={gone} assetId={d.asset.id} device={nameOf(d.asset, kindLabel(d.asset.kind))} onClose={() => setGone(null)} />
+      <VersionDialog key={editing?.id ?? ''} sw={editing} assetId={d.asset.id} deviceName={pageName(d)} onClose={() => setEditing(null)} />
+      <NotInstalledDialog sw={gone} assetId={d.asset.id} device={pageName(d)} onClose={() => setGone(null)} />
     </>
   )
 })
@@ -560,7 +563,7 @@ function Approval({ d }: { d: DeviceDetail }) {
   const navigate = useNavigate()
   const [del, setDel] = useState(false)
   const [ign, setIgn] = useState(false)
-  const name = nameOf(d.asset, kindLabel(d.asset.kind))
+  const name = pageName(d)
   const words = useOutcomeWords()
   const fail = (e: unknown) => toast.error(errorText(e))
   return (
@@ -676,7 +679,8 @@ function Body() {
   }
   const d = q.data
   const a = d.asset
-  const name = nameOf(a, kindLabel(a.kind))
+  const name = pageName(d)
+  const nameApplied = namedByApplied({ ...a, applied: d.applied }) // the name rests on a value a source applied: "not confirmed" after it
   // the type the Devices list shows: the kind, or while it is unknown the type the rules guess, marked likely (one type everywhere)
   const shown = shownKind({ ...a, applied: d.applied })
   const headerKind = shown.applied ? t('applied.kindHeader', { kind: kindLabel(shown.kind) }) : shown.guessed ? t('guess.likelyKind', { kind: kindLabel(shown.kind) }) : kindLabel(shown.kind)
@@ -737,7 +741,7 @@ function Body() {
   ]
   return (
     <>
-      <PageHeader breadcrumbs={crumbs} title={<span className="[overflow-wrap:anywhere]">{name}</span>} stories={['S-INV-1', 'S-INV-2', 'S-INV-3']}
+      <PageHeader breadcrumbs={crumbs} title={<span className="[overflow-wrap:anywhere]">{name}{nameApplied ? <> <NotConfirmed v={nameApplied} /></> : null}</span>} stories={['S-INV-1', 'S-INV-2', 'S-INV-3']}
         titleAction={<RenameDevice d={d} />}
         lead={badge || a.is_box || d.risk_unavailable || first ? <>
           {a.is_box ? <Tag tone="accent">{t('box.badge')}</Tag> : null}

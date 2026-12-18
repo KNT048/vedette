@@ -78,7 +78,7 @@ export function RunsTab() {
   ], [t, kindLabel, startedBy])
   const devices = useDevices()
   const deviceOptions = (devices.data?.items ?? []).map((d) => {
-    const name = displayName(d)
+    const name = displayName({ ...d, applied: null }) // what the sources observed, as the backend names a run's device
     return { id: d.id, label: name && d.ip && name !== d.ip ? `${name} (${d.ip})` : name || d.id }
   })
   // a device the list does not hold (removed since, or not read yet) keeps the name its runs carry

@@ -257,7 +257,8 @@ kept 90 days after its last event, at most 50,000 alerts.
    update.
 2. **The current value** of each field is the observation that wins, in this order: source rank `manual` = `declared` > `agent` >
    `snmp` > `nmap` = `scan` > `passive` (an OS a device states over LLDP, vouched for by its own network card, ranks between
-   `snmp` and `nmap`); of two nmap OS readings the newer scan; higher confidence; newer `seen_at`; smaller id. Two exceptions
+   `snmp` and `nmap`; a type from `nmap` or `scan`, a network scan's guess, ranks below every `passive` type, which the device
+   states about itself); of two nmap OS readings the newer scan; higher confidence; newer `seen_at`; smaller id. Two exceptions
    come first unless a person typed the value: a readable host name beats a UUID-like one, and the MAC seen last wins.
    Code: `modules/inventory/merge.go`.
 3. **One writer.** `RecomputeAsset(tx, asset_id)` folds a device's observations into the current columns and the `*_obs_id`

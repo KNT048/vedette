@@ -925,13 +925,20 @@ func (s *Service) forgetDismissed(ctx context.Context, tx *sql.Tx, id, field, ke
 	return nil
 }
 
+// recogReadingOf parses the reference a Recog value keeps to its reading, "<kind of text>:<fingerprint id>" (applyRecog writes it):
+// the one place that reads it, so the pages and the applier read it alike.
+func recogReadingOf(ref string) (kind, fp string, ok bool) {
+	kind, fp, ok = strings.Cut(ref, ":")
+	return kind, fp, ok && kind != "" && fp != ""
+}
+
 // evidenceKind is the kind of text an applied value rests on, and whether that reading or text is still the device's: a Recog value
 // ("<kind>:<fingerprint>") by the device's reading of that kind by that fingerprint, a value of the AI layer by the hash of a text
 // the device keeps.
 func (s *Service) evidenceKind(ctx context.Context, q querier, id string, src AppliedSource, evidence string) (kind string, belongs bool, err error) {
 	switch src {
 	case SourceRecog:
-		k, fp, ok := strings.Cut(evidence, ":")
+		k, fp, ok := recogReadingOf(evidence)
 		if !ok {
 			return "", false, nil
 		}
@@ -1029,7 +1036,7 @@ func (s *Service) textHeard(ctx context.Context, q querier, id string, src Appli
 	var err error
 	switch src {
 	case SourceRecog:
-		k, fp, ok := strings.Cut(evidence, ":")
+		k, fp, ok := recogReadingOf(evidence)
 		if !ok {
 			return "", nil
 		}

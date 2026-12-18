@@ -1125,6 +1125,8 @@ type IdentityValue struct {
 	Evidence  string  `json:"evidence,omitempty"`
 	Certainty float64 `json:"certainty,omitempty"`
 	HeardAt   string  `json:"heard_at,omitempty"`
+	// TextKind is the kind of text a Recog value was read from (sysdescr, lldp, ...), taken from its reading when the value is read.
+	TextKind string `json:"-"`
 }
 
 // EffectiveIdentity is a device's maker, model, OS and type as the pages show them (nil: none).
@@ -1172,7 +1174,11 @@ func effectiveIdentity(a AssetCore, osc *OSCorrection, applied map[AppliedSource
 	best := func(field string) *IdentityValue {
 		for _, src := range appliedSources {
 			if r, ok := applied[src][field]; ok {
-				return &IdentityValue{Value: r.value, Source: string(src), Applied: true, ValueKey: r.key, Evidence: r.evidence, Certainty: r.certainty, HeardAt: r.heardAt}
+				v := &IdentityValue{Value: r.value, Source: string(src), Applied: true, ValueKey: r.key, Evidence: r.evidence, Certainty: r.certainty, HeardAt: r.heardAt}
+				if src == SourceRecog {
+					v.TextKind, _, _ = recogReadingOf(r.evidence)
+				}
+				return v
 			}
 		}
 		return nil
@@ -1261,11 +1267,7 @@ func shownOf(e EffectiveIdentity) AppliedIdentity {
 		if v == nil || !v.Applied {
 			return nil
 		}
-		kind := ""
-		if AppliedSource(v.Source) == SourceRecog {
-			kind, _, _ = strings.Cut(v.Evidence, ":")
-		}
-		return &AppliedShown{Value: v.Value, Source: v.Source, ValueKey: v.ValueKey, TextKind: kind, Certainty: v.Certainty, HeardAt: v.HeardAt}
+		return &AppliedShown{Value: v.Value, Source: v.Source, ValueKey: v.ValueKey, TextKind: v.TextKind, Certainty: v.Certainty, HeardAt: v.HeardAt}
 	}
 	return AppliedIdentity{Vendor: one(e.Vendor), Model: one(e.Model), OS: one(e.OS), Kind: one(e.Kind)}
 }

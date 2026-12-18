@@ -59,7 +59,7 @@ func TestHardwareVendor(t *testing.T) {
 	}
 	for text, want := range map[string]bool{
 		"Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)": false,
-		"SunOS hostname 5.11 11.3 i86pc": false,
+		"SunOS hostname 5.11 11.3 i86pc":                     false,
 		"DGS-1250-28X Gigabit Ethernet Smart Managed Switch": true,
 	} {
 		m, ok := s.Read(SNMPSysDescr, text)

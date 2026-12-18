@@ -7,10 +7,12 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/store"
 )
 
 // recogEnv is an applier env that runs the box's own gate table and reads real texts through the product's path (RecordSays).
@@ -245,6 +247,57 @@ func TestRecogOffWithdrawsAndOnAppliesAgain(t *testing.T) {
 	}
 	if e.count(`SELECT count(*) FROM inv_recog_state WHERE key = 'pass:says'`) != 0 {
 		t.Error("on did not ask for a pass of the texts")
+	}
+}
+
+// matchAsks records the events that ask findings to read a device again (a match or a software change).
+type matchAsks struct {
+	db   *store.DB
+	mu   sync.Mutex
+	asks []string
+}
+
+func (m *matchAsks) AddTx(_ context.Context, tx *sql.Tx, e Event) error {
+	a, _ := e.Data.(AssetEvent)
+	if e.Name == EventSoftwareChanged || e.Name == EventMatchChanged || a.Match {
+		m.db.AfterCommit(tx, func() {
+			m.mu.Lock()
+			defer m.mu.Unlock()
+			m.asks = append(m.asks, e.Name+" "+a.AssetID)
+		})
+	}
+	return nil
+}
+
+// The identification switch changes nothing findings matches on (the census of outcomes leaves its route out on this): applying
+// Recog's values, switching it off (every value withdrawn) and on again (every value applied again) ask no device to be matched.
+func TestRecogSwitchAsksNoMatch(t *testing.T) {
+	t.Parallel()
+	e := newRecogEnv(t)
+	asks := &matchAsks{db: e.db}
+	e.svc.events = asks
+	for _, id := range []string{"a1", "a2"} {
+		e.device(id, "", "", "")
+		e.snmp(id, aristaText)
+	}
+	e.readingRow("a2", "lldp", "hint", "switch", "fp-kind")
+	e.applyRecog("a2")
+	if n := e.count(`SELECT count(*) FROM inv_identity_applied WHERE source = 'recog'`); n != 5 {
+		t.Fatalf("%d values applied, want the maker and model of both and a2's type", n)
+	}
+	for _, on := range []bool{false, true} {
+		if err := e.svc.SetRecogEnabled(t.Context(), "op@example.test", on); err != nil {
+			t.Fatal(err)
+		}
+		e.svc.WaitRecogPasses()
+	}
+	if n := e.count(`SELECT count(*) FROM inv_identity_applied WHERE source = 'recog'`); n != 5 {
+		t.Errorf("%d values after off and on, want 5", n)
+	}
+	asks.mu.Lock()
+	defer asks.mu.Unlock()
+	if len(asks.asks) != 0 {
+		t.Errorf("the switch asked findings to match: %v", asks.asks)
 	}
 }
 

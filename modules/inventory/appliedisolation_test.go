@@ -34,11 +34,12 @@ var appliedReaders = []string{
 
 var appliedNames = []string{"SetApplied", "setApplied", "ApplyIdentity", "EffectiveIdentity", "effectiveIdentity", "appliedRowsOf", "RejectedApplied",
 	"rejectedOf", "RejectApplied", "UndoRejectApplied", "IdentityGates", "ResetIdentityGate", "IdentityLapse", "WithdrawSource", "moveApplied",
-	"recheckApplied", "admit", "atOrBelow", "SourceRecog", "SourceAI", "appliedSources", "fieldDemoted", "gates", "appliedGates"}
+	"recheckApplied", "admit", "atOrBelow", "SourceRecog", "SourceAI", "appliedSources", "fieldDemoted", "gates", "appliedGates", "AIIdentityPass"}
 
 // appliedUsers: "path" is every function of the file, "path:Func" one function ("(decl)": the declarations outside functions).
 var appliedUsers = []string{
 	"modules/inventory/applied.go", "modules/inventory/appliedgate.go",
+	"modules/inventory/appliedai.go",               // the AI layer: reads a device's effective identity and rejections, applies its readings
 	"modules/inventory/recog.go:suggestionsOf",     // a person's Not this hides a suggestion of the same value
 	"modules/inventory/recog.go:suggestionsShown",  // the same, and the readings a card shows
 	"modules/inventory/recog.go:textHeard",         // when the text an applied value rests on was last heard

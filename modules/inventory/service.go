@@ -145,6 +145,11 @@ type Service struct {
 	says  saysCounters
 	// gates is the gate table of the identity applier (appliedgate.go): appliedGates; a test stands in its own.
 	gates gateTable
+	// reader is the AI layer's reading of what devices say (SetDeviceReader; nil: none, and its values are withdrawn); readFailed the
+	// texts of a call that failed, until when they wait (appliedai.go).
+	reader     DeviceReader
+	readMu     sync.Mutex
+	readFailed map[string]time.Time
 
 	retMu sync.Mutex
 	ret   retention // the prune job's unbroken-run state (retention.go)

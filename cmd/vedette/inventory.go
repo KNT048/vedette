@@ -109,7 +109,17 @@ func inventoryJobs(d deps) []jobs.Job {
 	// heard for 30 days, that a person rejected or that the gate table no longer applies is withdrawn, INV-67); not housekeeping:
 	// it decides what a device's identity shows, so it runs only while the inventory is on.
 	identityLapse := jobs.Job{Module: "inventory", Name: "identity-lapse", Every: 6 * time.Hour, Run: svc.IdentityLapse}
-	return []jobs.Job{prune, saysPrune, identityLapse, {Module: "inventory", Name: "recog-pass", Every: 6 * time.Hour, Run: svc.RecogPass}, {Module: "inventory", Name: "box", Every: inventory.BoxEvery, Run: func(ctx context.Context) error {
+	// ai-identity has the customer's AI read what the devices no other layer names say about themselves and applies the result as the
+	// source "ai" (INV-68); it runs every hour and after each pass of the suggestions, whose applied values rank above it.
+	aiIdentity := jobs.Job{Module: "inventory", Name: "ai-identity", Every: time.Hour, Run: svc.AIIdentityPass}
+	recogPass := jobs.Job{Module: "inventory", Name: "recog-pass", Every: 6 * time.Hour, Run: func(ctx context.Context) error {
+		err := svc.RecogPass(ctx)
+		if d.Wake != nil {
+			d.Wake("inventory", "ai-identity")
+		}
+		return err
+	}}
+	return []jobs.Job{prune, saysPrune, identityLapse, aiIdentity, recogPass, {Module: "inventory", Name: "box", Every: inventory.BoxEvery, Run: func(ctx context.Context) error {
 		// The machine's name, not the container's (#471). No answer from the host since core started: keep the row's name rather
 		// than write "vedette" over it.
 		host, ok := d.BoxName.Get(ctx)

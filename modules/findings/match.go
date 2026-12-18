@@ -2148,7 +2148,7 @@ func entryVendors(v Vuln) []string {
 		out = affectedVendors(v.Affected)
 	}
 	for _, r := range v.Schemed {
-		if r.Unread {
+		if r.Unread && !r.Span.Words { // a row read from words raises: it names its product
 			continue
 		}
 		vn, _, _ := strings.Cut(r.Product, "|")
@@ -2469,7 +2469,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	}
 	switch {
 	case tri == Yes:
-		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero() ||
+		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero() || schemeRd.raised ||
 			!schemed && !isWin && (patchLevelDecided(in, v, key, within) || cnaExactDecided(s, in, v, origin, key, within))
 		m.everyRow = within.fromZero() || within.IsZero() && every
 		if v.Ransomware || v.EPSS >= 0.5 {

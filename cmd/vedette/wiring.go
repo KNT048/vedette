@@ -1525,6 +1525,9 @@ func schemedRange(r feeds.Range) (_ findings.SchemedRange, ok bool) {
 	if !ok {
 		return findings.SchemedRange{}, false
 	}
+	if sp.Words { // read from words (Junos's "22.2*", a bare line, "12.3 prior to 12.3R11"): an unread row that also raises, never closes
+		return findings.SchemedRange{Product: p.Key, Scheme: s, Span: sp, Origin: r.Origin, Unread: true, UnreadLine: unreadLine(s, r), Platforms: r.Platforms}, true
+	}
 	// Complete: the vendor's own record states the rest unaffected. A row kept in the vendor's notation keeps the record's
 	// defaultStatus whoever assigned it (feeds trustRow), so the assigner is checked here (VendorCNA); NVD's and an ADP's rows
 	// never say what an unlisted version is

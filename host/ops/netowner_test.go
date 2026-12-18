@@ -34,8 +34,8 @@ func TestOwnerDetectionByWhatNetworkdSaysAboutTheLink(t *testing.T) {
 	}{
 		{"a file of networkd's", true, "ADMIN_STATE=configured\nNETWORK_FILE=/run/systemd/network/10-netplan-eth1.network\n", api.NetSpanOwnerNetworkd, "", 1},
 		{"networkd stopped: its old record is not an owner", false, "NETWORK_FILE=/run/systemd/network/10-netplan-eth1.network\n", api.NetSpanOwnerNone, "", 1},
-		{"unmanaged and no file", true, "ADMIN_STATE=unmanaged\n", api.NetSpanOwnerNone, "", 0},
-		{"the host's companion file is no owner", true, "ADMIN_STATE=unmanaged\nNETWORK_FILE=/etc/systemd/network/04-vedette-span-unmanaged.network\n", api.NetSpanOwnerNone, "", 0},
+		{"unmanaged and no file: the host's own file sets it", true, "ADMIN_STATE=unmanaged\n", api.NetSpanOwnerNetworkd, "", 0},
+		{"the host's companion file is no owner of its own", true, "ADMIN_STATE=unmanaged\nNETWORK_FILE=/etc/systemd/network/04-vedette-span-unmanaged.network\n", api.NetSpanOwnerNetworkd, "", 0},
 		{"no record yet: networkd has not settled", true, "", "", api.SpanBlockConfigured, 0},
 		{"a record that names nothing", true, "ADMIN_STATE=pending\n", "", api.SpanBlockConfigured, 0},
 		{"nothing runs and nothing lists the card", false, "", api.NetSpanOwnerNone, "", 0},

@@ -50,23 +50,41 @@ func (o *Ops) scanIfupdown(card string) (ifupListing, error) {
 	if !validIfaceName(card) {
 		return ifupListing{}, errors.New("ops: not a card name")
 	}
+	if l, done := o.ifupPreflight(); done {
+		return l, nil
+	}
+	return o.scanIfupRoot(card), nil
+}
+
+// ifupPreflight answers before any file is read: ifupdown2 present, or no plain /etc/network. done is false when the scan
+// must read the files.
+func (o *Ops) ifupPreflight() (ifupListing, bool) {
 	if _, err := os.Lstat(o.path(ifupdown2Marker)); err == nil {
-		return unscannable("ifupdown2 is installed"), nil // its tools rewrite the file: never touched
+		return unscannable("ifupdown2 is installed"), true // its tools rewrite the file: never touched
 	}
 	lst, err := os.Lstat(o.path(ifupDir))
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		return ifupListing{}, nil // no /etc/network: ifupdown does not configure anything
+		return ifupListing{}, true // no /etc/network: ifupdown does not configure anything
 	case err != nil || !lst.IsDir():
-		return unscannable("/etc/network is not a plain directory"), nil
+		return unscannable("/etc/network is not a plain directory"), true
 	}
+	return ifupListing{}, false
+}
+
+// ifupRel joins a name to a directory relative to /etc/network, as the scan's own names (the files are then opened only
+// through the scan's os.Root).
+func ifupRel(dir, name string) string { return path.Join(dir, name) }
+
+// scanIfupRoot opens /etc/network as a root and scans the main file and every file it includes.
+func (o *Ops) scanIfupRoot(card string) ifupListing {
 	root, err := os.OpenRoot(o.path(ifupDir))
 	if err != nil {
-		return unscannable("/etc/network cannot be opened"), nil //nolint:nilerr // unreadable is "configured", not an error
+		return unscannable("/etc/network cannot be opened") // unreadable is "configured", not an error
 	}
 	defer func() { _ = root.Close() }()
 	s := &ifupScan{root: root, card: card, seen: map[string]bool{}}
-	return s.run(), nil
+	return s.run()
 }
 
 type ifupScan struct {
@@ -227,7 +245,7 @@ func (s *ifupScan) sources(from, where string, pats []string) ifupListing {
 			}
 		}
 		for _, n := range names {
-			if !s.add(path.Join(dir, n)) {
+			if !s.add(ifupRel(dir, n)) {
 				return unscannable(where + " leads to more than 32 files")
 			}
 		}
@@ -238,7 +256,7 @@ func (s *ifupScan) sources(from, where string, pats []string) ifupListing {
 // glob lists the regular entries of dir (relative to /etc/network, "" for the directory itself) matching pattern, in order,
 // leaving out names that start with a dot (the shell does not match them with "*").
 func (s *ifupScan) glob(dir, pattern string) ([]string, error) {
-	d, err := s.root.Open(path.Join(".", dir))
+	d, err := s.root.Open(ifupRel(".", dir))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -298,7 +316,7 @@ func (s *ifupScan) sourceDirs(from, where string, dirs []string) ifupListing {
 		}
 		slices.Sort(names)
 		for _, n := range names {
-			if !s.add(path.Join(rel, n)) {
+			if !s.add(ifupRel(rel, n)) {
 				return unscannable(where + " leads to more than 32 files")
 			}
 		}

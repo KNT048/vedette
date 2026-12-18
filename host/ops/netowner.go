@@ -18,8 +18,9 @@ import (
 //  2. systemd-networkd runs and its record of the link names a .network file (the host's companion file does not count): networkd.
 //  3. A listed ifupdown stanza (or anything the read-only scan cannot rule out): blocked, configured. This is looked at before the
 //     next step, so a card a stanza lists is never taken for one nobody configures.
-//  4. networkd runs and has the link as unmanaged with no file, or nothing claims the card: none (the udev rule). networkd running
+//  4. networkd runs and has the link as unmanaged with no file: networkd (the host's own file sets it, as before). networkd running
 //     with no record of the link (not settled yet) is blocked, configured.
+//  5. Nothing claims the card: none (the udev rule).
 
 // ownerView is the answer: Kind is one of the api.NetSpanOwner* values, or Block says why no owner can be named. NM is the state of
 // the look at NetworkManager when it was made.
@@ -111,8 +112,13 @@ func (l *ownerLook) detect(h HostIface) ownerView {
 	if lst, err := o.scanIfupdown(h.Name); err != nil || lst.Listed {
 		return ownerView{Block: api.SpanBlockConfigured}
 	}
-	if running && !link.Known {
-		return ownerView{Block: api.SpanBlockConfigured} // networkd has not settled on the link
+	if running {
+		if !link.Known {
+			return ownerView{Block: api.SpanBlockConfigured} // networkd has not settled on the link
+		}
+		// networkd runs and no file matches the card: the host's own .network file is what sets it (the shipped behaviour,
+		// measured silent at boot); the udev rule is only for a box where no tool would read that file.
+		return ownerView{Kind: api.NetSpanOwnerNetworkd}
 	}
 	return ownerView{Kind: api.NetSpanOwnerNone}
 }

@@ -432,6 +432,11 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 		t.Fatal(err)
 	}
 	e.m.WriteRoot("proc/net/route", "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n")
+	// The box agreed at install (as an install with the consent text leaves it), so the host writes no "turned on by an update"
+	// audit row at its first start; the tests of that notice set the consent themselves.
+	if err := os.WriteFile(filepath.Join(e.m.State, "net-own.json"), []byte(`{"v":1,"first_start":"2026-11-09T12:00:00Z","consent":{"v":1,"at":"2026-11-09T12:00:00Z","via":"install"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	e.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0.0,0.0,0.0\n^,+,ntp1.example.com,2,6,377,12,0.0,0.0,0.0\n", 0, "", "")
 	e.o = e.m.Ops(e.clock.Now, func(_ *ops.Config, d *ops.Deps) {
 		d.AfterFunc = e.timers.after
@@ -1067,12 +1072,13 @@ func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
 	if _, err := e.m.ReadRoot("etc/systemd/network/05-vedette-span.network"); err == nil {
 		t.Fatal("the networkd file stayed after the SPAN role was taken off")
 	}
-	// Without systemd-networkd (ifupdown) the host says how to bring the card up by hand.
+	// Without systemd-networkd no tool reads the host's file: the host would keep the card by a udev rule, which matches the card by
+	// its burned-in address; this box's cards report none, so the host refuses and says why.
 	e.m.RemoveRoot("proc/412/comm")
 	e.clock.Advance(7 * time.Second)
 	r = e.admin.put("/core/network/span", spanBody(nil))
-	wantStatus(t, r, 409, "span_backend_unsupported")
-	if !strings.Contains(jstr(r, "error", "message"), "iface eth1 inet manual") {
+	wantStatus(t, r, 409, "span_card_in_use")
+	if !strings.Contains(jstr(r, "error", "message"), "burned-in address") {
 		t.Errorf("message = %q", jstr(r, "error", "message"))
 	}
 

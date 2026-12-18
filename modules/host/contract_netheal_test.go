@@ -231,7 +231,7 @@ func TestContract_NetHeal_ENeverWhereItMustNot(t *testing.T) {
 		nullStatus   bool
 		wantNoWrites bool
 	}{
-		{name: "the host manages the network", pre: func(h *healEnv) { withIntent(h); h.m.RemoveRoot("etc/netplan/00-installer-config.yaml") }, nullStatus: true},
+		{name: "the host manages the network", pre: func(h *healEnv) { withIntent(h); handOver(h.sysEnv) }, nullStatus: true},
 		{name: "NetworkManager runs", pre: func(h *healEnv) {
 			withIntent(h)
 			h.m.WriteRoot("proc/77/comm", "NetworkManager\n")

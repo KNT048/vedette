@@ -60,6 +60,7 @@ func TestNetworkSpanReleaseRefusals(t *testing.T) {
 	t.Parallel()
 	// A box the host manages has nothing to stop managing.
 	m := newNetEnv(t, netOpts{})
+	m.handedOver()
 	wantStatus(t, m.admin.post("/core/network/span/release", nil), 409, "span_network_managed")
 	if m.fault.releaseCalls.Load() != 0 {
 		t.Fatal("the host was asked")

@@ -19,7 +19,7 @@ func (o *Ops) cmdNetRelease() server.Command {
 	return server.Define(server.Spec[struct{}]{
 		Name: api.CmdNetRelease, Write: true, Timeout: 60 * time.Second,
 		Check: func(context.Context, struct{}) error {
-			if u, _ := o.netBackend(); u == nil {
+			if o.spanByNetplan() {
 				return refuse412(api.CodeSpanNetworkManaged, "Vedette manages this box's network: its SPAN port is set with the rest of the network.")
 			}
 			return nil

@@ -314,9 +314,11 @@ type faultHost struct {
 	entered       chan struct{} // gets a signal when a read of state/net begins
 	onState       func()        // runs inside the read of state/net
 	spanCalls     atomic.Int32
-	spanActors    atomic.Value // []string, the actor of every net.span
-	spanErr       atomic.Value // error answered to net.span instead of the host's answer
-	spanArgs      atomic.Value // []api.NetSpanArgs, every net.span call
+	applyCalls    atomic.Int32
+	spanVia       atomic.Pointer[string] // span_via the host reports instead of its own ("" = an older host that sends none)
+	spanActors    atomic.Value           // []string, the actor of every net.span
+	spanErr       atomic.Value           // error answered to net.span instead of the host's answer
+	spanArgs      atomic.Value           // []api.NetSpanArgs, every net.span call
 	releaseCalls  atomic.Int32
 	releaseErr    atomic.Value                  // errBox answered to net.release
 	releaseOS     atomic.Pointer[api.NetSpanOS] // span_os the host reports after net.release
@@ -343,6 +345,11 @@ func (f *faultHost) spanArgsSeen() []api.NetSpanArgs {
 
 // NetRelease plays net.release: the helper under test is the one of this tree, so the call is recorded and answered with the run of a
 // no-op net.span (nil card), which ends at once; releaseErr answers an error instead, and releaseOS is the span_os the host then reports.
+func (f *faultHost) NetApply(ctx context.Context, args api.NetApplyArgs, requestID, actor string) (api.Run, error) {
+	f.applyCalls.Add(1)
+	return f.NetHost.NetApply(ctx, args, requestID, actor)
+}
+
 func (f *faultHost) NetRelease(ctx context.Context, requestID, actor string) (api.Run, error) {
 	f.releaseCalls.Add(1)
 	if e, _ := f.releaseErr.Load().(errBox); e.err != nil {
@@ -377,6 +384,9 @@ func (f *faultHost) StateNet(ctx context.Context) (api.NetState, error) {
 	}
 	if f.hideUnmanaged.Load() {
 		st.Unmanaged = nil
+	}
+	if v := f.spanVia.Load(); v != nil {
+		st.SpanVia = *v
 	}
 	if o := f.osOverride.Load(); o != nil {
 		st.SpanOS = o
@@ -992,6 +1002,7 @@ func TestNetworkSpanPortRefusalsOfTheHost(t *testing.T) {
 func TestNetworkSpanNeedsTheManagementAddressSavedFirst(t *testing.T) {
 	t.Parallel()
 	e := newNetEnv(t, netOpts{})
+	e.handedOver()
 	wantStatus(t, e.admin.put("/core/network/span", spanBody(nil)), 409, "management_not_set")
 	// Turning SPAN off when none is set needs no host call.
 	wantOK(t, e.admin.put("/core/network/span", spanBody(map[string]any{"enabled": false, "interface": nil})), 200)

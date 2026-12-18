@@ -170,6 +170,11 @@ type NetState struct {
 	// Unmanaged says why the host cannot change the box's network (net.apply would be refused with net_backend_unsupported);
 	// null when it can. An older host does not send it.
 	Unmanaged *NetUnmanaged `json:"unmanaged"`
+	// SpanVia is the command that sets the SPAN card: NetSpanViaSpan (net.span, through the card's owner) or NetSpanViaApply (net.apply,
+	// in the netplan the host writes: its own 90-vedette.yaml or the installer's hand-over exists). It is not the same as Unmanaged: a
+	// box with netplan installed and empty netplan directories has Unmanaged null and is still set by net.span. An older host does not
+	// send it; the reader then takes Unmanaged == null as net.apply.
+	SpanVia string `json:"span_via"`
 	// SpanOS is how the host's own upkeep of the SPAN file stands on a box whose network the host does not manage (the file the host
 	// puts back when a reinstall removes it); null on a box the host manages, and before its first look. An older host does not send it.
 	SpanOS *NetSpanOS `json:"span_os"`
@@ -247,6 +252,12 @@ const (
 	NetUnmanagedNoNetplan      = "no_netplan"      // netplan is not installed (ifupdown, NetworkManager without netplan)
 	NetUnmanagedForeignNetplan = "foreign_netplan" // netplan holds files that are not the host's: the installer did not hand it over
 	NetUnmanagedUnreadable     = "unreadable"      // a netplan directory or the host's own file is not plain
+)
+
+// NetState.SpanVia values.
+const (
+	NetSpanViaSpan  = "net.span"
+	NetSpanViaApply = "net.apply"
 )
 
 // MaxNetUnmanagedFiles bounds NetUnmanaged.Files.

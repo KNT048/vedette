@@ -376,8 +376,13 @@ func (o *Ops) readNet(ctx context.Context) (any, error) {
 	o.gatewayMACs(ifaces, withGateway...)
 	st := api.NetState{Interfaces: []api.NetInterface{}, DefaultRoute: route, DefaultRoutes6: routes6, Decoys: o.readDecoyState(), Resolvers: o.resolvers()}
 	st.Unmanaged, _ = o.netBackend()
+	byNetplan := o.spanByNetplan()
+	st.SpanVia = api.NetSpanViaSpan
+	if byNetplan {
+		st.SpanVia = api.NetSpanViaApply
+	}
 	var look *ownerLook
-	if st.Unmanaged != nil {
+	if !byNetplan {
 		st.SpanOS = o.spanOS.Load()
 		lctx, cancel := context.WithTimeout(ctx, spanReadTimeout)
 		defer cancel()
@@ -409,7 +414,7 @@ func (o *Ops) readNet(ctx context.Context) (any, error) {
 	} else if route != nil {
 		mgmtName = route.Iface // the card the box reaches its network by, before the host has configured anything
 	}
-	if st.Unmanaged != nil {
+	if !byNetplan {
 		// A box whose network is not the host's: its SPAN card is the one the host's own networkd file names (net.span).
 		if sf, fst := o.readSpanNetwork(); fst == fileOK && sf.Card != "" {
 			spanName = sf.Card
@@ -476,7 +481,7 @@ func (o *Ops) readNet(ctx context.Context) (any, error) {
 		case spanName:
 			ni.Role = api.NetRoleSPAN
 		}
-		if st.Unmanaged != nil {
+		if !byNetplan {
 			ni.SpanBlock, _ = o.cardBlock(sys, h, routes, look, true, false)
 		} else {
 			ni.SpanBlock = o.spanBlock(sys, h, routes, false)

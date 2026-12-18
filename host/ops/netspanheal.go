@@ -223,7 +223,7 @@ func (o *Ops) reconcileSpan(ctx context.Context) {
 	}
 	defer o.spanMu.Unlock()
 	defer o.forgetOwners()
-	if u, _ := o.netBackend(); u == nil {
+	if o.spanByNetplan() {
 		o.spanOS.Store(nil) // the host manages the network: the SPAN card is netplan's
 		o.spanOwner.Store("")
 		return

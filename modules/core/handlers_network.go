@@ -522,6 +522,17 @@ type netBoxAddrView struct {
 	SelfSigned bool     `json:"self_signed"`
 }
 
+// spanByApply says whether the SPAN card of this box is set with net.apply, in the netplan the host writes. The host's span_via says
+// it; an older host does not send it and then a box whose network the host may write (unmanaged null) is net.apply's. Management,
+// DNS and time servers keep deciding by Unmanaged: a box with netplan installed and no hand-over has Unmanaged null and is still set
+// by net.span.
+func spanByApply(st api.NetState) bool {
+	if st.SpanVia != "" {
+		return st.SpanVia == api.NetSpanViaApply
+	}
+	return st.Unmanaged == nil
+}
+
 // netUnmanagedView is why Vedette leaves the box's network alone: the host's state/net.unmanaged.
 type netUnmanagedView struct {
 	Reason string   `json:"reason"`
@@ -1471,8 +1482,8 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 	d, ok := currentDesired(st)
 	// A box whose network is set outside Vedette takes its SPAN card through net.span (one networkd file of the host's,
 	// the management card untouched); a box Vedette manages through net.apply with the rest of its network.
-	unmanaged := st.Unmanaged != nil
-	if iface != cur && listed && !unmanaged && !ok {
+	viaSpan := !spanByApply(st)
+	if iface != cur && listed && !viaSpan && !ok {
 		return errManagementNotSet()
 	}
 	if iface != cur && listed && st.Pending != nil {
@@ -1487,7 +1498,7 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 	return h.act(ctx, c, action, target, detail, func(ctx context.Context, id, actor string) error {
 		if iface != cur && listed {
 			var err error
-			if unmanaged {
+			if viaSpan {
 				err = h.applySpan(ctx, id, actor, iface, spanHow{})
 				applied = err == nil
 			} else {

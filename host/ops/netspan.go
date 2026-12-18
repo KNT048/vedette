@@ -496,7 +496,7 @@ func (o *Ops) cmdNetSpan() server.Command {
 
 // checkNetSpan is the read-only Check of net.span; it runs under the write lock, right before the run.
 func (o *Ops) checkNetSpan(ctx context.Context, a api.NetSpanArgs) error {
-	if u, _ := o.netBackend(); u == nil {
+	if o.spanByNetplan() {
 		return refuse412(api.CodeSpanNetworkManaged, "Vedette manages this box's network: its SPAN port is set with the rest of the network.")
 	}
 	own, ost := o.readNetOwn()

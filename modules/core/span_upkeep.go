@@ -423,7 +423,7 @@ func (h *NetworkHandlers) CorePostCoreNetworkSpanReapply(ctx context.Context, re
 	switch {
 	case !sp.Enabled || saved == "":
 		return nil, apierr.New(409, CodeSpanNotSaved, "SPAN capture is not saved on, so there is nothing to set up again.")
-	case st.Unmanaged == nil:
+	case spanByApply(st):
 		return nil, apierr.New(409, CodeSpanNetworkManaged, "On this box the SPAN card is set together with the rest of the box's network, so there is nothing to set up again here.")
 	case card == nil:
 		return nil, apierr.New(409, CodeSpanCardMissing, fmt.Sprintf("%s is not in the box. Choose another card.", saved))
@@ -480,7 +480,7 @@ func (h *NetworkHandlers) CorePostCoreNetworkSpanRelease(ctx context.Context) (*
 	}
 	saved := h.savedCard(ctx, st, sp)
 	switch {
-	case st.Unmanaged == nil:
+	case spanByApply(st):
 		return nil, apierr.New(409, CodeSpanNetworkManaged, "On this box the SPAN card is set together with the rest of the box's network, so there is nothing to stop managing here.")
 	case st.Pending != nil:
 		return nil, errChangePending()

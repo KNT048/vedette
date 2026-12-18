@@ -178,7 +178,7 @@ func TestContract_NetSpan_RefusesWhereItCannotWork(t *testing.T) {
 	t.Parallel()
 	t.Run("the host manages the network", func(t *testing.T) {
 		e := startSpan(t)
-		e.m.RemoveRoot("etc/netplan/00-installer-config.yaml")
+		handOver(e)
 		e.refused(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, http.StatusPreconditionFailed, api.CodeSpanNetworkManaged)
 	})
 	t.Run("NetworkManager runs", func(t *testing.T) {

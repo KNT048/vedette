@@ -54,7 +54,7 @@ func TestContract_NetRelease_StopManagingPutsTheCardBackAndForgetsIt(t *testing.
 
 func TestContract_NetRelease_RefusedOnABoxTheHostManages(t *testing.T) {
 	t.Parallel()
-	h := startHeal(t, func(h *healEnv) { h.m.RemoveRoot("etc/netplan/00-installer-config.yaml") })
+	h := startHeal(t, func(h *healEnv) { handOver(h.sysEnv) })
 	h.refused(t, "net.release", struct{}{}, http.StatusPreconditionFailed, api.CodeSpanNetworkManaged)
 }
 

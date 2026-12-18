@@ -406,8 +406,8 @@ func (o *Ops) readNet(context.Context) (any, error) {
 	}
 	if st.Unmanaged != nil {
 		// A box whose network is not the host's: its SPAN card is the one the host's own networkd file names (net.span).
-		if card, fst := o.readSpanNetwork(); fst == fileOK {
-			spanName = card
+		if sf, fst := o.readSpanNetwork(); fst == fileOK && sf.Card != "" {
+			spanName = sf.Card
 			st.Config.SPAN = &spanName
 		}
 	}

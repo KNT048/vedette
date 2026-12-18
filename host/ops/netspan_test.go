@@ -1,9 +1,12 @@
 package ops
 
 import (
+	"context"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/knt048/vedette/core/linkclass"
 	"github.com/knt048/vedette/host/api"
 )
 
@@ -65,16 +68,231 @@ func TestNetworkFileQuietReadsOnlyNetworkdDirectories(t *testing.T) {
 func TestReadSpanNetworkTakesOnlyTheHostsOwnBytes(t *testing.T) {
 	t.Parallel()
 	o, root := newNetOps(t)
-	if c, st := o.readSpanNetwork(); c != "" || st != fileAbsent {
-		t.Fatalf("no file: %q %v", c, st)
+	if sf, st := o.readSpanNetwork(); sf.Card != "" || sf.Raw != nil || st != fileAbsent {
+		t.Fatalf("no file: %+v %v", sf, st)
 	}
 	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetwork("enp1s0")))
-	if c, st := o.readSpanNetwork(); c != "enp1s0" || st != fileOK {
-		t.Fatalf("the host's file: %q %v", c, st)
+	if sf, st := o.readSpanNetwork(); sf.Card != "enp1s0" || sf.Format != 0 || st != fileOK {
+		t.Fatalf("the host's file: %+v %v", sf, st)
 	}
 	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetwork("enp1s0"))+"Address=10.0.0.5/24\n")
-	if c, st := o.readSpanNetwork(); c != "" || st != fileBroken {
-		t.Fatalf("an edited file: %q %v", c, st)
+	if sf, st := o.readSpanNetwork(); sf.Card != "" || st != fileBroken || sf.Newer != 0 {
+		t.Fatalf("an edited file: %+v %v", sf, st)
+	}
+}
+
+// The text of format 0 is the one the host has written since it first set a SPAN card: a host of this release must read the files
+// earlier releases left on boxes, byte for byte, and its own text must not drift.
+func TestRenderSpanNetworkFormatZeroIsUnchanged(t *testing.T) {
+	t.Parallel()
+	want := "# Written by vedette-host. Do not edit: the host rewrites this file.\n" +
+		"# The SPAN port: up, listening only, with no address (Settings > Box network > Interfaces).\n" +
+		"[Match]\nName=eth1\n\n" +
+		"[Link]\nRequiredForOnline=no\nActivationPolicy=always-up\n\n" +
+		"[Network]\nDHCP=no\nLinkLocalAddressing=no\nIPv6AcceptRA=no\nConfigureWithoutCarrier=yes\n"
+	if got := string(renderSpanNetwork("eth1")); got != want {
+		t.Fatalf("format 0 changed:\n%s", got)
+	}
+}
+
+func TestParseSpanNetworkReadsEveryFormatItKnowsAndNamesANewerOne(t *testing.T) {
+	t.Parallel()
+	perm := string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0"))
+	cur := string(renderSpanNetworkMAC(spanKeyMAC, "02:42:ac:11:00:02", "enx0242ac110002"))
+	if !strings.HasPrefix(perm, "# vedette-span format=1\n") || !strings.Contains(perm, "\n[Match]\nPermanentMACAddress=60:be:b4:23:70:c7\n\n[Link]\n") ||
+		strings.Contains(perm, "Name=") {
+		t.Fatalf("format 1 text:\n%s", perm)
+	}
+	for name, c := range map[string]struct {
+		text   string
+		ok     bool
+		card   string
+		mac    string
+		format int
+		newer  int
+	}{
+		"format 0":                      {string(renderSpanNetwork("eth1")), true, "eth1", "", 0, 0},
+		"format 1, burned-in address":   {perm, true, "", "60:be:b4:23:70:c7", 1, 0},
+		"format 1, current address":     {cur, true, "", "02:42:ac:11:00:02", 1, 0},
+		"format 1 edited":               {strings.Replace(perm, "DHCP=no", "DHCP=yes", 1), false, "", "", 1, 0},
+		"format 1, upper-case address":  {strings.ReplaceAll(perm, "60:be:b4", "60:BE:B4"), false, "", "", 1, 0},
+		"format 1, a multicast address": {string(renderSpanNetworkMAC(spanKeyPerm, "01:00:5e:00:00:01", "enp1s0")), false, "", "", 1, 0},
+		"format 1, all zeros":           {string(renderSpanNetworkMAC(spanKeyPerm, "00:00:00:00:00:00", "enp1s0")), false, "", "", 1, 0},
+		"format 1, another key":         {strings.Replace(perm, "PermanentMACAddress=", "OriginalName=", 1), false, "", "", 1, 0},
+		"format 1, a name with a space": {string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "en p1")), false, "", "", 1, 0},
+		"format 1 header on format 0":   {"# vedette-span format=1\n" + string(renderSpanNetwork("eth1")), false, "", "", 1, 0},
+		"format 0 header":               {"# vedette-span format=0\n" + string(renderSpanNetwork("eth1")), false, "", "", 0, 0},
+		"format not a number":           {"# vedette-span format=x\n", false, "", "", 0, 0},
+		"a later format":                {"# vedette-span format=2\n[Match]\nPath=pci-0000:01:00.0\n", false, "", "", 0, 2},
+		"format 0 with a second Name":   {string(renderSpanNetwork("eth1")) + "Name=eth0\n", false, "", "", 0, 0},
+	} {
+		sf, ok := parseSpanNetwork([]byte(c.text))
+		if ok != c.ok || sf.Card != c.card || sf.MAC != (map[bool]string{true: c.mac}[ok]) || (ok && sf.Format != c.format) || sf.Newer != c.newer {
+			t.Errorf("%s: %+v ok=%v", name, sf, ok)
+		}
+		if string(sf.Raw) != c.text {
+			t.Errorf("%s: the bytes are not kept as read", name)
+		}
+	}
+}
+
+// A format-1 file names its card by address: the card that holds the address now gets it, whatever its name, and a card that took
+// the old name does not.
+func TestReadSpanNetworkResolvesAFormatOneFileByAddress(t *testing.T) {
+	t.Parallel()
+	o, root := newNetOps(t)
+	o.d.LinkKinds = func() ([]linkclass.NetlinkLink, error) {
+		return []linkclass.NetlinkLink{{Index: 2, Name: "enp1s0", Type: 1, PermMAC: "60:be:b4:23:70:c8"}, {Index: 3, Name: "enp7s0", Type: 1, PermMAC: "60:be:b4:23:70:c7"}}, nil
+	}
+	o.d.Interfaces = func() ([]HostIface, error) {
+		return []HostIface{{Name: "lo", Loopback: true}, {Name: "enp1s0", Index: 2, MAC: "60:be:b4:23:70:c7"}, {Name: "usb0", Index: 4, MAC: "02:42:ac:11:00:02"}}, nil
+	}
+	for _, c := range []string{"enp1s0", "enp7s0", "usb0"} {
+		put(t, root, "sys/class/net/"+c+"/device", "")
+		put(t, root, "sys/class/net/"+c+"/type", "1\n")
+	}
+	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0")))
+	// enp1s0 carries the address now as its current one (spoofed or copied), but the burned-in address is enp7s0's.
+	if sf, st := o.readSpanNetwork(); sf.Card != "enp7s0" || st != fileOK {
+		t.Fatalf("by the burned-in address: %+v %v", sf, st)
+	}
+	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyMAC, "02:42:ac:11:00:02", "usb0")))
+	if sf, st := o.readSpanNetwork(); sf.Card != "usb0" || st != fileOK {
+		t.Fatalf("by the current address: %+v %v", sf, st)
+	}
+	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:99", "enp1s0")))
+	if sf, st := o.readSpanNetwork(); sf.Card != "" || sf.MAC != "60:be:b4:23:70:99" || st != fileOK {
+		t.Fatalf("the card is gone: %+v %v", sf, st)
+	}
+	// A VLAN and a bridge on the card share its address: they are not the card. Two physical cards with one address: none is guessed.
+	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0")))
+	o.d.LinkKinds = func() ([]linkclass.NetlinkLink, error) {
+		return []linkclass.NetlinkLink{{Index: 5, Name: "enp7s0.100", Type: 1, Kind: "vlan", PermMAC: "60:be:b4:23:70:c7"},
+			{Index: 3, Name: "enp7s0", Type: 1, PermMAC: "60:be:b4:23:70:c7"}}, nil
+	}
+	if sf, _ := o.readSpanNetwork(); sf.Card != "enp7s0" {
+		t.Fatalf("a VLAN beside its card: %+v", sf)
+	}
+	o.d.LinkKinds = func() ([]linkclass.NetlinkLink, error) {
+		return []linkclass.NetlinkLink{{Index: 2, Name: "enp1s0", Type: 1, PermMAC: "60:be:b4:23:70:c7"}, {Index: 3, Name: "enp7s0", Type: 1, PermMAC: "60:be:b4:23:70:c7"}}, nil
+	}
+	if sf, _ := o.readSpanNetwork(); sf.Card != "" {
+		t.Fatalf("two cards with one address: %+v", sf)
+	}
+	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyMAC, "02:42:ac:11:00:02", "usb0")))
+	o.d.Interfaces = func() ([]HostIface, error) {
+		return []HostIface{{Name: "usb0", Index: 4, MAC: "02:42:ac:11:00:02"}, {Name: "br0", Index: 6, MAC: "02:42:ac:11:00:02"}}, nil
+	}
+	if sf, _ := o.readSpanNetwork(); sf.Card != "usb0" {
+		t.Fatalf("a bridge on the card shares its current address: %+v", sf)
+	}
+	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0")))
+	o.d.LinkKinds = nil // the burned-in addresses cannot be read: no card is guessed
+	put(t, root, "etc/systemd/network/05-vedette-span.network", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0")))
+	if sf, st := o.readSpanNetwork(); sf.Card != "" || st != fileOK {
+		t.Fatalf("no link list: %+v %v", sf, st)
+	}
+}
+
+func facts(cards map[string]cardFacts) netFacts { return netFacts(cards) }
+
+func TestMgmtReferenceAndLossesCountOnlyWhatWasTaken(t *testing.T) {
+	t.Parallel()
+	before := facts(map[string]cardFacts{
+		"enp0s2": {V4Default: true, V6Default: true, V4: pfx("10.0.2.15/24")},
+		"enp0s3": {},
+		"wg0":    {V4: pfx("10.99.0.1/24")},
+	})
+	ref := before.mgmtReference("enp0s3")
+	if len(ref) != 1 || !ref["enp0s2"].V4Default {
+		t.Fatalf("reference %+v", ref)
+	}
+	for name, c := range map[string]struct {
+		now  netFacts
+		lost string
+	}{
+		"nothing changed":                 {before, ""},
+		"an address and a route gained":   {facts(map[string]cardFacts{"enp0s2": {V4Default: true, V6Default: true, V4: pfx("10.0.2.15/24", "10.0.2.16/24")}, "enp0s3": {V4Default: true}}), ""},
+		"the IPv6 route gone":             {facts(map[string]cardFacts{"enp0s2": {V4Default: true, V4: pfx("10.0.2.15/24")}}), "enp0s2: its IPv6 default route"},
+		"all routes gone":                 {facts(map[string]cardFacts{"enp0s2": {V4: pfx("10.0.2.15/24")}}), "enp0s2: its IPv4 default route; enp0s2: its IPv6 default route"},
+		"the address gone":                {facts(map[string]cardFacts{"enp0s2": {V4Default: true, V6Default: true}}), "enp0s2: 10.0.2.15/24"},
+		"the management card disappeared": {netFacts{}, "enp0s2: 10.0.2.15/24; enp0s2: its IPv4 default route; enp0s2: its IPv6 default route"},
+	} {
+		if got := strings.Join(ref.lostFrom(c.now), "; "); got != c.lost {
+			t.Errorf("%s: lost %q, want %q", name, got, c.lost)
+		}
+	}
+	// No default route anywhere: the addresses of every card but the ones the change is about.
+	noRoute := facts(map[string]cardFacts{"enp0s2": {V4: pfx("192.168.5.2/24")}, "enp0s3": {V4: pfx("169.254.0.0/16")}, "enp0s4": {}})
+	ref = noRoute.mgmtReference("enp0s3", "")
+	if len(ref) != 1 || len(ref["enp0s2"].V4) != 1 {
+		t.Fatalf("reference without a default route %+v", ref)
+	}
+	if got := ref.lostFrom(facts(map[string]cardFacts{"enp0s2": {}})); len(got) != 1 {
+		t.Fatalf("an address lost without a default route: %v", got)
+	}
+}
+
+// The lab's measured gaps (Ubuntu 24.04: the router-advertised route gone 1.0 s; all default routes gone 0.26 s, while networkd
+// reconfigured the management card after a daemon-reload) replayed one look per poll: neither is undone. A loss still there at
+// the last look is.
+func TestSettleLossJudgesTheEndNotAMoment(t *testing.T) {
+	t.Parallel()
+	o, _ := newNetOps(t)
+	o.d.Sleep = func(ctx context.Context, _ time.Duration) bool { return ctx.Err() == nil }
+	ok := facts(map[string]cardFacts{"enp0s2": {V4Default: true, V6Default: true, V4: pfx("10.0.2.15/24")}})
+	v6gone := facts(map[string]cardFacts{"enp0s2": {V4Default: true, V4: pfx("10.0.2.15/24")}})
+	allGone := facts(map[string]cardFacts{"enp0s2": {V4: pfx("10.0.2.15/24")}})
+	noAddr := facts(map[string]cardFacts{"enp0s2": {V4Default: true, V6Default: true}})
+	ref := ok.mgmtReference()
+	run := func(seq ...netFacts) ([]string, int) {
+		n := 0
+		lost, done := o.settleLoss(context.Background(), ref, func() netFacts {
+			f := seq[min(n, len(seq)-1)]
+			n++
+			return f
+		})
+		if !done {
+			t.Fatal("not done")
+		}
+		return lost, n
+	}
+	for name, c := range map[string]struct {
+		seq   []netFacts
+		lost  bool
+		looks int
+	}{
+		"quiet":                      {[]netFacts{ok}, false, spanSettlePolls},
+		"the IPv6 route gone 1 s":    {[]netFacts{v6gone, ok}, false, spanSettlePolls},
+		"a late gap of 1 s":          {[]netFacts{ok, ok, v6gone, ok}, false, 5},
+		"all routes gone 0.26 s":     {[]netFacts{allGone, ok}, false, spanSettlePolls},
+		"gaps that keep coming back": {[]netFacts{v6gone, ok, v6gone, ok, v6gone, ok, ok}, false, 7},
+		"the address really lost":    {[]netFacts{ok, noAddr}, true, spanSettleLooks},
+		"lost until the last look":   {[]netFacts{noAddr, noAddr, noAddr, noAddr, noAddr, noAddr, noAddr, noAddr, noAddr, noAddr, ok}, true, spanSettleLooks},
+		"back at the last look":      {[]netFacts{noAddr, noAddr, noAddr, noAddr, noAddr, noAddr, noAddr, noAddr, noAddr, ok}, false, spanSettleLooks},
+	} {
+		lost, looks := run(c.seq...)
+		if (len(lost) > 0) != c.lost || looks != c.looks {
+			t.Errorf("%s: lost %v after %d looks, want lost=%v after %d", name, lost, looks, c.lost, c.looks)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, done := o.settleLoss(ctx, ref, func() netFacts { return ok }); done {
+		t.Fatal("an ended context was not reported")
+	}
+}
+
+func TestValidMAC(t *testing.T) {
+	t.Parallel()
+	for s, want := range map[string]bool{
+		"60:be:b4:23:70:c7": true, "02:42:ac:11:00:02": true,
+		"60:BE:B4:23:70:C7": false, "60-be-b4-23-70-c7": false, "00:00:00:00:00:00": false, "01:00:5e:00:00:01": false,
+		"60:be:b4:23:70": false, "00:00:00:00:fe:80:00:00:00:00:00:00:00:00:00:00:00:00:00:01": false, "": false, "60:be:b4:23:70:c7\n": false,
+	} {
+		if got := validMAC(s); got != want {
+			t.Errorf("%q: %v", s, got)
+		}
 	}
 }
 

@@ -27,19 +27,28 @@ import (
 var appliedTables = []string{"inv_identity_applied", "inv_identity_rejected", "inv_identity_tally"}
 
 var appliedReaders = []string{
-	"modules/inventory/applied.go",  // the applier
-	"modules/inventory/recog.go",    // the suggestions read and write the shared rejection, and copy their older answers into it
-	"modules/core/export_policy.go", // the export lists every table
+	"modules/inventory/applied.go",       // the applier
+	"modules/inventory/applied_recog.go", // the Recog source: what its readings make the device's applied identity
+	"modules/inventory/recog.go",         // the suggestions read and write the shared rejection, and copy their older answers into it
+	"modules/core/export_policy.go",      // the export lists every table
 }
 
 var appliedNames = []string{"SetApplied", "setApplied", "ApplyIdentity", "EffectiveIdentity", "effectiveIdentity", "appliedRowsOf", "RejectedApplied",
 	"rejectedOf", "RejectApplied", "UndoRejectApplied", "IdentityGates", "ResetIdentityGate", "IdentityLapse", "WithdrawSource", "moveApplied",
-	"recheckApplied", "admit", "atOrBelow", "SourceRecog", "SourceAI", "appliedSources", "fieldDemoted", "gates", "appliedGates", "AIIdentityPass", "OnReapply", "reapplied"}
+	"recheckApplied", "admit", "atOrBelow", "SourceRecog", "SourceAI", "appliedSources", "fieldDemoted", "gates", "appliedGates",
+	"applyRecog", "reapplyRecog", "recogApplied", "appliedShown", "appliedShownAll", "AppliedIdentity", "AppliedShown", "AIIdentityPass", "OnReapply", "reapplied",
+	// the readers that return what a page shows from an applying source, and the field that carries it (Device.ShownApplied, Detail.ShownApplied)
+	"DevicesPage", "DetailPage", "ExportCSV", "ShownApplied"}
 
 // appliedUsers: "path" is every function of the file, "path:Func" one function ("(decl)": the declarations outside functions).
 var appliedUsers = []string{
-	"modules/inventory/applied.go", "modules/inventory/appliedgate.go",
-	"modules/inventory/appliedai.go",               // the AI layer: reads a device's effective identity and rejections, applies its readings
+	"modules/inventory/applied.go", "modules/inventory/appliedgate.go", "modules/inventory/applied_recog.go",
+	"modules/inventory/appliedai.go",             // the AI layer: reads a device's effective identity and rejections, applies its readings
+	"modules/inventory/recog.go:SetRecogEnabled", // the Recog switch: off withdraws what Recog applied, on applies it again
+	"modules/inventory/recog.go:passRevision",    // a pass of the texts follows the gate table
+	"modules/inventory/recog.go:demotedKey",      // the state of a demoted field
+	"modules/inventory/recog.go:demotedAt",
+	"modules/inventory/recog.go:putDemoted",
 	"modules/inventory/recog.go:suggestionsOf",     // a person's Not this hides a suggestion of the same value
 	"modules/inventory/recog.go:suggestionsShown",  // the same, and the readings a card shows
 	"modules/inventory/recog.go:textHeard",         // when the text an applied value rests on was last heard
@@ -50,6 +59,18 @@ var appliedUsers = []string{
 	"modules/inventory/says.go:joinSays",                                                // a merge moves the applied values
 	"modules/inventory/service.go:(decl)",                                               // Service.gates
 	"modules/inventory/service.go:New",                                                  // the box's gate table
+	"modules/inventory/recog.go:rederive",                                               // what Recog applies follows the readings
+	"modules/inventory/reads.go:filtered",                                               // the list, its search and the export show the effective identity
+	"modules/inventory/reads.go:DetailPage",                                             // the device page shows it
+	"modules/inventory/types.go:(decl)",                                                 // Device.ShownApplied, Detail.ShownApplied (set by the page and the export only)
+	"modules/inventory/csv.go:ExportCSV",                                                // the export's maker, model and not_confirmed
+	"modules/inventory/handlers.go:InventoryPostInventoryDevicesIDIdentityFieldNotThis", // a person's Not this of an applied value
+	"modules/inventory/handlers.go:InventoryPostInventoryDevicesIDIdentityFieldNotThisUndo",
+	"modules/inventory/handlers.go:InventoryGetInventoryDevices",   // the list (DevicesPage)
+	"modules/inventory/handlers.go:InventoryGetInventoryDevicesID", // the device page (DetailPage)
+	"modules/inventory/handlers.go:InventoryGetInventoryExportCsv", // the export (ExportCSV)
+	"modules/inventory/reads.go:DevicesPage",
+	"modules/inventory/devicesquery.go:shows",                                           // the search's text matches an applied value the row shows
 	"modules/inventory/handlers.go:InventoryGetInventoryIdentityGates",                  // the window of each source's field
 	"modules/inventory/handlers.go:InventoryPostInventoryIdentityGatesSourceFieldReset", // an admin lifts a demotion
 	"cmd/vedette/inventory.go:inventoryJobs",                                            // the job identity-lapse

@@ -135,7 +135,17 @@ describe('a suggestion on the device page', () => {
     const c = await card()
     expect(within(c).getByTestId('suggestion-any-version')).toHaveTextContent('Not this hides this card, and Cisco IOS in any version.')
     await user.click(within(c).getByRole('button', { name: 'Not this' }))
-    expect(await screen.findByText(/^Hidden: Cisco IOS on this device, any version\./, undefined, T)).toBeVisible()
+    // one short line: the toast says what was hidden, and nothing about findings when none changed
+    expect(await screen.findByText('Hidden: Cisco IOS, any version.', undefined, T)).toBeVisible()
+  })
+
+  it('Not this of a card without a system says one short line', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    suggest(snmp({ os: undefined, os_confirmable: undefined, type: 'switch' }))
+    renderApp(`/devices/${ID}`, { role: 'admin' })
+    const user = userEvent.setup()
+    await user.click(within(await card()).getByRole('button', { name: 'Not this' }))
+    expect(await screen.findByText('Hidden for this device.', undefined, T)).toBeVisible()
   })
 
   it('Wrong version opens the OS editor; what the person saves is the device OS, theirs', async () => {

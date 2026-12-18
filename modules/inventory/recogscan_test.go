@@ -176,6 +176,7 @@ func TestFamilyIsNeverConfirmable(t *testing.T) {
 		t.Fatal("a device patch can set a family")
 	}
 	e := newEnv(t)
+	e.suggestionsOnly() // the suggestion card itself: what Recog applies is TestRecog*, TestAppliedIdentity*
 	id := e.nakedDevice("52:54:00:76:6d:75", "192.0.2.75")
 	e.say(observe.Says{Role: observe.SaysFromSNMP, Kind: observe.SaysSysObjID, Device: id, Text: "1.3.6.1.4.1.12356.106.1", HeardAt: e.now})
 	g := e.suggestions(id)

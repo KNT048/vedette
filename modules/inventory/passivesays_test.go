@@ -140,6 +140,7 @@ func TestPassiveKindsLifecycle(t *testing.T) {
 		t.Run(string(k), func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
+			e.suggestionsOnly() // the suggestion card itself: what Recog applies is TestRecog*, TestAppliedIdentity*
 			kept := e.foundDevice(vmCard1, "192.0.2.10")
 			e.tick(time.Minute)
 			gone := e.nakedDevice(vmCard2, "192.0.2.11")
@@ -227,6 +228,7 @@ func TestPassiveKindsReadAgainAfterADataUpdate(t *testing.T) {
 func TestOwnNamesNeverKept(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	e.suggestionsOnly() // the suggestion card itself: what Recog applies is TestRecog*, TestAppliedIdentity*
 	e.record(dhcp(vmCard1, "192.0.2.10", "FPT")...)
 	renamed := e.idOf("192.0.2.10")
 	e.record(dhcp(vmCard2, "192.0.2.11", "MikroTik")...)
@@ -271,6 +273,7 @@ func TestOwnNamesNeverKept(t *testing.T) {
 func TestPassivePrinterSuggestion(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	e.suggestionsOnly() // the suggestion card itself: what Recog applies is TestRecog*, TestAppliedIdentity*
 	id := e.nakedDevice(vmCard1, "192.0.2.10")
 	e.say(passiveSay(vmCard1, observe.SaysMDNS, "usb_MFG=Brother", e.now), passiveSay(vmCard1, observe.SaysMDNS, "usb_MDL=HL-L2350DW series", e.now),
 		passiveSay(vmCard1, observe.SaysMDNS, "ty=Brother HL-L2350DW series", e.now))

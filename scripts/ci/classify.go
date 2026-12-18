@@ -51,6 +51,8 @@ var rules = []rule{
 	{"web/src/lib/zoneNames.ts", Result{true, true}},                       // core/orgtime/zonenames_test.go: the web's zone aliases equal CanonicalZone's
 	{"web/src/locales/en/common.json", Result{true, true}},                 // modules/manifests_test.go: every module has a display name
 	{"web/src/locales/en/findings.json", Result{true, true}},               // modules/findings/findingpage_story_test.go: the finding page story reads its own texts
+	{"web/src/locales/en/inventory.json", Result{true, true}},              // modules/inventory/redact_test.go: every says kind has its source word
+	{"web/src/features/inventory/contract.ts", Result{true, true}},         // the same test: every says kind is in the API's source_kind enum
 	{"web/src/features/honeypot/presets.ts", Result{true, true}},           // modules/honeypot/presets_test.go: presets.go equals the GUI's presets and vendors
 	{"web/src/features/findings/Recommendation.tsx", Result{true, true}},   // cmd/vedette/aipath_test.go: every fix kind the page words has an AI fact case
 	{"THIRD_PARTY_NOTICES.md", Result{Go: true}},                           // make notices-check (verify-go-static) holds it to go list and web/package.json

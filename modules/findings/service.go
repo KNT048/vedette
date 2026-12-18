@@ -34,6 +34,8 @@ type ServiceConfig struct {
 	// nil: nothing is marked. The binary supplies core/events' WithBaseline.
 	Backlog func(ctx context.Context) context.Context
 	Zone    orgtime.Source // the organization's time zone, the days of instants the API sends are in it (orgtime); nil: UTC
+	// Wake starts the match pass now (the job's wake-up); nil: a person cannot ask for a pass (RequestRematch).
+	Wake func()
 	// HaveSince maps the id of each device "I have this" on Home declared (feeds, S-FEED-2) to the product the customer
 	// answered and the CISA date from which that version-less product is matched on that device (INV-11). Only
 	// that one device is scoped, never the same product on other devices. nil: no such scope.
@@ -103,6 +105,7 @@ type Service struct {
 	// gateShadow: the pass keeps the closing gate's report in memory (gateshadow.go, ShadowGate). Off by default.
 	gateShadow atomic.Bool
 	check      checkState     // the one check of possible findings at a time (possiblecheck.go)
+	pass       passState      // the one match pass at a time, and a person's request for one (rematch.go)
 	idCache    identityCache  // fnd_identity as the match reads it (aiidentity.go)
 	ident      identityState  // the one identification run at a time (aiidentity.go)
 	community  communityState // the shared research feed core received, and the one pass that applies it (community.go)

@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -88,7 +89,7 @@ func TestDeviceCheck_State(t *testing.T) {
 		{name: "nothing known", row: row(false, false, false), state: CheckCannotCheck, reason: ReasonNothingKnown},
 		{name: "muted", row: row(false, true, true), state: CheckCannotCheck, reason: ReasonVersionUnknown, muted: true},
 	} {
-		got := checkOf(c.row, c.waiting, c.passes, now)
+		got := checkOf(c.row, c.waiting, c.passes, true, now)
 		reason := ""
 		if got.Reason != nil {
 			reason = *got.Reason
@@ -107,8 +108,10 @@ func TestDeviceStatusOf_Order(t *testing.T) {
 		in   DeviceCounts
 		want string
 	}{
-		{"checking beats findings", DeviceCounts{Findings: exploited.Findings, Checking: true, CannotCheck: true}, CodeChecking},
+		{"findings beat checking: a device that re-matches keeps its badge", DeviceCounts{Findings: exploited.Findings, Checking: true, CannotCheck: true}, "exploited"},
 		{"findings beat possible and cannot check", DeviceCounts{Findings: exploited.Findings, Possible: 3, CannotCheck: true}, "exploited"},
+		{"checking beats possible", DeviceCounts{Possible: 1, Checking: true}, CodeChecking},
+		{"checking beats cannot check", DeviceCounts{Checking: true, CannotCheck: true}, CodeChecking},
 		{"possible beats cannot check", DeviceCounts{Possible: 1, CannotCheck: true}, CodePossible},
 		{"cannot check", DeviceCounts{CannotCheck: true}, CodeCannotCheck},
 		{"clean", DeviceCounts{}, ""},
@@ -210,7 +213,8 @@ func TestDeviceCheck_CheckingAndTheCounts(t *testing.T) {
 	if n := o.Check.Checked + o.Check.Checking + o.Check.CannotCheck + o.Check.Muted; n != len(got) || o.Check.Checking != 2 || o.Check.CannotCheck != 1 {
 		t.Fatalf("check counts = %+v for %d devices", o.Check, len(got))
 	}
-	if o.ByStatus.Checking != 2 || o.ByStatus.CannotCheck != 1 {
+	// a-1 re-matches but keeps its finding's badge: only the device with nothing to show is counted as Checking
+	if o.ByStatus.Checking != 1 || o.ByStatus.CannotCheck != 1 {
 		t.Fatalf("by_status = %+v", o.ByStatus)
 	}
 }
@@ -258,5 +262,191 @@ func TestDeviceCheck_MuteThroughTheAPI(t *testing.T) {
 	}
 	if code, b := h.call("POST", "/findings/devices/a-9/check-mute", "operator", `{"muted":true}`); code != 409 || errCode(b) != "not_applicable" {
 		t.Fatalf("an unchecked device: %d %v", code, b)
+	}
+}
+
+// H1: a device with findings keeps its findings badge when it has no check row (an upgraded box) or a match is waiting (a slow or stuck
+// reader); its check state still says checking.
+func TestDeviceCheck_FindingsBadgeIsNeverHiddenByChecking(t *testing.T) {
+	e := newEnv(t)
+	e.approvedDevice("a-1", nas("6.1.1"))
+	e.seed()
+	e.exec(`DELETE FROM fnd_device_check`)
+	badge := func() string {
+		m, err := e.svc.DeviceStatuses(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m["a-1"].Code
+	}
+	if got, ck := badge(), e.checks()["a-1"]; got == "" || got == CodeChecking || ck.State != CheckChecking {
+		t.Fatalf("no check row: badge %q, check %+v; want the finding's badge and state checking", got, ck)
+	}
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.cfg.WaitingSince = func(context.Context, []string) (map[string]time.Time, error) {
+		return map[string]time.Time{"a-1": e.clock.Add(-5 * CheckLateAfter)}, nil // a reader that is stuck
+	}
+	if got, ck := badge(), e.checks()["a-1"]; got == "" || got == CodeChecking || ck.State != CheckChecking || !ck.Late {
+		t.Fatalf("stuck reader: badge %q, check %+v", got, ck)
+	}
+}
+
+// M1: a device the pass skips because nothing it reads moved is still checked by the pass: its check time is the pass's.
+func TestDeviceCheck_ASkippedDeviceKeepsItsCheckTimeCurrent(t *testing.T) {
+	e := newEnv(t)
+	e.approvedDevice("a-1", nas("6.1.1"))
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	first := *e.checks()["a-1"].CheckedAt
+	e.advance(time.Hour)
+	res, err := e.svc.Reconcile(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Unchanged != 1 {
+		t.Fatalf("pass 2: %+v, want the device skipped as unchanged", res)
+	}
+	if got := *e.checks()["a-1"].CheckedAt; got == first {
+		t.Fatalf("a skipped device's check time stayed %s after a pass an hour later", got)
+	}
+}
+
+// M2: a match that fails is not a check. The device is not "checked" any more, and a pass that matched nothing is not a pass toward late.
+func TestDeviceCheck_AFailedMatchIsNotChecked(t *testing.T) {
+	e := newEnv(t)
+	e.approvedDevice("a-1", nas("6.1.1"))
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	e.advance(time.Hour)
+	e.inv.matchErr = map[string]error{"a-1": errors.New("the inventory is busy")}
+	if _, err := e.svc.Reconcile(t.Context()); err == nil {
+		t.Fatal("the pass hid a device that could not be read")
+	}
+	ck := e.checks()["a-1"]
+	if ck.State != CheckChecking {
+		t.Fatalf("after a failed match: %+v, want checking, not checked", ck)
+	}
+	e.advance(CheckLateAfter)
+	if ck := e.checks()["a-1"]; !ck.Late {
+		t.Fatalf("a device that kept failing for two passes is not late: %+v", ck)
+	}
+	// a match that works again is checked
+	e.inv.matchErr = nil
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ck := e.checks()["a-1"]; ck.State != CheckChecked || ck.Late {
+		t.Fatalf("after a match that worked: %+v", ck)
+	}
+}
+
+func TestRunPass_OnlyAPassThatMatchedCountsTowardLate(t *testing.T) {
+	e := newEnv(t)
+	e.approvedDevice("a-1", nas("6.1.1"))
+	e.feeds.vulns = nil // no catalogue loaded yet: nothing can match
+	for range 3 {
+		if _, err := e.svc.runPass(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ck := e.checks()["a-1"]; ck.Late {
+		t.Fatalf("three passes that matched nothing made the device late: %+v", ck)
+	}
+}
+
+// countingInv counts how much of the inventory a read of the badges asks for.
+type countingInv struct {
+	Inventory
+	assets, ids int
+	asked       [][]string
+}
+
+func (c *countingInv) Assets(ctx context.Context, ids []string) (map[string]AssetView, error) {
+	c.assets++
+	c.asked = append(c.asked, ids)
+	return c.Inventory.Assets(ctx, ids)
+}
+
+func (c *countingInv) AssetIDs(ctx context.Context) ([]string, error) {
+	c.ids++
+	return c.Inventory.AssetIDs(ctx)
+}
+
+// M3: the badges and the check states of the Devices list come from one read of the devices, and the device page reads its own device
+// alone, never every device's state.
+func TestDeviceCheck_OneReadForTheListAndOneDeviceForThePage(t *testing.T) {
+	e := newEnv(t)
+	e.approvedDevice("a-1", nas("6.1.1"))
+	e.approvedDevice("a-2", Asset{Model: "X1"})
+	inv := &countingInv{Inventory: e.inv}
+	e.svc.cfg.Inventory = inv
+	risks, checks, err := e.svc.DeviceBadges(t.Context(), nil)
+	if err != nil || len(checks) != 2 || len(risks) != 2 {
+		t.Fatalf("badges %v, checks %v, %v", risks, checks, err)
+	}
+	if inv.assets != 1 || inv.ids != 1 {
+		t.Fatalf("the list read the devices %d times (ids %d), want once", inv.assets, inv.ids)
+	}
+	inv.assets, inv.ids, inv.asked = 0, 0, nil
+	_, checks, err = e.svc.DeviceBadges(t.Context(), []string{"a-2"})
+	if err != nil || len(checks) != 1 || checks["a-2"].State == "" {
+		t.Fatalf("one device: %v %v", checks, err)
+	}
+	if inv.ids != 0 || len(inv.asked) != 1 || len(inv.asked[0]) != 1 || inv.asked[0][0] != "a-2" {
+		t.Fatalf("the device page read ids %d times and asked for %v, want only its own device", inv.ids, inv.asked)
+	}
+}
+
+// M4: feed news that a hint could not hand to the matcher while the pass runs is not lost: the job runs once more right after it.
+func TestRunPass_NewsDuringAPassRunsOneMoreRightAfter(t *testing.T) {
+	e := newEnv(t)
+	e.approvedDevice("a-1", nas("6.1.1"))
+	wakes := 0
+	e.svc.cfg.Wake = func() { wakes++ }
+	passes := 0
+	e.svc.cfg.StartGate = func(context.Context) error {
+		passes++
+		if passes == 1 {
+			e.svc.NoteNews() // the hint failed while the first pass runs: a wake-up now would be dropped
+		}
+		return nil
+	}
+	if err := reconcileJob(t, e)(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if passes != 2 {
+		t.Fatalf("%d passes, want the pass and one more for the news that came during it", passes)
+	}
+	if err := reconcileJob(t, e)(t.Context()); err != nil || passes != 3 {
+		t.Fatalf("a later run: %d passes, %v; want just its own pass (the news was handled)", passes, err)
+	}
+}
+
+// Before the first load of the vulnerability data every device that was not checked yet waits for it; after, it is checking.
+func TestDeviceCheck_WaitingForTheFirstFeedLoad(t *testing.T) {
+	e := newEnv(t)
+	e.approvedDevice("a-1", nas("6.1.1"))
+	ready := false
+	e.svc.cfg.DataReady = func(context.Context) (bool, error) { return ready, nil }
+	if ck := e.checks()["a-1"]; ck.State != CheckWaitingData {
+		t.Fatalf("before the first load: %+v, want waiting_data", ck)
+	}
+	badge := func() string {
+		m, err := e.svc.DeviceStatuses(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m["a-1"].Code
+	}
+	if got := badge(); got != CodeChecking {
+		t.Fatalf("badge while waiting = %q, want checking", got)
+	}
+	ready = true
+	if ck := e.checks()["a-1"]; ck.State != CheckChecking {
+		t.Fatalf("after the load, before the match: %+v, want checking", ck)
 	}
 }

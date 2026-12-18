@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -64,4 +65,18 @@ func wakeOnFailure(handle func(ctx context.Context, e events.Event) error, wake 
 		}
 		return err
 	}
+}
+
+// hold is wait for a reader or a pass: nil when matching may go on, which includes the wait running out (logged once, the gate is then
+// open for good: nothing is ever held longer than catalogueGateWait); an error only when the caller's own context ended.
+func (g *catalogueGate) hold(ctx context.Context, log *slog.Logger) error {
+	err := g.wait(ctx)
+	if err == nil {
+		return nil
+	}
+	if ctx.Err() != nil {
+		return err
+	}
+	log.WarnContext(ctx, "findings: the catalogue's identification of the lines did not end in time; matching on the lines as they are", "error", err)
+	return nil
 }

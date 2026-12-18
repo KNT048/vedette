@@ -215,23 +215,27 @@ func (s *Service) risks(ctx context.Context) (out map[string]*Risk, ok bool) {
 	return out, true
 }
 
-// checks is the check state of every device a person added, from findings through Config.Risk when it answers them; a device with none
-// is absent. A failed read is logged and the pages show no state, as with the markers.
-func (s *Service) checks(ctx context.Context) map[string]*DeviceCheck {
-	out := map[string]*DeviceCheck{}
-	cs, ok := s.risk.(CheckSource)
-	if !ok {
-		return out
+// badges is risks and the check states together, for the devices in ids (every device when nil), from one read when findings answers
+// it (BadgeSource); a source that does not has no check states. ok is false when findings could not answer.
+func (s *Service) badges(ctx context.Context, ids []string) (risks map[string]*Risk, checks map[string]*DeviceCheck, ok bool) {
+	bs, can := s.risk.(BadgeSource)
+	if !can {
+		risks, ok = s.risks(ctx)
+		return risks, map[string]*DeviceCheck{}, ok
 	}
-	m, err := cs.DeviceChecks(ctx)
+	m, cm, err := bs.DeviceBadges(ctx, ids)
 	if err != nil {
-		s.log.WarnContext(ctx, "inventory: device check states not read", "error", err)
-		return out
+		s.log.WarnContext(ctx, "inventory: device badges not read", "error", err)
+		return map[string]*Risk{}, map[string]*DeviceCheck{}, false
 	}
-	for id, c := range m {
-		out[id] = &c
+	risks, checks = make(map[string]*Risk, len(m)), make(map[string]*DeviceCheck, len(cm))
+	for id, r := range m {
+		risks[id] = &r
 	}
-	return out
+	for id, c := range cm {
+		checks[id] = &c
+	}
+	return risks, checks, true
 }
 
 // Devices lists the devices for the other modules (scan, reports, honeypot, MCP): at most MaxListed rows, the counts over all of them.
@@ -312,9 +316,9 @@ func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limi
 			return nil, false, err
 		}
 	}
-	risks, riskOK := map[string]*Risk{}, true
+	risks, checks, riskOK := map[string]*Risk{}, map[string]*DeviceCheck{}, true
 	if withRisk || f.HasFindings != nil { // has_findings reads the open findings from the same statuses
-		risks, riskOK = s.risks(ctx)
+		risks, checks, riskOK = s.badges(ctx, nil)
 	}
 	if !riskOK && (len(f.Risks) > 0 || f.HasFindings != nil) { // never "every device" for a risk or findings filter (#949)
 		return nil, false, riskUnavailable()
@@ -363,10 +367,6 @@ func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limi
 	}
 	if items == nil {
 		items = []Device{}
-	}
-	var checks map[string]*DeviceCheck
-	if withRisk {
-		checks = s.checks(ctx)
 	}
 	for i := range items {
 		d := &items[i]
@@ -810,9 +810,9 @@ func (s *Service) DetailPage(ctx context.Context, id string) (Detail, error) {
 	if sc, ok := scopes[id]; ok {
 		d.Asset.ScanScope = &sc
 	}
-	risks, ok := s.risks(ctx) // the marker next to the title, the box's too
+	risks, checks, ok := s.badges(ctx, []string{id}) // the marker next to the title, the box's too, of this device alone
 	d.Risk = risks[id]
-	d.Check = s.checks(ctx)[id]
+	d.Check = checks[id]
 	d.RiskUnavailable = !ok
 	return d, nil
 }

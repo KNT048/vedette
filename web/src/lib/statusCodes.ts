@@ -17,9 +17,10 @@ export const CLOSING_RESOLUTIONS = FINDING_RESOLUTIONS.filter((r) => r !== 'miti
 export const FINDING_STATUSES = [...OPEN_FINDING_STATUSES, ...FINDING_RESOLUTIONS] as const
 export type FindingStatusCode = (typeof FINDING_STATUSES)[number]
 
-/** A device's badge, most urgent first: checking (its match has not finished), its most urgent open finding status, possible when
- *  only questions wait for a person, cannot_check (nothing with a version to match). API output only: never stored. */
-export const DEVICE_STATUSES = ['checking', ...OPEN_FINDING_STATUSES, 'possible', 'cannot_check'] as const
+/** A device's badge, most urgent first: its most urgent open finding status (never hidden), checking (its match has not finished and
+ *  it has no finding), possible when only questions wait for a person, cannot_check (nothing with a version to match). API output
+ *  only: never stored. */
+export const DEVICE_STATUSES = [...OPEN_FINDING_STATUSES, 'checking', 'possible', 'cannot_check'] as const
 export type DeviceStatusCode = (typeof DEVICE_STATUSES)[number]
 
 /** An incident's handling state: new until a person acknowledges or resolves it (or the box closes it). */

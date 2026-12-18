@@ -3,6 +3,7 @@ package findings
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -90,7 +91,7 @@ func noteChecked(ctx context.Context, tx *sql.Tx, a Asset, now time.Time) error 
 	readable, known := checkReading(a)
 	_, err := tx.ExecContext(ctx, `INSERT INTO fnd_device_check (device_id, checked_at, readable, known, lines) VALUES (?1, ?2, ?3, ?4, ?5)
 		ON CONFLICT (device_id) DO UPDATE SET checked_at = excluded.checked_at, readable = excluded.readable, known = excluded.known,
-		lines = excluded.lines,
+		lines = excluded.lines, failed_at = NULL,
 		muted_lines = CASE WHEN excluded.readable = 1 OR excluded.lines > ifnull(muted_lines, excluded.lines) THEN NULL ELSE muted_lines END`,
 		a.ID, store.FormatTS(now), b2i(readable), b2i(known), len(a.Software))
 	if err != nil {
@@ -104,20 +105,26 @@ type checkRow struct {
 	at              time.Time
 	readable, known bool
 	muted           bool
+	failed          bool // the last match of the device failed, after its last good one
 }
 
 // checkOf is the one rule of a device's check state. row is nil for a device never matched; waiting is when the oldest match still
 // asked of it was queued (zero when none is); passes is how many passes ended since the service started.
-func checkOf(row *checkRow, waiting time.Time, passes int, now time.Time) DeviceCheck {
+func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, now time.Time) DeviceCheck {
 	c := DeviceCheck{State: CheckChecked}
 	if row != nil {
 		at := store.FormatTS(row.at)
 		c.CheckedAt = &at
 	}
 	switch {
+	case row == nil && !dataReady: // nothing can be matched before the first load of the vulnerability data
+		c.State = CheckWaitingData
 	case !waiting.IsZero():
 		c.State = CheckChecking
 		c.Late = now.Sub(waiting) > CheckLateAfter
+	case row != nil && row.failed: // its last match failed: not checked now, late when the last good one is two passes old
+		c.State = CheckChecking
+		c.Late = now.Sub(row.at) > CheckLateAfter
 	case row == nil:
 		c.State = CheckChecking
 		c.Late = passes >= 2 // the passes match every device: a device still unmatched after two of them is late
@@ -136,9 +143,17 @@ func checkOf(row *checkRow, waiting time.Time, passes int, now time.Time) Device
 // DeviceChecks is the check state of every device a person added and did not ignore (the Vedette box and the public targets have
 // none): the one rule the Devices list, the device page and Home read.
 func (s *Service) DeviceChecks(ctx context.Context) (map[string]DeviceCheck, error) {
-	ids, err := s.cfg.Inventory.AssetIDs(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("findings: reading the devices for their check state: %w", err)
+	return s.deviceChecks(ctx, nil)
+}
+
+// deviceChecks is DeviceChecks of the devices in only (every one when nil): the device page reads its own device alone.
+func (s *Service) deviceChecks(ctx context.Context, only []string) (map[string]DeviceCheck, error) {
+	ids := only
+	var err error
+	if only == nil {
+		if ids, err = s.cfg.Inventory.AssetIDs(ctx); err != nil {
+			return nil, fmt.Errorf("findings: reading the devices for their check state: %w", err)
+		}
 	}
 	views, err := s.cfg.Inventory.Assets(ctx, ids)
 	if err != nil {
@@ -150,7 +165,9 @@ func (s *Service) DeviceChecks(ctx context.Context) (map[string]DeviceCheck, err
 			mine = append(mine, id)
 		}
 	}
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT device_id, checked_at, readable, known, muted_lines IS NOT NULL FROM fnd_device_check`)
+	list, _ := json.Marshal(nonNilStrings(only))
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT device_id, checked_at, readable, known, muted_lines IS NOT NULL, failed_at IS NOT NULL AND failed_at > checked_at
+		FROM fnd_device_check WHERE ?1 IS NULL OR device_id IN (SELECT value FROM json_each(?2))`, nullIfNil(only), string(list))
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading when devices were checked: %w", err)
 	}
@@ -159,7 +176,7 @@ func (s *Service) DeviceChecks(ctx context.Context) (map[string]DeviceCheck, err
 	for rows.Next() {
 		var id, at string
 		var r checkRow
-		if err := rows.Scan(&id, &at, &r.readable, &r.known, &r.muted); err != nil {
+		if err := rows.Scan(&id, &at, &r.readable, &r.known, &r.muted, &r.failed); err != nil {
 			return nil, fmt.Errorf("findings: reading when devices were checked: %w", err)
 		}
 		r.at, _ = time.Parse(time.RFC3339Nano, at)
@@ -174,10 +191,16 @@ func (s *Service) DeviceChecks(ctx context.Context) (map[string]DeviceCheck, err
 			return nil, fmt.Errorf("findings: reading the devices waiting for a match: %w", err)
 		}
 	}
+	dataReady := true // no source of the data to wait for, or it cannot be read: never "waiting" for good
+	if s.cfg.DataReady != nil {
+		if ok, err := s.cfg.DataReady(ctx); err == nil {
+			dataReady = ok
+		}
+	}
 	now, passes := s.now(), int(s.passes.Load())
 	out := make(map[string]DeviceCheck, len(mine))
 	for _, id := range mine {
-		out[id] = checkOf(have[id], waiting[id], passes, now)
+		out[id] = checkOf(have[id], waiting[id], passes, dataReady, now)
 	}
 	return out, nil
 }
@@ -208,4 +231,41 @@ func (s *Service) MuteCheck(ctx context.Context, actor, deviceID string, muted b
 		}
 		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: actor, Action: action, Target: deviceID, Detail: "the can't-check marker of the device"})
 	})
+}
+
+// noteChecks records what a pass found out about devices it did not write: the devices it skipped as unchanged were checked by it
+// now (their match would write nothing: nothing it reads moved), and the devices whose match failed were not. Rows only: a device never
+// matched has none.
+func (s *Service) noteChecks(ctx context.Context, unchanged, failed []string) error {
+	if len(unchanged) == 0 && len(failed) == 0 {
+		return nil
+	}
+	return s.write(ctx, func(tx *sql.Tx, now time.Time, _ func(string, any)) error {
+		for _, c := range []struct {
+			ids   []string
+			query string
+		}{
+			{unchanged, `UPDATE fnd_device_check SET checked_at = ?1, failed_at = NULL WHERE device_id IN (SELECT value FROM json_each(?2))`},
+			{failed, `UPDATE fnd_device_check SET failed_at = ?1 WHERE device_id IN (SELECT value FROM json_each(?2))`},
+		} {
+			if len(c.ids) == 0 {
+				continue
+			}
+			list, err := json.Marshal(c.ids)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, c.query, store.FormatTS(now), string(list)); err != nil {
+				return fmt.Errorf("findings: recording the check times of a pass: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
+func nullIfNil(ids []string) any {
+	if ids == nil {
+		return nil
+	}
+	return "set"
 }

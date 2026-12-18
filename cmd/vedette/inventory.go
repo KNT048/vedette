@@ -296,20 +296,24 @@ func (f findingCounts) DeviceStatuses(ctx context.Context) (map[string]inventory
 	return out, nil
 }
 
-// DeviceChecks is inventory's CheckSource: findings' check state of every device a person added. Findings off or not built: none.
-func (f findingCounts) DeviceChecks(ctx context.Context) (map[string]inventory.DeviceCheck, error) {
-	out := map[string]inventory.DeviceCheck{}
+// DeviceBadges is inventory's BadgeSource: findings' badge and check state of the devices in ids (every device when nil) from one read.
+// Findings off or not built: none.
+func (f findingCounts) DeviceBadges(ctx context.Context, ids []string) (map[string]inventory.Risk, map[string]inventory.DeviceCheck, error) {
+	risks, checks := map[string]inventory.Risk{}, map[string]inventory.DeviceCheck{}
 	if f.d == nil || f.d.Findings == nil || (f.d.Reg != nil && !f.d.Reg.Enabled("findings")) {
-		return out, nil
+		return risks, checks, nil
 	}
-	m, err := f.d.Findings.DeviceChecks(ctx)
+	m, cm, err := f.d.Findings.DeviceBadges(ctx, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	for id, c := range m {
-		out[id] = inventory.DeviceCheck{State: c.State, CheckedAt: c.CheckedAt, Late: c.Late, Muted: c.Muted, Reason: c.Reason}
+	for id, st := range m {
+		risks[id] = inventory.Risk{Code: st.Code, Count: st.Count}
 	}
-	return out, nil
+	for id, c := range cm {
+		checks[id] = inventory.DeviceCheck{State: c.State, CheckedAt: c.CheckedAt, Late: c.Late, Muted: c.Muted, Reason: c.Reason}
+	}
+	return risks, checks, nil
 }
 
 // ExploitedFindings is inventory's ExploitedCounter: the open findings exploited or under attack of the devices ids, for the merge

@@ -1603,6 +1603,7 @@ CREATE TABLE fnd_device_check (
   readable    INTEGER NOT NULL DEFAULT 0,
   known       INTEGER NOT NULL DEFAULT 0,
   lines       INTEGER NOT NULL DEFAULT 0,
+  failed_at   TEXT,
   muted_lines INTEGER
 );
 

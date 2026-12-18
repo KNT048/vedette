@@ -468,7 +468,7 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 			o.Devices.Affected.add(l, 1) // a public target too: it is one device of By device
 		}
 	}
-	badges, checks, err := s.deviceBadges(ctx)
+	badges, checks, err := s.deviceBadges(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

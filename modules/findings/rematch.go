@@ -65,7 +65,9 @@ func (s *Service) runPass(ctx context.Context) (ReconcileResult, error) {
 		}
 	}
 	res, err := s.Reconcile(ctx)
-	s.passes.Add(1)
+	if res.Devices > 0 { // a pass that matched nothing (no catalogue yet, or every device failed) is no pass toward "late"
+		s.passes.Add(1)
+	}
 	if by != "" {
 		s.cfg.Log.InfoContext(ctx, "findings: every device matched again, as asked", "devices", res.Devices, "created", res.Created, "closed", res.Closed, "reopened", res.Reopened)
 	}
@@ -132,6 +134,15 @@ func (s *Service) rematchAck(queued bool) RematchRequest {
 		r.EstimateSeconds = int(time.Duration(s.lastPass.Load()).Round(time.Second) / time.Second)
 	}
 	return r
+}
+
+// NoteNews says feed news the hint reader could not hand to the matcher arrived: the match pass runs now, or right after the one that
+// runs (a wake-up while the job runs is dropped by the scheduler, so the pass is asked for by a mark the job reads when it ends).
+func (s *Service) NoteNews() {
+	s.news.Store(true)
+	if s.cfg.Wake != nil {
+		s.cfg.Wake()
+	}
 }
 
 // rematchQueued says a person's request waits for the pass that runs (or for the job to start it).

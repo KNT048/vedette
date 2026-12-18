@@ -1708,6 +1708,12 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Wake != nil {
 		cfg.Wake = func() { d.Wake("findings", "reconcile") } // a person's "Rematch now"
 	}
+	cfg.DataReady = func(ctx context.Context) (bool, error) { // before the first load of the vulnerability data, devices wait for it
+		if feed.on != nil && !feed.on() {
+			return true, nil
+		}
+		return fs.Store().ExploitedListLoaded(ctx)
+	}
 	cfg.Reached = oldReachHoldOf(d.DB).set              // the older CVEs of the devices' software feeds keeps (feeds old tier)
 	cfg.OlderLoading = func(ctx context.Context) bool { // the coverage says their first fill is still to come
 		loading, err := fs.OldTierLoading(ctx)
@@ -1929,10 +1935,13 @@ func subscribe(d deps) {
 			return err
 		}),
 	})
+	// How this reader may miss news: it is a hint, not durable (several feeds events are published outside a transaction, which a durable
+	// reader refuses). A restart runs the reconcile job at start, and a hint that fails wakes it (findings NoteNews: now, or right after
+	// the pass that runs), so a failed hint costs the time of one pass, never the next hourly one.
 	d.Bus.Subscribe(events.Subscriber{Name: subInventoryHint, Events: rematchNames, ReconciledBy: "findings/reconcile", Timeout: rematchTimeout,
 		Handle: wakeOnFailure(rematch, func() {
-			if d.Wake != nil {
-				d.Wake("findings", "reconcile")
+			if d.Findings != nil {
+				d.Findings.NoteNews()
 			}
 		})})
 	// The scan module records a new KEV entry for its rescan job once findings matched the entry's devices (newKEVForScan), in a reader
@@ -1978,11 +1987,8 @@ func matchDevices(d *deps) events.BatchHandler {
 		if d.Reg != nil && !d.Reg.Enabled("findings") {
 			return len(ds), nil
 		}
-		if err := d.CatalogueGate.wait(ctx); err != nil {
-			if ctx.Err() != nil {
-				return 0, err // the reader's own call ended: its events are handed again
-			}
-			d.Log.WarnContext(ctx, "findings: the catalogue's identification of the lines did not end in time; matching on the lines as they are", "error", err)
+		if err := d.CatalogueGate.hold(ctx, d.Log); err != nil {
+			return 0, err // the reader's own call ended: its events are handed again
 		}
 		for _, g := range matchGroups(ds) {
 			mctx := ctx

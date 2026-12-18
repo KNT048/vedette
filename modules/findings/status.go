@@ -97,17 +97,18 @@ type DeviceCounts struct {
 	Checking, CannotCheck bool
 }
 
-// DeviceStatusOf is the one rule of a device's badge, in this order: checking (its match is still to come, so what is shown now may
-// change), the most urgent layer of its open findings with the findings at it, possible with its possible CVEs when only those wait,
-// cannot_check (nothing to match), else nil: matched, and clean. The Devices list, the device page and Home read it.
+// DeviceStatusOf is the one rule of a device's badge, in this order: the most urgent layer of its open findings with the findings at it
+// (never hidden: a device that is matched again, or whose match is stuck, keeps it; its check state says checking beside it), checking
+// (its match is still to come and it has no finding), possible with its possible CVEs when only those wait, cannot_check (nothing to
+// match), else nil: matched, and clean. The Devices list, the device page and Home read it.
 func DeviceStatusOf(c DeviceCounts) *DeviceStatus {
-	if c.Checking {
-		return &DeviceStatus{Code: CodeChecking}
-	}
 	for l := UrgencyUnderAttack; l <= UrgencyUpdate; l++ {
 		if c.Findings[l] > 0 {
 			return &DeviceStatus{Code: LayerCode(l), Count: c.Findings[l]}
 		}
+	}
+	if c.Checking {
+		return &DeviceStatus{Code: CodeChecking}
 	}
 	if c.Possible+c.OlderBuild > 0 { // never hidden: the badge counts both and says how many are of the group
 		return &DeviceStatus{Code: CodePossible, Count: c.Possible + c.OlderBuild, OlderBuild: c.OlderBuild}

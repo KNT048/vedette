@@ -133,10 +133,11 @@ type RiskSource interface {
 	DeviceStatuses(ctx context.Context) (map[string]Risk, error)
 }
 
-// CheckSource is what a RiskSource may also answer: where each device a person added stands (checking, checked, cannot check), from
-// findings' one rule. A device absent from the map has no check (the box, a device not added yet).
-type CheckSource interface {
-	DeviceChecks(ctx context.Context) (map[string]DeviceCheck, error)
+// BadgeSource is what a RiskSource may also answer: the badge and where each device a person added stands (checking, checked, cannot
+// check) from one read, for the devices in ids (every device when nil): the Devices list asks for all, the device page for its own
+// device. A device absent from a map has none (a check: the box, a device not added yet).
+type BadgeSource interface {
+	DeviceBadges(ctx context.Context, ids []string) (map[string]Risk, map[string]DeviceCheck, error)
 }
 
 // ExploitedCounter is what a RiskSource may also answer: how many open findings of the devices ids are exploited or under attack. A
@@ -159,7 +160,7 @@ const (
 )
 
 // RiskLevels are the words of the badge filter, most urgent first.
-var RiskLevels = []string{RiskChecking, RiskUnderAttack, RiskExploited, RiskPublicExploit, RiskCriticalEdge, RiskUpdate, RiskPossible, RiskCannotCheck, RiskNone}
+var RiskLevels = []string{RiskUnderAttack, RiskExploited, RiskPublicExploit, RiskCriticalEdge, RiskUpdate, RiskChecking, RiskPossible, RiskCannotCheck, RiskNone}
 
 // Risk is the badge of a device in every list (contract.ts DeviceBadge): nil when it has none.
 type Risk struct {

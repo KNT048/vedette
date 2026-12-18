@@ -34,6 +34,11 @@ type fakeShare struct {
 	version string
 	feed    []communityfeed.FeedClaim
 	applied int
+	// the identifications' side
+	ids       []communityfeed.Identity
+	idSince   []communityfeed.Mark
+	idVersion string
+	idFeed    []communityfeed.FeedIdentity
 }
 
 // after is the entries of n marked after since, at most limit, with their marks and the mark of the last (since when none).
@@ -75,6 +80,25 @@ func (f *fakeShare) SetCommunityFeed(_ context.Context, version string, items []
 	return len(items)
 }
 
+func (f *fakeShare) SharedIdentities(_ context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Identity, []communityfeed.Mark, communityfeed.Mark, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.idSince = append(f.idSince, since)
+	idx, marks, last := after(len(f.ids), nil, nil, f.newest, since, limit)
+	var items []communityfeed.Identity
+	for _, i := range idx {
+		items = append(items, f.ids[i])
+	}
+	return items, marks, last, nil
+}
+
+func (f *fakeShare) SetIdentityFeed(_ context.Context, version string, items []communityfeed.FeedIdentity) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.idVersion, f.idFeed = version, items
+	return len(items)
+}
+
 func (f *fakeShare) ApplyCommunity(context.Context) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -91,6 +115,9 @@ type relay struct {
 	bodies [][]byte
 	hosts  []string // the Host of each submission: which address the box sent to
 	status int
+	// identity: the relay has the identity route (else it answers 404 there, as a relay of an older release does)
+	identity bool
+	idBodies [][]byte
 }
 
 func newRelay(t *testing.T) *relay {
@@ -99,6 +126,12 @@ func newRelay(t *testing.T) *relay {
 		b, _ := io.ReadAll(req.Body)
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if req.URL.Path == "/v1/submit-identity" && r.identity && req.Header.Get("Content-Type") == "application/json" {
+			r.idBodies = append(r.idBodies, b)
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"accepted":1,"rejected":[]}`))
+			return
+		}
 		if req.URL.Path != "/v1/submit" || req.Header.Get("Content-Type") != "application/json" {
 			http.NotFound(w, req)
 			return

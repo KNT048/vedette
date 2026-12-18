@@ -665,7 +665,7 @@ function Body() {
       <>
         <PageHeader breadcrumbs={crumbs} title={<span className="[overflow-wrap:anywhere]">{nameOf(row, kindLabel(row.kind))}</span>}
           lead={row.risk ? <RiskMarker id={row.id} risk={row.risk} /> : undefined}
-          summary={<span className="flex flex-wrap items-center gap-x-2"><span>{rk.guessed ? t('guess.likelyKind', { kind: kindLabel(rk.kind) }) : kindLabel(rk.kind)}</span>{row.ip && row.ip !== '—' ? <><span aria-hidden className="text-faint">·</span><span className="font-mono text-meta">{row.ip}</span></> : null}</span>} />
+          summary={<span className="flex flex-wrap items-center gap-x-2"><span>{rk.applied ? t('applied.kindHeader', { kind: kindLabel(rk.kind) }) : rk.guessed ? t('guess.likelyKind', { kind: kindLabel(rk.kind) }) : kindLabel(rk.kind)}</span>{row.ip && row.ip !== '—' ? <><span aria-hidden className="text-faint">·</span><span className="font-mono text-meta">{row.ip}</span></> : null}</span>} />
         <Loading />
       </>
     )
@@ -679,7 +679,7 @@ function Body() {
   const name = nameOf(a, kindLabel(a.kind))
   // the type the Devices list shows: the kind, or while it is unknown the type the rules guess, marked likely (one type everywhere)
   const shown = shownKind({ ...a, applied: d.applied })
-  const headerKind = shown.guessed ? t('guess.likelyKind', { kind: kindLabel(shown.kind) }) : kindLabel(shown.kind)
+  const headerKind = shown.applied ? t('applied.kindHeader', { kind: kindLabel(shown.kind) }) : shown.guessed ? t('guess.likelyKind', { kind: kindLabel(shown.kind) }) : kindLabel(shown.kind)
   const tabCount = (n: number, label: string) => ({ count: n, label, tone: 'off' as const })
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const badge = summary ? summary.badge : badgeOfRisk(d.risk)

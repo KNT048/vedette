@@ -57,8 +57,8 @@ function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
       badges={<><RiskMarker id={d.id} risk={d.risk} />{d.suspicious ? <Chip tone="warn">{t('chip.suspicious')}</Chip> : null}</>}
       meta={[
         // the type, or one an applying source gave while it is unknown (INV-67, not confirmed: "likely"), with the maker and model it gave
-        `${[d.ip, d.mac, d.kind === 'unknown' && d.applied?.kind ? t('guess.likelyKind', { kind: kindLabel(d.applied.kind.value as AssetKind) }) : kindLabel(d.kind),
-          [d.applied?.vendor?.value, d.applied?.model?.value].filter(Boolean).join(' ')].filter((x) => x && x !== '—').join(', ')}. ${t('pending.firstSeen', { when: fmtRelative(d.first_seen) })}`,
+        `${[d.ip, d.mac, d.kind === 'unknown' && d.applied?.kind ? kindLabel(d.applied.kind.value as AssetKind) : kindLabel(d.kind),
+          [d.applied?.vendor?.value, d.applied?.model?.value].filter(Boolean).join(' ')].filter((x) => x && x !== '—').join(', ')}${d.applied ? ` (${t('applied.marker')})` : ''}. ${t('pending.firstSeen', { when: fmtRelative(d.first_seen) })}`,
         d.no_address || sameAs.length ? <span key="why" className="contents">{d.no_address ? <NoAddressLine n={d.no_address} /> : null}<SameHint id={d.id} others={sameAs} /></span> : null,
       ]}
       // mutateAsync: the row leaves this list when the list reloads, which would drop a mutate() callback and its toast (the toast links the device).

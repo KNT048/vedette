@@ -1,6 +1,7 @@
 import { createElement, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { appliedSourceWords, firstApplied, NotConfirmed } from './AppliedLine'
 import { toast } from 'sonner'
 import { Download, GitMerge, MoreHorizontal, Plus, Settings2 } from 'lucide-react'
 import { slotComponents } from '@/app/feature'
@@ -53,6 +54,7 @@ export const DEVICES_HEADER_SLOT = 'devices.header'
 function TypeCell({ d, dense }: { d: DeviceRow; dense?: boolean }) {
   const { t } = useTranslation('inventory')
   const { kind, guessed, applied } = shownKind(d)
+  const appliedKind = applied ? d.applied?.kind : undefined
   const type = kindLabel(kind)
   const cat = kind === 'unknown' ? '' : categoryLabel(categoryOf(kind))
   const saysMore = cat && !cat.toLowerCase().startsWith(type.toLowerCase().slice(0, 4))
@@ -60,7 +62,7 @@ function TypeCell({ d, dense }: { d: DeviceRow; dense?: boolean }) {
     <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap" title={applied ? cat || undefined : cat && guessed && d.guess?.evidence ? `${cat}: ${d.guess.evidence}` : (guessed ? d.guess?.evidence : cat) || undefined}>
       {createElement(kindIcon(kind), { className: 'size-4 shrink-0 text-muted', 'aria-hidden': true })}
       <span>{type}</span>
-      {guessed ? <Chip tone="off">{t('guess.likely')}</Chip> : null}
+      {appliedKind ? <NotConfirmed v={appliedKind} /> : guessed ? <Chip tone="off">{t('guess.likely')}</Chip> : null}
       {saysMore && !dense ? <span className="text-caption text-muted">{cat}</span> : null}
     </span>
   )
@@ -85,9 +87,11 @@ function HardwareLine({ d }: { d: DeviceRow }) {
   const hw = full && (name.includes(full.toLowerCase()) || (model.length > 3 && name.includes(model.toLowerCase()))) ? '' : full
   const os = d.os?.value ?? ''
   if (!hw && !os) return null
+  const fromApplied = hw ? (d.applied?.vendor ?? d.applied?.model) : undefined // the maker or model a source applied, not confirmed
   return (
     <span className="flex flex-wrap items-baseline gap-x-1.5 text-meta text-muted" title={[hw, os].filter(Boolean).join(', ')}>
       {hw ? <span className="min-w-0 max-w-full truncate">{hw}</span> : null}
+      {fromApplied ? <NotConfirmed v={fromApplied} /> : null}
       {os ? <span className="min-w-0 max-w-full break-words">{os}</span> : null}
     </span>
   )
@@ -100,9 +104,11 @@ const FEED_ORDER = ['osquery', 'wazuh', 'snmp', 'scan', 'passive', 'manual', 're
 function SourcesCell({ d }: { d: DeviceRow }) {
   const { t } = useTranslation('inventory')
   const feeds = feedsOfRow(d)
-  const list = FEED_ORDER.filter((f) => feeds.has(f)).map((f) => t(`search.short.${f}`))
+  const said = firstApplied(d.applied) // what the device says of itself, in the words the device page uses ("mDNS announcement")
+  const list = FEED_ORDER.filter((f) => feeds.has(f)).map((f) => (f === 'recog' && said ? appliedSourceWords(t, said) : t(`search.short.${f}`)))
   if (!list.length) return <span className="text-faint">–</span>
-  const low = (d.summary?.confidence ?? 1) < 0.5
+  // a value an applying source gave shows where the weak one was: the row says "not confirmed", never a confidence for it
+  const low = !d.applied && (d.summary?.confidence ?? 1) < 0.5
   // whole words, wrapping between sources (never inside one) when the column is narrow: a source is never cut
   return (
     <span className="block text-meta text-muted">

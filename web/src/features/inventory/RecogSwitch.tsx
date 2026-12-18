@@ -27,13 +27,13 @@ export function RecogSwitch() {
   if (q.isError) return <p role="alert" className="text-meta text-danger">{t('suggestion.switchError')}</p>
   if (!q.data) return null
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-1.5" id="recog">
+      <h3 className="text-sm font-medium">{t('suggestion.switch')}</h3>
       <div className="flex items-center gap-2 text-sm">
         <Switch id="inventory-recog" checked={q.data.enabled} disabled={!admin} pending={save.isPending} failed={save.isError} title={admin ? undefined : t('common:needRole', { role: t('common:role.admin') })}
           aria-label={t('suggestion.switch')} saved={() => t('common:saved')} onCheckedChange={(v) => save.mutate(v)} />
-        <label htmlFor="inventory-recog">{t('suggestion.switch')}</label>
+        <span className="text-meta text-muted">{t('suggestion.switchNote')}</span>
       </div>
-      <p className="text-caption text-muted">{t('suggestion.switchNote')}</p>
       {q.data.enabled ? <Demoted admin={admin} /> : null}
     </div>
   )

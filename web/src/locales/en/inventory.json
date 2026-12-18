@@ -1403,7 +1403,7 @@
       "scan": "Network scan",
       "passive": "Passive listening",
       "manual": "Manual",
-      "recog": "Recog (not confirmed)"
+      "recog": "What devices say (not confirmed)"
     },
     "has": {
       "findings": "Open findings",
@@ -1422,7 +1422,7 @@
       "scan": "Scan",
       "passive": "Passive",
       "manual": "Manual",
-      "recog": "Recog"
+      "recog": "What it says"
     },
     "lowConfidence": "(low confidence)",
     "possible": {
@@ -1906,7 +1906,7 @@
       "vendor": "maker {{value}}",
       "model": "model {{value}}"
     },
-    "note": "Nothing is changed yet. Confirm saves the ticked values ({{what}}) on this device as if you had entered them, and its findings are checked again.",
+    "note": "Nothing changes until you confirm.",
     "noteContext": "Shown for your information: there is nothing here to confirm.",
     "seemsToRun": "Seems to run {{os}} (from {{source}}).",
     "webuaNote": "Shown for your information: web requests name only the kind of system, and one network card can carry several. Nothing here to confirm.",
@@ -1924,16 +1924,20 @@
     "dismissed": "Hidden for this device.",
     "dismissedAnyVersion": "Hidden: {{name}}, any version.",
     "switch": "Identify devices from what they say",
-    "switchNote": "Off removes what it identified."
+    "switchNote": "Off: the values it set are removed and no suggestions show."
   },
   "applied": {
     "line": "{{value}} · from its {{source}}, not confirmed",
     "lineAi": "{{value}} · from the AI reading, not confirmed",
     "notThis": "Not this",
     "notThisLabel": "Not this: {{value}}",
-    "hidden": "Hidden: {{value}}.",
+    "hidden": "Hidden guess: {{value}}.",
     "undo": "Undo",
-    "back": "Back: {{value}}.",
+    "back": "Guess back: {{value}}.",
+    "marker": "not confirmed",
+    "markerTitle": "From its {{source}}",
+    "kindHeader": "{{kind}} (not confirmed)",
+    "nowRead": "Vedette reads: {{value}}, not confirmed, from its {{source}}.",
     "source": {
       "sysdescr": "SNMP description",
       "sysobjid": "SNMP object id",
@@ -1952,15 +1956,15 @@
     },
     "gate": {
       "field": {
-        "vendor": "maker",
-        "model": "model",
-        "os": "system",
-        "kind": "type"
+        "vendor": "Maker",
+        "model": "Model",
+        "os": "System",
+        "kind": "Type"
       },
-      "demoted": "Recog {{field}}: suggestions only ({{rejected}} of {{applied}} marked wrong).",
+      "demoted": "{{field}} from what devices say: suggestions only ({{rejected}} of {{applied}} marked wrong).",
       "reset": "Reset",
-      "resetLabel": "Reset Recog {{field}}",
-      "resetDone": "Recog {{field}} applies again.",
+      "resetLabel": "Reset: {{field}} from what devices say",
+      "resetDone": "{{field}} from what devices say applies again.",
       "error": "Could not read what Recog identifies."
     }
   }

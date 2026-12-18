@@ -25,6 +25,18 @@ describe('an applied identity on the device page', () => {
     expect(await screen.findByTestId('applied-model', undefined, T)).toHaveTextContent(/^FortiGate-60F · from its SNMP description, not confirmed/)
     expect(screen.getByTestId('applied-vendor')).toHaveTextContent(/^Fortinet · from its SNMP description, not confirmed/)
     expect(screen.getByTestId('applied-kind')).toHaveTextContent(/^Firewall · from its SNMP description, not confirmed/)
+    expect(screen.getByText('Firewall (not confirmed)')).toBeVisible() // the header says it the same way, not "(likely)"
+  })
+
+  it('the editor says the applied value is not confirmed and where it came from', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    apply()
+    renderApp(`/devices/${ID}`, { role: 'admin' })
+    const user = userEvent.setup()
+    await screen.findByTestId('applied-vendor', undefined, T)
+    await user.click(screen.getByRole('button', { name: 'Edit maker' }))
+    const dialog = await screen.findByRole('dialog', undefined, T)
+    expect(within(dialog).getByText('Vedette reads: Fortinet, not confirmed, from its SNMP description.')).toBeVisible()
   })
 
   it('Not this withdraws it with a toast that offers Undo, and Undo brings it back', async () => {
@@ -33,11 +45,11 @@ describe('an applied identity on the device page', () => {
     renderApp(`/devices/${ID}`, { role: 'admin' })
     const user = userEvent.setup()
     await user.click(within(await screen.findByTestId('applied-model', undefined, T)).getByRole('button', { name: 'Not this: FortiGate-60F' }))
-    expect(await screen.findByText('Hidden: FortiGate-60F.', undefined, T)).toBeVisible()
+    expect(await screen.findByText('Hidden guess: FortiGate-60F.', undefined, T)).toBeVisible()
     await vi.waitFor(() => expect(screen.queryByTestId('applied-model')).toBeNull(), T)
     expect(auditStore.get().some((e) => e.action === 'inventory.identity_rejected')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Undo' })) // no pointer events: sonner's swipe handler needs setPointerCapture, which jsdom lacks
-    expect(await screen.findByText('Back: FortiGate-60F.', undefined, T)).toBeVisible()
+    expect(await screen.findByText('Guess back: FortiGate-60F.', undefined, T)).toBeVisible()
     expect(await screen.findByTestId('applied-model', undefined, T)).toHaveTextContent('FortiGate-60F')
   })
 
@@ -67,6 +79,11 @@ describe('an applied identity in the list', () => {
     renderApp('/devices?q=source:recog', { role: 'admin' })
     expect(await screen.findByText('Fortinet FortiGate-60F', undefined, T)).toBeVisible()
     await vi.waitFor(() => expect(screen.getAllByRole('row').length).toBe(2), T) // the header and the one device
+    const row = screen.getAllByRole('row')[1]!
+    expect(within(row).getAllByText('not confirmed')[0]).toHaveAttribute('title', 'From its SNMP description')
+    // the sources say where the value came from in the page's words, never the engine's name, and no confidence for it
+    expect(row).toHaveTextContent('SNMP description')
+    expect(row).not.toHaveTextContent(/Recog|low confidence/)
   })
 })
 
@@ -76,9 +93,9 @@ describe('the Recog card', () => {
     identityGatesStore.update((rows) => rows.map((g) => (g.source === 'recog' && g.field === 'model' ? { ...g, applied: 3, rejected: 3, demoted: true, demoted_at: new Date().toISOString() } : g)))
     renderApp('/settings/privacy', { role: 'admin' })
     const card = await screen.findByTestId('recog-demoted', undefined, T)
-    expect(card).toHaveTextContent('Recog model: suggestions only (3 of 3 marked wrong).')
-    await userEvent.setup().click(within(card).getByRole('button', { name: 'Reset Recog model' }))
-    expect(await screen.findByText('Recog model applies again.', undefined, T)).toBeVisible()
+    expect(card).toHaveTextContent('Model from what devices say: suggestions only (3 of 3 marked wrong).')
+    await userEvent.setup().click(within(card).getByRole('button', { name: 'Reset: Model from what devices say' }))
+    expect(await screen.findByText('Model from what devices say applies again.', undefined, T)).toBeVisible()
     await vi.waitFor(() => expect(screen.queryByTestId('recog-demoted')).toBeNull(), T)
   })
 })

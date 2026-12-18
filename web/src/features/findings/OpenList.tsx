@@ -35,7 +35,8 @@ import { AiFoundCount } from './FoundByAi'
 import { HandleDialog } from './HandleDialog'
 import { NotAdded, NotAddedMark } from './NotAdded'
 import { OtherHardwareDevice, OtherHardwareLine, OtherHardwareTag, type Handling } from './OtherHardware'
-import { asAsset, deviceIcon, deviceLink, ExternalTag, FixLink, RansomwareTag, RestTag, shortLine, useFixTitle, usePublicKind } from './parts'
+import { rowOrder } from './order'
+import { asAsset, deviceIcon, deviceLink, ExternalTag, FixLink, OlderCount, OlderTag, RansomwareTag, RestTag, shortLine, useFixTitle, usePublicKind } from './parts'
 import { useStepWords } from './rest'
 import { when } from './sections'
 import type { CveRow as Row, DeviceCard, DeviceRef, FixBlock, FixCard, SeverityCounts } from './types'
@@ -54,8 +55,8 @@ const worst = (s: SeverityCounts) => BANDS.find((b) => s[b] > 0) ?? null
 /** The worst severity of a block with its highest score (its rows are loaded with it). */
 const top = (b: FixBlock) => { const band = worst(b.severity); const score = Math.max(-1, ...b.findings.map((f) => f.severity?.score ?? -1)); return band ? { band, score: score >= 0 ? score : null } : null }
 const isOpenStatus = (s: string): s is OpenFindingStatus => (OPEN_FINDING_STATUSES as readonly string[]).includes(s)
-const layer = (s: string) => { const i = (OPEN_FINDING_STATUSES as readonly string[]).indexOf(s); return i < 0 ? 9 : i }
-const byUrgency = (a: Item, b: Item) => layer(a.row.status) - layer(b.row.status) || (b.row.severity?.score ?? -1) - (a.row.severity?.score ?? -1) || a.row.cve.localeCompare(b.row.cve)
+/** Rows of several blocks (a fix over several devices) in the lists' one order (rowOrder): status, EPSS, the newer CVE, severity. */
+const byUrgency = (a: Item, b: Item) => rowOrder(a.row, b.row)
 const fmt = (n: number) => n.toLocaleString('en-US')
 /** A line the vendor has no fix for yet, at the least urgent status: nothing to install, so it waits after the device's updates. */
 const waits = (b: FixBlock) => b.fix.kind === 'none_yet' && b.status === 'update_recommended'
@@ -272,6 +273,7 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
         <OtherHardwareLine groups={blocks.map(({ device, block }) => ({ device, rows: block.findings }))} onHandle={onHandle} partial={rows.hasNextPage} />
         <FixLink fix={card.fix} cve={card.cause} />
         <AiFoundCount count={card.ai_found} community={card.community_found} />
+        <OlderCount count={card.older} />
         {card.findings > 1 || card.cause_rest ? <span>{t(card.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: card.cause })}</span> : null}
         {/* the undecided CVEs of these devices' software that this update already covers: part of the fix, listed under Maybe affected */}
         {covered ? <Link to={NOT_DECIDED} className="link" data-testid="fix-covered">{t('possible.covered.more', { count: covered })}</Link> : null}
@@ -322,6 +324,7 @@ function CveRows({ items, total, withDevice, activeId, onOpen, more }: { items: 
           {i.row.ransomware ? <RansomwareTag /> : null}
           {i.row.other_hardware ? <OtherHardwareTag hw={i.row.other_hardware} cve={i.row.cve} /> : null}
           {i.row.rest_fix ? <RestTag step={i.block.fix} fix={i.row.rest_fix} /> : null}
+          {i.row.older ? <OlderTag /> : null}
         </CveRow>
       ))}
       {total > TOP ? (
@@ -452,6 +455,7 @@ function BlockRow({ device, block, twice = false, state, open, onToggle, activeI
         <HandleFix title={title} blocks={[{ device, block }]} state={state} onHandle={onHandle} />
         <FixLink fix={block.fix} cve={block.cause} />
         <AiFoundCount count={block.ai_found} community={block.community_found} />
+        <OlderCount count={block.older} />
         {block.findings.length > 1 || block.cause_rest ? <span>{t(block.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: block.cause })}</span> : null}
         {notes ? <span className="[overflow-wrap:anywhere]" data-testid="step-rest">{notes}</span> : null}
       </ListActions>

@@ -148,36 +148,167 @@ resolved_by = ?, resolved_at = ?, detected = 0 WHERE id = ?`, SystemUser, store.
 	}
 }
 
-// The findings a CVE holds keep it judged on their own devices only: a device that runs the same affected version but has no finding
-// of the CVE gets none, and a device without a version is asked nothing about it.
-func TestWindow_AnOldCVEOpensNothingNew(t *testing.T) {
+// oldSaid is everything match result res says about cve, by kind, apart from a finding (New, Existing): a question, a version item, a
+// proof, a name-only or aged match, a listing apart. An old CVE read on a line that holds no finding of it says none of these.
+func oldSaid(res MatchResult, cve string) []string {
+	var out []string
+	for _, u := range res.Unchecked {
+		if u.CVE == cve {
+			out = append(out, "unchecked "+string(u.Reason))
+		}
+	}
+	for _, n := range res.NeedVersion {
+		if slices.Contains(n.CVEs, cve) {
+			out = append(out, "need_version")
+		}
+	}
+	for _, n := range res.NotComparable {
+		if n.CVE == cve {
+			out = append(out, "not_comparable")
+		}
+	}
+	for _, u := range res.Silenced {
+		if u.CVE == cve {
+			out = append(out, "silenced")
+		}
+	}
+	for kind, ms := range map[string][]Match{"not_affected": res.NotAffected, "unlisted": res.Unlisted, "other_platform": res.OtherPlatform,
+		"aged": res.Aged, "name_only": res.NameOnly, "asked": res.Asked} {
+		for _, m := range ms {
+			if m.CVE == cve {
+				out = append(out, kind)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// An old CVE (outside the reporting window) on a software line that holds no finding of it opens only a sure finding: the line's version
+// compared inside a range of the product, by the same evidence bar as any finding (the agent's version, the device's SNMP answer, the
+// distribution's word on its package), and nothing else: no question, no version item, no product-only finding, no proof. Made-up products; each case is matched inside the
+// window too, which shows what the old CVE no longer says.
+func TestWindow_AnOldCVEOpensOnlyASureFinding(t *testing.T) {
 	t.Parallel()
-	e, match := oldQuillWorld(t, true)
-	match()
-	e.advance(time.Hour)
-	e.feeds.vulns = []Vuln{quillOld(true)}
-	e.device(quillDevice("a-2", "2.4.0"))
-	e.device(quillDevice("a-3", ""))
-	e.inv.assets["a-2"] = AssetView{ID: "a-2", Hostname: ptr("app02"), IP: "192.0.2.12", Kind: "server"}
-	e.inv.assets["a-3"] = AssetView{ID: "a-3", Hostname: ptr("app03"), IP: "192.0.2.13", Kind: "server"}
-	match()
-	if f := e.only(t); f.State != StateOpen {
-		t.Fatalf("a-1's finding: %+v", f)
+	quill := func(mod func(*Vuln)) Vuln {
+		v := quillOld(false)
+		if mod != nil {
+			mod(&v)
+		}
+		return v
 	}
-	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id <> 'a-1'`); n != 0 {
-		t.Fatalf("%d findings of the old CVE on devices that had none", n)
+	keyed := func(v *Vuln) { v.Vendor, v.Product = "Acme", "Quillpad" } // an exploited-list key reaches the line by its name
+	quillKeyed := func(version string) Asset {
+		a := quillDevice("a-2", version)
+		a.Software[0].KevKeys = []string{"acme|quillpad"}
+		return a
 	}
-	if n := e.count(`SELECT count(*) FROM fnd_question WHERE asset_id <> 'a-1'`); n != 0 {
-		t.Fatalf("%d questions about the old CVE on devices that had no finding of it", n)
+	ssl := silPkg("s-rssl", "OpenSSL", "OpenSSL", "3.0.7", "1:3.0.7-27.el9", "openssl", "openssl|openssl")
+	ssl.PkgOrigin = PkgOriginDistribution
+	rocky := Asset{ID: "a-2", Name: "host-02", OS: silRocky, AgentOS: silRocky, Software: []Software{ssl}}
+	widgetSW := func(confirmed bool) Asset {
+		s := Software{ID: "s-w", Display: "Widget Studio 3.2.1 (x64)", Vendor: "Acme Software, Inc.", Product: "Widget Studio 3.2.1 (x64)", Version: "3.2.1",
+			Source: "agent", AIProduct: &AIProduct{Vendor: "acme", Product: "widget_studio", Title: "Acme Widget Studio", Publisher: "acme", Name: "widget studio"}}
+		if confirmed {
+			s.AIProduct.Confirmed = &IdentityConfirmation{By: "qa@example.com", At: t0.Add(-time.Hour)}
+		}
+		return Asset{ID: "a-2", Name: "pc-02", OS: "Microsoft Windows 11 Pro", Software: []Software{s}}
+	}
+	widget := Vuln{CVE: "CVE-2024-71003", NVDAnswered: true, Origin: RangeNVD, Published: t0.AddDate(-2, 0, 0),
+		Affected: []Affected{uncAff("cpe:2.3:a:acme:widget_studio:*:*:*:*:*:*:*:*", "3.3.0")}}
+	for _, c := range []struct {
+		name     string
+		a        Asset
+		v        Vuln
+		finding  bool // outside the window: a finding
+		inWindow bool // inside it, the same pair says something: a finding or something else (else the case shows nothing)
+	}{
+		{"the agent's version inside a bounded range", quillDevice("a-2", "2.4.0"), quill(nil), true, true},
+		{"the device's SNMP answer inside a bounded range", func() Asset { a := quillDevice("a-2", "2.4.0"); a.Software[0].Source = "snmp"; return a }(), quill(nil), true, true},
+		// a banner's version is never compared for a CVE on no exploited list (trustedReading): asked about inside the window, nothing
+		// outside it
+		{"a banner's version inside a bounded range", func() Asset { a := quillDevice("a-2", "2.4.0"); a.Software[0].Source = "nmap"; return a }(), quill(nil), false, true},
+		{"past the fix", quillDevice("a-2", "2.6.0"), quill(nil), false, false},
+		{"no version", quillDevice("a-2", ""), quill(keyed), false, true},
+		{"the product alone, with a scan template", quillKeyed(""), quill(func(v *Vuln) { keyed(v); v.HasTemplate = true }), false, true},
+		{"every version, by the CVE record", quillDevice("a-2", "2.4.0"), quill(func(v *Vuln) {
+			v.Affected = []Affected{{CPE: "cpe:2.3:a:acme:quillpad:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "0"}}}
+		}), false, true},
+		{"every version, keyed", quillKeyed("2.4.0"), quill(func(v *Vuln) {
+			keyed(v)
+			v.Affected = []Affected{{CPE: "cpe:2.3:a:acme:quillpad:*:*:*:*:*:*:*:*"}}
+		}), false, true},
+		{"a distribution's package, the upstream range only", rocky, oldSSL(false), false, true},
+		{"a distribution's package, the distribution's row", rocky, oldSSL(false, silRow(DistroRHEL, "9", "openssl", "fixed", "1:3.0.7-30.el9")), true, true},
+		{"the AI's choice of product", widgetSW(false), widget, false, true},
+		{"a person confirmed the product", widgetSW(true), widget, true, true},
+		{"published more than ten years ago", quillDevice("a-2", "2.4.0"), quill(func(v *Vuln) { v.Published = t0.AddDate(-EvidenceAge, 0, -1) }), false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			in := MatchAsset(c.a, []Vuln{c.v}, nil, t0)
+			if said := len(in.New) > 0 || len(oldSaid(in, c.v.CVE)) > 0; said != c.inWindow {
+				t.Fatalf("inside the window: new %+v, said %v", in.New, oldSaid(in, c.v.CVE))
+			}
+			old := c.v
+			old.OutsideWindow = true
+			out := MatchAsset(c.a, []Vuln{old}, nil, t0)
+			if (len(out.New) == 1) != c.finding || len(out.New) > 1 {
+				t.Errorf("outside the window: new %+v, want a finding %v", out.New, c.finding)
+			}
+			if said := oldSaid(out, c.v.CVE); len(said) > 0 {
+				t.Errorf("outside the window, on a line with no finding of it: %v", said)
+			}
+		})
+	}
+}
+
+// Both match paths (the pass over every device and the match of one device) open the old CVE's sure finding on a device that has none
+// of it, and ask nothing of a device without a version; the device that held its finding keeps it.
+func TestWindow_AnOldCVEOpensASureFindingOnEveryPath(t *testing.T) {
+	t.Parallel()
+	for _, pass := range []bool{true, false} {
+		t.Run(fmt.Sprintf("pass=%v", pass), func(t *testing.T) {
+			t.Parallel()
+			e, match := oldQuillWorld(t, true)
+			match()
+			e.advance(time.Hour)
+			e.feeds.vulns = []Vuln{quillOld(true)}
+			e.device(quillDevice("a-2", "2.4.0"))
+			e.device(quillDevice("a-3", ""))
+			e.inv.assets["a-2"] = AssetView{ID: "a-2", Hostname: ptr("app02"), IP: "192.0.2.12", Kind: "server"}
+			e.inv.assets["a-3"] = AssetView{ID: "a-3", Hostname: ptr("app03"), IP: "192.0.2.13", Kind: "server"}
+			if pass {
+				match()
+			} else {
+				for _, id := range []string{"a-2", "a-3"} {
+					if _, err := e.svc.OnMatchChanged(t.Context(), id); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if n := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'a-1' AND state = 'open'`); n != 1 {
+				t.Fatalf("a-1's finding: %d open", n)
+			}
+			if n := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'a-2' AND state = 'open' AND detected = 1 AND basis = 'device_version'`); n != 1 {
+				t.Fatalf("%d sure findings of the old CVE on a-2", n)
+			}
+			if n := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'a-3'`); n != 0 {
+				t.Fatalf("%d findings of the old CVE on a device without a version", n)
+			}
+			if n := e.count(`SELECT count(*) FROM fnd_question WHERE asset_id <> 'a-1'`); n != 0 {
+				t.Fatalf("%d questions about the old CVE on devices that had no finding of it", n)
+			}
+		})
 	}
 }
 
 // The hold is per line: a device that holds a finding of an old CVE on one line gains another line of the product after the CVE left
-// the window (a second install, a new line, a merged device). That line gets no finding and no question of the old CVE, whatever its
-// version; the held line is still judged. Both match paths.
-func TestWindow_AnOldCVEOpensNothingOnAnotherLine(t *testing.T) {
+// the window (a second install, a new line, a merged device). That line is read as any line with no finding of it: its own sure finding
+// when its version is affected, else nothing, never a question; the held line is still judged. Both match paths.
+func TestWindow_AnOldCVEOnAnotherLine(t *testing.T) {
 	t.Parallel()
-	for _, version := range []string{"2.3.0", ""} {
+	for _, version := range []string{"2.3.0", "2.6.0", ""} {
 		for _, pass := range []bool{true, false} {
 			t.Run(fmt.Sprintf("version=%q/pass=%v", version, pass), func(t *testing.T) {
 				t.Parallel()
@@ -191,14 +322,83 @@ func TestWindow_AnOldCVEOpensNothingOnAnotherLine(t *testing.T) {
 				a.Software = append(a.Software, sib)
 				e.device(a)
 				match()
-				if f := e.only(t); f.SoftwareID != "s-a-1" || f.State != StateOpen || !f.Detected {
-					t.Fatalf("the held line's finding: %+v", f)
+				if n := e.count(`SELECT count(*) FROM fnd_finding WHERE software_id = 's-a-1' AND state = 'open' AND detected = 1`); n != 1 {
+					t.Fatalf("the held line's finding: %d open", n)
+				}
+				want := map[string]int{"2.3.0": 1}[version]
+				if n := e.count(`SELECT count(*) FROM fnd_finding WHERE software_id = 's-a-1b' AND state = 'open' AND detected = 1`); n != want {
+					t.Fatalf("the other line: %d findings, want %d", n, want)
 				}
 				if n := e.count(`SELECT count(*) FROM fnd_question WHERE asset_id = 'a-1'`); n != 0 {
 					t.Fatalf("%d questions about the old CVE", n)
 				}
 			})
 		}
+	}
+}
+
+// Of an old CVE's matches on a device's other lines, only the sure ones become the finding's other lines (otherLines) or anything at
+// all: a line of the product the key names without a version, whose version is asked for inside the window, says nothing outside it.
+func TestWindow_OtherLinesTakeOnlySureLines(t *testing.T) {
+	t.Parallel()
+	v := quillOld(false)
+	v.Vendor, v.Product = "Acme", "Quillpad"
+	a := quillDevice("a-2", "2.4.0")
+	sib := quillDevice("a-2", "").Software[0]
+	sib.ID, sib.KevKeys = "s-a-2b", []string{"acme|quillpad"}
+	a.Software = append(a.Software, sib)
+	in := MatchAsset(a, []Vuln{v}, nil, t0)
+	if len(in.New) != 1 || len(oldSaid(in, v.CVE)) == 0 {
+		t.Fatalf("inside the window: new %+v, said %v: want the finding and the other line's version asked for", in.New, oldSaid(in, v.CVE))
+	}
+	v.OutsideWindow = true
+	out := MatchAsset(a, []Vuln{v}, nil, t0)
+	if len(out.New) != 1 || out.New[0].SoftwareID != "s-a-2" || len(out.New[0].Lines) != 0 {
+		t.Fatalf("outside the window: new %+v", out.New)
+	}
+	if said := oldSaid(out, v.CVE); len(said) > 0 {
+		t.Fatalf("outside the window: %v", said)
+	}
+}
+
+// A line that holds a finding of an old CVE is judged in full, its question too (window-undecided needs it): when the distribution's data
+// stops naming the CVE, the held line's finding is asked about (distro_not_listed) and held, while another device with the same package
+// and no finding of it is asked nothing. Both match paths.
+func TestWindow_AHeldLineKeepsItsQuestion(t *testing.T) {
+	t.Parallel()
+	for _, pass := range []bool{true, false} {
+		t.Run(fmt.Sprintf("pass=%v", pass), func(t *testing.T) {
+			t.Parallel()
+			e, match := sslWorld(t, pass)
+			match()
+			if f := e.only(t); f.State != StateOpen || !f.Detected {
+				t.Fatalf("seeded: %+v", f)
+			}
+			e.advance(time.Hour)
+			two := e.inv.match["a-1"]
+			two.ID, two.Name = "a-2", "host-02"
+			e.device(two)
+			e.inv.assets["a-2"] = AssetView{ID: "a-2", Hostname: ptr("host-02"), IP: "192.0.2.32", Kind: "server", Approved: true}
+			e.feeds.vulns = []Vuln{oldSSL(true)} // Red Hat lists nothing for the CVE now: the pair is undecided
+			match()
+			if !pass {
+				if _, err := e.svc.OnMatchChanged(t.Context(), "a-2"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if n := e.count(`SELECT count(*) FROM fnd_question WHERE asset_id = 'a-1' AND (cve = '` + cveOldSSL + `' OR detail LIKE '%` + cveOldSSL + `%')`); n == 0 {
+				t.Fatal("the held line was asked nothing")
+			}
+			if f := e.only(t); f.State != StateOpen {
+				t.Fatalf("the held line's finding: %+v", f)
+			}
+			if n := e.count(`SELECT count(*) FROM fnd_question WHERE asset_id = 'a-2'`); n != 0 {
+				t.Fatalf("%d questions on a device with no finding of the old CVE", n)
+			}
+			if n := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'a-2'`); n != 0 {
+				t.Fatalf("%d findings on a-2", n)
+			}
+		})
 	}
 }
 

@@ -58667,7 +58667,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "CVEs naming a product the devices run that the pass set aside as outside the reporting window (published before the last 12 months, no evidence of exploitation in the wild, no public exploit in that time): not judged, so neither decided nor undecided and not in pairs. 0 while CVEs of every age are reported"
+                      "description": "Older CVEs naming a product the devices run (outside the reporting window: published before the last 12 months, no evidence of exploitation in the wild, no public exploit in that time) that the pass checked only for an affected version and that opened nothing: a line that runs an affected version gets a finding, any other line is asked nothing, so they are neither decided nor undecided and not in pairs. 0 while CVEs of every age are reported"
                     },
                     "decided": {
                       "type": "array",
@@ -60049,6 +60049,36 @@
                                           }
                                         ],
                                         "description": "The CVE's own fix when the step it is listed under names a release not known to fix it (part of the step's rest): the row says what it needs instead (\"needs 15.1R7-S7\", \"no fixed release named\"). null when the step's release fixes it"
+                                      },
+                                      "older": {
+                                        "type": "boolean",
+                                        "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag (the rows are ranked by their evidence of exploitation first, then their age); it says nothing about how the finding was found. Computed by the server from the CVE's publication day and the finding's status"
+                                      },
+                                      "epss": {
+                                        "anyOf": [
+                                          {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "FIRST's EPSS score of the CVE; null when none. Orders the rows of one status: the highest first (none last)"
+                                      },
+                                      "published": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "date",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The day NVD published the CVE (YYYY-MM-DD); null when not known. After EPSS, the newer CVE comes first. Rows are ordered by status, then epss, then published, then severity, then the CVE id, on the server and wherever the page puts several blocks' rows together"
                                       }
                                     },
                                     "required": [
@@ -60065,12 +60095,15 @@
                                       "community",
                                       "other_hardware",
                                       "ransomware",
-                                      "rest_fix"
+                                      "rest_fix",
+                                      "older",
+                                      "epss",
+                                      "published"
                                     ],
                                     "additionalProperties": false,
                                     "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
                                   },
-                                  "description": "Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id"
+                                  "description": "Every open finding of the block: the most urgent status first, then the highest EPSS (none last), then the newer CVE, then the most severe (no score last), then the CVE id. cause is the first"
                                 },
                                 "ai_found": {
                                   "type": "integer",
@@ -60083,6 +60116,12 @@
                                   "minimum": 0,
                                   "maximum": 9007199254740991,
                                   "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says \"N found by your AI\" for the rest and \"From the community\" for these"
+                                },
+                                "older": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many of its findings are older CVEs (CveRow.older): the block says \"N of these are older CVEs, published before <day>\" without opening it"
                                 },
                                 "rest": {
                                   "type": "array",
@@ -60197,6 +60236,7 @@
                                 "findings",
                                 "ai_found",
                                 "community_found",
+                                "older",
                                 "rest",
                                 "line_change",
                                 "cause_rest"
@@ -60484,6 +60524,12 @@
                             "minimum": 0,
                             "maximum": 9007199254740991,
                             "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community), on every device"
+                          },
+                          "older": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many of its findings are older CVEs (CveRow.older), on every device"
                           },
                           "items": {
                             "minItems": 1,
@@ -60878,6 +60924,7 @@
                           "severity",
                           "ai_found",
                           "community_found",
+                          "older",
                           "items"
                         ],
                         "additionalProperties": false,
@@ -63578,6 +63625,36 @@
                                         }
                                       ],
                                       "description": "The CVE's own fix when the step it is listed under names a release not known to fix it (part of the step's rest): the row says what it needs instead (\"needs 15.1R7-S7\", \"no fixed release named\"). null when the step's release fixes it"
+                                    },
+                                    "older": {
+                                      "type": "boolean",
+                                      "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag (the rows are ranked by their evidence of exploitation first, then their age); it says nothing about how the finding was found. Computed by the server from the CVE's publication day and the finding's status"
+                                    },
+                                    "epss": {
+                                      "anyOf": [
+                                        {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "FIRST's EPSS score of the CVE; null when none. Orders the rows of one status: the highest first (none last)"
+                                    },
+                                    "published": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "The day NVD published the CVE (YYYY-MM-DD); null when not known. After EPSS, the newer CVE comes first. Rows are ordered by status, then epss, then published, then severity, then the CVE id, on the server and wherever the page puts several blocks' rows together"
                                     }
                                   },
                                   "required": [
@@ -63594,12 +63671,15 @@
                                     "community",
                                     "other_hardware",
                                     "ransomware",
-                                    "rest_fix"
+                                    "rest_fix",
+                                    "older",
+                                    "epss",
+                                    "published"
                                   ],
                                   "additionalProperties": false,
                                   "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
                                 },
-                                "description": "Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id"
+                                "description": "Every open finding of the block: the most urgent status first, then the highest EPSS (none last), then the newer CVE, then the most severe (no score last), then the CVE id. cause is the first"
                               },
                               "ai_found": {
                                 "type": "integer",
@@ -63612,6 +63692,12 @@
                                 "minimum": 0,
                                 "maximum": 9007199254740991,
                                 "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says \"N found by your AI\" for the rest and \"From the community\" for these"
+                              },
+                              "older": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many of its findings are older CVEs (CveRow.older): the block says \"N of these are older CVEs, published before <day>\" without opening it"
                               },
                               "rest": {
                                 "type": "array",
@@ -63726,6 +63812,7 @@
                               "findings",
                               "ai_found",
                               "community_found",
+                              "older",
                               "rest",
                               "line_change",
                               "cause_rest"

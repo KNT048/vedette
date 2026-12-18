@@ -40,6 +40,8 @@
   },
   "meta": {
     "ransomware": "Ransomware",
+    "olderTag": "Older CVE",
+    "olderHint": "Published more than 12 months ago, with no sign that attackers use it: ranked by its evidence of exploitation first, then by its age.",
     "version": {
       "agent": "{{software}} {{version}}: reported by its agent on {{date}}.",
       "agentLast": "{{software}} {{version}}: from the last list an agent sent, on {{date}}.",
@@ -581,7 +583,9 @@
     "lineChange": "{{to}} is on another release line than {{from}}: check that this device can run it. If it cannot, protect it another way or plan to replace it.",
     "otherLine": "another release line",
     "causeRest": "its most urgent CVE needs another fix",
-    "becauseRest": "because of {{cve}}, which this update does not fix"
+    "becauseRest": "because of {{cve}}, which this update does not fix",
+    "older_one": "{{count}} of these is an older CVE, published before {{date}}",
+    "older_other": "{{count}} of these are older CVEs, published before {{date}}"
   },
   "handle": {
     "title": "Close findings",
@@ -1154,7 +1158,7 @@
       "decided": "Decided",
       "undecided": "Maybe affected"
     },
-    "outsideWindow": "{{n}} CVEs are outside the reporting window (older than 12 months, not exploited): not checked.",
+    "outsideWindow": "{{n}} older CVEs of your software (older than 12 months, not exploited) were checked only for an affected version and opened nothing.",
     "by": {
       "nvd": "NVD",
       "cna": "CVE record",

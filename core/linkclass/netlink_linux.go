@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"net"
 
 	"syscall"
 )
@@ -88,13 +87,14 @@ func cstring(b []byte) string {
 	return string(b)
 }
 
-// macText is a 6-byte Ethernet address in the kernel's attribute as net.HardwareAddr prints it; "" for any other length or all
+// macText is a 6-byte Ethernet address in the kernel's attribute, printed as net.HardwareAddr does (lower-case hex pairs with
+// colons; the package net is not imported here: this file only reads the kernel's link list); "" for any other length or all
 // zeros (the kernel's answer for a card without a burned-in address).
 func macText(b []byte) string {
 	if len(b) != 6 || (b[0]|b[1]|b[2]|b[3]|b[4]|b[5]) == 0 {
 		return ""
 	}
-	return net.HardwareAddr(b).String()
+	return fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", b[0], b[1], b[2], b[3], b[4], b[5])
 }
 
 // iflaPermAddress is IFLA_PERM_ADDRESS of linux/if_link.h (54, kernel 5.6+); package syscall predates it.

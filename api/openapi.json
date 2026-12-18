@@ -60052,7 +60052,7 @@
                                       },
                                       "older": {
                                         "type": "boolean",
-                                        "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag, which says why it comes last; never \"possible\": the version is affected. Computed by the server from the CVE's publication day and the finding's status"
+                                        "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag (the rows are ranked by their evidence of exploitation first, then their age); it says nothing about how the finding was found. Computed by the server from the CVE's publication day and the finding's status"
                                       },
                                       "epss": {
                                         "anyOf": [
@@ -63628,7 +63628,7 @@
                                     },
                                     "older": {
                                       "type": "boolean",
-                                      "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag, which says why it comes last; never \"possible\": the version is affected. Computed by the server from the CVE's publication day and the finding's status"
+                                      "description": "An older CVE with no evidence of exploitation: published more than 12 months ago (outside the reporting window by its age) and rated at a status that needs no evidence (critical_edge or update_recommended). The row carries the \"Older CVE\" tag (the rows are ranked by their evidence of exploitation first, then their age); it says nothing about how the finding was found. Computed by the server from the CVE's publication day and the finding's status"
                                     },
                                     "epss": {
                                       "anyOf": [

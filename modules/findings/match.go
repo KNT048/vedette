@@ -345,9 +345,9 @@ type Vuln struct {
 	DateAdded  time.Time // when CISA added the entry to KEV; zero when unknown (Reconcile treats that as backlog)
 	// Published is the day NVD published the CVE; zero when unknown, which counts as recent (never old).
 	Published time.Time
-	// OutsideWindow: the CVE is outside the reporting window (feeds Store.OutsideWindow). The matcher reads such an entry only on a
-	// device a finding of it holds (window.go, windowHolds), where that finding is judged as any other; elsewhere it opens no finding and
-	// asks no question.
+	// OutsideWindow: the CVE is outside the reporting window (feeds Store.OutsideWindow). A line that holds a finding of it reads it in
+	// full (window.go, windowHolds), where that finding is judged as any other; every other line reads it for a sure finding only
+	// (sureOld) and is never asked a question about it.
 	OutsideWindow bool
 	// HasTemplate: a safe scan template checks the CVE (nuclei). The age rule never drops such a pair (#803): the
 	// scan engines plan their checks from the device's findings, so the finding must stay for a scan to confirm or clear it.

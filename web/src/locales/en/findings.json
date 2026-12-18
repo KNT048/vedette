@@ -41,7 +41,7 @@
   "meta": {
     "ransomware": "Ransomware",
     "olderTag": "Older CVE",
-    "olderHint": "Published more than 12 months ago, with no sign that attackers use it: your version is affected, so it is listed, after what is exploited or newer.",
+    "olderHint": "Published more than 12 months ago, with no sign that attackers use it: ranked by its evidence of exploitation first, then by its age.",
     "version": {
       "agent": "{{software}} {{version}}: reported by its agent on {{date}}.",
       "agentLast": "{{software}} {{version}}: from the last list an agent sent, on {{date}}.",

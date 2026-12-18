@@ -95490,9 +95490,9 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	ID string `json:"id"`
 	// An older CVE with no evidence of exploitation: published more than 12 months ago (outside the
 	// reporting window by its age) and rated at a status that needs no evidence (critical_edge or
-	// update_recommended). The row carries the "Older CVE" tag, which says why it comes last; never
-	// "possible": the version is affected. Computed by the server from the CVE's publication day and the
-	// finding's status.
+	// update_recommended). The row carries the "Older CVE" tag (the rows are ranked by their evidence of
+	// exploitation first, then their age); it says nothing about how the finding was found. Computed by
+	// the server from the CVE's publication day and the finding's status.
 	Older bool `json:"older"`
 	// The same as the finding's View: the vendor lists the CVE only on other hardware than the device's
 	// model. The device's list offers "Not relevant" for all such findings at once, but for an exploited
@@ -115923,9 +115923,9 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	ID string `json:"id"`
 	// An older CVE with no evidence of exploitation: published more than 12 months ago (outside the
 	// reporting window by its age) and rated at a status that needs no evidence (critical_edge or
-	// update_recommended). The row carries the "Older CVE" tag, which says why it comes last; never
-	// "possible": the version is affected. Computed by the server from the CVE's publication day and the
-	// finding's status.
+	// update_recommended). The row carries the "Older CVE" tag (the rows are ranked by their evidence of
+	// exploitation first, then their age); it says nothing about how the finding was found. Computed by
+	// the server from the CVE's publication day and the finding's status.
 	Older bool `json:"older"`
 	// The same as the finding's View: the vendor lists the CVE only on other hardware than the device's
 	// model. The device's list offers "Not relevant" for all such findings at once, but for an exploited

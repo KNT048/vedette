@@ -372,8 +372,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`Loads.OldTier`, its end) is a first load like the catalogue's: inside `FirstRunWindow` after it, a rise of a finding first seen
   since its day, for a reason dated before that day, is a line of one first-run summary (key `older-<day>`), never a notice per
   finding; the findings it makes start at layer 5 under the Backlog mark (`TestTell_TheOldTierFillIsAFirstRunSummary`). The lists mark
-  an older CVE with no evidence of exploitation (`markOlder`: published more than `OlderAfter` ago, rated 4 or 5): the row's tag
-  (`CveRow.older`, "Older CVE", never "possible") and the count of its fix block and card (`FixBlock.older`, `FixCard.older`), read
+  an older CVE with no evidence of exploitation (`listFacts`: published more than `OlderAfter` ago, rated 4 or 5): the row's tag
+  (`CveRow.older`, "Older CVE": its age and no evidence, never a claim about how the finding was found) and the count of its fix block and card (`FixBlock.older`, `FixCard.older`), read
   from the urgency's inputs once per list (`listFacts`; `TestLists_OlderCVEsAreMarked`). The same inputs order every finding of the
   lists, evidence first and age second: inside a fix block and on the device page by urgency, then EPSS (the highest first, none
   last; `CVEFacts.EPSS`, feeds' `feeds_epss`), then the newer CVE first, severity only breaking a tie (`rowOrder`, `rowRank`; the

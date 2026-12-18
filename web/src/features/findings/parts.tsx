@@ -34,8 +34,8 @@ export function RestTag({ step, fix }: { step: Fix; fix: Fix }) {
   return <Tag tone="warn">{words.tag(step, fix)}</Tag>
 }
 
-/** The tag of a CVE row whose CVE is an older CVE with no evidence of exploitation (CveRow.older): why it comes after what is exploited
- *  or newer. Never "possible": the version is affected. */
+/** The tag of a CVE row whose CVE is an older CVE with no evidence of exploitation (CveRow.older): published more than 12 months ago,
+ *  ranked by its evidence first, then its age. It says nothing about how the finding was found. */
 export function OlderTag() {
   const { t } = useTranslation('findings')
   return <Tag title={t('meta.olderHint')}>{t('meta.olderTag')}</Tag>

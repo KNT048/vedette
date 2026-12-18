@@ -307,7 +307,12 @@ func TestEffectiveRankTable(t *testing.T) {
 		{"os: a passive hint is below", AssetCore{OS: obs("passive", "")}, nil, both, "os", "R-os"},
 		{"os: none", AssetCore{}, nil, onlyAI, "os", "A-os"},
 		{"kind: a person", AssetCore{Kind: "router", KindSource: ptrTo("manual")}, nil, both, "kind", "router"},
+		{"kind: agent", AssetCore{Kind: "server", KindSource: ptrTo("agent")}, nil, both, "kind", "server"},
+		{"kind: snmp", AssetCore{Kind: "router", KindSource: ptrTo("snmp")}, nil, both, "kind", "router"},
 		{"kind: passive", AssetCore{Kind: "phone", KindSource: ptrTo("passive")}, nil, both, "kind", "phone"},
+		{"kind: nmap's guess is below", AssetCore{Kind: "router", KindSource: ptrTo("nmap")}, nil, both, "kind", "switch"},
+		{"kind: the port rule is below", AssetCore{Kind: "server", KindSource: ptrTo("scan")}, nil, onlyAI, "kind", "printer"},
+		{"kind: nmap's guess with no applied value", AssetCore{Kind: "router", KindSource: ptrTo("nmap")}, nil, nil, "kind", "router"},
 		{"kind: unknown", AssetCore{Kind: "unknown"}, nil, both, "kind", "switch"},
 		{"kind: unknown, AI only", AssetCore{Kind: "unknown"}, nil, onlyAI, "kind", "printer"},
 	} {

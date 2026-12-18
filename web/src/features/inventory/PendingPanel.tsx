@@ -14,9 +14,10 @@ import { useApproveAll, useDeviceAction, useNotifyNew } from './api'
 import { Dialog, DialogContent, DialogFooter, DialogClose } from '@/components/ui/dialog'
 import { TurnOnModule } from './Inline'
 import { IgnoreDialog } from './IgnoreDevice'
-import { nameOf } from './nameOf'
+import { makerModel, namedByApplied, nameOf } from './nameOf'
+import { NotConfirmed } from './AppliedLine'
+import { shownKind } from './kinds'
 import type { DeviceRow } from './types'
-import type { AssetKind } from '@/lib/types'
 import { kindLabel } from '@/lib/deviceTypes'
 import { InfoTip } from '@/components/common/InfoTip'
 import { InfoLine } from '@/components/common/InfoLine'
@@ -48,17 +49,21 @@ function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
   const navigate = useNavigate()
   const [ign, setIgn] = useState(false)
   const name = nameOf(d, kindLabel(d.kind))
+  const nameApplied = namedByApplied(d) // the name rests on a maker or model a source applied: "not confirmed" right after it
+  const shown = shownKind(d)
+  // what a source applied that the name does not already say: its maker and model, and its type
+  const appliedHw = makerModel(d.applied?.vendor?.value ?? '', d.applied?.model?.value ?? '')
+  const hw = appliedHw && !name.toLowerCase().includes(appliedHw.toLowerCase()) ? appliedHw : ''
   const title = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const busy = act.approve.isPending || act.ignore.isPending
   const fail = (e: unknown) => toast.error(errorText(e))
   return (
     <>
     <ListRow title={name} to={`/devices/${d.id}`}
-      badges={<><RiskMarker id={d.id} risk={d.risk} />{d.suspicious ? <Chip tone="warn">{t('chip.suspicious')}</Chip> : null}</>}
+      badges={<>{nameApplied ? <NotConfirmed v={nameApplied} /> : null}<RiskMarker id={d.id} risk={d.risk} />{d.suspicious ? <Chip tone="warn">{t('chip.suspicious')}</Chip> : null}</>}
       meta={[
-        // the type, or one an applying source gave while it is unknown (INV-67, not confirmed: "likely"), with the maker and model it gave
-        `${[d.ip, d.mac, d.kind === 'unknown' && d.applied?.kind ? kindLabel(d.applied.kind.value as AssetKind) : kindLabel(d.kind),
-          [d.applied?.vendor?.value, d.applied?.model?.value].filter(Boolean).join(' ')].filter((x) => x && x !== '—').join(', ')}${d.applied ? ` (${t('applied.marker')})` : ''}. ${t('pending.firstSeen', { when: fmtRelative(d.first_seen) })}`,
+        // the type, or one an applying source gave (INV-67, not confirmed), with the maker and model it gave when the name does not say them
+        `${[d.ip, d.mac, kindLabel(shown.applied ? shown.kind : d.kind), hw].filter((x) => x && x !== '—').join(', ')}${shown.applied || hw ? ` (${t('applied.marker')})` : ''}. ${t('pending.firstSeen', { when: fmtRelative(d.first_seen) })}`,
         d.no_address || sameAs.length ? <span key="why" className="contents">{d.no_address ? <NoAddressLine n={d.no_address} /> : null}<SameHint id={d.id} others={sameAs} /></span> : null,
       ]}
       // mutateAsync: the row leaves this list when the list reloads, which would drop a mutate() callback and its toast (the toast links the device).

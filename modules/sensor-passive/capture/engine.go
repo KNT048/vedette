@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/content/oui"
@@ -686,16 +687,59 @@ func (e *Engine) handleLLDP(f frame, now time.Time) {
 			e.add(now, who, netip.Addr{}, observe.OS, os, ConfLLDPDesc)
 		}
 	}
-	switch {
-	case l.caps&lldpCapTelephone != 0: // an IP phone also bridges its PC port, so Telephone is read before Bridge
-		e.add(now, who, netip.Addr{}, observe.Kind, "iot", ConfLLDPKind)
-	case l.caps&lldpCapAP != 0:
-		e.add(now, who, netip.Addr{}, observe.Kind, "ap", ConfLLDPKind)
-	case l.caps&lldpCapBridge != 0:
-		e.add(now, who, netip.Addr{}, observe.Kind, "switch", ConfLLDPKind)
-	case l.caps&lldpCapRouter != 0:
-		e.add(now, who, netip.Addr{}, observe.Kind, "router", ConfLLDPKind)
+	if kind := lldpKind(l.caps, l.sysDesc, l.sysName); kind != "" {
+		e.add(now, who, netip.Addr{}, observe.Kind, kind, ConfLLDPKind)
 	}
+}
+
+// lldpKind is the type an LLDP frame's enabled capabilities state (CONTRACT confidence scale): Telephone an IP phone, read before
+// Bridge because a phone bridges its PC port; WLAN AP an access point; Bridge alone a switch; Router alone a router. Bridge and Router
+// together are what a multilayer switch and a router with switch ports or a bridge both enable, so the bits do not say which: the
+// role its own system description names decides, else its system name (lldpRole); none named gives no type ("").
+func lldpKind(caps uint16, desc, name string) string {
+	bridge, router := caps&lldpCapBridge != 0, caps&lldpCapRouter != 0
+	switch {
+	case caps&lldpCapTelephone != 0:
+		return "ip_phone"
+	case caps&lldpCapAP != 0:
+		return "ap"
+	case bridge && router:
+		if r := lldpRole(desc); r != "" {
+			return r
+		}
+		return lldpRole(name)
+	case bridge:
+		return "switch"
+	case router:
+		return "router"
+	}
+	return ""
+}
+
+// roleWords are the whole words of a device's own text that name its role, by role in the order they are read: a switch first ("ex4200-48t
+// Ethernet Switch", "Catalyst L3 Switch Software", "EdgeSwitch"), then a router ("RouterOS", "RouterBOARD", "EdgeRouter"), then a
+// firewall ("SRX240 Firewall"). On the public SNMP descriptions of Recog's examples, which is the text an LLDP description carries, a
+// word of these agrees with the device's role in 260 of 265 network devices that have one.
+var roleWords = []struct {
+	role  string
+	words []string
+}{
+	{"switch", []string{"switch", "switches", "switching", "swch", "edgeswitch"}},
+	{"router", []string{"router", "routers", "routeros", "routerboard", "edgerouter"}}, //nolint:misspell // MikroTik RouterOS
+	{"firewall", []string{"firewall"}},
+}
+
+// lldpRole is the role (switch, router or firewall) a whole word of text names (roleWords); "" when none does.
+func lldpRole(text string) string {
+	words := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	for _, rw := range roleWords {
+		for _, w := range words {
+			if slices.Contains(rw.words, w) {
+				return rw.role
+			}
+		}
+	}
+	return ""
 }
 
 // handleCDP reads a CDP frame: the sender's name, the address it states, its model (the platform) and its OS (the software

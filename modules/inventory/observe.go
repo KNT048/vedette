@@ -10,7 +10,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/knt048/vedette/content/devicetypes"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/store"
 )
@@ -1524,7 +1523,7 @@ func (s *Service) recomputeColumns(ctx context.Context, tx *sql.Tx, assetID stri
 		if err != nil {
 			return false, err
 		}
-		fragile = slices.Contains(st.FragileKinds, devicetypes.ActsAs(kindV.(string))) // a type acts as one of the 13 kinds
+		fragile = fragileKind(st.FragileKinds, kindV.(string), sourceOrderKind(list)) // a type acts as one of the 13 kinds
 	}
 	same := func(ns sql.NullString, v any) bool {
 		if v == nil {

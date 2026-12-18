@@ -16354,6 +16354,7 @@ type CoreGetCoreNetworkOK struct {
 	// expires_at.
 	Pending    NilCoreGetCoreNetworkOKPending `json:"pending"`
 	Span       CoreGetCoreNetworkOKSpan       `json:"span"`
+	SpanOs     NilCoreGetCoreNetworkOKSpanOs  `json:"span_os"`
 	SpanStatus CoreGetCoreNetworkOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
 	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
@@ -16400,6 +16401,11 @@ func (s *CoreGetCoreNetworkOK) GetPending() NilCoreGetCoreNetworkOKPending {
 // GetSpan returns the value of Span.
 func (s *CoreGetCoreNetworkOK) GetSpan() CoreGetCoreNetworkOKSpan {
 	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CoreGetCoreNetworkOK) GetSpanOs() NilCoreGetCoreNetworkOKSpanOs {
+	return s.SpanOs
 }
 
 // GetSpanStatus returns the value of SpanStatus.
@@ -16450,6 +16456,11 @@ func (s *CoreGetCoreNetworkOK) SetPending(val NilCoreGetCoreNetworkOKPending) {
 // SetSpan sets the value of Span.
 func (s *CoreGetCoreNetworkOK) SetSpan(val CoreGetCoreNetworkOKSpan) {
 	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CoreGetCoreNetworkOK) SetSpanOs(val NilCoreGetCoreNetworkOKSpanOs) {
+	s.SpanOs = val
 }
 
 // SetSpanStatus sets the value of SpanStatus.
@@ -16882,10 +16893,12 @@ type CoreGetCoreNetworkOKSpan struct {
 	CPUPercent int  `json:"cpu_percent"`
 	Enabled    bool `json:"enabled"`
 	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CoreGetCoreNetworkOKSpanExtract       `json:"extract"`
-	Filters   []CoreGetCoreNetworkOKSpanFiltersItem `json:"filters"`
-	Interface NilString                             `json:"interface"`
-	MemoryMB  int                                   `json:"memory_mb"`
+	Extract CoreGetCoreNetworkOKSpanExtract       `json:"extract"`
+	Filters []CoreGetCoreNetworkOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -17076,6 +17089,215 @@ func (s *CoreGetCoreNetworkOKSpanFiltersItemType) UnmarshalText(data []byte) err
 		return nil
 	case CoreGetCoreNetworkOKSpanFiltersItemTypePort:
 		*s = CoreGetCoreNetworkOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CoreGetCoreNetworkOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app.
+	Action NilCoreGetCoreNetworkOKSpanOsAction `json:"action"`
+	Card   NilString                           `json:"card"`
+	MAC    NilString                           `json:"mac"`
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+	// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CoreGetCoreNetworkOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CoreGetCoreNetworkOKSpanOs) GetAction() NilCoreGetCoreNetworkOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CoreGetCoreNetworkOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CoreGetCoreNetworkOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetReason returns the value of Reason.
+func (s *CoreGetCoreNetworkOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CoreGetCoreNetworkOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CoreGetCoreNetworkOKSpanOs) GetStatus() CoreGetCoreNetworkOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CoreGetCoreNetworkOKSpanOs) SetAction(val NilCoreGetCoreNetworkOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CoreGetCoreNetworkOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CoreGetCoreNetworkOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CoreGetCoreNetworkOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CoreGetCoreNetworkOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CoreGetCoreNetworkOKSpanOs) SetStatus(val CoreGetCoreNetworkOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CoreGetCoreNetworkOKSpanOsAction string
+
+const (
+	CoreGetCoreNetworkOKSpanOsActionReapply    CoreGetCoreNetworkOKSpanOsAction = "reapply"
+	CoreGetCoreNetworkOKSpanOsActionTakeBack   CoreGetCoreNetworkOKSpanOsAction = "take_back"
+	CoreGetCoreNetworkOKSpanOsActionChooseCard CoreGetCoreNetworkOKSpanOsAction = "choose_card"
+)
+
+// AllValues returns all CoreGetCoreNetworkOKSpanOsAction values.
+func (CoreGetCoreNetworkOKSpanOsAction) AllValues() []CoreGetCoreNetworkOKSpanOsAction {
+	return []CoreGetCoreNetworkOKSpanOsAction{
+		CoreGetCoreNetworkOKSpanOsActionReapply,
+		CoreGetCoreNetworkOKSpanOsActionTakeBack,
+		CoreGetCoreNetworkOKSpanOsActionChooseCard,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreNetworkOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreNetworkOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreNetworkOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CoreGetCoreNetworkOKSpanOsAction(data) {
+	case CoreGetCoreNetworkOKSpanOsActionReapply:
+		*s = CoreGetCoreNetworkOKSpanOsActionReapply
+		return nil
+	case CoreGetCoreNetworkOKSpanOsActionTakeBack:
+		*s = CoreGetCoreNetworkOKSpanOsActionTakeBack
+		return nil
+	case CoreGetCoreNetworkOKSpanOsActionChooseCard:
+		*s = CoreGetCoreNetworkOKSpanOsActionChooseCard
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CoreGetCoreNetworkOKSpanOsStatus string
+
+const (
+	CoreGetCoreNetworkOKSpanOsStatusOk          CoreGetCoreNetworkOKSpanOsStatus = "ok"
+	CoreGetCoreNetworkOKSpanOsStatusHealed      CoreGetCoreNetworkOKSpanOsStatus = "healed"
+	CoreGetCoreNetworkOKSpanOsStatusRestoring   CoreGetCoreNetworkOKSpanOsStatus = "restoring"
+	CoreGetCoreNetworkOKSpanOsStatusCardMissing CoreGetCoreNetworkOKSpanOsStatus = "card_missing"
+	CoreGetCoreNetworkOKSpanOsStatusBlocked     CoreGetCoreNetworkOKSpanOsStatus = "blocked"
+	CoreGetCoreNetworkOKSpanOsStatusContested   CoreGetCoreNetworkOKSpanOsStatus = "contested"
+	CoreGetCoreNetworkOKSpanOsStatusHasAddress  CoreGetCoreNetworkOKSpanOsStatus = "has_address"
+)
+
+// AllValues returns all CoreGetCoreNetworkOKSpanOsStatus values.
+func (CoreGetCoreNetworkOKSpanOsStatus) AllValues() []CoreGetCoreNetworkOKSpanOsStatus {
+	return []CoreGetCoreNetworkOKSpanOsStatus{
+		CoreGetCoreNetworkOKSpanOsStatusOk,
+		CoreGetCoreNetworkOKSpanOsStatusHealed,
+		CoreGetCoreNetworkOKSpanOsStatusRestoring,
+		CoreGetCoreNetworkOKSpanOsStatusCardMissing,
+		CoreGetCoreNetworkOKSpanOsStatusBlocked,
+		CoreGetCoreNetworkOKSpanOsStatusContested,
+		CoreGetCoreNetworkOKSpanOsStatusHasAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreNetworkOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreNetworkOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreNetworkOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CoreGetCoreNetworkOKSpanOsStatus(data) {
+	case CoreGetCoreNetworkOKSpanOsStatusOk:
+		*s = CoreGetCoreNetworkOKSpanOsStatusOk
+		return nil
+	case CoreGetCoreNetworkOKSpanOsStatusHealed:
+		*s = CoreGetCoreNetworkOKSpanOsStatusHealed
+		return nil
+	case CoreGetCoreNetworkOKSpanOsStatusRestoring:
+		*s = CoreGetCoreNetworkOKSpanOsStatusRestoring
+		return nil
+	case CoreGetCoreNetworkOKSpanOsStatusCardMissing:
+		*s = CoreGetCoreNetworkOKSpanOsStatusCardMissing
+		return nil
+	case CoreGetCoreNetworkOKSpanOsStatusBlocked:
+		*s = CoreGetCoreNetworkOKSpanOsStatusBlocked
+		return nil
+	case CoreGetCoreNetworkOKSpanOsStatusContested:
+		*s = CoreGetCoreNetworkOKSpanOsStatusContested
+		return nil
+	case CoreGetCoreNetworkOKSpanOsStatusHasAddress:
+		*s = CoreGetCoreNetworkOKSpanOsStatusHasAddress
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -29973,6 +30195,7 @@ type CorePostCoreNetworkBoxAddressForgetOK struct {
 	// expires_at.
 	Pending    NilCorePostCoreNetworkBoxAddressForgetOKPending `json:"pending"`
 	Span       CorePostCoreNetworkBoxAddressForgetOKSpan       `json:"span"`
+	SpanOs     NilCorePostCoreNetworkBoxAddressForgetOKSpanOs  `json:"span_os"`
 	SpanStatus CorePostCoreNetworkBoxAddressForgetOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
 	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
@@ -30019,6 +30242,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) GetPending() NilCorePostCoreNetw
 // GetSpan returns the value of Span.
 func (s *CorePostCoreNetworkBoxAddressForgetOK) GetSpan() CorePostCoreNetworkBoxAddressForgetOKSpan {
 	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePostCoreNetworkBoxAddressForgetOK) GetSpanOs() NilCorePostCoreNetworkBoxAddressForgetOKSpanOs {
+	return s.SpanOs
 }
 
 // GetSpanStatus returns the value of SpanStatus.
@@ -30069,6 +30297,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) SetPending(val NilCorePostCoreNe
 // SetSpan sets the value of Span.
 func (s *CorePostCoreNetworkBoxAddressForgetOK) SetSpan(val CorePostCoreNetworkBoxAddressForgetOKSpan) {
 	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePostCoreNetworkBoxAddressForgetOK) SetSpanOs(val NilCorePostCoreNetworkBoxAddressForgetOKSpanOs) {
+	s.SpanOs = val
 }
 
 // SetSpanStatus sets the value of SpanStatus.
@@ -30501,10 +30734,12 @@ type CorePostCoreNetworkBoxAddressForgetOKSpan struct {
 	CPUPercent int  `json:"cpu_percent"`
 	Enabled    bool `json:"enabled"`
 	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CorePostCoreNetworkBoxAddressForgetOKSpanExtract       `json:"extract"`
-	Filters   []CorePostCoreNetworkBoxAddressForgetOKSpanFiltersItem `json:"filters"`
-	Interface NilString                                              `json:"interface"`
-	MemoryMB  int                                                    `json:"memory_mb"`
+	Extract CorePostCoreNetworkBoxAddressForgetOKSpanExtract       `json:"extract"`
+	Filters []CorePostCoreNetworkBoxAddressForgetOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -30695,6 +30930,215 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanFiltersItemType) UnmarshalText
 		return nil
 	case CorePostCoreNetworkBoxAddressForgetOKSpanFiltersItemTypePort:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePostCoreNetworkBoxAddressForgetOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app.
+	Action NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction `json:"action"`
+	Card   NilString                                            `json:"card"`
+	MAC    NilString                                            `json:"mac"`
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+	// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) GetAction() NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) GetStatus() CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) SetAction(val NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOs) SetStatus(val CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePostCoreNetworkBoxAddressForgetOKSpanOsAction string
+
+const (
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsActionReapply    CorePostCoreNetworkBoxAddressForgetOKSpanOsAction = "reapply"
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsActionTakeBack   CorePostCoreNetworkBoxAddressForgetOKSpanOsAction = "take_back"
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsActionChooseCard CorePostCoreNetworkBoxAddressForgetOKSpanOsAction = "choose_card"
+)
+
+// AllValues returns all CorePostCoreNetworkBoxAddressForgetOKSpanOsAction values.
+func (CorePostCoreNetworkBoxAddressForgetOKSpanOsAction) AllValues() []CorePostCoreNetworkBoxAddressForgetOKSpanOsAction {
+	return []CorePostCoreNetworkBoxAddressForgetOKSpanOsAction{
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsActionReapply,
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsActionTakeBack,
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsActionChooseCard,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkBoxAddressForgetOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkBoxAddressForgetOKSpanOsAction(data) {
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsActionReapply:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsActionReapply
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsActionTakeBack:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsActionTakeBack
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsActionChooseCard:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsActionChooseCard
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus string
+
+const (
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusOk          CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus = "ok"
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHealed      CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus = "healed"
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusRestoring   CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus = "restoring"
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusCardMissing CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus = "card_missing"
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusBlocked     CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus = "blocked"
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusContested   CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus = "contested"
+	CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHasAddress  CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus = "has_address"
+)
+
+// AllValues returns all CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus values.
+func (CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus) AllValues() []CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus {
+	return []CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus{
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusOk,
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHealed,
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusRestoring,
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusCardMissing,
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusBlocked,
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusContested,
+		CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHasAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkBoxAddressForgetOKSpanOsStatus(data) {
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusOk:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusOk
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHealed:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHealed
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusRestoring:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusRestoring
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusCardMissing:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusCardMissing
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusBlocked:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusBlocked
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusContested:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusContested
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHasAddress:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsStatusHasAddress
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -30942,6 +31386,7 @@ type CorePostCoreNetworkManagementConfirmOK struct {
 	// expires_at.
 	Pending    NilCorePostCoreNetworkManagementConfirmOKPending `json:"pending"`
 	Span       CorePostCoreNetworkManagementConfirmOKSpan       `json:"span"`
+	SpanOs     NilCorePostCoreNetworkManagementConfirmOKSpanOs  `json:"span_os"`
 	SpanStatus CorePostCoreNetworkManagementConfirmOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
 	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
@@ -30988,6 +31433,11 @@ func (s *CorePostCoreNetworkManagementConfirmOK) GetPending() NilCorePostCoreNet
 // GetSpan returns the value of Span.
 func (s *CorePostCoreNetworkManagementConfirmOK) GetSpan() CorePostCoreNetworkManagementConfirmOKSpan {
 	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePostCoreNetworkManagementConfirmOK) GetSpanOs() NilCorePostCoreNetworkManagementConfirmOKSpanOs {
+	return s.SpanOs
 }
 
 // GetSpanStatus returns the value of SpanStatus.
@@ -31038,6 +31488,11 @@ func (s *CorePostCoreNetworkManagementConfirmOK) SetPending(val NilCorePostCoreN
 // SetSpan sets the value of Span.
 func (s *CorePostCoreNetworkManagementConfirmOK) SetSpan(val CorePostCoreNetworkManagementConfirmOKSpan) {
 	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePostCoreNetworkManagementConfirmOK) SetSpanOs(val NilCorePostCoreNetworkManagementConfirmOKSpanOs) {
+	s.SpanOs = val
 }
 
 // SetSpanStatus sets the value of SpanStatus.
@@ -31470,10 +31925,12 @@ type CorePostCoreNetworkManagementConfirmOKSpan struct {
 	CPUPercent int  `json:"cpu_percent"`
 	Enabled    bool `json:"enabled"`
 	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CorePostCoreNetworkManagementConfirmOKSpanExtract       `json:"extract"`
-	Filters   []CorePostCoreNetworkManagementConfirmOKSpanFiltersItem `json:"filters"`
-	Interface NilString                                               `json:"interface"`
-	MemoryMB  int                                                     `json:"memory_mb"`
+	Extract CorePostCoreNetworkManagementConfirmOKSpanExtract       `json:"extract"`
+	Filters []CorePostCoreNetworkManagementConfirmOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -31664,6 +32121,215 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanFiltersItemType) UnmarshalTex
 		return nil
 	case CorePostCoreNetworkManagementConfirmOKSpanFiltersItemTypePort:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePostCoreNetworkManagementConfirmOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app.
+	Action NilCorePostCoreNetworkManagementConfirmOKSpanOsAction `json:"action"`
+	Card   NilString                                             `json:"card"`
+	MAC    NilString                                             `json:"mac"`
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+	// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePostCoreNetworkManagementConfirmOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) GetAction() NilCorePostCoreNetworkManagementConfirmOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) GetStatus() CorePostCoreNetworkManagementConfirmOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) SetAction(val NilCorePostCoreNetworkManagementConfirmOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOs) SetStatus(val CorePostCoreNetworkManagementConfirmOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePostCoreNetworkManagementConfirmOKSpanOsAction string
+
+const (
+	CorePostCoreNetworkManagementConfirmOKSpanOsActionReapply    CorePostCoreNetworkManagementConfirmOKSpanOsAction = "reapply"
+	CorePostCoreNetworkManagementConfirmOKSpanOsActionTakeBack   CorePostCoreNetworkManagementConfirmOKSpanOsAction = "take_back"
+	CorePostCoreNetworkManagementConfirmOKSpanOsActionChooseCard CorePostCoreNetworkManagementConfirmOKSpanOsAction = "choose_card"
+)
+
+// AllValues returns all CorePostCoreNetworkManagementConfirmOKSpanOsAction values.
+func (CorePostCoreNetworkManagementConfirmOKSpanOsAction) AllValues() []CorePostCoreNetworkManagementConfirmOKSpanOsAction {
+	return []CorePostCoreNetworkManagementConfirmOKSpanOsAction{
+		CorePostCoreNetworkManagementConfirmOKSpanOsActionReapply,
+		CorePostCoreNetworkManagementConfirmOKSpanOsActionTakeBack,
+		CorePostCoreNetworkManagementConfirmOKSpanOsActionChooseCard,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkManagementConfirmOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkManagementConfirmOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkManagementConfirmOKSpanOsAction(data) {
+	case CorePostCoreNetworkManagementConfirmOKSpanOsActionReapply:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsActionReapply
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsActionTakeBack:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsActionTakeBack
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsActionChooseCard:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsActionChooseCard
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePostCoreNetworkManagementConfirmOKSpanOsStatus string
+
+const (
+	CorePostCoreNetworkManagementConfirmOKSpanOsStatusOk          CorePostCoreNetworkManagementConfirmOKSpanOsStatus = "ok"
+	CorePostCoreNetworkManagementConfirmOKSpanOsStatusHealed      CorePostCoreNetworkManagementConfirmOKSpanOsStatus = "healed"
+	CorePostCoreNetworkManagementConfirmOKSpanOsStatusRestoring   CorePostCoreNetworkManagementConfirmOKSpanOsStatus = "restoring"
+	CorePostCoreNetworkManagementConfirmOKSpanOsStatusCardMissing CorePostCoreNetworkManagementConfirmOKSpanOsStatus = "card_missing"
+	CorePostCoreNetworkManagementConfirmOKSpanOsStatusBlocked     CorePostCoreNetworkManagementConfirmOKSpanOsStatus = "blocked"
+	CorePostCoreNetworkManagementConfirmOKSpanOsStatusContested   CorePostCoreNetworkManagementConfirmOKSpanOsStatus = "contested"
+	CorePostCoreNetworkManagementConfirmOKSpanOsStatusHasAddress  CorePostCoreNetworkManagementConfirmOKSpanOsStatus = "has_address"
+)
+
+// AllValues returns all CorePostCoreNetworkManagementConfirmOKSpanOsStatus values.
+func (CorePostCoreNetworkManagementConfirmOKSpanOsStatus) AllValues() []CorePostCoreNetworkManagementConfirmOKSpanOsStatus {
+	return []CorePostCoreNetworkManagementConfirmOKSpanOsStatus{
+		CorePostCoreNetworkManagementConfirmOKSpanOsStatusOk,
+		CorePostCoreNetworkManagementConfirmOKSpanOsStatusHealed,
+		CorePostCoreNetworkManagementConfirmOKSpanOsStatusRestoring,
+		CorePostCoreNetworkManagementConfirmOKSpanOsStatusCardMissing,
+		CorePostCoreNetworkManagementConfirmOKSpanOsStatusBlocked,
+		CorePostCoreNetworkManagementConfirmOKSpanOsStatusContested,
+		CorePostCoreNetworkManagementConfirmOKSpanOsStatusHasAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkManagementConfirmOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkManagementConfirmOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkManagementConfirmOKSpanOsStatus(data) {
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusOk:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatusOk
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusHealed:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatusHealed
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusRestoring:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatusRestoring
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusCardMissing:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatusCardMissing
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusBlocked:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatusBlocked
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusContested:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatusContested
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKSpanOsStatusHasAddress:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsStatusHasAddress
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -31897,6 +32563,7 @@ type CorePostCoreNetworkManagementRevertOK struct {
 	// expires_at.
 	Pending    NilCorePostCoreNetworkManagementRevertOKPending `json:"pending"`
 	Span       CorePostCoreNetworkManagementRevertOKSpan       `json:"span"`
+	SpanOs     NilCorePostCoreNetworkManagementRevertOKSpanOs  `json:"span_os"`
 	SpanStatus CorePostCoreNetworkManagementRevertOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
 	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
@@ -31943,6 +32610,11 @@ func (s *CorePostCoreNetworkManagementRevertOK) GetPending() NilCorePostCoreNetw
 // GetSpan returns the value of Span.
 func (s *CorePostCoreNetworkManagementRevertOK) GetSpan() CorePostCoreNetworkManagementRevertOKSpan {
 	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePostCoreNetworkManagementRevertOK) GetSpanOs() NilCorePostCoreNetworkManagementRevertOKSpanOs {
+	return s.SpanOs
 }
 
 // GetSpanStatus returns the value of SpanStatus.
@@ -31993,6 +32665,11 @@ func (s *CorePostCoreNetworkManagementRevertOK) SetPending(val NilCorePostCoreNe
 // SetSpan sets the value of Span.
 func (s *CorePostCoreNetworkManagementRevertOK) SetSpan(val CorePostCoreNetworkManagementRevertOKSpan) {
 	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePostCoreNetworkManagementRevertOK) SetSpanOs(val NilCorePostCoreNetworkManagementRevertOKSpanOs) {
+	s.SpanOs = val
 }
 
 // SetSpanStatus sets the value of SpanStatus.
@@ -32425,10 +33102,12 @@ type CorePostCoreNetworkManagementRevertOKSpan struct {
 	CPUPercent int  `json:"cpu_percent"`
 	Enabled    bool `json:"enabled"`
 	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CorePostCoreNetworkManagementRevertOKSpanExtract       `json:"extract"`
-	Filters   []CorePostCoreNetworkManagementRevertOKSpanFiltersItem `json:"filters"`
-	Interface NilString                                              `json:"interface"`
-	MemoryMB  int                                                    `json:"memory_mb"`
+	Extract CorePostCoreNetworkManagementRevertOKSpanExtract       `json:"extract"`
+	Filters []CorePostCoreNetworkManagementRevertOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -32619,6 +33298,215 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanFiltersItemType) UnmarshalText
 		return nil
 	case CorePostCoreNetworkManagementRevertOKSpanFiltersItemTypePort:
 		*s = CorePostCoreNetworkManagementRevertOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePostCoreNetworkManagementRevertOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app.
+	Action NilCorePostCoreNetworkManagementRevertOKSpanOsAction `json:"action"`
+	Card   NilString                                            `json:"card"`
+	MAC    NilString                                            `json:"mac"`
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+	// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePostCoreNetworkManagementRevertOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) GetAction() NilCorePostCoreNetworkManagementRevertOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) GetStatus() CorePostCoreNetworkManagementRevertOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) SetAction(val NilCorePostCoreNetworkManagementRevertOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOs) SetStatus(val CorePostCoreNetworkManagementRevertOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePostCoreNetworkManagementRevertOKSpanOsAction string
+
+const (
+	CorePostCoreNetworkManagementRevertOKSpanOsActionReapply    CorePostCoreNetworkManagementRevertOKSpanOsAction = "reapply"
+	CorePostCoreNetworkManagementRevertOKSpanOsActionTakeBack   CorePostCoreNetworkManagementRevertOKSpanOsAction = "take_back"
+	CorePostCoreNetworkManagementRevertOKSpanOsActionChooseCard CorePostCoreNetworkManagementRevertOKSpanOsAction = "choose_card"
+)
+
+// AllValues returns all CorePostCoreNetworkManagementRevertOKSpanOsAction values.
+func (CorePostCoreNetworkManagementRevertOKSpanOsAction) AllValues() []CorePostCoreNetworkManagementRevertOKSpanOsAction {
+	return []CorePostCoreNetworkManagementRevertOKSpanOsAction{
+		CorePostCoreNetworkManagementRevertOKSpanOsActionReapply,
+		CorePostCoreNetworkManagementRevertOKSpanOsActionTakeBack,
+		CorePostCoreNetworkManagementRevertOKSpanOsActionChooseCard,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkManagementRevertOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkManagementRevertOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkManagementRevertOKSpanOsAction(data) {
+	case CorePostCoreNetworkManagementRevertOKSpanOsActionReapply:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsActionReapply
+		return nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsActionTakeBack:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsActionTakeBack
+		return nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsActionChooseCard:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsActionChooseCard
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePostCoreNetworkManagementRevertOKSpanOsStatus string
+
+const (
+	CorePostCoreNetworkManagementRevertOKSpanOsStatusOk          CorePostCoreNetworkManagementRevertOKSpanOsStatus = "ok"
+	CorePostCoreNetworkManagementRevertOKSpanOsStatusHealed      CorePostCoreNetworkManagementRevertOKSpanOsStatus = "healed"
+	CorePostCoreNetworkManagementRevertOKSpanOsStatusRestoring   CorePostCoreNetworkManagementRevertOKSpanOsStatus = "restoring"
+	CorePostCoreNetworkManagementRevertOKSpanOsStatusCardMissing CorePostCoreNetworkManagementRevertOKSpanOsStatus = "card_missing"
+	CorePostCoreNetworkManagementRevertOKSpanOsStatusBlocked     CorePostCoreNetworkManagementRevertOKSpanOsStatus = "blocked"
+	CorePostCoreNetworkManagementRevertOKSpanOsStatusContested   CorePostCoreNetworkManagementRevertOKSpanOsStatus = "contested"
+	CorePostCoreNetworkManagementRevertOKSpanOsStatusHasAddress  CorePostCoreNetworkManagementRevertOKSpanOsStatus = "has_address"
+)
+
+// AllValues returns all CorePostCoreNetworkManagementRevertOKSpanOsStatus values.
+func (CorePostCoreNetworkManagementRevertOKSpanOsStatus) AllValues() []CorePostCoreNetworkManagementRevertOKSpanOsStatus {
+	return []CorePostCoreNetworkManagementRevertOKSpanOsStatus{
+		CorePostCoreNetworkManagementRevertOKSpanOsStatusOk,
+		CorePostCoreNetworkManagementRevertOKSpanOsStatusHealed,
+		CorePostCoreNetworkManagementRevertOKSpanOsStatusRestoring,
+		CorePostCoreNetworkManagementRevertOKSpanOsStatusCardMissing,
+		CorePostCoreNetworkManagementRevertOKSpanOsStatusBlocked,
+		CorePostCoreNetworkManagementRevertOKSpanOsStatusContested,
+		CorePostCoreNetworkManagementRevertOKSpanOsStatusHasAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkManagementRevertOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkManagementRevertOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkManagementRevertOKSpanOsStatus(data) {
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusOk:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatusOk
+		return nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusHealed:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatusHealed
+		return nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusRestoring:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatusRestoring
+		return nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusCardMissing:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatusCardMissing
+		return nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusBlocked:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatusBlocked
+		return nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusContested:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatusContested
+		return nil
+	case CorePostCoreNetworkManagementRevertOKSpanOsStatusHasAddress:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsStatusHasAddress
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -32833,6 +33721,1183 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanagedReason) UnmarshalText(dat
 		return nil
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkSpanReapplyOK struct {
+	// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
+	// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
+	BoxAddress CorePostCoreNetworkSpanReapplyOKBoxAddress       `json:"box_address"`
+	DecoyIps   []string                                         `json:"decoy_ips"`
+	DefaultNtp string                                           `json:"default_ntp"`
+	Interfaces []CorePostCoreNetworkSpanReapplyOKInterfacesItem `json:"interfaces"`
+	Management CorePostCoreNetworkSpanReapplyOKManagement       `json:"management"`
+	Ntp        CorePostCoreNetworkSpanReapplyOKNtp              `json:"ntp"`
+	// A management address change waiting for confirmation from the new address; the box reverts at
+	// expires_at.
+	Pending    NilCorePostCoreNetworkSpanReapplyOKPending `json:"pending"`
+	Span       CorePostCoreNetworkSpanReapplyOKSpan       `json:"span"`
+	SpanOs     NilCorePostCoreNetworkSpanReapplyOKSpanOs  `json:"span_os"`
+	SpanStatus CorePostCoreNetworkSpanReapplyOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
+	Unmanaged NilCorePostCoreNetworkSpanReapplyOKUnmanaged `json:"unmanaged"`
+}
+
+// GetBoxAddress returns the value of BoxAddress.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetBoxAddress() CorePostCoreNetworkSpanReapplyOKBoxAddress {
+	return s.BoxAddress
+}
+
+// GetDecoyIps returns the value of DecoyIps.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetDecoyIps() []string {
+	return s.DecoyIps
+}
+
+// GetDefaultNtp returns the value of DefaultNtp.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetDefaultNtp() string {
+	return s.DefaultNtp
+}
+
+// GetInterfaces returns the value of Interfaces.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetInterfaces() []CorePostCoreNetworkSpanReapplyOKInterfacesItem {
+	return s.Interfaces
+}
+
+// GetManagement returns the value of Management.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetManagement() CorePostCoreNetworkSpanReapplyOKManagement {
+	return s.Management
+}
+
+// GetNtp returns the value of Ntp.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetNtp() CorePostCoreNetworkSpanReapplyOKNtp {
+	return s.Ntp
+}
+
+// GetPending returns the value of Pending.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetPending() NilCorePostCoreNetworkSpanReapplyOKPending {
+	return s.Pending
+}
+
+// GetSpan returns the value of Span.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetSpan() CorePostCoreNetworkSpanReapplyOKSpan {
+	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetSpanOs() NilCorePostCoreNetworkSpanReapplyOKSpanOs {
+	return s.SpanOs
+}
+
+// GetSpanStatus returns the value of SpanStatus.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetSpanStatus() CorePostCoreNetworkSpanReapplyOKSpanStatus {
+	return s.SpanStatus
+}
+
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetUnmanaged() NilCorePostCoreNetworkSpanReapplyOKUnmanaged {
+	return s.Unmanaged
+}
+
+// SetBoxAddress sets the value of BoxAddress.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetBoxAddress(val CorePostCoreNetworkSpanReapplyOKBoxAddress) {
+	s.BoxAddress = val
+}
+
+// SetDecoyIps sets the value of DecoyIps.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetDecoyIps(val []string) {
+	s.DecoyIps = val
+}
+
+// SetDefaultNtp sets the value of DefaultNtp.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetDefaultNtp(val string) {
+	s.DefaultNtp = val
+}
+
+// SetInterfaces sets the value of Interfaces.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetInterfaces(val []CorePostCoreNetworkSpanReapplyOKInterfacesItem) {
+	s.Interfaces = val
+}
+
+// SetManagement sets the value of Management.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetManagement(val CorePostCoreNetworkSpanReapplyOKManagement) {
+	s.Management = val
+}
+
+// SetNtp sets the value of Ntp.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetNtp(val CorePostCoreNetworkSpanReapplyOKNtp) {
+	s.Ntp = val
+}
+
+// SetPending sets the value of Pending.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetPending(val NilCorePostCoreNetworkSpanReapplyOKPending) {
+	s.Pending = val
+}
+
+// SetSpan sets the value of Span.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetSpan(val CorePostCoreNetworkSpanReapplyOKSpan) {
+	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetSpanOs(val NilCorePostCoreNetworkSpanReapplyOKSpanOs) {
+	s.SpanOs = val
+}
+
+// SetSpanStatus sets the value of SpanStatus.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetSpanStatus(val CorePostCoreNetworkSpanReapplyOKSpanStatus) {
+	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetUnmanaged(val NilCorePostCoreNetworkSpanReapplyOKUnmanaged) {
+	s.Unmanaged = val
+}
+
+// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
+// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
+type CorePostCoreNetworkSpanReapplyOKBoxAddress struct {
+	// The host name or IPv4 address an administrator saved; null = the default is used.
+	Address NilString `json:"address"`
+	// The management IPv4 address the box reports; null while it has none.
+	Default NilString `json:"default"`
+	// How every link of the box starts now, e.g. https://192.168.1.10:8443; null when the box makes no
+	// links (no address known).
+	LinkBase NilString `json:"link_base"`
+	// Earlier Box addresses the box still answers to (Host and certificate) until an administrator stops
+	// it: agents, firewalls and links set up with them keep working.
+	Previous []string `json:"previous"`
+	// The box issues its own certificate (it adds the Box address within seconds); false: the owner's
+	// certificate, which must include it.
+	SelfSigned bool `json:"self_signed"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDefault returns the value of Default.
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) GetDefault() NilString {
+	return s.Default
+}
+
+// GetLinkBase returns the value of LinkBase.
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) GetLinkBase() NilString {
+	return s.LinkBase
+}
+
+// GetPrevious returns the value of Previous.
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) GetPrevious() []string {
+	return s.Previous
+}
+
+// GetSelfSigned returns the value of SelfSigned.
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) GetSelfSigned() bool {
+	return s.SelfSigned
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDefault sets the value of Default.
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) SetDefault(val NilString) {
+	s.Default = val
+}
+
+// SetLinkBase sets the value of LinkBase.
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) SetLinkBase(val NilString) {
+	s.LinkBase = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) SetPrevious(val []string) {
+	s.Previous = val
+}
+
+// SetSelfSigned sets the value of SelfSigned.
+func (s *CorePostCoreNetworkSpanReapplyOKBoxAddress) SetSelfSigned(val bool) {
+	s.SelfSigned = val
+}
+
+type CorePostCoreNetworkSpanReapplyOKInterfacesItem struct {
+	// Address/prefix, only on the management interface.
+	Address NilString                                          `json:"address"`
+	Link    bool                                               `json:"link"`
+	MAC     string                                             `json:"mac"`
+	Name    string                                             `json:"name"`
+	Role    CorePostCoreNetworkSpanReapplyOKInterfacesItemRole `json:"role"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) GetAddress() NilString {
+	return s.Address
+}
+
+// GetLink returns the value of Link.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) GetLink() bool {
+	return s.Link
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) GetMAC() string {
+	return s.MAC
+}
+
+// GetName returns the value of Name.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) GetName() string {
+	return s.Name
+}
+
+// GetRole returns the value of Role.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) GetRole() CorePostCoreNetworkSpanReapplyOKInterfacesItemRole {
+	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
+}
+
+// GetSpeed returns the value of Speed.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) GetSpeed() NilString {
+	return s.Speed
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetLink sets the value of Link.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) SetLink(val bool) {
+	s.Link = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) SetMAC(val string) {
+	s.MAC = val
+}
+
+// SetName sets the value of Name.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetRole sets the value of Role.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) SetRole(val CorePostCoreNetworkSpanReapplyOKInterfacesItemRole) {
+	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
+}
+
+// SetSpeed sets the value of Speed.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItem) SetSpeed(val NilString) {
+	s.Speed = val
+}
+
+type CorePostCoreNetworkSpanReapplyOKInterfacesItemRole string
+
+const (
+	CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleManagement CorePostCoreNetworkSpanReapplyOKInterfacesItemRole = "management"
+	CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleSpan       CorePostCoreNetworkSpanReapplyOKInterfacesItemRole = "span"
+	CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleUnused     CorePostCoreNetworkSpanReapplyOKInterfacesItemRole = "unused"
+)
+
+// AllValues returns all CorePostCoreNetworkSpanReapplyOKInterfacesItemRole values.
+func (CorePostCoreNetworkSpanReapplyOKInterfacesItemRole) AllValues() []CorePostCoreNetworkSpanReapplyOKInterfacesItemRole {
+	return []CorePostCoreNetworkSpanReapplyOKInterfacesItemRole{
+		CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleManagement,
+		CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleSpan,
+		CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleUnused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkSpanReapplyOKInterfacesItemRole) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleManagement:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleSpan:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleUnused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkSpanReapplyOKInterfacesItemRole) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkSpanReapplyOKInterfacesItemRole(data) {
+	case CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleManagement:
+		*s = CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleManagement
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleSpan:
+		*s = CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleSpan
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleUnused:
+		*s = CorePostCoreNetworkSpanReapplyOKInterfacesItemRoleUnused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkSpanReapplyOKManagement struct {
+	Address NilString                                      `json:"address"`
+	DNS     []string                                       `json:"dns"`
+	Gateway NilString                                      `json:"gateway"`
+	Mode    CorePostCoreNetworkSpanReapplyOKManagementMode `json:"mode"`
+	Prefix  NilInt                                         `json:"prefix"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) GetDNS() []string {
+	return s.DNS
+}
+
+// GetGateway returns the value of Gateway.
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) GetGateway() NilString {
+	return s.Gateway
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) GetMode() CorePostCoreNetworkSpanReapplyOKManagementMode {
+	return s.Mode
+}
+
+// GetPrefix returns the value of Prefix.
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) GetPrefix() NilInt {
+	return s.Prefix
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) SetDNS(val []string) {
+	s.DNS = val
+}
+
+// SetGateway sets the value of Gateway.
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) SetGateway(val NilString) {
+	s.Gateway = val
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) SetMode(val CorePostCoreNetworkSpanReapplyOKManagementMode) {
+	s.Mode = val
+}
+
+// SetPrefix sets the value of Prefix.
+func (s *CorePostCoreNetworkSpanReapplyOKManagement) SetPrefix(val NilInt) {
+	s.Prefix = val
+}
+
+type CorePostCoreNetworkSpanReapplyOKManagementMode string
+
+const (
+	CorePostCoreNetworkSpanReapplyOKManagementModeDhcp   CorePostCoreNetworkSpanReapplyOKManagementMode = "dhcp"
+	CorePostCoreNetworkSpanReapplyOKManagementModeStatic CorePostCoreNetworkSpanReapplyOKManagementMode = "static"
+)
+
+// AllValues returns all CorePostCoreNetworkSpanReapplyOKManagementMode values.
+func (CorePostCoreNetworkSpanReapplyOKManagementMode) AllValues() []CorePostCoreNetworkSpanReapplyOKManagementMode {
+	return []CorePostCoreNetworkSpanReapplyOKManagementMode{
+		CorePostCoreNetworkSpanReapplyOKManagementModeDhcp,
+		CorePostCoreNetworkSpanReapplyOKManagementModeStatic,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkSpanReapplyOKManagementMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkSpanReapplyOKManagementModeDhcp:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKManagementModeStatic:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkSpanReapplyOKManagementMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkSpanReapplyOKManagementMode(data) {
+	case CorePostCoreNetworkSpanReapplyOKManagementModeDhcp:
+		*s = CorePostCoreNetworkSpanReapplyOKManagementModeDhcp
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKManagementModeStatic:
+		*s = CorePostCoreNetworkSpanReapplyOKManagementModeStatic
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkSpanReapplyOKNtp struct {
+	Mode CorePostCoreNetworkSpanReapplyOKNtpMode `json:"mode"`
+	// Only for mode custom; empty for the default pool.
+	Servers []string `json:"servers"`
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkSpanReapplyOKNtp) GetMode() CorePostCoreNetworkSpanReapplyOKNtpMode {
+	return s.Mode
+}
+
+// GetServers returns the value of Servers.
+func (s *CorePostCoreNetworkSpanReapplyOKNtp) GetServers() []string {
+	return s.Servers
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkSpanReapplyOKNtp) SetMode(val CorePostCoreNetworkSpanReapplyOKNtpMode) {
+	s.Mode = val
+}
+
+// SetServers sets the value of Servers.
+func (s *CorePostCoreNetworkSpanReapplyOKNtp) SetServers(val []string) {
+	s.Servers = val
+}
+
+type CorePostCoreNetworkSpanReapplyOKNtpMode string
+
+const (
+	CorePostCoreNetworkSpanReapplyOKNtpModeDefault CorePostCoreNetworkSpanReapplyOKNtpMode = "default"
+	CorePostCoreNetworkSpanReapplyOKNtpModeCustom  CorePostCoreNetworkSpanReapplyOKNtpMode = "custom"
+)
+
+// AllValues returns all CorePostCoreNetworkSpanReapplyOKNtpMode values.
+func (CorePostCoreNetworkSpanReapplyOKNtpMode) AllValues() []CorePostCoreNetworkSpanReapplyOKNtpMode {
+	return []CorePostCoreNetworkSpanReapplyOKNtpMode{
+		CorePostCoreNetworkSpanReapplyOKNtpModeDefault,
+		CorePostCoreNetworkSpanReapplyOKNtpModeCustom,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkSpanReapplyOKNtpMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkSpanReapplyOKNtpModeDefault:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKNtpModeCustom:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkSpanReapplyOKNtpMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkSpanReapplyOKNtpMode(data) {
+	case CorePostCoreNetworkSpanReapplyOKNtpModeDefault:
+		*s = CorePostCoreNetworkSpanReapplyOKNtpModeDefault
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKNtpModeCustom:
+		*s = CorePostCoreNetworkSpanReapplyOKNtpModeCustom
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkSpanReapplyOKPending struct {
+	ExpiresAt       time.Time `json:"expires_at"`
+	PreviousAddress NilString `json:"previous_address"`
+	// Set when the box could not go back to the old settings by itself: it restarts at this time, and the
+	// saved settings on disk are the old ones.
+	RebootAt NilDateTime `json:"reboot_at"`
+	// Seconds the box waits for the confirmation (the whole window, not what is left).
+	WindowS int `json:"window_s"`
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CorePostCoreNetworkSpanReapplyOKPending) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetPreviousAddress returns the value of PreviousAddress.
+func (s *CorePostCoreNetworkSpanReapplyOKPending) GetPreviousAddress() NilString {
+	return s.PreviousAddress
+}
+
+// GetRebootAt returns the value of RebootAt.
+func (s *CorePostCoreNetworkSpanReapplyOKPending) GetRebootAt() NilDateTime {
+	return s.RebootAt
+}
+
+// GetWindowS returns the value of WindowS.
+func (s *CorePostCoreNetworkSpanReapplyOKPending) GetWindowS() int {
+	return s.WindowS
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CorePostCoreNetworkSpanReapplyOKPending) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetPreviousAddress sets the value of PreviousAddress.
+func (s *CorePostCoreNetworkSpanReapplyOKPending) SetPreviousAddress(val NilString) {
+	s.PreviousAddress = val
+}
+
+// SetRebootAt sets the value of RebootAt.
+func (s *CorePostCoreNetworkSpanReapplyOKPending) SetRebootAt(val NilDateTime) {
+	s.RebootAt = val
+}
+
+// SetWindowS sets the value of WindowS.
+func (s *CorePostCoreNetworkSpanReapplyOKPending) SetWindowS(val int) {
+	s.WindowS = val
+}
+
+type CorePostCoreNetworkSpanReapplyOKSpan struct {
+	CPUPercent int  `json:"cpu_percent"`
+	Enabled    bool `json:"enabled"`
+	// What is read from mirrored traffic. Packet contents are never stored.
+	Extract CorePostCoreNetworkSpanReapplyOKSpanExtract       `json:"extract"`
+	Filters []CorePostCoreNetworkSpanReapplyOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
+}
+
+// GetCPUPercent returns the value of CPUPercent.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) GetCPUPercent() int {
+	return s.CPUPercent
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetExtract returns the value of Extract.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) GetExtract() CorePostCoreNetworkSpanReapplyOKSpanExtract {
+	return s.Extract
+}
+
+// GetFilters returns the value of Filters.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) GetFilters() []CorePostCoreNetworkSpanReapplyOKSpanFiltersItem {
+	return s.Filters
+}
+
+// GetInterface returns the value of Interface.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) GetInterface() NilString {
+	return s.Interface
+}
+
+// GetMemoryMB returns the value of MemoryMB.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) GetMemoryMB() int {
+	return s.MemoryMB
+}
+
+// SetCPUPercent sets the value of CPUPercent.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) SetCPUPercent(val int) {
+	s.CPUPercent = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetExtract sets the value of Extract.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) SetExtract(val CorePostCoreNetworkSpanReapplyOKSpanExtract) {
+	s.Extract = val
+}
+
+// SetFilters sets the value of Filters.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) SetFilters(val []CorePostCoreNetworkSpanReapplyOKSpanFiltersItem) {
+	s.Filters = val
+}
+
+// SetInterface sets the value of Interface.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) SetInterface(val NilString) {
+	s.Interface = val
+}
+
+// SetMemoryMB sets the value of MemoryMB.
+func (s *CorePostCoreNetworkSpanReapplyOKSpan) SetMemoryMB(val int) {
+	s.MemoryMB = val
+}
+
+// What is read from mirrored traffic. Packet contents are never stored.
+type CorePostCoreNetworkSpanReapplyOKSpanExtract struct {
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
+	HTTPHost bool `json:"http_host"`
+	TLSSni   bool `json:"tls_sni"`
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanExtract) GetDNS() bool {
+	return s.DNS
+}
+
+// GetFlows returns the value of Flows.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanExtract) GetFlows() bool {
+	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanExtract) GetHeaders() bool {
+	return s.Headers
+}
+
+// GetHTTPHost returns the value of HTTPHost.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanExtract) GetHTTPHost() bool {
+	return s.HTTPHost
+}
+
+// GetTLSSni returns the value of TLSSni.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanExtract) GetTLSSni() bool {
+	return s.TLSSni
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanExtract) SetDNS(val bool) {
+	s.DNS = val
+}
+
+// SetFlows sets the value of Flows.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanExtract) SetFlows(val bool) {
+	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
+}
+
+// SetHTTPHost sets the value of HTTPHost.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanExtract) SetHTTPHost(val bool) {
+	s.HTTPHost = val
+}
+
+// SetTLSSni sets the value of TLSSni.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanExtract) SetTLSSni(val bool) {
+	s.TLSSni = val
+}
+
+type CorePostCoreNetworkSpanReapplyOKSpanFiltersItem struct {
+	Type  CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType `json:"type"`
+	Value string                                              `json:"value"`
+}
+
+// GetType returns the value of Type.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanFiltersItem) GetType() CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType {
+	return s.Type
+}
+
+// GetValue returns the value of Value.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanFiltersItem) GetValue() string {
+	return s.Value
+}
+
+// SetType sets the value of Type.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanFiltersItem) SetType(val CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType) {
+	s.Type = val
+}
+
+// SetValue sets the value of Value.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanFiltersItem) SetValue(val string) {
+	s.Value = val
+}
+
+type CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType string
+
+const (
+	CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypeCidr CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType = "cidr"
+	CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypeHost CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType = "host"
+	CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypePort CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType = "port"
+)
+
+// AllValues returns all CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType values.
+func (CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType) AllValues() []CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType {
+	return []CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType{
+		CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypeCidr,
+		CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypeHost,
+		CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypePort,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypeCidr:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypeHost:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypePort:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkSpanReapplyOKSpanFiltersItemType(data) {
+	case CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypeCidr:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypeCidr
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypeHost:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypeHost
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypePort:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePostCoreNetworkSpanReapplyOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app.
+	Action NilCorePostCoreNetworkSpanReapplyOKSpanOsAction `json:"action"`
+	Card   NilString                                       `json:"card"`
+	MAC    NilString                                       `json:"mac"`
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+	// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePostCoreNetworkSpanReapplyOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) GetAction() NilCorePostCoreNetworkSpanReapplyOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) GetStatus() CorePostCoreNetworkSpanReapplyOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) SetAction(val NilCorePostCoreNetworkSpanReapplyOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOs) SetStatus(val CorePostCoreNetworkSpanReapplyOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePostCoreNetworkSpanReapplyOKSpanOsAction string
+
+const (
+	CorePostCoreNetworkSpanReapplyOKSpanOsActionReapply    CorePostCoreNetworkSpanReapplyOKSpanOsAction = "reapply"
+	CorePostCoreNetworkSpanReapplyOKSpanOsActionTakeBack   CorePostCoreNetworkSpanReapplyOKSpanOsAction = "take_back"
+	CorePostCoreNetworkSpanReapplyOKSpanOsActionChooseCard CorePostCoreNetworkSpanReapplyOKSpanOsAction = "choose_card"
+)
+
+// AllValues returns all CorePostCoreNetworkSpanReapplyOKSpanOsAction values.
+func (CorePostCoreNetworkSpanReapplyOKSpanOsAction) AllValues() []CorePostCoreNetworkSpanReapplyOKSpanOsAction {
+	return []CorePostCoreNetworkSpanReapplyOKSpanOsAction{
+		CorePostCoreNetworkSpanReapplyOKSpanOsActionReapply,
+		CorePostCoreNetworkSpanReapplyOKSpanOsActionTakeBack,
+		CorePostCoreNetworkSpanReapplyOKSpanOsActionChooseCard,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkSpanReapplyOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkSpanReapplyOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkSpanReapplyOKSpanOsAction(data) {
+	case CorePostCoreNetworkSpanReapplyOKSpanOsActionReapply:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsActionReapply
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsActionTakeBack:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsActionTakeBack
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsActionChooseCard:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsActionChooseCard
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePostCoreNetworkSpanReapplyOKSpanOsStatus string
+
+const (
+	CorePostCoreNetworkSpanReapplyOKSpanOsStatusOk          CorePostCoreNetworkSpanReapplyOKSpanOsStatus = "ok"
+	CorePostCoreNetworkSpanReapplyOKSpanOsStatusHealed      CorePostCoreNetworkSpanReapplyOKSpanOsStatus = "healed"
+	CorePostCoreNetworkSpanReapplyOKSpanOsStatusRestoring   CorePostCoreNetworkSpanReapplyOKSpanOsStatus = "restoring"
+	CorePostCoreNetworkSpanReapplyOKSpanOsStatusCardMissing CorePostCoreNetworkSpanReapplyOKSpanOsStatus = "card_missing"
+	CorePostCoreNetworkSpanReapplyOKSpanOsStatusBlocked     CorePostCoreNetworkSpanReapplyOKSpanOsStatus = "blocked"
+	CorePostCoreNetworkSpanReapplyOKSpanOsStatusContested   CorePostCoreNetworkSpanReapplyOKSpanOsStatus = "contested"
+	CorePostCoreNetworkSpanReapplyOKSpanOsStatusHasAddress  CorePostCoreNetworkSpanReapplyOKSpanOsStatus = "has_address"
+)
+
+// AllValues returns all CorePostCoreNetworkSpanReapplyOKSpanOsStatus values.
+func (CorePostCoreNetworkSpanReapplyOKSpanOsStatus) AllValues() []CorePostCoreNetworkSpanReapplyOKSpanOsStatus {
+	return []CorePostCoreNetworkSpanReapplyOKSpanOsStatus{
+		CorePostCoreNetworkSpanReapplyOKSpanOsStatusOk,
+		CorePostCoreNetworkSpanReapplyOKSpanOsStatusHealed,
+		CorePostCoreNetworkSpanReapplyOKSpanOsStatusRestoring,
+		CorePostCoreNetworkSpanReapplyOKSpanOsStatusCardMissing,
+		CorePostCoreNetworkSpanReapplyOKSpanOsStatusBlocked,
+		CorePostCoreNetworkSpanReapplyOKSpanOsStatusContested,
+		CorePostCoreNetworkSpanReapplyOKSpanOsStatusHasAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkSpanReapplyOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkSpanReapplyOKSpanOsStatus(data) {
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusOk:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatusOk
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusHealed:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatusHealed
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusRestoring:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatusRestoring
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusCardMissing:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatusCardMissing
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusBlocked:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatusBlocked
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusContested:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatusContested
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanOsStatusHasAddress:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsStatusHasAddress
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkSpanReapplyOKSpanStatus struct {
+	Interface    NilString   `json:"interface"`
+	LastPacketAt NilDateTime `json:"last_packet_at"`
+	// Distinct source MAC addresses other than the box's own.
+	OtherMacs   int `json:"other_macs"`
+	PacketsPerS int `json:"packets_per_s"`
+	// Sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is
+	// retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up,
+	// nothing arrives; no_link = no cable signal.
+	Verdict CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict `json:"verdict"`
+}
+
+// GetInterface returns the value of Interface.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) GetInterface() NilString {
+	return s.Interface
+}
+
+// GetLastPacketAt returns the value of LastPacketAt.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) GetLastPacketAt() NilDateTime {
+	return s.LastPacketAt
+}
+
+// GetOtherMacs returns the value of OtherMacs.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) GetOtherMacs() int {
+	return s.OtherMacs
+}
+
+// GetPacketsPerS returns the value of PacketsPerS.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) GetPacketsPerS() int {
+	return s.PacketsPerS
+}
+
+// GetVerdict returns the value of Verdict.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) GetVerdict() CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict {
+	return s.Verdict
+}
+
+// SetInterface sets the value of Interface.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) SetInterface(val NilString) {
+	s.Interface = val
+}
+
+// SetLastPacketAt sets the value of LastPacketAt.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) SetLastPacketAt(val NilDateTime) {
+	s.LastPacketAt = val
+}
+
+// SetOtherMacs sets the value of OtherMacs.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) SetOtherMacs(val int) {
+	s.OtherMacs = val
+}
+
+// SetPacketsPerS sets the value of PacketsPerS.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) SetPacketsPerS(val int) {
+	s.PacketsPerS = val
+}
+
+// SetVerdict sets the value of Verdict.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatus) SetVerdict(val CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict) {
+	s.Verdict = val
+}
+
+// Sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is
+// retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up,
+// nothing arrives; no_link = no cable signal.
+type CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict string
+
+const (
+	CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOff               CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict = "off"
+	CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOk                CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict = "ok"
+	CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOwnOnly           CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict = "own_only"
+	CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictNoTraffic         CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict = "no_traffic"
+	CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictNoLink            CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict = "no_link"
+	CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictSensorUnreachable CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict = "sensor_unreachable"
+)
+
+// AllValues returns all CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict values.
+func (CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict) AllValues() []CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict {
+	return []CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict{
+		CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOff,
+		CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOk,
+		CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOwnOnly,
+		CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictNoTraffic,
+		CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictNoLink,
+		CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictSensorUnreachable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOff:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOwnOnly:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictNoTraffic:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictNoLink:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictSensorUnreachable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkSpanReapplyOKSpanStatusVerdict(data) {
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOff:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOff
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOk:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOk
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOwnOnly:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictOwnOnly
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictNoTraffic:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictNoTraffic
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictNoLink:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictNoLink
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictSensorUnreachable:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanStatusVerdictSensorUnreachable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkSpanReapplyOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+	// Vedette's own file is not a plain one.
+	Reason CorePostCoreNetworkSpanReapplyOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePostCoreNetworkSpanReapplyOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkSpanReapplyOKUnmanaged) GetReason() CorePostCoreNetworkSpanReapplyOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePostCoreNetworkSpanReapplyOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkSpanReapplyOKUnmanaged) SetReason(val CorePostCoreNetworkSpanReapplyOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
+// Vedette's own file is not a plain one.
+type CorePostCoreNetworkSpanReapplyOKUnmanagedReason string
+
+const (
+	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "foreign_netplan"
+	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan      CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "no_netplan"
+	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable     CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "unreadable"
+)
+
+// AllValues returns all CorePostCoreNetworkSpanReapplyOKUnmanagedReason values.
+func (CorePostCoreNetworkSpanReapplyOKUnmanagedReason) AllValues() []CorePostCoreNetworkSpanReapplyOKUnmanagedReason {
+	return []CorePostCoreNetworkSpanReapplyOKUnmanagedReason{
+		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan,
+		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan,
+		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkSpanReapplyOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkSpanReapplyOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkSpanReapplyOKUnmanagedReason(data) {
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -43185,6 +45250,7 @@ type CorePutCoreNetworkBoxAddressOK struct {
 	// expires_at.
 	Pending    NilCorePutCoreNetworkBoxAddressOKPending `json:"pending"`
 	Span       CorePutCoreNetworkBoxAddressOKSpan       `json:"span"`
+	SpanOs     NilCorePutCoreNetworkBoxAddressOKSpanOs  `json:"span_os"`
 	SpanStatus CorePutCoreNetworkBoxAddressOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
 	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
@@ -43231,6 +45297,11 @@ func (s *CorePutCoreNetworkBoxAddressOK) GetPending() NilCorePutCoreNetworkBoxAd
 // GetSpan returns the value of Span.
 func (s *CorePutCoreNetworkBoxAddressOK) GetSpan() CorePutCoreNetworkBoxAddressOKSpan {
 	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePutCoreNetworkBoxAddressOK) GetSpanOs() NilCorePutCoreNetworkBoxAddressOKSpanOs {
+	return s.SpanOs
 }
 
 // GetSpanStatus returns the value of SpanStatus.
@@ -43281,6 +45352,11 @@ func (s *CorePutCoreNetworkBoxAddressOK) SetPending(val NilCorePutCoreNetworkBox
 // SetSpan sets the value of Span.
 func (s *CorePutCoreNetworkBoxAddressOK) SetSpan(val CorePutCoreNetworkBoxAddressOKSpan) {
 	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePutCoreNetworkBoxAddressOK) SetSpanOs(val NilCorePutCoreNetworkBoxAddressOKSpanOs) {
+	s.SpanOs = val
 }
 
 // SetSpanStatus sets the value of SpanStatus.
@@ -43713,10 +45789,12 @@ type CorePutCoreNetworkBoxAddressOKSpan struct {
 	CPUPercent int  `json:"cpu_percent"`
 	Enabled    bool `json:"enabled"`
 	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CorePutCoreNetworkBoxAddressOKSpanExtract       `json:"extract"`
-	Filters   []CorePutCoreNetworkBoxAddressOKSpanFiltersItem `json:"filters"`
-	Interface NilString                                       `json:"interface"`
-	MemoryMB  int                                             `json:"memory_mb"`
+	Extract CorePutCoreNetworkBoxAddressOKSpanExtract       `json:"extract"`
+	Filters []CorePutCoreNetworkBoxAddressOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -43907,6 +45985,215 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanFiltersItemType) UnmarshalText(data [
 		return nil
 	case CorePutCoreNetworkBoxAddressOKSpanFiltersItemTypePort:
 		*s = CorePutCoreNetworkBoxAddressOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePutCoreNetworkBoxAddressOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app.
+	Action NilCorePutCoreNetworkBoxAddressOKSpanOsAction `json:"action"`
+	Card   NilString                                     `json:"card"`
+	MAC    NilString                                     `json:"mac"`
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+	// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePutCoreNetworkBoxAddressOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) GetAction() NilCorePutCoreNetworkBoxAddressOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) GetStatus() CorePutCoreNetworkBoxAddressOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) SetAction(val NilCorePutCoreNetworkBoxAddressOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOs) SetStatus(val CorePutCoreNetworkBoxAddressOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePutCoreNetworkBoxAddressOKSpanOsAction string
+
+const (
+	CorePutCoreNetworkBoxAddressOKSpanOsActionReapply    CorePutCoreNetworkBoxAddressOKSpanOsAction = "reapply"
+	CorePutCoreNetworkBoxAddressOKSpanOsActionTakeBack   CorePutCoreNetworkBoxAddressOKSpanOsAction = "take_back"
+	CorePutCoreNetworkBoxAddressOKSpanOsActionChooseCard CorePutCoreNetworkBoxAddressOKSpanOsAction = "choose_card"
+)
+
+// AllValues returns all CorePutCoreNetworkBoxAddressOKSpanOsAction values.
+func (CorePutCoreNetworkBoxAddressOKSpanOsAction) AllValues() []CorePutCoreNetworkBoxAddressOKSpanOsAction {
+	return []CorePutCoreNetworkBoxAddressOKSpanOsAction{
+		CorePutCoreNetworkBoxAddressOKSpanOsActionReapply,
+		CorePutCoreNetworkBoxAddressOKSpanOsActionTakeBack,
+		CorePutCoreNetworkBoxAddressOKSpanOsActionChooseCard,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkBoxAddressOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkBoxAddressOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkBoxAddressOKSpanOsAction(data) {
+	case CorePutCoreNetworkBoxAddressOKSpanOsActionReapply:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsActionReapply
+		return nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsActionTakeBack:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsActionTakeBack
+		return nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsActionChooseCard:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsActionChooseCard
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePutCoreNetworkBoxAddressOKSpanOsStatus string
+
+const (
+	CorePutCoreNetworkBoxAddressOKSpanOsStatusOk          CorePutCoreNetworkBoxAddressOKSpanOsStatus = "ok"
+	CorePutCoreNetworkBoxAddressOKSpanOsStatusHealed      CorePutCoreNetworkBoxAddressOKSpanOsStatus = "healed"
+	CorePutCoreNetworkBoxAddressOKSpanOsStatusRestoring   CorePutCoreNetworkBoxAddressOKSpanOsStatus = "restoring"
+	CorePutCoreNetworkBoxAddressOKSpanOsStatusCardMissing CorePutCoreNetworkBoxAddressOKSpanOsStatus = "card_missing"
+	CorePutCoreNetworkBoxAddressOKSpanOsStatusBlocked     CorePutCoreNetworkBoxAddressOKSpanOsStatus = "blocked"
+	CorePutCoreNetworkBoxAddressOKSpanOsStatusContested   CorePutCoreNetworkBoxAddressOKSpanOsStatus = "contested"
+	CorePutCoreNetworkBoxAddressOKSpanOsStatusHasAddress  CorePutCoreNetworkBoxAddressOKSpanOsStatus = "has_address"
+)
+
+// AllValues returns all CorePutCoreNetworkBoxAddressOKSpanOsStatus values.
+func (CorePutCoreNetworkBoxAddressOKSpanOsStatus) AllValues() []CorePutCoreNetworkBoxAddressOKSpanOsStatus {
+	return []CorePutCoreNetworkBoxAddressOKSpanOsStatus{
+		CorePutCoreNetworkBoxAddressOKSpanOsStatusOk,
+		CorePutCoreNetworkBoxAddressOKSpanOsStatusHealed,
+		CorePutCoreNetworkBoxAddressOKSpanOsStatusRestoring,
+		CorePutCoreNetworkBoxAddressOKSpanOsStatusCardMissing,
+		CorePutCoreNetworkBoxAddressOKSpanOsStatusBlocked,
+		CorePutCoreNetworkBoxAddressOKSpanOsStatusContested,
+		CorePutCoreNetworkBoxAddressOKSpanOsStatusHasAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkBoxAddressOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkBoxAddressOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkBoxAddressOKSpanOsStatus(data) {
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusOk:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatusOk
+		return nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusHealed:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatusHealed
+		return nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusRestoring:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatusRestoring
+		return nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusCardMissing:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatusCardMissing
+		return nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusBlocked:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatusBlocked
+		return nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusContested:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatusContested
+		return nil
+	case CorePutCoreNetworkBoxAddressOKSpanOsStatusHasAddress:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsStatusHasAddress
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -44156,6 +46443,7 @@ type CorePutCoreNetworkInterfacesOK struct {
 	// expires_at.
 	Pending    NilCorePutCoreNetworkInterfacesOKPending `json:"pending"`
 	Span       CorePutCoreNetworkInterfacesOKSpan       `json:"span"`
+	SpanOs     NilCorePutCoreNetworkInterfacesOKSpanOs  `json:"span_os"`
 	SpanStatus CorePutCoreNetworkInterfacesOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
 	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
@@ -44202,6 +46490,11 @@ func (s *CorePutCoreNetworkInterfacesOK) GetPending() NilCorePutCoreNetworkInter
 // GetSpan returns the value of Span.
 func (s *CorePutCoreNetworkInterfacesOK) GetSpan() CorePutCoreNetworkInterfacesOKSpan {
 	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePutCoreNetworkInterfacesOK) GetSpanOs() NilCorePutCoreNetworkInterfacesOKSpanOs {
+	return s.SpanOs
 }
 
 // GetSpanStatus returns the value of SpanStatus.
@@ -44252,6 +46545,11 @@ func (s *CorePutCoreNetworkInterfacesOK) SetPending(val NilCorePutCoreNetworkInt
 // SetSpan sets the value of Span.
 func (s *CorePutCoreNetworkInterfacesOK) SetSpan(val CorePutCoreNetworkInterfacesOKSpan) {
 	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePutCoreNetworkInterfacesOK) SetSpanOs(val NilCorePutCoreNetworkInterfacesOKSpanOs) {
+	s.SpanOs = val
 }
 
 // SetSpanStatus sets the value of SpanStatus.
@@ -44684,10 +46982,12 @@ type CorePutCoreNetworkInterfacesOKSpan struct {
 	CPUPercent int  `json:"cpu_percent"`
 	Enabled    bool `json:"enabled"`
 	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CorePutCoreNetworkInterfacesOKSpanExtract       `json:"extract"`
-	Filters   []CorePutCoreNetworkInterfacesOKSpanFiltersItem `json:"filters"`
-	Interface NilString                                       `json:"interface"`
-	MemoryMB  int                                             `json:"memory_mb"`
+	Extract CorePutCoreNetworkInterfacesOKSpanExtract       `json:"extract"`
+	Filters []CorePutCoreNetworkInterfacesOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -44878,6 +47178,215 @@ func (s *CorePutCoreNetworkInterfacesOKSpanFiltersItemType) UnmarshalText(data [
 		return nil
 	case CorePutCoreNetworkInterfacesOKSpanFiltersItemTypePort:
 		*s = CorePutCoreNetworkInterfacesOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePutCoreNetworkInterfacesOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app.
+	Action NilCorePutCoreNetworkInterfacesOKSpanOsAction `json:"action"`
+	Card   NilString                                     `json:"card"`
+	MAC    NilString                                     `json:"mac"`
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+	// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePutCoreNetworkInterfacesOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) GetAction() NilCorePutCoreNetworkInterfacesOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) GetStatus() CorePutCoreNetworkInterfacesOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) SetAction(val NilCorePutCoreNetworkInterfacesOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePutCoreNetworkInterfacesOKSpanOs) SetStatus(val CorePutCoreNetworkInterfacesOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePutCoreNetworkInterfacesOKSpanOsAction string
+
+const (
+	CorePutCoreNetworkInterfacesOKSpanOsActionReapply    CorePutCoreNetworkInterfacesOKSpanOsAction = "reapply"
+	CorePutCoreNetworkInterfacesOKSpanOsActionTakeBack   CorePutCoreNetworkInterfacesOKSpanOsAction = "take_back"
+	CorePutCoreNetworkInterfacesOKSpanOsActionChooseCard CorePutCoreNetworkInterfacesOKSpanOsAction = "choose_card"
+)
+
+// AllValues returns all CorePutCoreNetworkInterfacesOKSpanOsAction values.
+func (CorePutCoreNetworkInterfacesOKSpanOsAction) AllValues() []CorePutCoreNetworkInterfacesOKSpanOsAction {
+	return []CorePutCoreNetworkInterfacesOKSpanOsAction{
+		CorePutCoreNetworkInterfacesOKSpanOsActionReapply,
+		CorePutCoreNetworkInterfacesOKSpanOsActionTakeBack,
+		CorePutCoreNetworkInterfacesOKSpanOsActionChooseCard,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkInterfacesOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkInterfacesOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkInterfacesOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkInterfacesOKSpanOsAction(data) {
+	case CorePutCoreNetworkInterfacesOKSpanOsActionReapply:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsActionReapply
+		return nil
+	case CorePutCoreNetworkInterfacesOKSpanOsActionTakeBack:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsActionTakeBack
+		return nil
+	case CorePutCoreNetworkInterfacesOKSpanOsActionChooseCard:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsActionChooseCard
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePutCoreNetworkInterfacesOKSpanOsStatus string
+
+const (
+	CorePutCoreNetworkInterfacesOKSpanOsStatusOk          CorePutCoreNetworkInterfacesOKSpanOsStatus = "ok"
+	CorePutCoreNetworkInterfacesOKSpanOsStatusHealed      CorePutCoreNetworkInterfacesOKSpanOsStatus = "healed"
+	CorePutCoreNetworkInterfacesOKSpanOsStatusRestoring   CorePutCoreNetworkInterfacesOKSpanOsStatus = "restoring"
+	CorePutCoreNetworkInterfacesOKSpanOsStatusCardMissing CorePutCoreNetworkInterfacesOKSpanOsStatus = "card_missing"
+	CorePutCoreNetworkInterfacesOKSpanOsStatusBlocked     CorePutCoreNetworkInterfacesOKSpanOsStatus = "blocked"
+	CorePutCoreNetworkInterfacesOKSpanOsStatusContested   CorePutCoreNetworkInterfacesOKSpanOsStatus = "contested"
+	CorePutCoreNetworkInterfacesOKSpanOsStatusHasAddress  CorePutCoreNetworkInterfacesOKSpanOsStatus = "has_address"
+)
+
+// AllValues returns all CorePutCoreNetworkInterfacesOKSpanOsStatus values.
+func (CorePutCoreNetworkInterfacesOKSpanOsStatus) AllValues() []CorePutCoreNetworkInterfacesOKSpanOsStatus {
+	return []CorePutCoreNetworkInterfacesOKSpanOsStatus{
+		CorePutCoreNetworkInterfacesOKSpanOsStatusOk,
+		CorePutCoreNetworkInterfacesOKSpanOsStatusHealed,
+		CorePutCoreNetworkInterfacesOKSpanOsStatusRestoring,
+		CorePutCoreNetworkInterfacesOKSpanOsStatusCardMissing,
+		CorePutCoreNetworkInterfacesOKSpanOsStatusBlocked,
+		CorePutCoreNetworkInterfacesOKSpanOsStatusContested,
+		CorePutCoreNetworkInterfacesOKSpanOsStatusHasAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkInterfacesOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkInterfacesOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkInterfacesOKSpanOsStatus(data) {
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusOk:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsStatusOk
+		return nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusHealed:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsStatusHealed
+		return nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusRestoring:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsStatusRestoring
+		return nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusCardMissing:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsStatusCardMissing
+		return nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusBlocked:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsStatusBlocked
+		return nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusContested:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsStatusContested
+		return nil
+	case CorePutCoreNetworkInterfacesOKSpanOsStatusHasAddress:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsStatusHasAddress
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -45184,6 +47693,7 @@ type CorePutCoreNetworkManagementOK struct {
 	// expires_at.
 	Pending    NilCorePutCoreNetworkManagementOKPending `json:"pending"`
 	Span       CorePutCoreNetworkManagementOKSpan       `json:"span"`
+	SpanOs     NilCorePutCoreNetworkManagementOKSpanOs  `json:"span_os"`
 	SpanStatus CorePutCoreNetworkManagementOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
 	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
@@ -45230,6 +47740,11 @@ func (s *CorePutCoreNetworkManagementOK) GetPending() NilCorePutCoreNetworkManag
 // GetSpan returns the value of Span.
 func (s *CorePutCoreNetworkManagementOK) GetSpan() CorePutCoreNetworkManagementOKSpan {
 	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePutCoreNetworkManagementOK) GetSpanOs() NilCorePutCoreNetworkManagementOKSpanOs {
+	return s.SpanOs
 }
 
 // GetSpanStatus returns the value of SpanStatus.
@@ -45280,6 +47795,11 @@ func (s *CorePutCoreNetworkManagementOK) SetPending(val NilCorePutCoreNetworkMan
 // SetSpan sets the value of Span.
 func (s *CorePutCoreNetworkManagementOK) SetSpan(val CorePutCoreNetworkManagementOKSpan) {
 	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePutCoreNetworkManagementOK) SetSpanOs(val NilCorePutCoreNetworkManagementOKSpanOs) {
+	s.SpanOs = val
 }
 
 // SetSpanStatus sets the value of SpanStatus.
@@ -45712,10 +48232,12 @@ type CorePutCoreNetworkManagementOKSpan struct {
 	CPUPercent int  `json:"cpu_percent"`
 	Enabled    bool `json:"enabled"`
 	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CorePutCoreNetworkManagementOKSpanExtract       `json:"extract"`
-	Filters   []CorePutCoreNetworkManagementOKSpanFiltersItem `json:"filters"`
-	Interface NilString                                       `json:"interface"`
-	MemoryMB  int                                             `json:"memory_mb"`
+	Extract CorePutCoreNetworkManagementOKSpanExtract       `json:"extract"`
+	Filters []CorePutCoreNetworkManagementOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -45906,6 +48428,215 @@ func (s *CorePutCoreNetworkManagementOKSpanFiltersItemType) UnmarshalText(data [
 		return nil
 	case CorePutCoreNetworkManagementOKSpanFiltersItemTypePort:
 		*s = CorePutCoreNetworkManagementOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePutCoreNetworkManagementOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app.
+	Action NilCorePutCoreNetworkManagementOKSpanOsAction `json:"action"`
+	Card   NilString                                     `json:"card"`
+	MAC    NilString                                     `json:"mac"`
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+	// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePutCoreNetworkManagementOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePutCoreNetworkManagementOKSpanOs) GetAction() NilCorePutCoreNetworkManagementOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePutCoreNetworkManagementOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePutCoreNetworkManagementOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePutCoreNetworkManagementOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePutCoreNetworkManagementOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePutCoreNetworkManagementOKSpanOs) GetStatus() CorePutCoreNetworkManagementOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePutCoreNetworkManagementOKSpanOs) SetAction(val NilCorePutCoreNetworkManagementOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePutCoreNetworkManagementOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePutCoreNetworkManagementOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePutCoreNetworkManagementOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePutCoreNetworkManagementOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePutCoreNetworkManagementOKSpanOs) SetStatus(val CorePutCoreNetworkManagementOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePutCoreNetworkManagementOKSpanOsAction string
+
+const (
+	CorePutCoreNetworkManagementOKSpanOsActionReapply    CorePutCoreNetworkManagementOKSpanOsAction = "reapply"
+	CorePutCoreNetworkManagementOKSpanOsActionTakeBack   CorePutCoreNetworkManagementOKSpanOsAction = "take_back"
+	CorePutCoreNetworkManagementOKSpanOsActionChooseCard CorePutCoreNetworkManagementOKSpanOsAction = "choose_card"
+)
+
+// AllValues returns all CorePutCoreNetworkManagementOKSpanOsAction values.
+func (CorePutCoreNetworkManagementOKSpanOsAction) AllValues() []CorePutCoreNetworkManagementOKSpanOsAction {
+	return []CorePutCoreNetworkManagementOKSpanOsAction{
+		CorePutCoreNetworkManagementOKSpanOsActionReapply,
+		CorePutCoreNetworkManagementOKSpanOsActionTakeBack,
+		CorePutCoreNetworkManagementOKSpanOsActionChooseCard,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkManagementOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkManagementOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkManagementOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkManagementOKSpanOsAction(data) {
+	case CorePutCoreNetworkManagementOKSpanOsActionReapply:
+		*s = CorePutCoreNetworkManagementOKSpanOsActionReapply
+		return nil
+	case CorePutCoreNetworkManagementOKSpanOsActionTakeBack:
+		*s = CorePutCoreNetworkManagementOKSpanOsActionTakeBack
+		return nil
+	case CorePutCoreNetworkManagementOKSpanOsActionChooseCard:
+		*s = CorePutCoreNetworkManagementOKSpanOsActionChooseCard
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePutCoreNetworkManagementOKSpanOsStatus string
+
+const (
+	CorePutCoreNetworkManagementOKSpanOsStatusOk          CorePutCoreNetworkManagementOKSpanOsStatus = "ok"
+	CorePutCoreNetworkManagementOKSpanOsStatusHealed      CorePutCoreNetworkManagementOKSpanOsStatus = "healed"
+	CorePutCoreNetworkManagementOKSpanOsStatusRestoring   CorePutCoreNetworkManagementOKSpanOsStatus = "restoring"
+	CorePutCoreNetworkManagementOKSpanOsStatusCardMissing CorePutCoreNetworkManagementOKSpanOsStatus = "card_missing"
+	CorePutCoreNetworkManagementOKSpanOsStatusBlocked     CorePutCoreNetworkManagementOKSpanOsStatus = "blocked"
+	CorePutCoreNetworkManagementOKSpanOsStatusContested   CorePutCoreNetworkManagementOKSpanOsStatus = "contested"
+	CorePutCoreNetworkManagementOKSpanOsStatusHasAddress  CorePutCoreNetworkManagementOKSpanOsStatus = "has_address"
+)
+
+// AllValues returns all CorePutCoreNetworkManagementOKSpanOsStatus values.
+func (CorePutCoreNetworkManagementOKSpanOsStatus) AllValues() []CorePutCoreNetworkManagementOKSpanOsStatus {
+	return []CorePutCoreNetworkManagementOKSpanOsStatus{
+		CorePutCoreNetworkManagementOKSpanOsStatusOk,
+		CorePutCoreNetworkManagementOKSpanOsStatusHealed,
+		CorePutCoreNetworkManagementOKSpanOsStatusRestoring,
+		CorePutCoreNetworkManagementOKSpanOsStatusCardMissing,
+		CorePutCoreNetworkManagementOKSpanOsStatusBlocked,
+		CorePutCoreNetworkManagementOKSpanOsStatusContested,
+		CorePutCoreNetworkManagementOKSpanOsStatusHasAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkManagementOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkManagementOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkManagementOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkManagementOKSpanOsStatus(data) {
+	case CorePutCoreNetworkManagementOKSpanOsStatusOk:
+		*s = CorePutCoreNetworkManagementOKSpanOsStatusOk
+		return nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusHealed:
+		*s = CorePutCoreNetworkManagementOKSpanOsStatusHealed
+		return nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusRestoring:
+		*s = CorePutCoreNetworkManagementOKSpanOsStatusRestoring
+		return nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusCardMissing:
+		*s = CorePutCoreNetworkManagementOKSpanOsStatusCardMissing
+		return nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusBlocked:
+		*s = CorePutCoreNetworkManagementOKSpanOsStatusBlocked
+		return nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusContested:
+		*s = CorePutCoreNetworkManagementOKSpanOsStatusContested
+		return nil
+	case CorePutCoreNetworkManagementOKSpanOsStatusHasAddress:
+		*s = CorePutCoreNetworkManagementOKSpanOsStatusHasAddress
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -46252,6 +48983,7 @@ type CorePutCoreNetworkNtpOK struct {
 	// expires_at.
 	Pending    NilCorePutCoreNetworkNtpOKPending `json:"pending"`
 	Span       CorePutCoreNetworkNtpOKSpan       `json:"span"`
+	SpanOs     NilCorePutCoreNetworkNtpOKSpanOs  `json:"span_os"`
 	SpanStatus CorePutCoreNetworkNtpOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
 	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
@@ -46298,6 +49030,11 @@ func (s *CorePutCoreNetworkNtpOK) GetPending() NilCorePutCoreNetworkNtpOKPending
 // GetSpan returns the value of Span.
 func (s *CorePutCoreNetworkNtpOK) GetSpan() CorePutCoreNetworkNtpOKSpan {
 	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePutCoreNetworkNtpOK) GetSpanOs() NilCorePutCoreNetworkNtpOKSpanOs {
+	return s.SpanOs
 }
 
 // GetSpanStatus returns the value of SpanStatus.
@@ -46348,6 +49085,11 @@ func (s *CorePutCoreNetworkNtpOK) SetPending(val NilCorePutCoreNetworkNtpOKPendi
 // SetSpan sets the value of Span.
 func (s *CorePutCoreNetworkNtpOK) SetSpan(val CorePutCoreNetworkNtpOKSpan) {
 	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePutCoreNetworkNtpOK) SetSpanOs(val NilCorePutCoreNetworkNtpOKSpanOs) {
+	s.SpanOs = val
 }
 
 // SetSpanStatus sets the value of SpanStatus.
@@ -46780,10 +49522,12 @@ type CorePutCoreNetworkNtpOKSpan struct {
 	CPUPercent int  `json:"cpu_percent"`
 	Enabled    bool `json:"enabled"`
 	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CorePutCoreNetworkNtpOKSpanExtract       `json:"extract"`
-	Filters   []CorePutCoreNetworkNtpOKSpanFiltersItem `json:"filters"`
-	Interface NilString                                `json:"interface"`
-	MemoryMB  int                                      `json:"memory_mb"`
+	Extract CorePutCoreNetworkNtpOKSpanExtract       `json:"extract"`
+	Filters []CorePutCoreNetworkNtpOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -46974,6 +49718,215 @@ func (s *CorePutCoreNetworkNtpOKSpanFiltersItemType) UnmarshalText(data []byte) 
 		return nil
 	case CorePutCoreNetworkNtpOKSpanFiltersItemTypePort:
 		*s = CorePutCoreNetworkNtpOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePutCoreNetworkNtpOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app.
+	Action NilCorePutCoreNetworkNtpOKSpanOsAction `json:"action"`
+	Card   NilString                              `json:"card"`
+	MAC    NilString                              `json:"mac"`
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+	// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePutCoreNetworkNtpOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePutCoreNetworkNtpOKSpanOs) GetAction() NilCorePutCoreNetworkNtpOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePutCoreNetworkNtpOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePutCoreNetworkNtpOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePutCoreNetworkNtpOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePutCoreNetworkNtpOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePutCoreNetworkNtpOKSpanOs) GetStatus() CorePutCoreNetworkNtpOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePutCoreNetworkNtpOKSpanOs) SetAction(val NilCorePutCoreNetworkNtpOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePutCoreNetworkNtpOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePutCoreNetworkNtpOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePutCoreNetworkNtpOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePutCoreNetworkNtpOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePutCoreNetworkNtpOKSpanOs) SetStatus(val CorePutCoreNetworkNtpOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePutCoreNetworkNtpOKSpanOsAction string
+
+const (
+	CorePutCoreNetworkNtpOKSpanOsActionReapply    CorePutCoreNetworkNtpOKSpanOsAction = "reapply"
+	CorePutCoreNetworkNtpOKSpanOsActionTakeBack   CorePutCoreNetworkNtpOKSpanOsAction = "take_back"
+	CorePutCoreNetworkNtpOKSpanOsActionChooseCard CorePutCoreNetworkNtpOKSpanOsAction = "choose_card"
+)
+
+// AllValues returns all CorePutCoreNetworkNtpOKSpanOsAction values.
+func (CorePutCoreNetworkNtpOKSpanOsAction) AllValues() []CorePutCoreNetworkNtpOKSpanOsAction {
+	return []CorePutCoreNetworkNtpOKSpanOsAction{
+		CorePutCoreNetworkNtpOKSpanOsActionReapply,
+		CorePutCoreNetworkNtpOKSpanOsActionTakeBack,
+		CorePutCoreNetworkNtpOKSpanOsActionChooseCard,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkNtpOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkNtpOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkNtpOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkNtpOKSpanOsAction(data) {
+	case CorePutCoreNetworkNtpOKSpanOsActionReapply:
+		*s = CorePutCoreNetworkNtpOKSpanOsActionReapply
+		return nil
+	case CorePutCoreNetworkNtpOKSpanOsActionTakeBack:
+		*s = CorePutCoreNetworkNtpOKSpanOsActionTakeBack
+		return nil
+	case CorePutCoreNetworkNtpOKSpanOsActionChooseCard:
+		*s = CorePutCoreNetworkNtpOKSpanOsActionChooseCard
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePutCoreNetworkNtpOKSpanOsStatus string
+
+const (
+	CorePutCoreNetworkNtpOKSpanOsStatusOk          CorePutCoreNetworkNtpOKSpanOsStatus = "ok"
+	CorePutCoreNetworkNtpOKSpanOsStatusHealed      CorePutCoreNetworkNtpOKSpanOsStatus = "healed"
+	CorePutCoreNetworkNtpOKSpanOsStatusRestoring   CorePutCoreNetworkNtpOKSpanOsStatus = "restoring"
+	CorePutCoreNetworkNtpOKSpanOsStatusCardMissing CorePutCoreNetworkNtpOKSpanOsStatus = "card_missing"
+	CorePutCoreNetworkNtpOKSpanOsStatusBlocked     CorePutCoreNetworkNtpOKSpanOsStatus = "blocked"
+	CorePutCoreNetworkNtpOKSpanOsStatusContested   CorePutCoreNetworkNtpOKSpanOsStatus = "contested"
+	CorePutCoreNetworkNtpOKSpanOsStatusHasAddress  CorePutCoreNetworkNtpOKSpanOsStatus = "has_address"
+)
+
+// AllValues returns all CorePutCoreNetworkNtpOKSpanOsStatus values.
+func (CorePutCoreNetworkNtpOKSpanOsStatus) AllValues() []CorePutCoreNetworkNtpOKSpanOsStatus {
+	return []CorePutCoreNetworkNtpOKSpanOsStatus{
+		CorePutCoreNetworkNtpOKSpanOsStatusOk,
+		CorePutCoreNetworkNtpOKSpanOsStatusHealed,
+		CorePutCoreNetworkNtpOKSpanOsStatusRestoring,
+		CorePutCoreNetworkNtpOKSpanOsStatusCardMissing,
+		CorePutCoreNetworkNtpOKSpanOsStatusBlocked,
+		CorePutCoreNetworkNtpOKSpanOsStatusContested,
+		CorePutCoreNetworkNtpOKSpanOsStatusHasAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkNtpOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkNtpOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkNtpOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkNtpOKSpanOsStatus(data) {
+	case CorePutCoreNetworkNtpOKSpanOsStatusOk:
+		*s = CorePutCoreNetworkNtpOKSpanOsStatusOk
+		return nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusHealed:
+		*s = CorePutCoreNetworkNtpOKSpanOsStatusHealed
+		return nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusRestoring:
+		*s = CorePutCoreNetworkNtpOKSpanOsStatusRestoring
+		return nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusCardMissing:
+		*s = CorePutCoreNetworkNtpOKSpanOsStatusCardMissing
+		return nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusBlocked:
+		*s = CorePutCoreNetworkNtpOKSpanOsStatusBlocked
+		return nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusContested:
+		*s = CorePutCoreNetworkNtpOKSpanOsStatusContested
+		return nil
+	case CorePutCoreNetworkNtpOKSpanOsStatusHasAddress:
+		*s = CorePutCoreNetworkNtpOKSpanOsStatusHasAddress
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -47274,6 +50227,7 @@ type CorePutCoreNetworkSpanOK struct {
 	// expires_at.
 	Pending    NilCorePutCoreNetworkSpanOKPending `json:"pending"`
 	Span       CorePutCoreNetworkSpanOKSpan       `json:"span"`
+	SpanOs     NilCorePutCoreNetworkSpanOKSpanOs  `json:"span_os"`
 	SpanStatus CorePutCoreNetworkSpanOKSpanStatus `json:"span_status"`
 	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
 	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
@@ -47320,6 +50274,11 @@ func (s *CorePutCoreNetworkSpanOK) GetPending() NilCorePutCoreNetworkSpanOKPendi
 // GetSpan returns the value of Span.
 func (s *CorePutCoreNetworkSpanOK) GetSpan() CorePutCoreNetworkSpanOKSpan {
 	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePutCoreNetworkSpanOK) GetSpanOs() NilCorePutCoreNetworkSpanOKSpanOs {
+	return s.SpanOs
 }
 
 // GetSpanStatus returns the value of SpanStatus.
@@ -47370,6 +50329,11 @@ func (s *CorePutCoreNetworkSpanOK) SetPending(val NilCorePutCoreNetworkSpanOKPen
 // SetSpan sets the value of Span.
 func (s *CorePutCoreNetworkSpanOK) SetSpan(val CorePutCoreNetworkSpanOKSpan) {
 	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePutCoreNetworkSpanOK) SetSpanOs(val NilCorePutCoreNetworkSpanOKSpanOs) {
+	s.SpanOs = val
 }
 
 // SetSpanStatus sets the value of SpanStatus.
@@ -47802,10 +50766,12 @@ type CorePutCoreNetworkSpanOKSpan struct {
 	CPUPercent int  `json:"cpu_percent"`
 	Enabled    bool `json:"enabled"`
 	// What is read from mirrored traffic. Packet contents are never stored.
-	Extract   CorePutCoreNetworkSpanOKSpanExtract       `json:"extract"`
-	Filters   []CorePutCoreNetworkSpanOKSpanFiltersItem `json:"filters"`
-	Interface NilString                                 `json:"interface"`
-	MemoryMB  int                                       `json:"memory_mb"`
+	Extract CorePutCoreNetworkSpanOKSpanExtract       `json:"extract"`
+	Filters []CorePutCoreNetworkSpanOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -47996,6 +50962,215 @@ func (s *CorePutCoreNetworkSpanOKSpanFiltersItemType) UnmarshalText(data []byte)
 		return nil
 	case CorePutCoreNetworkSpanOKSpanFiltersItemTypePort:
 		*s = CorePutCoreNetworkSpanOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePutCoreNetworkSpanOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app.
+	Action NilCorePutCoreNetworkSpanOKSpanOsAction `json:"action"`
+	Card   NilString                               `json:"card"`
+	MAC    NilString                               `json:"mac"`
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+	// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePutCoreNetworkSpanOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePutCoreNetworkSpanOKSpanOs) GetAction() NilCorePutCoreNetworkSpanOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePutCoreNetworkSpanOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePutCoreNetworkSpanOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePutCoreNetworkSpanOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePutCoreNetworkSpanOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePutCoreNetworkSpanOKSpanOs) GetStatus() CorePutCoreNetworkSpanOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePutCoreNetworkSpanOKSpanOs) SetAction(val NilCorePutCoreNetworkSpanOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePutCoreNetworkSpanOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePutCoreNetworkSpanOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePutCoreNetworkSpanOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePutCoreNetworkSpanOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePutCoreNetworkSpanOKSpanOs) SetStatus(val CorePutCoreNetworkSpanOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePutCoreNetworkSpanOKSpanOsAction string
+
+const (
+	CorePutCoreNetworkSpanOKSpanOsActionReapply    CorePutCoreNetworkSpanOKSpanOsAction = "reapply"
+	CorePutCoreNetworkSpanOKSpanOsActionTakeBack   CorePutCoreNetworkSpanOKSpanOsAction = "take_back"
+	CorePutCoreNetworkSpanOKSpanOsActionChooseCard CorePutCoreNetworkSpanOKSpanOsAction = "choose_card"
+)
+
+// AllValues returns all CorePutCoreNetworkSpanOKSpanOsAction values.
+func (CorePutCoreNetworkSpanOKSpanOsAction) AllValues() []CorePutCoreNetworkSpanOKSpanOsAction {
+	return []CorePutCoreNetworkSpanOKSpanOsAction{
+		CorePutCoreNetworkSpanOKSpanOsActionReapply,
+		CorePutCoreNetworkSpanOKSpanOsActionTakeBack,
+		CorePutCoreNetworkSpanOKSpanOsActionChooseCard,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkSpanOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkSpanOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkSpanOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkSpanOKSpanOsAction(data) {
+	case CorePutCoreNetworkSpanOKSpanOsActionReapply:
+		*s = CorePutCoreNetworkSpanOKSpanOsActionReapply
+		return nil
+	case CorePutCoreNetworkSpanOKSpanOsActionTakeBack:
+		*s = CorePutCoreNetworkSpanOKSpanOsActionTakeBack
+		return nil
+	case CorePutCoreNetworkSpanOKSpanOsActionChooseCard:
+		*s = CorePutCoreNetworkSpanOKSpanOsActionChooseCard
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
+// itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePutCoreNetworkSpanOKSpanOsStatus string
+
+const (
+	CorePutCoreNetworkSpanOKSpanOsStatusOk          CorePutCoreNetworkSpanOKSpanOsStatus = "ok"
+	CorePutCoreNetworkSpanOKSpanOsStatusHealed      CorePutCoreNetworkSpanOKSpanOsStatus = "healed"
+	CorePutCoreNetworkSpanOKSpanOsStatusRestoring   CorePutCoreNetworkSpanOKSpanOsStatus = "restoring"
+	CorePutCoreNetworkSpanOKSpanOsStatusCardMissing CorePutCoreNetworkSpanOKSpanOsStatus = "card_missing"
+	CorePutCoreNetworkSpanOKSpanOsStatusBlocked     CorePutCoreNetworkSpanOKSpanOsStatus = "blocked"
+	CorePutCoreNetworkSpanOKSpanOsStatusContested   CorePutCoreNetworkSpanOKSpanOsStatus = "contested"
+	CorePutCoreNetworkSpanOKSpanOsStatusHasAddress  CorePutCoreNetworkSpanOKSpanOsStatus = "has_address"
+)
+
+// AllValues returns all CorePutCoreNetworkSpanOKSpanOsStatus values.
+func (CorePutCoreNetworkSpanOKSpanOsStatus) AllValues() []CorePutCoreNetworkSpanOKSpanOsStatus {
+	return []CorePutCoreNetworkSpanOKSpanOsStatus{
+		CorePutCoreNetworkSpanOKSpanOsStatusOk,
+		CorePutCoreNetworkSpanOKSpanOsStatusHealed,
+		CorePutCoreNetworkSpanOKSpanOsStatusRestoring,
+		CorePutCoreNetworkSpanOKSpanOsStatusCardMissing,
+		CorePutCoreNetworkSpanOKSpanOsStatusBlocked,
+		CorePutCoreNetworkSpanOKSpanOsStatusContested,
+		CorePutCoreNetworkSpanOKSpanOsStatusHasAddress,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePutCoreNetworkSpanOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePutCoreNetworkSpanOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePutCoreNetworkSpanOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePutCoreNetworkSpanOKSpanOsStatus(data) {
+	case CorePutCoreNetworkSpanOKSpanOsStatusOk:
+		*s = CorePutCoreNetworkSpanOKSpanOsStatusOk
+		return nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusHealed:
+		*s = CorePutCoreNetworkSpanOKSpanOsStatusHealed
+		return nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusRestoring:
+		*s = CorePutCoreNetworkSpanOKSpanOsStatusRestoring
+		return nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusCardMissing:
+		*s = CorePutCoreNetworkSpanOKSpanOsStatusCardMissing
+		return nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusBlocked:
+		*s = CorePutCoreNetworkSpanOKSpanOsStatusBlocked
+		return nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusContested:
+		*s = CorePutCoreNetworkSpanOKSpanOsStatusContested
+		return nil
+	case CorePutCoreNetworkSpanOKSpanOsStatusHasAddress:
+		*s = CorePutCoreNetworkSpanOKSpanOsStatusHasAddress
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -48221,8 +51396,10 @@ type CorePutCoreNetworkSpanReq struct {
 	Enabled    bool                                   `json:"enabled"`
 	Extract    CorePutCoreNetworkSpanReqExtract       `json:"extract"`
 	Filters    []CorePutCoreNetworkSpanReqFiltersItem `json:"filters"`
-	Interface  NilString                              `json:"interface"`
-	MemoryMB   int                                    `json:"memory_mb"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
 }
 
 // GetCPUPercent returns the value of CPUPercent.
@@ -197962,6 +201139,96 @@ func (o NilCoreGetCoreNetworkOKPending) Or(d CoreGetCoreNetworkOKPending) CoreGe
 	return d
 }
 
+// NewNilCoreGetCoreNetworkOKSpanOs returns new NilCoreGetCoreNetworkOKSpanOs with value set to v.
+func NewNilCoreGetCoreNetworkOKSpanOs(v CoreGetCoreNetworkOKSpanOs) NilCoreGetCoreNetworkOKSpanOs {
+	return NilCoreGetCoreNetworkOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCoreGetCoreNetworkOKSpanOs is nullable CoreGetCoreNetworkOKSpanOs.
+type NilCoreGetCoreNetworkOKSpanOs struct {
+	Value CoreGetCoreNetworkOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCoreNetworkOKSpanOs) SetTo(v CoreGetCoreNetworkOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCoreNetworkOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCoreNetworkOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CoreGetCoreNetworkOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCoreNetworkOKSpanOs) Get() (v CoreGetCoreNetworkOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCoreNetworkOKSpanOs) Or(d CoreGetCoreNetworkOKSpanOs) CoreGetCoreNetworkOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCoreGetCoreNetworkOKSpanOsAction returns new NilCoreGetCoreNetworkOKSpanOsAction with value set to v.
+func NewNilCoreGetCoreNetworkOKSpanOsAction(v CoreGetCoreNetworkOKSpanOsAction) NilCoreGetCoreNetworkOKSpanOsAction {
+	return NilCoreGetCoreNetworkOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCoreGetCoreNetworkOKSpanOsAction is nullable CoreGetCoreNetworkOKSpanOsAction.
+type NilCoreGetCoreNetworkOKSpanOsAction struct {
+	Value CoreGetCoreNetworkOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCoreNetworkOKSpanOsAction) SetTo(v CoreGetCoreNetworkOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCoreNetworkOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCoreNetworkOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CoreGetCoreNetworkOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCoreNetworkOKSpanOsAction) Get() (v CoreGetCoreNetworkOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCoreNetworkOKSpanOsAction) Or(d CoreGetCoreNetworkOKSpanOsAction) CoreGetCoreNetworkOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCoreGetCoreNetworkOKUnmanaged returns new NilCoreGetCoreNetworkOKUnmanaged with value set to v.
 func NewNilCoreGetCoreNetworkOKUnmanaged(v CoreGetCoreNetworkOKUnmanaged) NilCoreGetCoreNetworkOKUnmanaged {
 	return NilCoreGetCoreNetworkOKUnmanaged{
@@ -199312,6 +202579,96 @@ func (o NilCorePostCoreNetworkBoxAddressForgetOKPending) Or(d CorePostCoreNetwor
 	return d
 }
 
+// NewNilCorePostCoreNetworkBoxAddressForgetOKSpanOs returns new NilCorePostCoreNetworkBoxAddressForgetOKSpanOs with value set to v.
+func NewNilCorePostCoreNetworkBoxAddressForgetOKSpanOs(v CorePostCoreNetworkBoxAddressForgetOKSpanOs) NilCorePostCoreNetworkBoxAddressForgetOKSpanOs {
+	return NilCorePostCoreNetworkBoxAddressForgetOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkBoxAddressForgetOKSpanOs is nullable CorePostCoreNetworkBoxAddressForgetOKSpanOs.
+type NilCorePostCoreNetworkBoxAddressForgetOKSpanOs struct {
+	Value CorePostCoreNetworkBoxAddressForgetOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkBoxAddressForgetOKSpanOs) SetTo(v CorePostCoreNetworkBoxAddressForgetOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkBoxAddressForgetOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkBoxAddressForgetOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkBoxAddressForgetOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkBoxAddressForgetOKSpanOs) Get() (v CorePostCoreNetworkBoxAddressForgetOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkBoxAddressForgetOKSpanOs) Or(d CorePostCoreNetworkBoxAddressForgetOKSpanOs) CorePostCoreNetworkBoxAddressForgetOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction returns new NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction with value set to v.
+func NewNilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction(v CorePostCoreNetworkBoxAddressForgetOKSpanOsAction) NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction {
+	return NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction is nullable CorePostCoreNetworkBoxAddressForgetOKSpanOsAction.
+type NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction struct {
+	Value CorePostCoreNetworkBoxAddressForgetOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction) SetTo(v CorePostCoreNetworkBoxAddressForgetOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkBoxAddressForgetOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction) Get() (v CorePostCoreNetworkBoxAddressForgetOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction) Or(d CorePostCoreNetworkBoxAddressForgetOKSpanOsAction) CorePostCoreNetworkBoxAddressForgetOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePostCoreNetworkBoxAddressForgetOKUnmanaged returns new NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged with value set to v.
 func NewNilCorePostCoreNetworkBoxAddressForgetOKUnmanaged(v CorePostCoreNetworkBoxAddressForgetOKUnmanaged) NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged {
 	return NilCorePostCoreNetworkBoxAddressForgetOKUnmanaged{
@@ -199396,6 +202753,96 @@ func (o NilCorePostCoreNetworkManagementConfirmOKPending) Get() (v CorePostCoreN
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePostCoreNetworkManagementConfirmOKPending) Or(d CorePostCoreNetworkManagementConfirmOKPending) CorePostCoreNetworkManagementConfirmOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkManagementConfirmOKSpanOs returns new NilCorePostCoreNetworkManagementConfirmOKSpanOs with value set to v.
+func NewNilCorePostCoreNetworkManagementConfirmOKSpanOs(v CorePostCoreNetworkManagementConfirmOKSpanOs) NilCorePostCoreNetworkManagementConfirmOKSpanOs {
+	return NilCorePostCoreNetworkManagementConfirmOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkManagementConfirmOKSpanOs is nullable CorePostCoreNetworkManagementConfirmOKSpanOs.
+type NilCorePostCoreNetworkManagementConfirmOKSpanOs struct {
+	Value CorePostCoreNetworkManagementConfirmOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkManagementConfirmOKSpanOs) SetTo(v CorePostCoreNetworkManagementConfirmOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkManagementConfirmOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkManagementConfirmOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkManagementConfirmOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkManagementConfirmOKSpanOs) Get() (v CorePostCoreNetworkManagementConfirmOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkManagementConfirmOKSpanOs) Or(d CorePostCoreNetworkManagementConfirmOKSpanOs) CorePostCoreNetworkManagementConfirmOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkManagementConfirmOKSpanOsAction returns new NilCorePostCoreNetworkManagementConfirmOKSpanOsAction with value set to v.
+func NewNilCorePostCoreNetworkManagementConfirmOKSpanOsAction(v CorePostCoreNetworkManagementConfirmOKSpanOsAction) NilCorePostCoreNetworkManagementConfirmOKSpanOsAction {
+	return NilCorePostCoreNetworkManagementConfirmOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkManagementConfirmOKSpanOsAction is nullable CorePostCoreNetworkManagementConfirmOKSpanOsAction.
+type NilCorePostCoreNetworkManagementConfirmOKSpanOsAction struct {
+	Value CorePostCoreNetworkManagementConfirmOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkManagementConfirmOKSpanOsAction) SetTo(v CorePostCoreNetworkManagementConfirmOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkManagementConfirmOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkManagementConfirmOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkManagementConfirmOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkManagementConfirmOKSpanOsAction) Get() (v CorePostCoreNetworkManagementConfirmOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkManagementConfirmOKSpanOsAction) Or(d CorePostCoreNetworkManagementConfirmOKSpanOsAction) CorePostCoreNetworkManagementConfirmOKSpanOsAction {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -199492,6 +202939,96 @@ func (o NilCorePostCoreNetworkManagementRevertOKPending) Or(d CorePostCoreNetwor
 	return d
 }
 
+// NewNilCorePostCoreNetworkManagementRevertOKSpanOs returns new NilCorePostCoreNetworkManagementRevertOKSpanOs with value set to v.
+func NewNilCorePostCoreNetworkManagementRevertOKSpanOs(v CorePostCoreNetworkManagementRevertOKSpanOs) NilCorePostCoreNetworkManagementRevertOKSpanOs {
+	return NilCorePostCoreNetworkManagementRevertOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkManagementRevertOKSpanOs is nullable CorePostCoreNetworkManagementRevertOKSpanOs.
+type NilCorePostCoreNetworkManagementRevertOKSpanOs struct {
+	Value CorePostCoreNetworkManagementRevertOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkManagementRevertOKSpanOs) SetTo(v CorePostCoreNetworkManagementRevertOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkManagementRevertOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkManagementRevertOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkManagementRevertOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkManagementRevertOKSpanOs) Get() (v CorePostCoreNetworkManagementRevertOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkManagementRevertOKSpanOs) Or(d CorePostCoreNetworkManagementRevertOKSpanOs) CorePostCoreNetworkManagementRevertOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkManagementRevertOKSpanOsAction returns new NilCorePostCoreNetworkManagementRevertOKSpanOsAction with value set to v.
+func NewNilCorePostCoreNetworkManagementRevertOKSpanOsAction(v CorePostCoreNetworkManagementRevertOKSpanOsAction) NilCorePostCoreNetworkManagementRevertOKSpanOsAction {
+	return NilCorePostCoreNetworkManagementRevertOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkManagementRevertOKSpanOsAction is nullable CorePostCoreNetworkManagementRevertOKSpanOsAction.
+type NilCorePostCoreNetworkManagementRevertOKSpanOsAction struct {
+	Value CorePostCoreNetworkManagementRevertOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkManagementRevertOKSpanOsAction) SetTo(v CorePostCoreNetworkManagementRevertOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkManagementRevertOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkManagementRevertOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkManagementRevertOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkManagementRevertOKSpanOsAction) Get() (v CorePostCoreNetworkManagementRevertOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkManagementRevertOKSpanOsAction) Or(d CorePostCoreNetworkManagementRevertOKSpanOsAction) CorePostCoreNetworkManagementRevertOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePostCoreNetworkManagementRevertOKUnmanaged returns new NilCorePostCoreNetworkManagementRevertOKUnmanaged with value set to v.
 func NewNilCorePostCoreNetworkManagementRevertOKUnmanaged(v CorePostCoreNetworkManagementRevertOKUnmanaged) NilCorePostCoreNetworkManagementRevertOKUnmanaged {
 	return NilCorePostCoreNetworkManagementRevertOKUnmanaged{
@@ -199531,6 +203068,186 @@ func (o NilCorePostCoreNetworkManagementRevertOKUnmanaged) Get() (v CorePostCore
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePostCoreNetworkManagementRevertOKUnmanaged) Or(d CorePostCoreNetworkManagementRevertOKUnmanaged) CorePostCoreNetworkManagementRevertOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkSpanReapplyOKPending returns new NilCorePostCoreNetworkSpanReapplyOKPending with value set to v.
+func NewNilCorePostCoreNetworkSpanReapplyOKPending(v CorePostCoreNetworkSpanReapplyOKPending) NilCorePostCoreNetworkSpanReapplyOKPending {
+	return NilCorePostCoreNetworkSpanReapplyOKPending{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkSpanReapplyOKPending is nullable CorePostCoreNetworkSpanReapplyOKPending.
+type NilCorePostCoreNetworkSpanReapplyOKPending struct {
+	Value CorePostCoreNetworkSpanReapplyOKPending
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkSpanReapplyOKPending) SetTo(v CorePostCoreNetworkSpanReapplyOKPending) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkSpanReapplyOKPending) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkSpanReapplyOKPending) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkSpanReapplyOKPending
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkSpanReapplyOKPending) Get() (v CorePostCoreNetworkSpanReapplyOKPending, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkSpanReapplyOKPending) Or(d CorePostCoreNetworkSpanReapplyOKPending) CorePostCoreNetworkSpanReapplyOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkSpanReapplyOKSpanOs returns new NilCorePostCoreNetworkSpanReapplyOKSpanOs with value set to v.
+func NewNilCorePostCoreNetworkSpanReapplyOKSpanOs(v CorePostCoreNetworkSpanReapplyOKSpanOs) NilCorePostCoreNetworkSpanReapplyOKSpanOs {
+	return NilCorePostCoreNetworkSpanReapplyOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkSpanReapplyOKSpanOs is nullable CorePostCoreNetworkSpanReapplyOKSpanOs.
+type NilCorePostCoreNetworkSpanReapplyOKSpanOs struct {
+	Value CorePostCoreNetworkSpanReapplyOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkSpanReapplyOKSpanOs) SetTo(v CorePostCoreNetworkSpanReapplyOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkSpanReapplyOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkSpanReapplyOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkSpanReapplyOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkSpanReapplyOKSpanOs) Get() (v CorePostCoreNetworkSpanReapplyOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkSpanReapplyOKSpanOs) Or(d CorePostCoreNetworkSpanReapplyOKSpanOs) CorePostCoreNetworkSpanReapplyOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkSpanReapplyOKSpanOsAction returns new NilCorePostCoreNetworkSpanReapplyOKSpanOsAction with value set to v.
+func NewNilCorePostCoreNetworkSpanReapplyOKSpanOsAction(v CorePostCoreNetworkSpanReapplyOKSpanOsAction) NilCorePostCoreNetworkSpanReapplyOKSpanOsAction {
+	return NilCorePostCoreNetworkSpanReapplyOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkSpanReapplyOKSpanOsAction is nullable CorePostCoreNetworkSpanReapplyOKSpanOsAction.
+type NilCorePostCoreNetworkSpanReapplyOKSpanOsAction struct {
+	Value CorePostCoreNetworkSpanReapplyOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkSpanReapplyOKSpanOsAction) SetTo(v CorePostCoreNetworkSpanReapplyOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkSpanReapplyOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkSpanReapplyOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkSpanReapplyOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkSpanReapplyOKSpanOsAction) Get() (v CorePostCoreNetworkSpanReapplyOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkSpanReapplyOKSpanOsAction) Or(d CorePostCoreNetworkSpanReapplyOKSpanOsAction) CorePostCoreNetworkSpanReapplyOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkSpanReapplyOKUnmanaged returns new NilCorePostCoreNetworkSpanReapplyOKUnmanaged with value set to v.
+func NewNilCorePostCoreNetworkSpanReapplyOKUnmanaged(v CorePostCoreNetworkSpanReapplyOKUnmanaged) NilCorePostCoreNetworkSpanReapplyOKUnmanaged {
+	return NilCorePostCoreNetworkSpanReapplyOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkSpanReapplyOKUnmanaged is nullable CorePostCoreNetworkSpanReapplyOKUnmanaged.
+type NilCorePostCoreNetworkSpanReapplyOKUnmanaged struct {
+	Value CorePostCoreNetworkSpanReapplyOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkSpanReapplyOKUnmanaged) SetTo(v CorePostCoreNetworkSpanReapplyOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkSpanReapplyOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkSpanReapplyOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkSpanReapplyOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkSpanReapplyOKUnmanaged) Get() (v CorePostCoreNetworkSpanReapplyOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkSpanReapplyOKUnmanaged) Or(d CorePostCoreNetworkSpanReapplyOKUnmanaged) CorePostCoreNetworkSpanReapplyOKUnmanaged {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -200797,6 +204514,96 @@ func (o NilCorePutCoreNetworkBoxAddressOKPending) Or(d CorePutCoreNetworkBoxAddr
 	return d
 }
 
+// NewNilCorePutCoreNetworkBoxAddressOKSpanOs returns new NilCorePutCoreNetworkBoxAddressOKSpanOs with value set to v.
+func NewNilCorePutCoreNetworkBoxAddressOKSpanOs(v CorePutCoreNetworkBoxAddressOKSpanOs) NilCorePutCoreNetworkBoxAddressOKSpanOs {
+	return NilCorePutCoreNetworkBoxAddressOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkBoxAddressOKSpanOs is nullable CorePutCoreNetworkBoxAddressOKSpanOs.
+type NilCorePutCoreNetworkBoxAddressOKSpanOs struct {
+	Value CorePutCoreNetworkBoxAddressOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkBoxAddressOKSpanOs) SetTo(v CorePutCoreNetworkBoxAddressOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkBoxAddressOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkBoxAddressOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkBoxAddressOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkBoxAddressOKSpanOs) Get() (v CorePutCoreNetworkBoxAddressOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkBoxAddressOKSpanOs) Or(d CorePutCoreNetworkBoxAddressOKSpanOs) CorePutCoreNetworkBoxAddressOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePutCoreNetworkBoxAddressOKSpanOsAction returns new NilCorePutCoreNetworkBoxAddressOKSpanOsAction with value set to v.
+func NewNilCorePutCoreNetworkBoxAddressOKSpanOsAction(v CorePutCoreNetworkBoxAddressOKSpanOsAction) NilCorePutCoreNetworkBoxAddressOKSpanOsAction {
+	return NilCorePutCoreNetworkBoxAddressOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkBoxAddressOKSpanOsAction is nullable CorePutCoreNetworkBoxAddressOKSpanOsAction.
+type NilCorePutCoreNetworkBoxAddressOKSpanOsAction struct {
+	Value CorePutCoreNetworkBoxAddressOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkBoxAddressOKSpanOsAction) SetTo(v CorePutCoreNetworkBoxAddressOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkBoxAddressOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkBoxAddressOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkBoxAddressOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkBoxAddressOKSpanOsAction) Get() (v CorePutCoreNetworkBoxAddressOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkBoxAddressOKSpanOsAction) Or(d CorePutCoreNetworkBoxAddressOKSpanOsAction) CorePutCoreNetworkBoxAddressOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePutCoreNetworkBoxAddressOKUnmanaged returns new NilCorePutCoreNetworkBoxAddressOKUnmanaged with value set to v.
 func NewNilCorePutCoreNetworkBoxAddressOKUnmanaged(v CorePutCoreNetworkBoxAddressOKUnmanaged) NilCorePutCoreNetworkBoxAddressOKUnmanaged {
 	return NilCorePutCoreNetworkBoxAddressOKUnmanaged{
@@ -200881,6 +204688,96 @@ func (o NilCorePutCoreNetworkInterfacesOKPending) Get() (v CorePutCoreNetworkInt
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePutCoreNetworkInterfacesOKPending) Or(d CorePutCoreNetworkInterfacesOKPending) CorePutCoreNetworkInterfacesOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePutCoreNetworkInterfacesOKSpanOs returns new NilCorePutCoreNetworkInterfacesOKSpanOs with value set to v.
+func NewNilCorePutCoreNetworkInterfacesOKSpanOs(v CorePutCoreNetworkInterfacesOKSpanOs) NilCorePutCoreNetworkInterfacesOKSpanOs {
+	return NilCorePutCoreNetworkInterfacesOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkInterfacesOKSpanOs is nullable CorePutCoreNetworkInterfacesOKSpanOs.
+type NilCorePutCoreNetworkInterfacesOKSpanOs struct {
+	Value CorePutCoreNetworkInterfacesOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkInterfacesOKSpanOs) SetTo(v CorePutCoreNetworkInterfacesOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkInterfacesOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkInterfacesOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkInterfacesOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkInterfacesOKSpanOs) Get() (v CorePutCoreNetworkInterfacesOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkInterfacesOKSpanOs) Or(d CorePutCoreNetworkInterfacesOKSpanOs) CorePutCoreNetworkInterfacesOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePutCoreNetworkInterfacesOKSpanOsAction returns new NilCorePutCoreNetworkInterfacesOKSpanOsAction with value set to v.
+func NewNilCorePutCoreNetworkInterfacesOKSpanOsAction(v CorePutCoreNetworkInterfacesOKSpanOsAction) NilCorePutCoreNetworkInterfacesOKSpanOsAction {
+	return NilCorePutCoreNetworkInterfacesOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkInterfacesOKSpanOsAction is nullable CorePutCoreNetworkInterfacesOKSpanOsAction.
+type NilCorePutCoreNetworkInterfacesOKSpanOsAction struct {
+	Value CorePutCoreNetworkInterfacesOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkInterfacesOKSpanOsAction) SetTo(v CorePutCoreNetworkInterfacesOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkInterfacesOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkInterfacesOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkInterfacesOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkInterfacesOKSpanOsAction) Get() (v CorePutCoreNetworkInterfacesOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkInterfacesOKSpanOsAction) Or(d CorePutCoreNetworkInterfacesOKSpanOsAction) CorePutCoreNetworkInterfacesOKSpanOsAction {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -200977,6 +204874,96 @@ func (o NilCorePutCoreNetworkManagementOKPending) Or(d CorePutCoreNetworkManagem
 	return d
 }
 
+// NewNilCorePutCoreNetworkManagementOKSpanOs returns new NilCorePutCoreNetworkManagementOKSpanOs with value set to v.
+func NewNilCorePutCoreNetworkManagementOKSpanOs(v CorePutCoreNetworkManagementOKSpanOs) NilCorePutCoreNetworkManagementOKSpanOs {
+	return NilCorePutCoreNetworkManagementOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkManagementOKSpanOs is nullable CorePutCoreNetworkManagementOKSpanOs.
+type NilCorePutCoreNetworkManagementOKSpanOs struct {
+	Value CorePutCoreNetworkManagementOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkManagementOKSpanOs) SetTo(v CorePutCoreNetworkManagementOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkManagementOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkManagementOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkManagementOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkManagementOKSpanOs) Get() (v CorePutCoreNetworkManagementOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkManagementOKSpanOs) Or(d CorePutCoreNetworkManagementOKSpanOs) CorePutCoreNetworkManagementOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePutCoreNetworkManagementOKSpanOsAction returns new NilCorePutCoreNetworkManagementOKSpanOsAction with value set to v.
+func NewNilCorePutCoreNetworkManagementOKSpanOsAction(v CorePutCoreNetworkManagementOKSpanOsAction) NilCorePutCoreNetworkManagementOKSpanOsAction {
+	return NilCorePutCoreNetworkManagementOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkManagementOKSpanOsAction is nullable CorePutCoreNetworkManagementOKSpanOsAction.
+type NilCorePutCoreNetworkManagementOKSpanOsAction struct {
+	Value CorePutCoreNetworkManagementOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkManagementOKSpanOsAction) SetTo(v CorePutCoreNetworkManagementOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkManagementOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkManagementOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkManagementOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkManagementOKSpanOsAction) Get() (v CorePutCoreNetworkManagementOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkManagementOKSpanOsAction) Or(d CorePutCoreNetworkManagementOKSpanOsAction) CorePutCoreNetworkManagementOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePutCoreNetworkManagementOKUnmanaged returns new NilCorePutCoreNetworkManagementOKUnmanaged with value set to v.
 func NewNilCorePutCoreNetworkManagementOKUnmanaged(v CorePutCoreNetworkManagementOKUnmanaged) NilCorePutCoreNetworkManagementOKUnmanaged {
 	return NilCorePutCoreNetworkManagementOKUnmanaged{
@@ -201067,6 +205054,96 @@ func (o NilCorePutCoreNetworkNtpOKPending) Or(d CorePutCoreNetworkNtpOKPending) 
 	return d
 }
 
+// NewNilCorePutCoreNetworkNtpOKSpanOs returns new NilCorePutCoreNetworkNtpOKSpanOs with value set to v.
+func NewNilCorePutCoreNetworkNtpOKSpanOs(v CorePutCoreNetworkNtpOKSpanOs) NilCorePutCoreNetworkNtpOKSpanOs {
+	return NilCorePutCoreNetworkNtpOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkNtpOKSpanOs is nullable CorePutCoreNetworkNtpOKSpanOs.
+type NilCorePutCoreNetworkNtpOKSpanOs struct {
+	Value CorePutCoreNetworkNtpOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkNtpOKSpanOs) SetTo(v CorePutCoreNetworkNtpOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkNtpOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkNtpOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkNtpOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkNtpOKSpanOs) Get() (v CorePutCoreNetworkNtpOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkNtpOKSpanOs) Or(d CorePutCoreNetworkNtpOKSpanOs) CorePutCoreNetworkNtpOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePutCoreNetworkNtpOKSpanOsAction returns new NilCorePutCoreNetworkNtpOKSpanOsAction with value set to v.
+func NewNilCorePutCoreNetworkNtpOKSpanOsAction(v CorePutCoreNetworkNtpOKSpanOsAction) NilCorePutCoreNetworkNtpOKSpanOsAction {
+	return NilCorePutCoreNetworkNtpOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkNtpOKSpanOsAction is nullable CorePutCoreNetworkNtpOKSpanOsAction.
+type NilCorePutCoreNetworkNtpOKSpanOsAction struct {
+	Value CorePutCoreNetworkNtpOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkNtpOKSpanOsAction) SetTo(v CorePutCoreNetworkNtpOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkNtpOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkNtpOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkNtpOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkNtpOKSpanOsAction) Get() (v CorePutCoreNetworkNtpOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkNtpOKSpanOsAction) Or(d CorePutCoreNetworkNtpOKSpanOsAction) CorePutCoreNetworkNtpOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePutCoreNetworkNtpOKUnmanaged returns new NilCorePutCoreNetworkNtpOKUnmanaged with value set to v.
 func NewNilCorePutCoreNetworkNtpOKUnmanaged(v CorePutCoreNetworkNtpOKUnmanaged) NilCorePutCoreNetworkNtpOKUnmanaged {
 	return NilCorePutCoreNetworkNtpOKUnmanaged{
@@ -201151,6 +205228,96 @@ func (o NilCorePutCoreNetworkSpanOKPending) Get() (v CorePutCoreNetworkSpanOKPen
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePutCoreNetworkSpanOKPending) Or(d CorePutCoreNetworkSpanOKPending) CorePutCoreNetworkSpanOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePutCoreNetworkSpanOKSpanOs returns new NilCorePutCoreNetworkSpanOKSpanOs with value set to v.
+func NewNilCorePutCoreNetworkSpanOKSpanOs(v CorePutCoreNetworkSpanOKSpanOs) NilCorePutCoreNetworkSpanOKSpanOs {
+	return NilCorePutCoreNetworkSpanOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkSpanOKSpanOs is nullable CorePutCoreNetworkSpanOKSpanOs.
+type NilCorePutCoreNetworkSpanOKSpanOs struct {
+	Value CorePutCoreNetworkSpanOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkSpanOKSpanOs) SetTo(v CorePutCoreNetworkSpanOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkSpanOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkSpanOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkSpanOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkSpanOKSpanOs) Get() (v CorePutCoreNetworkSpanOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkSpanOKSpanOs) Or(d CorePutCoreNetworkSpanOKSpanOs) CorePutCoreNetworkSpanOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePutCoreNetworkSpanOKSpanOsAction returns new NilCorePutCoreNetworkSpanOKSpanOsAction with value set to v.
+func NewNilCorePutCoreNetworkSpanOKSpanOsAction(v CorePutCoreNetworkSpanOKSpanOsAction) NilCorePutCoreNetworkSpanOKSpanOsAction {
+	return NilCorePutCoreNetworkSpanOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePutCoreNetworkSpanOKSpanOsAction is nullable CorePutCoreNetworkSpanOKSpanOsAction.
+type NilCorePutCoreNetworkSpanOKSpanOsAction struct {
+	Value CorePutCoreNetworkSpanOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePutCoreNetworkSpanOKSpanOsAction) SetTo(v CorePutCoreNetworkSpanOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePutCoreNetworkSpanOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePutCoreNetworkSpanOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePutCoreNetworkSpanOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePutCoreNetworkSpanOKSpanOsAction) Get() (v CorePutCoreNetworkSpanOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePutCoreNetworkSpanOKSpanOsAction) Or(d CorePutCoreNetworkSpanOKSpanOsAction) CorePutCoreNetworkSpanOKSpanOsAction {
 	if v, ok := o.Get(); ok {
 		return v
 	}

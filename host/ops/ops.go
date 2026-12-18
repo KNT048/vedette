@@ -36,6 +36,7 @@ import (
 
 	vexec "github.com/knt048/vedette/core/exec"
 	"github.com/knt048/vedette/core/linkclass"
+	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
 	"github.com/knt048/vedette/internal/release"
 )
@@ -119,6 +120,9 @@ type Deps struct {
 	// CoreWatch is how often the host looks at core's container for a new run, to clear the stale syslog UDP flows (default 30 s).
 	CoreWatch time.Duration
 	Sleep     func(ctx context.Context, d time.Duration) bool
+	// SpanWait is the wait between two looks of the SPAN upkeep (default 30 s); it is called after every look, so a test counts
+	// the looks by it and releases the next. It returns false when ctx ended.
+	SpanWait func(ctx context.Context) bool
 	// Keys is the root of trust of container.pull: default release.Embedded, the keys
 	// compiled into the binary. A build without real keys refuses every pull. Only tests replace it.
 	Keys func() (release.Trust, error)
@@ -230,6 +234,14 @@ type Ops struct {
 	suGate    atomic.Bool
 	loopCtx   context.Context //nolint:containedctx // the process's own context, for the settle loop
 	loopStop  context.CancelFunc
+
+	// The SPAN file (netspan.go, netspanheal.go): spanMu serialises every writer of it (net.span, net.apply's removal, the
+	// reconcile); spanHealing is set while the reconcile writes, and WriteGate refuses write commands then; spanOS is the
+	// last state it reported; spanBadLogged keeps the "intent file not usable" line to one.
+	spanMu        sync.Mutex
+	spanHealing   atomic.Bool
+	spanOS        atomic.Pointer[api.NetSpanOS]
+	spanBadLogged atomic.Bool
 
 	bkMu sync.Mutex // guards backups/index.json
 	exMu sync.Mutex // guards exports/index.json
@@ -522,6 +534,7 @@ func (o *Ops) Start(ctx context.Context, n Notifier) {
 	hpReady := o.startHP(ctx) // before recoverNet: a revert at start re-applies the decoys into it
 	<-aaDone                  // within startHP's share of the start budget: 20 s < 120 s (vedette-host.service)
 	o.recoverNet(ctx)
+	go o.spanLoop(lctx) // keeps the SPAN file in step with the chosen card; never delays READY
 	o.reconcileAtStart(ctx, hpReady)
 	o.sweepBackups()
 	o.checkCoreAtStart()

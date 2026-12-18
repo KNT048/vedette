@@ -67,15 +67,30 @@ type CallResult struct {
 	// Retried is set when the first answer was cut at the output limit and the call was sent once more with a higher limit
 	// (retryLimit) and answered; Response is then the second answer, Usage the tokens of both.
 	Retried bool
+	// Limit is the output limit of the second request when Retried (it depends on the profile: answerCeiling); 0 otherwise.
+	Limit int
 }
 
-// MaxAnswerTokens is the ceiling of the output limit of one request, also after a retry: a request with a higher limit risks the
-// call timeout of a non-streaming request (CallTimeout) on a slow model.
+// MaxAnswerTokens is the ceiling of the output limit of one request, also after a retry, for a provider called non-streamed (the
+// Anthropic and Gemini APIs): a request with a higher limit risks the call timeout of a non-streamed request on a slow model.
 const MaxAnswerTokens = 16000
 
+// MaxStreamedAnswerTokens is that ceiling for a provider called streamed (the OpenAI style, provider/stream.go): its answer arrives as
+// it is written, so no gateway cuts it, and a model that thinks before it answers counts its thinking as output (a reasoning model
+// spent 15,700 tokens on one research answer after a cut at 12,000, and was cut again at 16,000).
+const MaxStreamedAnswerTokens = 32000
+
+// answerCeiling is the ceiling of the output limit for profile p.
+func answerCeiling(p Profile) int {
+	if style, err := provider.StyleForKind(p.Kind, p.APIStyle); err == nil && style == provider.StyleOpenAI {
+		return MaxStreamedAnswerTokens
+	}
+	return MaxAnswerTokens
+}
+
 // retryLimit is the output limit of the second request of a call whose first answer was cut at the limit: twice the first, up to
-// MaxAnswerTokens. It equals n when n is already at the ceiling (no retry then).
-func retryLimit(n int) int { return max(n, min(2*n, MaxAnswerTokens)) }
+// the ceiling. It equals n when n is already at the ceiling (no retry then).
+func retryLimit(n, ceiling int) int { return max(n, min(2*n, ceiling)) }
 
 // RouterConfig wires the router.
 type RouterConfig struct {
@@ -387,7 +402,7 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 // the cut answer stands.
 func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Provider, p Profile, req provider.Request, carries bool) error {
 	more := req
-	more.MaxTokens = retryLimit(req.MaxTokens)
+	more.MaxTokens = retryLimit(req.MaxTokens, answerCeiling(p))
 	if more.MaxTokens == req.MaxTokens || ctx.Err() != nil || !r.st.Load().assign.AllowedFor(carries, p) {
 		return nil
 	}
@@ -427,7 +442,7 @@ func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Prov
 	}
 	hold.Settle(resp.Usage.InputTokens, resp.Usage.OutputTokens)
 	resp.Usage = provider.Usage{InputTokens: first.InputTokens + resp.Usage.InputTokens, OutputTokens: first.OutputTokens + resp.Usage.OutputTokens}
-	res.Response, res.Retried = resp, true
+	res.Response, res.Retried, res.Limit = resp, true, more.MaxTokens
 	res.Attempts = append(res.Attempts, attempt)
 	return nil
 }

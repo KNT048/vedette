@@ -61,7 +61,7 @@ func TestRewriteSourceNoteReplacesOnlyTheEnterpriseNumberLines(t *testing.T) {
 	if err := rewriteSourceNote(dir, src); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "recog.source"))
+	b, _ := os.ReadFile(filepath.Join(dir, "recog.source")) //nolint:gosec // a test file in the test's own temporary directory
 	want := strings.Replace(before, "retrieved: 2026-12-16\nenterprise-numbers: sha256 old, 1 organisations", "retrieved: 2026-12-18\nenterprise-numbers: sha256 new, 2 organisations", 1)
 	if string(b) != want {
 		t.Errorf("recog.source:\n%s\nwant:\n%s", b, want)
@@ -72,15 +72,15 @@ func TestRewriteSourceNoteReplacesOnlyTheEnterpriseNumberLines(t *testing.T) {
 func TestCommittedPENSnapshotMatchesItsNote(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join("..", "..", "content", "recog")
-	src, err := os.ReadFile(filepath.Join(dir, penSource))
+	src, err := os.ReadFile(filepath.Join(dir, penSource)) //nolint:gosec // the repository's own content folder
 	if err != nil {
 		t.Fatal(err)
 	}
-	note, err := os.ReadFile(filepath.Join(dir, "recog.source"))
+	note, err := os.ReadFile(filepath.Join(dir, "recog.source")) //nolint:gosec // the repository's own content folder
 	if err != nil || !strings.Contains(string(note), string(src)) {
 		t.Fatalf("recog.source does not carry %s as written (%v)", penSource, err)
 	}
-	gz, err := os.ReadFile(filepath.Join(dir, penOut))
+	gz, err := os.ReadFile(filepath.Join(dir, penOut)) //nolint:gosec // the repository's own content folder
 	if err != nil {
 		t.Fatal(err)
 	}

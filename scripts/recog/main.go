@@ -377,26 +377,26 @@ type penDiff struct {
 	oldNames, newNames      map[int]string
 }
 
-// lines are the first max entries of each list, for a person to read.
-func (d penDiff) lines(max int) []string {
+// lines are the first limit entries of each list, for a person to read.
+func (d penDiff) lines(limit int) []string {
 	var out []string
 	for i, k := range d.added {
-		if i == max {
-			out = append(out, fmt.Sprintf("... %d more added", len(d.added)-max))
+		if i == limit {
+			out = append(out, fmt.Sprintf("... %d more added", len(d.added)-limit))
 			break
 		}
 		out = append(out, fmt.Sprintf("+ %d %s", k, d.newNames[k]))
 	}
 	for i, k := range d.removed {
-		if i == max {
-			out = append(out, fmt.Sprintf("... %d more removed", len(d.removed)-max))
+		if i == limit {
+			out = append(out, fmt.Sprintf("... %d more removed", len(d.removed)-limit))
 			break
 		}
 		out = append(out, fmt.Sprintf("- %d %s", k, d.oldNames[k]))
 	}
 	for i, k := range d.renamed {
-		if i == max {
-			out = append(out, fmt.Sprintf("... %d more renamed", len(d.renamed)-max))
+		if i == limit {
+			out = append(out, fmt.Sprintf("... %d more renamed", len(d.renamed)-limit))
 			break
 		}
 		out = append(out, fmt.Sprintf("~ %d %s -> %s", k, d.oldNames[k], d.newNames[k]))

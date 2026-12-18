@@ -350,7 +350,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 
   **The older CVEs of the devices' software (the old tier, `oldtier.go`; `Deps.Reach`).** The window drops from the catalogue a CVE no list
   keeps, which left a device's old affected version unreported; the catalogue keeps those the devices' software names. Membership =
-  window ∪ kept ∪ pins ∪ (outside ∩ counted by a pass over every device in the last 7 days, published within ten years):
+  window ∪ kept ∪ pins ∪ (outside ∩ counted by a pass over every device in the last 7 days, published within ten years); the Linux operating systems are left out
+  (the kernel and the distributions, findings `oldTierSkips`: a distribution's package is judged by the distribution's data, and a
+  kernel's upstream ranges ignore the distributions' backports, so an older kernel CVE matched by version alone would mostly be noise):
   `feeds_cve_old(cve, last_reached)`, written by the prune from `Reach.CVEs` (the CVEs of the last pass's match set that counted every
   device; findings hands them over after such a pass, `ok` false until the first one after a start) and by the fill and the daily update for
   what they admit. The prune drops a row not counted within `oldReachGrace` (7 days: a deleted or re-identified device costs no refill), one

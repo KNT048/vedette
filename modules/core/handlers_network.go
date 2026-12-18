@@ -35,7 +35,8 @@ type NetHost interface {
 	NetConfirm(ctx context.Context, runID, requestID, actor string) (api.Run, error)
 	NetRevert(ctx context.Context, runID, requestID, actor string) (api.Run, error)
 	NetNTP(ctx context.Context, servers []string, requestID, actor string) (api.Run, error)
-	NetSpan(ctx context.Context, iface *string, requestID, actor string) (api.Run, error)
+	NetSpan(ctx context.Context, args api.NetSpanArgs, requestID, actor string) (api.Run, error)
+	NetRelease(ctx context.Context, requestID, actor string) (api.Run, error)
 	GetRun(ctx context.Context, runID string) (api.Run, error)
 	Events(ctx context.Context, runID string, after uint64) *client.Stream
 }
@@ -469,6 +470,8 @@ var spanBlockText = map[string]string{
 	api.SpanBlockConfigured:     "The box's own network settings give it an address, DHCP or routes.",
 	api.SpanBlockNetworkManager: "NetworkManager runs on this box: set the card up without an address there.",
 	api.SpanBlockNoNetworkd:     "systemd-networkd does not run on this box: bring the card up without an address in its own settings.",
+	api.SpanBlockRoleVM:         "A virtual machine uses it.",
+	api.SpanBlockRoleContainer:  "A container network is built on it.",
 }
 
 type netMgmtView struct {
@@ -537,6 +540,8 @@ type netView struct {
 	DecoyIPs   []string          `json:"decoy_ips"`
 	Pending    *netPendingView   `json:"pending"`
 	Unmanaged  *netUnmanagedView `json:"unmanaged"`
+	// UpdateNotice is the one-time notice that an update made the box keep its network cards set up by itself (until an administrator dismisses it).
+	UpdateNotice bool `json:"update_notice"`
 }
 
 const defaultNTPPool = "pool.ntp.org"
@@ -691,7 +696,9 @@ func (h *NetworkHandlers) view(ctx context.Context, fresh bool) (netView, error)
 		links = h.links(ctx)
 	}
 	saved := h.savedCard(ctx, st, sp)
-	return h.composeNet(st, rec, sp, saved, upkeepView(st, sp, saved, h.loadUpkeep(ctx), h.now()), h.spanStatus(ctx, st, sp), box, links), nil
+	nv := h.composeNet(st, rec, sp, saved, upkeepView(st, sp, saved, h.loadUpkeep(ctx), h.now()), h.spanStatus(ctx, st, sp), box, links)
+	nv.UpdateNotice = h.updateNotice(ctx, st)
+	return nv, nil
 }
 
 // spanStatus is the health of the mirrored traffic. What only a look at the traffic can say (other MACs, the last
@@ -987,14 +994,29 @@ func (h *NetworkHandlers) applyNTP(ctx context.Context, requestID, actor string,
 	return err
 }
 
+// spanHow is how a net.span call was made: proposal is core's own restore of the saved card (the host sets it only through its own
+// systemd-networkd file and answers span_needs_choice for any other owner), anyway is a person's choice of a card whose only block
+// is one they may override.
+type spanHow struct{ proposal, anyway bool }
+
 // applySpan sets the SPAN card of a box whose network is set outside Vedette (net.span; "" = none) and waits until the host is
 // done.
-func (h *NetworkHandlers) applySpan(ctx context.Context, requestID, actor, iface string) error {
-	var card *string
+func (h *NetworkHandlers) applySpan(ctx context.Context, requestID, actor, iface string, how spanHow) error {
+	args := api.NetSpanArgs{Proposal: how.proposal, Anyway: how.anyway}
 	if iface != "" {
-		card = &iface
+		args.Iface = &iface
 	}
-	run, err := h.host.NetSpan(ctx, card, requestID, actor)
+	run, err := h.host.NetSpan(ctx, args, requestID, actor)
+	if err != nil {
+		return h.netErr(ctx, err)
+	}
+	_, err = waitRunTo(ctx, h.log, h.host, run, netApplyLimit, false)
+	return err
+}
+
+// applyRelease asks the host to stop managing the SPAN card (net.release) and waits until it is done.
+func (h *NetworkHandlers) applyRelease(ctx context.Context, requestID, actor string) error {
+	run, err := h.host.NetRelease(ctx, requestID, actor)
 	if err != nil {
 		return h.netErr(ctx, err)
 	}
@@ -1466,7 +1488,7 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 		if iface != cur && listed {
 			var err error
 			if unmanaged {
-				err = h.applySpan(ctx, id, actor, iface)
+				err = h.applySpan(ctx, id, actor, iface, spanHow{})
 				applied = err == nil
 			} else {
 				err = h.apply(ctx, id, actor, d, nil)

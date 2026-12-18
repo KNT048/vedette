@@ -316,16 +316,40 @@ type faultHost struct {
 	spanCalls     atomic.Int32
 	spanActors    atomic.Value // []string, the actor of every net.span
 	spanErr       atomic.Value // error answered to net.span instead of the host's answer
+	spanArgs      atomic.Value // []api.NetSpanArgs, every net.span call
+	releaseCalls  atomic.Int32
+	releaseErr    atomic.Value                  // errBox answered to net.release
+	releaseOS     atomic.Pointer[api.NetSpanOS] // span_os the host reports after net.release
+	osOverride    atomic.Pointer[api.NetSpanOS] // span_os the host reports instead of its own
+	consent       atomic.Pointer[api.NetConsent]
+	cardBlock     atomic.Value // string: the span_block the host reports for eth1
 }
 
-func (f *faultHost) NetSpan(ctx context.Context, iface *string, requestID, actor string) (api.Run, error) {
+func (f *faultHost) NetSpan(ctx context.Context, args api.NetSpanArgs, requestID, actor string) (api.Run, error) {
 	f.spanCalls.Add(1)
+	f.spanArgs.Store(append(slices.Clone(f.spanArgsSeen()), args))
 	prev, _ := f.spanActors.Load().([]string)
 	f.spanActors.Store(append(slices.Clone(prev), actor))
 	if e, _ := f.spanErr.Load().(errBox); e.err != nil {
 		return api.Run{}, e.err
 	}
-	return f.NetHost.NetSpan(ctx, iface, requestID, actor)
+	return f.NetHost.NetSpan(ctx, args, requestID, actor)
+}
+
+func (f *faultHost) spanArgsSeen() []api.NetSpanArgs {
+	a, _ := f.spanArgs.Load().([]api.NetSpanArgs)
+	return a
+}
+
+// NetRelease plays net.release: the helper under test is the one of this tree, so the call is recorded and answered with the run of a
+// no-op net.span (nil card), which ends at once; releaseErr answers an error instead, and releaseOS is the span_os the host then reports.
+func (f *faultHost) NetRelease(ctx context.Context, requestID, actor string) (api.Run, error) {
+	f.releaseCalls.Add(1)
+	if e, _ := f.releaseErr.Load().(errBox); e.err != nil {
+		return api.Run{}, e.err
+	}
+	f.releaseOS.Store(&api.NetSpanOS{Status: api.NetSpanOSReleased})
+	return f.NetHost.NetSpan(ctx, api.NetSpanArgs{}, requestID, actor)
 }
 
 type errBox struct{ err error }
@@ -353,6 +377,21 @@ func (f *faultHost) StateNet(ctx context.Context) (api.NetState, error) {
 	}
 	if f.hideUnmanaged.Load() {
 		st.Unmanaged = nil
+	}
+	if o := f.osOverride.Load(); o != nil {
+		st.SpanOS = o
+	} else if o := f.releaseOS.Load(); o != nil {
+		st.SpanOS = o
+	}
+	if c := f.consent.Load(); c != nil {
+		st.Consent = c
+	}
+	if b, _ := f.cardBlock.Load().(string); b != "" {
+		for i := range st.Interfaces {
+			if st.Interfaces[i].Name == "eth1" {
+				st.Interfaces[i].SpanBlock = b
+			}
+		}
 	}
 	return st, err
 }

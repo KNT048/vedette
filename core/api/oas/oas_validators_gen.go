@@ -94886,6 +94886,8 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemID) Validate() error {
 		return nil
 	case "dhcp60":
 		return nil
+	case "ssdpserver":
+		return nil
 	case "httpserver":
 		return nil
 	case "httprealm":
@@ -94910,6 +94912,8 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) Validate() er
 	case "cdp":
 		return nil
 	case "dhcp60":
+		return nil
+	case "ssdpserver":
 		return nil
 	case "httpserver":
 		return nil
@@ -102127,6 +102131,8 @@ func (s InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) Validate() er
 	case "cdp":
 		return nil
 	case "dhcp60":
+		return nil
+	case "ssdpserver":
 		return nil
 	case "httpserver":
 		return nil

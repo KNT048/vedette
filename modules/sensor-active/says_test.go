@@ -174,3 +174,42 @@ func TestRerunSkipsCutAndStaleAnswers(t *testing.T) {
 }
 
 func store2(t time.Time) string { return store.FormatTS(t) }
+
+// A description of several lines (Cisco IOS: about 240 bytes in four lines) is handed over by its leading whole lines, not marked cut,
+// and an answer stored with it is handed back the same way after an upgrade.
+func TestSNMPMultiLineDescriptionIsKeptByWholeLines(t *testing.T) {
+	t.Parallel()
+	const ios = "Cisco IOS Software, C2960X Software (C2960X-UNIVERSALK9-M), Version 15.2(7)E8, RELEASE SOFTWARE (fc1)\r\n" +
+		"Technical Support: http://www.cisco.com/techsupport\r\nCopyright (c) 1986-2023 by Cisco Systems, Inc.\r\nCompiled Fri 24-Mar-23 02:15 by mcpre"
+	const want = "Cisco IOS Software, C2960X Software (C2960X-UNIVERSALK9-M), Version 15.2(7)E8, RELEASE SOFTWARE (fc1) Technical Support: http://www.cisco.com/techsupport"
+	r := &fakeReader{answer: func(_ context.Context, j sensorlink.SNMPJob) ([]sensorlink.SNMPAnswer, error) {
+		var out []sensorlink.SNMPAnswer
+		for _, tg := range j.Targets {
+			out = append(out, sensorlink.SNMPAnswer{Target: tg.IP, Status: sensorlink.SNMPStatusOK, Values: sensorlink.SNMPValues{SysDescr: ios, SysObjectID: ".1.3.6.1.4.1.9.1.1208"}})
+		}
+		return out, nil
+	}}
+	says := &saysSink{}
+	w := newSNMPWorld(t, r, func(c *sa.Config) { c.Says = says })
+	w.set("a-sw", v2c("s3cret-community"))
+	if _, err := w.svc.CheckSNMP(t.Context(), "admin@example.com", "a-sw"); err != nil {
+		t.Fatal(err)
+	}
+	descr := func(got []observe.Says) []observe.Says {
+		var out []observe.Says
+		for _, x := range got {
+			if x.Kind == observe.SaysSysDescr {
+				out = append(out, x)
+			}
+		}
+		return out
+	}
+	if got := descr(says.got()); len(got) != 1 || got[0].Text != want || got[0].Cut {
+		t.Fatalf("description handed over as %+v", got)
+	}
+	back := &saysSink{}
+	reopenWithSays(t, w, back).HandSaysBack(t.Context())
+	if got := descr(back.got()); len(got) != 1 || got[0].Text != want || got[0].Cut {
+		t.Errorf("stored description handed back as %+v", got)
+	}
+}

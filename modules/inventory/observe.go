@@ -329,6 +329,7 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 		created := map[string]string{}   // device → the source whose observation created it
 		ownAt := map[netip.Addr]string{} // address → the device of its own an agent's report there resolved to (handClaims)
 		touched := []string{}
+		named := map[string]bool{}        // devices a host name was heard of in this batch: their kept texts are masked again (remaskSays)
 		evidence := map[string]bool{}     // devices an observation found by its MAC, address or agent: only those run the join rules
 		before := map[string]deviceView{} // what the findings matcher reads of each device (matchView), before the batch
 		binds := map[string]cleanObs{}    // device → an observation of the agent that reported on it
@@ -404,6 +405,9 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 			} else if err := insertPruned(ctx, tx, id, c.field, c.value, c.source, c.conf, c.seenAt); err != nil {
 				return err
 			}
+			if c.field == "hostname" {
+				named[id] = true
+			}
 			if c.mac != "" && c.field != "mac" { // the MAC that found the device is itself an observation
 				if err := insertPruned(ctx, tx, id, "mac", c.mac, c.source, c.conf, c.seenAt); err != nil {
 					return err
@@ -444,6 +448,11 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 			changed, err := s.RecomputeAsset(ctx, tx, id)
 			if err != nil {
 				return err
+			}
+			if named[id] { // a host name heard now is masked in the texts the device said before (says.go)
+				if err := s.remaskSays(ctx, tx, id); err != nil {
+					return err
+				}
 			}
 			after, err := matchView(ctx, tx, id)
 			if err != nil {

@@ -378,6 +378,9 @@ func (s *Service) patchTx(ctx context.Context, tx *sql.Tx, o *outbox, actor, id 
 				if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET user_name = ? WHERE id = ?`, nullStr(*p.Name), id); err != nil {
 					return fmt.Errorf("inventory: set name: %w", err)
 				}
+				if err := s.remaskSays(ctx, tx, id); err != nil { // the name a person gives is masked in what the device said too
+					return err
+				}
 				renamed := deviceName(ctx, tx, id)
 				if err := s.auditTx(ctx, tx, actor, "inventory.rename", renamed, name+" → "+renamed); err != nil {
 					return err

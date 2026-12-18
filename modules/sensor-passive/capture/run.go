@@ -1009,7 +1009,11 @@ func (r *Runner) deliver(ctx context.Context, eng *Engine, batch []observe.Obser
 			}
 			seen[rj.Index] = true
 			later[rj.Index] = rj.Code == "budget_exhausted"
-			eng.CountDrop("observation_rejected")
+			if isSays(batch[rj.Index].Field) { // an older core does not know the says fields: invalid_item, counted apart
+				eng.CountDrop("says_rejected")
+			} else {
+				eng.CountDrop("observation_rejected")
+			}
 			r.log.WarnContext(ctx, "sensor-passive: core rejected an observation, dropped", "field", batch[rj.Index].Field, "reason", rj.Code)
 		}
 		var done, again []observe.Observation

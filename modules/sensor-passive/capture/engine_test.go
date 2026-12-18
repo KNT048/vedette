@@ -93,6 +93,10 @@ func TestLANDiscoveryFixture(t *testing.T) {
 		phone + " mac=" + phone + " @ 0.9",
 		laptop + " mac=" + laptop + " @192.168.10.24 0.9",
 		laptop + " vendor=Apple, Inc. @ 0.4",
+		// what the devices state about themselves, as says items: about the MAC only, no confidence (says.go)
+		pc + " says.dhcp60=MSFT 5.0 @ 0.0",
+		router + " says.ssdpserver=FRITZ!Box 7590 UPnP/1.0 AVM FRITZ!Box 7590 154.07.57 @ 0.0",
+		sw + " says.lldp=Juniper Networks, Inc. ex2300-24t Ethernet Switch, kernel JUNOS 18.2R3.4, Build date: 2019-08-30 12:00:00 UTC Copyright (c) 1996-2019 Juniper Networks, Inc. @ 0.0",
 	}
 	for _, w := range want {
 		if !got[w] {

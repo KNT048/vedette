@@ -172198,9 +172198,10 @@ type InventoryGetInventoryDevicesIDOKSuggestionsItem struct {
 	// The OS names a version, so Confirm can send it. A family alone ("Linux") is true but shown as
 	// information: saved as a person's OS it would replace what the device itself states later (INV-41).
 	OsConfirmable OptBool `json:"os_confirmable"`
-	// Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it
-	// announced), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page,
-	// its video stream and its sign-in prompt said to the box's own scan). The page says it in words.
+	// Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp,
+	// ssdpserver (what it announced: an mDNS record, an LLDP or CDP description, the SERVER line of a UPnP
+	// announcement), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web
+	// page, its video stream and its sign-in prompt said to the box's own scan). The page says it in words.
 	SourceKind InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind `json:"source_kind"`
 	// A device type id ("printer"), read from what the text says of the hardware only; Confirm sends it as
 	// PATCH kind, as the type editor does; only present while the device has no type.
@@ -172320,6 +172321,7 @@ const (
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDLldp       InventoryGetInventoryDevicesIDOKSuggestionsItemID = "lldp"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp        InventoryGetInventoryDevicesIDOKSuggestionsItemID = "cdp"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60     InventoryGetInventoryDevicesIDOKSuggestionsItemID = "dhcp60"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "ssdpserver"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "httpserver"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm  InventoryGetInventoryDevicesIDOKSuggestionsItemID = "httprealm"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver InventoryGetInventoryDevicesIDOKSuggestionsItemID = "rtspserver"
@@ -172334,6 +172336,7 @@ func (InventoryGetInventoryDevicesIDOKSuggestionsItemID) AllValues() []Inventory
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDLldp,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttprealm,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemIDRtspserver,
@@ -172354,6 +172357,8 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemID) MarshalText() ([]byte
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDCdp:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver:
 		return []byte(s), nil
@@ -172387,6 +172392,9 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) UnmarshalText(data [
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDDhcp60
 		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDSsdpserver
+		return nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemIDHttpserver
 		return nil
@@ -172401,9 +172409,10 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemID) UnmarshalText(data [
 	}
 }
 
-// Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it
-// announced), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page,
-// its video stream and its sign-in prompt said to the box's own scan). The page says it in words.
+// Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp,
+// ssdpserver (what it announced: an mDNS record, an LLDP or CDP description, the SERVER line of a UPnP
+// announcement), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web
+// page, its video stream and its sign-in prompt said to the box's own scan). The page says it in words.
 type InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind string
 
 const (
@@ -172413,6 +172422,7 @@ const (
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindLldp       InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "lldp"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp        InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "cdp"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60     InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "dhcp60"
+	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "ssdpserver"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "httpserver"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm  InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "httprealm"
 	InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind = "rtspserver"
@@ -172427,6 +172437,7 @@ func (InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) AllValues() []I
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindLldp,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60,
+		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttprealm,
 		InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindRtspserver,
@@ -172447,6 +172458,8 @@ func (s InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) MarshalText()
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindCdp:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver:
 		return []byte(s), nil
@@ -172479,6 +172492,9 @@ func (s *InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKind) UnmarshalTex
 		return nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindDhcp60
+		return nil
+	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver:
+		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindSsdpserver
 		return nil
 	case InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver:
 		*s = InventoryGetInventoryDevicesIDOKSuggestionsItemSourceKindHttpserver
@@ -185709,6 +185725,7 @@ const (
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindLldp       InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "lldp"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp        InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "cdp"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60     InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "dhcp60"
+	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSsdpserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "ssdpserver"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "httpserver"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm  InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "httprealm"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver InventoryPostInventoryDevicesIDSuggestionsKindDismissKind = "rtspserver"
@@ -185723,6 +185740,7 @@ func (InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) AllValues() []I
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindLldp,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60,
+		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSsdpserver,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttprealm,
 		InventoryPostInventoryDevicesIDSuggestionsKindDismissKindRtspserver,
@@ -185743,6 +185761,8 @@ func (s InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) MarshalText()
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindCdp:
 		return []byte(s), nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSsdpserver:
 		return []byte(s), nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver:
 		return []byte(s), nil
@@ -185775,6 +185795,9 @@ func (s *InventoryPostInventoryDevicesIDSuggestionsKindDismissKind) UnmarshalTex
 		return nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60:
 		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindDhcp60
+		return nil
+	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSsdpserver:
+		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindSsdpserver
 		return nil
 	case InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver:
 		*s = InventoryPostInventoryDevicesIDSuggestionsKindDismissKindHttpserver

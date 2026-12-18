@@ -808,6 +808,8 @@ restore_netplan() {
 		done
 	fi
 	rm -f "$STATE/netplan-handover"
+	# the host's record of the file it kept goes with the file (a kept record without the marker is deleted by the host at its start)
+	rm -f "$HOST_STATE/net/confirmed.json"
 }
 
 # ---- 6. bootstrap, start, wait ---------------------------------------------------------------------------------------

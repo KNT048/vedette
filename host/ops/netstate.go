@@ -390,6 +390,7 @@ func (o *Ops) readNet(ctx context.Context) (any, error) {
 		look.maxStale = roleCacheAge
 	}
 	st.Consent = o.consentView()
+	st.NetDrift = o.netDrift(ifaces)
 	st.Config.NTP = o.readNTP()
 	if p, ps := o.loadPending(); ps == pendOK && (o.netPending() || p.RebootAt != nil) {
 		st.Pending = &api.NetPending{RunID: p.RunID, RevertAt: p.RevertAt, RebootAt: p.RebootAt}

@@ -406,7 +406,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `unknown` | 404 | This link is not valid. | `POST /response/approve/{token}` |
 | `unknown_cve` | 404 | This CVE is not on the exploited list the box holds. The AI only explains CVEs the box has data for. | `POST /ai/cve/{id}/explain`; `POST /ai/cve/{id}/news` |
 
-#### HTTP 409 (126 codes)
+#### HTTP 409 (131 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -527,6 +527,11 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `span_network_managed` | 409 | Vedette manages this box's network: its SPAN port is set with the rest of the network. Backend: a box handed over between the read and the change; also Stop managing and Re-apply on such a box (host `span_network_managed`, 412). | `PUT /core/network/span`; `PUT /core/network/interfaces`; `POST /core/network/span/reapply`; `POST /core/network/span/release` |
 | `span_needs_choice` | 409 | The box needs your confirmation before it changes this card's network settings (a card that NetworkManager or no tool configures is set only after a person chose it: the host refuses core's own restore of the saved card). Host `span_needs_choice` (412). The span status then shows `blocked` with reason `needs_choice` and the action Re-apply. | `PUT /core/network/span` (restore by core, not shown to a person as an error) |
 | `management_not_set` | 409 | Vedette has not set up this box's network yet. Save the management address first, then change the other settings. Backend only: the host manages the network but has not written any configuration yet, so there is nothing to merge a SPAN port into (NTP needs none: `net.ntp`; a box whose network is set outside Vedette takes its SPAN port through `net.span`). | `PUT /core/network/span`; `PUT /core/network/interfaces` |
+| `management_drifted` | 409 | The network file Vedette keeps was changed outside Vedette. Restore it first, then change the settings. Backend: the file is missing or was edited and can be written back from the box's record (host `net_file_drifted`, 412; `state/net.net_drift.restorable`). | `PUT /core/network/management`; `PUT /core/network/span`; `PUT /core/network/interfaces` |
+| `net_record_changed` | 409 | The settings Vedette recorded for this box changed since the page was opened. Reload the page and look again (the host's own sentence; host 412). | `POST /core/network/management/restore` |
+| `net_file_changed` | 409 | The network file changed since the page was opened. Reload the page and look again (the host's own sentence; host 412). | `POST /core/network/management/restore` |
+| `net_restore_card_changed` | 409 | The network card of the record is not in this box any more, or it is a different card, so Vedette will not write the file back (the host's own sentence; host 412). | `POST /core/network/management/restore` |
+| `net_restore_runtime_differs` | 409 | The box is not running the recorded settings now, so Vedette will not write them back; set the address instead (the host's own sentence; host 412 at the request, or the end of the run when the gateway does not answer). | `POST /core/network/management/restore` |
 | `too_many_tokens` | 409 | There are already 500 enrollment tokens, the most there can be. Use Remove unused tokens (every token with no machine, made over an hour ago) or remove a token you no longer need, then create the install command again. | `POST /inventory/agents/tokens` (agent-intake INV-14) |
 | `wazuh_changed` | 409 | The Wazuh connection was changed or removed while this was checked. Enter the password and save again. | `PUT /inventory/agents/wazuh` with a blank password while another Save or Delete ran (agent-intake) |
 | `previous_revoked` | 409 | The previous version has been withdrawn by the project, so the box will not go back to it. Backend only: host `previous_revoked`; also `run.error` when the host refuses at run time. | `POST /core/updates/rollback` (`run.error`) |

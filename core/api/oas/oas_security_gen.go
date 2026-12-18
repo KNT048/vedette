@@ -140,6 +140,7 @@ var operationRolesSession = map[string][]string{
 	CorePostCoreMcpTokensOperation:                                   []string{},
 	CorePostCoreNetworkBoxAddressForgetOperation:                     []string{},
 	CorePostCoreNetworkManagementConfirmOperation:                    []string{},
+	CorePostCoreNetworkManagementRestoreOperation:                    []string{},
 	CorePostCoreNetworkManagementRevertOperation:                     []string{},
 	CorePostCoreNetworkNoticeDismissOperation:                        []string{},
 	CorePostCoreNetworkSpanReapplyOperation:                          []string{},

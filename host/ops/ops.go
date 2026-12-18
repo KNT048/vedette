@@ -434,7 +434,7 @@ func (o *Ops) Commands() []server.Command {
 	return []server.Command{
 		o.cmdOSCheck(), o.cmdOSInstall(), o.cmdAutoSecurity(), o.cmdTimezoneSet(), o.cmdReboot(), o.cmdRebootCancel(),
 		o.cmdBackupCreate(), o.cmdBackupRestore(), o.cmdBackupPurge(), o.cmdLogsExport(),
-		o.cmdNetApply(), o.cmdNetConfirm(), o.cmdNetRevert(), o.cmdNetNTP(), o.cmdNetSpan(), o.cmdNetRelease(),
+		o.cmdNetApply(), o.cmdNetConfirm(), o.cmdNetRevert(), o.cmdNetNTP(), o.cmdNetSpan(), o.cmdNetRelease(), o.cmdNetRestore(),
 		o.cmdDecoyAdd(), o.cmdDecoyRemove(), o.cmdDecoySetPorts(),
 		o.cmdContainerStart(), o.cmdContainerStop(), o.cmdContainerPull(), o.cmdContainerRollback(),
 		o.cmdHostSelfUpdate(), o.cmdZapBaseline(), o.cmdZapActive(), o.cmdZapStop(), o.cmdZapPrepare(),
@@ -547,6 +547,7 @@ func (o *Ops) Start(ctx context.Context, n Notifier) {
 	hpReady := o.startHP(ctx) // before recoverNet: a revert at start re-applies the decoys into it
 	<-aaDone                  // within startHP's share of the start budget: 20 s < 120 s (vedette-host.service)
 	o.recoverNet(ctx)
+	o.recordAtStart(ctx) // the record of the confirmed network file: adopted, dropped or reported; never while a change waits
 	o.startedAt = o.d.Now()
 	o.decideNetOwn(ctx) // the consent step: before the SPAN upkeep and before adoptHostPackage writes versions.json
 	o.recoverTaken(ctx) // a take-over of an ifupdown stanza the last run died in the middle of: put back before any look

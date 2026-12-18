@@ -55,6 +55,7 @@ const (
 	CodeSpanNetworkManaged    = "span_network_managed"
 	CodeSpanNotApplied        = "span_not_applied"
 	CodeSpanNeedsChoice       = "span_needs_choice"
+	CodeManagementDrifted     = "management_drifted"
 )
 
 // msgNothingPending is what a confirm or a cancel says when no change waits.

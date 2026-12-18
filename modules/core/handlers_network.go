@@ -37,6 +37,7 @@ type NetHost interface {
 	NetNTP(ctx context.Context, servers []string, requestID, actor string) (api.Run, error)
 	NetSpan(ctx context.Context, args api.NetSpanArgs, requestID, actor string) (api.Run, error)
 	NetRelease(ctx context.Context, requestID, actor string) (api.Run, error)
+	NetRestore(ctx context.Context, expectedSHA, foundSHA, requestID, actor string) (api.Run, error)
 	GetRun(ctx context.Context, runID string) (api.Run, error)
 	Events(ctx context.Context, runID string, after uint64) *client.Stream
 }
@@ -539,6 +540,38 @@ type netUnmanagedView struct {
 	Files  []string `json:"files"`
 }
 
+// netDriftView is the host's net_drift as the screen shows it.
+type netDriftView struct {
+	State       string            `json:"state"`
+	Restorable  bool              `json:"restorable"`
+	Reason      *string           `json:"reason"`
+	Expected    *netDriftExpected `json:"expected"`
+	ExpectedSHA string            `json:"expected_sha"`
+	FoundSHA    string            `json:"found_sha"`
+	EditedCopy  *string           `json:"edited_copy"`
+	Foreign     []string          `json:"foreign"`
+}
+
+type netDriftExpected struct {
+	Iface   string   `json:"iface"`
+	Mode    string   `json:"mode"`
+	Address *string  `json:"address"`
+	Gateway *string  `json:"gateway"`
+	DNS     []string `json:"dns"`
+}
+
+func driftViewOf(d *api.NetDrift) *netDriftView {
+	if d == nil {
+		return nil
+	}
+	v := &netDriftView{State: d.State, Restorable: d.Restorable, ExpectedSHA: d.ExpectedSHA, FoundSHA: d.FoundSHA, Foreign: append([]string{}, d.Foreign...),
+		Reason: strOrNil(d.Reason), EditedCopy: strOrNil(d.EditedCopy)}
+	if e := d.Expected; e != nil {
+		v.Expected = &netDriftExpected{Iface: e.Mgmt.Iface, Mode: e.Mgmt.Mode, Address: strOrNil(e.Mgmt.Address), Gateway: strOrNil(e.Mgmt.Gateway), DNS: append([]string{}, e.Mgmt.DNS...)}
+	}
+	return v
+}
+
 type netView struct {
 	Interfaces []netIfaceView    `json:"interfaces"`
 	Management netMgmtView       `json:"management"`
@@ -551,6 +584,8 @@ type netView struct {
 	DecoyIPs   []string          `json:"decoy_ips"`
 	Pending    *netPendingView   `json:"pending"`
 	Unmanaged  *netUnmanagedView `json:"unmanaged"`
+	// ManagementDrift is set while the network file Vedette keeps is missing, edited or not a plain file (the host's net_drift).
+	ManagementDrift *netDriftView `json:"management_drift"`
 	// UpdateNotice is the one-time notice that an update made the box keep its network cards set up by itself (until an administrator dismisses it).
 	UpdateNotice bool `json:"update_notice"`
 }
@@ -669,6 +704,7 @@ func (h *NetworkHandlers) composeNet(st api.NetState, rec *pendingRecord, sp Spa
 	if u := st.Unmanaged; u != nil {
 		v.Unmanaged = &netUnmanagedView{Reason: u.Reason, Files: append([]string{}, u.Files...)}
 	}
+	v.ManagementDrift = driftViewOf(st.NetDrift)
 	if p := st.Pending; p != nil {
 		pv := &netPendingView{ExpiresAt: store.FormatTS(p.RevertAt.UTC()), WindowS: confirmWindow}
 		if rec != nil {
@@ -903,6 +939,12 @@ func currentDesired(st api.NetState) (d desired, ok bool) {
 	return d, true
 }
 
+// errManagementDrifted is the answer to a change while the host's network file is missing or edited and can be written back: the host
+// refuses the change too, because a revert of it would apply a state without that file.
+func errManagementDrifted() *apierr.Error {
+	return apierr.New(409, CodeManagementDrifted, "The network file Vedette keeps was changed outside Vedette. Restore it first, then change the settings.")
+}
+
 func errChangePending() *apierr.Error {
 	return apierr.New(409, CodeChangePending, "A change is waiting for confirmation. Confirm it from the new address or cancel it first.")
 }
@@ -1081,6 +1123,9 @@ func (h *NetworkHandlers) CorePutCoreNetworkManagement(ctx context.Context, req 
 	}
 	if st.Pending != nil {
 		return nil, errChangePending()
+	}
+	if d := st.NetDrift; d != nil && d.Restorable {
+		return nil, errManagementDrifted()
 	}
 	iface := mgmtIface(st)
 	if iface == "" {
@@ -1301,6 +1346,67 @@ func (h *NetworkHandlers) dropPending(ctx context.Context) {
 	}
 }
 
+// ---- POST /core/network/management/restore ----
+
+// CorePostCoreNetworkManagementRestore implements POST /core/network/management/restore (admin): the host writes its network file back
+// from its record of the last confirmed one. Nothing is applied or restarted and there is no confirmation window. The shas are the
+// page's own view of the record and the file, passed on as they came: core never refreshes them, so a second tab cannot restore over
+// a file that changed since.
+func (h *NetworkHandlers) CorePostCoreNetworkManagementRestore(ctx context.Context, req *oas.CorePostCoreNetworkManagementRestoreReq) (*oas.CorePostCoreNetworkManagementRestoreOK, error) {
+	c, err := callerOf(ctx, h.auth)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.needHost(); err != nil {
+		return nil, err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	st, err := h.state(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	if st.Pending != nil {
+		return nil, errChangePending()
+	}
+	detail := "no difference found"
+	if d := st.NetDrift; d != nil {
+		detail = d.State
+		if e := d.Expected; e != nil {
+			detail += ", " + e.Mgmt.Mode + " " + orDash(strOrNil(e.Mgmt.Address))
+		}
+		if d.EditedCopy != "" {
+			detail += ", copy " + d.EditedCopy
+		}
+	}
+	err = h.act(ctx, c, "network.management_restored", "management interface", detail, func(ctx context.Context, id, actor string) error {
+		run, err := h.host.NetRestore(ctx, req.ExpectedSha, req.FoundSha, id, actor)
+		if err != nil {
+			return h.restoreErr(ctx, err)
+		}
+		_, err = waitRun(ctx, h.log, h.host, run, netConfirmLimit)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.view(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	return asOAS[oas.CorePostCoreNetworkManagementRestoreOK](v)
+}
+
+// restoreErr is netErr with the host's own sentence for a refusal that is about the file (net_backend_unsupported there names another
+// netplan file or a link, not the installer).
+func (h *NetworkHandlers) restoreErr(ctx context.Context, err error) error {
+	var he *client.Error
+	if errors.As(err, &he) && he.Code == api.CodeNetBackendUnsupported {
+		return apierr.New(409, CodeNetBackendUnsupported, he.Message)
+	}
+	return h.netErr(ctx, err)
+}
+
 // ---- PUT /core/network/interfaces and /span ----
 
 // CorePutCoreNetworkInterfaces implements PUT /core/network/interfaces (admin): which card is the management one
@@ -1484,6 +1590,9 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 	// the management card untouched); a box Vedette manages through net.apply with the rest of its network.
 	viaSpan := !spanByApply(st)
 	if iface != cur && listed && !viaSpan && !ok {
+		if dr := st.NetDrift; dr != nil && dr.Restorable { // the file is gone, not never written: say what to do
+			return errManagementDrifted()
+		}
 		return errManagementNotSet()
 	}
 	if iface != cur && listed && st.Pending != nil {

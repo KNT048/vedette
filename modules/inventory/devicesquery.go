@@ -20,7 +20,8 @@ import (
 // SourceWords are the words of the search's source: filter and of DeviceRow.sources, in this order (contract.ts DeviceSource).
 // scan is nmap or a vulnerability scan. osquery and Wazuh both write source agent: osquery is the device its node key is bound to
 // (inv_asset.agent_key), Wazuh a device at an address or MAC the saved Wazuh connection delivered to (Config.WazuhAgents).
-var SourceWords = []string{"manual", "passive", "scan", "snmp", "osquery", "wazuh"}
+// recog is a device whose row shows a maker, model or type Recog applied (INV-67).
+var SourceWords = []string{"manual", "passive", "scan", "snmp", "osquery", "wazuh", "recog"}
 
 // DeviceFilter is the query of the Devices search. Every set field narrows the list (AND); a list matches any of its values (OR).
 // The zero filter keeps every device (Devices, for the other modules: the honeypot names an ignored device too).
@@ -39,6 +40,10 @@ type DeviceFilter struct {
 	// Scan keeps the devices included one by one ("included": their network scan stored on, whatever their scope says now) or those
 	// the box does not scan by itself ("off": ScanScope.On false); "" keeps both.
 	Scan string
+	// withApplied: the rows carry what they show from an applying source (Device.Applied), for the page and the export only.
+	withApplied bool
+	// appliedHits are the devices whose row shows an applied value that holds Q (filtered sets it before where).
+	appliedHits []string
 }
 
 // SoftwareWords reads the software filter: comma-separated words, lower case, each once, at most 80 characters each.
@@ -253,6 +258,9 @@ func (f DeviceFilter) where(sources map[string][]string, risks map[string]*Risk,
 			parts = append(parts, "EXISTS (SELECT 1 FROM inv_software sm WHERE sm.asset_id = a.id AND sm.source = 'manual' AND sm.state = 'present' AND lower(sm.vendor) || '|' || lower(sm.product) IN (SELECT value FROM json_each(?)))")
 			qa = append(qa, jsonList(keys))
 		}
+		if len(f.appliedHits) > 0 { // a maker, model or type the row shows from an applying source (INV-67)
+			parts, qa = append(parts, "a.id IN (SELECT value FROM json_each(?))"), append(qa, jsonList(f.appliedHits))
+		}
 		// any of the device's other addresses (INV-57)
 		parts, qa = append(parts, "EXISTS (SELECT 1 FROM inv_asset_address xa WHERE xa.asset_id = a.id AND instr(coalesce(xa.ip, ''), ?) > 0)"), append(qa, f.Q)
 		if hex, ok := macFragment(f.Q); ok {
@@ -344,6 +352,9 @@ func (s *Service) deviceSources(ctx context.Context, q querier) (map[string][]st
 func (d Device) shows(q string) bool {
 	has := func(v string) bool { return strings.Contains(strings.ToLower(v), strings.ToLower(q)) }
 	if has(deref(d.UserName)) || has(deref(d.Hostname)) || d.IP != noIP && strings.Contains(d.IP, q) || has(obsValue(d.Vendor)) || has(obsValue(d.Model)) || has(obsValue(d.OS)) {
+		return true
+	}
+	if d.Applied != nil && slices.ContainsFunc(d.Applied.Fields(), func(f [2]string) bool { return has(f[1]) }) {
 		return true
 	}
 	if hex, ok := macFragment(q); ok && strings.Contains(deref(d.MAC), hex) {

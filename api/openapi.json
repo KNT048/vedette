@@ -74161,7 +74161,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Comma-separated: manual, passive, scan, snmp, osquery, wazuh. Unknown value: 400 bad_filter",
+              "description": "Comma-separated: manual, passive, scan, snmp, osquery, wazuh, recog. Unknown value: 400 bad_filter",
               "type": "string",
               "maxLength": 200
             }
@@ -75123,8 +75123,10 @@
                                 "scan",
                                 "snmp",
                                 "osquery",
-                                "wazuh"
-                              ]
+                                "wazuh",
+                                "recog"
+                              ],
+                              "description": "recog: the row shows a maker, model or type Recog applied from what the device says (INV-67)"
                             },
                             "description": "Every source that told Vedette something about the device and is still kept (its details, software or open ports), plus manual for a device added manually, in the order of DeviceSource (#849 source: filter, #829 sources of the device page)"
                           },
@@ -75236,6 +75238,249 @@
                             "required": [
                               "reason"
                             ],
+                            "additionalProperties": false
+                          },
+                          "applied": {
+                            "description": "What the row shows from an applying source, not confirmed; absent when none",
+                            "type": "object",
+                            "properties": {
+                              "vendor": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "enum": [
+                                      "recog",
+                                      "ai"
+                                    ],
+                                    "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+                                  },
+                                  "value_key": {
+                                    "type": "string",
+                                    "description": "What Not this sends back (POST …/identity/{field}/not-this)"
+                                  },
+                                  "text_kind": {
+                                    "description": "Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua …)",
+                                    "type": "string",
+                                    "enum": [
+                                      "sysdescr",
+                                      "sysobjid",
+                                      "mdns",
+                                      "lldp",
+                                      "cdp",
+                                      "dhcp60",
+                                      "ssdpserver",
+                                      "sipua",
+                                      "webua",
+                                      "httpserver",
+                                      "httprealm",
+                                      "rtspserver",
+                                      "upnpdesc"
+                                    ]
+                                  },
+                                  "certainty": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "heard_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                    "description": "When the text was last heard"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "source",
+                                  "value_key",
+                                  "certainty",
+                                  "heard_at"
+                                ],
+                                "additionalProperties": false,
+                                "description": "A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value"
+                              },
+                              "model": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "enum": [
+                                      "recog",
+                                      "ai"
+                                    ],
+                                    "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+                                  },
+                                  "value_key": {
+                                    "type": "string",
+                                    "description": "What Not this sends back (POST …/identity/{field}/not-this)"
+                                  },
+                                  "text_kind": {
+                                    "description": "Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua …)",
+                                    "type": "string",
+                                    "enum": [
+                                      "sysdescr",
+                                      "sysobjid",
+                                      "mdns",
+                                      "lldp",
+                                      "cdp",
+                                      "dhcp60",
+                                      "ssdpserver",
+                                      "sipua",
+                                      "webua",
+                                      "httpserver",
+                                      "httprealm",
+                                      "rtspserver",
+                                      "upnpdesc"
+                                    ]
+                                  },
+                                  "certainty": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "heard_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                    "description": "When the text was last heard"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "source",
+                                  "value_key",
+                                  "certainty",
+                                  "heard_at"
+                                ],
+                                "additionalProperties": false,
+                                "description": "A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value"
+                              },
+                              "os": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "enum": [
+                                      "recog",
+                                      "ai"
+                                    ],
+                                    "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+                                  },
+                                  "value_key": {
+                                    "type": "string",
+                                    "description": "What Not this sends back (POST …/identity/{field}/not-this)"
+                                  },
+                                  "text_kind": {
+                                    "description": "Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua …)",
+                                    "type": "string",
+                                    "enum": [
+                                      "sysdescr",
+                                      "sysobjid",
+                                      "mdns",
+                                      "lldp",
+                                      "cdp",
+                                      "dhcp60",
+                                      "ssdpserver",
+                                      "sipua",
+                                      "webua",
+                                      "httpserver",
+                                      "httprealm",
+                                      "rtspserver",
+                                      "upnpdesc"
+                                    ]
+                                  },
+                                  "certainty": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "heard_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                    "description": "When the text was last heard"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "source",
+                                  "value_key",
+                                  "certainty",
+                                  "heard_at"
+                                ],
+                                "additionalProperties": false,
+                                "description": "A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value"
+                              },
+                              "kind": {
+                                "description": "A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that one",
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "enum": [
+                                      "recog",
+                                      "ai"
+                                    ],
+                                    "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+                                  },
+                                  "value_key": {
+                                    "type": "string",
+                                    "description": "What Not this sends back (POST …/identity/{field}/not-this)"
+                                  },
+                                  "text_kind": {
+                                    "description": "Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua …)",
+                                    "type": "string",
+                                    "enum": [
+                                      "sysdescr",
+                                      "sysobjid",
+                                      "mdns",
+                                      "lldp",
+                                      "cdp",
+                                      "dhcp60",
+                                      "ssdpserver",
+                                      "sipua",
+                                      "webua",
+                                      "httpserver",
+                                      "httprealm",
+                                      "rtspserver",
+                                      "upnpdesc"
+                                    ]
+                                  },
+                                  "certainty": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "heard_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                    "description": "When the text was last heard"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "source",
+                                  "value_key",
+                                  "certainty",
+                                  "heard_at"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
                             "additionalProperties": false
                           }
                         },
@@ -77308,6 +77553,249 @@
                         "additionalProperties": false
                       },
                       "description": "Every address of the device, the main one first, then the others, the one seen last first: the device is found by any of them. Split off = POST /inventory/devices/{id}/split"
+                    },
+                    "applied": {
+                      "description": "What the page shows from an applying source, not confirmed; absent when none",
+                      "type": "object",
+                      "properties": {
+                        "vendor": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "recog",
+                                "ai"
+                              ],
+                              "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+                            },
+                            "value_key": {
+                              "type": "string",
+                              "description": "What Not this sends back (POST …/identity/{field}/not-this)"
+                            },
+                            "text_kind": {
+                              "description": "Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua …)",
+                              "type": "string",
+                              "enum": [
+                                "sysdescr",
+                                "sysobjid",
+                                "mdns",
+                                "lldp",
+                                "cdp",
+                                "dhcp60",
+                                "ssdpserver",
+                                "sipua",
+                                "webua",
+                                "httpserver",
+                                "httprealm",
+                                "rtspserver",
+                                "upnpdesc"
+                              ]
+                            },
+                            "certainty": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "heard_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When the text was last heard"
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "source",
+                            "value_key",
+                            "certainty",
+                            "heard_at"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value"
+                        },
+                        "model": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "recog",
+                                "ai"
+                              ],
+                              "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+                            },
+                            "value_key": {
+                              "type": "string",
+                              "description": "What Not this sends back (POST …/identity/{field}/not-this)"
+                            },
+                            "text_kind": {
+                              "description": "Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua …)",
+                              "type": "string",
+                              "enum": [
+                                "sysdescr",
+                                "sysobjid",
+                                "mdns",
+                                "lldp",
+                                "cdp",
+                                "dhcp60",
+                                "ssdpserver",
+                                "sipua",
+                                "webua",
+                                "httpserver",
+                                "httprealm",
+                                "rtspserver",
+                                "upnpdesc"
+                              ]
+                            },
+                            "certainty": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "heard_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When the text was last heard"
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "source",
+                            "value_key",
+                            "certainty",
+                            "heard_at"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value"
+                        },
+                        "os": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "recog",
+                                "ai"
+                              ],
+                              "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+                            },
+                            "value_key": {
+                              "type": "string",
+                              "description": "What Not this sends back (POST …/identity/{field}/not-this)"
+                            },
+                            "text_kind": {
+                              "description": "Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua …)",
+                              "type": "string",
+                              "enum": [
+                                "sysdescr",
+                                "sysobjid",
+                                "mdns",
+                                "lldp",
+                                "cdp",
+                                "dhcp60",
+                                "ssdpserver",
+                                "sipua",
+                                "webua",
+                                "httpserver",
+                                "httprealm",
+                                "rtspserver",
+                                "upnpdesc"
+                              ]
+                            },
+                            "certainty": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "heard_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When the text was last heard"
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "source",
+                            "value_key",
+                            "certainty",
+                            "heard_at"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value"
+                        },
+                        "kind": {
+                          "description": "A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that one",
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "recog",
+                                "ai"
+                              ],
+                              "description": "A source that applies an identity without a click: Recog's fingerprints of the device's own texts, or the AI layer's reading of them (INV-67)"
+                            },
+                            "value_key": {
+                              "type": "string",
+                              "description": "What Not this sends back (POST …/identity/{field}/not-this)"
+                            },
+                            "text_kind": {
+                              "description": "Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua …)",
+                              "type": "string",
+                              "enum": [
+                                "sysdescr",
+                                "sysobjid",
+                                "mdns",
+                                "lldp",
+                                "cdp",
+                                "dhcp60",
+                                "ssdpserver",
+                                "sipua",
+                                "webua",
+                                "httpserver",
+                                "httprealm",
+                                "rtspserver",
+                                "upnpdesc"
+                              ]
+                            },
+                            "certainty": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "heard_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When the text was last heard"
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "source",
+                            "value_key",
+                            "certainty",
+                            "heard_at"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -77743,6 +78231,214 @@
                 },
                 "required": [
                   "detected"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "outcome": {
+                      "description": "What came of the write for the findings of the devices it changed",
+                      "$ref": "#/components/schemas/Outcome"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inventory/devices/{id}/identity/{field}/not-this": {
+      "post": {
+        "operationId": "inventory_post_inventory_devices_id_identity_field_not_this",
+        "summary": "Not this: a person says the value an applying source shows (AppliedValue value_key) is not this device's. It is withdrawn at once and never applied again from that source or one ranked below it, in any spelling; it counts against the source's field (IdentityGate). One audit row. 400 bad_field or invalid; 404 not_found: no device",
+        "tags": [
+          "inventory"
+        ],
+        "x-stories": [
+          "S-INV-1"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vendor",
+                "model",
+                "os",
+                "kind"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "recog",
+                      "ai"
+                    ],
+                    "description": "The source the page showed the value from (AppliedValue source)"
+                  },
+                  "value_key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "AppliedValue value_key"
+                  }
+                },
+                "required": [
+                  "source",
+                  "value_key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "outcome": {
+                      "description": "What came of the write for the findings of the devices it changed",
+                      "$ref": "#/components/schemas/Outcome"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inventory/devices/{id}/identity/{field}/not-this/undo": {
+      "post": {
+        "operationId": "inventory_post_inventory_devices_id_identity_field_not_this_undo",
+        "summary": "Undo of Not this: the rejection is taken back and Recog applies the value again at once from the device's readings (every device's when the undo lifts a demotion). One audit row. 404 not_found: no device",
+        "tags": [
+          "inventory"
+        ],
+        "x-stories": [
+          "S-INV-1"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vendor",
+                "model",
+                "os",
+                "kind"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "recog",
+                      "ai"
+                    ],
+                    "description": "The source the page showed the value from (AppliedValue source)"
+                  },
+                  "value_key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "AppliedValue value_key"
+                  }
+                },
+                "required": [
+                  "source",
+                  "value_key"
                 ],
                 "additionalProperties": false
               }
@@ -79721,7 +80417,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Comma-separated: manual, passive, scan, snmp, osquery, wazuh. Unknown value: 400 bad_filter",
+              "description": "Comma-separated: manual, passive, scan, snmp, osquery, wazuh, recog. Unknown value: 400 bad_filter",
               "type": "string",
               "maxLength": 200
             }
@@ -79869,29 +80565,41 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "Values in the window: the last ones the source applied of the field, at most `window`"
+                            "description": "Values the source applied of the field in the window (a value rejected in it counts too)"
                           },
                           "rejected": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "Of them, the ones a person said Not this of"
+                            "description": "Of them, the ones a person said Not this of and did not take back"
                           },
                           "window": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "How many of the source's last applied values of the field count"
+                            "description": "Days the window covers: the last `window` days, or the `window` days before the field became a suggestion"
                           },
                           "limit": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "Rejections in the window that make the field a suggestion"
+                            "description": "Rejections in the window that, with `share`, make the field a suggestion"
+                          },
+                          "share": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Percent of the values in the window those rejections must be at least (5: 3 of 3 on a small box, 25 of 500 on a large one)"
                           },
                           "demoted": {
                             "type": "boolean",
-                            "description": "rejected >= limit: the field acts as a suggestion (its values withdrawn) until an admin resets the window"
+                            "description": "rejected >= limit and >= share % of applied: the field acts as a suggestion (its values withdrawn) until an admin resets it or an undo brings it under the bar; time alone does not lift it"
+                          },
+                          "demoted_at": {
+                            "description": "When the field became a suggestion; absent while it applies",
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
                         "required": [
@@ -79902,6 +80610,7 @@
                           "rejected",
                           "window",
                           "limit",
+                          "share",
                           "demoted"
                         ],
                         "additionalProperties": false,
@@ -79933,7 +80642,7 @@
     "/inventory/identity/gates/{source}/{field}/reset": {
       "post": {
         "operationId": "inventory_post_inventory_identity_gates_source_field_reset",
-        "summary": "Reset the window of one field of one applying source: the rejections counted so far stop counting, a field that became a suggestion applies again and the source reads its texts again at its next pass; each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no such source or field",
+        "summary": "Reset the window of one field of one applying source: the rejections counted so far stop counting, a field that became a suggestion applies again (Recog at once, from every device's readings) and the source reads its texts again at its next pass; each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no such source or field",
         "tags": [
           "inventory"
         ],
@@ -80003,29 +80712,41 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Values in the window: the last ones the source applied of the field, at most `window`"
+                      "description": "Values the source applied of the field in the window (a value rejected in it counts too)"
                     },
                     "rejected": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Of them, the ones a person said Not this of"
+                      "description": "Of them, the ones a person said Not this of and did not take back"
                     },
                     "window": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "How many of the source's last applied values of the field count"
+                      "description": "Days the window covers: the last `window` days, or the `window` days before the field became a suggestion"
                     },
                     "limit": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Rejections in the window that make the field a suggestion"
+                      "description": "Rejections in the window that, with `share`, make the field a suggestion"
+                    },
+                    "share": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Percent of the values in the window those rejections must be at least (5: 3 of 3 on a small box, 25 of 500 on a large one)"
                     },
                     "demoted": {
                       "type": "boolean",
-                      "description": "rejected >= limit: the field acts as a suggestion (its values withdrawn) until an admin resets the window"
+                      "description": "rejected >= limit and >= share % of applied: the field acts as a suggestion (its values withdrawn) until an admin resets it or an undo brings it under the bar; time alone does not lift it"
+                    },
+                    "demoted_at": {
+                      "description": "When the field became a suggestion; absent while it applies",
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     }
                   },
                   "required": [
@@ -80036,6 +80757,7 @@
                     "rejected",
                     "window",
                     "limit",
+                    "share",
                     "demoted"
                   ],
                   "additionalProperties": false,
@@ -80474,7 +81196,7 @@
                   "properties": {
                     "enabled": {
                       "type": "boolean",
-                      "description": "Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once"
+                      "description": "Texts are read, suggestions shown and Recog applies the fields its gate allows; on until an admin turns it off. Off takes effect at once and withdraws every value Recog applied"
                     }
                   },
                   "required": [
@@ -80499,7 +81221,7 @@
       },
       "put": {
         "operationId": "inventory_put_inventory_recog",
-        "summary": "Turn suggestions on or off (takes effect at once; the kept texts expire on their own). One audit row",
+        "summary": "Turn Recog on or off: its suggestions and the values it applies. Off takes effect at once and withdraws every applied value (one audit row with the count); on applies them again from the kept readings. The kept texts expire on their own. One audit row",
         "tags": [
           "inventory"
         ],
@@ -80516,7 +81238,7 @@
                 "properties": {
                   "enabled": {
                     "type": "boolean",
-                    "description": "Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once"
+                    "description": "Texts are read, suggestions shown and Recog applies the fields its gate allows; on until an admin turns it off. Off takes effect at once and withdraws every value Recog applied"
                   }
                 },
                 "required": [
@@ -80537,7 +81259,7 @@
                   "properties": {
                     "enabled": {
                       "type": "boolean",
-                      "description": "Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once"
+                      "description": "Texts are read, suggestions shown and Recog applies the fields its gate allows; on until an admin turns it off. Off takes effect at once and withdraws every value Recog applied"
                     }
                   },
                   "required": [

@@ -145,6 +145,8 @@ type Service struct {
 	says  saysCounters
 	// gates is the gate table of the identity applier (appliedgate.go): appliedGates; a test stands in its own.
 	gates gateTable
+	// reapply is each applying source's hook for "derive its values again now" (OnReapply), set while wiring.
+	reapply map[AppliedSource]func(ctx context.Context, assetID string)
 
 	retMu sync.Mutex
 	ret   retention // the prune job's unbroken-run state (retention.go)
@@ -167,6 +169,7 @@ func New(cfg Config) (*Service, error) {
 		s.log = slog.New(slog.DiscardHandler)
 	}
 	s.recogSet() // the fingerprints compile now, never under a write
+	s.OnReapply(SourceRecog, s.recogReapply)
 	return s, nil
 }
 

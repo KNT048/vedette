@@ -320,13 +320,15 @@ type Summary struct {
 // Device is a row of the device list (contract.ts DeviceRow).
 type Device struct {
 	AssetCore
-	Software      []Software  `json:"software"`
-	Suspicious    bool        `json:"suspicious"`
-	FindingsCount int         `json:"findings_count"`
-	Risk          *Risk       `json:"risk"` // the device's risk marker, nil when clean
-	Summary       *Summary    `json:"summary"`
-	Sources       []string    `json:"sources"` // what feeds the device, in the words of the Devices search (#849, SourceWords); set by DevicesPage only
-	ident         []*Observed // current hostname and MAC observations: the summary of a device with no vendor, model or OS
+	Software      []Software `json:"software"`
+	Suspicious    bool       `json:"suspicious"`
+	FindingsCount int        `json:"findings_count"`
+	Risk          *Risk      `json:"risk"` // the device's risk marker, nil when clean
+	Summary       *Summary   `json:"summary"`
+	Sources       []string   `json:"sources"` // what feeds the device, in the words of the Devices search (#849, SourceWords); set by DevicesPage only
+	// Applied is what the row shows from an applying source, not confirmed (INV-67); set by DevicesPage and the export only.
+	Applied *AppliedIdentity `json:"applied,omitempty"`
+	ident   []*Observed      // current hostname and MAC observations: the summary of a device with no vendor, model or OS
 	// observedHW is the maker and model the observations give, before a declared OS row fills them (fillDeclaredHardware): the naming rule
 	// reads these, as Names does, so a device is named alike on every page. nil on a Device not read by loadDevices.
 	observedHW *[2]string
@@ -378,6 +380,8 @@ type Detail struct {
 	// Agent: an osquery agent is bound to the device and the Agents module is on, so removing it asks whether to stop the agent too
 	// (DeleteDevice).
 	Agent bool `json:"agent"`
+	// Applied is what the page shows from an applying source, not confirmed (INV-67); set by DetailPage only.
+	Applied *AppliedIdentity `json:"applied,omitempty"`
 }
 
 // Counts are the numbers behind the filter chips of the device list.

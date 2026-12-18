@@ -90,7 +90,7 @@ func TestContract_INV13_ImportWithScanAndTheExportRoundTrip(t *testing.T) {
 		}
 		return lines[i]
 	}
-	if !strings.HasSuffix(row("first"), ",off,follow") || !strings.HasSuffix(row("second"), ",on,never") || !strings.HasSuffix(row("public"), ",default,follow") {
+	if !strings.HasSuffix(row("first"), ",off,follow,") || !strings.HasSuffix(row("second"), ",on,never,") || !strings.HasSuffix(row("public"), ",default,follow,") {
 		t.Fatalf("export rows: %q %q %q", row("first"), row("second"), row("public"))
 	}
 

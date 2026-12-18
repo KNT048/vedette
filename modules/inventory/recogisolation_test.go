@@ -29,19 +29,20 @@ import (
 //
 // A new reader fails the test until its function is reviewed into the list.
 var recogReaders = []string{
-	"core/recog/",                   // the engine itself
-	"content/recog/",                // its data
-	"modules/inventory/recog.go",    // derive, read, dismiss, switch, pass
-	"modules/inventory/says.go",     // intake, redaction, prune, merge and split moves
-	"modules/inventory/upnpdesc.go", // the reader and the redaction of a UPnP description's fields (no Recog file reads them)
-	"modules/inventory/service.go",  // the type of Config.Recog, the data a test stands in; nothing else
+	"core/recog/",                        // the engine itself
+	"content/recog/",                     // its data
+	"modules/inventory/recog.go",         // derive, read, dismiss, switch, pass
+	"modules/inventory/says.go",          // intake, redaction, prune, merge and split moves
+	"modules/inventory/upnpdesc.go",      // the reader and the redaction of a UPnP description's fields (no Recog file reads them)
+	"modules/inventory/applied_recog.go", // what Recog applies: its readings and the device's descriptions, into the applier's own table
+	"modules/inventory/service.go",       // the type of Config.Recog, the data a test stands in; nothing else
 	"modules/core/export_policy.go",
 	"scripts/recog/",
 }
 
 // recogUsers: "path" is every function of the file, "path:Func" one function ("(decl)": the declarations outside functions).
 var recogUsers = []string{
-	"modules/inventory/recog.go", "modules/inventory/says.go", "modules/inventory/upnpdesc.go",
+	"modules/inventory/recog.go", "modules/inventory/says.go", "modules/inventory/upnpdesc.go", "modules/inventory/applied_recog.go",
 	"modules/inventory/upnppolicy.go:UPnPPolicy", // nothing is asked of a device while suggestions are off: nothing would read the answer
 	"modules/inventory/reads.go:Detail",          // the suggestions of the page
 	"modules/inventory/types.go:(decl)",          // Detail.Suggestions

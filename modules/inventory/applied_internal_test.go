@@ -38,6 +38,7 @@ func newApplierEnv(t *testing.T) *applierEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(WaitRecogPasses) // before the database closes
 	all := map[string]gate{"vendor": gateApply, "model": gateApply, "os": gateLine, "kind": gateApply}
 	svc.gates = gateTable{
 		SourceRecog: {"sysdescr": all, "lldp": suggestOnly},
@@ -559,6 +560,7 @@ func TestJoinMovesAppliedAndRejected(t *testing.T) {
 	e.device("into", "", "", "")
 	e.device("from", "", "", "")
 	evFrom := e.reading("from", "dhcp60", "fp9") // a reading a join moves (its text is not kept)
+	e.exec(`UPDATE inv_recog SET value = 'Acme' WHERE asset_id = 'from' AND fp = 'fp9'`)
 	e.svc.gates[SourceRecog]["dhcp60"] = map[string]gate{"vendor": gateApply, "model": gateApply, "kind": gateApply}
 	hFrom := e.text("from", "Acme AX100")
 	e.set("from", SourceRecog, val("vendor", "Acme", evFrom, e.ts()))
@@ -619,7 +621,7 @@ func TestLapseJobWithdrawsEverySource(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.identity_withdrawn' AND detail LIKE '%no longer heard%'`); n != 2 {
 		t.Errorf("lapse audits = %d", n)
 	}
-	e.svc.gates = appliedGates // a revision that applies nothing any more
+	e.svc.gates = gateTable{SourceRecog: {"sysdescr": suggestOnly}, SourceAI: {"*": suggestOnly}} // a revision that applies nothing any more
 	if err := e.svc.IdentityLapse(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -673,59 +675,66 @@ func TestSensorsCannotWriteAppliedSources(t *testing.T) {
 	}
 }
 
-// The window of a source's field: 1 rejection of the last 10 values keeps it applying, 2 make it a suggestion (its values withdrawn
-// from every device, one audit row, the gate says so); with fewer than 10 values 2 do too; an admin's reset lifts it.
-func TestDemotionAtTwoOfTheLastTen(t *testing.T) {
+// The window of a source's field is its values of the last 30 days: three rejections that are at least 5 % of them make it a
+// suggestion (its values withdrawn from every device, one audit row, the gate says so). A small box needs all three (3 of 3), a large
+// one the share (3 of 500 does not, 25 of 500 does); rejections older than the window do not count. An admin's reset lifts it.
+func TestDemotionByShareOfThirtyDays(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name     string
 		values   int
 		rejected int
+		old      int // of the rejections, how many were given more than 30 days before the others
 		demoted  bool
 	}{
-		{"1 of 10", 10, 1, false},
-		{"2 of 10", 10, 2, true},
-		{"2 of 3", 3, 2, true},
-		{"1 of 3", 3, 1, false},
-		{"2 of 12, one of them out of the window", 12, 2, false},
+		{"3 of 3", 3, 3, 0, true},
+		{"2 of 3", 3, 2, 0, false},
+		{"3 of 500", 500, 3, 0, false},
+		{"25 of 500", 500, 25, 0, true},
+		{"24 of 500", 500, 24, 0, false},
+		{"3 of 3, two of them before the window", 3, 3, 2, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			e := newApplierEnv(t)
-			for i := range tc.values {
-				id := fmt.Sprintf("d%02d", i)
-				e.device(id, "", "", "")
-				ev := e.reading(id, "sysdescr", "fp1")
-				e.set(id, SourceRecog, val("model", fmt.Sprintf("AX%d", i), ev, e.ts()), val("vendor", "Acme", ev, e.ts()))
-				e.now = e.now.Add(time.Second)
-			}
-			var rejected []int // the newest values, or the oldest (out of the window by then) and the newest
-			for i := range tc.rejected {
-				rejected = append(rejected, tc.values-1-i)
-			}
-			if tc.values > identityWindow {
-				rejected[len(rejected)-1] = 0
-			}
-			for _, i := range rejected {
-				if err := e.svc.RejectApplied(t.Context(), "op@example.test", fmt.Sprintf("d%02d", i), "model", fmt.Sprintf("AX%d", i), SourceRecog); err != nil {
+			reject := func(i int) {
+				t.Helper()
+				if err := e.svc.RejectApplied(t.Context(), "op@example.test", fmt.Sprintf("d%03d", i), "model", fmt.Sprintf("AX%d", i), SourceRecog); err != nil {
 					t.Fatal(err)
 				}
 			}
-			gates, err := e.svc.IdentityGates(t.Context())
-			if err != nil {
-				t.Fatal(err)
+			apply := func(i int) {
+				t.Helper()
+				id := fmt.Sprintf("d%03d", i)
+				e.device(id, "", "", "")
+				ev := e.reading(id, "sysdescr", "fp1")
+				e.set(id, SourceRecog, val("model", fmt.Sprintf("AX%d", i), ev, e.ts()), val("vendor", "Acme", ev, e.ts()))
 			}
-			var g IdentityGate
-			for _, x := range gates {
-				if x.Source == "recog" && x.Field == "model" {
-					g = x
+			first := 0
+			if tc.old > 0 { // values applied and rejected long ago, then the others 31 days later
+				for i := range tc.old {
+					apply(i)
+					reject(i)
 				}
+				e.now = e.now.Add(31 * 24 * time.Hour)
+				first = tc.old
 			}
-			if g.Demoted != tc.demoted || g.Window != identityWindow || g.Limit != identityDemoteAt || !g.On || g.Applied != min(tc.values, identityWindow) {
+			for i := first; i < tc.values; i++ {
+				apply(i)
+			}
+			for i := first; i < first+tc.rejected-tc.old; i++ {
+				reject(i)
+			}
+			g := e.gate(SourceRecog, "model")
+			if g.Demoted != tc.demoted || g.Window != identityWindowDays || g.Limit != identityDemoteAt || g.Share != identitySharePct || !g.On {
 				t.Fatalf("gate = %+v", g)
 			}
+			want := tc.values - tc.rejected // each rejected value is withdrawn from its device; a demotion withdraws them all
+			if tc.demoted {
+				want = 0
+			}
 			models := e.count(`SELECT count(*) FROM inv_identity_applied WHERE source = 'recog' AND field = 'model'`)
-			if tc.demoted != (models == 0) || e.count(`SELECT count(*) FROM inv_identity_applied WHERE field = 'vendor'`) != tc.values {
+			if models != want || e.count(`SELECT count(*) FROM inv_identity_applied WHERE field = 'vendor'`) != tc.values {
 				t.Errorf("models applied %d, demoted %v", models, tc.demoted)
 			}
 			if got := e.audits("inventory.identity_source_demoted"); (got == 1) != tc.demoted {
@@ -734,16 +743,19 @@ func TestDemotionAtTwoOfTheLastTen(t *testing.T) {
 			if !tc.demoted {
 				return
 			}
+			e.now = e.now.Add(60 * 24 * time.Hour) // a demotion stays until a person lifts it, however old its answers grow
 			e.device("new", "", "", "")
 			ev := e.reading("new", "sysdescr", "fp1")
-			if e.set("new", SourceRecog, val("model", "NEW1", ev, e.ts())) {
-				t.Error("a demoted field applied")
+			if e.set("new", SourceRecog, val("model", "NEW1", ev, e.ts())) || !e.gate(SourceRecog, "model").Demoted {
+				t.Error("a demoted field applied after its answers aged")
 			}
 			e.exec(`INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES ('pass:says', 'r1', ?1, 'system')`, e.ts())
 			if _, err := e.svc.ResetIdentityGate(t.Context(), "op@example.test", SourceRecog, "model"); err != nil {
 				t.Fatal(err)
 			}
-			if !e.set("new", SourceRecog, val("model", "NEW1", ev, e.ts())) || e.audits("inventory.identity_gate_reset") != 1 {
+			WaitRecogPasses()
+			e.set("new", SourceRecog, val("model", "NEW1", ev, e.ts()))
+			if !slices.Contains(e.applied("new", SourceRecog), "model=NEW1") || e.gate(SourceRecog, "model").Demoted || e.audits("inventory.identity_gate_reset") != 1 {
 				t.Error("the reset did not lift it")
 			}
 			if e.count(`SELECT count(*) FROM inv_recog_state WHERE key = 'pass:says'`) != 0 {
@@ -753,7 +765,23 @@ func TestDemotionAtTwoOfTheLastTen(t *testing.T) {
 	}
 }
 
-// An undone rejection takes its count back: a field demoted by two rejections applies again after one undo, with an audit row.
+// gate is the state of src's field as GET /inventory/identity/gates shows it.
+func (e *applierEnv) gate(src AppliedSource, field string) IdentityGate {
+	e.t.Helper()
+	gates, err := e.svc.IdentityGates(e.t.Context())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for _, g := range gates {
+		if g.Source == string(src) && g.Field == field {
+			return g
+		}
+	}
+	e.t.Fatalf("no gate %s %s", src, field)
+	return IdentityGate{}
+}
+
+// An undone rejection takes its count back: a field demoted by three rejections applies again after one undo, with an audit row.
 func TestUndoLiftsADemotion(t *testing.T) {
 	t.Parallel()
 	e := newApplierEnv(t)
@@ -762,7 +790,7 @@ func TestUndoLiftsADemotion(t *testing.T) {
 		e.device(id, "", "", "")
 		e.set(id, SourceRecog, val("model", fmt.Sprintf("AX%d", i), e.reading(id, "sysdescr", "fp1"), e.ts()))
 	}
-	for i := range 2 {
+	for i := range 3 {
 		if err := e.svc.RejectApplied(t.Context(), "op@example.test", fmt.Sprintf("d%d", i), "model", fmt.Sprintf("AX%d", i), SourceRecog); err != nil {
 			t.Fatal(err)
 		}
@@ -808,16 +836,25 @@ func TestValueKeyIsOneForEverySpelling(t *testing.T) {
 	}
 }
 
-// The gate table the box runs with applies nothing yet, and its shape holds what no revision may loosen: an OS only from the SNMP
-// description (never from a text heard on the network or a banner), no type from the AI layer.
-func TestNoSourceAppliesYet(t *testing.T) {
+// The gate table the box runs with applies exactly the source and fields that passed the bar (CONTRACT INV-67), and its shape holds
+// what no revision may loosen: an OS only from the SNMP description (never from a text heard on the network or a banner, never yet
+// at all), no type from the AI layer, nothing from the AI layer yet.
+func TestTheBoxGateTable(t *testing.T) {
 	t.Parallel()
+	want := map[string]bool{
+		"sysdescr vendor": true, "sysdescr model": true,
+		"lldp vendor": true, "lldp model": true, "lldp kind": true,
+		"mdns vendor": true, "mdns model": true, "mdns kind": true,
+		"sipua vendor": true, "sipua model": true,
+		"sysobjid vendor": true,
+	}
 	for src, rows := range appliedGates {
 		for kind, r := range rows {
 			for _, f := range appliedFields {
 				g := r[f]
-				if g == gateApply || g == gateLine {
-					t.Errorf("%s %s %s applies", src, kind, f)
+				applies := g == gateApply || g == gateLine
+				if applies != (src == SourceRecog && want[kind+" "+f]) {
+					t.Errorf("%s %s %s: gate %d", src, kind, f, g)
 				}
 				if f == "os" && kind != "sysdescr" && g != gateNever {
 					t.Errorf("%s %s: an OS from a text that is not the SNMP description is %d", src, kind, g)
@@ -836,13 +873,18 @@ func TestNoSourceAppliesYet(t *testing.T) {
 	e := newApplierEnv(t)
 	e.svc.gates = appliedGates
 	e.device("a1", "", "", "")
-	ev := e.reading("a1", "sysdescr", "fp1")
+	ev := e.reading("a1", "upnpdesc", "fp1")
 	if e.set("a1", SourceRecog, val("vendor", "Acme", ev, e.ts()), val("model", "AX100", ev, e.ts()), val("kind", "switch", ev, e.ts())) {
-		t.Error("the box's table applied a value")
+		t.Error("a suggestion-only kind applied a value")
 	}
 	gates, err := e.svc.IdentityGates(t.Context())
-	if err != nil || len(gates) != len(appliedSources)*len(appliedFields) || slices.ContainsFunc(gates, func(g IdentityGate) bool { return g.On || g.Demoted }) {
-		t.Errorf("gates = %+v, %v", gates, err)
+	if err != nil || len(gates) != len(appliedSources)*len(appliedFields) {
+		t.Fatalf("gates = %+v, %v", gates, err)
+	}
+	for _, g := range gates {
+		if on := g.Source == "recog" && g.Field != "os"; g.On != on || g.Demoted {
+			t.Errorf("gate %+v", g)
+		}
 	}
 }
 

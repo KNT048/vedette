@@ -61,20 +61,38 @@ func (s *Service) recogEnabled(ctx context.Context, q querier) (bool, error) {
 	return v != "false", nil
 }
 
-// SetRecogEnabled turns the reading of texts and the suggestions on or off (admin). Off takes effect at once: the device page shows
-// none and nothing new is read; the kept texts expire on their own. One audit row says who did it.
+// SetRecogEnabled turns the reading of texts, the suggestions and what Recog applies on or off (admin). Off takes effect at once: the
+// device page shows no suggestion, nothing new is read and every value Recog applied is withdrawn (WithdrawSource, paged); the kept
+// texts expire on their own. On applies again at once from the kept readings and has the texts read again at the next pass. One
+// audit row says who did it (and one how many devices lost a value).
 func (s *Service) SetRecogEnabled(ctx context.Context, actor string, on bool) error {
 	v := "true"
 	if !on {
 		v = "false"
 	}
-	return s.db.Write(ctx, func(tx *sql.Tx) error {
+	if err := s.db.Write(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES ('enabled', ?1, ?2, ?3)
 			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`, v, s.now(), actor); err != nil {
 			return fmt.Errorf("inventory: write the suggestions switch: %w", err)
 		}
+		if err := putSourceState(ctx, tx, actor, SourceRecog, on, s.now()); err != nil {
+			return err
+		}
+		if on {
+			if err := recogPassAgain(ctx, tx); err != nil {
+				return err
+			}
+		}
 		return s.auditTx(ctx, tx, actor, "inventory.suggestions_switch", "-", map[bool]string{true: "on", false: "off"}[on])
-	})
+	}); err != nil {
+		return err
+	}
+	if !on {
+		_, err := s.WithdrawSource(ctx, actor, SourceRecog, "Recog switched off")
+		return err
+	}
+	s.reapplied(ctx, []AppliedSource{SourceRecog}, "")
+	return nil
 }
 
 // derived is what reading a text gave.
@@ -215,7 +233,8 @@ func merge(a, b recog.Result) recog.Result {
 
 // rederive reads the texts a device keeps of the given kinds again and replaces its inv_recog rows of those kinds (a kind with no text
 // or no result keeps none). The readings of a DHCP vendor class are not touched: the text is not kept, so they cannot be read again.
-// Whatever path changed a device's texts (new text, expiry, merge, split, delete) ends here, so a reading never outlives its text.
+// Whatever path changed a device's texts (new text, expiry, merge, split, delete) ends here, so a reading never outlives its text,
+// and what Recog applies to the device (applyRecog) follows its readings.
 func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id string, kinds map[observe.SaysKind]bool) error {
 	rows, err := tx.QueryContext(ctx, `SELECT kind, text, mac, last_seen FROM inv_says WHERE asset_id = ? ORDER BY last_seen DESC, text_hash`, id)
 	if err != nil {
@@ -351,7 +370,7 @@ func (s *Service) rederive(ctx context.Context, tx *sql.Tx, d *deriver, id strin
 			}
 		}
 	}
-	return nil
+	return s.applyRecog(ctx, tx, id) // what Recog applies follows the readings (INV-67)
 }
 
 // webuaFP names the reading of a web request's family (no fingerprint of the data: the sensor's own token).
@@ -457,7 +476,13 @@ func (s *Service) RecogPassNeeded(ctx context.Context, source string) (bool, err
 	if err != nil {
 		return false, fmt.Errorf("inventory: read the suggestions pass: %w", err)
 	}
-	return v != set.Revision(), nil
+	return v != s.passRevision(set), nil
+}
+
+// passRevision is what a pass of the texts was made under: the data, the overlay, the deny list and the reading rules (the set's
+// revision) and the gate table and rules of what Recog applies (recogApplyRevision).
+func (s *Service) passRevision(set *recog.Set) string {
+	return set.Revision() + "+" + recogApplyRevision(s.gates)
 }
 
 // RecogPassDone records that source was read again under the current revision.
@@ -468,7 +493,7 @@ func (s *Service) RecogPassDone(ctx context.Context, source string) error {
 	}
 	return s.db.Write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4)
-			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`, "pass:"+source, set.Revision(), s.now(), systemActor)
+			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`, "pass:"+source, s.passRevision(set), s.now(), systemActor)
 		return err
 	})
 }
@@ -647,6 +672,16 @@ func (s *Service) suggestionsShown(ctx context.Context, q querier, a AssetCore, 
 	if err != nil {
 		return nil, nil, err
 	}
+	applied, err := appliedRowsOf(ctx, q, a.ID, SourceRecog) // a value Recog applies is on the page already: not offered again
+	if err != nil {
+		return nil, nil, err
+	}
+	for f := range applied {
+		if f == "kind" { // a reading's word for a type
+			f = "hint"
+		}
+		held[f] = true
+	}
 	disagree := osDisagree(byKind)
 	statedModels := func(except string) map[string]bool { // the models the other texts of the device name
 		m := map[string]bool{}
@@ -788,17 +823,8 @@ func keyField(f string) string {
 // older release can no longer run on this database.
 func (s *Service) rejectReadings(ctx context.Context, tx *sql.Tx, o *outbox, actor, id string, readings []suggestionRow) error {
 	srcs := atOrBelow(SourceRecog)
-	before := map[string]map[AppliedSource]bool{}
-	for _, r := range readings {
-		if f := keyField(r.field); slices.Contains(appliedFields, f) && before[f] == nil {
-			d, err := demotedOf(ctx, tx, srcs, f)
-			if err != nil {
-				return err
-			}
-			before[f] = d
-		}
-	}
 	now := s.now()
+	judged := map[string]bool{}
 	for _, r := range readings {
 		f := keyField(r.field)
 		key := ValueKey(f, r.value)
@@ -808,12 +834,13 @@ func (s *Service) rejectReadings(ctx context.Context, tx *sql.Tx, o *outbox, act
 		if err := rejectValue(ctx, tx, actor, id, f, key, srcs, now); err != nil {
 			return err
 		}
+		judged[f] = slices.Contains(appliedFields, f)
 	}
 	for _, f := range appliedFields {
-		if before[f] == nil {
+		if !judged[f] {
 			continue
 		}
-		if err := s.noteDemotions(ctx, tx, o, actor, srcs, f, before[f]); err != nil {
+		if _, err := s.judge(ctx, tx, o, actor, srcs, f); err != nil {
 			return err
 		}
 	}
@@ -948,6 +975,39 @@ func putSourceState(ctx context.Context, tx *sql.Tx, actor string, src AppliedSo
 	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES (?1, 'off', ?2, ?3)
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`, "applied:"+string(src), at, actor); err != nil {
 		return fmt.Errorf("inventory: switch a source off: %w", err)
+	}
+	return nil
+}
+
+// demotedKey is the inv_recog_state key that marks src's field a suggestion (its value: when it became one).
+func demotedKey(src AppliedSource, field string) string {
+	return "applied:demoted:" + string(src) + ":" + field
+}
+
+// demotedAt is when src's field became a suggestion by people's answers ("" while it applies).
+func demotedAt(ctx context.Context, q querier, src AppliedSource, field string) (string, error) {
+	var at string
+	err := q.QueryRowContext(ctx, `SELECT value FROM inv_recog_state WHERE key = ?`, demotedKey(src, field)).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("inventory: read whether a source's field is a suggestion: %w", err)
+	}
+	return at, nil
+}
+
+// putDemoted marks src's field a suggestion since at, or lets it apply again (at "").
+func putDemoted(ctx context.Context, tx *sql.Tx, src AppliedSource, field, at string) error {
+	if at == "" {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_recog_state WHERE key = ?`, demotedKey(src, field)); err != nil {
+			return fmt.Errorf("inventory: let a source's field apply again: %w", err)
+		}
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES (?1, ?2, ?2, ?3)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`, demotedKey(src, field), at, systemActor); err != nil {
+		return fmt.Errorf("inventory: make a source's field a suggestion: %w", err)
 	}
 	return nil
 }

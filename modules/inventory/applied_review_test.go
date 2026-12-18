@@ -225,11 +225,11 @@ func TestMergeKeepsTheRejectedCount(t *testing.T) {
 	}
 }
 
-// A merge that folds two rejections of one value into one lifts a demotion, with an audit row.
+// A merge that folds two rejections of one value into one lifts a demotion of three, with an audit row.
 func TestMergeThatFoldsTwoRejectionsIsAudited(t *testing.T) {
 	t.Parallel()
 	e := newApplierEnv(t)
-	for _, id := range []string{"a", "b"} {
+	for _, id := range []string{"a", "b", "c"} {
 		e.device(id, "", "", "")
 		e.set(id, SourceRecog, val("model", "AX1", e.reading(id, "sysdescr", "fp1"), e.ts()))
 		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "model", "AX1", SourceRecog); err != nil {
@@ -298,29 +298,32 @@ func TestMalformedValueDoesNotWithdrawTheRest(t *testing.T) {
 	}
 }
 
-// A rejection counts against the source's window also after the window was reset, and also when it names the OS by its name.
+// A rejection counts against the source's window also after the window was reset, and also when it names the OS by its name. (The
+// AI layer: an admin's reset has Recog apply again from its readings at once, the AI layer only when it next answers.)
 func TestRejectionsCountAfterAResetAndByName(t *testing.T) {
 	t.Parallel()
 	e := newApplierEnv(t)
-	for _, id := range []string{"d0", "d1"} {
+	for _, id := range []string{"d0", "d1", "d2"} {
 		e.device(id, "", "", "")
-		e.set(id, SourceRecog, e.osLine("juniper|junos os", "Juniper Junos OS 15.1R7.9", "15.1R7.9", e.reading(id, "sysdescr", "fp1")),
-			val("model", "AX"+id, e.reading(id, "sysdescr", "fp2"), e.ts()))
+		h := e.text(id, "Acme "+id)
+		e.set(id, SourceAI, e.osLine("juniper|junos os", "Juniper Junos OS 15.1R7.9", "15.1R7.9", h), val("model", "AX"+id, h, e.ts()))
 	}
-	if _, err := e.svc.ResetIdentityGate(t.Context(), "op@example.test", SourceRecog, "model"); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{"d0", "d1"} {
-		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "model", "AX"+id, SourceRecog); err != nil {
+	for _, f := range []string{"model", "os"} {
+		if _, err := e.svc.ResetIdentityGate(t.Context(), "op@example.test", SourceAI, f); err != nil {
 			t.Fatal(err)
 		}
-		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "os", "Juniper Junos OS 18.4R1", SourceRecog); err != nil {
+	}
+	for _, id := range []string{"d0", "d1", "d2"} {
+		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "model", "AX"+id, SourceAI); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "os", "Juniper Junos OS 18.4R1", SourceAI); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, f := range []string{"model", "os"} {
-		if d, err := fieldDemoted(t.Context(), e.db.Reader(), SourceRecog, f); err != nil || !d {
-			t.Errorf("%s: two rejections did not demote it (%v)", f, err)
+		if d, err := fieldDemoted(t.Context(), e.db.Reader(), SourceAI, f); err != nil || !d {
+			t.Errorf("%s: three rejections did not demote it (%v)", f, err)
 		}
 	}
 }
@@ -342,13 +345,13 @@ func TestUndoAsksForAPass(t *testing.T) {
 	}
 }
 
-// Taking back a "Not this" given by the OS name lifts exactly the count that rejection added to the window, so two such
-// answers that were both taken back leave the field applying.
+// Taking back a "Not this" given by the OS name lifts exactly the count that rejection added to the window, so three such
+// answers that were all taken back leave the field applying.
 func TestUndoByNameLiftsTheRejectionCount(t *testing.T) {
 	t.Parallel()
 	e := newApplierEnv(t)
 	const name = "Juniper Junos OS 15.1R7.9"
-	for _, id := range []string{"d0", "d1"} {
+	for _, id := range []string{"d0", "d1", "d2"} {
 		e.device(id, "", "", "")
 		e.set(id, SourceRecog, e.osLine("juniper|junos os", name, "15.1R7.9", e.reading(id, "sysdescr", "fp1")))
 		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "os", name, SourceRecog); err != nil {
@@ -356,15 +359,15 @@ func TestUndoByNameLiftsTheRejectionCount(t *testing.T) {
 		}
 	}
 	if d, err := fieldDemoted(t.Context(), e.db.Reader(), SourceRecog, "os"); err != nil || !d {
-		t.Fatalf("two rejections did not demote the field (%v)", err)
+		t.Fatalf("three rejections did not demote the field (%v)", err)
 	}
-	for _, id := range []string{"d0", "d1"} {
+	for _, id := range []string{"d0", "d1", "d2"} {
 		if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", id, "os", name, SourceRecog); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, rejected, err := window(t.Context(), e.db.Reader(), SourceRecog, "os"); err != nil || rejected != 0 {
-		t.Errorf("after two undos %d rejections are still counted (%v)", rejected, err)
+	if _, rejected, err := window(t.Context(), e.db.Reader(), SourceRecog, "os", e.ts()); err != nil || rejected != 0 {
+		t.Errorf("after the undos %d rejections are still counted (%v)", rejected, err)
 	}
 	if e.audits("inventory.identity_source_restored") == 0 {
 		t.Error("lifting the demotion left no audit row")
@@ -386,10 +389,10 @@ func TestUndoLiftsOnlyItsOwnCount(t *testing.T) {
 	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "d0", "os", "Juniper Junos OS 15.1R7.9", SourceRecog); err != nil {
 		t.Fatal(err)
 	}
-	if _, rejected, _ := window(t.Context(), e.db.Reader(), SourceRecog, "os"); rejected != 0 {
+	if _, rejected, _ := window(t.Context(), e.db.Reader(), SourceRecog, "os", e.ts()); rejected != 0 {
 		t.Errorf("os: %d still counted", rejected)
 	}
-	if _, rejected, _ := window(t.Context(), e.db.Reader(), SourceRecog, "model"); rejected != 1 {
+	if _, rejected, _ := window(t.Context(), e.db.Reader(), SourceRecog, "model", e.ts()); rejected != 1 {
 		t.Errorf("model: %d counted, want 1", rejected)
 	}
 }

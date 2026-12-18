@@ -76917,7 +76917,7 @@
                                 "description": "A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value"
                               },
                               "kind": {
-                                "description": "A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that one",
+                                "description": "A device type id, shown on the pages above a scan's guess. The stored type (Asset kind), which behaviour and scans read, never takes it",
                                 "type": "object",
                                 "properties": {
                                   "value": {
@@ -79231,7 +79231,7 @@
                           "description": "A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only where no person and no source that states the field holds a value"
                         },
                         "kind": {
-                          "description": "A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that one",
+                          "description": "A device type id, shown on the pages above a scan's guess. The stored type (Asset kind), which behaviour and scans read, never takes it",
                           "type": "object",
                           "properties": {
                             "value": {

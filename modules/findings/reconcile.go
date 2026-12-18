@@ -309,6 +309,9 @@ func openQuestions(qs, stored []Question) map[string]bool {
 			continue
 		}
 		was := byKey[q.key()]
+		if was.Detail.Version != "" && was.Detail.Version != q.Detail.Version {
+			was = Question{} // answered for another version: asked again (replaceQuestions), its answer is no word on this one
+		}
 		for _, cve := range append([]string{q.CVE}, q.Detail.CVEList...) {
 			if cve == "" || was.Answer != "" && (q.CVE != "" || slices.Contains(was.Detail.CVEList, cve)) {
 				continue

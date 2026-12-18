@@ -559,8 +559,10 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 			q.Cves = 1
 		}
 		if was, ok := have[k]; ok {
-			if was.Answer != "" && slices.ContainsFunc(q.Detail.CVEList, func(c string) bool { return !slices.Contains(was.Detail.CVEList, c) }) {
-				// a CVE the person did not answer for joined a group they answered: asked again, never decided by that answer
+			if was.Answer != "" && (slices.ContainsFunc(q.Detail.CVEList, func(c string) bool { return !slices.Contains(was.Detail.CVEList, c) }) ||
+				was.Detail.Version != "" && was.Detail.Version != q.Detail.Version) {
+				// a CVE the person did not answer for joined a group they answered, or the line moved to another version than the one they
+				// answered for (answeredFor: an answer is the person's word on that version only): asked again, never decided by that answer
 				if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ?, answer = NULL, answered_by = NULL, answered_at = NULL, answered_how = NULL, asked_at = ?
 					WHERE id = ?`, string(detail), q.Cves, q.CheckKey, store.FormatTS(now), was.ID); err != nil {
 					return fmt.Errorf("findings: asking a question again: %w", err)

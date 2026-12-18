@@ -181,7 +181,7 @@ func TestHeld_AnAnswersCloseOpensAgain(t *testing.T) {
 
 // openQuestions reads whether a question is answered from its stored row: a group question a person answered (Ignore questions
 // answers every question of a line) is not open for the CVEs it listed when answered, and a CVE answered under another kind is not
-// open either; a CVE that joined the group since is.
+// open either; a CVE that joined the group since is, and so is one answered for another version than the line has now.
 func TestOpenQuestions_AnsweredAsStored(t *testing.T) {
 	t.Parallel()
 	at := t0
@@ -190,14 +190,17 @@ func TestOpenQuestions_AnsweredAsStored(t *testing.T) {
 			Answer: AnswerNotAffected, AnsweredBy: "qa@example.com", AnsweredAt: at, AnsweredHow: AnsweredIgnored},
 		{ID: "q-2", AssetID: "a-1", SoftwareID: "s-1", CVE: "CVE-2024-0003", Kind: QuestionNoRangeData, Cves: 1,
 			Answer: AnswerNotAffected, AnsweredBy: "qa@example.com", AnsweredAt: at, AnsweredHow: AnsweredByPerson},
+		{ID: "q-3", AssetID: "a-1", SoftwareID: "s-1", CVE: "CVE-2024-0005", Kind: QuestionNoRangeData, Cves: 1, Detail: QuestionDetail{Version: "1.0"},
+			Answer: AnswerNotAffected, AnsweredBy: "qa@example.com", AnsweredAt: at, AnsweredHow: AnsweredByPerson},
 	}
 	asked := []Question{
 		{AssetID: "a-1", SoftwareID: "s-1", Kind: QuestionVersionNeeded, Cves: 2, Detail: QuestionDetail{CVEList: []string{"CVE-2024-0001", "CVE-2024-0002"}}},
 		{AssetID: "a-1", SoftwareID: "s-1", CVE: "CVE-2024-0003", Kind: QuestionNotComparable, Cves: 1},
 		{AssetID: "a-1", SoftwareID: "s-1", CVE: "CVE-2024-0004", Kind: QuestionNoRangeData, Cves: 1},
+		{AssetID: "a-1", SoftwareID: "s-1", CVE: "CVE-2024-0005", Kind: QuestionNoRangeData, Cves: 1, Detail: QuestionDetail{Version: "2.0"}},
 	}
 	got := openQuestions(asked, stored)
-	want := map[string]bool{lineKey("CVE-2024-0002", "s-1"): true, lineKey("CVE-2024-0004", "s-1"): true}
+	want := map[string]bool{lineKey("CVE-2024-0002", "s-1"): true, lineKey("CVE-2024-0004", "s-1"): true, lineKey("CVE-2024-0005", "s-1"): true}
 	if len(got) != len(want) {
 		t.Fatalf("open %v, want %v", got, want)
 	}
@@ -205,5 +208,32 @@ func TestOpenQuestions_AnsweredAsStored(t *testing.T) {
 		if !got[k] {
 			t.Fatalf("open %v, want %v", got, want)
 		}
+	}
+}
+
+// A person's answer is their word on the version they answered for: when the line moves to another version before the answer is read,
+// the question is asked again (its answer cleared) and the held finding stays held, at the next match and the one after, on both match
+// paths alike.
+func TestHeld_AnAnswerForAnotherVersionClosesNothing(t *testing.T) {
+	t.Parallel()
+	for _, pass := range []bool{true, false} {
+		t.Run(fmt.Sprintf("pass=%v", pass), func(t *testing.T) {
+			t.Parallel()
+			e, _, match := heldSSLWorld(t, pass)
+			answerAs(t, e, cveOldSSL, "")
+			ssl := silPkg("s-rssl", "OpenSSL", "OpenSSL", "3.0.8", "1:3.0.8-1.el9", "openssl", "openssl|openssl")
+			ssl.PkgOrigin = PkgOriginDistribution
+			e.device(Asset{ID: "a-1", Name: "host-01", OS: silRocky, AgentOS: silRocky, Software: []Software{ssl}})
+			for i := range 2 {
+				e.advance(time.Hour)
+				match()
+				if f := e.only(t); f.State != StateOpen || f.held() == "" {
+					t.Fatalf("match %d: an answer given for 3.0.7 decided 3.0.8: %+v", i+1, f)
+				}
+				if q := questionOf(t, e, cveOldSSL); q.ID == "" || q.Answer != "" || q.AnsweredHow != "" || q.Detail.Version != "3.0.8" {
+					t.Fatalf("match %d: the question of 3.0.8 is not asked again: %+v", i+1, q)
+				}
+			}
+		})
 	}
 }

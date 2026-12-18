@@ -826,8 +826,8 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, par
 				for i, f := range fixes {
 					from := start
 					if i > 0 {
-						if from = branchStart(f); from == "" {
-							continue // a plain release ("22.4R3") starts its own branch fixed: nothing of it is affected
+						if from = branchStartAfter(fixes[i-1], f); from == "" {
+							continue // a plain release ("22.4R3") that is the next branch starts it fixed: nothing of it is affected
 						}
 					}
 					r := Range{StartIncl: from, EndExcl: f, VersionType: typ, DefaultStatus: def}
@@ -1027,14 +1027,20 @@ func branchFixes(end string) ([]string, bool) {
 	return items, len(items) > 1
 }
 
-// branchStart is where the branch of a fixed release f of branchFixes starts: its R release when f is a service release of it
-// ("22.3R3" for "22.3R3-S1"), "" when f is the R release itself.
-func branchStart(f string) string {
-	m := junosFixRe.FindStringSubmatch(strings.ToUpper(f))
-	if m == nil || m[3] == "" {
+// branchStartAfter is where the row of fix f starts, after the row of the fix before it (prev): the release after the branch prev closes
+// ("18.4R2" for "18.4R3-S2" after "18.4R1-S7"), so a branch between two fixes stays affected (its fix is not listed). "" when f is a plain
+// release that is that next branch itself ("22.4R3" after "22.4R2-S1"): nothing of it is affected. Both are releases of branchFixes.
+func branchStartAfter(prev, f string) string {
+	p, n := junosFixRe.FindStringSubmatch(strings.ToUpper(prev)), junosFixRe.FindStringSubmatch(strings.ToUpper(f))
+	if p == nil || n == nil {
 		return ""
 	}
-	return f[:len(m[1])+1+len(m[2])]
+	pr, _ := strconv.Atoi(p[2])
+	r, _ := strconv.Atoi(n[2])
+	if n[3] == "" && pr+1 == r {
+		return ""
+	}
+	return n[1] + "R" + strconv.Itoa(pr+1)
 }
 
 // exceptRows reads an entry whose unlisted versions are affected (defaultStatus affected): each unaffected version it lists, alone or

@@ -96,7 +96,7 @@ const (
 	// far beyond the router's timeout of interactive calls. researchLayerTimeout bounds a whole layer, its paused turns and the box's
 	// page fetches included; a layer that runs out fails like a call that timed out (the line is asked again by a later run).
 	researchCallTimeout  = 8 * time.Minute  // a streamed answer of MaxStreamedAnswerTokens at about 70 tokens a second
-	researchLayerTimeout = 15 * time.Minute // a cut answer and its resend, or a few turns of the tool loop
+	researchLayerTimeout = 17 * time.Minute // a cut answer and its resend, or a few turns of the tool loop
 	researchPageBytes    = 4                // bytes per token of a fetched page's text into the prompt
 	researchDigestMax    = 24000
 	researchFactsMax     = 1500  // of researchDigestMax; findings sends whole facts within it (factsBudget)

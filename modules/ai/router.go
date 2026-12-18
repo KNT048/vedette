@@ -80,6 +80,16 @@ const MaxAnswerTokens = 16000
 // spent 15,700 tokens on one research answer after a cut at 12,000, and was cut again at 16,000).
 const MaxStreamedAnswerTokens = 32000
 
+// slowTokensPerSecond is the pace a request's wait assumes for its output limit: a slow model writes about this fast, a reasoning model
+// counting its thinking as output too.
+const slowTokensPerSecond = 50
+
+// callWait is how long one request with output limit n may take: the router's call timeout, or longer for a limit a slow model needs
+// more time to write.
+func (r *Router) callWait(n int) time.Duration {
+	return max(r.timeout, time.Duration(n/slowTokensPerSecond)*time.Second)
+}
+
 // answerCeiling is the ceiling of the output limit for profile p.
 func answerCeiling(p Profile) int {
 	if style, err := provider.StyleForKind(p.Kind, p.APIStyle); err == nil && style == provider.StyleOpenAI {
@@ -361,8 +371,10 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 			skipErr(errProfileCapSkip)
 			continue
 		}
-		actx, cancel := context.WithTimeout(ctx, max(r.timeout, req.Timeout))
-		resp, err := cl.Complete(actx, req)
+		sent := req
+		sent.Timeout = max(r.callWait(req.MaxTokens), req.Timeout) // the provider client bounds a request by this, not by its own 60 s
+		actx, cancel := context.WithTimeout(ctx, sent.Timeout)
+		resp, err := cl.Complete(actx, sent)
 		cancel()
 		if err != nil {
 			var pe *provider.Error
@@ -424,7 +436,8 @@ func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Prov
 		res.Attempts = append(res.Attempts, attempt)
 		return err
 	}
-	actx, cancel := context.WithTimeout(ctx, max(2*r.timeout, req.Timeout))
+	more.Timeout = max(2*r.timeout, r.callWait(more.MaxTokens), req.Timeout)
+	actx, cancel := context.WithTimeout(ctx, more.Timeout)
 	resp, err := cl.Complete(actx, more)
 	cancel()
 	first := res.Response.Usage

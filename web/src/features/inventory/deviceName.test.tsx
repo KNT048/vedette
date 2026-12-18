@@ -27,9 +27,35 @@ describe('a device named by what it is', () => {
     renderApp('/devices?q=source:recog', { role: 'admin' })
     const link = await screen.findByRole('link', { name: 'Brother DCP-T720DW' }, T)
     const row = link.closest('tr')!
-    expect(link.nextElementSibling).toHaveTextContent('not confirmed') // right after the name
-    expect(within(row).getByText('not confirmed')).toHaveAttribute('title', 'From its mDNS announcement')
+    // the marker follows the name on one line; the name's row wraps, so the marker and chips never cut the name
+    const marker = within(row).getByText('not confirmed')
+    expect(link.nextElementSibling).toBe(marker)
+    expect(marker).toHaveAttribute('title', 'From its mDNS announcement')
+    expect(marker).toHaveClass('whitespace-nowrap')
+    expect(link.parentElement).toHaveClass('flex-wrap')
     expect(row).not.toHaveTextContent(/Chongqing|BRW1C1BB5A2C3D4/)
+  })
+
+  it('in Not added, "not confirmed" follows the name and the line under it does not repeat the name', async () => {
+    assetsStore.update((l) => [...l, device({ id: 'a-brw02', ip: '192.168.10.242', hostname: 'BRW1C1BB5A2C3D6', mac: '1c:1b:b5:a2:c3:d6', approved: false,
+      first_seen: new Date().toISOString(), vendor: seen('Chongqing Fugui Electronics Co.,Ltd.'), model: seen('Brother DCP-T720DW') })])
+    appliedStore.set({ 'a-brw02': { vendor: { value: 'Brother', source: 'recog', value_key: 'brother', text_kind: 'mdns', certainty: 0.9, heard_at: at } } })
+    renderApp('/devices?tab=review', { role: 'admin' })
+    const link = await screen.findByRole('link', { name: 'Brother DCP-T720DW' }, T)
+    expect(link.nextElementSibling).toHaveTextContent('not confirmed')
+    const item = link.closest('li') ?? link.parentElement!.parentElement!.parentElement!
+    expect(item.textContent?.match(/Brother DCP-T720DW/g)).toHaveLength(1)
+    expect(item).toHaveTextContent('192.168.10.242, 1c:1b:b5:a2:c3:d6, Printer. First seen')
+  })
+
+  it('a card maker is never put before the OS on the second line', async () => {
+    assetsStore.update((l) => [...l, device({ id: 'a-vm01', ip: '192.168.10.243', kind: 'server', fragile: false, hostname: 'web-07', mac: '00:50:56:a2:c3:d7',
+      vendor: { value: 'VMware, Inc.', source: 'nmap', confidence: 0.6, seen_at: at }, os: { value: 'Ubuntu 22.04', source: 'agent', confidence: 0.9, seen_at: at } })])
+    renderApp('/devices?q=web-07', { role: 'admin' })
+    const link = await screen.findByRole('link', { name: 'web-07' }, T)
+    const row = link.closest('tr')!
+    expect(within(row).getByText('Ubuntu 22.04')).toBeVisible()
+    expect(row).not.toHaveTextContent('VMware')
   })
 
   it('a card maker is never put before a model on the second line', async () => {

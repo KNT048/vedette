@@ -599,7 +599,9 @@ detail is in its doc comment.
   model are the ones the page shows: an applied maker of another company (first word) takes the card maker's place and an applied
   model fills a missing one, ranked with a stated pair (an applied maker alone ranks below the OS product), and the name then carries
   "not confirmed"; every other reader (findings, notify, audit, reports, the AI, MCP) names the device from what the sources observed
-  (`TestDisplayName_AppliedMakerOnPagesOnly`, `TestNoMatchingReaderSeesApplied`). The list's second line never puts a card-only maker
+  (`TestDisplayName_AppliedMakerOnPagesOnly`, `TestNoMatchingReaderSeesApplied`; the web screens outside the device pages that list
+  Devices rows, the finding's firewalls, the scan dialogs and runs and the search, name them through `observedName`). Two makers are one
+  company when their first words match, case and punctuation aside (`SameMaker`: "Apple" and "Apple, Inc."). The list's second line never puts a card-only maker
   before a model. The box is just seen on every read.
 - **INV-36** The name a person gives (`user_name`) is separate from the host name the network reports.
 - **INV-38** An ignored device is known, not watched: every scan and SNMP policy refuses it (the scope says `ignored` before anything
@@ -634,7 +636,7 @@ detail is in its doc comment.
   list), and the Devices search's `scan=included|off` (filtered before the list is capped). A person's merge clears the doubt; keeping
   two devices separate does not. `TestContract_ScanScopeEqualsThePolicies`, `TestContract_AddressDoubtPausesAnIncludedAddressOnlyDevice`,
   `TestContract_AnAddressOnlyTheAgentReportedIsPaused`.
-- **INV-8** A fragile or unclassified device is scanned lightly once when first seen, afterwards not scanned again (it still hears the passive sensor's multicast discovery question like any device on the LAN, sensor-passive INV-1). A device whose fragile flag no person set is fragile when its type, or the type the order by source alone picks (the network scan's guess a passive statement outranks, INV-44), acts as a fragile kind (`fragileKind`, on every observation and when the fragile kinds are saved, `TestFragileNeverDropsWhenAStatementOutranksTheScan`), and a person's regular-scan types allow such a device only when they hold both types (`scanFacts.regularKind`, `TestRegularScanTypesReadTheScanGuessToo`): the device's statement can make its scanning more careful, never less.
+- **INV-8** A fragile or unclassified device is scanned lightly once when first seen, afterwards not scanned again (it still hears the passive sensor's multicast discovery question like any device on the LAN, sensor-passive INV-1). A device whose fragile flag no person set is fragile when its type, or the type the order by source alone picks (the network scan's guess a passive statement outranks, INV-44), acts as a fragile kind (`fragileKind`, on every observation and when the fragile kinds are saved, `TestFragileNeverDropsWhenAStatementOutranksTheScan`), and a person's regular-scan types allow such a device only when they hold its type and also the outranked guess's type when that one is fragile (`scanFacts.regularKind`, read alike by the policies, the sweep's `ProtectedIPs` and `sweptAway`; `TestRegularScanTypesReadTheScanGuessToo`, `TestSweepPolicyAndSweptAwayAgreeOnRegularScanTypes`): the device's statement can make its scanning more careful, never less.
 - **INV-32** `active` is the one store of the safety settings every LAN engine shares (window, exclusions, rates).
 
 **Lists and readers**

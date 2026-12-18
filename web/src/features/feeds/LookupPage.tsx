@@ -20,7 +20,7 @@ import { fmtDate, fmtNumber, fmtPercent } from '@/lib/format'
 import { DEVICE_TYPES, kindLabel } from '@/lib/deviceTypes'
 import { useDevicesWhere, useSoftwareMatches } from '@/features/inventory/api'
 import { kindIcon } from '@/features/inventory/kinds'
-import { nameOf } from '@/features/inventory/nameOf'
+import { observedName } from '@/features/inventory/nameOf'
 import { RiskMarker } from '@/features/inventory/RiskMarker'
 import type { DeviceRow } from '@/features/inventory/types'
 import { useSearch } from './api'
@@ -189,7 +189,7 @@ function Devices({ rows, q }: { rows: Match[]; q: string }) {
             const kind = kindLabel(d.kind)
             return (
               <ListRow key={d.id} to={`/devices/${encodeURIComponent(d.id)}`}
-                title={<span className="inline-flex items-center gap-2"><I aria-hidden className="size-4 shrink-0 text-faint" strokeWidth={1.9} />{nameOf(d, kind)}</span>}
+                title={<span className="inline-flex items-center gap-2"><I aria-hidden className="size-4 shrink-0 text-faint" strokeWidth={1.9} />{observedName(d, kind)}</span>}
                 sub={[kind, d.ip !== '—' ? d.ip : null].filter(Boolean).join(' · ')}
                 badges={<>
                   <RiskMarker id={d.id} risk={d.risk} />

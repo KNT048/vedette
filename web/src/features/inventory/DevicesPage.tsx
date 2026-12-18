@@ -78,21 +78,26 @@ function hardwareLine(d: DeviceRow) {
   return makerModel(applied ?? d.vendor?.value ?? '', model)
 }
 
-/** Under the name: maker and model on one line cut with an ellipsis, then the OS. The OS or firmware version decides the CVE match, so it
- *  is never the part cut: it wraps in full ("Windows Server 2025 Standard Evaluation 10.0.26100.1742"). The whole text is also the title. */
+/** Under the name: maker and model on one line cut with an ellipsis, then the OS. A maker that is only the network
+ *  card's is never put before the OS either ("Ubuntu 22.04", not "VMware Ubuntu 22.04"). The OS or firmware version decides the CVE
+ *  match, so it is never the part cut: it wraps in full ("Windows Server 2025 Standard Evaluation 10.0.26100.1742"). The whole text is
+ *  also the title. */
 function HardwareLine({ d }: { d: DeviceRow }) {
   // a name that already says the maker and model ("Juniper Networks EX4200-48T") is not repeated under it; the OS still is
   const name = nameOf(d, kindLabel(d.kind)).toLowerCase()
+  const nameApplied = namedByApplied(d) // the name row says "not confirmed" for it
   const full = hardwareLine(d)
   const model = d.applied?.model?.value ?? d.model?.value ?? ''
-  const hw = full && (name.includes(full.toLowerCase()) || (model.length > 3 && name.includes(model.toLowerCase()))) ? '' : full
   const os = d.os?.value ?? ''
+  const cardOnly = !model && !d.applied?.vendor && cardVendor(d.vendor) // the line is the card's maker alone
+  const hw = !full || name.includes(full.toLowerCase()) || (model.length > 3 && name.includes(model.toLowerCase())) || (cardOnly && os) ? '' : full
   if (!hw && !os) return null
-  const fromApplied = hw ? (d.applied?.vendor ?? d.applied?.model) : undefined // the maker or model a source applied, not confirmed
+  // a maker or model a source applied on this line, unless the name's marker says it already
+  const lineApplied = !nameApplied && hw ? (d.applied?.vendor ?? d.applied?.model) : undefined
   return (
-    <span className="flex flex-wrap items-baseline gap-x-1.5 text-meta text-muted" title={[hw, os].filter(Boolean).join(', ')}>
+    <span className="flex flex-wrap items-baseline gap-x-1.5 text-meta text-muted" title={[hw, os].filter(Boolean).join(', ') || undefined}>
       {hw ? <span className="min-w-0 max-w-full truncate">{hw}</span> : null}
-      {fromApplied ? <NotConfirmed v={fromApplied} /> : null}
+      {lineApplied ? <NotConfirmed v={lineApplied} /> : null}
       {os ? <span className="min-w-0 max-w-full break-words">{os}</span> : null}
     </span>
   )
@@ -315,12 +320,13 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
     { id: 'name', header: t('col.name'), accessorFn: (d) => nameOf(d, kindLabel(d.kind)), cell: ({ row }) => {
       const d = row.original
       const name = nameOf(d, kindLabel(d.kind))
-      const fromApplied = namedByApplied(d) // the name rests on a maker or model a source applied: not confirmed, said right after it
+      const nameApplied = namedByApplied(d) // the name rests on a maker or model a source applied: "not confirmed" right after it
       return (
         <div className="w-52 min-w-0 lg:w-56 min-[1360px]:w-64 2xl:w-72">
-          <div className="flex items-center gap-x-2">
-            <RowTitle to={`/devices/${d.id}`} title={name} className="min-w-0 truncate">{name}</RowTitle>
-            {fromApplied ? <NotConfirmed v={fromApplied} /> : null}
+          {/* the name gets the cell's width first: its marker and chips wrap under it rather than cut it to a few letters */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <RowTitle to={`/devices/${d.id}`} title={name} className="min-w-0 max-w-full truncate">{name}</RowTitle>
+            {nameApplied ? <NotConfirmed v={nameApplied} /> : null}
             <NameChips d={d} dense /><SameChip id={d.id} others={same.others.get(d.id) ?? []} />
           </div>
           <HardwareLine d={d} />

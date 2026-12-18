@@ -31,10 +31,13 @@ export function osProduct(os: string): string {
 /** The OS the naming rule may use (the backend's `inventory.NamingOS`): never a network scan's fingerprint guess, never a declared OS row. */
 const namingOS = (o: Asset['os'] | undefined) => (o && o.basis !== 'guess' && !o.software_id && o.source !== 'declared' ? o.value.trim() : '')
 
-/** Two maker names are one company: their first words are the same, case aside (the backend's `inventory.SameMaker`). */
+/** The first word of a name with only its letters and digits ("Apple," is "Apple"). */
+const firstWord = (s: string) => (s.trim().split(/\s+/)[0] ?? '').replace(/[^\p{L}\p{N}]/gu, '')
+
+/** Two maker names are one company: their first words are the same, case and punctuation aside (the backend's `inventory.SameMaker`). */
 export function sameMaker(a: string, b: string): boolean {
-  const fa = a.trim().split(/\s+/)[0] ?? '', fb = b.trim().split(/\s+/)[0] ?? ''
-  return !!fa && !!fb && fa.toLowerCase() === fb.toLowerCase()
+  const fa = firstWord(a), fb = firstWord(b)
+  return !!fa && fa.toLowerCase() === fb.toLowerCase()
 }
 
 /** A maker and model as one name: the model alone when it starts with the maker's first word ("Brother DCP-T720DW"), else the two
@@ -101,6 +104,10 @@ export function displayName(a: Named): string {
 export function namedByApplied(a: Named): AppliedValue | undefined {
   return nameParts(a).applied
 }
+
+/** The name every screen but the device pages gives a device (findings, scans, the search, as the backend's `Names` and scan titles):
+ *  `nameOf` over what the sources observed, without what a source applied (INV-26, INV-67), even when the row carries it. */
+export const observedName = (a: Named, fallback: string) => nameOf({ ...a, applied: null }, fallback)
 
 /** The name on the Devices page: like `displayName`, but a device known only by IP gets its type too ("Router 192.168.1.1"), and one known by nothing gets the type. */
 export function nameOf(a: Named, fallback: string) {

@@ -6,7 +6,7 @@
 import { useTargets } from '@/features/scan/api'
 import type { ScanTarget } from '@/features/scan/types'
 import type { DeviceRow } from '@/features/inventory/types'
-import { nameOf } from '@/features/inventory/nameOf'
+import { observedName } from '@/features/inventory/nameOf'
 import { kindLabel } from '@/lib/deviceTypes'
 import { useModuleEnabled } from '@/lib/modules'
 import type { Scanning } from './types'
@@ -30,8 +30,8 @@ export type ScanFacts = {
 }
 
 /** The facts of a Devices list row or the device page's read, with the device's name. */
-export function factsOf(d: Pick<DeviceRow, 'id' | 'is_box' | 'ip' | 'regular_scan' | 'scan_scope' | 'ignored_at' | 'fragile' | 'kind' | 'hostname' | 'vendor' | 'model' | 'name' | 'origin' | 'os'> & { product?: DeviceRow['product'] }): ScanFacts {
-  return { id: d.id, is_box: d.is_box, ip: d.ip, regular_scan: d.regular_scan, scan_scope: d.scan_scope, ignored_at: d.ignored_at, fragile: d.fragile, kind: d.kind, label: nameOf(d, kindLabel(d.kind)) }
+export function factsOf(d: Pick<DeviceRow, 'id' | 'is_box' | 'ip' | 'regular_scan' | 'scan_scope' | 'ignored_at' | 'fragile' | 'kind' | 'hostname' | 'vendor' | 'model' | 'name' | 'origin' | 'os'> & { product?: DeviceRow['product']; mac?: DeviceRow['mac']; applied?: DeviceRow['applied'] }): ScanFacts {
+  return { id: d.id, is_box: d.is_box, ip: d.ip, regular_scan: d.regular_scan, scan_scope: d.scan_scope, ignored_at: d.ignored_at, fragile: d.fragile, kind: d.kind, label: observedName(d, kindLabel(d.kind)) }
 }
 
 /** The scope reasons a person's consent crosses (inventory ScanDecision.Consentable): outside the networks, added by hand and

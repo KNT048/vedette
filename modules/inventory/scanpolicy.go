@@ -377,11 +377,14 @@ func sweepSkips(st Settings, f scanFacts) bool {
 	return f.isBox || f.ignored || (f.origin == "manual" && f.scanSrc != SourceOn) || f.scanSrc == SourceOff || f.regular == "never" || (f.firstScan && !afterScope(st, f).Allowed)
 }
 
-// regularKind says the regular-scan types a person picked (RegularScanKinds) hold the device's type and also the type the order by
-// source alone picks (orderKind: a network scan's guess the device's own statement outranks, INV-44, INV-8), so the statement never
-// lifts the carefulness the guess's type was given.
+// regularKind says the regular-scan types a person picked (RegularScanKinds) hold the device's type, and also the type the order by
+// source alone picks (orderKind: a network scan's guess the device's own statement outranks, INV-44, INV-8) when that one is a fragile
+// kind, so the statement never lifts the carefulness the guess's type was given. A reader that did not read orderKind gets false.
 func (f scanFacts) regularKind(st Settings) bool {
-	return slices.Contains(st.RegularScanKinds, f.kind) && slices.Contains(st.RegularScanKinds, f.orderKind)
+	if f.orderKind == "" {
+		return false
+	}
+	return slices.Contains(st.RegularScanKinds, f.kind) && (!slices.Contains(st.FragileKinds, f.orderKind) || slices.Contains(st.RegularScanKinds, f.orderKind))
 }
 
 // afterScope is the rest of the policy once the device is known to be scannable by origin, address and scope.
@@ -449,24 +452,25 @@ func (s *Service) ProtectedIPs(ctx context.Context) ([]netip.Addr, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := db.QueryContext(ctx, `SELECT ip, origin, kind, fragile, regular_scan, first_scan_at IS NOT NULL, is_box, CASE WHEN ignored_at IS NOT NULL THEN 'off' ELSE coalesce(scan_source, '') END FROM inv_asset WHERE ip IS NOT NULL`)
+	rows, err := db.QueryContext(ctx, `SELECT ip, origin, kind, fragile, regular_scan, first_scan_at IS NOT NULL, is_box, CASE WHEN ignored_at IS NOT NULL THEN 'off' ELSE coalesce(scan_source, '') END,
+		coalesce(`+sourceOrderKindSQL+`, kind) FROM inv_asset WHERE ip IS NOT NULL`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read protected addresses: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []netip.Addr
 	for rows.Next() {
-		var ip, origin, kind, regular, scanSrc string
+		var ip, origin, kind, regular, scanSrc, orderKind string
 		var fragile, hadFirst, isBox bool
-		if err := rows.Scan(&ip, &origin, &kind, &fragile, &regular, &hadFirst, &isBox, &scanSrc); err != nil {
+		if err := rows.Scan(&ip, &origin, &kind, &fragile, &regular, &hadFirst, &isBox, &scanSrc, &orderKind); err != nil {
 			return nil, fmt.Errorf("inventory: read protected addresses: %w", err)
 		}
-		kind = devicetypes.ActsAs(kind)
+		kind, orderKind = devicetypes.ActsAs(kind), devicetypes.ActsAs(orderKind) // the order by source alone, as scanCols reads it
 		addr, err := netip.ParseAddr(ip)
 		if err != nil {
 			continue
 		}
-		if sweepSkips(st, scanFacts{origin: origin, kind: kind, regular: regular, scanSrc: scanSrc, fragile: fragile, isBox: isBox, firstScan: hadFirst}) {
+		if sweepSkips(st, scanFacts{origin: origin, kind: kind, orderKind: orderKind, regular: regular, scanSrc: scanSrc, fragile: fragile, isBox: isBox, firstScan: hadFirst}) {
 			out = append(out, addr)
 		}
 	}

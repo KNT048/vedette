@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/knt048/vedette/content/devicetypes"
 	"github.com/knt048/vedette/core/apierr"
@@ -635,11 +636,25 @@ func namedMaker(f NameFacts) (vendor, model string, card, applied bool) {
 	return vendor, model, card && vendor != "", false
 }
 
-// SameMaker says two maker names are one company: their first words are the same, case aside ("Grandstream" and "Grandstream
-// Networks"; "Brother" and "Chongqing Fugui Electronics" are two).
+// SameMaker says two maker names are one company: their first words are the same, case and punctuation aside ("Grandstream" and
+// "Grandstream Networks", "Apple" and "Apple, Inc."; "Brother" and "Chongqing Fugui Electronics" are two).
 func SameMaker(a, b string) bool {
-	fa, fb := strings.Fields(a), strings.Fields(b)
-	return len(fa) > 0 && len(fb) > 0 && strings.EqualFold(fa[0], fb[0])
+	fa, fb := firstWord(a), firstWord(b)
+	return fa != "" && strings.EqualFold(fa, fb)
+}
+
+// firstWord is the first word of s with only its letters and digits ("Apple," is "Apple"); "" when s has none.
+func firstWord(s string) string {
+	f := strings.Fields(s)
+	if len(f) == 0 {
+		return ""
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
+		}
+		return -1
+	}, f[0])
 }
 
 // MakerModel is a maker and model as one name: the model alone when it starts with the maker's first word ("Brother" and "Brother

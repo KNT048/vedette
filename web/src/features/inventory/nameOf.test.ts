@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import naming from '../../../../modules/inventory/testdata/naming.json'
-import { displayName, factoryName, makerModel, namedByApplied, osProduct } from './nameOf'
+import { factsOf } from '@/features/scanning/canScan'
+import { displayName, factoryName, makerModel, namedByApplied, observedName, osProduct } from './nameOf'
 import type { AppliedValue } from './types'
 
 const seen = (value: string, software_id?: string) => ({ value, source: 'manual' as const, confidence: 1, seen_at: '2026-11-17T08:00:00.000Z', ...(software_id ? { software_id } : {}) })
@@ -75,5 +76,21 @@ describe('displayName: the shared naming cases of the backend', () => {
     expect(factoryName('BRW1C1BB5A2C3D4', '')).toBe(false)
     expect(makerModel('HP', 'hp LaserJet M402')).toBe('hp LaserJet M402')
     expect(makerModel('Juniper Networks', 'EX4200-48T')).toBe('Juniper Networks EX4200-48T')
+  })
+})
+
+// Outside the device pages a device is named from what the sources observed, as the backend's Names and scan titles do (INV-26):
+// a Devices row carries what a source applied, and those screens leave it out.
+describe('observedName: every screen but the device pages', () => {
+  const at = '2026-12-18T08:00:00.000Z'
+  const row = {
+    id: 'a-1', is_box: false, ip: '192.0.2.50', regular_scan: 'follow' as const, scan_scope: null, ignored_at: null, fragile: true, kind: 'printer', name: null, origin: 'discovered' as const, os: null,
+    hostname: 'BRW1C1BB5A2C3D4', mac: '1c:1b:b5:a2:c3:d4', vendor: { value: 'Chongqing Fugui Electronics Co.,Ltd.', source: 'passive', confidence: 0.4, seen_at: at }, model: { value: 'Brother DCP-T720DW', source: 'passive', confidence: 0.4, seen_at: at },
+    applied: { vendor: { value: 'Brother', source: 'recog', value_key: 'brother', certainty: 0.9, heard_at: at } as AppliedValue },
+  } as unknown as Parameters<typeof factsOf>[0]
+  it('leaves the applied maker out', () => {
+    expect(displayName(row)).toBe('Brother DCP-T720DW') // the device pages
+    expect(observedName(row, 'Printer')).toBe('BRW1C1BB5A2C3D4')
+    expect(factsOf(row).label).toBe('BRW1C1BB5A2C3D4') // the scan dialogs
   })
 })

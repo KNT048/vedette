@@ -36,6 +36,9 @@ type ServiceConfig struct {
 	Zone    orgtime.Source // the organization's time zone, the days of instants the API sends are in it (orgtime); nil: UTC
 	// Wake starts the match pass now (the job's wake-up); nil: a person cannot ask for a pass (RequestRematch).
 	Wake func()
+	// Identify has the inventory identify every device's software again (its forced catalogue pass), as actor, before a pass a
+	// person asked for matches every device in full (runPass). nil: that pass only matches.
+	Identify func(ctx context.Context, actor string) error
 	// HaveSince maps the id of each device "I have this" on Home declared (feeds, S-FEED-2) to the product the customer
 	// answered and the CISA date from which that version-less product is matched on that device (INV-11). Only
 	// that one device is scoped, never the same product on other devices. nil: no such scope.

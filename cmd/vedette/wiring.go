@@ -1718,6 +1718,12 @@ func buildServices(ctx context.Context, d *deps) error {
 	}
 	if d.Inventory != nil {
 		cfg.OthersChanged = d.Inventory.OthersChangedSoftware // "includes other changes": the software history since the write
+		invSvc := d.Inventory
+		cfg.Identify = func(ctx context.Context, actor string) error { // a person's "Rematch now" identifies every device again first
+			r, err := invSvc.ReidentifyAll(ctx, actor)
+			d.Log.InfoContext(ctx, "inventory: every device identified again, as asked", "devices", r.Devices, "changed", r.Changed, "failed", r.Failed)
+			return err
+		}
 	}
 	// a vendor's package no catalogue names gets its product from its package metadata and feeds' identity index (metaidentity.go)
 	makers := &findingsMakers{st: fs.Store(), on: feed.on}

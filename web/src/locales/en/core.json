@@ -806,6 +806,7 @@
       "inventory.settings": "Change device discovery settings",
       "inventory.software_expired": "Agent software no longer reported was removed",
       "inventory.says_pruned": "Texts devices said about themselves, older than 30 days (7 for the system web requests name), were removed",
+      "inventory.kind_expired": "A type a device announced about itself was not heard for 30 days and no longer counts",
       "inventory.upnp_read": "Devices on your network were asked for the UPnP description they announce",
       "inventory.says_redacted": "Texts devices said about themselves were redacted again under newer rules",
       "inventory.software_sync": "Software list synced",

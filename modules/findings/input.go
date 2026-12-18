@@ -726,7 +726,7 @@ func (s *Service) AnswerQuestion(ctx context.Context, id, answer, note, user str
 	if answer == AnswerAffected && jsLen(note) < MinReasonNote {
 		return "", ErrAffectedNeedsWhy
 	}
-	var found string
+	var found, device string // device: matched again after the write, when the answer may decide a finding of the pair
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
 		found = ""
 		x, err := scanQuestion(tx.QueryRowContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE id = ?`, id))
@@ -758,10 +758,24 @@ func (s *Service) AnswerQuestion(ctx context.Context, id, answer, note, user str
 		if note != "" {
 			detail += ": " + note
 		}
+		if answer == AnswerNotAffected && x.CVE != "" {
+			fs, err := queryFindings(ctx, tx, `asset_id = ? AND cve = ? AND ifnull(software_id, '') = ?`, x.AssetID, x.CVE, x.SoftwareID)
+			if err != nil {
+				return err
+			}
+			if slices.ContainsFunc(fs, func(f Finding) bool { return f.State == StateOpen || f.windowClosed() }) {
+				device = x.AssetID
+			}
+		}
 		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "findings.question_answered", Target: x.ID, Detail: detail})
 	})
 	if err != nil {
 		return "", err
+	}
+	// a "not affected" answer is the person's word on the pair, which the match reads: a held finding of it (or an earlier release's
+	// window close) closes as their handling. The device is matched now, under Settle within its wait, not only at the next hourly pass
+	if device != "" {
+		s.rematch(ctx, []string{device}, "a person's answer to a question")
 	}
 	return found, nil
 }

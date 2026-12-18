@@ -26,13 +26,56 @@ func sourceRank(s string) int {
 	return 0
 }
 
-// rank is the observation's place in the ranking: its source's, except that an OS the device states over LLDP (obs.stated,
-// INV-44) ranks between SNMP and nmap: above nmap's fingerprint guess, below the device's own SNMP answer.
+// rank is the observation's place in the ranking: its source's, with two exceptions where what the device states about itself
+// outranks a network scan's guess (INV-44): an OS the device states over LLDP (obs.stated) ranks between SNMP and nmap, above nmap's
+// fingerprint guess and below the device's own SNMP answer; and a network scan's type (scanKind: nmap's fingerprint class, its
+// OS-family and NTLM hints, the port rule) ranks below every passive type, which is the device's own statement (its LLDP
+// capabilities, an mDNS service, an SSDP or WS-Discovery device type, a maker's discovery answer), whatever the confidences.
 func (o obs) rank() int {
-	if o.stated {
+	switch {
+	case o.stated:
 		return 2*sourceRank("snmp") - 1
+	case scanKind(o):
+		return 2*sourceRank("passive") - 1
 	}
 	return 2 * sourceRank(o.source)
+}
+
+// scanKind says the observation is a network scan's type: a guess from the scan's fingerprint, OS family, NTLM answer or ports.
+func scanKind(o obs) bool { return o.field == "kind" && (o.source == "nmap" || o.source == "scan") }
+
+// sourceOrderKind is the type the order by source alone would pick (manual > agent > snmp > nmap, scan > passive, then confidence,
+// seen_at, id): the type a network scan guessed when only passive statements outrank it. The scan's safety reads it next to the
+// winner (fragileKind): a device's statement may make its scanning more careful, never less (INV-8). "" when no type was observed.
+func sourceOrderKind(list []obs) string {
+	var best *obs
+	for i := range list {
+		o := &list[i]
+		if o.field != "kind" {
+			continue
+		}
+		if best == nil || bySource(*o, *best) {
+			best = o
+		}
+	}
+	if best == nil {
+		return ""
+	}
+	return best.value
+}
+
+// bySource is better without the statement's exceptions of rank, for two type observations.
+func bySource(a, b obs) bool {
+	if ra, rb := sourceRank(a.source), sourceRank(b.source); ra != rb {
+		return ra > rb
+	}
+	if a.confidence != b.confidence {
+		return a.confidence > b.confidence
+	}
+	if a.seenAt != b.seenAt {
+		return a.seenAt > b.seenAt
+	}
+	return a.id < b.id
 }
 
 // obs is a stored observation, as the merge sees it.

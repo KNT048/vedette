@@ -62,6 +62,7 @@ var appliedUsers = []string{
 	"modules/inventory/recog.go:rederive",                                               // what Recog applies follows the readings
 	"modules/inventory/reads.go:filtered",                                               // the list, its search and the export show the effective identity
 	"modules/inventory/reads.go:DetailPage",                                             // the device page shows it
+	"modules/inventory/reads.go:Name",                                                   // the page's name reads the effective identity (a row of DevicesPage only)
 	"modules/inventory/types.go:(decl)",                                                 // Device.ShownApplied, Detail.ShownApplied (set by the page and the export only)
 	"modules/inventory/csv.go:ExportCSV",                                                // the export's maker, model and not_confirmed
 	"modules/inventory/handlers.go:InventoryPostInventoryDevicesIDIdentityFieldNotThis", // a person's Not this of an applied value

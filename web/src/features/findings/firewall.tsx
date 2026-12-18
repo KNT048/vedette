@@ -15,7 +15,7 @@ import { useModuleEnabled } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { AddDialog } from '@/features/inventory/AddDialog'
 import { useDeviceAction } from '@/features/inventory/api'
-import { nameOf } from '@/features/inventory/nameOf'
+import { observedName } from '@/features/inventory/nameOf'
 import type { DeviceRow, DevicesResponse } from '@/features/inventory/types'
 import type { FindingDetail, FirewallVendor } from './types'
 import { errorText } from '@/lib/errorText'
@@ -49,7 +49,7 @@ export function wallsOf(items: DeviceRow[], self: string | undefined, fallback: 
     const confirmed = EDGE.includes(actsAs(d.kind))
     const likely = !confirmed && d.kind === 'unknown' && !!d.guess && EDGE.includes(actsAs(d.guess.kind))
     if (!confirmed && !likely) continue
-    out.push({ id: d.id, name: nameOf(d, fallback), ip: d.ip && d.ip !== '—' ? d.ip : null, kind: confirmed ? actsAs(d.kind) : actsAs(d.guess!.kind), likely, vendor: wallVendor(d) })
+    out.push({ id: d.id, name: observedName(d, fallback), ip: d.ip && d.ip !== '—' ? d.ip : null, kind: confirmed ? actsAs(d.kind) : actsAs(d.guess!.kind), likely, vendor: wallVendor(d) })
   }
   const rank = (w: Wall) => (w.likely ? 2 : 0) + (w.kind === 'firewall' ? 0 : 1)
   return out.sort((a, b) => rank(a) - rank(b))

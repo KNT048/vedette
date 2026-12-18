@@ -47,7 +47,7 @@ func TestRealDiscoveryFrames(t *testing.T) {
 	want := []string{
 		// LLDP names the chassis; its management address is stated, its description gives the board and RouterOS 7 (branded "ISP")
 		chassis + " mac=" + chassis + " @ 0.9", chassis + " hostname=ISP @ 0.7", chassis + " stated_ip=192.0.2.175 @ 0.6",
-		chassis + " model=RB760iGS @ 0.5", chassis + " os=RouterOS 7.25.2 @ 0.5", chassis + " kind=switch @ 0.6",
+		chassis + " model=RB760iGS @ 0.5", chassis + " os=RouterOS 7.25.2 @ 0.5", chassis + " kind=router @ 0.6", // Bridge and Router: its description names RouterOS
 		chassis + " vendor=Routerboard.com @ 0.4",
 		// CDP and MNDP from the port: MNDP's own address is self_ip; the CDP address and RouterOS come from a MikroTik MAC
 		port + " mac=" + port + " @ 0.9", port + " hostname=ISP @ 0.7", port + " stated_ip=192.0.2.175 @ 0.6",

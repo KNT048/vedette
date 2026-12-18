@@ -566,7 +566,7 @@ func (s *Service) mergeDiffers(ctx context.Context, tx *sql.Tx, ids []string) ([
 					return nil, fmt.Errorf("inventory: read device: %w", err)
 				}
 				os := best["os"]
-				kept = cmpOr(DisplayName(NameFacts{Hostname: best["hostname"].value, Vendor: best["vendor"].value, Model: best["model"].value, CardVendor: CardVendor(best["vendor"].source),
+				kept = cmpOr(DisplayName(NameFacts{Hostname: best["hostname"].value, MAC: best["mac"].value, Vendor: best["vendor"].value, Model: best["model"].value, CardVendor: CardVendor(best["vendor"].source),
 					OS: NamingOS(os.value, os.source, osBasis(os.value, os.source, "")), IP: ip.String, Origin: origin.String}), vals[0].Value)
 			}
 		case "kind": // a guess is never the kind: the merged device keeps a stated type, else stays unknown until a person picks one

@@ -1965,7 +1965,7 @@
       "reset": "Reset",
       "resetLabel": "Reset: {{field}} from what devices say",
       "resetDone": "{{field}} from what devices say applies again.",
-      "error": "Could not read what Recog identifies."
+      "error": "Could not read what the box identifies from what devices say."
     }
   }
 }

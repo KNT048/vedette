@@ -249,7 +249,9 @@ func (s *Service) recogReapply(ctx context.Context, assetID string) {
 		return
 	}
 	if err := s.db.Write(ctx, func(tx *sql.Tx) error { return s.applyRecog(ctx, tx, assetID) }); err != nil {
-		s.log.WarnContext(ctx, "inventory: Recog could not apply again to a device", "device", assetID, "error", err)
+		// a busy writer must not leave the person's undo without its value: the background pass reads every device again
+		s.log.WarnContext(ctx, "inventory: Recog could not apply again to a device; every device is read again in the background", "device", assetID, "error", err)
+		s.recogPassAll(ctx)
 	}
 }
 

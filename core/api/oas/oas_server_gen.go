@@ -1601,10 +1601,11 @@ type Handler interface {
 	FindingsPostFindingsQuestionsMitigate(ctx context.Context, req *FindingsPostFindingsQuestionsMitigateReq) (*FindingsPostFindingsQuestionsMitigateOK, error)
 	// FindingsPostFindingsRematch implements findings_post_findings_rematch operation.
 	//
-	// Match every device again now instead of at the next hourly pass: the same pass (a device nothing
-	// moved for keeps its match), started at once; it answers while the pass runs on (running true). 409
-	// busy while a pass runs or one is already asked for; 409 not_started when the box cannot start it.
-	// Audit findings.rematch_requested.
+	// Identify and match every device again now instead of at the next hourly pass: the inventory first
+	// identifies every device's software again (audit inventory.software_identified_again), then the pass
+	// matches every device in full (no device keeps its match), started at once; it answers while the pass
+	// runs on (running true). 409 busy while a pass runs or one is already asked for; 409 not_started when
+	// the box cannot start it. Audit findings.rematch_requested.
 	//
 	// POST /findings/rematch
 	FindingsPostFindingsRematch(ctx context.Context) (*FindingsPostFindingsRematchOK, error)

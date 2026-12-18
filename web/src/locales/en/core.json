@@ -796,6 +796,7 @@
       "inventory.upnp_read": "Devices on your network were asked for the UPnP description they announce",
       "inventory.says_redacted": "Texts devices said about themselves were redacted again under newer rules",
       "inventory.software_sync": "Software list synced",
+      "inventory.software_identified_again": "Identify every device's software again",
       "inventory.suggestion_dismissed": "Dismiss a suggestion for a device",
       "inventory.suggestions_switch": "Turn suggestions from what devices say about themselves on or off",
       "network.ntp": "Change time server",

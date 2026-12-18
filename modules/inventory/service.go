@@ -138,6 +138,8 @@ type Service struct {
 	// (catalogueRevision): a test stands in an older catalogue's identification and revision (reidentify.go).
 	ident  identifier
 	catRev string
+	// identifying is held by a run of the catalogue pass (reidentify): the daily job and a person's forced pass never walk at once.
+	identifying sync.Mutex
 	// recog is the fingerprint data of the suggestions (recog.go); nil: the embedded data. says counts what the intake dropped (says.go).
 	recog *recog.Set
 	says  saysCounters

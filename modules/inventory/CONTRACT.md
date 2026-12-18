@@ -293,7 +293,10 @@ detail is in its doc comment.
   device on it). A reading that keeps no item follows its line. The pass also reads again the OS or firmware every device states
   (its SNMP answer, its announcements, a person's OS: `syncStatedOS`), as the write path would read it now, so a statement an earlier
   build stored without a line gets one without waiting for the device to speak again. The pass is resumable and changes nothing when
-  nothing moved.
+  nothing moved. An administrator's "Rematch now" (findings' `RequestRematch`) runs the same pass forced (`ReidentifyAll`): every device
+  is walked from the first whatever revision is stored, each written in its own transaction only when something of it moves, the
+  daily job and the forced pass never walk at once, and the pass is audited `inventory.software_identified_again` by that person with
+  the counts. `TestReidentifyAll_EveryDeviceIsIdentifiedAgainOnTheSameCatalogue`, `TestReidentifyAll_AStatedOSWithoutALineGetsItsLine`.
 - **INV-50** `SoftwareLine` is the one read model of a device's software: the device page reads it, and other modules get it
   through `cmd/vedette/wiring.go`, never from the readings.
 - **INV-24** Agent readings (osquery, Wazuh) not reported again for 30 days are deleted (the job counts only while inventory and

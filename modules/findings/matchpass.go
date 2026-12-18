@@ -89,11 +89,15 @@ func NewMatchScope(assets []Asset, pinned []string) MatchScope {
 // Keep says whether a catalogue range names a product of the scope: vendor and product as the matcher reads the range (a CPE's
 // names, or a CVE record's product key as the catalogue resolves it, feeds' MatchName); record says the range is a CVE record's
 // without a CPE, which also reaches a line by the names a record writes (recordIdentity).
-func (sc MatchScope) Keep(vendor, product string, record bool) bool { return sc.keep(vendor, product, record, false) }
+func (sc MatchScope) Keep(vendor, product string, record bool) bool {
+	return sc.keep(vendor, product, record, false)
+}
 
 // KeepOld is Keep for the older CVEs feeds keeps for the devices' software (feeds old tier): the Windows rows are kept only for the
 // releases the devices run, not for every Windows product.
-func (sc MatchScope) KeepOld(vendor, product string, record bool) bool { return sc.keep(vendor, product, record, true) }
+func (sc MatchScope) KeepOld(vendor, product string, record bool) bool {
+	return sc.keep(vendor, product, record, true)
+}
 
 func (sc MatchScope) keep(vendor, product string, record, narrow bool) bool {
 	if sc.fw.keeps(vendor, product) {

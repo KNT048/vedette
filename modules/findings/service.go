@@ -57,6 +57,9 @@ type ServiceConfig struct {
 	// Reached receives what a pass that counted every device read (Reach): feeds keeps, for the devices' software, the older CVEs it
 	// names (feeds old tier). nil: nobody reads it.
 	Reached func(Reach)
+	// OlderLoading says a fill of the older CVEs of the devices' software is owed or under way (feeds Service.OldTierLoading), for the
+	// coverage. nil: never.
+	OlderLoading func(ctx context.Context) bool
 	// Urgency is what the urgency pass rates findings with (UrgencySources); a nil Facts: the pass does not run.
 	Urgency UrgencySources
 	// Checker reads a possible CVE's references and asks the AI (possiblecheck.go); nil: no check of possible findings (the AI module

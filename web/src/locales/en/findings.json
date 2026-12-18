@@ -1158,6 +1158,7 @@
       "decided": "Decided",
       "undecided": "Maybe affected"
     },
+    "olderLoading": "The box is still loading the older CVEs of the software your devices run: findings of them appear when it has read the CVE Program's and NVD's lists, once and again whenever your devices gain a product it has not read for.",
     "outsideWindow": "{{n}} older CVEs of your software (older than 12 months, not exploited) were checked only for an affected version and opened nothing.",
     "by": {
       "nvd": "NVD",

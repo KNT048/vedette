@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -508,5 +509,25 @@ func TestMatchPass_AnUnchangedDeviceIsMatchedOnce(t *testing.T) {
 	}
 	if n := e.svc.rematched.Load(); n != 0 {
 		t.Errorf("%d writes matched again a device that did not change", n)
+	}
+}
+
+// The coverage says the older CVEs are loading while feeds says its first fill is owed or under way; it is read when asked, never stored
+// with a pass's counts.
+func TestCoverage_SaysWhenTheOlderCVEsAreStillLoading(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	loading := true
+	e.svc.cfg.OlderLoading = func(context.Context) bool { return loading }
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	c, ok, err := e.svc.Coverage(t.Context())
+	if err != nil || !ok || !c.OlderLoading {
+		t.Fatalf("coverage while loading: %+v %v %v", c, ok, err)
+	}
+	loading = false
+	if c, _, err = e.svc.Coverage(t.Context()); err != nil || c.OlderLoading {
+		t.Fatalf("coverage after the fill: %+v %v", c, err)
 	}
 }

@@ -69,6 +69,7 @@ function CoverageBody({ c }: { c: Coverage }) {
         <p role="status" className="-mt-5 mb-8 max-w-3xl text-meta font-medium text-danger">{t('coverage.missed.some', { n: fmt(missed.pairs), exploited: fmt(missed.exploited),
           list: missed.packages.map((p) => `${p.package} (${p.distro} ${p.release}) ${fmt(p.pairs)}`).join(', ') })}</p>
       ) : null}
+      {c.older_loading ? <p role="status" className="-mt-5 mb-8 max-w-3xl text-meta text-muted">{t('coverage.olderLoading')}</p> : null}
       <div className="grid divide-y divide-rule border-y border-rule">
         <Fold id="coverage" title={t('coverage.details.table')} note={t('coverage.details.tableNote', { decided: fmt(c.decided.length), undecided: fmt(c.possible.length) })}>
           <CoverageTable c={c} />

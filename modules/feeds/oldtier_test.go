@@ -175,7 +175,9 @@ func TestOldTier_FillOwedOnAGainedProductNotAPackage(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	products := []string{"acme:box"}
-	e.svc.Reach = func(context.Context) (Reach, bool, error) { return Reach{Keep: acmeOnly, Products: products}, true, nil }
+	e.svc.Reach = func(context.Context) (Reach, bool, error) {
+		return Reach{Keep: acmeOnly, Products: products}, true, nil
+	}
 	ctx := t.Context()
 	owed := func() bool {
 		t.Helper()
@@ -255,7 +257,9 @@ func TestOldTier_GapDropsAndRefills(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	ctx := t.Context()
-	e.svc.Reach = func(context.Context) (Reach, bool, error) { return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil }
+	e.svc.Reach = func(context.Context) (Reach, bool, error) {
+		return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil
+	}
 	e.svc.Pins = func(context.Context) ([]string, error) { return []string{"CVE-2023-5002"}, nil }
 	storeOld(t, e.db, oldNow, acmeOnly, oldRecord("CVE-2023-5001", oldNow.AddDate(-3, 0, 0), "acme", "box"), oldRecord("CVE-2023-5002", oldNow.AddDate(-3, 0, 0), "acme", "box"))
 	if err := e.svc.startOldTier(ctx, oldNow); err != nil {
@@ -294,7 +298,9 @@ func TestOldTier_RollbackCascadeOwesAFill(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	ctx := t.Context()
-	e.svc.Reach = func(context.Context) (Reach, bool, error) { return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil }
+	e.svc.Reach = func(context.Context) (Reach, bool, error) {
+		return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil
+	}
 	fill := func(at time.Time) {
 		t.Helper()
 		if err := e.svc.startOldTier(ctx, at); err != nil {

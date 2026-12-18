@@ -651,8 +651,8 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 	if err != nil {
 		return err
 	}
-	everyAge := false // this walk is the one the every-age switch owes: its start is noted once its first page is stored
-	oldFill := false  // this read of NVD's set is the second phase of the old tier's fill (oldtier.go): it ends the fill
+	everyAge := false           // this walk is the one the every-age switch owes: its start is noted once its first page is stored
+	oldFill := false            // this read of NVD's set is the second phase of the old tier's fill (oldtier.go): it ends the fill
 	if walkRunning(walk, url) { // a walk that went on after a restart ends the fill only when it began after the fill did
 		owed, since, err := s.oldNVDOwed(ctx)
 		if err != nil {

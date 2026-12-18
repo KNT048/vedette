@@ -106,16 +106,28 @@ func MatchModel(model, product string) ModelRel {
 func hasPatternX(v string) bool { return strings.Contains(v, "xx") }
 
 // seriesFits says whether a device's model token falls in the family or pattern v names: the part of v before the family word, or v with
-// each run of x's or each wildcard as any characters, anchored at the start.
+// each run of x's or each wildcard as any characters, anchored at the start. A family name is read with the same pattern rule
+// ("ds-2cd63xx_series" is every DS-2CD63 model of two more characters), and one x right before the family word stands for the rest of
+// the model ("ds-2dfx_series" is every DS-2DF model).
 func seriesFits(dev, v string) bool {
 	for _, w := range []string{"series", "family"} {
 		if i := strings.Index(v, w); i >= 0 {
-			p := Norm(v[:i])
-			return len(p) >= minModel && strings.HasPrefix(dev, p)
+			p := strings.TrimRight(v[:i], " _-")
+			if strings.HasSuffix(p, "x") && !strings.HasSuffix(p, "xx") {
+				p = p[:len(p)-1] + "*"
+			}
+			return patternFits(dev, p)
 		}
 	}
+	return patternFits(dev, v)
+}
+
+// patternFits says whether dev starts with what pattern v writes: its letters and digits, each run of two or more x's as that many
+// characters, each "*" or "?" as any. The pattern must name at least minModel characters of its own.
+func patternFits(dev, v string) bool {
 	var re strings.Builder
 	re.WriteString("^")
+	literal := 0
 	for i := 0; i < len(v); {
 		c := v[i]
 		switch {
@@ -131,11 +143,15 @@ func seriesFits(dev, v string) bool {
 			i = j
 		case c >= 'a' && c <= 'z' || c >= '0' && c <= '9':
 			re.WriteByte(c)
+			literal++
 			i++
 		default:
 			i++
 		}
 	}
+	if literal < minModel {
+		return false
+	}
 	rx, err := regexp.Compile(re.String())
-	return err == nil && len(re.String()) > minModel && rx.MatchString(dev)
+	return err == nil && rx.MatchString(dev)
 }

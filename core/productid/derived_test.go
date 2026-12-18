@@ -111,6 +111,10 @@ func TestMatchModel(t *testing.T) {
 		{"DS-2CD2423G0-IW", "ds-2cd2x3g0", ModelNone},    // one x is a letter
 		{"DS-2CD2423G0-IW", "ds-2cd2xx3g0-iw", ModelSeries},
 		{"DS-2CD2423G0-IW", "ds-2cd2xx1g0", ModelNone},
+		{"DS-2CD6365G0", "ds-2cd63xx_series_firmware", ModelSeries}, // a family named with an x run (CVE-2017-7921)
+		{"DS-2DF8225IX", "ds-2dfx_series_firmware", ModelSeries},     // one x before the family word: any model of the family
+		{"DS-2CD2423G0-IW", "ds-2cd63xx_series_firmware", ModelNone},
+		{"DS-2DE4225IW", "ds-2dfx_series_firmware", ModelNone},
 		{"U6-Lite", "u6-lite_firmware", ModelExact},
 		{"U6-Lite", "u6-lr_firmware", ModelNone},
 		{"U6-Lite", "u6_firmware", ModelNone},

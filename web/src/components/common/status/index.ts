@@ -1,5 +1,5 @@
 // The status model's components: one per idea, used by every page, report and panel (the status guard holds the app to them).
-export { StatusBadge, useStatusLabel, type BadgeCode } from './StatusBadge'
+export { StatusBadge, useStatusLabel, type BadgeCode, type CheckDetail } from './StatusBadge'
 export { SeverityBadge, SeverityChip, SeverityMeter, BAND_DOT } from './SeverityBadge'
 export { ExploitedMarker, UrgencyMarker, UrgencyGlyph } from './Urgency'
 export { VerificationLine } from './VerificationLine'

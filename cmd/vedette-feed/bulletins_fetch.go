@@ -478,17 +478,34 @@ func (r *fetchRun) changelog(ctx context.Context, s bulletinSource, v release, d
 	first, _, _ := strings.Cut(strings.TrimLeft(text, "\n"), "\n")
 	re, _ := changelogHeader(s.Index.Header, ver)
 	m := re.FindStringSubmatch(strings.TrimSpace(first))
-	if m == nil || !bfDayRE.MatchString(m[1]) || !validDay(m[1]) {
+	day, ok := "", false
+	if m != nil {
+		day, ok = changelogDay(m[1])
+	}
+	if !ok {
 		rep.notes = append(rep.notes, ver+": the first line is not this release's changelog header, not saved")
 		return false
 	}
 	rep.items++
 	rep.added++
 	out := clipPageText(pagetext.Plain(text, true))
-	meta := pageMeta{URL: link, Date: m[1], FetchedAt: r.now().UTC().Format(time.RFC3339), Clipped: len(out) >= bsMaxTextBytes-1}
+	meta := pageMeta{URL: link, Date: day, FetchedAt: r.now().UTC().Format(time.RFC3339), Clipped: len(out) >= bsMaxTextBytes-1}
 	if err := savePage(r.dir, s.ID, ver, out, meta); err != nil {
 		rep.notes = append(rep.notes, ver+": "+err.Error())
 		return false
 	}
 	return true
+}
+
+// changelogDay is the day of a changelog header as YYYY-MM-DD: written that way (newer changelogs) or with the month's short English
+// name ("2026-Aug-14", older ones); anything else is no day.
+func changelogDay(s string) (string, bool) {
+	if bfDayRE.MatchString(s) && validDay(s) {
+		return s, true
+	}
+	t, err := time.Parse("2006-Jan-02", s)
+	if err != nil {
+		return "", false
+	}
+	return t.Format("2006-01-02"), true
 }

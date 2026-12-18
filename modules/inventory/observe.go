@@ -1384,7 +1384,8 @@ func setIPMAC(ctx context.Context, tx *sql.Tx, id string, ip netip.Addr, mac str
 }
 
 // insertObs appends an observation. An exact repeat of (device, field, source, value) moves seen_at forward
-// and keeps the higher confidence; nothing else is ever changed (INV-1). Record alone deletes, by pruneObs (INV-16).
+// and keeps the higher confidence; nothing else is ever changed (INV-1). Record trims a series by pruneObs (INV-16); the job
+// passive-kind-prune deletes a passive type not heard for PassiveKindTTL (PrunePassiveKinds).
 func insertObs(ctx context.Context, tx *sql.Tx, assetID, field, value, source string, conf float64, seenAt string) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO inv_observation (id, asset_id, field, value, source, confidence, seen_at, first_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (asset_id, field, source, value) DO UPDATE SET seen_at = max(seen_at, excluded.seen_at), confidence = max(confidence, excluded.confidence)`,

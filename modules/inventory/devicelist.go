@@ -35,6 +35,8 @@ type ListRow struct {
 	Sources         []string     `json:"sources"`
 	// NoAddress says why a device a sensor found has no address (INV-63); absent for a device with one, added by hand, or the box.
 	NoAddress *NoAddress `json:"no_address,omitempty"`
+	// ShownApplied is what the row shows from an applying source, not confirmed (INV-67); absent when none.
+	ShownApplied *AppliedIdentity `json:"applied,omitempty"`
 }
 
 // SoftwareName is a software name of the search's suggestions and the number of listed devices that run it.
@@ -87,7 +89,8 @@ func listPage(l DeviceList, words []string) ListPage {
 	out := ListPage{Items: make([]ListRow, len(l.Items)), Counts: l.Counts, NotifyNew: l.NotifyNew, NotifyAvailable: l.NotifyAvailable, RiskUnavailable: l.RiskUnavailable}
 	listed, review := map[string]*SoftwareName{}, map[string]*SoftwareName{}
 	for i, d := range l.Items {
-		r := ListRow{AssetCore: d.AssetCore, SoftwareCount: len(d.Software), ServiceCount: len(d.Services), Suspicious: d.Suspicious, FindingsCount: d.FindingsCount, Risk: d.Risk, Check: d.Check, Summary: d.Summary, Sources: d.Sources, NoAddress: d.noAddress}
+		r := ListRow{AssetCore: d.AssetCore, SoftwareCount: len(d.Software), ServiceCount: len(d.Services), Suspicious: d.Suspicious, FindingsCount: d.FindingsCount, Risk: d.Risk, Check: d.Check, Summary: d.Summary, Sources: d.Sources, NoAddress: d.noAddress,
+			ShownApplied: d.ShownApplied}
 		if d.Origin == "manual" {
 			if run := d.Running(); len(run) > 0 {
 				r.Product = &run[0]

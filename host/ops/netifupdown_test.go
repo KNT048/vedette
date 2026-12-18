@@ -555,3 +555,197 @@ func TestIfupdownTakenItemsKeepWhatTheHostDoesNotKnow(t *testing.T) {
 		}
 	}
 }
+
+const ifupTwoMain = "source extra\nallow-hotplug eth0\niface eth0 inet dhcp\nauto eth1\niface eth1 inet dhcp\n"
+const ifupTwoExtra = "iface eth1 inet6 auto\n  post-up /bin/true\n"
+
+func newIfupTwoFiles(t *testing.T) *ifupBox {
+	t.Helper()
+	return newIfupBox(t, map[string]string{"interfaces": ifupTwoMain, "extra": ifupTwoExtra})
+}
+
+// A take-over that fails on the second of two files, or is killed after the first: both files are the original, no item is left.
+func TestIfupdownTwoFilesFailOrDieHalfWay(t *testing.T) {
+	t.Parallel()
+	nth := func(n int, act func() error) func(string) error {
+		calls := 0
+		return func(s string) error {
+			if s != "rewrite" {
+				return nil
+			}
+			if calls++; calls == n {
+				return act()
+			}
+			return nil
+		}
+	}
+	t.Run("the second file fails", func(t *testing.T) {
+		b := newIfupTwoFiles(t)
+		b.o.ifupFault = nth(2, func() error { return errors.New("injected") })
+		f := b.take(t)
+		if f == nil || !f.Undone {
+			t.Fatalf("failure %+v", f)
+		}
+		if b.file(t, "interfaces") != ifupTwoMain || b.file(t, "extra") != ifupTwoExtra || len(b.items(t)) != 0 || b.ruleExists() {
+			t.Fatalf("not restored: %q %q items %v", b.file(t, "interfaces"), b.file(t, "extra"), b.items(t))
+		}
+		if n := countOf(b.calls(t), "ifup eth1"); n != 1 {
+			t.Fatalf("ifup ran %d times: %v", n, b.calls(t))
+		}
+	})
+	t.Run("killed after the first file", func(t *testing.T) {
+		b := newIfupTwoFiles(t)
+		b.o.ifupFault = nth(2, func() error { panic("killed") })
+		func() {
+			defer func() { _ = recover() }()
+			b.take(t)
+		}()
+		b.o.ifupFault = nil
+		if b.file(t, "interfaces") == ifupTwoMain || b.file(t, "extra") != ifupTwoExtra || len(b.items(t)) != 2 {
+			t.Fatalf("the crash did not leave one file taken and two pending items: %q items %v", b.file(t, "interfaces"), b.items(t))
+		}
+		b.clearCalls(t)
+		b.o.recoverTaken(tctx(t))
+		if b.file(t, "interfaces") != ifupTwoMain || b.file(t, "extra") != ifupTwoExtra || len(b.items(t)) != 0 || b.ruleExists() {
+			t.Fatalf("not recovered: %q %q items %v", b.file(t, "interfaces"), b.file(t, "extra"), b.items(t))
+		}
+		if n := countOf(b.calls(t), "ifup eth1"); n != 1 {
+			t.Fatalf("ifup ran %d times: %v", n, b.calls(t))
+		}
+	})
+}
+
+func countOf(calls []string, want string) int {
+	n := 0
+	for _, c := range calls {
+		if c == want {
+			n++
+		}
+	}
+	return n
+}
+
+// The marker in the files is enough: with net-own.json wiped, or unreadable, the release puts every stanza back byte for byte.
+func TestIfupdownReleaseWithoutRecordsUsesTheMarker(t *testing.T) {
+	t.Parallel()
+	for _, wipe := range []string{"empty record", "unreadable record"} {
+		b := newIfupTwoFiles(t)
+		if f := b.take(t); f != nil {
+			t.Fatalf("%+v", f)
+		}
+		if b.file(t, "interfaces") == ifupTwoMain || b.file(t, "extra") == ifupTwoExtra {
+			t.Fatal("nothing was taken")
+		}
+		if wipe == "empty record" {
+			if err := b.o.writeNetOwn(netOwn{V: 1}); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			if err := os.WriteFile(b.o.stateFile(netOwnName), []byte("{not json"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		b.clearCalls(t)
+		if err := b.o.ReleaseNetwork(tctx(t)); err != nil {
+			t.Fatalf("%s: %v", wipe, err)
+		}
+		if b.file(t, "interfaces") != ifupTwoMain || b.file(t, "extra") != ifupTwoExtra {
+			t.Errorf("%s: not restored: %q %q", wipe, b.file(t, "interfaces"), b.file(t, "extra"))
+		}
+		if calls := b.calls(t); !slices.Contains(calls, "ifup eth1") {
+			t.Errorf("%s: calls %v", wipe, calls)
+		}
+	}
+}
+
+// Stop managing with no intent (it was lost) still puts a marked file back.
+func TestIfupdownNetReleaseWithoutIntentUsesTheMarker(t *testing.T) {
+	t.Parallel()
+	b := newIfupBox(t, map[string]string{"interfaces": ifupBase})
+	if f := b.take(t); f != nil {
+		t.Fatalf("%+v", f)
+	}
+	if err := b.o.writeNetOwn(netOwn{V: 1}); err != nil {
+		t.Fatal(err)
+	}
+	own, _ := b.o.readNetOwn()
+	if err := b.o.releaseNoCard(tctx(t), &own); err != nil {
+		t.Fatal(err)
+	}
+	if b.file(t, "interfaces") != ifupBase || b.ruleExists() {
+		t.Fatalf("file %q rule %v", b.file(t, "interfaces"), b.ruleExists())
+	}
+}
+
+// The udev rule switched IPv6 off on the card; every restore of the card's stanza switches it back on before ifup.
+func TestIfupdownRestoreSwitchesIPv6BackOn(t *testing.T) {
+	t.Parallel()
+	v6 := func(b *ifupBox) string {
+		got, err := os.ReadFile(filepath.Join(b.root, "proc/sys/net/ipv6/conf/eth1/disable_ipv6"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(got))
+	}
+	t.Run("a failed change", func(t *testing.T) {
+		b := newIfupBox(t, map[string]string{"interfaces": ifupBase})
+		b.o.ifupFault = func(s string) error {
+			if s == "verify" {
+				return errors.New("injected")
+			}
+			return nil
+		}
+		if f := b.take(t); f == nil || v6(b) != "0" {
+			t.Fatalf("failure %+v, disable_ipv6 %s", f, v6(b))
+		}
+	})
+	t.Run("stop managing", func(t *testing.T) {
+		b := newIfupBox(t, map[string]string{"interfaces": ifupBase})
+		if f := b.take(t); f != nil {
+			t.Fatalf("%+v", f)
+		}
+		put(t, b.root, "proc/sys/net/ipv6/conf/eth1/disable_ipv6", "1\n") // what the rule leaves
+		if err := b.o.restoreTaken(tctx(t), &b.own, func(takenItem) bool { return true }); err != nil || v6(b) != "0" {
+			t.Fatalf("%v, disable_ipv6 %s", err, v6(b))
+		}
+	})
+}
+
+// A temp file a cut-short write left in /etc/network or a directory under it is removed at start; other files stay.
+func TestIfupdownSweepRemovesOnlyTheHostsLeftoverTemps(t *testing.T) {
+	t.Parallel()
+	b := newIfupBox(t, map[string]string{"interfaces": ifupBase, "interfaces.d/eth0.cfg": "auto eth0\n"})
+	leftover := []string{"etc/network/interfaces.d/.tmp-0123456789abcdef", "etc/network/.tmp-fedcba9876543210"}
+	keep := []string{"etc/network/interfaces.d/.tmp-short", "etc/network/interfaces.d/.tmp-0123456789abcdeg", "etc/network/interfaces.d/mine.cfg"}
+	for _, p := range append(slices.Clone(leftover), keep...) {
+		put(t, b.root, p, "auto eth0\n")
+	}
+	b.o.recoverTaken(tctx(t))
+	for _, p := range leftover {
+		if _, err := os.Stat(filepath.Join(b.root, p)); err == nil {
+			t.Errorf("%s was not removed", p)
+		}
+	}
+	for _, p := range keep {
+		if _, err := os.Stat(filepath.Join(b.root, p)); err != nil {
+			t.Errorf("%s was removed", p)
+		}
+	}
+}
+
+// A file in a subdirectory is rewritten through a temp file in /etc/network, never in its own directory.
+func TestIfupdownWriteOfAnIncludeFileLeavesNoTempAnywhere(t *testing.T) {
+	t.Parallel()
+	b := newIfupBox(t, map[string]string{"interfaces": "source /etc/network/interfaces.d/*\n" + ifupBase, "interfaces.d/x.cfg": "auto eth1\n"})
+	if err := b.o.writeIfupFile("/etc/network/interfaces.d/x.cfg", []byte("changed\n"), 0o640, -1, -1); err != nil {
+		t.Fatal(err)
+	}
+	if b.file(t, "interfaces.d/x.cfg") != "changed\n" {
+		t.Fatal("not written")
+	}
+	for _, p := range treeOf(t, b.root) {
+		if strings.Contains(p, ".tmp-") {
+			t.Errorf("a temporary file is left: %s", p)
+		}
+	}
+}

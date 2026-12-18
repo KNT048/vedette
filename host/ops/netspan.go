@@ -840,9 +840,14 @@ func (o *Ops) waitEffect(ctx context.Context, card string) error {
 func (o *Ops) removeKind(ctx context.Context, kind, mac string, sf spanFile, own *netOwn) *spanFailure {
 	switch kind {
 	case api.NetSpanOwnerIfupdown:
-		// The stanzas go back first, then the rule: ifup runs on a card the rule no longer touches.
+		// The stanzas go back (ifup runs), then the rule goes; the rule acts only when the card appears, so the order is free.
 		if err := o.restoreTaken(ctx, own, func(it takenItem) bool { return mac == "" || it.MAC == mac }); err != nil {
 			return &spanFailure{Why: "the box could not put the card's network settings back: " + err.Error()}
+		}
+		if mac == "" { // every card: what the marker still shows goes back too, whatever the records say
+			if err := o.restoreByMarker(ctx); err != nil {
+				return &spanFailure{Why: "the box could not put the card's network settings back: " + err.Error()}
+			}
 		}
 		if err := o.removeUdev(ctx); err != nil {
 			return &spanFailure{Why: "the udev rule could not be removed: " + err.Error()}
@@ -896,7 +901,10 @@ func (o *Ops) removeSpanAll(ctx context.Context, own *netOwn, prev spanFile, _ s
 	if f := o.removeKind(ctx, api.NetSpanOwnerNetworkd, "", prev, own); f != nil {
 		return f
 	}
-	if ow := own.Owner; ow != nil && ow.Kind != "" && ow.Kind != api.NetSpanOwnerNetworkd {
+	if f := o.removeKind(ctx, api.NetSpanOwnerIfupdown, "", prev, own); f != nil { // whoever the owner is: the records or the marker may be left
+		return f
+	}
+	if ow := own.Owner; ow != nil && ow.Kind != "" && ow.Kind != api.NetSpanOwnerNetworkd && ow.Kind != api.NetSpanOwnerIfupdown {
 		if f := o.removeKind(ctx, ow.Kind, ow.MAC, prev, own); f != nil {
 			return f
 		}

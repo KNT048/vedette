@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -269,9 +270,41 @@ func (o *Ops) ifdownCard(ctx context.Context, card string) error {
 	return o.ifupdownRun(ctx, binIfdown, card, "not configured")
 }
 
-// ifupCard runs ifup <card>; a card already configured is fine.
+// ifupCard puts the card back as ifupdown has it: IPv6 on again (the udev rule of the take-over switched it off, and the rule acts
+// only when the card appears, so removing it does not undo that), then ifup <card>; a card already configured is fine.
 func (o *Ops) ifupCard(ctx context.Context, card string) error {
+	if err := o.enableIPv6(card); err != nil {
+		o.log.WarnContext(ctx, "IPv6 could not be switched back on for the card", "card", card, "error", err.Error())
+	}
 	return o.ifupdownRun(ctx, binIfup, card, "already configured")
+}
+
+// enableIPv6 writes 0 (the kernel default) to the card's disable_ipv6, through a root on its /proc/sys directory so no link is
+// followed. A card that is gone is fine.
+func (o *Ops) enableIPv6(card string) error {
+	if !validIfaceName(card) {
+		return errNoHWAddress
+	}
+	r, err := os.OpenRoot(o.path("proc/sys/net/ipv6/conf/" + card))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+	f, err := r.OpenFile("disable_ipv6", os.O_WRONLY|os.O_TRUNC|syscall.O_NOFOLLOW, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString("0")
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 func (o *Ops) ifupdownRun(ctx context.Context, bin, card, fine string) error {
@@ -301,7 +334,63 @@ func (o *Ops) rewriteTaken(p ifupPlan) error {
 	if st != fileOK || !bytes.Equal(cur, p.Before) {
 		return fmt.Errorf("ops: %s changed while it was prepared", p.Item.File)
 	}
-	return writeAtomicAs(r, name, p.After, os.FileMode(p.Item.Mode), p.Item.UID, p.Item.GID)
+	return o.writeIfupFile(p.Item.File, p.After, os.FileMode(p.Item.Mode), p.Item.UID, p.Item.GID)
+}
+
+// writeIfupFile is writeAtomicAs for a file of /etc/network: the temp file is made in /etc/network itself, not in the file's own
+// directory, so a write cut short never leaves a copy of an include file where "source dir/*" reads it (that glob reads dotted
+// names too). The caller has checked the file's own directory (ifupFileRoot).
+func (o *Ops) writeIfupFile(file string, data []byte, mode os.FileMode, uid, gid int) error {
+	id, err := randomHex(8)
+	if err != nil {
+		return err
+	}
+	top, err := o.netDir(path.Clean(ifupdownRoot)[1:], false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = top.Close() }()
+	return writeAtomicVia(top, ".tmp-"+id, strings.TrimPrefix(file, ifupdownRoot), data, mode, uid, gid)
+}
+
+// ifupHostTemp is the name of a temp file the host's atomic writer makes (".tmp-" and 16 hex digits).
+var ifupHostTemp = regexp.MustCompile(`^\.tmp-[0-9a-f]{16}$`)
+
+// sweepIfupTemps removes the host's own leftover temp files (a plain 0600 file of that exact name pattern) in /etc/network and in
+// each directory directly under it: a write cut short leaves one, and ifupdown must never read a copy of an interfaces file.
+func (o *Ops) sweepIfupTemps() {
+	top, err := o.netDir(path.Clean(ifupdownRoot)[1:], false)
+	if err != nil {
+		return
+	}
+	defer func() { _ = top.Close() }()
+	dirs := []string{"."}
+	if d, err := top.Open("."); err == nil {
+		ents, _ := d.ReadDir(maxIfupFiles * 8)
+		_ = d.Close()
+		for _, e := range ents {
+			if e.IsDir() && e.Type()&os.ModeSymlink == 0 {
+				dirs = append(dirs, e.Name())
+			}
+		}
+	}
+	for _, dir := range dirs {
+		d, err := top.Open(dir)
+		if err != nil {
+			continue
+		}
+		ents, _ := d.ReadDir(maxIfupFiles * 8)
+		_ = d.Close()
+		for _, e := range ents {
+			if !ifupHostTemp.MatchString(e.Name()) {
+				continue
+			}
+			name := path.Join(dir, e.Name())
+			if st, err := top.Lstat(name); err == nil && st.Mode().IsRegular() && st.Mode().Perm() == 0o600 {
+				_ = top.Remove(name)
+			}
+		}
+	}
 }
 
 // takeOver is the whole change for one card, under the SPAN guard (the caller holds spanMu and checked every rule of INV-8b). own
@@ -426,20 +515,27 @@ func (o *Ops) restoreItem(own *netOwn, it takenItem) error {
 	case fileBroken:
 		return fmt.Errorf("ops: %s is not a plain readable file", it.File)
 	}
-	out, n := ifupRestoreText(cur)
-	if n > 0 {
-		mode, uid, gid, err := fileOwner(r, name)
-		if err != nil {
-			return err
-		}
-		if err := writeAtomicAs(r, name, out, mode, uid, gid); err != nil {
-			return err
-		}
+	n, err := o.stripFile(r, name, it.File, cur)
+	if err != nil {
+		return err
 	}
 	if shaHex(cur) != it.ShaAfter && it.State == takenDone {
 		o.note(api.CmdNetSpan, "ifupdown_restore_file_changed", map[string]any{"card": it.Card, "lines": n})
 	}
 	return o.dropItem(own, it, "ifupdown_restored", "")
+}
+
+// stripFile writes cur back without the marker (when it has any) at the file's present mode and owner; n is how many lines.
+func (o *Ops) stripFile(r *os.Root, name, file string, cur []byte) (n int, err error) {
+	out, n := ifupRestoreText(cur)
+	if n == 0 {
+		return 0, nil
+	}
+	mode, uid, gid, err := fileOwner(r, name)
+	if err != nil {
+		return 0, err
+	}
+	return n, o.writeIfupFile(file, out, mode, uid, gid)
 }
 
 func (o *Ops) dropItem(own *netOwn, it takenItem, code, why string) error {
@@ -487,6 +583,7 @@ func (o *Ops) restoreTaken(ctx context.Context, own *netOwn, pick func(takenItem
 func (o *Ops) recoverTaken(ctx context.Context) {
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
+	o.sweepIfupTemps()
 	own, st := o.readNetOwn()
 	if st != intentOK {
 		return
@@ -511,4 +608,96 @@ func (o *Ops) recoverTaken(ctx context.Context) {
 		}
 	}
 	o.note(api.CmdNetSpan, "ifupdown_recovered", map[string]any{"cards": len(cards)})
+}
+
+// ifupMarkedFiles are the files of the scanned set (interfaces and what it includes inside /etc/network) with a line that starts
+// with the host's marker, and the cards those lines name. The marker is the host's own, so a line-based strip is safe.
+func (o *Ops) ifupMarkedFiles() (files, cards []string) {
+	root, err := os.OpenRoot(o.path(ifupDir))
+	if err != nil {
+		return nil, nil
+	}
+	defer func() { _ = root.Close() }()
+	s := &ifupScan{root: root, seen: map[string]bool{ifupMain: true}, queue: []string{ifupMain}}
+	for len(s.queue) > 0 {
+		name := s.queue[0]
+		s.queue = s.queue[1:]
+		b, st := readNoFollow(root, name, maxIfupFile)
+		if st != fileOK {
+			continue
+		}
+		hit := false
+		for l := range strings.SplitSeq(string(b), "\n") {
+			if rest, ok := strings.CutPrefix(l, ifupTakenPrefix); ok {
+				hit = true
+				if f := strings.Fields(rest); len(f) >= 2 && (f[0] == "auto" || f[0] == "iface" || strings.HasPrefix(f[0], "allow-")) &&
+					validIfaceName(f[1]) && !slices.Contains(cards, f[1]) {
+					cards = append(cards, f[1])
+				}
+			}
+		}
+		if hit {
+			files = append(files, name)
+		}
+		lines, ok := ifupLines(string(b))
+		if !ok {
+			continue
+		}
+		for _, l := range lines {
+			f := strings.Fields(l.Spaced)
+			if l.Comment || len(f) == 0 {
+				continue
+			}
+			switch f[0] {
+			case "source":
+				s.sources(name, "", f[1:])
+			case "source-directory":
+				s.sourceDirs(name, "", f[1:])
+			}
+		}
+	}
+	return files, cards
+}
+
+// restoreByMarker puts back every stanza the host commented out, found by its marker in the files, whatever net-own.json says (it may
+// be wiped or unreadable), then runs ifup on the cards it found (best effort, as restoreTaken).
+func (o *Ops) restoreByMarker(ctx context.Context) error {
+	files, cards := o.ifupMarkedFiles()
+	var errs []error
+	for _, f := range files {
+		file := ifupdownRoot + f
+		r, name, err := o.ifupFileRoot(file)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		cur, st := readNoFollow(r, name, maxIfupFile)
+		switch st {
+		case fileOK:
+			var n int
+			if n, err = o.stripFile(r, name, file, cur); err == nil {
+				o.note(api.CmdNetSpan, "ifupdown_restored_by_marker", map[string]any{"lines": n})
+			}
+		case fileBroken:
+			err = fmt.Errorf("ops: %s is not a plain readable file", file)
+		}
+		_ = r.Close()
+		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) == 0 {
+		for _, c := range cards {
+			if err := o.ifupCard(ctx, c); err != nil {
+				o.log.WarnContext(ctx, "ifup did not bring the card back after its settings were put back", "card", c, "error", err.Error())
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// putBackIfupdown restores every recorded item and then whatever the marker still shows in the files.
+func (o *Ops) putBackIfupdown(ctx context.Context, own *netOwn) error {
+	err := o.restoreTaken(ctx, own, func(takenItem) bool { return true })
+	return errors.Join(err, o.restoreByMarker(ctx))
 }

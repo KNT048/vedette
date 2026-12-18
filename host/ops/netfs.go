@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"syscall"
 )
 
@@ -77,7 +78,12 @@ func writeAtomicAs(r *os.Root, name string, data []byte, perm os.FileMode, uid, 
 	if err != nil {
 		return err
 	}
-	tmp := ".tmp-" + id
+	return writeAtomicVia(r, ".tmp-"+id, name, data, perm, uid, gid)
+}
+
+// writeAtomicVia is writeAtomicAs with the temp file at tmp, a path in r that may be in another directory than name (the rename
+// stays inside r, so it is as atomic as a rename in one directory).
+func writeAtomicVia(r *os.Root, tmp, name string, data []byte, perm os.FileMode, uid, gid int) error {
 	f, err := r.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return fmt.Errorf("ops: write %s: %w", name, err)
@@ -110,9 +116,11 @@ func writeAtomicAs(r *os.Root, name string, data []byte, perm os.FileMode, uid, 
 		return fmt.Errorf("ops: write %s: %w", name, err)
 	}
 	ok = true
-	if d, err := r.Open("."); err == nil {
-		_ = d.Sync()
-		_ = d.Close()
+	for _, dir := range []string{".", path.Dir(name)} {
+		if d, err := r.Open(dir); err == nil {
+			_ = d.Sync()
+			_ = d.Close()
+		}
 	}
 	return nil
 }

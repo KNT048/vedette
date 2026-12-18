@@ -128,7 +128,8 @@ const (
 	// "ranges-22" keeps whether the record's own CNA tagged a reference patch or release notes, or only vendor advisory, whatever NVD has (cnaFixLevel).
 	// "ranges-23" keeps a WordPress plugin or theme whose folder the record gives (or the name table names) as that folder, a row of vendor
 	// wordpressplugin or wordpresstheme (cverecord_wp.go), and reads the status changes of such an entry.
-	// "ranges-24" starts each later branch of a Juniper fix list at the release after the branch the fix before it closes (branchStartAfter).
+	// "ranges-24" starts each later branch of a Juniper fix list at the release after the branch the fix before it closes (branchStartAfter),
+	// and keeps the models of a Junos OS entry limited to a long, semicolon-ended or "and"-joined list of them (splitModels).
 	recordReader = "ranges-24"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"

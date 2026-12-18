@@ -55,7 +55,7 @@ const (
 	identityNewTop     = 7 * 24 * time.Hour  // ... or after this, when a new candidate entered the top identityTopN
 	identityTopN       = 5                   // the candidates whose change may ask again about none or unsure
 	identityFailedWait = 24 * time.Hour      // the names of a call that failed wait this long before they are asked again
-	identityRunTimeout = 15 * time.Minute
+	identityRunTimeout = 45 * time.Minute    // up to 20 calls one after another; a reasoning model may take two minutes on one
 	identityReasonMax  = 200
 )
 

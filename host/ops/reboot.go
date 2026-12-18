@@ -43,6 +43,9 @@ func (o *Ops) WriteGate() *server.Refusal {
 	if r := o.restoreGate(); r != nil {
 		return r
 	}
+	if o.spanHealing.Load() {
+		return refuse409(api.CodeBusy, "The box is putting its SPAN port setting back; try again in a few seconds.")
+	}
 	g := o.gate.Load()
 	if g == nil {
 		return nil

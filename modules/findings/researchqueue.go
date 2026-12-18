@@ -63,8 +63,9 @@ func (s *Service) wakeResearch() {
 }
 
 // push puts a person's units in front of the queue, leaving out those already queued or being checked (one call per line at a time),
-// clears their retry times (a person's request reads them at once) and wakes the worker.
-func (s *Service) push(units []checkUnit, actor string) {
+// clears their retry times (a person's request reads them at once), marks the check running under the same lock and only then wakes the
+// worker, and returns the check's state.
+func (s *Service) push(units []checkUnit, actor string) CheckRun {
 	s.check.mu.Lock()
 	for _, u := range units {
 		if s.check.rq.inflight[u.key] || slices.ContainsFunc(s.check.rq.pushed, func(p pushedUnit) bool { return p.unit.key == u.key }) {
@@ -74,8 +75,10 @@ func (s *Service) push(units []checkUnit, actor string) {
 		delete(s.check.rq.tried, u.key)
 		s.check.rq.pushed = append(s.check.rq.pushed, pushedUnit{unit: u, actor: actor})
 	}
+	run := s.queuedRunLocked(len(units), actor)
 	s.check.mu.Unlock()
 	s.wakeResearch()
+	return run
 }
 
 // ResearchWorker is the research job's run: it works through what is due until ctx ends (the module turned off, the box shutting

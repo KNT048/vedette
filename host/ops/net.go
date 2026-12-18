@@ -184,7 +184,7 @@ func (o *Ops) dropStaleSpan(ctx context.Context, rc *server.RunContext) (bool, e
 	if err := o.removeIn(spanNetDir, spanNetName); err != nil {
 		return false, err
 	}
-	o.recordSpanIntent(ctx, "") // the card is netplan's now: a later unmanaged state must not bring the old choice back
+	o.recordSpanIntent(ctx, "", spanByPerson, false) // the card is netplan's now: a later unmanaged state must not bring the old choice back
 	if _, code, err := o.exec(ctx, binNetworkctl, "reload"); err != nil || code != 0 {
 		o.log.WarnContext(ctx, "networkctl reload after removing the old SPAN file failed; netplan apply reloads it")
 		return true, nil

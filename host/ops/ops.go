@@ -243,6 +243,15 @@ type Ops struct {
 	spanOS        atomic.Pointer[api.NetSpanOS]
 	spanBadLogged atomic.Bool
 	spanContested atomic.Bool // the flap guard stopped the upkeep in this process (the intent file could not keep it)
+	// The owners of the SPAN card (netown.go, netowner.go, netroles.go): spanOwner is the tool the last look named; mgmtSeeded (under
+	// spanMu) says the list of management cards was refreshed once in this process; startedAt is when Start ran; nmMemo and
+	// roleMemo are the short memories of the state reader; netOwnBad keeps the "net-own.json not usable" line to one.
+	spanOwner  atomic.Value // string
+	mgmtSeeded bool
+	startedAt  time.Time
+	nmMemo     nmCache
+	roleMemo   roleCache
+	netOwnBad  atomic.Bool
 
 	bkMu sync.Mutex // guards backups/index.json
 	exMu sync.Mutex // guards exports/index.json
@@ -422,7 +431,7 @@ func (o *Ops) Commands() []server.Command {
 	return []server.Command{
 		o.cmdOSCheck(), o.cmdOSInstall(), o.cmdAutoSecurity(), o.cmdTimezoneSet(), o.cmdReboot(), o.cmdRebootCancel(),
 		o.cmdBackupCreate(), o.cmdBackupRestore(), o.cmdBackupPurge(), o.cmdLogsExport(),
-		o.cmdNetApply(), o.cmdNetConfirm(), o.cmdNetRevert(), o.cmdNetNTP(), o.cmdNetSpan(),
+		o.cmdNetApply(), o.cmdNetConfirm(), o.cmdNetRevert(), o.cmdNetNTP(), o.cmdNetSpan(), o.cmdNetRelease(),
 		o.cmdDecoyAdd(), o.cmdDecoyRemove(), o.cmdDecoySetPorts(),
 		o.cmdContainerStart(), o.cmdContainerStop(), o.cmdContainerPull(), o.cmdContainerRollback(),
 		o.cmdHostSelfUpdate(), o.cmdZapBaseline(), o.cmdZapActive(), o.cmdZapStop(), o.cmdZapPrepare(),
@@ -535,6 +544,8 @@ func (o *Ops) Start(ctx context.Context, n Notifier) {
 	hpReady := o.startHP(ctx) // before recoverNet: a revert at start re-applies the decoys into it
 	<-aaDone                  // within startHP's share of the start budget: 20 s < 120 s (vedette-host.service)
 	o.recoverNet(ctx)
+	o.startedAt = o.d.Now()
+	o.decideNetOwn(ctx) // the consent step: before the SPAN upkeep and before adoptHostPackage writes versions.json
 	go o.spanLoop(lctx) // keeps the SPAN file in step with the chosen card; never delays READY
 	o.reconcileAtStart(ctx, hpReady)
 	o.sweepBackups()

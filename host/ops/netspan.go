@@ -4,11 +4,14 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net"
 	"net/netip"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -212,38 +215,6 @@ func spanFileRefusal(sf spanFile, what string) *server.Refusal {
 	return refuse412(api.CodeSpanBackendUnsupported, "/"+spanNetDir+"/"+spanNetName+" is not the file Vedette wrote (it was changed or replaced). Remove it, then "+what+".")
 }
 
-// spanBackend is why no card of this box can be the SPAN port through net.span: NetworkManager runs, or systemd-networkd
-// does not. It reads the names of the running processes (/proc/<pid>/comm) and runs nothing.
-func (o *Ops) spanBackend() string {
-	entries, err := os.ReadDir(o.path("proc"))
-	if err != nil {
-		return api.SpanBlockNoNetworkd
-	}
-	networkd := false
-	for i, e := range entries {
-		if i >= maxProcScan {
-			break
-		}
-		if _, err := strconv.Atoi(e.Name()); err != nil {
-			continue
-		}
-		b, err := os.ReadFile(o.path("proc/" + e.Name() + "/comm"))
-		if err != nil {
-			continue
-		}
-		switch strings.TrimSpace(string(b)) {
-		case "NetworkManager":
-			return api.SpanBlockNetworkManager
-		case "systemd-network": // the kernel cuts comm to 15 bytes: systemd-networkd
-			networkd = true
-		}
-	}
-	if !networkd {
-		return api.SpanBlockNoNetworkd
-	}
-	return ""
-}
-
 // defaultRouteIfaces are the cards that carry any default route, IPv4 or IPv6: the cards the box reaches its network by.
 func (o *Ops) defaultRouteIfaces() map[string]bool {
 	out := o.defaultRoute4Ifaces()
@@ -275,9 +246,10 @@ func (o *Ops) defaultRoute4Ifaces() map[string]bool {
 	return out
 }
 
-// spanBlock is why card h cannot be the SPAN port, "" when it can. backend is spanBackend's answer, counted only when the
-// network is not the host's (a managed box sets its SPAN card through net.apply, which needs neither).
-func (o *Ops) spanBlock(sys *sysfs, h HostIface, routes map[string]bool, backend string, unmanaged bool) string {
+// spanBlock is why card h cannot be the SPAN port by what the box shows of it, "" when it can: not a physical card, a Wi-Fi card, a
+// default route, an address, a role in a bond, bridge or VLAN, and (on a box whose network is not the host's) a virtual machine or
+// container network built on it (spanRoles). Which tool configures the card is ownerBlock's question.
+func (o *Ops) spanBlock(sys *sysfs, h HostIface, routes map[string]bool, unmanaged bool) string {
 	switch {
 	case !sys.physical(h.Name):
 		return api.SpanBlockNotPhysical
@@ -293,52 +265,39 @@ func (o *Ops) spanBlock(sys *sysfs, h HostIface, routes map[string]bool, backend
 	if !unmanaged {
 		return ""
 	}
-	if backend != "" {
-		return backend
+	return o.roles().block(sys, h.Name)
+}
+
+// cardBlock is spanBlock and then the owner's block (ownerView.Block: configured, owner_unknown; for systemd-networkd the file
+// that configures the card). anyway lets a person take a card a role block names (api.SpanBlockAnywayAllowed). The view says who
+// owns the card when nothing blocks it.
+func (o *Ops) cardBlock(sys *sysfs, h HostIface, routes map[string]bool, look *ownerLook, unmanaged, anyway bool) (string, ownerView) {
+	b := o.spanBlock(sys, h, routes, unmanaged)
+	if b != "" && (!anyway || !api.SpanBlockAnywayAllowed(b)) {
+		return b, ownerView{}
 	}
-	return o.networkdBlock(h)
+	if !unmanaged {
+		return "", ownerView{}
+	}
+	view := look.detect(h)
+	switch {
+	case view.Block != "":
+		return view.Block, view
+	case view.Kind == api.NetSpanOwnerNetworkd:
+		return o.networkdBlock(h), view
+	}
+	return "", view
 }
 
 // networkdBlock reads which .network file systemd-networkd applies to h (its link state file names it, and its drop-ins) and
 // refuses a card that file gives an address, DHCP, a gateway, routes or a role in a bond, bridge, VLAN or tunnel. The host's
-// own file and a card networkd says it leaves alone (ADMIN_STATE=unmanaged: no file matches it) are fine. It runs only when
-// systemd-networkd does (spanBackend), and networkd keeps a record for every link it has looked at, so a card with no record
-// yet (just plugged in, the box still starting) or a record it cannot read counts as configured: never guessed quiet.
+// own file is fine. It is asked only of a card networkd has a file for (ownerView).
 func (o *Ops) networkdBlock(h HostIface) string {
-	if h.Index <= 0 {
+	link := o.networkdLink(h)
+	if !link.Known {
 		return api.SpanBlockConfigured
 	}
-	r, err := os.OpenRoot(o.path("run/systemd/netif/links"))
-	if err != nil {
-		return api.SpanBlockConfigured
-	}
-	defer func() { _ = r.Close() }()
-	b, st := readNoFollow(r, strconv.Itoa(h.Index), maxLinkState)
-	if st != fileOK {
-		return api.SpanBlockConfigured
-	}
-	// The file is networkd's own record (it calls it private): read only the keys systemd has written since v2xx, and when it names
-	// no .network file for a link networkd does configure, count the card as configured rather than guess.
-	var files []string
-	admin := ""
-	for _, line := range strings.Split(string(b), "\n") {
-		k, v, ok := strings.Cut(line, "=")
-		if !ok {
-			continue
-		}
-		switch k {
-		case "ADMIN_STATE":
-			admin = v
-		case "NETWORK_FILE":
-			files = append(files, v)
-		case "NETWORK_FILE_DROPINS", "NETWORK_FILE_DROP_INS":
-			files = append(files, strings.Fields(strings.Trim(v, `"`))...)
-		}
-	}
-	if len(files) == 0 && admin != "unmanaged" {
-		return api.SpanBlockConfigured // networkd has not settled on the link, or names no file in a format this host does not know
-	}
-	for _, f := range files {
+	for _, f := range link.Files {
 		if f == "/"+spanNetDir+"/"+spanNetName {
 			continue
 		}
@@ -536,11 +495,13 @@ func (o *Ops) cmdNetSpan() server.Command {
 }
 
 // checkNetSpan is the read-only Check of net.span; it runs under the write lock, right before the run.
-func (o *Ops) checkNetSpan(_ context.Context, a api.NetSpanArgs) error {
+func (o *Ops) checkNetSpan(ctx context.Context, a api.NetSpanArgs) error {
 	if u, _ := o.netBackend(); u == nil {
 		return refuse412(api.CodeSpanNetworkManaged, "Vedette manages this box's network: its SPAN port is set with the rest of the network.")
 	}
-	if sf, st := o.readSpanNetwork(); st == fileBroken {
+	own, ost := o.readNetOwn()
+	consent := ost == intentOK && own.hasConsent()
+	if sf, st := o.readSpanNetwork(); st == fileBroken && (sf.Newer > 0 || !consent || len(sf.Raw) == 0) {
 		return spanFileRefusal(sf, "choose the SPAN port again")
 	}
 	if a.Iface == nil {
@@ -556,10 +517,42 @@ func (o *Ops) checkNetSpan(_ context.Context, a api.NetSpanArgs) error {
 	}
 	sys := openSysfs(o.d.Root)
 	defer sys.close()
-	if b := o.spanBlock(sys, ifaces[i], o.defaultRouteIfaces(), o.spanBackend(), true); b != "" {
+	lctx, cancel := context.WithTimeout(ctx, spanReadTimeout)
+	defer cancel()
+	h := ifaces[i]
+	b, view := o.cardBlock(sys, h, o.defaultRouteIfaces(), o.newOwnerLook(lctx), true, a.Anyway)
+	if b != "" {
 		return spanRefusal(b, *a.Iface)
 	}
+	s, ok := o.intentFor(*a.Iface, spanByPerson)
+	if ok && own.inMgmt(s.MAC, h.MAC) {
+		return refuse412(api.CodeSpanCardInUse, "The box reaches its network, or did, through that card, so it cannot be the SPAN port.")
+	}
+	if view.Kind == api.NetSpanOwnerNetworkd {
+		return nil
+	}
+	switch {
+	case a.Proposal:
+		return refuse412(api.CodeSpanNeedsChoice, "The box needs your choice before it sets that card: it is configured by another tool than the one Vedette sets on its own.")
+	case !consent:
+		return refuse412(api.CodeSpanBackendUnsupported, "This box has not agreed that Vedette changes network settings it did not write, so it cannot set "+*a.Iface+". Set that card up without an address in the box's own network settings, then choose it again.")
+	case !ok || !s.Perm || h.MAC != s.MAC:
+		return refuse412(api.CodeSpanCardInUse, "That card has no burned-in address the box can rely on (it is missing or was changed), so Vedette cannot keep it set.")
+	case !o.hasReference(*a.Iface):
+		return refuse412(api.CodeSpanCardInUse, "The box has no default route on another card yet, so Vedette does not change this card now. Try again once the box's own connection is up.")
+	}
 	return nil
+}
+
+// hasReference says whether a default route, IPv4 or IPv6, runs through a card other than the ones named: the box's own connection,
+// which a foreign tool's change is judged against. Another card's address alone is not a connection.
+func (o *Ops) hasReference(except ...string) bool {
+	for name, f := range o.netFacts() {
+		if (f.V4Default || f.V6Default) && !slices.Contains(except, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // spanRefusal is the 412 of a card spanBlock refuses, in words that say what to do.
@@ -573,6 +566,12 @@ func spanRefusal(block, card string) *server.Refusal {
 		return refuse412(api.CodeSpanBackendUnsupported, "NetworkManager runs on this box, so Vedette does not set its cards. Set "+card+" up without an address in NetworkManager (or mark it unmanaged and bring it up), then choose it again.")
 	case api.SpanBlockNoNetworkd:
 		return refuse412(api.CodeSpanBackendUnsupported, "systemd-networkd does not run on this box, so Vedette cannot set its cards. Bring "+card+" up without an address in the box's own network settings (with ifupdown: iface "+card+" inet manual, up ip link set dev "+card+" up), then choose it again.")
+	case api.NetSpanReasonOwnerUnknown:
+		return refuse412(api.CodeSpanBackendUnsupported, "The box could not read which tool sets "+card+" (NetworkManager did not answer). Try again in a minute.")
+	case api.SpanBlockRoleVM:
+		return refuse412(api.CodeSpanCardInUse, "A virtual machine on this box uses that card. Choose another card, or choose it anyway if it is meant to be the SPAN port.")
+	case api.SpanBlockRoleContainer:
+		return refuse412(api.CodeSpanCardInUse, "A container network on this box is built on that card. Choose another card, or choose it anyway if it is meant to be the SPAN port.")
 	case api.SpanBlockWireless:
 		return refuse412(api.CodeSpanCardInUse, "That is a Wi-Fi card. A switch mirror needs a wired card.")
 	case api.SpanBlockDefaultRoute:
@@ -587,51 +586,153 @@ func spanRefusal(block, card string) *server.Refusal {
 func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSpanArgs) (any, error) {
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
+	defer o.forgetOwners()
 	want := ""
 	if a.Iface != nil {
 		want = *a.Iface
 	}
-	prev, st := o.readSpanNetwork()
-	cur := prev.Card
-	if (st == fileAbsent && want == "") || (st == fileOK && want != "" && cur == want) {
+	own, ost := o.readNetOwn()
+	prev, _ := o.readSpanNetwork()
+	by := spanByPerson
+	if a.Proposal {
+		by = spanByProposal
+	}
+	var view ownerView
+	mac := ""
+	if want != "" {
+		h, _ := o.hostIface(want)
+		lctx, cancel := context.WithTimeout(ctx, spanReadTimeout)
+		view = o.newOwnerLook(lctx).detect(h)
+		cancel()
+		if s, ok := o.intentFor(want, by); ok {
+			mac = s.MAC
+		}
+	}
+	if want == "" {
+		if f := o.removeSpanAll(ctx, own, prev, ""); f != nil {
+			return nil, spanFailureError(f)
+		}
+		o.recordSpanIntent(ctx, "", by, false)
+		o.keepOwn(&own, ost, func(n *netOwn) { n.Owner, n.Released = nil, nil })
+		return api.NetApplyResult{Changed: true}, nil
+	}
+	need := o.needOf(ctx, view, want, mac, ost == intentOK && own.hasConsent())
+	sameOwner := own.Owner != nil && own.Owner.MAC == mac && own.Owner.Kind == view.Kind
+	if need.Need == "" && need.Blocked == "" && (sameOwner || view.Kind == api.NetSpanOwnerNetworkd) {
 		rc.Log("The box already has this SPAN port; nothing to change.")
-		o.recordSpanIntent(ctx, want)
+		o.recordSpanIntent(ctx, want, by, a.Anyway)
+		o.keepOwn(&own, ost, func(n *netOwn) { n.confirm(mac, view.Kind); n.Released = nil })
 		return api.NetApplyResult{}, nil
 	}
 	rc.Log("Writing the SPAN port setting.")
-	var next []byte
-	if want != "" {
-		next = renderSpanNetwork(want)
+	if f := o.removeStale(ctx, own, view.Kind, mac, prev); f != nil {
+		return nil, spanFailureError(f)
 	}
-	if f := o.changeSpan(ctx, prev.Raw, next, cur, want); f != nil {
-		if f.WriteFailed {
+	if need.Need == "edited" {
+		if err := o.backupSpanFile(prev.Raw); err != nil {
+			o.log.ErrorContext(ctx, "could not keep a copy of the edited SPAN file; it is not replaced", "error", err.Error())
 			return nil, fail(api.CodeSpanNotApplied, "The SPAN port setting could not be written. Nothing was changed.")
 		}
-		msg := "The SPAN port was not changed: " + f.Why + " The previous setting was put back."
-		if !f.Undone {
-			msg = "The SPAN port could not be changed: " + f.Why + " Putting the previous setting back failed too; the details are in the box log."
-		}
-		return nil, fail(api.CodeSpanNotApplied, msg)
 	}
-	o.recordSpanIntent(ctx, want)
+	if f := o.spanChange(ctx, view.Kind, want, mac, prev, need.Need); f != nil {
+		return nil, spanFailureError(f)
+	}
+	o.recordSpanIntent(ctx, want, by, a.Anyway)
+	o.keepOwn(&own, ost, func(n *netOwn) {
+		n.confirm(mac, view.Kind)
+		n.Owner.Seen, n.Owner.Ticks = view.Kind, ownerTicksCap
+		n.Released = nil
+	})
 	return api.NetApplyResult{Changed: true}, nil
 }
 
+// keepOwn applies f to net-own.json and stores it, when the file is one this host reads (there is none to keep before the consent
+// step wrote it, or when it is not a text this host reads).
+func (o *Ops) keepOwn(n *netOwn, ost intentState, f func(*netOwn)) {
+	if ost != intentOK {
+		return
+	}
+	f(n)
+	if err := o.writeNetOwn(*n); err != nil {
+		o.log.Warn("could not keep the owner of the SPAN card", "error", err.Error())
+	}
+}
+
+// spanFailureError is the run failure of a SPAN change that did not stay.
+func spanFailureError(f *spanFailure) error {
+	if f.WriteFailed {
+		return fail(api.CodeSpanNotApplied, "The SPAN port setting could not be written. Nothing was changed.")
+	}
+	msg := "The SPAN port was not changed: " + f.Why + " The previous setting was put back."
+	if !f.Undone {
+		msg = "The SPAN port could not be changed: " + f.Why + " Putting the previous setting back failed too; the details are in the box log."
+	}
+	return fail(api.CodeSpanNotApplied, msg)
+}
+
 // spanFailure is a SPAN change that did not stay: Why is a sentence for the person, Lost what the management side lost, Undone whether
-// the previous file is back, WriteFailed that the file could not even be written (nothing changed).
+// the previous setting is back, WriteFailed that the file could not even be written (nothing changed), Ineffective that the card
+// did not show the effect of the host's rule.
 type spanFailure struct {
 	Why         string
 	Lost        []string
 	Undone      bool
 	WriteFailed bool
+	Ineffective bool
 }
 
-// changeSpan is the one way the host changes its SPAN file: prev are the bytes there now (nil: no file), next the bytes to put (nil:
-// remove), cur and want the cards before and after ("" for none). It writes, tells networkd (networkctl reload, then reconfigure
-// of each card that exists), watches the management side settle (settleLoss), and puts prev back, byte for byte, when networkd did
-// not take it or management lost something. The caller holds spanMu. nil means the change stands.
+// spanWrite is one change of the SPAN setting under the guard (guardedSpanWrite): Put writes files (a failure changes nothing),
+// Apply tells the tool, Verify (optional) checks the effect, Undo puts the previous setting back. Tool names the tool in the
+// sentence of a failure. Ref is the part of the management side the change must not take away.
+type spanWrite struct {
+	Ref    netFacts
+	Tool   string
+	Put    func() error
+	Apply  func(context.Context) error
+	Verify func(context.Context) error
+	Undo   func(context.Context) error
+}
+
+// guardedSpanWrite is the one way the host changes the box for the SPAN card, whatever tool owns it: write, apply, verify the
+// effect, watch the management side settle (settleLoss), and undo when the tool did not take it, the effect is missing or
+// management lost something. The caller holds spanMu. nil means the change stands.
+func (o *Ops) guardedSpanWrite(ctx context.Context, w spanWrite) *spanFailure {
+	undo := func(why string, lost []string, ineffective bool) *spanFailure {
+		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), netStepTimeout)
+		defer cancel()
+		undone := w.Undo == nil || w.Undo(uctx) == nil
+		o.log.WarnContext(ctx, "the SPAN port change was undone", "why", why, "lost", strings.Join(lost, "; "), "undone", undone)
+		return &spanFailure{Why: why, Lost: lost, Undone: undone, Ineffective: ineffective}
+	}
+	if w.Put != nil {
+		if err := w.Put(); err != nil {
+			o.log.ErrorContext(ctx, "could not write the SPAN setting", "error", err.Error())
+			return &spanFailure{WriteFailed: true}
+		}
+	}
+	if err := w.Apply(ctx); err != nil {
+		o.log.WarnContext(ctx, "the SPAN setting was not taken", "tool", w.Tool, "error", err.Error())
+		return undo(w.Tool+" did not take it.", nil, false)
+	}
+	if w.Verify != nil {
+		if err := w.Verify(ctx); err != nil {
+			return undo("the card does not show the setting ("+w.Tool+").", nil, errors.Is(err, errRuleIneffective))
+		}
+	}
+	lost, ok := o.settleLoss(ctx, w.Ref, o.netFacts)
+	if !ok {
+		return undo("the change was interrupted.", nil, false)
+	}
+	if len(lost) > 0 {
+		return undo("the box lost its management address or default route with it ("+strings.Join(lost, "; ")+").", lost, false)
+	}
+	return nil
+}
+
+// changeSpan is the systemd-networkd path of guardedSpanWrite: prev are the bytes of the host's file there now (nil: no file), next
+// the bytes to put (nil: remove), cur and want the cards before and after ("" for none). It tells networkd (networkctl reload, then
+// reconfigure of each card that exists) and puts prev back, byte for byte, on a failure.
 func (o *Ops) changeSpan(ctx context.Context, prev, next []byte, cur, want string) *spanFailure {
-	ref := o.netFacts().mgmtReference(cur, want)
 	put := func(b []byte) error {
 		if b == nil {
 			return o.removeIn(spanNetDir, spanNetName)
@@ -652,28 +753,152 @@ func (o *Ops) changeSpan(ctx context.Context, prev, next []byte, cur, want strin
 		}
 		return nil
 	}
-	undo := func(why string, lost []string) *spanFailure {
-		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), netStepTimeout)
-		defer cancel()
-		undone := put(prev) == nil && apply(uctx) == nil // the file as it was, byte for byte, in whatever format
-		o.log.WarnContext(ctx, "the SPAN port change was undone", "why", why, "lost", strings.Join(lost, "; "), "undone", undone)
-		return &spanFailure{Why: why, Lost: lost, Undone: undone}
+	return o.guardedSpanWrite(ctx, spanWrite{
+		Ref:   o.netFacts().mgmtReference(cur, want),
+		Tool:  "systemd-networkd",
+		Put:   func() error { return put(next) },
+		Apply: apply,
+		Undo:  func(ctx context.Context) error { return errors.Join(put(prev), apply(ctx)) }, // the file as it was, byte for byte, in whatever format
+	})
+}
+
+// spanChange sets the card for the owner in view. need is what needOf found (it tells an NetworkManager change that only needs the
+// profile up, or only the companion file, from a full one).
+func (o *Ops) spanChange(ctx context.Context, kind, card, mac string, prev spanFile, need string) *spanFailure {
+	switch kind {
+	case api.NetSpanOwnerNM:
+		w := spanWrite{Ref: o.netFacts().mgmtReference(card), Tool: "NetworkManager"}
+		switch need {
+		case "inactive": // another profile holds the card: take the host's up; nothing to undo (the profile was there before)
+			w.Apply = func(ctx context.Context) error { return o.upNM(ctx, card) }
+		case "companion":
+			w.Apply = func(ctx context.Context) error { return o.applyCompanion(ctx, mac) }
+			w.Undo = o.removeCompanion
+		default:
+			w.Apply = func(ctx context.Context) error { return o.applyNM(ctx, card, mac) }
+			w.Undo = func(ctx context.Context) error { return o.removeNM(ctx, mac) }
+		}
+		return o.guardedSpanWrite(ctx, w)
+	case api.NetSpanOwnerNone:
+		return o.guardedSpanWrite(ctx, spanWrite{
+			Ref: o.netFacts().mgmtReference(card), Tool: "udev",
+			Apply:  func(ctx context.Context) error { return o.applyUdev(ctx, []string{mac}) },
+			Verify: func(ctx context.Context) error { return o.waitEffect(ctx, card) },
+			Undo:   o.removeUdev,
+		})
 	}
-	if err := put(next); err != nil {
-		o.log.ErrorContext(ctx, "could not write the SPAN network file", "error", err.Error())
-		return &spanFailure{WriteFailed: true}
+	return o.changeSpan(ctx, prev.Raw, renderSpanNetwork(card), prev.Card, card)
+}
+
+// waitEffect waits up to NetWait for the card to show the udev rule's effect (UP, IPv6 off, no address).
+func (o *Ops) waitEffect(ctx context.Context, card string) error {
+	n := max(int(o.d.NetWait/max(o.d.NetPoll, time.Millisecond)), 1)
+	for i := 0; ; i++ {
+		if err := o.checkUdevEffect(card); err == nil {
+			return nil
+		}
+		if i >= n || !o.d.Sleep(ctx, o.d.NetPoll) {
+			return errRuleIneffective
+		}
 	}
-	if err := apply(ctx); err != nil {
-		return undo("systemd-networkd did not take it.", nil)
-	}
-	lost, ok := o.settleLoss(ctx, ref, o.netFacts)
-	if !ok {
-		return undo("the change was interrupted.", nil)
-	}
-	if len(lost) > 0 {
-		return undo("the box lost its management address or default route with it ("+strings.Join(lost, "; ")+").", lost)
+}
+
+// removeKind takes one owner's files for the card away: systemd-networkd's file (through the guard), NetworkManager's profile
+// and companion file, or the udev rule. It leaves what is not the host's.
+func (o *Ops) removeKind(ctx context.Context, kind, mac string, sf spanFile) *spanFailure {
+	switch kind {
+	case api.NetSpanOwnerNM:
+		if err := o.removeNM(ctx, mac); err != nil {
+			return &spanFailure{Why: "NetworkManager did not let go of the profile: " + err.Error()}
+		}
+	case api.NetSpanOwnerNone:
+		if err := o.removeUdev(ctx); err != nil {
+			return &spanFailure{Why: "the udev rule could not be removed: " + err.Error()}
+		}
+	default:
+		if sf.Raw != nil && sf.Card != "" {
+			return o.changeSpan(ctx, sf.Raw, nil, sf.Card, "")
+		}
 	}
 	return nil
+}
+
+// removeStale removes what an earlier choice left: the files of another owner, or of another card of the same owner.
+func (o *Ops) removeStale(ctx context.Context, own netOwn, kind, mac string, prev spanFile) *spanFailure {
+	if kind != api.NetSpanOwnerNetworkd {
+		if f := o.removeKind(ctx, api.NetSpanOwnerNetworkd, "", prev); f != nil {
+			return f
+		}
+	}
+	if ow := own.Owner; ow != nil && ow.Kind != "" && ow.Kind != api.NetSpanOwnerNetworkd && (ow.Kind != kind || ow.MAC != mac) {
+		return o.removeKind(ctx, ow.Kind, ow.MAC, prev)
+	}
+	return nil
+}
+
+// removeSpanAll is net.span with no card: every file of the host for the card goes.
+func (o *Ops) removeSpanAll(ctx context.Context, own netOwn, prev spanFile, _ string) *spanFailure {
+	if f := o.removeKind(ctx, api.NetSpanOwnerNetworkd, "", prev); f != nil {
+		return f
+	}
+	if ow := own.Owner; ow != nil && ow.Kind != "" && ow.Kind != api.NetSpanOwnerNetworkd {
+		return o.removeKind(ctx, ow.Kind, ow.MAC, prev)
+	}
+	return nil
+}
+
+const (
+	spanBackupDir   = "backups/net"
+	spanBackupFiles = 20
+	spanBackupBytes = 5 << 20
+	spanReadTimeout = 20 * time.Second
+)
+
+// backupSpanFile keeps a copy of an edited SPAN file before the host replaces it (<state>/backups/net/<sha256>.span, 20 files and
+// 5 MiB at most; the oldest go first).
+func (o *Ops) backupSpanFile(b []byte) error {
+	sum := sha256.Sum256(b)
+	dir := o.stateFile(spanBackupDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := writeFileIn(dir, hex.EncodeToString(sum[:])+".span", b); err != nil {
+		return err
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	type kept struct {
+		name string
+		at   time.Time
+		size int64
+	}
+	var all []kept
+	var total int64
+	for _, e := range ents {
+		if info, err := e.Info(); err == nil && info.Mode().IsRegular() && strings.HasSuffix(e.Name(), ".span") {
+			all = append(all, kept{e.Name(), info.ModTime(), info.Size()})
+			total += info.Size()
+		}
+	}
+	slices.SortFunc(all, func(a, b kept) int { return a.at.Compare(b.at) })
+	for len(all) > 1 && (len(all) > spanBackupFiles || total > spanBackupBytes) {
+		_ = os.Remove(filepath.Join(dir, all[0].name))
+		total -= all[0].size
+		all = all[1:]
+	}
+	return nil
+}
+
+// writeFileIn writes name (0600) in the directory dir through a root on it: no link is followed.
+func writeFileIn(dir, name string, b []byte) error {
+	r, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+	return writeAtomicIn(r, name, b, 0o600)
 }
 
 // cardExists reports whether the system lists a non-loopback interface of that name now.

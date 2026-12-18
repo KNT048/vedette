@@ -186,6 +186,8 @@ type NetConsent struct {
 	Via string `json:"via"`
 	// At is when it was recorded (RFC 3339).
 	At string `json:"at"`
+	// Noticed is whether core has told the box's people about it (a consent by update shows a notice once).
+	Noticed bool `json:"noticed"`
 }
 
 // NetConsent sources (NetConsent.Via).

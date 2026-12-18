@@ -1,5 +1,6 @@
 #!/bin/sh
-# vedette-host prerm. Stops and disables the unit when the package is removed. NOT on upgrade: the running
+# vedette-host prerm. Stops and disables the unit when the package is removed, then puts back what the host changed for the SPAN
+# card (its own network files, profile and udev rule; the choice and consent stay for a reinstall). NOT on upgrade: the running
 # helper (and the dpkg it may have started itself) is left alone here; the postinst restarts it after the new files are in.
 set -eu
 UNIT=vedette-host.service
@@ -14,6 +15,8 @@ remove | deconfigure)
 	elif command -v systemctl >/dev/null 2>&1; then
 		systemctl disable "$UNIT" >/dev/null 2>&1 || true
 	fi
+	# best effort and bounded: a removal never fails because of it (the one-shot also always exits 0)
+	timeout 30 /usr/lib/vedette/vedette-host -release-network || true
 	;;
 upgrade | failed-upgrade) ;;
 *)

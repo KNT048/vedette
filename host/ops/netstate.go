@@ -362,7 +362,7 @@ func addrStrings(as []netip.Addr) []string {
 }
 
 // readNet is Readers.Net.
-func (o *Ops) readNet(context.Context) (any, error) {
+func (o *Ops) readNet(ctx context.Context) (any, error) {
 	ifaces, err := o.d.Interfaces()
 	if err != nil {
 		return nil, errors.New("ops: list the interfaces: " + err.Error())
@@ -376,13 +376,15 @@ func (o *Ops) readNet(context.Context) (any, error) {
 	o.gatewayMACs(ifaces, withGateway...)
 	st := api.NetState{Interfaces: []api.NetInterface{}, DefaultRoute: route, DefaultRoutes6: routes6, Decoys: o.readDecoyState(), Resolvers: o.resolvers()}
 	st.Unmanaged, _ = o.netBackend()
+	var look *ownerLook
 	if st.Unmanaged != nil {
 		st.SpanOS = o.spanOS.Load()
+		lctx, cancel := context.WithTimeout(ctx, spanReadTimeout)
+		defer cancel()
+		look = o.newOwnerLook(lctx)
+		look.maxStale = roleCacheAge
 	}
-	backend := ""
-	if st.Unmanaged != nil {
-		backend = o.spanBackend()
-	}
+	st.Consent = o.consentView()
 	st.Config.NTP = o.readNTP()
 	if p, ps := o.loadPending(); ps == pendOK && (o.netPending() || p.RebootAt != nil) {
 		st.Pending = &api.NetPending{RunID: p.RunID, RevertAt: p.RevertAt, RebootAt: p.RebootAt}
@@ -474,7 +476,11 @@ func (o *Ops) readNet(context.Context) (any, error) {
 		case spanName:
 			ni.Role = api.NetRoleSPAN
 		}
-		ni.SpanBlock = o.spanBlock(sys, h, routes, backend, st.Unmanaged != nil)
+		if st.Unmanaged != nil {
+			ni.SpanBlock, _ = o.cardBlock(sys, h, routes, look, true, false)
+		} else {
+			ni.SpanBlock = o.spanBlock(sys, h, routes, false)
+		}
 		st.Interfaces = append(st.Interfaces, ni)
 	}
 	return st, nil

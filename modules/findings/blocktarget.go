@@ -326,5 +326,5 @@ func pastEverySpan(x versionscheme.Version, spans []versionscheme.Span) bool {
 // a reading that may not make a finding keep x from being called past the rows, as they keep the matcher from silencing it.
 func pastAllowed(a Asset, s Software, v Vuln, keyed bool, x string) bool {
 	s.Version = x
-	return pastGuards(a, s, swInfoOn(s, a), v, keyed)
+	return pastGuards(s, swInfoOn(s, a), v, keyed)
 }

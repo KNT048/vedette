@@ -278,7 +278,7 @@ func pastAffected(a Asset, s Software, in swInfo, v Vuln, keyed bool, m Match, o
 	case out == outMatch && versionBacked(m), out == outQuestion, out == outNeedVersion:
 		return "", false
 	}
-	if in.personPkg != "" || in.channel != "" || !in.given || !versionKnown(in.ver) || notPlainRelease(in.ver) || !pastGuards(a, s, in, v, keyed) {
+	if in.personPkg != "" || in.channel != "" || !in.given || !versionKnown(in.ver) || notPlainRelease(in.ver) || !pastGuards(s, in, v, keyed) {
 		return "", false
 	}
 	own := rowEntries(s, in, v)
@@ -621,14 +621,11 @@ func distroWaitOf(in swInfo) *DistroWait {
 	return &DistroWait{Distribution: cmpNonEmpty(distroName(in), d.name), Release: in.pkgRel, Package: d.source(in.pkgSrc)}
 }
 
-// pastGuards are the facts every reading of "past every affected version" needs (INV-14y), the matcher's pastAffected and the fix blocks'
-// choice of a release (pastEverySpan) alike: the version is a plain release the match compares, its reading is one that may make a
-// finding, no line source above NVD names a fix above it on its own release line, and no row of the record is unread or lost.
 // pastGuards are the facts about the reading and the record that every reading of "past every affected version" needs (INV-14y), the
 // matcher's pastAffected and the fix blocks' choice of a release (pastAllowed) alike: the package is judged upstream, the reading may make
 // a finding, no line source above NVD names a fix above the version on its own release line, and no row of the record is unread or lost.
 // What is about the version's own notation stays with pastAffected: a vendor's release name (Junos 23.2R2-S7.7) is no plain release.
-func pastGuards(a Asset, s Software, in swInfo, v Vuln, keyed bool) bool {
+func pastGuards(s Software, in swInfo, v Vuln, keyed bool) bool {
 	switch {
 	case !judgedUpstream(in, v):
 		return false

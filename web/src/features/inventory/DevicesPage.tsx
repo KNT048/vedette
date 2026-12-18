@@ -52,12 +52,12 @@ export const DEVICES_HEADER_SLOT = 'devices.header'
  *  a guess says "likely" and its evidence on hover. */
 function TypeCell({ d, dense }: { d: DeviceRow; dense?: boolean }) {
   const { t } = useTranslation('inventory')
-  const { kind, guessed } = shownKind(d)
+  const { kind, guessed, applied } = shownKind(d)
   const type = kindLabel(kind)
   const cat = kind === 'unknown' ? '' : categoryLabel(categoryOf(kind))
   const saysMore = cat && !cat.toLowerCase().startsWith(type.toLowerCase().slice(0, 4))
   return (
-    <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap" title={cat && guessed && d.guess?.evidence ? `${cat}: ${d.guess.evidence}` : (guessed ? d.guess?.evidence : cat) || undefined}>
+    <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap" title={applied ? cat || undefined : cat && guessed && d.guess?.evidence ? `${cat}: ${d.guess.evidence}` : (guessed ? d.guess?.evidence : cat) || undefined}>
       {createElement(kindIcon(kind), { className: 'size-4 shrink-0 text-muted', 'aria-hidden': true })}
       <span>{type}</span>
       {guessed ? <Chip tone="off">{t('guess.likely')}</Chip> : null}
@@ -69,8 +69,8 @@ function TypeCell({ d, dense }: { d: DeviceRow; dense?: boolean }) {
 /** Maker and model, without saying the maker twice when the model already starts with it ("Fortinet FortiGate 60F" stays, a
  *  model "HP LaserJet Pro" under maker "HP" is not "HP HP LaserJet Pro"). */
 function hardwareLine(d: DeviceRow) {
-  const vendor = d.vendor?.value ?? ''
-  const model = d.model?.value ?? ''
+  const vendor = d.applied?.vendor?.value ?? d.vendor?.value ?? '' // what an applying source gave shows where no source states it (INV-67)
+  const model = d.applied?.model?.value ?? d.model?.value ?? ''
   if (vendor && model.toLowerCase().startsWith(vendor.toLowerCase())) return model
   return [vendor, model].filter(Boolean).join(' ')
 }
@@ -81,7 +81,7 @@ function HardwareLine({ d }: { d: DeviceRow }) {
   // a name that already says the maker and model ("Juniper Networks EX4200-48T") is not repeated under it; the OS still is
   const name = nameOf(d, kindLabel(d.kind)).toLowerCase()
   const full = hardwareLine(d)
-  const model = d.model?.value ?? ''
+  const model = d.applied?.model?.value ?? d.model?.value ?? ''
   const hw = full && (name.includes(full.toLowerCase()) || (model.length > 3 && name.includes(model.toLowerCase()))) ? '' : full
   const os = d.os?.value ?? ''
   if (!hw && !os) return null
@@ -93,7 +93,7 @@ function HardwareLine({ d }: { d: DeviceRow }) {
   )
 }
 
-const FEED_ORDER = ['osquery', 'wazuh', 'snmp', 'scan', 'passive', 'manual'] as const
+const FEED_ORDER = ['osquery', 'wazuh', 'snmp', 'scan', 'passive', 'manual', 'recog'] as const
 /** Sources cell (#849): which feeds report on the device, in words, in the order they win (agent, SNMP, scan, passive), and "low
  *  confidence" when the weakest value is a guess. The whole list, never "+2": a desktop row has the room (it is the column that
  *  takes the width left), and a cut list hides the one source the reader looks for. The device page has every value with its source. */
@@ -360,7 +360,7 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
         empty={t('table.emptyApproved')} filtered={!!q} onClearFilters={clear}
         emptyFiltered={sw.waiting || sw.error ? <SoftwareNote {...sw} /> : undefined}
         mobileRow={(d) => {
-          const hw = [d.vendor?.value, d.model?.value].filter(Boolean).join(' ')
+          const hw = hardwareLine(d)
           return (
             <div className="flex items-start gap-2">
             {selecting ? <span className="pt-0.5"><Checkbox aria-label={t('select.one', { name: nameOf(d, kindLabel(d.kind)) })} checked={sel.has(d.id)} onCheckedChange={(v) => ops.toggle(d.id, v === true)} /></span> : null}

@@ -1402,7 +1402,8 @@
       "wazuh": "Wazuh",
       "scan": "Network scan",
       "passive": "Passive listening",
-      "manual": "Manual"
+      "manual": "Manual",
+      "recog": "Recog (not confirmed)"
     },
     "has": {
       "findings": "Open findings",
@@ -1420,7 +1421,8 @@
       "snmp": "SNMP",
       "scan": "Scan",
       "passive": "Passive",
-      "manual": "Manual"
+      "manual": "Manual",
+      "recog": "Recog"
     },
     "lowConfidence": "(low confidence)",
     "possible": {
@@ -1919,8 +1921,47 @@
     "hidesCard": "Not this hides this card and {{os}} on this device.",
     "wrongVersionHint": "Type the right version; yours wins.",
     "confirmed": "Confirmed: {{what}}.",
-    "dismissed": "Dismissed. Vedette will not suggest this again for this device.",
-    "dismissedAnyVersion": "Hidden: {{name}} on this device, any version.",
-    "switch": "Offer suggestions from what devices say about themselves"
+    "dismissed": "Hidden for this device.",
+    "dismissedAnyVersion": "Hidden: {{name}}, any version.",
+    "switch": "Identify devices from what they say",
+    "switchNote": "Off removes what it identified."
+  },
+  "applied": {
+    "line": "{{value}} · from its {{source}}, not confirmed",
+    "lineAi": "{{value}} · from the AI reading, not confirmed",
+    "notThis": "Not this",
+    "notThisLabel": "Not this: {{value}}",
+    "hidden": "Hidden: {{value}}.",
+    "undo": "Undo",
+    "back": "Back: {{value}}.",
+    "source": {
+      "sysdescr": "SNMP description",
+      "sysobjid": "SNMP object id",
+      "lldp": "LLDP announcement",
+      "cdp": "CDP announcement",
+      "mdns": "mDNS announcement",
+      "sipua": "SIP name",
+      "dhcp60": "DHCP request",
+      "httpserver": "web server",
+      "ssdpserver": "UPnP announcement",
+      "upnpdesc": "UPnP description",
+      "webua": "web requests",
+      "rtspserver": "video stream",
+      "httprealm": "sign-in prompt",
+      "other": "own texts"
+    },
+    "gate": {
+      "field": {
+        "vendor": "maker",
+        "model": "model",
+        "os": "system",
+        "kind": "type"
+      },
+      "demoted": "Recog {{field}}: suggestions only ({{rejected}} of {{applied}} marked wrong).",
+      "reset": "Reset",
+      "resetLabel": "Reset Recog {{field}}",
+      "resetDone": "Recog {{field}} applies again.",
+      "error": "Could not read what Recog identifies."
+    }
   }
 }

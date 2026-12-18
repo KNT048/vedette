@@ -16,6 +16,7 @@ import { TurnOnModule } from './Inline'
 import { IgnoreDialog } from './IgnoreDevice'
 import { nameOf } from './nameOf'
 import type { DeviceRow } from './types'
+import type { AssetKind } from '@/lib/types'
 import { kindLabel } from '@/lib/deviceTypes'
 import { InfoTip } from '@/components/common/InfoTip'
 import { InfoLine } from '@/components/common/InfoLine'
@@ -55,7 +56,9 @@ function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
     <ListRow title={name} to={`/devices/${d.id}`}
       badges={<><RiskMarker id={d.id} risk={d.risk} />{d.suspicious ? <Chip tone="warn">{t('chip.suspicious')}</Chip> : null}</>}
       meta={[
-        `${[d.ip, d.mac, kindLabel(d.kind)].filter((x) => x && x !== '—').join(', ')}. ${t('pending.firstSeen', { when: fmtRelative(d.first_seen) })}`,
+        // the type, or one an applying source gave while it is unknown (INV-67, not confirmed: "likely"), with the maker and model it gave
+        `${[d.ip, d.mac, d.kind === 'unknown' && d.applied?.kind ? t('guess.likelyKind', { kind: kindLabel(d.applied.kind.value as AssetKind) }) : kindLabel(d.kind),
+          [d.applied?.vendor?.value, d.applied?.model?.value].filter(Boolean).join(' ')].filter((x) => x && x !== '—').join(', ')}. ${t('pending.firstSeen', { when: fmtRelative(d.first_seen) })}`,
         d.no_address || sameAs.length ? <span key="why" className="contents">{d.no_address ? <NoAddressLine n={d.no_address} /> : null}<SameHint id={d.id} others={sameAs} /></span> : null,
       ]}
       // mutateAsync: the row leaves this list when the list reloads, which would drop a mutate() callback and its toast (the toast links the device).

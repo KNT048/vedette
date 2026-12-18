@@ -30,6 +30,7 @@ import { useAgentReport, useAskReport, useDevice, useDeviceAction } from './api'
 import { askErrorText, outdatedText } from './agentProgram'
 import { DetectedNotice } from './DetectedNotice'
 import { SuggestionCard } from './SuggestionCard'
+import { AppliedLine } from './AppliedLine'
 import { IdentityTextDialog, type TextField } from './IdentityText'
 import { LastChange } from './LastChange'
 import { useOutcomeWords } from '@/components/common/ActionResult'
@@ -142,16 +143,19 @@ function About({ d }: { d: DeviceDetail }) {
       <dd className="min-w-0 text-sm">{value}{RESULT_ROWS.includes(id) ? <ResultLine out={out} field={id} hidden={editing === id} /> : null}</dd>
     </div>
   )
-  const edit = (field: 'os' | 'kind' | TextField, label: string) => (can ? <EditButton field={field} label={label} onClick={() => setEditing(field)} /> : undefined)
+  // Edit of a field that shows an applied value opens its editor with that value typed in: saving it makes it the person's (INV-67)
+  const appliedText = (field: 'os' | 'kind' | TextField) => (field === 'os' ? undefined : d.applied?.[field]?.value)
+  const edit = (field: 'os' | 'kind' | TextField, label: string) => (can ? <EditButton field={field} label={label} onClick={() => { setSuggested(appliedText(field)); setEditing(field) }} /> : undefined)
   const osConflict = !!a.os_correction?.disagrees && !!a.os_correction.detected
   const mac = macObs(d)
   return (
     <Card title={t('detail.about')} id="overview">
       <SuggestionCard d={d} out={out} onEdit={(field, text) => { setSuggested(text); setEditing(field) }} />
       <dl className="grid gap-3.5">
-        {row(t('detail.kind'), <KindField d={d} out={out} />, 'kind', edit('kind', t('identity.editKind')))}
-        {row(t('detail.maker'), <><Identity v={a.vendor} /><DetectedNotice d={d} field="vendor" out={out} /></>, 'vendor', edit('vendor', t('identity.editVendor')))}
-        {row(t('detail.model'), <><Identity v={a.model} /><DetectedNotice d={d} field="model" out={out} /></>, 'model', edit('model', t('identity.editModel')))}
+        {row(t('detail.kind'), d.applied?.kind ? <AppliedLine d={d} field="kind" v={d.applied.kind} shown={kindLabel(d.applied.kind.value as AssetKind)} out={out} />
+          : <KindField d={d} out={out} />, 'kind', edit('kind', t('identity.editKind')))}
+        {row(t('detail.maker'), <>{d.applied?.vendor ? <AppliedLine d={d} field="vendor" v={d.applied.vendor} out={out} /> : <Identity v={a.vendor} />}<DetectedNotice d={d} field="vendor" out={out} /></>, 'vendor', edit('vendor', t('identity.editVendor')))}
+        {row(t('detail.model'), <>{d.applied?.model ? <AppliedLine d={d} field="model" v={d.applied.model} out={out} /> : <Identity v={a.model} />}<DetectedNotice d={d} field="model" out={out} /></>, 'model', edit('model', t('identity.editModel')))}
         {row(t('detail.os'), <><OsValue d={d} out={out} can={can} />{osConflict ? null : <DetectedNotice d={d} field="os" out={out} />}</>, 'os', edit('os', t('identity.editOs')))}
         {row(hostnameObs(d)?.source === 'manual' ? t('detail.hostnameManual') : t('detail.hostname'), <><HostName d={d} /><DetectedNotice d={d} field="hostname" out={out} /></>, 'hostname')}
         {row(t('detail.mac'), <>
@@ -674,7 +678,7 @@ function Body() {
   const a = d.asset
   const name = nameOf(a, kindLabel(a.kind))
   // the type the Devices list shows: the kind, or while it is unknown the type the rules guess, marked likely (one type everywhere)
-  const shown = shownKind(a)
+  const shown = shownKind({ ...a, applied: d.applied })
   const headerKind = shown.guessed ? t('guess.likelyKind', { kind: kindLabel(shown.kind) }) : kindLabel(shown.kind)
   const tabCount = (n: number, label: string) => ({ count: n, label, tone: 'off' as const })
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })

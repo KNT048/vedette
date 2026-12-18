@@ -1054,13 +1054,6 @@ CREATE TABLE inv_os_floor (
     PRIMARY KEY (asset_id, grp)
 ) WITHOUT ROWID;
 
-CREATE TABLE inv_recog_state (
-    key        TEXT NOT NULL PRIMARY KEY CHECK (key = 'enabled' OR key GLOB 'pass:[a-z]*'),
-    value      TEXT NOT NULL CHECK (length(value) <= 80),
-    updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    updated_by TEXT NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320)
-);
-
 CREATE TABLE "inv_says" (
     asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
     kind       TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 20 AND kind NOT GLOB '*[^a-z0-9]*'),
@@ -1094,6 +1087,48 @@ CREATE TABLE "inv_recog_dismissed" (
     dismissed_by TEXT NOT NULL CHECK (length(dismissed_by) BETWEEN 1 AND 320),
     PRIMARY KEY (asset_id, field, value)
 ) WITHOUT ROWID;
+
+CREATE TABLE inv_identity_applied (
+    asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
+    field      TEXT NOT NULL CHECK (field IN ('vendor', 'model', 'os', 'kind')),
+    source     TEXT NOT NULL CHECK (source IN ('recog', 'ai')),
+    value      TEXT NOT NULL CHECK (length(value) BETWEEN 1 AND 200),
+    value_key  TEXT NOT NULL CHECK (length(value_key) BETWEEN 1 AND 200),
+    evidence   TEXT NOT NULL CHECK (length(evidence) BETWEEN 1 AND 120),
+    product    TEXT NOT NULL DEFAULT '' CHECK (length(product) <= 200),
+    version    TEXT NOT NULL DEFAULT '' CHECK (length(version) <= 100),
+    certainty  REAL NOT NULL CHECK (certainty BETWEEN 0 AND 1),
+    heard_at   TEXT NOT NULL CHECK (heard_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    applied_at TEXT NOT NULL CHECK (applied_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    PRIMARY KEY (asset_id, field, source)
+) WITHOUT ROWID;
+
+CREATE TABLE inv_identity_rejected (
+    asset_id    TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
+    field       TEXT NOT NULL CHECK (field IN ('vendor', 'model', 'os', 'kind', 'family')),
+    source      TEXT NOT NULL CHECK (source IN ('recog', 'ai')),
+    value_key   TEXT NOT NULL CHECK (length(value_key) BETWEEN 1 AND 200),
+    rejected_at TEXT NOT NULL CHECK (rejected_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    rejected_by TEXT NOT NULL CHECK (length(rejected_by) BETWEEN 1 AND 320),
+    PRIMARY KEY (asset_id, field, source, value_key)
+) WITHOUT ROWID;
+
+CREATE TABLE inv_identity_tally (
+    source      TEXT NOT NULL CHECK (source IN ('recog', 'ai')),
+    field       TEXT NOT NULL CHECK (field IN ('vendor', 'model', 'os', 'kind')),
+    asset_id    TEXT NOT NULL CHECK (length(asset_id) BETWEEN 1 AND 96),
+    value_key   TEXT NOT NULL CHECK (length(value_key) BETWEEN 1 AND 200),
+    applied_at  TEXT NOT NULL CHECK (applied_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    rejected_at TEXT NOT NULL DEFAULT '' CHECK (rejected_at = '' OR rejected_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    PRIMARY KEY (source, field, asset_id, value_key)
+) WITHOUT ROWID;
+
+CREATE TABLE "inv_recog_state" (
+    key        TEXT NOT NULL PRIMARY KEY CHECK (key = 'enabled' OR key GLOB 'pass:[a-z]*' OR key GLOB 'applied:[a-z]*'),
+    value      TEXT NOT NULL CHECK (length(value) <= 80),
+    updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_by TEXT NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320)
+);
 
 -- module agent-intake
 

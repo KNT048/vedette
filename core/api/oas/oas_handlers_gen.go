@@ -35111,6 +35111,134 @@ func (s *Server) handleInventoryGetInventoryExportCsvRequest(args [0]string, arg
 	}
 }
 
+// handleInventoryGetInventoryIdentityGatesRequest handles inventory_get_inventory_identity_gates operation.
+//
+// Every field of every source that applies an identity without a click: whether it applies at all, its
+// last applied values and how many of them people said Not this of, and whether that made it a
+// suggestion (INV-67).
+//
+// GET /inventory/identity/gates
+func (s *Server) handleInventoryGetInventoryIdentityGatesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: InventoryGetInventoryIdentityGatesOperation,
+			ID:   "inventory_get_inventory_identity_gates",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, InventoryGetInventoryIdentityGatesOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response *InventoryGetInventoryIdentityGatesOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    InventoryGetInventoryIdentityGatesOperation,
+			OperationSummary: "Every field of every source that applies an identity without a click: whether it applies at all, its last applied values and how many of them people said Not this of, and whether that made it a suggestion (INV-67)",
+			OperationID:      "inventory_get_inventory_identity_gates",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = *InventoryGetInventoryIdentityGatesOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.InventoryGetInventoryIdentityGates(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.InventoryGetInventoryIdentityGates(ctx)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeInventoryGetInventoryIdentityGatesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleInventoryGetInventoryImportTemplateCsvRequest handles inventory_get_inventory_import_template_csv operation.
 //
 // Download a sample CSV for importing devices.
@@ -39260,9 +39388,11 @@ func (s *Server) handleInventoryPostInventoryDevicesIDSplitRequest(args [1]strin
 
 // handleInventoryPostInventoryDevicesIDSuggestionsKindDismissRequest handles inventory_post_inventory_devices_id_suggestions_kind_dismiss operation.
 //
-// Not this: the suggestion read from one kind of text is dismissed for this device (each field's
-// value; a different value later is a new suggestion). Nothing about the device changes. One audit
-// row. 404 not_found.
+// Not this: the values the suggestion of one kind of text showed are dismissed for this device, in any
+// spelling (a maker by its brand, a model without its punctuation, a system named with a version in
+// any version), so they are neither suggested nor applied again by the suggestions or the AI layer;
+// the other readings of that text are not. Nothing about the device's own sources changes. One audit
+// row. 404 not_found: no device, or no such suggestion.
 //
 // POST /inventory/devices/{id}/suggestions/{kind}/dismiss
 func (s *Server) handleInventoryPostInventoryDevicesIDSuggestionsKindDismissRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39341,7 +39471,7 @@ func (s *Server) handleInventoryPostInventoryDevicesIDSuggestionsKindDismissRequ
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryDevicesIDSuggestionsKindDismissOperation,
-			OperationSummary: "Not this: the suggestion read from one kind of text is dismissed for this device (each field's value; a different value later is a new suggestion). Nothing about the device changes. One audit row. 404 not_found",
+			OperationSummary: "Not this: the values the suggestion of one kind of text showed are dismissed for this device, in any spelling (a maker by its brand, a model without its punctuation, a system named with a version in any version), so they are neither suggested nor applied again by the suggestions or the AI layer; the other readings of that text are not. Nothing about the device's own sources changes. One audit row. 404 not_found: no device, or no such suggestion",
 			OperationID:      "inventory_post_inventory_devices_id_suggestions_kind_dismiss",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -39553,6 +39683,154 @@ func (s *Server) handleInventoryPostInventoryDevicesIDSuspiciousRequest(args [1]
 	}
 
 	if err := encodeInventoryPostInventoryDevicesIDSuspiciousResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleInventoryPostInventoryIdentityGatesSourceFieldResetRequest handles inventory_post_inventory_identity_gates_source_field_reset operation.
+//
+// Reset the window of one field of one applying source: the rejections counted so far stop counting, a
+// field that became a suggestion applies again and the source reads its texts again at its next pass;
+// each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no
+// such source or field.
+//
+// POST /inventory/identity/gates/{source}/{field}/reset
+func (s *Server) handleInventoryPostInventoryIdentityGatesSourceFieldResetRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: InventoryPostInventoryIdentityGatesSourceFieldResetOperation,
+			ID:   "inventory_post_inventory_identity_gates_source_field_reset",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, InventoryPostInventoryIdentityGatesSourceFieldResetOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeInventoryPostInventoryIdentityGatesSourceFieldResetParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *InventoryPostInventoryIdentityGatesSourceFieldResetOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    InventoryPostInventoryIdentityGatesSourceFieldResetOperation,
+			OperationSummary: "Reset the window of one field of one applying source: the rejections counted so far stop counting, a field that became a suggestion applies again and the source reads its texts again at its next pass; each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no such source or field",
+			OperationID:      "inventory_post_inventory_identity_gates_source_field_reset",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "source",
+					In:   "path",
+				}: params.Source,
+				{
+					Name: "field",
+					In:   "path",
+				}: params.Field,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = InventoryPostInventoryIdentityGatesSourceFieldResetParams
+			Response = *InventoryPostInventoryIdentityGatesSourceFieldResetOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackInventoryPostInventoryIdentityGatesSourceFieldResetParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.InventoryPostInventoryIdentityGatesSourceFieldReset(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.InventoryPostInventoryIdentityGatesSourceFieldReset(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeInventoryPostInventoryIdentityGatesSourceFieldResetResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

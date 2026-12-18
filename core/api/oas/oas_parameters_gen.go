@@ -14447,6 +14447,140 @@ func decodeInventoryPostInventoryDevicesIDSuspiciousParams(args [1]string, argsE
 	return params, nil
 }
 
+// InventoryPostInventoryIdentityGatesSourceFieldResetParams is parameters of inventory_post_inventory_identity_gates_source_field_reset operation.
+type InventoryPostInventoryIdentityGatesSourceFieldResetParams struct {
+	Source InventoryPostInventoryIdentityGatesSourceFieldResetSource
+	Field  InventoryPostInventoryIdentityGatesSourceFieldResetField
+}
+
+func unpackInventoryPostInventoryIdentityGatesSourceFieldResetParams(packed middleware.Parameters) (params InventoryPostInventoryIdentityGatesSourceFieldResetParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "source",
+			In:   "path",
+		}
+		params.Source = packed[key].(InventoryPostInventoryIdentityGatesSourceFieldResetSource)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "field",
+			In:   "path",
+		}
+		params.Field = packed[key].(InventoryPostInventoryIdentityGatesSourceFieldResetField)
+	}
+	return params
+}
+
+func decodeInventoryPostInventoryIdentityGatesSourceFieldResetParams(args [2]string, argsEscaped bool, r *http.Request) (params InventoryPostInventoryIdentityGatesSourceFieldResetParams, _ error) {
+	// Decode path: source.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "source",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Source = InventoryPostInventoryIdentityGatesSourceFieldResetSource(c)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.Source.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "source",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: field.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "field",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Field = InventoryPostInventoryIdentityGatesSourceFieldResetField(c)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.Field.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "field",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // InventoryPostInventorySnmpDevicesIDCheckParams is parameters of inventory_post_inventory_snmp_devices_id_check operation.
 type InventoryPostInventorySnmpDevicesIDCheckParams struct {
 	ID string

@@ -3217,6 +3217,19 @@ func encodeInventoryGetInventoryExportCsvResponse(response InventoryGetInventory
 	return nil
 }
 
+func encodeInventoryGetInventoryIdentityGatesResponse(response *InventoryGetInventoryIdentityGatesOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeInventoryGetInventoryImportTemplateCsvResponse(response InventoryGetInventoryImportTemplateCsvOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.WriteHeader(200)
@@ -3623,6 +3636,19 @@ func encodeInventoryPostInventoryDevicesIDSuggestionsKindDismissResponse(respons
 }
 
 func encodeInventoryPostInventoryDevicesIDSuspiciousResponse(response *InventoryPostInventoryDevicesIDSuspiciousOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeInventoryPostInventoryIdentityGatesSourceFieldResetResponse(response *InventoryPostInventoryIdentityGatesSourceFieldResetOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

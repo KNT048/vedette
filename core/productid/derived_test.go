@@ -227,3 +227,27 @@ func TestDerivedCompare(t *testing.T) {
 		t.Fatal("a maker's firmware is one group")
 	}
 }
+
+// A card of a module, contract or virtual maker says nothing of the device's maker; a whole-device maker's card does.
+func TestWholeDeviceCard(t *testing.T) {
+	for _, tc := range []struct {
+		mac  string
+		want bool
+	}{
+		{"00:1b:a9:00:00:01", true},  // Brother industries
+		{"00:05:85:00:00:01", true},  // Juniper Networks
+		{"00:50:81:00:00:01", true},  // Murata Machinery: whole printers, not the module maker
+		{"18:47:3d:00:00:01", false}, // Chongqing Fugui: a Wi-Fi module
+		{"00:4b:12:00:00:01", false}, // Espressif
+		{"00:14:a4:00:00:01", false}, // Hon Hai
+		{"00:12:f0:00:00:01", false}, // Intel Corporate
+		{"00:0e:6d:00:00:01", false}, // Murata Manufacturing
+		{"00:0c:29:00:00:01", false}, // VMware
+		{"52:54:00:76:6d:02", false}, // QEMU: locally administered, no maker
+		{"", false},
+	} {
+		if got := WholeDeviceCard(tc.mac); got != tc.want {
+			t.Errorf("WholeDeviceCard(%q) = %v, want %v (card %q)", tc.mac, got, tc.want, MakerOfCard(tc.mac))
+		}
+	}
+}

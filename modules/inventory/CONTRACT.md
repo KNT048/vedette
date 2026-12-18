@@ -573,7 +573,8 @@ detail is in its doc comment.
   `TestDeviceViewCoversTheMatchInput`).
 
 **Devices and people**
-- **INV-4** A device added by hand: a unique IPv4, bounded name, vendor, product and version; a duplicate software is 409.
+- **INV-4** A device added by hand: a unique IPv4, bounded name, vendor, product and version, or its maker alone (no software line, an
+  address or a name needed, no version: `TestAddDeviceWithAMakerOnly`); a duplicate software is 409.
 - **INV-5** A device added by hand is not scanned or read by SNMP by itself until a person turns that source on (see INV-37), or an
   administrator ticks scan when adding or importing it (`AddInput.Scan`, `Import(…, scan)`: only a local IPv4 address; 403
   `forbidden` from another role; `AddManualDevice` never does). A person's pick may still check it with per-device consent

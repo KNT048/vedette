@@ -31,9 +31,14 @@ const (
 	ifupdownTool    = "ifupdown"
 	takenPending    = "pending"
 	takenDone       = "done"
-	ifupdownTimeout = 15 * time.Second // one ifdown or ifup: a dhclient release can hang
-	maxTakenItems   = 8
-	ifupdownRoot    = "/etc/network/"
+	ifupdownTimeout = 15 * time.Second // one ifdown: a dhclient release can hang
+	// ifupTimeout bounds one ifup. An inet dhcp stanza runs dhclient in the foreground until it has a lease or gives up (60 s by
+	// default), which is the normal case on a mirror port where no DHCP server answers; killed before that, dhclient is gone while
+	// ifupdown records the card as configured, and only a reboot brings DHCP back. So ifup is let finish, whatever the caller's own
+	// deadline, up to this bound.
+	ifupTimeout   = 90 * time.Second
+	maxTakenItems = 8
+	ifupdownRoot  = "/etc/network/"
 )
 
 // takenItem is one file the host edited (net-own.json "taken"). File is absolute under /etc/network; ShaBefore and ShaAfter are the
@@ -311,7 +316,11 @@ func (o *Ops) ifupdownRun(ctx context.Context, bin, card, fine string) error {
 	if !validIfaceName(card) {
 		return errNoHWAddress
 	}
-	rctx, cancel := context.WithTimeout(ctx, ifupdownTimeout)
+	parent, bound := ctx, ifupdownTimeout
+	if bin == binIfup {
+		parent, bound = context.WithoutCancel(ctx), ifupTimeout
+	}
+	rctx, cancel := context.WithTimeout(parent, bound)
 	defer cancel()
 	res, code, err := o.exec(rctx, bin, card)
 	if err != nil {

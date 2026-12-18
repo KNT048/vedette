@@ -662,9 +662,9 @@ network_consent() {
 	say "  1. Vedette sets up the network cards it uses: the SPAN card you choose and, if you use Box network, the management card. It keeps them set that way and does not stop."
 	say "  2. It may replace network files you edited for those cards. A copy is kept and the app shows where."
 	say "  3. A hand edit of those files is put back within about a minute, so change the network in the app, not in the files."
-	say "  4. To stop and undo: Box network > Stop managing, or sh install.sh --uninstall --yes. Both put back every file Vedette changed."
+	say "  4. To stop and undo: Box network > Stop managing undoes the SPAN card; sh install.sh --uninstall --yes undoes everything. Each puts back every file Vedette changed for what it stops."
 	say "  5. Not for a shared machine (a hypervisor, a router, a container host): use a dedicated machine. A card that carries a bridge, a VM, a container network, a VPN or a bond is never touched."
-	say "  Vedette never touches your SSH or firewall settings, and never changes the management card without a confirmation window."
+	say "  Vedette never touches your SSH settings, adds firewall rules only for its own containers, and never changes the management card without a confirmation window."
 }
 
 # record_network_consent leaves the marker vedette-host reads at its first start (an empty regular file in our own state folder).

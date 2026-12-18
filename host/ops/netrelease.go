@@ -84,7 +84,7 @@ func (o *Ops) ReleaseNetwork(ctx context.Context) error {
 	own, _ := o.readNetOwn()
 	if kept {
 		o.networkKept.Store(true)
-		return o.putBackIfupdown(ctx, &own)
+		return o.putBackIfupdown(context.WithValue(ctx, keepQuietKey{}, true), &own)
 	}
 	mac := ""
 	if len(in.Spans) > 0 {

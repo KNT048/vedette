@@ -3,6 +3,7 @@ package ops
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -71,11 +72,16 @@ func TestReleaseNetwork_KeepMarker_WithATakenStanzaStillPutsItBack(t *testing.T)
 		t.Fatalf("%+v", f)
 	}
 	b.leaveMarker(t, keepNow)
+	before := len(b.calls(t))
 	if err := b.o.ReleaseNetwork(tctx(t)); err != nil {
 		t.Fatal(err)
 	}
 	if b.file(t, "interfaces") != ifupBase || len(b.items(t)) != 0 {
 		t.Fatalf("the stanza was not put back: %q %v", b.file(t, "interfaces"), b.items(t))
+	}
+	// an update keeps the card quiet: the file is back, but ifupdown does not bring the card up (no DHCP while the package is away)
+	if after := b.calls(t)[before:]; slices.Contains(after, "ifup eth1") {
+		t.Fatalf("ifup ran during an update's release: %v", after)
 	}
 	if !b.spanFileStays() || !b.markerGone() {
 		t.Fatalf("file stays %v, marker gone %v", b.spanFileStays(), b.markerGone())

@@ -121,7 +121,24 @@ func TestContract_INV2_FallbackOnErrorTimeoutAndProfileCap(t *testing.T) {
 			<-ctx.Done()
 			return provider.Response{}, &provider.Error{Kind: provider.ErrTimeout}
 		}}}
-		res, err := router(t, f, false, slots, cloud("c1"), internal("i1")).Call(context.Background(), JobAskMyData, req)
+		small := req
+		small.MaxTokens = 10 // a small limit: the router's call timeout bounds the attempt, not the time a big limit needs
+		res, err := router(t, f, false, slots, cloud("c1"), internal("i1")).Call(context.Background(), JobAskMyData, small)
+		if err != nil || !res.Fallback || res.ProfileID != "i1" {
+			t.Fatalf("%+v %v", res, err)
+		}
+	})
+	t.Run("a hung primary leaves its fallback time within the caller's deadline", func(t *testing.T) {
+		t.Parallel()
+		f := &fakes{reply: map[string]func(context.Context) (provider.Response, error){"c1": func(ctx context.Context) (provider.Response, error) {
+			<-ctx.Done()
+			return provider.Response{}, &provider.Error{Kind: provider.ErrTimeout}
+		}}}
+		big := req
+		big.MaxTokens = 6000 // its own wait (120 s) is longer than the caller's whole deadline
+		ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
+		defer cancel()
+		res, err := router(t, f, false, slots, cloud("c1"), internal("i1")).Call(ctx, JobAskMyData, big)
 		if err != nil || !res.Fallback || res.ProfileID != "i1" {
 			t.Fatalf("%+v %v", res, err)
 		}

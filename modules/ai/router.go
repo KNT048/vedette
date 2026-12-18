@@ -67,15 +67,40 @@ type CallResult struct {
 	// Retried is set when the first answer was cut at the output limit and the call was sent once more with a higher limit
 	// (retryLimit) and answered; Response is then the second answer, Usage the tokens of both.
 	Retried bool
+	// Limit is the output limit of the second request when Retried (it depends on the profile: answerCeiling); 0 otherwise.
+	Limit int
 }
 
-// MaxAnswerTokens is the ceiling of the output limit of one request, also after a retry: a request with a higher limit risks the
-// call timeout of a non-streaming request (CallTimeout) on a slow model.
+// MaxAnswerTokens is the ceiling of the output limit of one request, also after a retry, for a provider called non-streamed (the
+// Anthropic and Gemini APIs): a request with a higher limit risks the call timeout of a non-streamed request on a slow model.
 const MaxAnswerTokens = 16000
 
+// MaxStreamedAnswerTokens is that ceiling for a provider called streamed (the OpenAI style, provider/stream.go): its answer arrives as
+// it is written, so no gateway cuts it, and a model that thinks before it answers counts its thinking as output (a reasoning model
+// spent 15,700 tokens on one research answer after a cut at 12,000, and was cut again at 16,000).
+const MaxStreamedAnswerTokens = 32000
+
+// slowTokensPerSecond is the pace a request's wait assumes for its output limit: a slow model writes about this fast, a reasoning model
+// counting its thinking as output too.
+const slowTokensPerSecond = 50
+
+// callWait is how long one request with output limit n may take: the router's call timeout, or longer for a limit a slow model needs
+// more time to write.
+func (r *Router) callWait(n int) time.Duration {
+	return max(r.timeout, time.Duration(n/slowTokensPerSecond)*time.Second)
+}
+
+// answerCeiling is the ceiling of the output limit for profile p.
+func answerCeiling(p Profile) int {
+	if style, err := provider.StyleForKind(p.Kind, p.APIStyle); err == nil && style == provider.StyleOpenAI {
+		return MaxStreamedAnswerTokens
+	}
+	return MaxAnswerTokens
+}
+
 // retryLimit is the output limit of the second request of a call whose first answer was cut at the limit: twice the first, up to
-// MaxAnswerTokens. It equals n when n is already at the ceiling (no retry then).
-func retryLimit(n int) int { return max(n, min(2*n, MaxAnswerTokens)) }
+// the ceiling. It equals n when n is already at the ceiling (no retry then).
+func retryLimit(n, ceiling int) int { return max(n, min(2*n, ceiling)) }
 
 // RouterConfig wires the router.
 type RouterConfig struct {
@@ -88,8 +113,9 @@ type RouterConfig struct {
 	// connection test (Probe) is not noted. Now is its clock (time.Now when nil).
 	Calls *callLog
 	Now   func() time.Time
-	// CallTimeout bounds one attempt, or the request's own timeout when longer (provider.Request.Timeout, a research turn). Zero = 90 s.
-	// The caller's context can only shorten it.
+	// CallTimeout bounds one attempt with a small output limit; a bigger limit gets the time it needs at slowTokensPerSecond (callWait),
+	// and the request's own timeout wins when longer (provider.Request.Timeout, a research turn). Zero = 90 s. The caller's context can
+	// only shorten it, and an attempt with a fallback after it takes at most half of what the caller's context has left.
 	CallTimeout time.Duration
 }
 
@@ -301,8 +327,9 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 		return res, &UnavailableError{Job: job, Reasons: reasons}
 	}
 	est := estimateTokens(req)
-	for _, c := range cs {
+	for i, c := range cs {
 		p := c.p
+		more := i < len(cs)-1 // a fallback comes after this attempt
 		skipErr := func(why error) {
 			reasons = append(reasons, p.Name+": "+why.Error())
 			res.Attempts = append(res.Attempts, Attempt{ProfileID: p.ID, Profile: p.Name, Model: p.Model, Err: why, Skipped: true})
@@ -346,8 +373,14 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 			skipErr(errProfileCapSkip)
 			continue
 		}
-		actx, cancel := context.WithTimeout(ctx, max(r.timeout, req.Timeout))
-		resp, err := cl.Complete(actx, req)
+		sent := req
+		sent.Timeout = max(r.callWait(req.MaxTokens), req.Timeout) // the provider client bounds a request by this, not by its own 60 s
+		if dl, ok := ctx.Deadline(); ok && more {
+			// a hung primary must leave its fallback time to answer within the caller's own deadline (a person's question)
+			sent.Timeout = min(sent.Timeout, max(time.Until(dl)/2, 10*time.Millisecond))
+		}
+		actx, cancel := context.WithTimeout(ctx, sent.Timeout)
+		resp, err := cl.Complete(actx, sent)
 		cancel()
 		if err != nil {
 			var pe *provider.Error
@@ -387,7 +420,7 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 // the cut answer stands.
 func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Provider, p Profile, req provider.Request, carries bool) error {
 	more := req
-	more.MaxTokens = retryLimit(req.MaxTokens)
+	more.MaxTokens = retryLimit(req.MaxTokens, answerCeiling(p))
 	if more.MaxTokens == req.MaxTokens || ctx.Err() != nil || !r.st.Load().assign.AllowedFor(carries, p) {
 		return nil
 	}
@@ -409,7 +442,8 @@ func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Prov
 		res.Attempts = append(res.Attempts, attempt)
 		return err
 	}
-	actx, cancel := context.WithTimeout(ctx, max(2*r.timeout, req.Timeout))
+	more.Timeout = max(2*r.timeout, r.callWait(more.MaxTokens), req.Timeout)
+	actx, cancel := context.WithTimeout(ctx, more.Timeout)
 	resp, err := cl.Complete(actx, more)
 	cancel()
 	first := res.Response.Usage
@@ -427,7 +461,7 @@ func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Prov
 	}
 	hold.Settle(resp.Usage.InputTokens, resp.Usage.OutputTokens)
 	resp.Usage = provider.Usage{InputTokens: first.InputTokens + resp.Usage.InputTokens, OutputTokens: first.OutputTokens + resp.Usage.OutputTokens}
-	res.Response, res.Retried = resp, true
+	res.Response, res.Retried, res.Limit = resp, true, more.MaxTokens
 	res.Attempts = append(res.Attempts, attempt)
 	return nil
 }

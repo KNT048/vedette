@@ -170,7 +170,7 @@ func (s *Service) IdentifyProducts(ctx context.Context, actor string, items []Id
 		Question:  instructionf("Which candidate is each of these %s programs? Answer one item per program, by its index.", countArg(len(items))),
 		Data:      []DataBlock{Untrusted(SourceSoftware, "installed programs and their candidate products", data.String())},
 		Schema:    &provider.Schema{Name: "product_identity", JSON: json.RawMessage(identifySchema)},
-		MaxTokens: 1500,
+		MaxTokens: 6000, // five answers run to about 1,000 tokens; the rest is room for a model's thinking, which counts as output
 		Summary:   summary,
 		Check: func(text string) error {
 			var err error

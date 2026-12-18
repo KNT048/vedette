@@ -113,13 +113,12 @@ function useRows(): { rows: Row[]; loading: boolean } {
   // Matching: the last pass, from the box's status (the findings module off: no row)
   if (findingsOn && st) {
     const at = st.match?.last_at
-    const serverRunning = !!st.match?.running
     const running = serverRunning || rematch.isPending
     const late = age(at) > 3 * 3_600_000
     rows.push({ id: 'match', name: t('system.match.name'), tone: running ? 'accent' : !at || late ? 'warn' : 'ok', to: admin ? '/settings/diagnostics' : undefined,
       state: running ? t('system.match.running') : !at ? t('system.match.never') : t(late ? 'system.match.late' : 'system.match.last', { ago: fmtAgo(at) }), title: at ? fmtDateTime(at) : undefined,
       detail: rematch.isError && !running ? t(rematch.error instanceof ApiError && rematch.error.code === 'busy' ? 'system.match.busy' : rematch.error instanceof ApiError && rematch.error.code === 'not_started' ? 'system.match.notStarted' : 'system.match.failed') : undefined,
-      action: admin ? <Button size="sm" disabled={running} onClick={() => rematch.mutate()}>{t('system.match.rematch')}</Button> : undefined })
+      action: admin ? <Button size="sm" disabled={serverRunning} busy={rematch.isPending} busyLabel={t('common:busy.starting')} onClick={() => rematch.mutate()}>{t('system.match.rematch')}</Button> : undefined })
   }
 
   // The network sensor (the mirror port)

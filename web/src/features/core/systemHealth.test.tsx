@@ -86,4 +86,24 @@ describe('system health rows from the box status', () => {
     await user.click(within(r).getByRole('button', { name: 'Rematch now' })) // a 409 now says so, until the next pass ends
     expect(await within(r).findByText('Already matching')).toBeTruthy()
   }, 15_000)
+
+  it('a busy answer is gone once the pass it was about has ended', async () => {
+    let running = false
+    const at = new Date(Date.now() - 2 * 3_600_000).toISOString()
+    server.use(
+      http.get('*/api/v1/core/status', () => HttpResponse.json({ disk: null, scheduled_backup: null, match: { last_at: at, running } })),
+      http.post('*/api/v1/findings/rematch', () => HttpResponse.json({ error: { code: 'busy', message: 'Devices are being matched already.' } }, { status: 409 })),
+    )
+    const user = userEvent.setup()
+    renderApp('/settings/system')
+    const r = await row('match')
+    await user.click(await within(r).findByRole('button', { name: 'Rematch now' }))
+    expect(await within(r).findByText('Already matching')).toBeTruthy()
+    running = true // the pass the person bumped into is seen running, then ends
+    await user.click(within(r).getByRole('button', { name: 'Rematch now' }))
+    expect((await within(r).findAllByText('Matching…', undefined, { timeout: 8000 })).length).toBeGreaterThan(0)
+    running = false
+    await within(r).findByText(/^Matched/, undefined, { timeout: 8000 })
+    expect(within(r).queryByText('Already matching')).toBeNull()
+  }, 20_000)
 })

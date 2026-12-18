@@ -2022,9 +2022,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`TestSharedIdentity_ACoveredNameIsAskedLast`, `TestSharedIdentity_TheBoxsOwnAnswerWins`). "Not this product" works on it as on the
   AI's own (a `rejected` row for publisher, name and product; the audit line says the identification was shared), and the feed never
   brings it back (`TestSharedIdentity_APersonsRejectionBlocksIt`). **Withdrawal**: a finding whose evidence is a shared identification
-  the line no longer takes (the feed dropped it or the box's own AI answered: `sharedIdentityGone`, in `goneVia`) ends by Vedette as
-  `shared_research_withdrawn` with its own note (`sharedIdentityWithdrawnNote`): an exit of the closing gate, never "not affected", never
-  patch credit, never held open on nothing (`TestSharedIdentity_AWithdrawnItemDisappears`).
+  the line no longer takes because the feed dropped it (or receiving was switched off) ends by Vedette as `shared_research_withdrawn`
+  with its own note (`sharedIdentityWithdrawnNote`): an exit of the closing gate, never "not affected", never patch credit
+  (`TestSharedIdentity_AWithdrawnItemDisappears`). Only then (`sharedGone`, in `goneVia`): while the box has held no verified identity
+  feed since it started (a restart, a slow or failed download, a release without the file) nothing is withdrawn and the closing gate
+  judges as for any change of data (`TestSharedIdentity_NoFeedSinceStartWithdrawsNothing`); the box's own AI answering for the name
+  (none, unsure or another product) is a change of data the closing gate judges, never this exit
+  (`TestSharedIdentity_TheBoxsOwnAnswerWins`).
 
 ## Preconditions and postconditions
 

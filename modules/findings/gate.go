@@ -515,7 +515,7 @@ const sharedWithdrawnNote = "The research other Vedette boxes shared was correct
 	"says this version is affected. The CVE is undecided again on this line and is researched here."
 
 // sharedIdentityWithdrawnNote is the closing note of a finding that went away as shared_research_withdrawn because the shared
-// identification it rested on no longer applies (sharedIdentityGone).
+// identification it rested on no longer applies (sharedGone).
 const sharedIdentityWithdrawnNote = "The identification another Vedette box shared for this software was withdrawn from the shared feed or " +
 	"replaced by this box's own AI answer, and nothing else on this box names its product. The CVE no longer applies to this line through it."
 

@@ -181,20 +181,46 @@ func TestSharedIdentity_TheBoxsOwnAnswerWins(t *testing.T) {
 			if len(fi.sent) != 1 {
 				t.Fatalf("asked %d times: a name the feed covers is still asked", len(fi.sent))
 			}
-			if n := sharedWidgetFindings(t, e); n != 0 {
-				t.Errorf("%d findings still rest on the shared identification", n)
+			if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveWidgetIn + `' AND via = 'shared_research_withdrawn'`); n != 0 {
+				t.Errorf("%d findings closed as a withdrawal after the box's own %s: an own answer is data the closing gate judges", n, choice)
 			}
-			want := 0
 			if choice == ChoiceProduct {
-				want = 2
+				if n := sharedWidgetFindings(t, e); n != 0 {
+					t.Errorf("%d findings still rest on the shared identification", n)
+				}
+				if n := widgetFindings(t, e, cveWidgetIn); n != 2 {
+					t.Errorf("%d open findings after the box's own product, want 2", n)
+				}
+				return
 			}
-			if n := widgetFindings(t, e, cveWidgetIn); n != want {
-				t.Errorf("%d open findings after the box's own %s, want %d", n, choice, want)
-			}
-			if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveWidgetIn + `' AND state = 'open'`); n != want {
-				t.Errorf("%d findings open (held or not) after the box's own %s, want %d", n, choice, want)
+			// none or unsure: the line takes no product any more; the closing gate decides each finding (held open for want of proof, or
+			// closed as corrected data), never the withdrawal's exit
+			if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveWidgetIn + `' AND ((state = 'open' AND coalesce(json_extract(evidence, '$.held'), '') <> '')
+				OR (state = 'handled' AND via = 'data_corrected'))`); n != 2 {
+				t.Errorf("%d findings judged by the closing gate after the box's own %s, want 2", n, choice)
 			}
 		})
+	}
+}
+
+// While the box has held no verified identity feed since it started (a restart, a failed download), a finding a shared identification
+// opened is not withdrawn: the closing gate judges it as any change of data.
+func TestSharedIdentity_NoFeedSinceStartWithdrawsNothing(t *testing.T) {
+	t.Parallel()
+	e, _, _ := identityWorld(t)
+	e.svc.SetIdentityFeed(t.Context(), "2026.12.18", []communityfeed.FeedIdentity{widgetItem(widgetKey)})
+	if n := sharedWidgetFindings(t, e); n != 2 {
+		t.Fatalf("%d findings before, want 2", n)
+	}
+	// a restart: the index is empty and nothing was loaded yet
+	e.svc.sharedIDs.by.Store(nil)
+	e.svc.sharedIDs.loaded.Store(false)
+	e.svc.idCache.drop()
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveWidgetIn + `' AND via = 'shared_research_withdrawn'`); n != 0 {
+		t.Errorf("%d findings withdrawn before any feed was loaded", n)
 	}
 }
 

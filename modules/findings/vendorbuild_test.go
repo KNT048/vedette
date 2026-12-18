@@ -288,7 +288,7 @@ func TestGate_DistroOpenedFindingHeldWhenBuildBecomesUpstream(t *testing.T) {
 		return Asset{ID: "d-1", Name: "host-01", OS: vbNoble, AgentOS: vbNoble, Software: []Software{s}}
 	}
 	gone := func(a Asset, f Finding) (Via, gateGone) {
-		how := goneVia(a, deviceLines(a), f, nil, false)
+		how := goneVia(a, deviceLines(a), f, nil, false, sharedGone{})
 		return how.via, gateGoneOf(a, deviceLines(a), vulns, nil, f, how.via, false, nil, silNow)
 	}
 	distro := func(matched string) Finding {

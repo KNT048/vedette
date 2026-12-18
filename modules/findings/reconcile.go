@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/jobs"
-	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/winrel"
 )
@@ -215,6 +214,10 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	if err != nil {
 		return res, err
 	}
+	sg, err := s.sharedGoneCheck(ctx)
+	if err != nil {
+		return res, err
+	}
 	for _, f := range existing {
 		k := lineKey(f.CVE, f.SoftwareID)
 		if seen[k] {
@@ -234,7 +237,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		if !f.Detected && !stale {
 			continue
 		}
-		how := goneVia(a, lines, f, proofs, said.withdrawn[k]) // a safe check's proof or a person's confirmation holds against data alone (Transition)
+		how := goneVia(a, lines, f, proofs, said.withdrawn[k], sg) // a safe check's proof or a person's confirmation holds against data alone (Transition)
 		if !judged[f.CVE] && !stale && (f.held() == "" || how.via != ViaSoftwareRemoved && how.via != ViaNotInstalled) {
 			// a CVE this pass does not read decides nothing; a held finding still ends when its software goes from the device
 			continue
@@ -419,7 +422,7 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 //   - a finding that rested on a shared identification (Evidence.Identity.Shared) whose product the line no longer takes (the identity
 //     feed withdrew it, or this box's own AI answered for the name): shared_research_withdrawn too, the same exit, with its own note;
 //   - anything else (range data changed, an answer about the platform): data_corrected.
-func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match, withdrawn bool) goneHow {
+func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match, withdrawn bool, sg sharedGone) goneHow {
 	l, ok := lines[f.SoftwareID]
 	if !ok {
 		for _, ni := range a.NotInstalled {
@@ -439,7 +442,7 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match,
 	if withdrawn && f.RangeOrigin == RangeAIRead && f.Evidence != nil && f.Evidence.Community {
 		return goneHow{via: ViaSharedWithdrawn}
 	}
-	if sharedIdentityGone(l.sw, f) {
+	if sg.gone(l.sw, f) {
 		return goneHow{via: ViaSharedWithdrawn, identity: true}
 	}
 	cur, pkg := l.reading.Version, false
@@ -470,17 +473,37 @@ type goneHow struct {
 	via                 Via
 	from, to, by        string
 	corrected, rejected bool
-	identity            bool // shared_research_withdrawn of a shared identification, not of a reading (sharedIdentityGone)
+	identity            bool // shared_research_withdrawn of a shared identification, not of a reading (sharedGone)
 }
 
-// sharedIdentityGone says finding f rested on a shared identification (Evidence.Identity.Shared) and line sw no longer takes its
-// product from any identification: the identity feed withdrew it, or this box's own AI answered otherwise for the name.
-func sharedIdentityGone(sw Software, f Finding) bool {
-	if f.Evidence == nil || f.Evidence.Identity == nil || !f.Evidence.Identity.Shared {
+// sharedGone is how a pass tells that a finding resting on a shared identification (Evidence.Identity.Shared) lost it because the feed
+// withdrew it: only once the box holds a verified identity feed or receiving is off (loaded: an index left empty by a restart or a
+// failed download withdraws nothing), only when nothing identifies the line any more, and only when this box's own AI has not answered
+// for the name. Any other change (the box's own answer, another product) is a change of data the closing gate judges.
+type sharedGone struct {
+	loaded bool
+	own    map[nameKey]identityRow
+}
+
+func (g sharedGone) gone(sw Software, f Finding) bool {
+	if !g.loaded || f.Evidence == nil || f.Evidence.Identity == nil || !f.Evidence.Identity.Shared || sw.AIProduct != nil {
 		return false
 	}
-	n, p := f.Evidence.Identity, sw.AIProduct
-	return p == nil || p.Family || productid.NormKey(p.Vendor, p.Product) != productid.NormKey(n.Vendor, n.Product)
+	n := f.Evidence.Identity
+	_, own := g.own[nameKey{n.Publisher, n.Name}]
+	return !own
+}
+
+// sharedGoneCheck is this pass's sharedGone.
+func (s *Service) sharedGoneCheck(ctx context.Context) (sharedGone, error) {
+	if !s.sharedIDs.loaded.Load() {
+		return sharedGone{}, nil
+	}
+	ids, err := s.identities(ctx)
+	if err != nil {
+		return sharedGone{}, err
+	}
+	return sharedGone{loaded: true, own: ids.ai}, nil
 }
 
 // enteredBy is the person who entered the version of a line that is a person's entry ("" for a source's reading, or when not known).

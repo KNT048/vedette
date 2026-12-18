@@ -247290,8 +247290,8 @@ type ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandled struct {
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
 	// not_installed = a person said the software is not installed; outside_window = the CVE left the
 	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-	// the shared feed (the CVE is undecided again; never patch credit).
+	// shared_research_withdrawn = the shared research or software identification that alone found it was
+	// corrected or removed from the shared feed (the CVE is undecided again; never patch credit).
 	Via ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia `json:"via"`
 }
 
@@ -247444,8 +247444,8 @@ func (s *ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledResolution
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
 // not_installed = a person said the software is not installed; outside_window = the CVE left the
 // reporting window (older than 12 months, not exploited in the wild; never patch credit);
-// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-// the shared feed (the CVE is undecided again; never patch credit).
+// shared_research_withdrawn = the shared research or software identification that alone found it was
+// corrected or removed from the shared feed (the CVE is undecided again; never patch credit).
 type ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia string
 
 const (
@@ -247712,8 +247712,8 @@ type ReportsGetReportsDocumentOKHandledTotalsItem struct {
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
 	// not_installed = a person said the software is not installed; outside_window = the CVE left the
 	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-	// the shared feed (the CVE is undecided again; never patch credit).
+	// shared_research_withdrawn = the shared research or software identification that alone found it was
+	// corrected or removed from the shared feed (the CVE is undecided again; never patch credit).
 	Via ReportsGetReportsDocumentOKHandledTotalsItemVia `json:"via"`
 }
 
@@ -247816,8 +247816,8 @@ func (s *ReportsGetReportsDocumentOKHandledTotalsItemResolution) UnmarshalText(d
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
 // not_installed = a person said the software is not installed; outside_window = the CVE left the
 // reporting window (older than 12 months, not exploited in the wild; never patch credit);
-// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-// the shared feed (the CVE is undecided again; never patch credit).
+// shared_research_withdrawn = the shared research or software identification that alone found it was
+// corrected or removed from the shared feed (the CVE is undecided again; never patch credit).
 type ReportsGetReportsDocumentOKHandledTotalsItemVia string
 
 const (
@@ -253696,8 +253696,8 @@ type ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandled stru
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
 	// not_installed = a person said the software is not installed; outside_window = the CVE left the
 	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-	// the shared feed (the CVE is undecided again; never patch credit).
+	// shared_research_withdrawn = the shared research or software identification that alone found it was
+	// corrected or removed from the shared feed (the CVE is undecided again; never patch credit).
 	Via ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia `json:"via"`
 }
 
@@ -253850,8 +253850,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledR
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
 // not_installed = a person said the software is not installed; outside_window = the CVE left the
 // reporting window (older than 12 months, not exploited in the wild; never patch credit);
-// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-// the shared feed (the CVE is undecided again; never patch credit).
+// shared_research_withdrawn = the shared research or software identification that alone found it was
+// corrected or removed from the shared feed (the CVE is undecided again; never patch credit).
 type ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia string
 
 const (
@@ -254118,8 +254118,8 @@ type ReportsGetReportsHistoryIDOKDocumentHandledTotalsItem struct {
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
 	// not_installed = a person said the software is not installed; outside_window = the CVE left the
 	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-	// the shared feed (the CVE is undecided again; never patch credit).
+	// shared_research_withdrawn = the shared research or software identification that alone found it was
+	// corrected or removed from the shared feed (the CVE is undecided again; never patch credit).
 	Via ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia `json:"via"`
 }
 
@@ -254222,8 +254222,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemResolution) Unmars
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
 // not_installed = a person said the software is not installed; outside_window = the CVE left the
 // reporting window (older than 12 months, not exploited in the wild; never patch credit);
-// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-// the shared feed (the CVE is undecided again; never patch credit).
+// shared_research_withdrawn = the shared research or software identification that alone found it was
+// corrected or removed from the shared feed (the CVE is undecided again; never patch credit).
 type ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia string
 
 const (

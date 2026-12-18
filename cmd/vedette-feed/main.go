@@ -107,13 +107,20 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	if *ojDir != "" && *ojOut == "" {
 		*ojOut = filepath.Join(filepath.Dir(*out), openjdkfacts.File)
 	}
+	// --max-time bounds the whole run: the identity step gets what the research step left, so the job never outlives its own limit
+	// (a job cut by its runner writes nothing, not even the identity checks it made)
+	deadline := time.Now().Add(*maxTime)
 	if research {
 		if err := a.research(ctx, *subs, *out, *summary, *maintainer, *reportPath, *maxTime, stdout); err != nil {
 			return err
 		}
 	}
 	if identity {
-		rep, err := a.identity(ctx, identityRun{subs: *idSubs, maintainer: *idMaintainer, out: *idOut, known: *idKnown, summary: *idSummary}, *maxTime)
+		left := time.Until(deadline)
+		if left < time.Minute {
+			left = time.Minute // enough to carry the feed forward and write the summary; the checks wait for the next run
+		}
+		rep, err := a.identity(ctx, identityRun{subs: *idSubs, maintainer: *idMaintainer, out: *idOut, known: *idKnown, summary: *idSummary}, left)
 		if err != nil {
 			return err
 		}

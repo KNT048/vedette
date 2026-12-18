@@ -30,6 +30,9 @@ import (
 type sharedIdentityState struct {
 	mu sync.Mutex // SetIdentityFeed
 	by atomic.Pointer[map[nameKey]communityfeed.IdentityKey]
+	// loaded: core handed findings a verified feed, or said receiving is off, since the box started. Until then the index is empty
+	// for want of a download (a restart, a slow or failed fetch), not because the feed withdrew anything: nothing closes on it.
+	loaded atomic.Bool
 }
 
 // current is the names the feed gives a product, nil when none.
@@ -105,6 +108,7 @@ func (s *Service) SetIdentityFeed(ctx context.Context, version string, items []c
 	} else {
 		s.sharedIDs.by.Store(&next)
 	}
+	s.sharedIDs.loaded.Store(true)
 	if len(changed) > 0 {
 		s.idCache.drop() // after the store: a read of the identities from here on holds the new feed
 		s.cfg.Log.InfoContext(ctx, "findings: the shared identifications changed", "version", communityfeed.Clip(version, 40), "names", len(next),

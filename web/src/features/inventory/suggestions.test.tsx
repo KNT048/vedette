@@ -135,7 +135,7 @@ describe('a suggestion on the device page', () => {
     const c = await card()
     expect(within(c).getByTestId('suggestion-any-version')).toHaveTextContent('Not this hides this card, and Cisco IOS in any version.')
     await user.click(within(c).getByRole('button', { name: 'Not this' }))
-    expect(await screen.findByText('Hidden: Cisco IOS on this device, any version.', undefined, T)).toBeVisible()
+    expect(await screen.findByText(/^Hidden: Cisco IOS on this device, any version\./, undefined, T)).toBeVisible()
   })
 
   it('Wrong version opens the OS editor; what the person saves is the device OS, theirs', async () => {

@@ -219,6 +219,9 @@ func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 				if err := s.putDerivedOnly(ctx, tx, id, it); err != nil {
 					return err
 				}
+				if touched[id] == nil { // no text to read again; what Recog applies is weighed again with the new reading
+					touched[id] = map[observe.SaysKind]bool{}
+				}
 				continue
 			}
 			if err := keepSays(ctx, tx, id, it); err != nil {

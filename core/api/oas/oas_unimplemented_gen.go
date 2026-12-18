@@ -2933,6 +2933,29 @@ func (UnimplementedHandler) InventoryPostInventoryDevicesIDDiffersFieldUse(ctx c
 	return r, ht.ErrNotImplemented
 }
 
+// InventoryPostInventoryDevicesIDIdentityFieldNotThis implements inventory_post_inventory_devices_id_identity_field_not_this operation.
+//
+// Not this: a person says the value an applying source shows (AppliedValue value_key) is not this
+// device's. It is withdrawn at once and never applied again from that source or one ranked below it,
+// in any spelling; it counts against the source's field (IdentityGate). One audit row. 400 bad_field
+// or invalid; 404 not_found: no device.
+//
+// POST /inventory/devices/{id}/identity/{field}/not-this
+func (UnimplementedHandler) InventoryPostInventoryDevicesIDIdentityFieldNotThis(ctx context.Context, req *InventoryPostInventoryDevicesIDIdentityFieldNotThisReq, params InventoryPostInventoryDevicesIDIdentityFieldNotThisParams) (r *InventoryPostInventoryDevicesIDIdentityFieldNotThisOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// InventoryPostInventoryDevicesIDIdentityFieldNotThisUndo implements inventory_post_inventory_devices_id_identity_field_not_this_undo operation.
+//
+// Undo of Not this: the rejection is taken back and Recog applies the value again at once from the
+// device's readings (every device's when the undo lifts a demotion). One audit row. 404 not_found: no
+// device.
+//
+// POST /inventory/devices/{id}/identity/{field}/not-this/undo
+func (UnimplementedHandler) InventoryPostInventoryDevicesIDIdentityFieldNotThisUndo(ctx context.Context, req *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReq, params InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams) (r *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // InventoryPostInventoryDevicesIDIgnore implements inventory_post_inventory_devices_id_ignore operation.
 //
 // Ignore a device that needs no watching, such as a staff phone, or stop ignoring it. Ignored: it
@@ -3028,9 +3051,9 @@ func (UnimplementedHandler) InventoryPostInventoryDevicesIDSuspicious(ctx contex
 // InventoryPostInventoryIdentityGatesSourceFieldReset implements inventory_post_inventory_identity_gates_source_field_reset operation.
 //
 // Reset the window of one field of one applying source: the rejections counted so far stop counting, a
-// field that became a suggestion applies again and the source reads its texts again at its next pass;
-// each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no
-// such source or field.
+// field that became a suggestion applies again (Recog at once, from every device's readings) and the
+// source reads its texts again at its next pass; each rejected value stays rejected. One audit row
+// inventory.identity_gate_reset. 404 not_found: no such source or field.
 //
 // POST /inventory/identity/gates/{source}/{field}/reset
 func (UnimplementedHandler) InventoryPostInventoryIdentityGatesSourceFieldReset(ctx context.Context, params InventoryPostInventoryIdentityGatesSourceFieldResetParams) (r *InventoryPostInventoryIdentityGatesSourceFieldResetOK, _ error) {
@@ -3108,7 +3131,9 @@ func (UnimplementedHandler) InventoryPutInventoryNotifyNew(ctx context.Context, 
 
 // InventoryPutInventoryRecog implements inventory_put_inventory_recog operation.
 //
-// Turn suggestions on or off (takes effect at once; the kept texts expire on their own). One audit row.
+// Turn Recog on or off: its suggestions and the values it applies. Off takes effect at once and
+// withdraws every applied value (one audit row with the count); on applies them again from the kept
+// readings. The kept texts expire on their own. One audit row.
 //
 // PUT /inventory/recog
 func (UnimplementedHandler) InventoryPutInventoryRecog(ctx context.Context, req *InventoryPutInventoryRecogReq) (r *InventoryPutInventoryRecogOK, _ error) {

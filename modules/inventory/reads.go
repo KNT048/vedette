@@ -328,9 +328,28 @@ func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limi
 			return nil, false, err
 		}
 	}
+	var applied map[string]AppliedIdentity // what each row shows from an applying source (INV-67): the page, the export, the search
+	if f.withApplied || f.Q != "" || slices.ContainsFunc(f.Sources, isAppliedSource) {
+		if applied, err = s.appliedShownAll(ctx, db); err != nil {
+			return nil, false, err
+		}
+		for id, a := range applied {
+			if sources != nil {
+				sources[id] = sourceWordsWith(sources[id], a.Sources())
+			}
+			if f.Q != "" && slices.ContainsFunc(a.Fields(), func(v [2]string) bool { return strings.Contains(strings.ToLower(v[1]), strings.ToLower(f.Q)) }) {
+				f.appliedHits = append(f.appliedHits, id)
+			}
+		}
+	}
 	where, args := f.where(sources, risks, scopes)
 	if items, err = s.loadDevices(ctx, db, where, limit, args...); err != nil {
 		return nil, false, err
+	}
+	for i := range items {
+		if a, ok := applied[items[i].ID]; ok {
+			items[i].ShownApplied = &a
+		}
 	}
 	if f.Q != "" { // the query found the candidates; a device stays when what its row shows holds the text, or one of its other addresses (INV-57)
 		other, err := otherAddressHits(ctx, db, f.Q)
@@ -365,8 +384,25 @@ func (s *Service) filtered(ctx context.Context, db querier, f DeviceFilter, limi
 				d.Sources = []string{}
 			}
 		}
+		if !f.withApplied {
+			d.ShownApplied = nil // read for the search only: no other reader of the list sees it
+		}
 	}
 	return items, riskOK, nil
+}
+
+// isAppliedSource says a word of the source: filter is an applying source.
+func isAppliedSource(w string) bool { return AppliedSource(w).valid() }
+
+// sourceWordsWith is list with the words more, in the order of SourceWords.
+func sourceWordsWith(list, more []string) []string {
+	out := []string{}
+	for _, w := range SourceWords {
+		if slices.Contains(list, w) || slices.Contains(more, w) {
+			out = append(out, w)
+		}
+	}
+	return out
 }
 
 // Device returns one device as a list row, or ErrNotFound. findings, notify and the other modules read it.
@@ -733,6 +769,7 @@ func deviceName(ctx context.Context, q querier, id string) string {
 // /inventory/devices. Only the Devices page asks for guesses; every other reader (scan, reports, honeypot, MCP, response) reads Devices
 // or Device, which never ask the host (#714 M3).
 func (s *Service) DevicesPage(ctx context.Context, f DeviceFilter) (DeviceList, error) {
+	f.withApplied = true
 	l, err := s.devices(ctx, f, true, true, true)
 	if err != nil {
 		return l, err
@@ -759,6 +796,13 @@ func (s *Service) DetailPage(ctx context.Context, id string) (Detail, error) {
 		return d, err
 	}
 	s.addGuesses(ctx, []*AssetCore{&d.Asset.AssetCore})
+	applied, err := s.appliedShown(ctx, s.db.Reader(), []*AssetCore{&d.Asset.AssetCore})
+	if err != nil {
+		return d, err
+	}
+	if a, ok := applied[id]; ok {
+		d.ShownApplied = &a
+	}
 	scopes, err := s.scopes(ctx, s.db.Reader(), id)
 	if err != nil {
 		return d, err

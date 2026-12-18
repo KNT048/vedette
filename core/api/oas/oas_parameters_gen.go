@@ -14016,6 +14016,258 @@ func decodeInventoryPostInventoryDevicesIDDiffersFieldUseParams(args [2]string, 
 	return params, nil
 }
 
+// InventoryPostInventoryDevicesIDIdentityFieldNotThisParams is parameters of inventory_post_inventory_devices_id_identity_field_not_this operation.
+type InventoryPostInventoryDevicesIDIdentityFieldNotThisParams struct {
+	ID    string
+	Field InventoryPostInventoryDevicesIDIdentityFieldNotThisField
+}
+
+func unpackInventoryPostInventoryDevicesIDIdentityFieldNotThisParams(packed middleware.Parameters) (params InventoryPostInventoryDevicesIDIdentityFieldNotThisParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "field",
+			In:   "path",
+		}
+		params.Field = packed[key].(InventoryPostInventoryDevicesIDIdentityFieldNotThisField)
+	}
+	return params
+}
+
+func decodeInventoryPostInventoryDevicesIDIdentityFieldNotThisParams(args [2]string, argsEscaped bool, r *http.Request) (params InventoryPostInventoryDevicesIDIdentityFieldNotThisParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: field.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "field",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Field = InventoryPostInventoryDevicesIDIdentityFieldNotThisField(c)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.Field.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "field",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams is parameters of inventory_post_inventory_devices_id_identity_field_not_this_undo operation.
+type InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams struct {
+	ID    string
+	Field InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField
+}
+
+func unpackInventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams(packed middleware.Parameters) (params InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "field",
+			In:   "path",
+		}
+		params.Field = packed[key].(InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField)
+	}
+	return params
+}
+
+func decodeInventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams(args [2]string, argsEscaped bool, r *http.Request) (params InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: field.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "field",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Field = InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField(c)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.Field.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "field",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // InventoryPostInventoryDevicesIDIgnoreParams is parameters of inventory_post_inventory_devices_id_ignore operation.
 type InventoryPostInventoryDevicesIDIgnoreParams struct {
 	ID string

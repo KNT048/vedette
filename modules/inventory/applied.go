@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -530,20 +531,41 @@ func (s *Service) RejectedApplied(ctx context.Context, assetIDs []string) (map[s
 	return out, nil
 }
 
-// tally counts a value src newly applied of field in the source's window, which keeps its last identityWindow values.
+// tally counts a value src newly applied of field in the source's window (the values it applied in the last identityWindowDays).
 func tally(ctx context.Context, tx *sql.Tx, src AppliedSource, field, id, key, at string) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_identity_tally (source, field, asset_id, value_key, applied_at) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (source, field, asset_id, value_key) DO UPDATE SET applied_at = excluded.applied_at`, string(src), field, id, key, at); err != nil {
 		return fmt.Errorf("inventory: count an applied value: %w", err)
 	}
-	return trimTally(ctx, tx, src, field)
+	return trimTally(ctx, tx, src, field, at)
 }
 
-// trimTally keeps the last identityWindow values of src's field.
-func trimTally(ctx context.Context, tx *sql.Tx, src AppliedSource, field string) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_identity_tally WHERE source = ?1 AND field = ?2 AND (asset_id, value_key) NOT IN
-		(SELECT asset_id, value_key FROM inv_identity_tally WHERE source = ?1 AND field = ?2 ORDER BY applied_at DESC, asset_id, value_key LIMIT ?3)`,
-		string(src), field, identityWindow); err != nil {
+// windowStart is the oldest time the window of src's field counts: identityWindowDays before now, or before the moment the field was
+// demoted (a demoted field keeps the window that demoted it, so it stays a suggestion until a person lifts it).
+func windowStart(ctx context.Context, q querier, src AppliedSource, field, now string) (string, error) {
+	end := now
+	at, err := demotedAt(ctx, q, src, field)
+	if err != nil {
+		return "", err
+	}
+	if at != "" && at < end {
+		end = at
+	}
+	t, err := time.Parse("2006-01-02T15:04:05.000Z", end)
+	if err != nil {
+		return "", fmt.Errorf("inventory: read a time of the window: %w", err)
+	}
+	return store.FormatTS(t.Add(-identityWindowDays * 24 * time.Hour)), nil
+}
+
+// trimTally forgets the values of src's field that left its window: applied and rejected (if at all) before it starts.
+func trimTally(ctx context.Context, tx *sql.Tx, src AppliedSource, field, now string) error {
+	cut, err := windowStart(ctx, tx, src, field, now)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_identity_tally WHERE source = ?1 AND field = ?2 AND applied_at < ?3 AND (rejected_at = '' OR rejected_at < ?3)`,
+		string(src), field, cut); err != nil {
 		return fmt.Errorf("inventory: keep the window of applied values: %w", err)
 	}
 	return nil
@@ -552,11 +574,15 @@ func trimTally(ctx context.Context, tx *sql.Tx, src AppliedSource, field string)
 // rejectValue records a person's "Not this" of a value (field, key) for each of srcs and counts it against the window of each
 // source that applied the value (also when the window was reset since, and also when the person named an OS by its name and the
 // source applied it as a catalogue line).
-func rejectValue(ctx context.Context, tx *sql.Tx, actor, id, field, key string, srcs []AppliedSource, now string) error {
+func rejectValue(ctx context.Context, tx *sql.Tx, actor, id, field, key string, srcs []AppliedSource, now string) (written bool, err error) {
 	for _, x := range srcs {
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_rejected (asset_id, field, source, value_key, rejected_at, rejected_by) VALUES (?, ?, ?, ?, ?, ?)`,
-			id, field, string(x), key, now, actor); err != nil {
-			return fmt.Errorf("inventory: reject a value: %w", err)
+		r, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_rejected (asset_id, field, source, value_key, rejected_at, rejected_by) VALUES (?, ?, ?, ?, ?, ?)`,
+			id, field, string(x), key, now, actor)
+		if err != nil {
+			return false, fmt.Errorf("inventory: reject a value: %w", err)
+		}
+		if n, _ := r.RowsAffected(); n > 0 {
+			written = true
 		}
 		if !slices.Contains(appliedFields, field) {
 			continue
@@ -564,7 +590,7 @@ func rejectValue(ctx context.Context, tx *sql.Tx, actor, id, field, key string, 
 		keys := []string{key}
 		rows, err := appliedRowsOf(ctx, tx, id, x)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if r, ok := rows[field]; ok && (r.key == key || ValueKey(field, r.value) == key) {
 			if r.key != key {
@@ -572,37 +598,96 @@ func rejectValue(ctx context.Context, tx *sql.Tx, actor, id, field, key string, 
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_tally (source, field, asset_id, value_key, applied_at) VALUES (?, ?, ?, ?, ?)`,
 				string(x), field, id, r.key, r.appliedAt); err != nil {
-				return fmt.Errorf("inventory: count a rejected value: %w", err)
+				return false, fmt.Errorf("inventory: count a rejected value: %w", err)
 			}
 		}
 		for _, k := range keys {
 			if _, err := tx.ExecContext(ctx, `UPDATE inv_identity_tally SET rejected_at = ? WHERE source = ? AND field = ? AND asset_id = ? AND value_key = ? AND rejected_at = ''`,
 				now, string(x), field, id, k); err != nil {
-				return fmt.Errorf("inventory: count a rejected value: %w", err)
+				return false, fmt.Errorf("inventory: count a rejected value: %w", err)
 			}
 		}
-		if err := trimTally(ctx, tx, x, field); err != nil {
-			return err
+		if err := trimTally(ctx, tx, x, field, now); err != nil {
+			return false, err
 		}
 	}
-	return nil
+	return written, nil
 }
 
-// window is how many values are in the window of src's field and how many of them a person rejected.
-func window(ctx context.Context, q querier, src AppliedSource, field string) (applied, rejected int, err error) {
-	err = q.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(rejected_at <> ''), 0) FROM
-		(SELECT rejected_at FROM inv_identity_tally WHERE source = ? AND field = ? ORDER BY applied_at DESC, asset_id, value_key LIMIT ?)`,
-		string(src), field, identityWindow).Scan(&applied, &rejected)
+// window is how many values src applied of field in its window and how many of them a person rejected. The values applied in it
+// are the ones counted in it (applied or rejected since it starts) and every value src still applies of field now, however long ago
+// it was first applied: a value held for months is one the source applies today, so a box past its first month is weighed by all it
+// holds, not by the rejected values alone. A rejected value counts as applied too, so the share never passes 100 %. A demoted field
+// holds nothing (its values were withdrawn): its frozen window counts what it held when it was demoted (kept with the mark).
+func window(ctx context.Context, q querier, src AppliedSource, field, now string) (applied, rejected int, err error) {
+	cut, err := windowStart(ctx, q, src, field, now)
+	if err != nil {
+		return 0, 0, err
+	}
+	_, frozen, err := demotedState(ctx, q, src, field)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer func() { applied = max(applied, frozen) }() // a demoted field holds nothing now: its window counts what it held then
+	err = q.QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM (SELECT asset_id, value_key FROM inv_identity_tally WHERE source = ?1 AND field = ?2 AND (applied_at >= ?3 OR rejected_at >= ?3)
+			UNION SELECT asset_id, value_key FROM inv_identity_applied WHERE source = ?1 AND field = ?2)),
+		(SELECT count(*) FROM inv_identity_tally WHERE source = ?1 AND field = ?2 AND rejected_at >= ?3)`, string(src), field, cut).Scan(&applied, &rejected)
 	if err != nil {
 		return 0, 0, fmt.Errorf("inventory: read the window of applied values: %w", err)
 	}
 	return applied, rejected, nil
 }
 
-// fieldDemoted says src's field acts as a suggestion: people rejected identityDemoteAt of its last identityWindow values.
+// overBar says people's answers make a field a suggestion: at least identityDemoteAt rejections that are at least identitySharePct
+// percent of the values in the window.
+func overBar(applied, rejected int) bool {
+	return rejected >= identityDemoteAt && rejected*100 >= identitySharePct*applied
+}
+
+// fieldDemoted says src's field acts as a suggestion: people's answers passed the bar (overBar) and no one lifted it since.
 func fieldDemoted(ctx context.Context, q querier, src AppliedSource, field string) (bool, error) {
-	_, rejected, err := window(ctx, q, src, field)
-	return rejected >= identityDemoteAt, err
+	at, err := demotedAt(ctx, q, src, field)
+	return at != "", err
+}
+
+// judge weighs the window of each of srcs' field after people's answers changed it (a rejection, an undo, a merge): a field that
+// passes the bar becomes a suggestion everywhere (every value it applies is withdrawn, one audit row); a demoted one whose window no
+// longer passes it applies again (one audit row; the caller has the texts read again). It reports whether a field was lifted.
+func (s *Service) judge(ctx context.Context, tx *sql.Tx, o *outbox, actor string, srcs []AppliedSource, field string) (lifted bool, err error) {
+	now := s.now()
+	for _, x := range srcs {
+		at, err := demotedAt(ctx, tx, x, field)
+		if err != nil {
+			return false, err
+		}
+		applied, rejected, err := window(ctx, tx, x, field, now)
+		if err != nil {
+			return false, err
+		}
+		switch over := overBar(applied, rejected); {
+		case at == "" && over:
+			if err := putDemoted(ctx, tx, x, field, now, applied); err != nil {
+				return false, err
+			}
+			n, err := s.withdrawField(ctx, tx, o, x, field)
+			if err != nil {
+				return false, err
+			}
+			if err := s.auditTx(ctx, tx, systemActor, "inventory.identity_source_demoted", "-", fmt.Sprintf("%s %s: people said %d of its %d values in %d days were wrong; it is a suggestion until an admin resets it (withdrawn from %d devices)", sourceName(x), fieldWord[field], rejected, applied, identityWindowDays, n)); err != nil {
+				return false, err
+			}
+		case at != "" && !over:
+			if err := putDemoted(ctx, tx, x, field, "", 0); err != nil {
+				return false, err
+			}
+			if err := s.auditTx(ctx, tx, actor, "inventory.identity_source_restored", "-", fmt.Sprintf("%s %s: %d of its %d values are rejected now; it applies again", sourceName(x), fieldWord[field], rejected, applied)); err != nil {
+				return false, err
+			}
+			lifted = true
+		}
+	}
+	return lifted, nil
 }
 
 // RejectApplied records a person's "Not this" of the value they saw (valueKey: the key the page showed, or the value; normalised
@@ -620,23 +705,23 @@ func (s *Service) RejectApplied(ctx context.Context, actor, assetID, field, valu
 	}
 	return s.write(ctx, func(tx *sql.Tx, o *outbox) error {
 		srcs := atOrBelow(src)
-		before, err := demotedOf(ctx, tx, srcs, field)
-		if err != nil {
-			return err
-		}
 		seen := key
 		if rows, err := appliedRowsOf(ctx, tx, assetID, src); err != nil {
 			return err
 		} else if r, ok := rows[field]; ok && (r.key == key || ValueKey(field, r.value) == key) {
 			seen = r.value
 		}
-		if err := rejectValue(ctx, tx, actor, assetID, field, key, srcs, s.now()); err != nil {
+		written, err := rejectValue(ctx, tx, actor, assetID, field, key, srcs, s.now())
+		if err != nil {
 			return err
+		}
+		if !written { // said before (a second click): nothing changes, no audit row
+			return nil
 		}
 		if err := s.auditTx(ctx, tx, actor, "inventory.identity_rejected", deviceName(ctx, tx, assetID), fmt.Sprintf("%s %s, from %s", fieldWord[field], seen, sourcesWord(srcs))); err != nil {
 			return err
 		}
-		if err := s.noteDemotions(ctx, tx, o, actor, srcs, field, before); err != nil {
+		if _, err := s.judge(ctx, tx, o, actor, srcs, field); err != nil {
 			return err
 		}
 		return s.recheckApplied(ctx, tx, o, assetID, "a person said it is not this")
@@ -644,7 +729,8 @@ func (s *Service) RejectApplied(ctx context.Context, actor, assetID, field, valu
 }
 
 // UndoRejectApplied takes a person's "Not this" back for src and every source ranked below it (also the suggestions' own record of
-// it): the value applies again when the source next says it (Recog reads its texts again at once). Audited.
+// it): Recog applies the value again at once from the device's readings (the AI layer when it next says it), and every device's
+// when the undo lifted a demotion. Audited.
 func (s *Service) UndoRejectApplied(ctx context.Context, actor, assetID, field, valueKey string, src AppliedSource) error {
 	key, err := rejectionKey(field, valueKey, src)
 	if err != nil {
@@ -653,14 +739,11 @@ func (s *Service) UndoRejectApplied(ctx context.Context, actor, assetID, field, 
 	if err := s.requireDevice(ctx, assetID); err != nil {
 		return err
 	}
-	srcs := atOrBelow(src)
-	var n int64
+	lifted, undone := false, false
 	err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-		n = 0
-		before, err := demotedOf(ctx, tx, srcs, field)
-		if err != nil {
-			return err
-		}
+		lifted, undone = false, false // a write tried again starts over
+		srcs := atOrBelow(src)
+		var n int64
 		for _, x := range srcs {
 			// The rejection counted against the tally row of the value the source applied, which may sit under another key than
 			// the one the person gave (an OS named by its name, applied as a catalogue line): that row carries the same stamp.
@@ -689,20 +772,27 @@ func (s *Service) UndoRejectApplied(ctx context.Context, actor, assetID, field, 
 		if n == 0 {
 			return nil
 		}
-		if slices.Contains(srcs, SourceRecog) { // the value applies again at the next pass over the texts, not only when one is heard anew
-			if err := recogPassAgain(ctx, tx); err != nil {
-				return err
-			}
-		}
 		if err := s.auditTx(ctx, tx, actor, "inventory.identity_reject_undone", deviceName(ctx, tx, assetID), fmt.Sprintf("%s %s, from %s", fieldWord[field], key, sourcesWord(srcs))); err != nil {
 			return err
 		}
-		return s.noteDemotions(ctx, tx, o, actor, srcs, field, before)
+		undone = true
+		if lifted, err = s.judge(ctx, tx, o, actor, srcs, field); err != nil {
+			return err
+		}
+		// the device itself is read again by the hook below; a lifted field asks the next pass to read every kept text again too
+		if lifted && slices.Contains(srcs, SourceRecog) {
+			return recogPassAgain(ctx, tx)
+		}
+		return nil
 	})
-	if err == nil && n > 0 {
-		s.reapplied(ctx, srcs, assetID)
+	if err != nil || !undone {
+		return err
 	}
-	return err
+	s.reapplied(ctx, atOrBelow(src), assetID)
+	if lifted { // the field applies again on every device
+		s.reapplied(ctx, atOrBelow(src), "")
+	}
+	return nil
 }
 
 // rejectionKey checks a person's "Not this" and gives its key.
@@ -735,46 +825,6 @@ func sourceName(src AppliedSource) string {
 	return "Recog"
 }
 
-func demotedOf(ctx context.Context, q querier, srcs []AppliedSource, field string) (map[AppliedSource]bool, error) {
-	out := map[AppliedSource]bool{}
-	for _, x := range srcs {
-		d, err := fieldDemoted(ctx, q, x, field)
-		if err != nil {
-			return nil, err
-		}
-		out[x] = d
-	}
-	return out, nil
-}
-
-// noteDemotions writes an audit row for each source whose field changed between a suggestion and an applied identity since before,
-// and withdraws every value of a field that just became a suggestion, from every device.
-func (s *Service) noteDemotions(ctx context.Context, tx *sql.Tx, o *outbox, actor string, srcs []AppliedSource, field string, before map[AppliedSource]bool) error {
-	for _, x := range srcs {
-		now, err := fieldDemoted(ctx, tx, x, field)
-		if err != nil {
-			return err
-		}
-		if now == before[x] {
-			continue
-		}
-		if !now {
-			if err := s.auditTx(ctx, tx, actor, "inventory.identity_source_restored", "-", fmt.Sprintf("%s %s: fewer than %d of its last %d values are rejected now; it applies again", sourceName(x), fieldWord[field], identityDemoteAt, identityWindow)); err != nil {
-				return err
-			}
-			continue
-		}
-		n, err := s.withdrawField(ctx, tx, o, x, field)
-		if err != nil {
-			return err
-		}
-		if err := s.auditTx(ctx, tx, systemActor, "inventory.identity_source_demoted", "-", fmt.Sprintf("%s %s: people said %d of its last %d values were wrong; it is a suggestion until an admin resets it (withdrawn from %d devices)", sourceName(x), fieldWord[field], identityDemoteAt, identityWindow, n)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // withdrawField deletes every value src applies of field, on every device, and announces the devices whose OS line it took.
 func (s *Service) withdrawField(ctx context.Context, tx *sql.Tx, o *outbox, src AppliedSource, field string) (int64, error) {
 	if field == "os" && o != nil {
@@ -804,24 +854,30 @@ func (s *Service) withdrawField(ctx context.Context, tx *sql.Tx, o *outbox, src 
 // IdentityGate is the state of one source's field (contract.ts IdentityGate): whether the gate table applies it, its window of
 // applied values and the rejections among them, and whether that made it a suggestion.
 type IdentityGate struct {
-	Source   string `json:"source"`
-	Field    string `json:"field"`
-	On       bool   `json:"on"`
-	Applied  int    `json:"applied"`
-	Rejected int    `json:"rejected"`
-	Window   int    `json:"window"`
-	Limit    int    `json:"limit"`
-	Demoted  bool   `json:"demoted"`
+	Source    string `json:"source"`
+	Field     string `json:"field"`
+	On        bool   `json:"on"`
+	Applied   int    `json:"applied"`
+	Rejected  int    `json:"rejected"`
+	Window    int    `json:"window"` // days
+	Limit     int    `json:"limit"`  // rejections
+	Share     int    `json:"share"`  // percent of the values in the window
+	Demoted   bool   `json:"demoted"`
+	DemotedAt string `json:"demoted_at,omitempty"`
 }
 
 func (s *Service) gateOf(ctx context.Context, q querier, src AppliedSource, field string) (IdentityGate, error) {
-	applied, rejected, err := window(ctx, q, src, field)
+	applied, rejected, err := window(ctx, q, src, field, s.now())
+	if err != nil {
+		return IdentityGate{}, err
+	}
+	at, err := demotedAt(ctx, q, src, field)
 	if err != nil {
 		return IdentityGate{}, err
 	}
 	on, err := sourceOn(ctx, q, src)
 	return IdentityGate{Source: string(src), Field: field, On: on && s.gates.on(src, field), Applied: applied, Rejected: rejected,
-		Window: identityWindow, Limit: identityDemoteAt, Demoted: rejected >= identityDemoteAt}, err
+		Window: identityWindowDays, Limit: identityDemoteAt, Share: identitySharePct, Demoted: at != "", DemotedAt: at}, err
 }
 
 // IdentityGates is the state of every source's field, sources by rank, fields in order.
@@ -840,7 +896,8 @@ func (s *Service) IdentityGates(ctx context.Context) ([]IdentityGate, error) {
 }
 
 // ResetIdentityGate empties the window of src's field (admin): the rejections counted so far stop counting, a demoted field applies
-// again, and the source reads its texts again at its next pass. The rejections of each value stay. Audited.
+// again at once (Recog from every device's readings) and the source reads its texts again at its next pass. The rejections of each
+// value stay. Audited.
 func (s *Service) ResetIdentityGate(ctx context.Context, actor string, src AppliedSource, field string) (IdentityGate, error) {
 	if !src.valid() || !slices.Contains(appliedFields, field) {
 		return IdentityGate{}, apierr.New(http.StatusNotFound, apierr.CodeNotFound, "There is no such source or field of an identity.")
@@ -854,6 +911,9 @@ func (s *Service) ResetIdentityGate(ctx context.Context, actor string, src Appli
 		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_identity_tally WHERE source = ? AND field = ?`, string(src), field); err != nil {
 			return fmt.Errorf("inventory: reset the window of a source: %w", err)
 		}
+		if err := putDemoted(ctx, tx, src, field, "", 0); err != nil {
+			return err
+		}
 		if src == SourceRecog {
 			if err := recogPassAgain(ctx, tx); err != nil {
 				return err
@@ -863,7 +923,7 @@ func (s *Service) ResetIdentityGate(ctx context.Context, actor string, src Appli
 		if before.Demoted {
 			state = "it was a suggestion"
 		}
-		if err := s.auditTx(ctx, tx, actor, "inventory.identity_gate_reset", "-", fmt.Sprintf("%s %s: %d of its last %d values were rejected, %s", sourceName(src), fieldWord[field], before.Rejected, before.Applied, state)); err != nil {
+		if err := s.auditTx(ctx, tx, actor, "inventory.identity_gate_reset", "-", fmt.Sprintf("%s %s: %d of its %d values in %d days were rejected, %s", sourceName(src), fieldWord[field], before.Rejected, before.Applied, identityWindowDays, state)); err != nil {
 			return err
 		}
 		g, err = s.gateOf(ctx, tx, src, field)
@@ -935,7 +995,7 @@ func (s *Service) SetSourceOn(ctx context.Context, actor string, src AppliedSour
 	if !src.valid() {
 		return fmt.Errorf("inventory: %q is no applying source", src)
 	}
-	err := s.db.Write(ctx, func(tx *sql.Tx) error {
+	if err := s.db.Write(ctx, func(tx *sql.Tx) error {
 		if err := putSourceState(ctx, tx, actor, src, on, s.now()); err != nil {
 			return err
 		}
@@ -945,17 +1005,20 @@ func (s *Service) SetSourceOn(ctx context.Context, actor string, src AppliedSour
 			}
 		}
 		return s.auditTx(ctx, tx, actor, "inventory.identity_source_switched", "-", sourceName(src)+": "+map[bool]string{true: "on", false: "off"}[on])
-	})
-	if err == nil && on {
+	}); err != nil {
+		return err
+	}
+	if on {
 		s.reapplied(ctx, []AppliedSource{src}, "")
 	}
-	return err
+	return nil
 }
 
 // OnReapply registers what to do when src's values should be derived again at once: fn(ctx, assetID) runs after the write of a
 // person's undone "Not this" commits (assetID the device; for the source the person saw and every source ranked below it), and after
 // an admin's reset of one of src's fields and src switched on commit ("": every device). It runs outside the transaction and must not
-// block; a failed write calls nothing. Registered once per source while the binary wires the services, before any write.
+// block (Recog re-reads one device in the request, a short write, and every device in the background); a failed write calls
+// nothing. Registered once per source while the binary wires the services, before any write.
 func (s *Service) OnReapply(src AppliedSource, fn func(ctx context.Context, assetID string)) {
 	if s.reapply == nil {
 		s.reapply = map[AppliedSource]func(ctx context.Context, assetID string){}
@@ -1018,14 +1081,6 @@ func (s *Service) pageApplied(ctx context.Context, src AppliedSource, fn func(tx
 // come along, or that into's card or maker contradicts, is withdrawn. A field whose demotion the merge lifts or brings says so in
 // the audit log. A split moves none: each side's texts are read again.
 func (s *Service) moveApplied(ctx context.Context, tx *sql.Tx, o *outbox, from, into string) error {
-	before := map[string]map[AppliedSource]bool{}
-	for _, f := range appliedFields {
-		d, err := demotedOf(ctx, tx, appliedSources, f)
-		if err != nil {
-			return err
-		}
-		before[f] = d
-	}
 	for _, q := range []string{
 		`UPDATE inv_identity_tally SET rejected_at = (SELECT f.rejected_at FROM inv_identity_tally f WHERE f.asset_id = ?2 AND f.source = inv_identity_tally.source
 			AND f.field = inv_identity_tally.field AND f.value_key = inv_identity_tally.value_key)
@@ -1034,6 +1089,8 @@ func (s *Service) moveApplied(ctx context.Context, tx *sql.Tx, o *outbox, from, 
 		`UPDATE OR IGNORE inv_identity_applied SET asset_id = ?1 WHERE asset_id = ?2`,
 		`UPDATE OR IGNORE inv_identity_rejected SET asset_id = ?1 WHERE asset_id = ?2`,
 		`UPDATE OR IGNORE inv_identity_tally SET asset_id = ?1 WHERE asset_id = ?2`,
+		`DELETE FROM inv_identity_applied WHERE asset_id = ?2`, // what into applies of a source wins: its texts were read again
+		`DELETE FROM inv_identity_rejected WHERE asset_id = ?2`,
 		`DELETE FROM inv_identity_tally WHERE asset_id = ?2`,
 	} {
 		if _, err := tx.ExecContext(ctx, q, into, from); err != nil {
@@ -1043,9 +1100,15 @@ func (s *Service) moveApplied(ctx context.Context, tx *sql.Tx, o *outbox, from, 
 	if err := s.recheckApplied(ctx, tx, o, into, "merged"); err != nil {
 		return err
 	}
-	for _, f := range appliedFields {
-		if err := s.noteDemotions(ctx, tx, o, systemActor, appliedSources, f, before[f]); err != nil {
+	for _, f := range appliedFields { // a demotion a merge lifts applies again at the next pass over the texts
+		lifted, err := s.judge(ctx, tx, o, systemActor, appliedSources, f)
+		if err != nil {
 			return err
+		}
+		if lifted {
+			if err := recogPassAgain(ctx, tx); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -1062,6 +1125,8 @@ type IdentityValue struct {
 	Evidence  string  `json:"evidence,omitempty"`
 	Certainty float64 `json:"certainty,omitempty"`
 	HeardAt   string  `json:"heard_at,omitempty"`
+	// TextKind is the kind of text a Recog value was read from (sysdescr, lldp, ...), taken from its reading when the value is read.
+	TextKind string `json:"-"`
 }
 
 // EffectiveIdentity is a device's maker, model, OS and type as the pages show them (nil: none).
@@ -1109,7 +1174,11 @@ func effectiveIdentity(a AssetCore, osc *OSCorrection, applied map[AppliedSource
 	best := func(field string) *IdentityValue {
 		for _, src := range appliedSources {
 			if r, ok := applied[src][field]; ok {
-				return &IdentityValue{Value: r.value, Source: string(src), Applied: true, ValueKey: r.key, Evidence: r.evidence, Certainty: r.certainty, HeardAt: r.heardAt}
+				v := &IdentityValue{Value: r.value, Source: string(src), Applied: true, ValueKey: r.key, Evidence: r.evidence, Certainty: r.certainty, HeardAt: r.heardAt}
+				if src == SourceRecog {
+					v.TextKind, _, _ = recogReadingOf(r.evidence)
+				}
+				return v
 			}
 		}
 		return nil
@@ -1146,4 +1215,126 @@ func effectiveIdentity(a AssetCore, osc *OSCorrection, applied map[AppliedSource
 	}
 	out.Kind = pick(kind, false, "kind")
 	return out
+}
+
+// AppliedShown is one field of a device's identity that its pages show from an applying source, not confirmed (contract.ts
+// AppliedValue): where effectiveIdentity ranks the applied value above what the sources observed.
+type AppliedShown struct {
+	Value     string  `json:"value"`
+	Source    string  `json:"source"`    // the applying source: recog or ai
+	ValueKey  string  `json:"value_key"` // what Not this sends back
+	TextKind  string  `json:"text_kind,omitempty"`
+	Certainty float64 `json:"certainty"`
+	HeardAt   string  `json:"heard_at"`
+}
+
+// AppliedIdentity is what a device's pages show from an applying source, per field (nil: the field shows what the sources observed).
+type AppliedIdentity struct {
+	Vendor *AppliedShown `json:"vendor,omitempty"`
+	Model  *AppliedShown `json:"model,omitempty"`
+	OS     *AppliedShown `json:"os,omitempty"`
+	Kind   *AppliedShown `json:"kind,omitempty"`
+}
+
+// Fields are the shown values by field, in the order of an audit row.
+func (a AppliedIdentity) Fields() [][2]string {
+	var out [][2]string
+	for _, f := range []struct {
+		name string
+		v    *AppliedShown
+	}{{"vendor", a.Vendor}, {"model", a.Model}, {"os", a.OS}, {"kind", a.Kind}} {
+		if f.v != nil {
+			out = append(out, [2]string{f.name, f.v.Value})
+		}
+	}
+	return out
+}
+
+// Sources are the applying sources the device's page shows a value of.
+func (a AppliedIdentity) Sources() []string {
+	var out []string
+	for _, v := range []*AppliedShown{a.Vendor, a.Model, a.OS, a.Kind} {
+		if v != nil && !slices.Contains(out, v.Source) {
+			out = append(out, v.Source)
+		}
+	}
+	return out
+}
+
+// shownOf is the applied part of an effective identity.
+func shownOf(e EffectiveIdentity) AppliedIdentity {
+	one := func(v *IdentityValue) *AppliedShown {
+		if v == nil || !v.Applied {
+			return nil
+		}
+		return &AppliedShown{Value: v.Value, Source: v.Source, ValueKey: v.ValueKey, TextKind: v.TextKind, Certainty: v.Certainty, HeardAt: v.HeardAt}
+	}
+	return AppliedIdentity{Vendor: one(e.Vendor), Model: one(e.Model), OS: one(e.OS), Kind: one(e.Kind)}
+}
+
+// appliedShown is what the pages show from an applying source for each device of cores that holds an applied value (the one rank,
+// effectiveIdentity); a device whose every applied value is outranked is absent.
+func (s *Service) appliedShown(ctx context.Context, q querier, cores []*AssetCore) (map[string]AppliedIdentity, error) {
+	out := map[string]AppliedIdentity{}
+	if len(cores) == 0 {
+		return out, nil
+	}
+	ids := make([]string, len(cores))
+	for i, c := range cores {
+		ids[i] = c.ID
+	}
+	raw, _ := json.Marshal(ids)
+	rows, err := q.QueryContext(ctx, `SELECT asset_id, source, field, value, value_key, evidence, product, version, certainty, heard_at, applied_at
+		FROM inv_identity_applied WHERE asset_id IN (SELECT value FROM json_each(?))`, string(raw))
+	if err != nil {
+		return nil, fmt.Errorf("inventory: read applied values: %w", err)
+	}
+	held := map[string]map[AppliedSource]map[string]appliedRow{}
+	for rows.Next() {
+		var id, src string
+		var r appliedRow
+		if err := rows.Scan(&id, &src, &r.field, &r.value, &r.key, &r.evidence, &r.product, &r.version, &r.certainty, &r.heardAt, &r.appliedAt); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("inventory: read applied values: %w", err)
+		}
+		if held[id] == nil {
+			held[id] = map[AppliedSource]map[string]appliedRow{}
+		}
+		if held[id][AppliedSource(src)] == nil {
+			held[id][AppliedSource(src)] = map[string]appliedRow{}
+		}
+		held[id][AppliedSource(src)][r.field] = r
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("inventory: read applied values: %w", err)
+	}
+	for _, c := range cores {
+		applied, ok := held[c.ID]
+		if !ok {
+			continue
+		}
+		var osc *OSCorrection
+		if hasOS := slices.ContainsFunc(appliedSources, func(x AppliedSource) bool { _, ok := applied[x]["os"]; return ok }); hasOS {
+			if osc, err = osCorrection(ctx, q, c.ID); err != nil {
+				return nil, err
+			}
+		}
+		if a := shownOf(effectiveIdentity(*c, osc, applied)); len(a.Fields()) > 0 {
+			out[c.ID] = a
+		}
+	}
+	return out, nil
+}
+
+// appliedShownAll is appliedShown over every device that holds an applied value (the search's source: filter and its text).
+func (s *Service) appliedShownAll(ctx context.Context, q querier) (map[string]AppliedIdentity, error) {
+	items, err := s.loadDevices(ctx, q, "WHERE a.id IN (SELECT asset_id FROM inv_identity_applied)", 0)
+	if err != nil {
+		return nil, err
+	}
+	cores := make([]*AssetCore, len(items))
+	for i := range items {
+		cores[i] = &items[i].AssetCore
+	}
+	return s.appliedShown(ctx, q, cores)
 }

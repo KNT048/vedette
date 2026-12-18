@@ -38742,6 +38742,331 @@ func (s *Server) handleInventoryPostInventoryDevicesIDDiffersFieldUseRequest(arg
 	}
 }
 
+// handleInventoryPostInventoryDevicesIDIdentityFieldNotThisRequest handles inventory_post_inventory_devices_id_identity_field_not_this operation.
+//
+// Not this: a person says the value an applying source shows (AppliedValue value_key) is not this
+// device's. It is withdrawn at once and never applied again from that source or one ranked below it,
+// in any spelling; it counts against the source's field (IdentityGate). One audit row. 400 bad_field
+// or invalid; 404 not_found: no device.
+//
+// POST /inventory/devices/{id}/identity/{field}/not-this
+func (s *Server) handleInventoryPostInventoryDevicesIDIdentityFieldNotThisRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: InventoryPostInventoryDevicesIDIdentityFieldNotThisOperation,
+			ID:   "inventory_post_inventory_devices_id_identity_field_not_this",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, InventoryPostInventoryDevicesIDIdentityFieldNotThisOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeInventoryPostInventoryDevicesIDIdentityFieldNotThisParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeInventoryPostInventoryDevicesIDIdentityFieldNotThisRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *InventoryPostInventoryDevicesIDIdentityFieldNotThisOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    InventoryPostInventoryDevicesIDIdentityFieldNotThisOperation,
+			OperationSummary: "Not this: a person says the value an applying source shows (AppliedValue value_key) is not this device's. It is withdrawn at once and never applied again from that source or one ranked below it, in any spelling; it counts against the source's field (IdentityGate). One audit row. 400 bad_field or invalid; 404 not_found: no device",
+			OperationID:      "inventory_post_inventory_devices_id_identity_field_not_this",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "field",
+					In:   "path",
+				}: params.Field,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *InventoryPostInventoryDevicesIDIdentityFieldNotThisReq
+			Params   = InventoryPostInventoryDevicesIDIdentityFieldNotThisParams
+			Response = *InventoryPostInventoryDevicesIDIdentityFieldNotThisOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackInventoryPostInventoryDevicesIDIdentityFieldNotThisParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.InventoryPostInventoryDevicesIDIdentityFieldNotThis(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.InventoryPostInventoryDevicesIDIdentityFieldNotThis(ctx, request, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeInventoryPostInventoryDevicesIDIdentityFieldNotThisResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleInventoryPostInventoryDevicesIDIdentityFieldNotThisUndoRequest handles inventory_post_inventory_devices_id_identity_field_not_this_undo operation.
+//
+// Undo of Not this: the rejection is taken back and Recog applies the value again at once from the
+// device's readings (every device's when the undo lifts a demotion). One audit row. 404 not_found: no
+// device.
+//
+// POST /inventory/devices/{id}/identity/{field}/not-this/undo
+func (s *Server) handleInventoryPostInventoryDevicesIDIdentityFieldNotThisUndoRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOperation,
+			ID:   "inventory_post_inventory_devices_id_identity_field_not_this_undo",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeInventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeInventoryPostInventoryDevicesIDIdentityFieldNotThisUndoRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOperation,
+			OperationSummary: "Undo of Not this: the rejection is taken back and Recog applies the value again at once from the device's readings (every device's when the undo lifts a demotion). One audit row. 404 not_found: no device",
+			OperationID:      "inventory_post_inventory_devices_id_identity_field_not_this_undo",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "field",
+					In:   "path",
+				}: params.Field,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReq
+			Params   = InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams
+			Response = *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackInventoryPostInventoryDevicesIDIdentityFieldNotThisUndoParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.InventoryPostInventoryDevicesIDIdentityFieldNotThisUndo(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.InventoryPostInventoryDevicesIDIdentityFieldNotThisUndo(ctx, request, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeInventoryPostInventoryDevicesIDIdentityFieldNotThisUndoResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleInventoryPostInventoryDevicesIDIgnoreRequest handles inventory_post_inventory_devices_id_ignore operation.
 //
 // Ignore a device that needs no watching, such as a staff phone, or stop ignoring it. Ignored: it
@@ -39855,9 +40180,9 @@ func (s *Server) handleInventoryPostInventoryDevicesIDSuspiciousRequest(args [1]
 // handleInventoryPostInventoryIdentityGatesSourceFieldResetRequest handles inventory_post_inventory_identity_gates_source_field_reset operation.
 //
 // Reset the window of one field of one applying source: the rejections counted so far stop counting, a
-// field that became a suggestion applies again and the source reads its texts again at its next pass;
-// each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no
-// such source or field.
+// field that became a suggestion applies again (Recog at once, from every device's readings) and the
+// source reads its texts again at its next pass; each rejected value stays rejected. One audit row
+// inventory.identity_gate_reset. 404 not_found: no such source or field.
 //
 // POST /inventory/identity/gates/{source}/{field}/reset
 func (s *Server) handleInventoryPostInventoryIdentityGatesSourceFieldResetRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39936,7 +40261,7 @@ func (s *Server) handleInventoryPostInventoryIdentityGatesSourceFieldResetReques
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryIdentityGatesSourceFieldResetOperation,
-			OperationSummary: "Reset the window of one field of one applying source: the rejections counted so far stop counting, a field that became a suggestion applies again and the source reads its texts again at its next pass; each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no such source or field",
+			OperationSummary: "Reset the window of one field of one applying source: the rejections counted so far stop counting, a field that became a suggestion applies again (Recog at once, from every device's readings) and the source reads its texts again at its next pass; each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no such source or field",
 			OperationID:      "inventory_post_inventory_identity_gates_source_field_reset",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -40863,7 +41188,9 @@ func (s *Server) handleInventoryPutInventoryNotifyNewRequest(args [0]string, arg
 
 // handleInventoryPutInventoryRecogRequest handles inventory_put_inventory_recog operation.
 //
-// Turn suggestions on or off (takes effect at once; the kept texts expire on their own). One audit row.
+// Turn Recog on or off: its suggestions and the values it applies. Off takes effect at once and
+// withdraws every applied value (one audit row with the count); on applies them again from the kept
+// readings. The kept texts expire on their own. One audit row.
 //
 // PUT /inventory/recog
 func (s *Server) handleInventoryPutInventoryRecogRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -40947,7 +41274,7 @@ func (s *Server) handleInventoryPutInventoryRecogRequest(args [0]string, argsEsc
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPutInventoryRecogOperation,
-			OperationSummary: "Turn suggestions on or off (takes effect at once; the kept texts expire on their own). One audit row",
+			OperationSummary: "Turn Recog on or off: its suggestions and the values it applies. Off takes effect at once and withdraws every applied value (one audit row with the count); on applies them again from the kept readings. The kept texts expire on their own. One audit row",
 			OperationID:      "inventory_put_inventory_recog",
 			Body:             request,
 			RawBody:          rawBody,

@@ -12,3 +12,6 @@ http_wwwauth:6580ddbd
 http_wwwauth:e47f0580
 http_wwwauth:6e4f2aa3
 http_wwwauth:2e68c771
+# The field form: "<fingerprint id> <field>" reads and suggests the fingerprint and never applies that field without a click.
+# A JetDirect print server names its own firmware code (JD149), not the printer.
+snmp_sysdescr:f4adb955 model

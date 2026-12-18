@@ -30,6 +30,8 @@ const rulesVersion = "7"
 type Set struct {
 	prints     map[File][]Fingerprint
 	deny       map[string]bool
+	denyField  map[string]bool // "<fingerprint id> <field>": that field of the fingerprint's reading is never applied (deny.txt)
+	hwVendor   map[string]bool // the fingerprints that name a hardware vendor (a fixed or captured hw.vendor parameter)
 	pen        map[int]string
 	successors map[string]successor
 	oidFamily  map[string]oidRow // sysobjid.tsv rows that name a product line: they cover a sub-tree
@@ -45,7 +47,7 @@ func Load() (*Set, error) { return LoadFS(recogdata.Files) }
 
 // LoadFS is Load over another file system with the same layout (tests).
 func LoadFS(fsys fs.FS) (*Set, error) {
-	s := &Set{prints: map[File][]Fingerprint{}, deny: map[string]bool{}, pen: map[int]string{}}
+	s := &Set{prints: map[File][]Fingerprint{}, deny: map[string]bool{}, denyField: map[string]bool{}, hwVendor: map[string]bool{}, pen: map[int]string{}}
 	h := sha256.New()
 	h.Write([]byte("rules " + rulesVersion + "\n"))
 	overlay := map[File][]xmlPrint{}
@@ -87,6 +89,13 @@ func LoadFS(fsys fs.FS) (*Set, error) {
 			fps = append(fps, fp)
 		}
 		s.prints[f] = fps
+		for i := range fps {
+			for _, p := range fps[i].params {
+				if p.name == "hw.vendor" {
+					s.hwVendor[fps[i].ID] = true
+				}
+			}
+		}
 	}
 	if gz, err := fs.ReadFile(fsys, "pen.tsv.gz"); err == nil {
 		h.Write(gz)
@@ -109,9 +118,15 @@ func LoadFS(fsys fs.FS) (*Set, error) {
 	if raw, err := fs.ReadFile(fsys, "deny.txt"); err == nil {
 		h.Write(raw)
 		for _, line := range strings.Split(string(raw), "\n") {
-			if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
-				s.deny[line] = true
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
 			}
+			if id, field, ok := strings.Cut(line, " "); ok { // the field form: the fingerprint is read, that field never applied
+				s.denyField[id+" "+strings.TrimSpace(field)] = true
+				continue
+			}
+			s.deny[line] = true
 		}
 	}
 	s.revision = hex.EncodeToString(h.Sum(nil))[:16]
@@ -124,6 +139,13 @@ func (s *Set) Revision() string { return s.revision }
 
 // Denied says fingerprint id is on the deny list.
 func (s *Set) Denied(id string) bool { return s.deny[id] }
+
+// FieldDenied says the deny list names field ("vendor", "model", "hint") of fingerprint id: the field is read and suggested, never
+// applied without a click (a JetDirect card's firmware code read as the printer's model).
+func (s *Set) FieldDenied(id, field string) bool { return s.denyField[id+" "+field] }
+
+// HardwareVendor says fingerprint id names a hardware vendor: its maker is who built the device, not only who wrote its system.
+func (s *Set) HardwareVendor(id string) bool { return s.hwVendor[id] }
 
 // Fingerprints returns the fingerprints of a file in reading order (tests and tools).
 func (s *Set) Fingerprints(f File) []Fingerprint { return s.prints[f] }

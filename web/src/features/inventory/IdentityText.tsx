@@ -9,6 +9,7 @@ import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import type { DeviceDetail } from './types'
 import type { IdentityOutcome } from './identityOutcome'
 import { changedFindings } from './identityOutcome'
+import { useAppliedSource } from './AppliedLine'
 import { useOutcomeWords } from '@/components/common/ActionResult'
 import { TextLink } from '@/components/common/TextLink'
 import type { DialogResult } from '@/components/ui/dialog'
@@ -45,6 +46,8 @@ function Form({ d, out, field, suggested, onClose }: { d: DeviceDetail; out: Ide
   const a = d.asset
   const now = a[field]
   const mine = now?.source === 'manual'
+  const applied = mine ? undefined : d.applied?.[field] // what the page shows from an applying source, not confirmed
+  const source = useAppliedSource()
   const [text, setText] = useState(suggested ?? (mine ? now.value : ''))
   const [tried, setTried] = useState(false)
   const done = useSaved(out)
@@ -69,7 +72,8 @@ function Form({ d, out, field, suggested, onClose }: { d: DeviceDetail; out: Ide
         <Field label={t(`identity.${field}.label`)} htmlFor={`${id}-text`} error={tried ? error : ''}>
           <Input id={`${id}-text`} value={text} maxLength={100} disabled={done.saved} onChange={(e) => setText(e.target.value)} autoFocus />
         </Field>
-        <p className="text-meta text-muted [overflow-wrap:anywhere]">{now && !mine ? t('identity.text.nowRead', { value: now.value }) : mine ? t('identity.text.nowMine') : t('identity.text.nowNone')}</p>
+        <p className="text-meta text-muted [overflow-wrap:anywhere]">{applied ? t('applied.nowRead', { value: applied.value, source: source(applied) })
+          : now && !mine ? t('identity.text.nowRead', { value: now.value }) : mine ? t('identity.text.nowMine') : t('identity.text.nowNone')}</p>
         {!done.saved ? <p className="text-meta text-muted">{t('identity.text.clear')}</p> : null}
         <DialogFooter error={save} result={done.result}>
           {done.saved ? <Button variant="primary" autoFocus onClick={onClose}>{t('common:done')}</Button> : <>

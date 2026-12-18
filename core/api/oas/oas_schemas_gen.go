@@ -173277,8 +173277,10 @@ type InventoryGetInventoryDevicesIDOK struct {
 	Addresses []InventoryGetInventoryDevicesIDOKAddressesItem `json:"addresses"`
 	// An osquery agent is bound to the device and the Agents module is on: removing it asks whether to
 	// stop the agent too (DELETE ?agent=); with the module off it is false.
-	Agent bool                                  `json:"agent"`
-	Asset InventoryGetInventoryDevicesIDOKAsset `json:"asset"`
+	Agent bool `json:"agent"`
+	// What the page shows from an applying source, not confirmed; absent when none.
+	Applied OptInventoryGetInventoryDevicesIDOKApplied `json:"applied"`
+	Asset   InventoryGetInventoryDevicesIDOKAsset      `json:"asset"`
 	// As on the list row.
 	Check NilInventoryGetInventoryDevicesIDOKCheck `json:"check"`
 	// INV-47: fields where a trusted source reads another value than the one a person entered, which still
@@ -173320,6 +173322,11 @@ func (s *InventoryGetInventoryDevicesIDOK) GetAddresses() []InventoryGetInventor
 // GetAgent returns the value of Agent.
 func (s *InventoryGetInventoryDevicesIDOK) GetAgent() bool {
 	return s.Agent
+}
+
+// GetApplied returns the value of Applied.
+func (s *InventoryGetInventoryDevicesIDOK) GetApplied() OptInventoryGetInventoryDevicesIDOKApplied {
+	return s.Applied
 }
 
 // GetAsset returns the value of Asset.
@@ -173390,6 +173397,11 @@ func (s *InventoryGetInventoryDevicesIDOK) SetAddresses(val []InventoryGetInvent
 // SetAgent sets the value of Agent.
 func (s *InventoryGetInventoryDevicesIDOK) SetAgent(val bool) {
 	s.Agent = val
+}
+
+// SetApplied sets the value of Applied.
+func (s *InventoryGetInventoryDevicesIDOK) SetApplied(val OptInventoryGetInventoryDevicesIDOKApplied) {
+	s.Applied = val
 }
 
 // SetAsset sets the value of Asset.
@@ -173538,6 +173550,1022 @@ func (s *InventoryGetInventoryDevicesIDOKAddressesItem) SetMain(val bool) {
 // SetSource sets the value of Source.
 func (s *InventoryGetInventoryDevicesIDOKAddressesItem) SetSource(val string) {
 	s.Source = val
+}
+
+// What the page shows from an applying source, not confirmed; absent when none.
+type InventoryGetInventoryDevicesIDOKApplied struct {
+	// A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that
+	// one.
+	Kind OptInventoryGetInventoryDevicesIDOKAppliedKind `json:"kind"`
+	// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+	// where no person and no source that states the field holds a value.
+	Model OptInventoryGetInventoryDevicesIDOKAppliedModel `json:"model"`
+	// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+	// where no person and no source that states the field holds a value.
+	Os OptInventoryGetInventoryDevicesIDOKAppliedOs `json:"os"`
+	// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+	// where no person and no source that states the field holds a value.
+	Vendor OptInventoryGetInventoryDevicesIDOKAppliedVendor `json:"vendor"`
+}
+
+// GetKind returns the value of Kind.
+func (s *InventoryGetInventoryDevicesIDOKApplied) GetKind() OptInventoryGetInventoryDevicesIDOKAppliedKind {
+	return s.Kind
+}
+
+// GetModel returns the value of Model.
+func (s *InventoryGetInventoryDevicesIDOKApplied) GetModel() OptInventoryGetInventoryDevicesIDOKAppliedModel {
+	return s.Model
+}
+
+// GetOs returns the value of Os.
+func (s *InventoryGetInventoryDevicesIDOKApplied) GetOs() OptInventoryGetInventoryDevicesIDOKAppliedOs {
+	return s.Os
+}
+
+// GetVendor returns the value of Vendor.
+func (s *InventoryGetInventoryDevicesIDOKApplied) GetVendor() OptInventoryGetInventoryDevicesIDOKAppliedVendor {
+	return s.Vendor
+}
+
+// SetKind sets the value of Kind.
+func (s *InventoryGetInventoryDevicesIDOKApplied) SetKind(val OptInventoryGetInventoryDevicesIDOKAppliedKind) {
+	s.Kind = val
+}
+
+// SetModel sets the value of Model.
+func (s *InventoryGetInventoryDevicesIDOKApplied) SetModel(val OptInventoryGetInventoryDevicesIDOKAppliedModel) {
+	s.Model = val
+}
+
+// SetOs sets the value of Os.
+func (s *InventoryGetInventoryDevicesIDOKApplied) SetOs(val OptInventoryGetInventoryDevicesIDOKAppliedOs) {
+	s.Os = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *InventoryGetInventoryDevicesIDOKApplied) SetVendor(val OptInventoryGetInventoryDevicesIDOKAppliedVendor) {
+	s.Vendor = val
+}
+
+// A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that
+// one.
+type InventoryGetInventoryDevicesIDOKAppliedKind struct {
+	Certainty float64 `json:"certainty"`
+	// When the text was last heard.
+	HeardAt time.Time `json:"heard_at"`
+	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+	// or the AI layer's reading of them (INV-67).
+	Source InventoryGetInventoryDevicesIDOKAppliedKindSource `json:"source"`
+	// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+	// …).
+	TextKind OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind `json:"text_kind"`
+	Value    string                                                 `json:"value"`
+	// What Not this sends back (POST …/identity/{field}/not-this).
+	ValueKey string `json:"value_key"`
+}
+
+// GetCertainty returns the value of Certainty.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) GetCertainty() float64 {
+	return s.Certainty
+}
+
+// GetHeardAt returns the value of HeardAt.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) GetHeardAt() time.Time {
+	return s.HeardAt
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) GetSource() InventoryGetInventoryDevicesIDOKAppliedKindSource {
+	return s.Source
+}
+
+// GetTextKind returns the value of TextKind.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) GetTextKind() OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind {
+	return s.TextKind
+}
+
+// GetValue returns the value of Value.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) GetValue() string {
+	return s.Value
+}
+
+// GetValueKey returns the value of ValueKey.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) GetValueKey() string {
+	return s.ValueKey
+}
+
+// SetCertainty sets the value of Certainty.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) SetCertainty(val float64) {
+	s.Certainty = val
+}
+
+// SetHeardAt sets the value of HeardAt.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) SetHeardAt(val time.Time) {
+	s.HeardAt = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) SetSource(val InventoryGetInventoryDevicesIDOKAppliedKindSource) {
+	s.Source = val
+}
+
+// SetTextKind sets the value of TextKind.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) SetTextKind(val OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind) {
+	s.TextKind = val
+}
+
+// SetValue sets the value of Value.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) SetValue(val string) {
+	s.Value = val
+}
+
+// SetValueKey sets the value of ValueKey.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKind) SetValueKey(val string) {
+	s.ValueKey = val
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryGetInventoryDevicesIDOKAppliedKindSource string
+
+const (
+	InventoryGetInventoryDevicesIDOKAppliedKindSourceRecog InventoryGetInventoryDevicesIDOKAppliedKindSource = "recog"
+	InventoryGetInventoryDevicesIDOKAppliedKindSourceAi    InventoryGetInventoryDevicesIDOKAppliedKindSource = "ai"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAppliedKindSource values.
+func (InventoryGetInventoryDevicesIDOKAppliedKindSource) AllValues() []InventoryGetInventoryDevicesIDOKAppliedKindSource {
+	return []InventoryGetInventoryDevicesIDOKAppliedKindSource{
+		InventoryGetInventoryDevicesIDOKAppliedKindSourceRecog,
+		InventoryGetInventoryDevicesIDOKAppliedKindSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAppliedKindSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAppliedKindSourceRecog:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKindSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAppliedKindSource(data) {
+	case InventoryGetInventoryDevicesIDOKAppliedKindSourceRecog:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindSourceRecog
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindSourceAi:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+// …).
+type InventoryGetInventoryDevicesIDOKAppliedKindTextKind string
+
+const (
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindSysdescr   InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "sysdescr"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindSysobjid   InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "sysobjid"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindMdns       InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "mdns"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindLldp       InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "lldp"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindCdp        InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "cdp"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindDhcp60     InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "dhcp60"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindSsdpserver InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "ssdpserver"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindSipua      InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "sipua"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindWebua      InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "webua"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindHttpserver InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "httpserver"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindHttprealm  InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "httprealm"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindRtspserver InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "rtspserver"
+	InventoryGetInventoryDevicesIDOKAppliedKindTextKindUpnpdesc   InventoryGetInventoryDevicesIDOKAppliedKindTextKind = "upnpdesc"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAppliedKindTextKind values.
+func (InventoryGetInventoryDevicesIDOKAppliedKindTextKind) AllValues() []InventoryGetInventoryDevicesIDOKAppliedKindTextKind {
+	return []InventoryGetInventoryDevicesIDOKAppliedKindTextKind{
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindSysdescr,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindSysobjid,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindMdns,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindLldp,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindCdp,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindDhcp60,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindSsdpserver,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindSipua,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindWebua,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindHttpserver,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindHttprealm,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindRtspserver,
+		InventoryGetInventoryDevicesIDOKAppliedKindTextKindUpnpdesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAppliedKindTextKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindSysdescr:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindSysobjid:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindMdns:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindLldp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindCdp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindSsdpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindSipua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindWebua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindHttpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindHttprealm:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindUpnpdesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAppliedKindTextKind) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAppliedKindTextKind(data) {
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindSysdescr:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindSysdescr
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindSysobjid:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindSysobjid
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindMdns:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindMdns
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindLldp:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindLldp
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindCdp:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindCdp
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindDhcp60:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindDhcp60
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindSsdpserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindSsdpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindSipua:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindSipua
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindWebua:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindWebua
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindHttpserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindHttpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindHttprealm:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindHttprealm
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindRtspserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindRtspserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedKindTextKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesIDOKAppliedKindTextKindUpnpdesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+// where no person and no source that states the field holds a value.
+type InventoryGetInventoryDevicesIDOKAppliedModel struct {
+	Certainty float64 `json:"certainty"`
+	// When the text was last heard.
+	HeardAt time.Time `json:"heard_at"`
+	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+	// or the AI layer's reading of them (INV-67).
+	Source InventoryGetInventoryDevicesIDOKAppliedModelSource `json:"source"`
+	// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+	// …).
+	TextKind OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind `json:"text_kind"`
+	Value    string                                                  `json:"value"`
+	// What Not this sends back (POST …/identity/{field}/not-this).
+	ValueKey string `json:"value_key"`
+}
+
+// GetCertainty returns the value of Certainty.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) GetCertainty() float64 {
+	return s.Certainty
+}
+
+// GetHeardAt returns the value of HeardAt.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) GetHeardAt() time.Time {
+	return s.HeardAt
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) GetSource() InventoryGetInventoryDevicesIDOKAppliedModelSource {
+	return s.Source
+}
+
+// GetTextKind returns the value of TextKind.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) GetTextKind() OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind {
+	return s.TextKind
+}
+
+// GetValue returns the value of Value.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) GetValue() string {
+	return s.Value
+}
+
+// GetValueKey returns the value of ValueKey.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) GetValueKey() string {
+	return s.ValueKey
+}
+
+// SetCertainty sets the value of Certainty.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) SetCertainty(val float64) {
+	s.Certainty = val
+}
+
+// SetHeardAt sets the value of HeardAt.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) SetHeardAt(val time.Time) {
+	s.HeardAt = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) SetSource(val InventoryGetInventoryDevicesIDOKAppliedModelSource) {
+	s.Source = val
+}
+
+// SetTextKind sets the value of TextKind.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) SetTextKind(val OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind) {
+	s.TextKind = val
+}
+
+// SetValue sets the value of Value.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) SetValue(val string) {
+	s.Value = val
+}
+
+// SetValueKey sets the value of ValueKey.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModel) SetValueKey(val string) {
+	s.ValueKey = val
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryGetInventoryDevicesIDOKAppliedModelSource string
+
+const (
+	InventoryGetInventoryDevicesIDOKAppliedModelSourceRecog InventoryGetInventoryDevicesIDOKAppliedModelSource = "recog"
+	InventoryGetInventoryDevicesIDOKAppliedModelSourceAi    InventoryGetInventoryDevicesIDOKAppliedModelSource = "ai"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAppliedModelSource values.
+func (InventoryGetInventoryDevicesIDOKAppliedModelSource) AllValues() []InventoryGetInventoryDevicesIDOKAppliedModelSource {
+	return []InventoryGetInventoryDevicesIDOKAppliedModelSource{
+		InventoryGetInventoryDevicesIDOKAppliedModelSourceRecog,
+		InventoryGetInventoryDevicesIDOKAppliedModelSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAppliedModelSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAppliedModelSourceRecog:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModelSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAppliedModelSource(data) {
+	case InventoryGetInventoryDevicesIDOKAppliedModelSourceRecog:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelSourceRecog
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelSourceAi:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+// …).
+type InventoryGetInventoryDevicesIDOKAppliedModelTextKind string
+
+const (
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindSysdescr   InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "sysdescr"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindSysobjid   InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "sysobjid"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindMdns       InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "mdns"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindLldp       InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "lldp"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindCdp        InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "cdp"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindDhcp60     InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "dhcp60"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindSsdpserver InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "ssdpserver"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindSipua      InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "sipua"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindWebua      InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "webua"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindHttpserver InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "httpserver"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindHttprealm  InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "httprealm"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindRtspserver InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "rtspserver"
+	InventoryGetInventoryDevicesIDOKAppliedModelTextKindUpnpdesc   InventoryGetInventoryDevicesIDOKAppliedModelTextKind = "upnpdesc"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAppliedModelTextKind values.
+func (InventoryGetInventoryDevicesIDOKAppliedModelTextKind) AllValues() []InventoryGetInventoryDevicesIDOKAppliedModelTextKind {
+	return []InventoryGetInventoryDevicesIDOKAppliedModelTextKind{
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindSysdescr,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindSysobjid,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindMdns,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindLldp,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindCdp,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindDhcp60,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindSsdpserver,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindSipua,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindWebua,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindHttpserver,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindHttprealm,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindRtspserver,
+		InventoryGetInventoryDevicesIDOKAppliedModelTextKindUpnpdesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAppliedModelTextKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindSysdescr:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindSysobjid:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindMdns:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindLldp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindCdp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindSsdpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindSipua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindWebua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindHttpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindHttprealm:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindUpnpdesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAppliedModelTextKind) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAppliedModelTextKind(data) {
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindSysdescr:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindSysdescr
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindSysobjid:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindSysobjid
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindMdns:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindMdns
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindLldp:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindLldp
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindCdp:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindCdp
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindDhcp60:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindDhcp60
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindSsdpserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindSsdpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindSipua:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindSipua
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindWebua:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindWebua
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindHttpserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindHttpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindHttprealm:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindHttprealm
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindRtspserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindRtspserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedModelTextKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesIDOKAppliedModelTextKindUpnpdesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+// where no person and no source that states the field holds a value.
+type InventoryGetInventoryDevicesIDOKAppliedOs struct {
+	Certainty float64 `json:"certainty"`
+	// When the text was last heard.
+	HeardAt time.Time `json:"heard_at"`
+	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+	// or the AI layer's reading of them (INV-67).
+	Source InventoryGetInventoryDevicesIDOKAppliedOsSource `json:"source"`
+	// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+	// …).
+	TextKind OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind `json:"text_kind"`
+	Value    string                                               `json:"value"`
+	// What Not this sends back (POST …/identity/{field}/not-this).
+	ValueKey string `json:"value_key"`
+}
+
+// GetCertainty returns the value of Certainty.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) GetCertainty() float64 {
+	return s.Certainty
+}
+
+// GetHeardAt returns the value of HeardAt.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) GetHeardAt() time.Time {
+	return s.HeardAt
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) GetSource() InventoryGetInventoryDevicesIDOKAppliedOsSource {
+	return s.Source
+}
+
+// GetTextKind returns the value of TextKind.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) GetTextKind() OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind {
+	return s.TextKind
+}
+
+// GetValue returns the value of Value.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) GetValue() string {
+	return s.Value
+}
+
+// GetValueKey returns the value of ValueKey.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) GetValueKey() string {
+	return s.ValueKey
+}
+
+// SetCertainty sets the value of Certainty.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) SetCertainty(val float64) {
+	s.Certainty = val
+}
+
+// SetHeardAt sets the value of HeardAt.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) SetHeardAt(val time.Time) {
+	s.HeardAt = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) SetSource(val InventoryGetInventoryDevicesIDOKAppliedOsSource) {
+	s.Source = val
+}
+
+// SetTextKind sets the value of TextKind.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) SetTextKind(val OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind) {
+	s.TextKind = val
+}
+
+// SetValue sets the value of Value.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) SetValue(val string) {
+	s.Value = val
+}
+
+// SetValueKey sets the value of ValueKey.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOs) SetValueKey(val string) {
+	s.ValueKey = val
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryGetInventoryDevicesIDOKAppliedOsSource string
+
+const (
+	InventoryGetInventoryDevicesIDOKAppliedOsSourceRecog InventoryGetInventoryDevicesIDOKAppliedOsSource = "recog"
+	InventoryGetInventoryDevicesIDOKAppliedOsSourceAi    InventoryGetInventoryDevicesIDOKAppliedOsSource = "ai"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAppliedOsSource values.
+func (InventoryGetInventoryDevicesIDOKAppliedOsSource) AllValues() []InventoryGetInventoryDevicesIDOKAppliedOsSource {
+	return []InventoryGetInventoryDevicesIDOKAppliedOsSource{
+		InventoryGetInventoryDevicesIDOKAppliedOsSourceRecog,
+		InventoryGetInventoryDevicesIDOKAppliedOsSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAppliedOsSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAppliedOsSourceRecog:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOsSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAppliedOsSource(data) {
+	case InventoryGetInventoryDevicesIDOKAppliedOsSourceRecog:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsSourceRecog
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsSourceAi:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+// …).
+type InventoryGetInventoryDevicesIDOKAppliedOsTextKind string
+
+const (
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindSysdescr   InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "sysdescr"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindSysobjid   InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "sysobjid"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindMdns       InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "mdns"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindLldp       InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "lldp"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindCdp        InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "cdp"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindDhcp60     InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "dhcp60"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindSsdpserver InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "ssdpserver"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindSipua      InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "sipua"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindWebua      InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "webua"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindHttpserver InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "httpserver"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindHttprealm  InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "httprealm"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindRtspserver InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "rtspserver"
+	InventoryGetInventoryDevicesIDOKAppliedOsTextKindUpnpdesc   InventoryGetInventoryDevicesIDOKAppliedOsTextKind = "upnpdesc"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAppliedOsTextKind values.
+func (InventoryGetInventoryDevicesIDOKAppliedOsTextKind) AllValues() []InventoryGetInventoryDevicesIDOKAppliedOsTextKind {
+	return []InventoryGetInventoryDevicesIDOKAppliedOsTextKind{
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindSysdescr,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindSysobjid,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindMdns,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindLldp,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindCdp,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindDhcp60,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindSsdpserver,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindSipua,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindWebua,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindHttpserver,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindHttprealm,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindRtspserver,
+		InventoryGetInventoryDevicesIDOKAppliedOsTextKindUpnpdesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAppliedOsTextKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindSysdescr:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindSysobjid:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindMdns:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindLldp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindCdp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindSsdpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindSipua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindWebua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindHttpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindHttprealm:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindUpnpdesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAppliedOsTextKind) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAppliedOsTextKind(data) {
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindSysdescr:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindSysdescr
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindSysobjid:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindSysobjid
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindMdns:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindMdns
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindLldp:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindLldp
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindCdp:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindCdp
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindDhcp60:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindDhcp60
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindSsdpserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindSsdpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindSipua:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindSipua
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindWebua:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindWebua
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindHttpserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindHttpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindHttprealm:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindHttprealm
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindRtspserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindRtspserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedOsTextKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesIDOKAppliedOsTextKindUpnpdesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+// where no person and no source that states the field holds a value.
+type InventoryGetInventoryDevicesIDOKAppliedVendor struct {
+	Certainty float64 `json:"certainty"`
+	// When the text was last heard.
+	HeardAt time.Time `json:"heard_at"`
+	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+	// or the AI layer's reading of them (INV-67).
+	Source InventoryGetInventoryDevicesIDOKAppliedVendorSource `json:"source"`
+	// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+	// …).
+	TextKind OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind `json:"text_kind"`
+	Value    string                                                   `json:"value"`
+	// What Not this sends back (POST …/identity/{field}/not-this).
+	ValueKey string `json:"value_key"`
+}
+
+// GetCertainty returns the value of Certainty.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) GetCertainty() float64 {
+	return s.Certainty
+}
+
+// GetHeardAt returns the value of HeardAt.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) GetHeardAt() time.Time {
+	return s.HeardAt
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) GetSource() InventoryGetInventoryDevicesIDOKAppliedVendorSource {
+	return s.Source
+}
+
+// GetTextKind returns the value of TextKind.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) GetTextKind() OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind {
+	return s.TextKind
+}
+
+// GetValue returns the value of Value.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) GetValue() string {
+	return s.Value
+}
+
+// GetValueKey returns the value of ValueKey.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) GetValueKey() string {
+	return s.ValueKey
+}
+
+// SetCertainty sets the value of Certainty.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) SetCertainty(val float64) {
+	s.Certainty = val
+}
+
+// SetHeardAt sets the value of HeardAt.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) SetHeardAt(val time.Time) {
+	s.HeardAt = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) SetSource(val InventoryGetInventoryDevicesIDOKAppliedVendorSource) {
+	s.Source = val
+}
+
+// SetTextKind sets the value of TextKind.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) SetTextKind(val OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind) {
+	s.TextKind = val
+}
+
+// SetValue sets the value of Value.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) SetValue(val string) {
+	s.Value = val
+}
+
+// SetValueKey sets the value of ValueKey.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendor) SetValueKey(val string) {
+	s.ValueKey = val
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryGetInventoryDevicesIDOKAppliedVendorSource string
+
+const (
+	InventoryGetInventoryDevicesIDOKAppliedVendorSourceRecog InventoryGetInventoryDevicesIDOKAppliedVendorSource = "recog"
+	InventoryGetInventoryDevicesIDOKAppliedVendorSourceAi    InventoryGetInventoryDevicesIDOKAppliedVendorSource = "ai"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAppliedVendorSource values.
+func (InventoryGetInventoryDevicesIDOKAppliedVendorSource) AllValues() []InventoryGetInventoryDevicesIDOKAppliedVendorSource {
+	return []InventoryGetInventoryDevicesIDOKAppliedVendorSource{
+		InventoryGetInventoryDevicesIDOKAppliedVendorSourceRecog,
+		InventoryGetInventoryDevicesIDOKAppliedVendorSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAppliedVendorSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAppliedVendorSourceRecog:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendorSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAppliedVendorSource(data) {
+	case InventoryGetInventoryDevicesIDOKAppliedVendorSourceRecog:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorSourceRecog
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorSourceAi:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+// …).
+type InventoryGetInventoryDevicesIDOKAppliedVendorTextKind string
+
+const (
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSysdescr   InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "sysdescr"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSysobjid   InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "sysobjid"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindMdns       InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "mdns"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindLldp       InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "lldp"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindCdp        InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "cdp"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindDhcp60     InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "dhcp60"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSsdpserver InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "ssdpserver"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSipua      InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "sipua"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindWebua      InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "webua"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindHttpserver InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "httpserver"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindHttprealm  InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "httprealm"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindRtspserver InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "rtspserver"
+	InventoryGetInventoryDevicesIDOKAppliedVendorTextKindUpnpdesc   InventoryGetInventoryDevicesIDOKAppliedVendorTextKind = "upnpdesc"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAppliedVendorTextKind values.
+func (InventoryGetInventoryDevicesIDOKAppliedVendorTextKind) AllValues() []InventoryGetInventoryDevicesIDOKAppliedVendorTextKind {
+	return []InventoryGetInventoryDevicesIDOKAppliedVendorTextKind{
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSysdescr,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSysobjid,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindMdns,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindLldp,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindCdp,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindDhcp60,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSsdpserver,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSipua,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindWebua,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindHttpserver,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindHttprealm,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindRtspserver,
+		InventoryGetInventoryDevicesIDOKAppliedVendorTextKindUpnpdesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAppliedVendorTextKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSysdescr:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSysobjid:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindMdns:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindLldp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindCdp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSsdpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSipua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindWebua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindHttpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindHttprealm:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindUpnpdesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAppliedVendorTextKind) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAppliedVendorTextKind(data) {
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSysdescr:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSysdescr
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSysobjid:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSysobjid
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindMdns:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindMdns
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindLldp:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindLldp
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindCdp:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindCdp
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindDhcp60:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindDhcp60
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSsdpserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSsdpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSipua:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindSipua
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindWebua:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindWebua
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindHttpserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindHttpserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindHttprealm:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindHttprealm
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindRtspserver:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindRtspserver
+		return nil
+	case InventoryGetInventoryDevicesIDOKAppliedVendorTextKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesIDOKAppliedVendorTextKindUpnpdesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type InventoryGetInventoryDevicesIDOKAsset struct {
@@ -181612,7 +182640,9 @@ func (s *InventoryGetInventoryDevicesOKCounts) SetPending(val int) {
 }
 
 type InventoryGetInventoryDevicesOKItemsItem struct {
-	Approved bool `json:"approved"`
+	// What the row shows from an applying source, not confirmed; absent when none.
+	Applied  OptInventoryGetInventoryDevicesOKItemsItemApplied `json:"applied"`
+	Approved bool                                              `json:"approved"`
 	// When a person approved the device, or osquery enrolment did ("Approved in the last 24 h"); approving
 	// again does not move it; null = not approved, added by hand, or approved before this field existed.
 	ApprovedAt NilDateTime `json:"approved_at"`
@@ -181702,6 +182732,11 @@ type InventoryGetInventoryDevicesOKItemsItem struct {
 	Summary    NilInventoryGetInventoryDevicesOKItemsItemSummary `json:"summary"`
 	Suspicious bool                                              `json:"suspicious"`
 	Vendor     NilInventoryGetInventoryDevicesOKItemsItemVendor  `json:"vendor"`
+}
+
+// GetApplied returns the value of Applied.
+func (s *InventoryGetInventoryDevicesOKItemsItem) GetApplied() OptInventoryGetInventoryDevicesOKItemsItemApplied {
+	return s.Applied
 }
 
 // GetApproved returns the value of Approved.
@@ -181899,6 +182934,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) GetVendor() NilInventoryGetInv
 	return s.Vendor
 }
 
+// SetApplied sets the value of Applied.
+func (s *InventoryGetInventoryDevicesOKItemsItem) SetApplied(val OptInventoryGetInventoryDevicesOKItemsItemApplied) {
+	s.Applied = val
+}
+
 // SetApproved sets the value of Approved.
 func (s *InventoryGetInventoryDevicesOKItemsItem) SetApproved(val bool) {
 	s.Approved = val
@@ -182092,6 +183132,1022 @@ func (s *InventoryGetInventoryDevicesOKItemsItem) SetSuspicious(val bool) {
 // SetVendor sets the value of Vendor.
 func (s *InventoryGetInventoryDevicesOKItemsItem) SetVendor(val NilInventoryGetInventoryDevicesOKItemsItemVendor) {
 	s.Vendor = val
+}
+
+// What the row shows from an applying source, not confirmed; absent when none.
+type InventoryGetInventoryDevicesOKItemsItemApplied struct {
+	// A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that
+	// one.
+	Kind OptInventoryGetInventoryDevicesOKItemsItemAppliedKind `json:"kind"`
+	// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+	// where no person and no source that states the field holds a value.
+	Model OptInventoryGetInventoryDevicesOKItemsItemAppliedModel `json:"model"`
+	// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+	// where no person and no source that states the field holds a value.
+	Os OptInventoryGetInventoryDevicesOKItemsItemAppliedOs `json:"os"`
+	// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+	// where no person and no source that states the field holds a value.
+	Vendor OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor `json:"vendor"`
+}
+
+// GetKind returns the value of Kind.
+func (s *InventoryGetInventoryDevicesOKItemsItemApplied) GetKind() OptInventoryGetInventoryDevicesOKItemsItemAppliedKind {
+	return s.Kind
+}
+
+// GetModel returns the value of Model.
+func (s *InventoryGetInventoryDevicesOKItemsItemApplied) GetModel() OptInventoryGetInventoryDevicesOKItemsItemAppliedModel {
+	return s.Model
+}
+
+// GetOs returns the value of Os.
+func (s *InventoryGetInventoryDevicesOKItemsItemApplied) GetOs() OptInventoryGetInventoryDevicesOKItemsItemAppliedOs {
+	return s.Os
+}
+
+// GetVendor returns the value of Vendor.
+func (s *InventoryGetInventoryDevicesOKItemsItemApplied) GetVendor() OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor {
+	return s.Vendor
+}
+
+// SetKind sets the value of Kind.
+func (s *InventoryGetInventoryDevicesOKItemsItemApplied) SetKind(val OptInventoryGetInventoryDevicesOKItemsItemAppliedKind) {
+	s.Kind = val
+}
+
+// SetModel sets the value of Model.
+func (s *InventoryGetInventoryDevicesOKItemsItemApplied) SetModel(val OptInventoryGetInventoryDevicesOKItemsItemAppliedModel) {
+	s.Model = val
+}
+
+// SetOs sets the value of Os.
+func (s *InventoryGetInventoryDevicesOKItemsItemApplied) SetOs(val OptInventoryGetInventoryDevicesOKItemsItemAppliedOs) {
+	s.Os = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *InventoryGetInventoryDevicesOKItemsItemApplied) SetVendor(val OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor) {
+	s.Vendor = val
+}
+
+// A device type id. The device's own type (Asset kind) stays unknown: behaviour and scans read that
+// one.
+type InventoryGetInventoryDevicesOKItemsItemAppliedKind struct {
+	Certainty float64 `json:"certainty"`
+	// When the text was last heard.
+	HeardAt time.Time `json:"heard_at"`
+	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+	// or the AI layer's reading of them (INV-67).
+	Source InventoryGetInventoryDevicesOKItemsItemAppliedKindSource `json:"source"`
+	// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+	// …).
+	TextKind OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind `json:"text_kind"`
+	Value    string                                                        `json:"value"`
+	// What Not this sends back (POST …/identity/{field}/not-this).
+	ValueKey string `json:"value_key"`
+}
+
+// GetCertainty returns the value of Certainty.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) GetCertainty() float64 {
+	return s.Certainty
+}
+
+// GetHeardAt returns the value of HeardAt.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) GetHeardAt() time.Time {
+	return s.HeardAt
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) GetSource() InventoryGetInventoryDevicesOKItemsItemAppliedKindSource {
+	return s.Source
+}
+
+// GetTextKind returns the value of TextKind.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) GetTextKind() OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind {
+	return s.TextKind
+}
+
+// GetValue returns the value of Value.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) GetValue() string {
+	return s.Value
+}
+
+// GetValueKey returns the value of ValueKey.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) GetValueKey() string {
+	return s.ValueKey
+}
+
+// SetCertainty sets the value of Certainty.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) SetCertainty(val float64) {
+	s.Certainty = val
+}
+
+// SetHeardAt sets the value of HeardAt.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) SetHeardAt(val time.Time) {
+	s.HeardAt = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) SetSource(val InventoryGetInventoryDevicesOKItemsItemAppliedKindSource) {
+	s.Source = val
+}
+
+// SetTextKind sets the value of TextKind.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) SetTextKind(val OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) {
+	s.TextKind = val
+}
+
+// SetValue sets the value of Value.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) SetValue(val string) {
+	s.Value = val
+}
+
+// SetValueKey sets the value of ValueKey.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKind) SetValueKey(val string) {
+	s.ValueKey = val
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryGetInventoryDevicesOKItemsItemAppliedKindSource string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindSourceRecog InventoryGetInventoryDevicesOKItemsItemAppliedKindSource = "recog"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindSourceAi    InventoryGetInventoryDevicesOKItemsItemAppliedKindSource = "ai"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemAppliedKindSource values.
+func (InventoryGetInventoryDevicesOKItemsItemAppliedKindSource) AllValues() []InventoryGetInventoryDevicesOKItemsItemAppliedKindSource {
+	return []InventoryGetInventoryDevicesOKItemsItemAppliedKindSource{
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindSourceRecog,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemAppliedKindSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindSourceRecog:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKindSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemAppliedKindSource(data) {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindSourceRecog:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindSourceRecog
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindSourceAi:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+// …).
+type InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSysdescr   InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "sysdescr"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSysobjid   InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "sysobjid"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindMdns       InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "mdns"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindLldp       InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "lldp"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindCdp        InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "cdp"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindDhcp60     InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "dhcp60"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSsdpserver InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "ssdpserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSipua      InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "sipua"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindWebua      InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "webua"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindHttpserver InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "httpserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindHttprealm  InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "httprealm"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindRtspserver InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "rtspserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindUpnpdesc   InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind = "upnpdesc"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind values.
+func (InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) AllValues() []InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind {
+	return []InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind{
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSysdescr,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSysobjid,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindMdns,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindLldp,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindCdp,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindDhcp60,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSsdpserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSipua,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindWebua,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindHttpserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindHttprealm,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindRtspserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindUpnpdesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSysdescr:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSysobjid:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindMdns:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindLldp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindCdp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSsdpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSipua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindWebua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindHttpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindHttprealm:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindUpnpdesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind(data) {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSysdescr:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSysdescr
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSysobjid:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSysobjid
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindMdns:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindMdns
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindLldp:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindLldp
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindCdp:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindCdp
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindDhcp60:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindDhcp60
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSsdpserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSsdpserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSipua:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindSipua
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindWebua:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindWebua
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindHttpserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindHttpserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindHttprealm:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindHttprealm
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindRtspserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindRtspserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKindUpnpdesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+// where no person and no source that states the field holds a value.
+type InventoryGetInventoryDevicesOKItemsItemAppliedModel struct {
+	Certainty float64 `json:"certainty"`
+	// When the text was last heard.
+	HeardAt time.Time `json:"heard_at"`
+	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+	// or the AI layer's reading of them (INV-67).
+	Source InventoryGetInventoryDevicesOKItemsItemAppliedModelSource `json:"source"`
+	// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+	// …).
+	TextKind OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind `json:"text_kind"`
+	Value    string                                                         `json:"value"`
+	// What Not this sends back (POST …/identity/{field}/not-this).
+	ValueKey string `json:"value_key"`
+}
+
+// GetCertainty returns the value of Certainty.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) GetCertainty() float64 {
+	return s.Certainty
+}
+
+// GetHeardAt returns the value of HeardAt.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) GetHeardAt() time.Time {
+	return s.HeardAt
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) GetSource() InventoryGetInventoryDevicesOKItemsItemAppliedModelSource {
+	return s.Source
+}
+
+// GetTextKind returns the value of TextKind.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) GetTextKind() OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind {
+	return s.TextKind
+}
+
+// GetValue returns the value of Value.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) GetValue() string {
+	return s.Value
+}
+
+// GetValueKey returns the value of ValueKey.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) GetValueKey() string {
+	return s.ValueKey
+}
+
+// SetCertainty sets the value of Certainty.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) SetCertainty(val float64) {
+	s.Certainty = val
+}
+
+// SetHeardAt sets the value of HeardAt.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) SetHeardAt(val time.Time) {
+	s.HeardAt = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) SetSource(val InventoryGetInventoryDevicesOKItemsItemAppliedModelSource) {
+	s.Source = val
+}
+
+// SetTextKind sets the value of TextKind.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) SetTextKind(val OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) {
+	s.TextKind = val
+}
+
+// SetValue sets the value of Value.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) SetValue(val string) {
+	s.Value = val
+}
+
+// SetValueKey sets the value of ValueKey.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModel) SetValueKey(val string) {
+	s.ValueKey = val
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryGetInventoryDevicesOKItemsItemAppliedModelSource string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelSourceRecog InventoryGetInventoryDevicesOKItemsItemAppliedModelSource = "recog"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelSourceAi    InventoryGetInventoryDevicesOKItemsItemAppliedModelSource = "ai"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemAppliedModelSource values.
+func (InventoryGetInventoryDevicesOKItemsItemAppliedModelSource) AllValues() []InventoryGetInventoryDevicesOKItemsItemAppliedModelSource {
+	return []InventoryGetInventoryDevicesOKItemsItemAppliedModelSource{
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelSourceRecog,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemAppliedModelSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelSourceRecog:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModelSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemAppliedModelSource(data) {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelSourceRecog:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelSourceRecog
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelSourceAi:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+// …).
+type InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSysdescr   InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "sysdescr"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSysobjid   InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "sysobjid"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindMdns       InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "mdns"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindLldp       InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "lldp"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindCdp        InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "cdp"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindDhcp60     InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "dhcp60"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSsdpserver InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "ssdpserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSipua      InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "sipua"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindWebua      InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "webua"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindHttpserver InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "httpserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindHttprealm  InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "httprealm"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindRtspserver InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "rtspserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindUpnpdesc   InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind = "upnpdesc"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind values.
+func (InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) AllValues() []InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind {
+	return []InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind{
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSysdescr,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSysobjid,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindMdns,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindLldp,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindCdp,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindDhcp60,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSsdpserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSipua,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindWebua,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindHttpserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindHttprealm,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindRtspserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindUpnpdesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSysdescr:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSysobjid:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindMdns:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindLldp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindCdp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSsdpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSipua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindWebua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindHttpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindHttprealm:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindUpnpdesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind(data) {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSysdescr:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSysdescr
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSysobjid:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSysobjid
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindMdns:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindMdns
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindLldp:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindLldp
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindCdp:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindCdp
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindDhcp60:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindDhcp60
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSsdpserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSsdpserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSipua:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindSipua
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindWebua:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindWebua
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindHttpserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindHttpserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindHttprealm:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindHttprealm
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindRtspserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindRtspserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKindUpnpdesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+// where no person and no source that states the field holds a value.
+type InventoryGetInventoryDevicesOKItemsItemAppliedOs struct {
+	Certainty float64 `json:"certainty"`
+	// When the text was last heard.
+	HeardAt time.Time `json:"heard_at"`
+	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+	// or the AI layer's reading of them (INV-67).
+	Source InventoryGetInventoryDevicesOKItemsItemAppliedOsSource `json:"source"`
+	// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+	// …).
+	TextKind OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind `json:"text_kind"`
+	Value    string                                                      `json:"value"`
+	// What Not this sends back (POST …/identity/{field}/not-this).
+	ValueKey string `json:"value_key"`
+}
+
+// GetCertainty returns the value of Certainty.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) GetCertainty() float64 {
+	return s.Certainty
+}
+
+// GetHeardAt returns the value of HeardAt.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) GetHeardAt() time.Time {
+	return s.HeardAt
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) GetSource() InventoryGetInventoryDevicesOKItemsItemAppliedOsSource {
+	return s.Source
+}
+
+// GetTextKind returns the value of TextKind.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) GetTextKind() OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind {
+	return s.TextKind
+}
+
+// GetValue returns the value of Value.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) GetValue() string {
+	return s.Value
+}
+
+// GetValueKey returns the value of ValueKey.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) GetValueKey() string {
+	return s.ValueKey
+}
+
+// SetCertainty sets the value of Certainty.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) SetCertainty(val float64) {
+	s.Certainty = val
+}
+
+// SetHeardAt sets the value of HeardAt.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) SetHeardAt(val time.Time) {
+	s.HeardAt = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) SetSource(val InventoryGetInventoryDevicesOKItemsItemAppliedOsSource) {
+	s.Source = val
+}
+
+// SetTextKind sets the value of TextKind.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) SetTextKind(val OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) {
+	s.TextKind = val
+}
+
+// SetValue sets the value of Value.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) SetValue(val string) {
+	s.Value = val
+}
+
+// SetValueKey sets the value of ValueKey.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOs) SetValueKey(val string) {
+	s.ValueKey = val
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryGetInventoryDevicesOKItemsItemAppliedOsSource string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsSourceRecog InventoryGetInventoryDevicesOKItemsItemAppliedOsSource = "recog"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsSourceAi    InventoryGetInventoryDevicesOKItemsItemAppliedOsSource = "ai"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemAppliedOsSource values.
+func (InventoryGetInventoryDevicesOKItemsItemAppliedOsSource) AllValues() []InventoryGetInventoryDevicesOKItemsItemAppliedOsSource {
+	return []InventoryGetInventoryDevicesOKItemsItemAppliedOsSource{
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsSourceRecog,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemAppliedOsSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsSourceRecog:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOsSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemAppliedOsSource(data) {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsSourceRecog:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsSourceRecog
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsSourceAi:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+// …).
+type InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSysdescr   InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "sysdescr"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSysobjid   InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "sysobjid"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindMdns       InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "mdns"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindLldp       InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "lldp"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindCdp        InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "cdp"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindDhcp60     InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "dhcp60"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSsdpserver InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "ssdpserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSipua      InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "sipua"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindWebua      InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "webua"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindHttpserver InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "httpserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindHttprealm  InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "httprealm"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindRtspserver InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "rtspserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindUpnpdesc   InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind = "upnpdesc"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind values.
+func (InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) AllValues() []InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind {
+	return []InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind{
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSysdescr,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSysobjid,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindMdns,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindLldp,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindCdp,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindDhcp60,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSsdpserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSipua,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindWebua,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindHttpserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindHttprealm,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindRtspserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindUpnpdesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSysdescr:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSysobjid:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindMdns:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindLldp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindCdp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSsdpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSipua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindWebua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindHttpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindHttprealm:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindUpnpdesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind(data) {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSysdescr:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSysdescr
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSysobjid:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSysobjid
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindMdns:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindMdns
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindLldp:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindLldp
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindCdp:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindCdp
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindDhcp60:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindDhcp60
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSsdpserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSsdpserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSipua:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindSipua
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindWebua:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindWebua
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindHttpserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindHttpserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindHttprealm:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindHttprealm
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindRtspserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindRtspserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKindUpnpdesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A value the page shows from an applying source: Vedette has not confirmed it (INV-67). Shown only
+// where no person and no source that states the field holds a value.
+type InventoryGetInventoryDevicesOKItemsItemAppliedVendor struct {
+	Certainty float64 `json:"certainty"`
+	// When the text was last heard.
+	HeardAt time.Time `json:"heard_at"`
+	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+	// or the AI layer's reading of them (INV-67).
+	Source InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource `json:"source"`
+	// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+	// …).
+	TextKind OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind `json:"text_kind"`
+	Value    string                                                          `json:"value"`
+	// What Not this sends back (POST …/identity/{field}/not-this).
+	ValueKey string `json:"value_key"`
+}
+
+// GetCertainty returns the value of Certainty.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) GetCertainty() float64 {
+	return s.Certainty
+}
+
+// GetHeardAt returns the value of HeardAt.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) GetHeardAt() time.Time {
+	return s.HeardAt
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) GetSource() InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource {
+	return s.Source
+}
+
+// GetTextKind returns the value of TextKind.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) GetTextKind() OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind {
+	return s.TextKind
+}
+
+// GetValue returns the value of Value.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) GetValue() string {
+	return s.Value
+}
+
+// GetValueKey returns the value of ValueKey.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) GetValueKey() string {
+	return s.ValueKey
+}
+
+// SetCertainty sets the value of Certainty.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) SetCertainty(val float64) {
+	s.Certainty = val
+}
+
+// SetHeardAt sets the value of HeardAt.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) SetHeardAt(val time.Time) {
+	s.HeardAt = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) SetSource(val InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource) {
+	s.Source = val
+}
+
+// SetTextKind sets the value of TextKind.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) SetTextKind(val OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) {
+	s.TextKind = val
+}
+
+// SetValue sets the value of Value.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) SetValue(val string) {
+	s.Value = val
+}
+
+// SetValueKey sets the value of ValueKey.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendor) SetValueKey(val string) {
+	s.ValueKey = val
+}
+
+// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
+// or the AI layer's reading of them (INV-67).
+type InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorSourceRecog InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource = "recog"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorSourceAi    InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource = "ai"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource values.
+func (InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource) AllValues() []InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource {
+	return []InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource{
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorSourceRecog,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorSourceRecog:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemAppliedVendorSource(data) {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorSourceRecog:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorSourceRecog
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorSourceAi:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Recog: the kind of text the value was read from (sysdescr: its SNMP description, lldp, mdns, sipua
+// …).
+type InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind string
+
+const (
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSysdescr   InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "sysdescr"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSysobjid   InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "sysobjid"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindMdns       InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "mdns"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindLldp       InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "lldp"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindCdp        InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "cdp"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindDhcp60     InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "dhcp60"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSsdpserver InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "ssdpserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSipua      InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "sipua"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindWebua      InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "webua"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindHttpserver InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "httpserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindHttprealm  InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "httprealm"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindRtspserver InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "rtspserver"
+	InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindUpnpdesc   InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind = "upnpdesc"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind values.
+func (InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) AllValues() []InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind {
+	return []InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind{
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSysdescr,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSysobjid,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindMdns,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindLldp,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindCdp,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindDhcp60,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSsdpserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSipua,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindWebua,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindHttpserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindHttprealm,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindRtspserver,
+		InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindUpnpdesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSysdescr:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSysobjid:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindMdns:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindLldp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindCdp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindDhcp60:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSsdpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSipua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindWebua:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindHttpserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindHttprealm:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindRtspserver:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindUpnpdesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind(data) {
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSysdescr:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSysdescr
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSysobjid:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSysobjid
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindMdns:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindMdns
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindLldp:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindLldp
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindCdp:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindCdp
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindDhcp60:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindDhcp60
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSsdpserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSsdpserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSipua:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindSipua
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindWebua:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindWebua
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindHttpserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindHttpserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindHttprealm:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindHttprealm
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindRtspserver:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindRtspserver
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindUpnpdesc:
+		*s = InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKindUpnpdesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Where one device stands: derived when read from the last check time and the match queue, not stored
@@ -185871,6 +187927,7 @@ func (s *InventoryGetInventoryDevicesOKItemsItemSnmpSource) UnmarshalText(data [
 	}
 }
 
+// Recog: the row shows a maker, model or type Recog applied from what the device says (INV-67).
 type InventoryGetInventoryDevicesOKItemsItemSourcesItem string
 
 const (
@@ -185880,6 +187937,7 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemSourcesItemSnmp    InventoryGetInventoryDevicesOKItemsItemSourcesItem = "snmp"
 	InventoryGetInventoryDevicesOKItemsItemSourcesItemOsquery InventoryGetInventoryDevicesOKItemsItemSourcesItem = "osquery"
 	InventoryGetInventoryDevicesOKItemsItemSourcesItemWazuh   InventoryGetInventoryDevicesOKItemsItemSourcesItem = "wazuh"
+	InventoryGetInventoryDevicesOKItemsItemSourcesItemRecog   InventoryGetInventoryDevicesOKItemsItemSourcesItem = "recog"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemSourcesItem values.
@@ -185891,6 +187949,7 @@ func (InventoryGetInventoryDevicesOKItemsItemSourcesItem) AllValues() []Inventor
 		InventoryGetInventoryDevicesOKItemsItemSourcesItemSnmp,
 		InventoryGetInventoryDevicesOKItemsItemSourcesItemOsquery,
 		InventoryGetInventoryDevicesOKItemsItemSourcesItemWazuh,
+		InventoryGetInventoryDevicesOKItemsItemSourcesItemRecog,
 	}
 }
 
@@ -185908,6 +187967,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemSourcesItem) MarshalText() ([]byt
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemOsquery:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemWazuh:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemSourcesItemRecog:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -185934,6 +187995,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemSourcesItem) UnmarshalText(data 
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemWazuh:
 		*s = InventoryGetInventoryDevicesOKItemsItemSourcesItemWazuh
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemSourcesItemRecog:
+		*s = InventoryGetInventoryDevicesOKItemsItemSourcesItemRecog
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -186679,23 +188743,29 @@ func (s *InventoryGetInventoryIdentityGatesOK) SetItems(val []InventoryGetInvent
 
 // One field of one applying source and what people answered about its values (INV-67).
 type InventoryGetInventoryIdentityGatesOKItemsItem struct {
-	// Values in the window: the last ones the source applied of the field, at most `window`.
+	// Values the source applied of the field in the window (a value rejected in it counts too).
 	Applied int `json:"applied"`
-	// Rejected >= limit: the field acts as a suggestion (its values withdrawn) until an admin resets the
-	// window.
-	Demoted bool                                               `json:"demoted"`
-	Field   InventoryGetInventoryIdentityGatesOKItemsItemField `json:"field"`
-	// Rejections in the window that make the field a suggestion.
+	// Rejected >= limit and >= share % of applied: the field acts as a suggestion (its values withdrawn)
+	// until an admin resets it or an undo brings it under the bar; time alone does not lift it.
+	Demoted bool `json:"demoted"`
+	// When the field became a suggestion; absent while it applies.
+	DemotedAt OptDateTime                                        `json:"demoted_at"`
+	Field     InventoryGetInventoryIdentityGatesOKItemsItemField `json:"field"`
+	// Rejections in the window that, with `share`, make the field a suggestion.
 	Limit int `json:"limit"`
 	// The gate table applies this field from some kind of the source's texts; false: its readings are
 	// suggestions only.
 	On bool `json:"on"`
-	// Of them, the ones a person said Not this of.
+	// Of them, the ones a person said Not this of and did not take back.
 	Rejected int `json:"rejected"`
+	// Percent of the values in the window those rejections must be at least (5: 3 of 3 on a small box, 25
+	// of 500 on a large one).
+	Share int `json:"share"`
 	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
 	// or the AI layer's reading of them (INV-67).
 	Source InventoryGetInventoryIdentityGatesOKItemsItemSource `json:"source"`
-	// How many of the source's last applied values of the field count.
+	// Days the window covers: the last `window` days, or the `window` days before the field became a
+	// suggestion.
 	Window int `json:"window"`
 }
 
@@ -186707,6 +188777,11 @@ func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetApplied() int {
 // GetDemoted returns the value of Demoted.
 func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetDemoted() bool {
 	return s.Demoted
+}
+
+// GetDemotedAt returns the value of DemotedAt.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetDemotedAt() OptDateTime {
+	return s.DemotedAt
 }
 
 // GetField returns the value of Field.
@@ -186729,6 +188804,11 @@ func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetRejected() int {
 	return s.Rejected
 }
 
+// GetShare returns the value of Share.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetShare() int {
+	return s.Share
+}
+
 // GetSource returns the value of Source.
 func (s *InventoryGetInventoryIdentityGatesOKItemsItem) GetSource() InventoryGetInventoryIdentityGatesOKItemsItemSource {
 	return s.Source
@@ -186749,6 +188829,11 @@ func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetDemoted(val bool) {
 	s.Demoted = val
 }
 
+// SetDemotedAt sets the value of DemotedAt.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetDemotedAt(val OptDateTime) {
+	s.DemotedAt = val
+}
+
 // SetField sets the value of Field.
 func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetField(val InventoryGetInventoryIdentityGatesOKItemsItemField) {
 	s.Field = val
@@ -186767,6 +188852,11 @@ func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetOn(val bool) {
 // SetRejected sets the value of Rejected.
 func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetRejected(val int) {
 	s.Rejected = val
+}
+
+// SetShare sets the value of Share.
+func (s *InventoryGetInventoryIdentityGatesOKItemsItem) SetShare(val int) {
+	s.Share = val
 }
 
 // SetSource sets the value of Source.
@@ -187179,7 +189269,8 @@ func (s *InventoryGetInventoryPossibleSameOKItemsItemReason) UnmarshalText(data 
 }
 
 type InventoryGetInventoryRecogOK struct {
-	// Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once.
+	// Texts are read, suggestions shown and Recog applies the fields its gate allows; on until an admin
+	// turns it off. Off takes effect at once and withdraws every value Recog applied.
 	Enabled bool `json:"enabled"`
 }
 
@@ -194093,6 +196184,306 @@ func (s *InventoryPostInventoryDevicesIDDiffersFieldUseReq) SetDetected(val stri
 	s.Detected = val
 }
 
+type InventoryPostInventoryDevicesIDIdentityFieldNotThisField string
+
+const (
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldVendor InventoryPostInventoryDevicesIDIdentityFieldNotThisField = "vendor"
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldModel  InventoryPostInventoryDevicesIDIdentityFieldNotThisField = "model"
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldOs     InventoryPostInventoryDevicesIDIdentityFieldNotThisField = "os"
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldKind   InventoryPostInventoryDevicesIDIdentityFieldNotThisField = "kind"
+)
+
+// AllValues returns all InventoryPostInventoryDevicesIDIdentityFieldNotThisField values.
+func (InventoryPostInventoryDevicesIDIdentityFieldNotThisField) AllValues() []InventoryPostInventoryDevicesIDIdentityFieldNotThisField {
+	return []InventoryPostInventoryDevicesIDIdentityFieldNotThisField{
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldVendor,
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldModel,
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldOs,
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldKind,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryDevicesIDIdentityFieldNotThisField) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldVendor:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldModel:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldOs:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldKind:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisField) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryDevicesIDIdentityFieldNotThisField(data) {
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldVendor:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldVendor
+		return nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldModel:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldModel
+		return nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldOs:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldOs
+		return nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldKind:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisFieldKind
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type InventoryPostInventoryDevicesIDIdentityFieldNotThisOK struct {
+	Ok bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
+}
+
+// GetOk returns the value of Ok.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisOK) GetOk() bool {
+	return s.Ok
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
+// SetOk sets the value of Ok.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisOK) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
+}
+
+type InventoryPostInventoryDevicesIDIdentityFieldNotThisReq struct {
+	// The source the page showed the value from (AppliedValue source).
+	Source InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource `json:"source"`
+	// AppliedValue value_key.
+	ValueKey string `json:"value_key"`
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisReq) GetSource() InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource {
+	return s.Source
+}
+
+// GetValueKey returns the value of ValueKey.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisReq) GetValueKey() string {
+	return s.ValueKey
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisReq) SetSource(val InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource) {
+	s.Source = val
+}
+
+// SetValueKey sets the value of ValueKey.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisReq) SetValueKey(val string) {
+	s.ValueKey = val
+}
+
+// The source the page showed the value from (AppliedValue source).
+type InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource string
+
+const (
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSourceRecog InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource = "recog"
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSourceAi    InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource = "ai"
+)
+
+// AllValues returns all InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource values.
+func (InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource) AllValues() []InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource {
+	return []InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource{
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSourceRecog,
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSourceRecog:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSource(data) {
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSourceRecog:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSourceRecog
+		return nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSourceAi:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisReqSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField string
+
+const (
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldVendor InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField = "vendor"
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldModel  InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField = "model"
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldOs     InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField = "os"
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldKind   InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField = "kind"
+)
+
+// AllValues returns all InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField values.
+func (InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField) AllValues() []InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField {
+	return []InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField{
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldVendor,
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldModel,
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldOs,
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldKind,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldVendor:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldModel:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldOs:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldKind:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoField(data) {
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldVendor:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldVendor
+		return nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldModel:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldModel
+		return nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldOs:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldOs
+		return nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldKind:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoFieldKind
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOK struct {
+	Ok bool `json:"ok"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
+}
+
+// GetOk returns the value of Ok.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOK) GetOk() bool {
+	return s.Ok
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
+// SetOk sets the value of Ok.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOK) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
+}
+
+type InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReq struct {
+	// The source the page showed the value from (AppliedValue source).
+	Source InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource `json:"source"`
+	// AppliedValue value_key.
+	ValueKey string `json:"value_key"`
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReq) GetSource() InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource {
+	return s.Source
+}
+
+// GetValueKey returns the value of ValueKey.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReq) GetValueKey() string {
+	return s.ValueKey
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReq) SetSource(val InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource) {
+	s.Source = val
+}
+
+// SetValueKey sets the value of ValueKey.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReq) SetValueKey(val string) {
+	s.ValueKey = val
+}
+
+// The source the page showed the value from (AppliedValue source).
+type InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource string
+
+const (
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSourceRecog InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource = "recog"
+	InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSourceAi    InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource = "ai"
+)
+
+// AllValues returns all InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource values.
+func (InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource) AllValues() []InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource {
+	return []InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource{
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSourceRecog,
+		InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSourceAi,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSourceRecog:
+		return []byte(s), nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSourceAi:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSource(data) {
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSourceRecog:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSourceRecog
+		return nil
+	case InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSourceAi:
+		*s = InventoryPostInventoryDevicesIDIdentityFieldNotThisUndoReqSourceAi
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type InventoryPostInventoryDevicesIDIgnoreOK struct {
 	Ok bool `json:"ok"`
 	// What came of the write for the findings of the devices it changed.
@@ -195344,23 +197735,29 @@ func (s *InventoryPostInventoryIdentityGatesSourceFieldResetField) UnmarshalText
 
 // One field of one applying source and what people answered about its values (INV-67).
 type InventoryPostInventoryIdentityGatesSourceFieldResetOK struct {
-	// Values in the window: the last ones the source applied of the field, at most `window`.
+	// Values the source applied of the field in the window (a value rejected in it counts too).
 	Applied int `json:"applied"`
-	// Rejected >= limit: the field acts as a suggestion (its values withdrawn) until an admin resets the
-	// window.
-	Demoted bool                                                       `json:"demoted"`
-	Field   InventoryPostInventoryIdentityGatesSourceFieldResetOKField `json:"field"`
-	// Rejections in the window that make the field a suggestion.
+	// Rejected >= limit and >= share % of applied: the field acts as a suggestion (its values withdrawn)
+	// until an admin resets it or an undo brings it under the bar; time alone does not lift it.
+	Demoted bool `json:"demoted"`
+	// When the field became a suggestion; absent while it applies.
+	DemotedAt OptDateTime                                                `json:"demoted_at"`
+	Field     InventoryPostInventoryIdentityGatesSourceFieldResetOKField `json:"field"`
+	// Rejections in the window that, with `share`, make the field a suggestion.
 	Limit int `json:"limit"`
 	// The gate table applies this field from some kind of the source's texts; false: its readings are
 	// suggestions only.
 	On bool `json:"on"`
-	// Of them, the ones a person said Not this of.
+	// Of them, the ones a person said Not this of and did not take back.
 	Rejected int `json:"rejected"`
+	// Percent of the values in the window those rejections must be at least (5: 3 of 3 on a small box, 25
+	// of 500 on a large one).
+	Share int `json:"share"`
 	// A source that applies an identity without a click: Recog's fingerprints of the device's own texts,
 	// or the AI layer's reading of them (INV-67).
 	Source InventoryPostInventoryIdentityGatesSourceFieldResetOKSource `json:"source"`
-	// How many of the source's last applied values of the field count.
+	// Days the window covers: the last `window` days, or the `window` days before the field became a
+	// suggestion.
 	Window int `json:"window"`
 }
 
@@ -195372,6 +197769,11 @@ func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetApplied() int
 // GetDemoted returns the value of Demoted.
 func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetDemoted() bool {
 	return s.Demoted
+}
+
+// GetDemotedAt returns the value of DemotedAt.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetDemotedAt() OptDateTime {
+	return s.DemotedAt
 }
 
 // GetField returns the value of Field.
@@ -195394,6 +197796,11 @@ func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetRejected() in
 	return s.Rejected
 }
 
+// GetShare returns the value of Share.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetShare() int {
+	return s.Share
+}
+
 // GetSource returns the value of Source.
 func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) GetSource() InventoryPostInventoryIdentityGatesSourceFieldResetOKSource {
 	return s.Source
@@ -195414,6 +197821,11 @@ func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetDemoted(val b
 	s.Demoted = val
 }
 
+// SetDemotedAt sets the value of DemotedAt.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetDemotedAt(val OptDateTime) {
+	s.DemotedAt = val
+}
+
 // SetField sets the value of Field.
 func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetField(val InventoryPostInventoryIdentityGatesSourceFieldResetOKField) {
 	s.Field = val
@@ -195432,6 +197844,11 @@ func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetOn(val bool) 
 // SetRejected sets the value of Rejected.
 func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetRejected(val int) {
 	s.Rejected = val
+}
+
+// SetShare sets the value of Share.
+func (s *InventoryPostInventoryIdentityGatesSourceFieldResetOK) SetShare(val int) {
+	s.Share = val
 }
 
 // SetSource sets the value of Source.
@@ -197637,7 +200054,8 @@ func (s *InventoryPutInventoryNotifyNewReq) SetEnabled(val bool) {
 }
 
 type InventoryPutInventoryRecogOK struct {
-	// Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once.
+	// Texts are read, suggestions shown and Recog applies the fields its gate allows; on until an admin
+	// turns it off. Off takes effect at once and withdraws every value Recog applied.
 	Enabled bool `json:"enabled"`
 }
 
@@ -197652,7 +200070,8 @@ func (s *InventoryPutInventoryRecogOK) SetEnabled(val bool) {
 }
 
 type InventoryPutInventoryRecogReq struct {
-	// Texts are read and suggestions shown; on until an admin turns it off. Off takes effect at once.
+	// Texts are read, suggestions shown and Recog applies the fields its gate allows; on until an admin
+	// turns it off. Off takes effect at once and withdraws every value Recog applied.
 	Enabled bool `json:"enabled"`
 }
 
@@ -251633,6 +254052,420 @@ func (o OptInventoryGetInventoryDevicesHasFindings) Or(d InventoryGetInventoryDe
 	return d
 }
 
+// NewOptInventoryGetInventoryDevicesIDOKApplied returns new OptInventoryGetInventoryDevicesIDOKApplied with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKApplied(v InventoryGetInventoryDevicesIDOKApplied) OptInventoryGetInventoryDevicesIDOKApplied {
+	return OptInventoryGetInventoryDevicesIDOKApplied{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKApplied is optional InventoryGetInventoryDevicesIDOKApplied.
+type OptInventoryGetInventoryDevicesIDOKApplied struct {
+	Value InventoryGetInventoryDevicesIDOKApplied
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKApplied was set.
+func (o OptInventoryGetInventoryDevicesIDOKApplied) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKApplied) Reset() {
+	var v InventoryGetInventoryDevicesIDOKApplied
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKApplied) SetTo(v InventoryGetInventoryDevicesIDOKApplied) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKApplied) Get() (v InventoryGetInventoryDevicesIDOKApplied, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKApplied) Or(d InventoryGetInventoryDevicesIDOKApplied) InventoryGetInventoryDevicesIDOKApplied {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesIDOKAppliedKind returns new OptInventoryGetInventoryDevicesIDOKAppliedKind with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAppliedKind(v InventoryGetInventoryDevicesIDOKAppliedKind) OptInventoryGetInventoryDevicesIDOKAppliedKind {
+	return OptInventoryGetInventoryDevicesIDOKAppliedKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAppliedKind is optional InventoryGetInventoryDevicesIDOKAppliedKind.
+type OptInventoryGetInventoryDevicesIDOKAppliedKind struct {
+	Value InventoryGetInventoryDevicesIDOKAppliedKind
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAppliedKind was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedKind) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAppliedKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedKind) SetTo(v InventoryGetInventoryDevicesIDOKAppliedKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedKind) Get() (v InventoryGetInventoryDevicesIDOKAppliedKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedKind) Or(d InventoryGetInventoryDevicesIDOKAppliedKind) InventoryGetInventoryDevicesIDOKAppliedKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesIDOKAppliedKindTextKind returns new OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAppliedKindTextKind(v InventoryGetInventoryDevicesIDOKAppliedKindTextKind) OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind {
+	return OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind is optional InventoryGetInventoryDevicesIDOKAppliedKindTextKind.
+type OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind struct {
+	Value InventoryGetInventoryDevicesIDOKAppliedKindTextKind
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAppliedKindTextKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind) SetTo(v InventoryGetInventoryDevicesIDOKAppliedKindTextKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind) Get() (v InventoryGetInventoryDevicesIDOKAppliedKindTextKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedKindTextKind) Or(d InventoryGetInventoryDevicesIDOKAppliedKindTextKind) InventoryGetInventoryDevicesIDOKAppliedKindTextKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesIDOKAppliedModel returns new OptInventoryGetInventoryDevicesIDOKAppliedModel with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAppliedModel(v InventoryGetInventoryDevicesIDOKAppliedModel) OptInventoryGetInventoryDevicesIDOKAppliedModel {
+	return OptInventoryGetInventoryDevicesIDOKAppliedModel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAppliedModel is optional InventoryGetInventoryDevicesIDOKAppliedModel.
+type OptInventoryGetInventoryDevicesIDOKAppliedModel struct {
+	Value InventoryGetInventoryDevicesIDOKAppliedModel
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAppliedModel was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedModel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedModel) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAppliedModel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedModel) SetTo(v InventoryGetInventoryDevicesIDOKAppliedModel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedModel) Get() (v InventoryGetInventoryDevicesIDOKAppliedModel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedModel) Or(d InventoryGetInventoryDevicesIDOKAppliedModel) InventoryGetInventoryDevicesIDOKAppliedModel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesIDOKAppliedModelTextKind returns new OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAppliedModelTextKind(v InventoryGetInventoryDevicesIDOKAppliedModelTextKind) OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind {
+	return OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind is optional InventoryGetInventoryDevicesIDOKAppliedModelTextKind.
+type OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind struct {
+	Value InventoryGetInventoryDevicesIDOKAppliedModelTextKind
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAppliedModelTextKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind) SetTo(v InventoryGetInventoryDevicesIDOKAppliedModelTextKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind) Get() (v InventoryGetInventoryDevicesIDOKAppliedModelTextKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedModelTextKind) Or(d InventoryGetInventoryDevicesIDOKAppliedModelTextKind) InventoryGetInventoryDevicesIDOKAppliedModelTextKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesIDOKAppliedOs returns new OptInventoryGetInventoryDevicesIDOKAppliedOs with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAppliedOs(v InventoryGetInventoryDevicesIDOKAppliedOs) OptInventoryGetInventoryDevicesIDOKAppliedOs {
+	return OptInventoryGetInventoryDevicesIDOKAppliedOs{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAppliedOs is optional InventoryGetInventoryDevicesIDOKAppliedOs.
+type OptInventoryGetInventoryDevicesIDOKAppliedOs struct {
+	Value InventoryGetInventoryDevicesIDOKAppliedOs
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAppliedOs was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedOs) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedOs) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAppliedOs
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedOs) SetTo(v InventoryGetInventoryDevicesIDOKAppliedOs) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedOs) Get() (v InventoryGetInventoryDevicesIDOKAppliedOs, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedOs) Or(d InventoryGetInventoryDevicesIDOKAppliedOs) InventoryGetInventoryDevicesIDOKAppliedOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesIDOKAppliedOsTextKind returns new OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAppliedOsTextKind(v InventoryGetInventoryDevicesIDOKAppliedOsTextKind) OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind {
+	return OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind is optional InventoryGetInventoryDevicesIDOKAppliedOsTextKind.
+type OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind struct {
+	Value InventoryGetInventoryDevicesIDOKAppliedOsTextKind
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAppliedOsTextKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind) SetTo(v InventoryGetInventoryDevicesIDOKAppliedOsTextKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind) Get() (v InventoryGetInventoryDevicesIDOKAppliedOsTextKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedOsTextKind) Or(d InventoryGetInventoryDevicesIDOKAppliedOsTextKind) InventoryGetInventoryDevicesIDOKAppliedOsTextKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesIDOKAppliedVendor returns new OptInventoryGetInventoryDevicesIDOKAppliedVendor with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAppliedVendor(v InventoryGetInventoryDevicesIDOKAppliedVendor) OptInventoryGetInventoryDevicesIDOKAppliedVendor {
+	return OptInventoryGetInventoryDevicesIDOKAppliedVendor{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAppliedVendor is optional InventoryGetInventoryDevicesIDOKAppliedVendor.
+type OptInventoryGetInventoryDevicesIDOKAppliedVendor struct {
+	Value InventoryGetInventoryDevicesIDOKAppliedVendor
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAppliedVendor was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedVendor) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedVendor) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAppliedVendor
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedVendor) SetTo(v InventoryGetInventoryDevicesIDOKAppliedVendor) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedVendor) Get() (v InventoryGetInventoryDevicesIDOKAppliedVendor, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedVendor) Or(d InventoryGetInventoryDevicesIDOKAppliedVendor) InventoryGetInventoryDevicesIDOKAppliedVendor {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind returns new OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind(v InventoryGetInventoryDevicesIDOKAppliedVendorTextKind) OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind {
+	return OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind is optional InventoryGetInventoryDevicesIDOKAppliedVendorTextKind.
+type OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind struct {
+	Value InventoryGetInventoryDevicesIDOKAppliedVendorTextKind
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAppliedVendorTextKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind) SetTo(v InventoryGetInventoryDevicesIDOKAppliedVendorTextKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind) Get() (v InventoryGetInventoryDevicesIDOKAppliedVendorTextKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAppliedVendorTextKind) Or(d InventoryGetInventoryDevicesIDOKAppliedVendorTextKind) InventoryGetInventoryDevicesIDOKAppliedVendorTextKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInventoryGetInventoryDevicesIDOKAssetModelBasis returns new OptInventoryGetInventoryDevicesIDOKAssetModelBasis with value set to v.
 func NewOptInventoryGetInventoryDevicesIDOKAssetModelBasis(v InventoryGetInventoryDevicesIDOKAssetModelBasis) OptInventoryGetInventoryDevicesIDOKAssetModelBasis {
 	return OptInventoryGetInventoryDevicesIDOKAssetModelBasis{
@@ -252179,6 +255012,420 @@ func (o OptInventoryGetInventoryDevicesIgnored) Get() (v InventoryGetInventoryDe
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInventoryGetInventoryDevicesIgnored) Or(d InventoryGetInventoryDevicesIgnored) InventoryGetInventoryDevicesIgnored {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemApplied returns new OptInventoryGetInventoryDevicesOKItemsItemApplied with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemApplied(v InventoryGetInventoryDevicesOKItemsItemApplied) OptInventoryGetInventoryDevicesOKItemsItemApplied {
+	return OptInventoryGetInventoryDevicesOKItemsItemApplied{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemApplied is optional InventoryGetInventoryDevicesOKItemsItemApplied.
+type OptInventoryGetInventoryDevicesOKItemsItemApplied struct {
+	Value InventoryGetInventoryDevicesOKItemsItemApplied
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemApplied was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemApplied) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemApplied) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemApplied
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemApplied) SetTo(v InventoryGetInventoryDevicesOKItemsItemApplied) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemApplied) Get() (v InventoryGetInventoryDevicesOKItemsItemApplied, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemApplied) Or(d InventoryGetInventoryDevicesOKItemsItemApplied) InventoryGetInventoryDevicesOKItemsItemApplied {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemAppliedKind returns new OptInventoryGetInventoryDevicesOKItemsItemAppliedKind with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemAppliedKind(v InventoryGetInventoryDevicesOKItemsItemAppliedKind) OptInventoryGetInventoryDevicesOKItemsItemAppliedKind {
+	return OptInventoryGetInventoryDevicesOKItemsItemAppliedKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemAppliedKind is optional InventoryGetInventoryDevicesOKItemsItemAppliedKind.
+type OptInventoryGetInventoryDevicesOKItemsItemAppliedKind struct {
+	Value InventoryGetInventoryDevicesOKItemsItemAppliedKind
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemAppliedKind was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedKind) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemAppliedKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedKind) SetTo(v InventoryGetInventoryDevicesOKItemsItemAppliedKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedKind) Get() (v InventoryGetInventoryDevicesOKItemsItemAppliedKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedKind) Or(d InventoryGetInventoryDevicesOKItemsItemAppliedKind) InventoryGetInventoryDevicesOKItemsItemAppliedKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind returns new OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind(v InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind {
+	return OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind is optional InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind.
+type OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind struct {
+	Value InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) SetTo(v InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) Get() (v InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) Or(d InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind) InventoryGetInventoryDevicesOKItemsItemAppliedKindTextKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemAppliedModel returns new OptInventoryGetInventoryDevicesOKItemsItemAppliedModel with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemAppliedModel(v InventoryGetInventoryDevicesOKItemsItemAppliedModel) OptInventoryGetInventoryDevicesOKItemsItemAppliedModel {
+	return OptInventoryGetInventoryDevicesOKItemsItemAppliedModel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemAppliedModel is optional InventoryGetInventoryDevicesOKItemsItemAppliedModel.
+type OptInventoryGetInventoryDevicesOKItemsItemAppliedModel struct {
+	Value InventoryGetInventoryDevicesOKItemsItemAppliedModel
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemAppliedModel was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedModel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedModel) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemAppliedModel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedModel) SetTo(v InventoryGetInventoryDevicesOKItemsItemAppliedModel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedModel) Get() (v InventoryGetInventoryDevicesOKItemsItemAppliedModel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedModel) Or(d InventoryGetInventoryDevicesOKItemsItemAppliedModel) InventoryGetInventoryDevicesOKItemsItemAppliedModel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind returns new OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind(v InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind {
+	return OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind is optional InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind.
+type OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind struct {
+	Value InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) SetTo(v InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) Get() (v InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) Or(d InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind) InventoryGetInventoryDevicesOKItemsItemAppliedModelTextKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemAppliedOs returns new OptInventoryGetInventoryDevicesOKItemsItemAppliedOs with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemAppliedOs(v InventoryGetInventoryDevicesOKItemsItemAppliedOs) OptInventoryGetInventoryDevicesOKItemsItemAppliedOs {
+	return OptInventoryGetInventoryDevicesOKItemsItemAppliedOs{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemAppliedOs is optional InventoryGetInventoryDevicesOKItemsItemAppliedOs.
+type OptInventoryGetInventoryDevicesOKItemsItemAppliedOs struct {
+	Value InventoryGetInventoryDevicesOKItemsItemAppliedOs
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemAppliedOs was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedOs) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedOs) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemAppliedOs
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedOs) SetTo(v InventoryGetInventoryDevicesOKItemsItemAppliedOs) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedOs) Get() (v InventoryGetInventoryDevicesOKItemsItemAppliedOs, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedOs) Or(d InventoryGetInventoryDevicesOKItemsItemAppliedOs) InventoryGetInventoryDevicesOKItemsItemAppliedOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind returns new OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind(v InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind {
+	return OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind is optional InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind.
+type OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind struct {
+	Value InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) SetTo(v InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) Get() (v InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) Or(d InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind) InventoryGetInventoryDevicesOKItemsItemAppliedOsTextKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemAppliedVendor returns new OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemAppliedVendor(v InventoryGetInventoryDevicesOKItemsItemAppliedVendor) OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor {
+	return OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor is optional InventoryGetInventoryDevicesOKItemsItemAppliedVendor.
+type OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor struct {
+	Value InventoryGetInventoryDevicesOKItemsItemAppliedVendor
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemAppliedVendor
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor) SetTo(v InventoryGetInventoryDevicesOKItemsItemAppliedVendor) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor) Get() (v InventoryGetInventoryDevicesOKItemsItemAppliedVendor, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedVendor) Or(d InventoryGetInventoryDevicesOKItemsItemAppliedVendor) InventoryGetInventoryDevicesOKItemsItemAppliedVendor {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind returns new OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind with value set to v.
+func NewOptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind(v InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind {
+	return OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind is optional InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind.
+type OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind struct {
+	Value InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) Reset() {
+	var v InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) SetTo(v InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) Get() (v InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) Or(d InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind) InventoryGetInventoryDevicesOKItemsItemAppliedVendorTextKind {
 	if v, ok := o.Get(); ok {
 		return v
 	}

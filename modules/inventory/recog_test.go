@@ -26,6 +26,15 @@ func (e *env) snmpSays(id, descr string) []observe.Says {
 	return []observe.Says{{Role: observe.SaysFromSNMP, Kind: observe.SaysSysDescr, Device: id, Text: descr, HeardAt: e.now}}
 }
 
+// suggestionsOnly switches off what Recog applies (the applier's own switch), so a test of the suggestion card sees every field
+// its texts read: with the gate table on, a field Recog applies is on the identity line and the card does not offer it again.
+func (e *env) suggestionsOnly() {
+	e.t.Helper()
+	if err := e.svc.SetSourceOn(e.ctx(), "op@example.test", inventory.SourceRecog, false); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 func (e *env) say(says ...observe.Says) {
 	e.t.Helper()
 	if err := e.svc.RecordSays(e.ctx(), says); err != nil {
@@ -82,6 +91,7 @@ func TestSuggestion_FromAnSNMPAnswer(t *testing.T) {
 func TestSuggestionHiddenWhenAnySourceHasTheField(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	e.suggestionsOnly() // the suggestion card itself: what Recog applies is TestRecog*, TestAppliedIdentity*
 	id := e.foundDevice(vmCard1, "192.0.2.10")
 	e.say(e.snmpSays(id, ciscoText)...)
 	if len(e.suggestions(id)) != 1 {
@@ -146,6 +156,7 @@ func (e *env) nakedDevice(mac, ip string) string {
 func TestConfirmEqualsTyping(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	e.suggestionsOnly() // the suggestion card itself: what Recog applies is TestRecog*, TestAppliedIdentity*
 	a := e.nakedDevice("52:54:00:76:6d:30", "192.0.2.30")
 	e.tick(time.Minute)
 	b := e.nakedDevice("52:54:00:76:6d:31", "192.0.2.31")
@@ -259,6 +270,7 @@ func TestPatchVendorAndModel(t *testing.T) {
 func TestMakerFromTheObjectID(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	e.suggestionsOnly() // the suggestion card itself: what Recog applies is TestRecog*, TestAppliedIdentity*
 	id := e.nakedDevice("52:54:00:76:6d:50", "192.0.2.50")
 	e.say(observe.Says{Role: observe.SaysFromSNMP, Kind: observe.SaysSysObjID, Device: id, Text: "1.3.6.1.4.1.12356.101.1.1", HeardAt: e.now})
 	g := e.suggestions(id)
@@ -313,6 +325,7 @@ func TestSaysFromBeforeTheRetentionAreDropped(t *testing.T) {
 func TestExpiryReadsTheRestAgain(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	e.suggestionsOnly() // the suggestion card itself: what Recog applies is TestRecog*, TestAppliedIdentity*
 	id := e.nakedDevice("52:54:00:76:6d:70", "192.0.2.70")
 	e.say(observe.Says{Role: observe.SaysFromSNMP, Kind: observe.SaysSysObjID, Device: id, Text: "1.3.6.1.4.1.12356.101.1.1", HeardAt: e.now})
 	e.tick(inventory.SaysTTL - time.Hour)

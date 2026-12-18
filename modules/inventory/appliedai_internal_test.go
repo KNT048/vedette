@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -23,7 +24,10 @@ type fakeReader struct {
 	calls     [][]TextAsk
 	candAsks  int
 	kept      map[string]KeptReading
+	reports   []int // every ReportPending, in order
 }
+
+func (f *fakeReader) ReportPending(calls int) { f.reports = append(f.reports, calls) }
 
 func newFakeReader() *fakeReader {
 	return &fakeReader{hold: true, ask: true, answers: map[string]TextReading{}, cands: map[string][]TextCandidate{}, kept: map[string]KeptReading{}}
@@ -339,7 +343,7 @@ func TestAISwitchOffWithdrawsAndOnRederives(t *testing.T) {
 func TestAIUndoAndResetRederiveAtTheNextPass(t *testing.T) {
 	t.Parallel()
 	e, f := readerEnv(t)
-	for _, id := range []string{"a1", "a2", "a3"} {
+	for _, id := range []string{"a1", "a2", "a3", "a4"} {
 		e.device(id, "", "", "")
 		e.say(id, "mdns", printerText, e.now)
 	}
@@ -360,21 +364,21 @@ func TestAIUndoAndResetRederiveAtTheNextPass(t *testing.T) {
 	if got := e.applied("a1", SourceAI); !slices.Contains(got, "model=DCP-T720DW") {
 		t.Errorf("applied %v: the undone rejection applies at the next pass", got)
 	}
-	// two rejections of the model demote the field everywhere; the reset applies it again where nobody rejected it
-	for _, id := range []string{"a1", "a2"} {
+	// three rejections of the model (3 of 4) demote the field everywhere; the reset applies it again where nobody rejected it
+	for _, id := range []string{"a1", "a2", "a3"} {
 		if err := e.svc.RejectApplied(ctx, "op@example.test", id, "model", "DCP-T720DW", SourceAI); err != nil {
 			t.Fatal(err)
 		}
 	}
 	e.pass()
-	if got := e.applied("a3", SourceAI); slices.Contains(got, "model=DCP-T720DW") {
+	if got := e.applied("a4", SourceAI); slices.Contains(got, "model=DCP-T720DW") {
 		t.Fatalf("applied %v while the field is demoted", got)
 	}
 	if _, err := e.svc.ResetIdentityGate(ctx, "admin@example.test", SourceAI, "model"); err != nil {
 		t.Fatal(err)
 	}
 	e.pass()
-	if got := e.applied("a3", SourceAI); !slices.Contains(got, "model=DCP-T720DW") {
+	if got := e.applied("a4", SourceAI); !slices.Contains(got, "model=DCP-T720DW") {
 		t.Errorf("applied %v: the reset applies the model again at the next pass", got)
 	}
 	if got := e.applied("a1", SourceAI); slices.Contains(got, "model=DCP-T720DW") {
@@ -394,8 +398,11 @@ func TestAIBudgetOffCallsNothing(t *testing.T) {
 	f.ask = false
 	f.answers[printerText] = brotherReading()
 	e.pass()
-	if len(f.calls) != 0 || f.candAsks != 0 {
-		t.Errorf("calls %d, candidate reads %d: nothing is asked without the budget", len(f.calls), f.candAsks)
+	if len(f.calls) != 0 {
+		t.Errorf("calls %d: nothing is asked without the budget", len(f.calls))
+	}
+	if !slices.Equal(f.reports, []int{1}) {
+		t.Errorf("reports %v: the text due is still reported as one pending call, so the other jobs leave it a read", f.reports)
 	}
 	f.kept[h] = KeptReading{Hash: h, At: e.now, Maker: "Brother", Model: "DCP-T720DW", Confidence: "high"}
 	e.pass()
@@ -474,13 +481,54 @@ func TestAIFailedCallWaitsADay(t *testing.T) {
 	}
 }
 
+// Each pass reports the calls its texts due need, before it asks and again after, the calls of the texts no call took: past the pass's
+// calls, or stopped by a budget. Nothing due, or the AI's values off, reports none.
+func TestAIReportsPendingCalls(t *testing.T) {
+	t.Parallel()
+	e, f := readerEnv(t)
+	e.device("a1", "", "", "")
+	for i := range 22 { // five calls' worth: one more than a pass makes
+		e.say("a1", "mdns", fmt.Sprintf("ty=Brother DCP-T%02d", i), e.now)
+	}
+	f.err = apierr.New(http.StatusConflict, "ai_unavailable", "No AI model can explain findings now.")
+	e.pass()
+	if len(f.calls) != 1 || !slices.Equal(f.reports, []int{4, 0}) {
+		t.Errorf("calls %d, reports %v: an AI that cannot run holds no read (at most one pass's calls before)", len(f.calls), f.reports)
+	}
+	f.err, f.reports = fmt.Errorf("%w: %w", ErrReadsUsedUp, apierr.New(http.StatusTooManyRequests, "budget_reached", "used up")), nil
+	e.pass()
+	if len(f.calls) != 2 || !slices.Equal(f.reports, []int{4, 4}) {
+		t.Errorf("calls %d, reports %v: a call refused for today's reads leaves every text pending, one pass's calls at most", len(f.calls), f.reports)
+	}
+	f.err, f.reports = nil, nil
+	e.pass()
+	if len(f.calls) != 6 || !slices.Equal(f.reports, []int{4, 1}) {
+		t.Errorf("calls %d, reports %v: four calls answered, the two texts past them still pending", len(f.calls), f.reports)
+	}
+	f.reports = nil
+	e.pass()
+	if len(f.calls) != 7 || !slices.Equal(f.reports, []int{1, 0}) {
+		t.Errorf("calls %d, reports %v: the last texts asked, nothing left", len(f.calls), f.reports)
+	}
+	f.reports = nil
+	e.pass()
+	if len(f.calls) != 7 || !slices.Equal(f.reports, []int{0, 0}) {
+		t.Errorf("calls %d, reports %v: nothing due reports none", len(f.calls), f.reports)
+	}
+	f.reports, f.hold = nil, false
+	e.pass()
+	if !slices.Equal(f.reports, []int{0}) {
+		t.Errorf("reports %v: with the AI's values off nothing is pending", f.reports)
+	}
+}
+
 // A person's undone "Not this", an admin's reset of the AI's field and the source switched on each call the AI's re-apply hook once
 // their write committed (the hook sees the write: a reader finds it), with the device for an undo and "" for every device otherwise;
 // the pass it wakes applies the value again at once, from the kept reading. A rejection and a switch off wake nothing.
 func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
 	t.Parallel()
 	e, f := readerEnv(t)
-	for _, id := range []string{"a1", "a2", "a3"} {
+	for _, id := range []string{"a1", "a2", "a3", "a4"} {
 		e.device(id, "", "", "")
 		e.say(id, "mdns", printerText, e.now)
 	}
@@ -520,13 +568,13 @@ func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
 		t.Error("the undone value is not back after the pass it woke")
 	}
 
-	for _, id := range []string{"a1", "a2"} { // two rejections demote the field everywhere
+	for _, id := range []string{"a1", "a2", "a3"} { // three rejections (3 of 4) demote the field everywhere
 		if err := e.svc.RejectApplied(ctx, "op@example.test", id, "model", "DCP-T720DW", SourceAI); err != nil {
 			t.Fatal(err)
 		}
 	}
 	e.pass()
-	if hasModel("a3") {
+	if hasModel("a4") {
 		t.Fatal("the demoted field still applies")
 	}
 	state = `SELECT count(*) FROM inv_identity_tally WHERE source = 'ai' AND field = 'model'`
@@ -537,7 +585,7 @@ func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
 		t.Fatalf("calls %+v: the reset wakes the pass for every device, after its write committed", calls)
 	}
 	e.pass()
-	if !hasModel("a3") {
+	if !hasModel("a4") {
 		t.Error("the reset field is not back after the pass it woke")
 	}
 
@@ -548,7 +596,7 @@ func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.pass()
-	if len(calls) != 2 || hasModel("a3") {
+	if len(calls) != 2 || hasModel("a4") {
 		t.Fatalf("calls %+v: switching off wakes nothing and withdraws", calls)
 	}
 	state = `SELECT count(*) FROM inv_recog_state WHERE key = 'applied:ai'`
@@ -559,8 +607,8 @@ func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
 		t.Fatalf("calls %+v: switching on wakes the pass for every device, after its write committed", calls)
 	}
 	e.pass()
-	if !hasModel("a3") || len(f.calls) != 1 {
-		t.Errorf("model back %v, AI calls %d: the woken pass applies again from the kept reading, with no call", hasModel("a3"), len(f.calls))
+	if !hasModel("a4") || len(f.calls) != 1 {
+		t.Errorf("model back %v, AI calls %d: the woken pass applies again from the kept reading, with no call", hasModel("a4"), len(f.calls))
 	}
 }
 

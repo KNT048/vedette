@@ -21,6 +21,7 @@ import (
 	"github.com/knt048/vedette/modules/core"
 	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
+	"github.com/knt048/vedette/modules/inventory"
 )
 
 // readProvider answers every reading call "unsure" for item 0 and keeps what it was sent.
@@ -413,5 +414,76 @@ func TestPossibleCheckerRecords_EachIsItsRecord(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: Records %+v\nRecord one by one %+v", c.name, got, want)
 		}
+	}
+}
+
+// The binary's doors report the identifications' pending calls, and the reading's budget leaves them those reads: with one read a day
+// and one identification call pending, the reading and the research are held while the identifications may still ask.
+func TestPossibleChecker_BudgetLeavesThePendingIdentificationsTheirReads(t *testing.T) {
+	ctx := t.Context()
+	svc, _ := researchService(t)
+	asg := svc.Assignments()
+	asg.Jobs[string(ai.JobExplainFinding)] = asg.Jobs[string(ai.JobResearchCVEs)]
+	if _, err := svc.SetAssignments(ctx, "test", asg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SetConfig(ctx, "test", ai.Settings{Tier: ai.TierMed, MonthlyBudget: 6000000, RedactPII: true, DailyReads: 1}); err != nil {
+		t.Fatal(err)
+	}
+	c := possibleChecker{ai: svc}
+	if b := c.Budget(ctx); b.Reached || b.IdentifyReached {
+		t.Fatalf("budget %+v: nothing pending, nothing held", b)
+	}
+	softwareIdentifier{ai: svc}.ReportPending(1)
+	if b := c.Budget(ctx); !b.Reached || b.IdentifyReached {
+		t.Errorf("budget %+v: the one read is held for the pending identification", b)
+	}
+	if _, ask := (deviceReader{ai: svc}).State(ctx); !ask {
+		t.Error("the reading of device texts may not ask while the identifications' read is held for them")
+	}
+	softwareIdentifier{ai: svc}.ReportPending(0)
+	deviceReader{ai: svc}.ReportPending(1)
+	if b := c.Budget(ctx); !b.Reached || b.IdentifyReached {
+		t.Errorf("budget %+v: the devices' pending call holds the read too", b)
+	}
+	deviceReader{ai: svc}.ReportPending(0)
+	if b := c.Budget(ctx); b.Reached {
+		t.Errorf("budget %+v: nothing pending, the read is the reading's again", b)
+	}
+}
+
+// A call refused because today's reads ran out reaches findings as a stop whose names stay pending, and the inventory as
+// ErrReadsUsedUp; the AI switched off is a stop that holds nothing.
+func TestAIDoors_TodaysReadsUsedUpIsTheOnlyStopThatKeepsWorkPending(t *testing.T) {
+	ctx := t.Context()
+	svc, _ := researchService(t)
+	asg := svc.Assignments()
+	asg.Jobs[string(ai.JobExplainFinding)] = asg.Jobs[string(ai.JobResearchCVEs)]
+	if _, err := svc.SetAssignments(ctx, "test", asg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SetConfig(ctx, "test", ai.Settings{Tier: ai.TierMed, MonthlyBudget: 6000000, RedactPII: true, DailyReads: 1}); err != nil {
+		t.Fatal(err)
+	}
+	ident := softwareIdentifier{ai: svc}
+	req := findings.IdentifyRequest{Items: []findings.IdentifyItem{{Index: 1, Publisher: "Acme", Name: "Widget Studio", Version: "3.2.1",
+		Candidates: []findings.IdentifyCandidate{{ID: "c1", Title: "acme widget studio", Product: "acme:widget_studio", CVEs: 1}}}}}
+	_, _ = ident.Identify(ctx, findings.SystemUser, req) // the one read of the day, answered or not
+	var stop *findings.CheckStop
+	if _, err := ident.Identify(ctx, findings.SystemUser, req); !errors.As(err, &stop) || !stop.DailyReads {
+		t.Errorf("past today's reads: %#v, want a stop that keeps the names pending", err)
+	}
+	items := []inventory.TextAsk{{Index: 1, Kind: "mdns", Text: "ty=Brother DCP-T720DW"}}
+	if _, err := (deviceReader{ai: svc}).Read(ctx, items); !errors.Is(err, inventory.ErrReadsUsedUp) {
+		t.Errorf("past today's reads: %v, want the inventory's ErrReadsUsedUp", err)
+	}
+	if _, err := svc.SetConfig(ctx, "test", ai.Settings{Tier: ai.TierMed, MonthlyBudget: 6000000, RedactPII: true, DailyReads: 1, AutoReadOff: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ident.Identify(ctx, findings.SystemUser, req); !errors.As(err, &stop) || stop.DailyReads {
+		t.Errorf("the automatic reading off: %#v, want a stop that holds nothing", err)
+	}
+	if _, err := (deviceReader{ai: svc}).Read(ctx, items); err == nil || errors.Is(err, inventory.ErrReadsUsedUp) {
+		t.Errorf("the automatic reading off: %v, want a stop that is not today's reads", err)
 	}
 }

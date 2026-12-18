@@ -20,7 +20,7 @@ import type {
   InventorySettings, KeepSeparateInput, MergeField, MergeInput, MergePreview, MergeSide, ObsField, Observation, OsqueryPackage, PossibleSame, RegularScan, SamePairs, Sensor, SettingsInput,
   DeviceSnmp, DeviceSnmpInput, SnmpAnswer, SnmpAuth, SnmpCheckResult, SnmpNotice, SnmpPriv, SnmpReason, SnmpResponse, SnmpVersion,
   DeviceSourceRow, DeviceSourcesView, SoftwareLine, SoftwareName, SplitInput, WazuhConnection, WazuhInput,
-  DeviceState, Suggestion,
+  DeviceState, Suggestion, AppliedIdentity,
 } from './types'
 type ScanScope = NonNullable<DeviceRow['scan_scope']>
 import { KINDS } from './types'
@@ -281,19 +281,43 @@ export const suggestionsStore = collection<Record<string, Suggestion[]>>('inv_su
 }), () => ({}))
 const dismissedSuggestions = collection<Record<string, string[]>>('inv_suggestion_dismissed', () => ({}))
 const recogStore = collection<{ enabled: boolean }>('inv_recog', () => ({ enabled: true }))
-// INV-67 (modules/inventory/applied.go): the window of each applying source's field. No source applies anything yet, so every window
-// is empty; a test puts its own counts with `identityGatesStore`.
-type IdentityGateRow = { source: 'recog' | 'ai', field: 'vendor' | 'model' | 'os' | 'kind', on: boolean, applied: number, rejected: number, window: number, limit: number, demoted: boolean }
+// INV-67 (modules/inventory/applied.go): the window of each applying source's field: Recog applies the maker, model and type, the AI
+// layer the maker and model; a test puts its own counts with `identityGatesStore`. A field is demoted at 3 rejections that are 5 % of its values in 30 days.
+type IdentityGateRow = { source: 'recog' | 'ai', field: 'vendor' | 'model' | 'os' | 'kind', on: boolean, applied: number, rejected: number, window: number, limit: number, share: number, demoted: boolean, demoted_at?: string }
 export const identityGatesStore = collection<IdentityGateRow[]>('inv_identity_gates', (): IdentityGateRow[] =>
-  (['recog', 'ai'] as const).flatMap((source) => (['vendor', 'model', 'os', 'kind'] as const).map((field) => ({ source, field, on: false, applied: 0, rejected: 0, window: 10, limit: 2, demoted: false }))))
+  (['recog', 'ai'] as const).flatMap((source) => (['vendor', 'model', 'os', 'kind'] as const).map((field) => ({ source, field, on: source === 'recog' ? field !== 'os' : field === 'vendor' || field === 'model', applied: 0, rejected: 0, window: 30, limit: 3, share: 5, demoted: false }))))
+const overBar = (g: IdentityGateRow) => g.rejected >= g.limit && g.rejected * 100 >= g.share * g.applied
+// What Recog applied to a device from what it says (not confirmed); the page shows a field only where no source states it. The sample
+// data has one (a printer heard on the network); a test puts its own with `appliedStore`. Not this moves a value to `rejectedApplied`.
+export const appliedStore = collection<Record<string, AppliedIdentity>>('inv_applied', (): Record<string, AppliedIdentity> => (import.meta.env.MODE === 'test' ? {} : {
+  'a-unk01': {
+    vendor: { value: 'Brother', source: 'recog', value_key: 'brother', text_kind: 'mdns', certainty: 0.9, heard_at: daysAgo(1) },
+    model: { value: 'DCP-T720DW', source: 'recog', value_key: 'dcpt720dw', text_kind: 'mdns', certainty: 0.9, heard_at: daysAgo(1) },
+    kind: { value: 'printer', source: 'recog', value_key: 'printer', text_kind: 'mdns', certainty: 0.9, heard_at: daysAgo(1) },
+  },
+}))
+const rejectedApplied = collection<Record<string, AppliedIdentity>>('inv_applied_rejected', () => ({}))
+/** The applied values a device's page shows: Recog on, and only where no person or source states the field (a card's maker does not). */
+function appliedOf(a: Asset): AppliedIdentity | undefined {
+  if (!recogStore.get().enabled) return undefined
+  const x = appliedStore.get()[a.id]
+  if (!x) return undefined
+  const demoted = (f: string) => identityGatesStore.get().some((g) => g.source === 'recog' && g.field === f && g.demoted)
+  const out: AppliedIdentity = {}
+  if (x.vendor && !demoted('vendor') && (!a.vendor || a.vendor.source === 'nmap' || a.vendor.source === 'passive')) out.vendor = x.vendor
+  if (x.model && !demoted('model') && !a.model) out.model = x.model
+  if (x.kind && !demoted('kind') && a.kind === 'unknown') out.kind = x.kind
+  return Object.keys(out).length ? out : undefined
+}
 /** The suggestions of a device: each field only where no person and no source holds a value (nmap's guess and a passive hint are not
  *  statements), and not dismissed; a kind of text whose every field is held shows none. */
 function suggestionsOf(a: Asset): Suggestion[] {
   if (!recogStore.get().enabled) return []
   const list = obsOf(a)
   const person = list.some((o) => o.field === 'os' && o.source === 'manual')
+  const ap = appliedOf(a) // a value Recog applies is on the identity line already
   const held = {
-    vendor: !!a.vendor, model: !!a.model, type: a.kind !== 'unknown',
+    vendor: !!a.vendor || !!ap?.vendor, model: !!a.model || !!ap?.model, type: a.kind !== 'unknown' || !!ap?.kind,
     os: person || (!!a.os && a.os.source !== 'nmap' && !(a.os.source === 'passive' && !a.os.basis)),
   }
   const dismissed = dismissedSuggestions.get()[a.id] ?? []
@@ -461,7 +485,7 @@ export const stateOf = (a: Asset): DeviceState => metaStore.get()[a.id]?.ignored
 const live = (a: Asset) => ({ ...a, private_mac: isPrivateMac(a.mac), state: stateOf(a), name: a.name ?? null, ...(a.id === BOX_ID ? { last_seen: nowIso() } : {}), kind_source: a.kind_source ?? (a.kind === 'unknown' ? null : a.origin === 'manual' ? 'manual' as const : 'nmap' as const), guess: a.kind === 'unknown' ? a.guess ?? null : null, os: a.os && osGuess(a.os) ? { ...a.os, basis: 'guess' as const } : a.os })
 /** #849: what feeds a device, in the words of the Devices search. Agent data is osquery's when osquery reports the device (its node is
  * bound to it) and Wazuh's when the saved Wazuh connection delivered it (both when both do); not Wazuh's once that connection is gone. */
-const DEVICE_SOURCES: readonly DeviceSource[] = ['manual', 'passive', 'scan', 'snmp', 'osquery', 'wazuh']
+const DEVICE_SOURCES: readonly DeviceSource[] = ['manual', 'passive', 'scan', 'snmp', 'osquery', 'wazuh', 'recog']
 function sourcesOf(a: Asset): DeviceSource[] {
   const has = new Set<DeviceSource>()
   if (a.origin === 'manual') has.add('manual')
@@ -474,6 +498,7 @@ function sourcesOf(a: Asset): DeviceSource[] {
       if (mark?.wazuh && wazuhStore.get()) has.add('wazuh')
     }
   }
+  if (appliedOf(a)) has.add('recog')
   return DEVICE_SOURCES.filter((x) => has.has(x))
 }
 /** The CSV's risk column, in the marker's words (inventory riskWords). */
@@ -603,7 +628,7 @@ const toRow = (a: Asset, words: string[] = []): DeviceRow => {
     ...rest, ...scanInfo(a), software_count: lines.length, service_count: services.length,
     product: a.origin === 'manual' ? lines.find((l) => !l.not_installed) ?? null : null,
     ...(words.length ? { matched_software: lines.filter(holds) } : {}),
-    sources: sourcesOf(a), suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: null, summary: summaryOf(a),
+    ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), sources: sourcesOf(a), suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: null, summary: summaryOf(a),
   }
 }
 /** The suggestions of the search's software: over the listed devices (inventory devicelist.go topNames): the 12 names most devices
@@ -1280,7 +1305,7 @@ export const handlers = [
     const manualAt = [...observations.filter((o) => o.source === 'manual').map((o) => o.seen_at), ...a.software.filter((s) => s.source === 'manual' && s.set_at).map((s) => s.set_at!)]
       .reduce<string | null>((m, t) => (!m || t > m ? t : m), null) ?? (a.origin === 'manual' ? a.first_seen : null)
     const correction = osCorrectionOf(a)
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: null, risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: null, risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {
@@ -1598,6 +1623,27 @@ export const handlers = [
     audit('inventory.suggestion_dismissed', nameOf(a, a.kind), kind)
     return HttpResponse.json({ ok: true, outcome: startOutcome([a.id], false)() })
   }),
+  ...(['not-this', 'not-this/undo'] as const).map((op) => http.post(`${API}/inventory/devices/:id/identity/:field/${op}`, async ({ params, request }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const a = find(String(params.id))
+    if (!a) return notFound(request)
+    const field = String(params.field) as keyof AppliedIdentity
+    if (!['vendor', 'model', 'os', 'kind'].includes(field)) return fail(400, 'bad_field', 'The field is the maker, the model, the system or the type.')
+    const b = await body<{ source: 'recog' | 'ai'; value_key: string }>(request)
+    const [from, to] = op === 'not-this' ? [appliedStore, rejectedApplied] : [rejectedApplied, appliedStore]
+    const v = from.get()[a.id]?.[field]
+    if (v && v.value_key === b.value_key) {
+      from.update((m) => { const { [field]: _gone, ...rest } = m[a.id] ?? {}; return { ...m, [a.id]: rest } })
+      to.update((m) => ({ ...m, [a.id]: { ...(m[a.id] ?? {}), [field]: v } }))
+      identityGatesStore.update((rows) => rows.map((g) => {
+        if (g.source !== b.source || g.field !== field) return g
+        const next = { ...g, rejected: Math.max(0, g.rejected + (op === 'not-this' ? 1 : -1)) }
+        return { ...next, demoted: overBar(next), demoted_at: overBar(next) ? g.demoted_at ?? nowIso() : undefined }
+      }))
+      audit(op === 'not-this' ? 'inventory.identity_rejected' : 'inventory.identity_reject_undone', nameOf(a, a.kind), `${field} ${v.value}, from Recog`)
+    }
+    return HttpResponse.json({ ok: true, outcome: startOutcome([a.id], false)() })
+  })),
   http.get(`${API}/inventory/recog`, () => HttpResponse.json(recogStore.get())),
   http.get(`${API}/inventory/identity/gates`, () => HttpResponse.json({ items: identityGatesStore.get() })),
   http.post(`${API}/inventory/identity/gates/:source/:field/reset`, ({ params }) => {
@@ -1605,7 +1651,7 @@ export const handlers = [
     const rows = identityGatesStore.get()
     const before = rows.find((g) => g.source === params.source && g.field === params.field)
     if (!before) return fail(404, 'not_found', 'There is no such source or field of an identity.')
-    const after: IdentityGateRow = { ...before, applied: 0, rejected: 0, demoted: false }
+    const after: IdentityGateRow = { ...before, applied: 0, rejected: 0, demoted: false, demoted_at: undefined }
     identityGatesStore.set(rows.map((g) => (g === before ? after : g)))
     audit('inventory.identity_gate_reset', '-', `${before.source} ${before.field}: ${before.rejected} of its last ${before.applied} values were rejected`)
     return HttpResponse.json(after)
@@ -1757,10 +1803,12 @@ export const handlers = [
     if (keep instanceof Response) return keep
     // name is the host name; name_in_vedette the name a person gave the device (#929): import reads both back
     // product and version: the product a person declared (the first line whose value is a person's), what an import adds again
-    const head = ['name', 'ip', 'mac', 'kind', 'vendor', 'model', 'os', 'software', 'approved', 'fragile', 'origin', 'source', 'confidence', 'last_seen', 'name_in_vedette', 'risk', 'product', 'version']
+    const head = ['name', 'ip', 'mac', 'kind', 'vendor', 'model', 'os', 'software', 'approved', 'fragile', 'origin', 'source', 'confidence', 'last_seen', 'name_in_vedette', 'risk', 'product', 'version', 'not_confirmed']
     const lines = allAssets().filter((a) => keep(toRow(a))).map((a) => {
       const s = summaryOf(a)
-      return [a.hostname ?? '', hasIp(a) ? a.ip : '', a.mac ?? '', a.kind, a.vendor?.value, a.model?.value, a.os?.value, a.software.map((x) => `${x.display}${x.version ? ` ${x.version}` : ''}`).join('; '), a.approved ? 'yes' : 'no', a.fragile ? 'yes' : 'no', a.origin, s?.source, s ? s.confidence.toFixed(2) : '', a.last_seen, a.name ?? '', csvRisk(toRow(a).risk), ...declaredOf(a)].map(csvCell).join(',')
+      const ap = appliedOf(a) // maker and model as the row shows them; the type stays the confirmed one (an import reads it back)
+      const unconfirmed = (['vendor', 'model', 'os', 'kind'] as const).flatMap((f) => (ap?.[f] ? [`${f}: ${ap[f]!.value}`] : [])).join('; ')
+      return [a.hostname ?? '', hasIp(a) ? a.ip : '', a.mac ?? '', a.kind, ap?.vendor?.value ?? a.vendor?.value, ap?.model?.value ?? a.model?.value, a.os?.value, a.software.map((x) => `${x.display}${x.version ? ` ${x.version}` : ''}`).join('; '), a.approved ? 'yes' : 'no', a.fragile ? 'yes' : 'no', a.origin, s?.source, s ? s.confidence.toFixed(2) : '', a.last_seen, a.name ?? '', csvRisk(toRow(a).risk), ...declaredOf(a), unconfirmed].map(csvCell).join(',')
     })
     audit('inventory.export', 'devices.csv', `${lines.length} rows`)
     return new HttpResponse(`﻿${[head.join(','), ...lines].join('\r\n')}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename=vedette-devices.csv' } })

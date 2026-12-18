@@ -1127,6 +1127,9 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 	if st.Left <= 0 {
 		return s.dailyReadsReached()
 	}
+	if st.OtherLeft <= 0 { // the last reads of the day are held for the identifications' pending calls (AutoRead.Reserved)
+		return readsKeptForIdentification()
+	}
 	cfg := s.snap.Load().cfg
 	used, err := s.ResearchUsedMonth(ctx)
 	if err != nil {

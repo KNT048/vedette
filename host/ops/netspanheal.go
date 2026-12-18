@@ -30,8 +30,9 @@ const (
 	spanTickDefault = 30 * time.Second
 	spanHealTimeout = 60 * time.Second // as net.span
 
-	spanByPerson  = "net.span"
-	spanByAdopted = "adopted"
+	spanByPerson   = "net.span"
+	spanByAdopted  = "adopted"
+	spanByProposal = "proposal" // core restored the card it had saved: only systemd-networkd's file is written for it
 
 	spanReasonNewer      = "newer_file"
 	spanReasonEdited     = "edited"
@@ -56,6 +57,8 @@ type intentSpan struct {
 	NameHint string    `json:"name_hint"`
 	SetAt    time.Time `json:"set_at"`
 	By       string    `json:"by"`
+	// Anyway is set when a person chose a card a virtual machine or container network uses; the upkeep does not block it again.
+	Anyway bool `json:"anyway,omitempty"`
 }
 
 type intentState int
@@ -143,11 +146,12 @@ func (o *Ops) intentFor(card, by string) (intentSpan, bool) {
 
 // recordSpanIntent remembers what net.span just made true (card "" = none), as a person's choice: the flap guard starts over. A
 // card with no usable address cannot be remembered, and an older choice must not outlive the new one, so the intent is emptied.
-func (o *Ops) recordSpanIntent(ctx context.Context, card string) {
+func (o *Ops) recordSpanIntent(ctx context.Context, card, by string, anyway bool) {
 	in := spanIntent{}
 	if card != "" {
-		s, ok := o.intentFor(card, spanByPerson)
+		s, ok := o.intentFor(card, by)
 		if ok {
+			s.Anyway = anyway
 			in.Spans = []intentSpan{s}
 		} else {
 			o.log.WarnContext(ctx, "the SPAN card has no usable hardware address, so the choice is not kept for a reinstall", "card", card)
@@ -182,33 +186,59 @@ func (o *Ops) setSpanOS(status, reason, card, mac string) {
 	if old := o.spanOS.Load(); old != nil && old.Status == status {
 		now = old.Since
 	}
-	o.spanOS.Store(&api.NetSpanOS{Status: status, Reason: reason, Since: now, Card: card, MAC: mac})
+	o.spanOS.Store(&api.NetSpanOS{Status: status, Reason: reason, Since: now, Card: card, MAC: mac, Owner: o.ownerNow()})
 }
 
 // setSpanOSAt is setSpanOS for a write of the upkeep: since is the time of the write even when the status does not change, so a
 // reader can tell a second repair from the first.
 func (o *Ops) setSpanOSAt(status, reason, card, mac string) {
-	o.spanOS.Store(&api.NetSpanOS{Status: status, Reason: reason, Since: o.d.Now().UTC().Format(time.RFC3339), Card: card, MAC: mac})
+	o.spanOS.Store(&api.NetSpanOS{Status: status, Reason: reason, Since: o.d.Now().UTC().Format(time.RFC3339), Card: card, MAC: mac, Owner: o.ownerNow()})
 }
 
-// reconcileSpan is one look: read-only unless the file differs from the card chosen.
+// ownerNow is the tool the last look named as the SPAN card's owner ("" while none).
+func (o *Ops) ownerNow() string {
+	v, _ := o.spanOwner.Load().(string)
+	return v
+}
+
+// healGuard raises spanHealing (new write commands are refused from then on) and looks again at a command or a pending change that
+// slipped in before the flag; release lowers it.
+func (o *Ops) healGuard() (release func(), ok bool) {
+	o.spanHealing.Store(true)
+	if o.writeActive() || o.netPending() {
+		o.spanHealing.Store(false)
+		return nil, false
+	}
+	return func() { o.spanHealing.Store(false) }, true
+}
+
+// reconcileSpan is one look: read-only unless the box differs from the card chosen. Per card it finds who owns it (netowner.go),
+// what differs (needOf), and writes only when every rule of INV-8b holds: consent for a tool the host did not write for, a person's
+// choice (not core's restore) for such a tool, never a card of the management set, a default route on another card, not in the
+// first minute after the host started or in the look that first filled the management set, and not before the owner was seen three
+// times in a row (netown.go mayAct).
 func (o *Ops) reconcileSpan(ctx context.Context) {
 	if !o.spanMu.TryLock() {
 		return // net.span or net.apply is writing it: the next look sees the result
 	}
 	defer o.spanMu.Unlock()
-	if u, _ := o.netBackend(); u == nil {
+	defer o.forgetOwners()
+	if o.spanByNetplan() {
 		o.spanOS.Store(nil) // the host manages the network: the SPAN card is netplan's
+		o.spanOwner.Store("")
 		return
 	}
 	if o.writeActive() || o.netPending() {
 		return // a change is under way or waits for confirmation: keep the last report
 	}
+	rctx, cancel := context.WithTimeout(ctx, spanReadTimeout) // the program runner wants a deadline
+	defer cancel()
 	in, st := o.readSpanIntent()
 	switch st {
 	case intentAbsent:
 		var ok bool
 		if in, ok = o.adoptSpan(ctx); !ok {
+			o.spanOwner.Store("")
 			o.setSpanOS(api.NetSpanOSNone, "", "", "")
 			return
 		}
@@ -218,41 +248,141 @@ func (o *Ops) reconcileSpan(ctx context.Context) {
 		}
 		in = spanIntent{}
 	}
+	own, ost := o.readNetOwn()
+	if ost == intentBad && o.netOwnBad.CompareAndSwap(false, true) {
+		o.log.WarnContext(ctx, "net-own.json is not one this host reads; the host sets no card through a tool it did not write")
+	}
+	dirty := false
+	defer func() {
+		if dirty && ost == intentOK {
+			if err := o.writeNetOwn(own); err != nil {
+				o.log.WarnContext(ctx, "could not keep the owner of the SPAN card", "error", err.Error())
+			}
+		}
+	}()
+	first := !o.mgmtSeeded
+	if ost == intentOK && o.refreshMgmt(&own) {
+		dirty = true
+	}
+	o.mgmtSeeded = true
 	if len(in.Spans) == 0 {
+		o.spanOwner.Store("")
+		if own.Released != nil {
+			o.setSpanOS(api.NetSpanOSReleased, "", o.cardByMAC(own.Released.MAC, true), own.Released.MAC)
+			return
+		}
 		o.setSpanOS(api.NetSpanOSNone, "", "", "")
 		return
 	}
 	span := in.Spans[0]
-	if b := o.spanBackend(); b != "" {
-		o.setSpanOS(api.NetSpanOSBlocked, b, "", span.MAC)
-		return
-	}
+	h, found := HostIface{}, false
 	card := o.cardByMAC(span.MAC, span.Perm)
-	if card == "" {
+	if card != "" {
+		h, found = o.hostIface(card)
+	}
+	if !found {
+		o.spanOwner.Store("")
 		o.setSpanOS(api.NetSpanOSCardMissing, "", "", span.MAC)
 		return
 	}
-	sf, fst := o.readSpanNetwork()
-	switch {
-	case fst == fileBroken && sf.Newer > 0:
-		o.setSpanOS(api.NetSpanOSBlocked, spanReasonNewer, card, span.MAC)
+	look := o.newOwnerLook(rctx)
+	view := look.detect(h)
+	if view.Block != "" {
+		o.spanOwner.Store("")
+		o.setSpanOS(api.NetSpanOSBlocked, view.Block, card, span.MAC)
 		return
-	case fst == fileBroken:
-		o.setSpanOS(api.NetSpanOSBlocked, spanReasonEdited, card, span.MAC)
+	}
+	o.spanOwner.Store(view.Kind)
+	consent := ost == intentOK && own.hasConsent()
+	if ost == intentOK && own.observe(span.MAC, view.Kind) {
+		dirty = true
+	}
+	age := o.d.Now().Sub(o.startedAt)
+	need := o.needOf(rctx, view, card, span.MAC, consent)
+	if need.Blocked != "" {
+		o.setSpanOS(api.NetSpanOSBlocked, need.Blocked, card, span.MAC)
 		return
-	case fst == fileOK && sf.Card == card:
+	}
+	if need.Need == "" {
+		if ost == intentOK && own.Owner != nil && own.Owner.Kind != view.Kind && own.mayAct(view.Kind, age) {
+			own.confirm(span.MAC, view.Kind)
+			dirty = true
+		}
+		if ost == intentOK && o.cleanPrev(ctx, &own, span.MAC) {
+			dirty = true
+		}
 		o.spanRunning(card, span.MAC)
 		return
 	}
-	reason := "absent"
-	if fst == fileOK {
-		reason = "renamed"
+	if ost != intentOK && view.Kind != api.NetSpanOwnerNetworkd {
+		o.setSpanOS(api.NetSpanOSBlocked, api.NetSpanReasonConsent, card, span.MAC)
+		return
 	}
-	o.healSpan(ctx, in, span, card, sf, reason)
+	if ost == intentOK && !own.mayAct(view.Kind, age) {
+		return // the owner is not settled yet: keep the last report
+	}
+	sys := openSysfs(o.d.Root)
+	block := o.spanBlock(sys, h, o.defaultRouteIfaces(), true)
+	sys.close()
+	if block != "" && span.Anyway && api.SpanBlockAnywayAllowed(block) {
+		block = ""
+	}
+	if view.Kind == api.NetSpanOwnerNetworkd && block == "" {
+		block = o.networkdBlock(h)
+	}
+	foreign := view.Kind != api.NetSpanOwnerNetworkd
+	switch {
+	case block != "":
+	case foreign && (!span.Perm || h.MAC != span.MAC):
+		block = api.NetSpanReasonNoHWAddress
+	case own.inMgmt(span.MAC, h.MAC):
+		block = api.NetSpanReasonManagement
+	case foreign && !consent:
+		block = api.NetSpanReasonConsent
+	case foreign && span.By != spanByPerson:
+		block = api.NetSpanReasonNeedsChoice
+	case foreign && (first || age < spanForeignQuiet || !o.hasReference(card)):
+		block = api.NetSpanReasonNoReference
+	}
+	if block != "" {
+		o.setSpanOS(api.NetSpanOSBlocked, block, card, span.MAC)
+		return
+	}
+	o.healSpan(ctx, in, span, card, view.Kind, need, &own, &dirty)
 }
 
-// spanRunning is the report of a file that is in place: has_address when the card holds an address anyway (reported, never
-// removed), healed while this host's own repair stands, else ok.
+// cleanPrev removes the files of the owner a switch left, once the new owner was found in place ownerVerifyTicks times. It reports
+// whether net-own.json changed.
+func (o *Ops) cleanPrev(ctx context.Context, own *netOwn, mac string) bool {
+	ow := own.Owner
+	if ow == nil || ow.Prev == "" || ow.MAC != mac || ow.Kind == ow.Prev {
+		return false
+	}
+	ow.Verified++
+	if ow.Verified < ownerVerifyTicks {
+		return true
+	}
+	release, ok := o.healGuard()
+	if !ok {
+		ow.Verified = ownerVerifyTicks - 1
+		return true
+	}
+	defer release()
+	wctx, cancel := context.WithTimeout(ctx, spanHealTimeout)
+	defer cancel()
+	sf, _ := o.readSpanNetwork()
+	if f := o.removeKind(wctx, ow.Prev, mac, sf); f != nil {
+		o.log.WarnContext(ctx, "could not remove the files of the SPAN card's earlier owner", "owner", ow.Prev, "why", f.Why)
+		ow.Verified = 0
+		return true
+	}
+	o.note(api.CmdNetSpan, "span_owner_files_removed", map[string]any{"owner": ow.Prev})
+	ow.Prev, ow.Verified = "", 0
+	return true
+}
+
+// spanRunning is the report of a card that is in place: has_address when it holds an address anyway (reported, never removed),
+// healed while this host's own repair stands, else ok.
 func (o *Ops) spanRunning(card, mac string) {
 	if h, ok := o.hostIface(card); ok && slices.ContainsFunc(h.Addrs, func(p netip.Prefix) bool { return !p.Addr().IsLinkLocalUnicast() }) {
 		o.setSpanOS(api.NetSpanOSHasAddress, "", card, mac)
@@ -295,20 +425,8 @@ func (o *Ops) adoptSpan(ctx context.Context) (spanIntent, bool) {
 	return in, true
 }
 
-// healSpan writes the file again for card. The caller holds spanMu.
-func (o *Ops) healSpan(ctx context.Context, in spanIntent, span intentSpan, card string, sf spanFile, reason string) {
-	h, ok := o.hostIface(card)
-	if !ok {
-		o.setSpanOS(api.NetSpanOSCardMissing, "", "", span.MAC)
-		return
-	}
-	sys := openSysfs(o.d.Root)
-	block := o.spanBlock(sys, h, o.defaultRouteIfaces(), "", true)
-	sys.close()
-	if block != "" {
-		o.setSpanOS(api.NetSpanOSBlocked, block, card, span.MAC)
-		return
-	}
+// healSpan sets the card again for the owner in view. The caller holds spanMu and has checked every rule that forbids a write.
+func (o *Ops) healSpan(ctx context.Context, in spanIntent, span intentSpan, card, kind string, need spanNeed, own *netOwn, dirty *bool) {
 	now := o.d.Now().UTC()
 	if in.Contested || o.spanContested.Load() {
 		o.setSpanOS(api.NetSpanOSContested, "", card, span.MAC)
@@ -329,14 +447,23 @@ func (o *Ops) healSpan(ctx context.Context, in spanIntent, span intentSpan, card
 		o.setSpanOS(api.NetSpanOSContested, "", card, span.MAC)
 		return
 	}
-	o.spanHealing.Store(true) // new write commands are refused from here; then look again at one that slipped in before the flag
-	defer o.spanHealing.Store(false)
-	if o.writeActive() || o.netPending() {
+	release, ok := o.healGuard()
+	if !ok {
 		return
 	}
+	defer release()
 	wctx, cancel := context.WithTimeout(ctx, spanHealTimeout) // the program runner wants a deadline, as net.span's run has
 	defer cancel()
-	f := o.changeSpan(wctx, sf.Raw, renderSpanNetwork(card), sf.Card, card)
+	var f *spanFailure
+	if need.Need == "edited" {
+		if err := o.backupSpanFile(need.SF.Raw); err != nil {
+			o.log.ErrorContext(ctx, "could not keep a copy of the edited SPAN file; it is not replaced", "error", err.Error())
+			f = &spanFailure{WriteFailed: true}
+		}
+	}
+	if f == nil {
+		f = o.spanChange(wctx, kind, card, span.MAC, need.SF, need.Need)
+	}
 	in.Writes = append(slices.DeleteFunc(slices.Clone(in.Writes), func(w time.Time) bool { return now.Sub(w) >= spanFlapWindow }), now)
 	if len(in.Writes) > spanIntentTimes {
 		in.Writes = in.Writes[len(in.Writes)-spanIntentTimes:]
@@ -345,11 +472,18 @@ func (o *Ops) healSpan(ctx context.Context, in spanIntent, span intentSpan, card
 		o.spanContested.Store(true) // the write times cannot be kept, so the guard cannot count: stop for this process
 		o.log.WarnContext(ctx, "could not keep the time of the SPAN write", "error", err.Error())
 	}
+	reason := need.Need
 	if f != nil {
-		o.setSpanOSAt(api.NetSpanOSBlocked, spanReasonNotApplied, card, span.MAC)
-		o.note(api.CmdNetSpan, "span_heal_undone", map[string]any{"card": card, "reason": reason, "lost": f.Lost})
+		why := spanReasonNotApplied
+		if f.Ineffective {
+			why = api.NetSpanReasonRuleIneffective
+		}
+		o.setSpanOSAt(api.NetSpanOSBlocked, why, card, span.MAC)
+		o.note(api.CmdNetSpan, "span_heal_undone", map[string]any{"card": card, "reason": reason, "owner": kind, "lost": f.Lost})
 		return
 	}
+	own.confirm(span.MAC, kind)
+	*dirty = true
 	o.setSpanOSAt(api.NetSpanOSHealed, "", card, span.MAC)
-	o.note(api.CmdNetSpan, "span_healed", map[string]any{"card": card, "reason": reason})
+	o.note(api.CmdNetSpan, "span_healed", map[string]any{"card": card, "reason": reason, "owner": kind})
 }

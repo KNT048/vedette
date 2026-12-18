@@ -1147,13 +1147,36 @@ func (UnimplementedHandler) CorePostCoreNetworkManagementRevert(ctx context.Cont
 	return r, ht.ErrNotImplemented
 }
 
+// CorePostCoreNetworkNoticeDismiss implements core_post_core_network_notice_dismiss operation.
+//
+// Dismiss the one-time notice that an update made the box keep its network cards set up by itself
+// (update_notice).
+//
+// POST /core/network/notice/dismiss
+func (UnimplementedHandler) CorePostCoreNetworkNoticeDismiss(ctx context.Context) (r *CorePostCoreNetworkNoticeDismissOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CorePostCoreNetworkSpanReapply implements core_post_core_network_span_reapply operation.
 //
 // Set up the saved SPAN card on the box again now (also takes back control after the box stopped
-// putting the setting back). 409 span_not_saved, span_card_missing, span_network_managed.
+// putting the setting back, and manages a released card again). anyway: true uses a card a virtual
+// machine or a container network uses (409 span_card_in_use for any other block). 409 span_not_saved,
+// span_card_missing, span_network_managed, span_card_in_use.
 //
 // POST /core/network/span/reapply
-func (UnimplementedHandler) CorePostCoreNetworkSpanReapply(ctx context.Context) (r *CorePostCoreNetworkSpanReapplyOK, _ error) {
+func (UnimplementedHandler) CorePostCoreNetworkSpanReapply(ctx context.Context, req OptCorePostCoreNetworkSpanReapplyReq) (r *CorePostCoreNetworkSpanReapplyOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CorePostCoreNetworkSpanRelease implements core_post_core_network_span_release operation.
+//
+// Stop managing: the box removes the settings it wrote for the SPAN card, puts back what it replaced
+// and keeps nothing for the card until Re-apply. Capture keeps listening. 409 span_network_managed
+// (the box manages the whole network), change_pending.
+//
+// POST /core/network/span/release
+func (UnimplementedHandler) CorePostCoreNetworkSpanRelease(ctx context.Context) (r *CorePostCoreNetworkSpanReleaseOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

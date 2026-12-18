@@ -80,6 +80,7 @@ func run(ctx context.Context, args []string, stdout io.Writer, env environment) 
 	doRecover := fs.Bool("recover-core-data", false, "after core_data_unrecoverable: show what is in core_data, and with -use and -yes put it right; refuses while the daemon or core runs (RUNBOOK 5.5)")
 	recoverUse := fs.String("use", "", "-recover-core-data: rollback (put the .rollback copies back) or current (keep the files now there)")
 	recoverYes := fs.Bool("yes", false, "-recover-core-data: do what -use says; without it only shows")
+	releaseNet := fs.Bool("release-network", false, "the package's prerm on remove: put back what the host changed for the SPAN card (files of its own, a NetworkManager profile, a udev rule); keeps the choice and consent; always exits 0")
 	applyRun := fs.String("self-update-apply", "", "internal: the applier of host.self_update, run by systemd-run from <state>/selfupdate/applier with the run id; never by hand")
 	var bf bootFlags
 	fs.StringVar(&bf.index, "index", "", "-bootstrap: index.json")
@@ -102,6 +103,20 @@ func run(ctx context.Context, args []string, stdout io.Writer, env environment) 
 	}
 	if *doRecover && (*bootstrap || bf.given()) {
 		return errors.New("-recover-core-data and -bootstrap are separate commands")
+	}
+	if *releaseNet {
+		var others []string
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "release-network", "config", "state-dir", "audit-log":
+			default:
+				others = append(others, f.Name)
+			}
+		})
+		if len(others) > 0 || *applyRun != "" {
+			return errors.New("-release-network takes no other flag but -config, -state-dir and -audit-log")
+		}
+		return runReleaseNetwork(ctx, *confPath, *stateDir, *auditLog, stdout, env)
 	}
 	if *applyRun != "" {
 		var others []string

@@ -314,18 +314,49 @@ type faultHost struct {
 	entered       chan struct{} // gets a signal when a read of state/net begins
 	onState       func()        // runs inside the read of state/net
 	spanCalls     atomic.Int32
-	spanActors    atomic.Value // []string, the actor of every net.span
-	spanErr       atomic.Value // error answered to net.span instead of the host's answer
+	applyCalls    atomic.Int32
+	spanVia       atomic.Pointer[string] // span_via the host reports instead of its own ("" = an older host that sends none)
+	spanActors    atomic.Value           // []string, the actor of every net.span
+	spanErr       atomic.Value           // error answered to net.span instead of the host's answer
+	spanArgs      atomic.Value           // []api.NetSpanArgs, every net.span call
+	releaseCalls  atomic.Int32
+	releaseErr    atomic.Value                  // errBox answered to net.release
+	releaseOS     atomic.Pointer[api.NetSpanOS] // span_os the host reports after net.release
+	osOverride    atomic.Pointer[api.NetSpanOS] // span_os the host reports instead of its own
+	consent       atomic.Pointer[api.NetConsent]
+	cardBlock     atomic.Value // string: the span_block the host reports for eth1
 }
 
-func (f *faultHost) NetSpan(ctx context.Context, iface *string, requestID, actor string) (api.Run, error) {
+func (f *faultHost) NetSpan(ctx context.Context, args api.NetSpanArgs, requestID, actor string) (api.Run, error) {
 	f.spanCalls.Add(1)
+	f.spanArgs.Store(append(slices.Clone(f.spanArgsSeen()), args))
 	prev, _ := f.spanActors.Load().([]string)
 	f.spanActors.Store(append(slices.Clone(prev), actor))
 	if e, _ := f.spanErr.Load().(errBox); e.err != nil {
 		return api.Run{}, e.err
 	}
-	return f.NetHost.NetSpan(ctx, iface, requestID, actor)
+	return f.NetHost.NetSpan(ctx, args, requestID, actor)
+}
+
+func (f *faultHost) spanArgsSeen() []api.NetSpanArgs {
+	a, _ := f.spanArgs.Load().([]api.NetSpanArgs)
+	return a
+}
+
+// NetRelease plays net.release: the helper under test is the one of this tree, so the call is recorded and answered with the run of a
+// no-op net.span (nil card), which ends at once; releaseErr answers an error instead, and releaseOS is the span_os the host then reports.
+func (f *faultHost) NetApply(ctx context.Context, args api.NetApplyArgs, requestID, actor string) (api.Run, error) {
+	f.applyCalls.Add(1)
+	return f.NetHost.NetApply(ctx, args, requestID, actor)
+}
+
+func (f *faultHost) NetRelease(ctx context.Context, requestID, actor string) (api.Run, error) {
+	f.releaseCalls.Add(1)
+	if e, _ := f.releaseErr.Load().(errBox); e.err != nil {
+		return api.Run{}, e.err
+	}
+	f.releaseOS.Store(&api.NetSpanOS{Status: api.NetSpanOSReleased})
+	return f.NetHost.NetSpan(ctx, api.NetSpanArgs{}, requestID, actor)
 }
 
 type errBox struct{ err error }
@@ -353,6 +384,24 @@ func (f *faultHost) StateNet(ctx context.Context) (api.NetState, error) {
 	}
 	if f.hideUnmanaged.Load() {
 		st.Unmanaged = nil
+	}
+	if v := f.spanVia.Load(); v != nil {
+		st.SpanVia = *v
+	}
+	if o := f.osOverride.Load(); o != nil {
+		st.SpanOS = o
+	} else if o := f.releaseOS.Load(); o != nil {
+		st.SpanOS = o
+	}
+	if c := f.consent.Load(); c != nil {
+		st.Consent = c
+	}
+	if b, _ := f.cardBlock.Load().(string); b != "" {
+		for i := range st.Interfaces {
+			if st.Interfaces[i].Name == "eth1" {
+				st.Interfaces[i].SpanBlock = b
+			}
+		}
 	}
 	return st, err
 }
@@ -393,6 +442,11 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 		t.Fatal(err)
 	}
 	e.m.WriteRoot("proc/net/route", "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n")
+	// The box agreed at install (as an install with the consent text leaves it), so the host writes no "turned on by an update"
+	// audit row at its first start; the tests of that notice set the consent themselves.
+	if err := os.WriteFile(filepath.Join(e.m.State, "net-own.json"), []byte(`{"v":1,"first_start":"2026-11-09T12:00:00Z","consent":{"v":1,"at":"2026-11-09T12:00:00Z","via":"install"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	e.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0.0,0.0,0.0\n^,+,ntp1.example.com,2,6,377,12,0.0,0.0,0.0\n", 0, "", "")
 	e.o = e.m.Ops(e.clock.Now, func(_ *ops.Config, d *ops.Deps) {
 		d.AfterFunc = e.timers.after
@@ -948,6 +1002,7 @@ func TestNetworkSpanPortRefusalsOfTheHost(t *testing.T) {
 func TestNetworkSpanNeedsTheManagementAddressSavedFirst(t *testing.T) {
 	t.Parallel()
 	e := newNetEnv(t, netOpts{})
+	e.handedOver()
 	wantStatus(t, e.admin.put("/core/network/span", spanBody(nil)), 409, "management_not_set")
 	// Turning SPAN off when none is set needs no host call.
 	wantOK(t, e.admin.put("/core/network/span", spanBody(map[string]any{"enabled": false, "interface": nil})), 200)
@@ -1028,12 +1083,13 @@ func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
 	if _, err := e.m.ReadRoot("etc/systemd/network/05-vedette-span.network"); err == nil {
 		t.Fatal("the networkd file stayed after the SPAN role was taken off")
 	}
-	// Without systemd-networkd (ifupdown) the host says how to bring the card up by hand.
+	// Without systemd-networkd no tool reads the host's file: the host would keep the card by a udev rule, which matches the card by
+	// its burned-in address; this box's cards report none, so the host refuses and says why.
 	e.m.RemoveRoot("proc/412/comm")
 	e.clock.Advance(7 * time.Second)
 	r = e.admin.put("/core/network/span", spanBody(nil))
-	wantStatus(t, r, 409, "span_backend_unsupported")
-	if !strings.Contains(jstr(r, "error", "message"), "iface eth1 inet manual") {
+	wantStatus(t, r, 409, "span_card_in_use")
+	if !strings.Contains(jstr(r, "error", "message"), "burned-in address") {
 		t.Errorf("message = %q", jstr(r, "error", "message"))
 	}
 

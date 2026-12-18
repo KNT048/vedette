@@ -369,6 +369,25 @@ func (o *Ops) netBackend() (*api.NetUnmanaged, string) {
 	return first, msg
 }
 
+// netplanHandoverMarker is what install.sh --network-handover leaves in the installer's state directory.
+const netplanHandoverMarker = "var/lib/vedette-install/netplan-handover"
+
+// spanByNetplan says whether the SPAN card belongs to net.apply (the netplan the host writes) instead of net.span: the host may
+// write the network (netBackend is nil) AND it has taken the network over, which is its own 90-vedette.yaml as a regular file or the
+// installer's hand-over marker. A box with netplan installed and empty netplan directories (a Debian with ifupdown, which the
+// package's dependency gives /usr/sbin/netplan) was never handed over: the host sets its SPAN card through the card's owner.
+func (o *Ops) spanByNetplan() bool {
+	if u, _ := o.netBackend(); u != nil {
+		return false
+	}
+	for _, p := range []string{netplanDirs[0] + "/" + netplanName, netplanHandoverMarker} {
+		if st, err := os.Lstat(o.path(p)); err == nil && st.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
+
 // printableName is a file name as text a screen can show: invalid UTF-8 and control characters become "?".
 func printableName(n string) string {
 	return strings.Map(func(r rune) rune {

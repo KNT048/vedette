@@ -400,6 +400,9 @@ func (s *Service) storeNVDPage(ctx context.Context, rp *recentPull, recs []NVDRe
 			return err
 		}
 		ret.gapsOnly = rp.gapsOnly
+		if ret.old, err = s.oldAdmitOf(ctx, now); err != nil {
+			return err
+		}
 		w, err := writeNVDRecords(ctx, tx, recs, ret, now)
 		if err != nil {
 			return fmt.Errorf("feeds: store NVD records: %w", err)
@@ -433,6 +436,11 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 	before, err := s.st.kevNVDCount(ctx)
 	if err != nil {
 		return p, err
+	}
+	if recentGap(saved, src.URL, now) { // NVD's changes since the data's end are out of reach: the older CVEs fill again with the window
+		if err := s.dropOldTier(ctx, now); err != nil {
+			return p, err
+		}
 	}
 	rp := &recentPull{src: src, run: &nvdRun{}, kevFirst: before == 0}
 	cur := recentStart(saved, src.URL, have, now)
@@ -570,7 +578,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 	if err != nil {
 		return p, err
 	}
-	if err := writeDB(ctx, s.DB, func(tx *sql.Tx) error { return pruneCatalogue(ctx, tx, now, pinned) }); err != nil {
+	if err := s.prune(ctx, now, pinned); err != nil {
 		return p, err
 	}
 	all, ranged, err := s.st.recentCount(ctx, now)
@@ -595,6 +603,9 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 		line += " " + mirrorNote(rp.mirrorFrom, orgtime.At(ctx, s.Zone))
 	} else if rp.mirrorWhy != "" {
 		line += " NVD's copy on GitHub was not used (" + rp.mirrorWhy + "); Vedette read NVD's API instead."
+	}
+	if s.oldTierFallback.Load() {
+		line += " Older CVEs of your devices' software are not kept: no pass has counted every device yet."
 	}
 	s.mirrorTidy(ctx, now)
 	p.out.Note = strings.TrimSpace(line + " " + p.out.Note)
@@ -643,7 +654,15 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 	if err != nil {
 		return err
 	}
-	everyAge := false // this walk is the one the every-age switch owes: its start is noted once its first page is stored
+	everyAge := false           // this walk is the one the every-age switch owes: its start is noted once its first page is stored
+	oldFill := false            // this read of NVD's set is the second phase of the old tier's fill (oldtier.go): it ends the fill
+	if walkRunning(walk, url) { // a walk that went on after a restart ends the fill only when it began after the fill did
+		owed, since, err := s.oldNVDOwed(ctx)
+		if err != nil {
+			return err
+		}
+		oldFill = owed && !walk.From.Before(since)
+	}
 	if !walkRunning(walk, url) {
 		w, err := s.st.Window(ctx, now)
 		if err != nil {
@@ -662,7 +681,10 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 		if err != nil {
 			return err
 		}
-		if !everyAge && !reader && (n < walkMissing || walk != nil && walk.URL == url && now.Sub(walk.Until) < walkAgain) {
+		if oldFill, _, err = s.oldNVDOwed(ctx); err != nil {
+			return err
+		}
+		if !everyAge && !reader && !oldFill && (n < walkMissing || walk != nil && walk.URL == url && now.Sub(walk.Until) < walkAgain) {
 			return s.askMissing(ctx, rp, now, waitTurn, missingPerPull, false)
 		}
 		if !reader { // a walk that only fills gaps: NVD's copy on GitHub does it in minutes (a re-read of rows written before needs the API)
@@ -679,6 +701,11 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 				return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
 					if err := saveNVDCursor(ctx, tx, selectorWalk, end); err != nil {
 						return err
+					}
+					if oldFill {
+						if err := oldTierEnd(ctx, tx, now); err != nil {
+							return err
+						}
 					}
 					if everyAge {
 						return saveNVDCursor(ctx, tx, selectorWalkEveryAge, recentCursor{URL: url, Mode: modeDone, From: now, To: now, Until: now})
@@ -752,6 +779,11 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 		cur = next
 		if done { // every record of NVD's set is now read by the current reader, when it started the walk
 			return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
+				if oldFill {
+					if err := oldTierEnd(ctx, tx, now); err != nil {
+						return err
+					}
+				}
 				mark, err := nvdCursorTx(ctx, tx, selectorWalkReader)
 				if err != nil || mark == nil || mark.URL != walkReaderURL(url) || mark.Mode != modeWalk {
 					return err

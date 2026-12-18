@@ -78,10 +78,13 @@ type Coverage struct {
 	Pairs   int       `json:"pairs"`   // (line, CVE) the catalogue relates on them
 	// OutsideWindow is how many CVEs of the pass's match set (CVEs naming a product the devices run) are outside the reporting window
 	// with no finding holding them (window.go): read for a sure finding only, neither decided nor undecided, not in Pairs.
-	OutsideWindow int              `json:"outside_window"`
-	Decided       []CoverageSource `json:"decided"`  // by source, the most pairs first
-	Possible      []CoverageCause  `json:"possible"` // by cause, the most first
-	Identity      []CoverageMethod `json:"identity"` // by method, in IdentityMethods order
+	OutsideWindow int `json:"outside_window"`
+	// OlderLoading: the first fill of the older CVEs of the devices' software is owed or under way (feeds old tier), so their findings
+	// are still to come. Read when the coverage is asked, never part of a pass's counts.
+	OlderLoading bool             `json:"older_loading"`
+	Decided      []CoverageSource `json:"decided"`  // by source, the most pairs first
+	Possible     []CoverageCause  `json:"possible"` // by cause, the most first
+	Identity     []CoverageMethod `json:"identity"` // by method, in IdentityMethods order
 	// NoFix is the pairs of Decided's CoverageDistroNoFix (affected, no fix from the distribution yet, no finding) by the distribution's
 	// reason, in NoFixReasons order (the lowest priorities last); a reason with no pair is left out.
 	NoFix []CoverageNoFix `json:"no_fix"`
@@ -386,6 +389,14 @@ const coverageKeep = 30
 // Coverage is the decision coverage of the last match pass: the one this service ran, else the newest stored (a pass before the box
 // restarted); false (every count 0) when there is none.
 func (s *Service) Coverage(ctx context.Context) (Coverage, bool, error) {
+	c, ok, err := s.lastCoverage(ctx)
+	if s.cfg.OlderLoading != nil { // not part of the pass: a fill of the older CVEs that is owed or under way now
+		c.OlderLoading = s.cfg.OlderLoading(ctx)
+	}
+	return c, ok, err
+}
+
+func (s *Service) lastCoverage(ctx context.Context) (Coverage, bool, error) {
 	if c, ok := s.covers.get(); ok {
 		return c, true, nil
 	}

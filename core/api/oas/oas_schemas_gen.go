@@ -97938,6 +97938,11 @@ type FindingsGetFindingsCoverageOK struct {
 	// The pairs of decided by distro_no_fix (affected, no fix from the distribution yet, no finding) by
 	// the distribution's reason, in that order; a reason with no pair is left out.
 	NoFix []FindingsGetFindingsCoverageOKNoFixItem `json:"no_fix"`
+	// The first fill of the older CVEs of the devices' software (published before the reporting window) is
+	// owed or under way, so findings of them are still to come: true until the box has read the CVE
+	// Program's and NVD's whole lists once for the products the devices run, and again for a product it
+	// gains.
+	OlderLoading bool `json:"older_loading"`
 	// Older CVEs naming a product the devices run (outside the reporting window: published before the last
 	// 12 months, no evidence of exploitation in the wild, no public exploit in that time) that the pass
 	// checked only for an affected version and that opened nothing: a line that runs an affected version
@@ -97988,6 +97993,11 @@ func (s *FindingsGetFindingsCoverageOK) GetLines() int {
 // GetNoFix returns the value of NoFix.
 func (s *FindingsGetFindingsCoverageOK) GetNoFix() []FindingsGetFindingsCoverageOKNoFixItem {
 	return s.NoFix
+}
+
+// GetOlderLoading returns the value of OlderLoading.
+func (s *FindingsGetFindingsCoverageOK) GetOlderLoading() bool {
+	return s.OlderLoading
 }
 
 // GetOutsideWindow returns the value of OutsideWindow.
@@ -98043,6 +98053,11 @@ func (s *FindingsGetFindingsCoverageOK) SetLines(val int) {
 // SetNoFix sets the value of NoFix.
 func (s *FindingsGetFindingsCoverageOK) SetNoFix(val []FindingsGetFindingsCoverageOKNoFixItem) {
 	s.NoFix = val
+}
+
+// SetOlderLoading sets the value of OlderLoading.
+func (s *FindingsGetFindingsCoverageOK) SetOlderLoading(val bool) {
+	s.OlderLoading = val
 }
 
 // SetOutsideWindow sets the value of OutsideWindow.

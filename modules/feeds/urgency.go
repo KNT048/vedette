@@ -276,6 +276,24 @@ func ReadSourceNames(ctx context.Context, q *sql.DB) (map[string]string, error) 
 	return out, errors.Join(rows.Err(), rows.Close())
 }
 
+// OldTierFilled is when the last fill of the older CVEs of the devices' software ended (the old tier: Store.OldTierFilled); zero before
+// one has. Findings the fill brings are told as one first-run summary.
+func (r *UrgencyReader) OldTierFilled(ctx context.Context) (time.Time, error) {
+	var at sql.NullString
+	err := r.q.QueryRowContext(ctx, `SELECT win_to FROM feeds_nvd_cursor WHERE selector = ? AND mode = ?`, selectorOldTier, modeDone).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && !at.Valid {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, fmt.Errorf("feeds: old tier load: %w", err)
+	}
+	t, err := parseTS(at.String)
+	if err != nil {
+		return time.Time{}, nil //nolint:nilerr // an unreadable time is no known load
+	}
+	return t, nil
+}
+
 // CatalogueLoaded is when the catalogue's first load ended: the later of the first good pulls of the catalogue's two feeds (NVD's CVEs
 // of the last 12 months, the CVE records) that have one; zero before either has. A device's findings of old flaws appear then.
 func (r *UrgencyReader) CatalogueLoaded(ctx context.Context) (time.Time, error) {

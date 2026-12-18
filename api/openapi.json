@@ -60072,6 +60072,10 @@
                       "maximum": 9007199254740991,
                       "description": "Older CVEs naming a product the devices run (outside the reporting window: published before the last 12 months, no evidence of exploitation in the wild, no public exploit in that time) that the pass checked only for an affected version and that opened nothing: a line that runs an affected version gets a finding, any other line is asked nothing, so they are neither decided nor undecided and not in pairs. 0 while CVEs of every age are reported"
                     },
+                    "older_loading": {
+                      "type": "boolean",
+                      "description": "The first fill of the older CVEs of the devices' software (published before the reporting window) is owed or under way, so findings of them are still to come: true until the box has read the CVE Program's and NVD's whole lists once for the products the devices run, and again for a product it gains"
+                    },
                     "decided": {
                       "type": "array",
                       "items": {
@@ -60387,6 +60391,7 @@
                     "lines",
                     "pairs",
                     "outside_window",
+                    "older_loading",
                     "decided",
                     "possible",
                     "identity",

@@ -159,7 +159,8 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 		if list, err = m.catalogue(ctx, findings.NewMatchScope(all, nil)); err != nil {
 			return exposure.Matches{}, nil, err
 		}
-		// a CVE outside the reporting window is set aside here as findings' matcher sets it aside on a device
+		// a CVE outside the reporting window is set aside here: findings' matcher reads one only on a device line that holds a finding
+		// of it, and a service on the public IP holds none
 		list = slices.DeleteFunc(slices.Clone(list), func(v findings.Vuln) bool { return v.OutsideWindow })
 	}
 	byCVE := make(map[string]*findings.Vuln, len(list))

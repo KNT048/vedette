@@ -173,6 +173,9 @@ func historyEntry(e Event) HistoryEntry {
 		if e.Detail.Why == WhyDetectedAgain && e.Detail.By != "" {
 			h.Note = "The version was set back by " + e.Detail.By + "."
 		}
+		if e.Detail.Why == WhyDetectedAgain && e.Detail.Note != "" {
+			h.Note = strings.TrimSpace(h.Note + " " + e.Detail.Note)
+		}
 	case EvAcceptanceExpire:
 		h.Action = "reopened"
 		h.Note = "Risk acceptance expired (accepted by " + e.Detail.From + " until " + e.Detail.AcceptedUntil + ")."

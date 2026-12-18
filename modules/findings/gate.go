@@ -14,8 +14,8 @@ import (
 // the only triggers that close such a finding (TrGone) or keep a close made before the gate (TrRecheck); checkVerdictOf is the only
 // way a check of a vendor's document is settled "not affected". Everything else produces evidence (Proof, Blocker) and reads
 // decisions. TestClosingGate_OneCloser (package closinggate) type-checks every source file of the module and fails when any other
-// file gives a Decision or a gate answer the state not_affected, gives a trigger the kind gone or recheck (the reporting window's exit
-// in window.go and the state machine's list of kinds apart), settles a check "not affected", or returns the matcher's "not affected"
+// file gives a Decision or a gate answer the state not_affected, gives a trigger the kind gone or recheck (the state machine's list
+// of kinds apart), settles a check "not affected", or returns the matcher's "not affected"
 // without the proofs the gate reads (Match.gate).
 
 // GateState is the gate's decision on one (installation, CVE) pair.

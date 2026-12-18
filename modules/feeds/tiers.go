@@ -192,7 +192,8 @@ func (s *Store) recentProducts(ctx context.Context, cve string) ([]string, bool,
 // tierCVEs lists the catalogue's CVEs the match pass reads (the distribution feeds keep their rows of the devices' packages for these,
 // DistroWant.Tier): the match pass's own set (the wiring's MatchSet: a CVE of the catalogue that OutsideWindow does not set aside),
 // whether NVD has analysed it yet or not, so a pair the matcher reaches never lacks the distribution's word because the pull left its
-// CVE out. ready is false while nvd-recent is not loaded: the set is then what the catalogue holds now (it never shrinks below what the
+// CVE out. The pull adds the CVEs a finding pins (Deps.Pins), which the match pass reads on that finding's line whatever their age
+// (findings M-15). ready is false while nvd-recent is not loaded: the set is then what the catalogue holds now (it never shrinks below what the
 // match pass reads), and the pull keeps no record of the packages it kept them for, so the pull after the load runs in full
 // (distroPartial). About 112,000 short strings on a test box (2026-11-28).
 func (s *Store) tierCVEs(ctx context.Context, now time.Time) (map[string]bool, bool, error) {

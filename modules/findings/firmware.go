@@ -284,8 +284,31 @@ func (f *fwName) hardwareHolds(entry string) bool {
 	return ok && f.vendorIs(v) && productid.MatchModel(f.model, p) == productid.ModelExact
 }
 
-// scopeNames is the names of the firmware lines of a scope (MatchScope.fw): which catalogue products the devices' firmware may be.
-type scopeNames []*fwName
+// scopeNames is the firmware lines of a scope (MatchScope.fw) by maker: which catalogue products the devices' firmware may be. A site
+// of many devices of a few models costs per maker and model, not per device: each maker's verdict on a catalogue vendor is read once
+// (one fwName's memo, vendorIs), and each model once.
+type scopeNames map[string]*scopeMaker
+
+// scopeMaker is one maker's firmware lines of a scope: a name of the maker (its spellings and the memo of vendor verdicts) and the
+// distinct models (by ModelToken).
+type scopeMaker struct {
+	f      *fwName
+	models map[string]string // ModelToken -> model
+}
+
+// add puts firmware name f in the scope.
+func (sn scopeNames) add(f *fwName) {
+	m := sn[f.maker]
+	if m == nil {
+		m = &scopeMaker{f: f, models: map[string]string{}}
+		sn[f.maker] = m
+	}
+	if tok := productid.ModelToken(f.model); tok != "" {
+		if _, ok := m.models[tok]; !ok {
+			m.models[tok] = f.model
+		}
+	}
+}
 
 // keeps says whether the catalogue product a range names (a CPE's vendor and product as stored, or a record's) is one of the devices'
 // firmware lines' models.
@@ -294,9 +317,14 @@ func (sn scopeNames) keeps(vendor, product string) bool {
 		return false
 	}
 	vendor = strings.ReplaceAll(vendor, `\`, "")
-	for _, f := range sn {
-		if f.vendorIs(vendor) && productid.MatchModel(f.model, product) != productid.ModelNone {
-			return true
+	for _, m := range sn {
+		if !m.f.vendorIs(vendor) {
+			continue
+		}
+		for _, model := range m.models {
+			if productid.MatchModel(model, product) != productid.ModelNone {
+				return true
+			}
 		}
 	}
 	return false

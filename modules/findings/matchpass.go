@@ -40,7 +40,7 @@ type DistroPackage struct{ Distro, Release, Package string }
 
 // NewMatchScope collects the products of every software line of assets, the network OS they state included.
 func NewMatchScope(assets []Asset, pinned []string) MatchScope {
-	sc := MatchScope{keys: map[string]bool{}, records: map[string]bool{}, Pinned: pinned, devices: len(assets) > 0}
+	sc := MatchScope{keys: map[string]bool{}, records: map[string]bool{}, fw: scopeNames{}, Pinned: pinned, devices: len(assets) > 0}
 	seenPkg := map[DistroPackage]bool{}
 	for _, a := range assets {
 		if d, rel, pkgs := DevicePackages(a); d != "" {
@@ -63,7 +63,7 @@ func NewMatchScope(assets []Asset, pinned []string) MatchScope {
 			}
 			for _, id := range in.ids {
 				if id.fw != nil {
-					sc.fw = append(sc.fw, id.fw)
+					sc.fw.add(id.fw)
 					continue
 				}
 				if id.record {

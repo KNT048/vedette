@@ -1247,7 +1247,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   nothing to any reader (`entryFor`, `swInfo.owns`: no finding, no question of its own and no proof for the closing gate); a notation the generic comparison does not read is compared by its numbers (`CompareShaped`) only when every group of letters
   (a train, region or branch code) is equal in both, since a code is a name. A row of every version (NVD's with no range, a CVE record's from 0 with no end) opens nothing unless the CVE is on an exploited list.
   One firmware is one line (inventory `withoutRepeated`), so one CVE of one firmware is one finding. The scope keeps the rows of the model whatever
-  grammar they are written in (`MatchScope.Keep`), the candidates follow the maker's spellings (`withMakerCandidates`, `matchSet.vendorsOf`), and the
+  grammar they are written in (`MatchScope.Keep`; one verdict per maker and catalogue vendor, each model once, so a site of many devices costs per
+  maker and model), the candidates follow the maker's spellings (`withMakerCandidates`, `matchSet.vendorsOf`), and the
   device's stamp hashes the entries it reads, so a pull that adds a row for the model matches the device again. `TestFirmware_*`.
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
   states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person

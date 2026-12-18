@@ -207,6 +207,25 @@ func TestFirmware_ScopeKeepsTheModelsRows(t *testing.T) {
 	if sc.Keep("someoneelse", "ds-2cd2021g1-i_firmware", false) {
 		t.Error("another maker's row of the same name is kept")
 	}
+	// devices of one maker share its verdicts, and each model of it is kept
+	cams := []Asset{
+		fwDevice("Hikvision", "hikvision", "DS-2CD2021G1-I", "bc:ba:c2:0d:d3:40", "Hikvision firmware V5.5.83", "V5.5.83"),
+		fwDevice("Hikvision", "hikvision", "DS-2CD2423G0-IW", "bc:ba:c2:0d:d3:41", "Hikvision firmware V5.5.83", "V5.5.83"),
+		fwDevice("Hikvision", "hikvision", "DS-2CD2423G0-IW", "bc:ba:c2:0d:d3:42", "Hikvision firmware V5.5.83", "V5.5.83"),
+		fwDevice("Grandstream", "grandstream", "GXP1610", gxpMAC, "Grandstream GXP1610 firmware 1.0.4.152", "1.0.4.152"),
+	}
+	site := NewMatchScope(cams, nil)
+	for _, r := range [][2]string{{"hikvision", "ds-2cd2021g1-i_firmware"}, {"hikvision", "ds-2cd2423g0-iw_firmware"}, {"grandstream", "gxp1610_firmware"}} {
+		if !site.Keep(r[0], r[1], false) {
+			t.Errorf("a site's scope does not keep %s:%s", r[0], r[1])
+		}
+	}
+	if site.Keep("grandstream", "ds-2cd2423g0-iw_firmware", false) || site.Keep("hikvision", "gxp1610_firmware", false) {
+		t.Error("a model is kept under another maker")
+	}
+	if len(site.fw) != 2 || len(site.fw["hikvision"].models) != 2 {
+		t.Errorf("the scope holds %d makers, want 2 with Hikvision's two models once each", len(site.fw))
+	}
 	if sc.Empty() {
 		t.Error("a scope of a firmware line is not empty")
 	}

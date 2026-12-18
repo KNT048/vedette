@@ -79,3 +79,43 @@ func TestUPnPOnlyToAWorkerThatSaysIt(t *testing.T) {
 		cancel()
 	}
 }
+
+// Every way a job can end before the worker took it is "not sent" (ErrUPnPUnavailable): a job out of the grammar, a context already
+// ended, a context that ends while the job waits for its pickup. Once the worker took it, an end is not.
+func TestUPnPNotSentUntilTheWorkerTookIt(t *testing.T) {
+	t.Parallel()
+	d := sa.NewDispatcher(sa.DispatcherOptions{Tick: 10 * time.Millisecond})
+	if _, err := d.ActiveHeartbeat(t.Context(), &sensorlink.ActiveHeartbeat{Version: "1", UPnP: true}); err != nil {
+		t.Fatal(err)
+	}
+	bad := upnpTestJob()
+	bad.Targets = append(bad.Targets, bad.Targets[0]) // one address twice
+	if _, err := d.RunUPnP(t.Context(), bad); !errors.Is(err, sa.ErrUPnPUnavailable) {
+		t.Errorf("out of the grammar: %v", err)
+	}
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := d.RunUPnP(gone, upnpTestJob()); !errors.Is(err, sa.ErrUPnPUnavailable) {
+		t.Errorf("an ended context: %v", err)
+	}
+	waiting, cancel2 := context.WithTimeout(t.Context(), 50*time.Millisecond) // nobody polls: the job waits, then its context ends
+	defer cancel2()
+	if _, err := d.RunUPnP(waiting, upnpTestJob()); !errors.Is(err, sa.ErrUPnPUnavailable) {
+		t.Errorf("ended while waiting for the pickup: %v", err)
+	}
+	taken, cancel3 := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { _, err := d.RunUPnP(taken, upnpTestJob()); done <- err }()
+	for got := false; !got; {
+		rep, err := d.Jobs(t.Context(), time.Second, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = len(rep.Jobs) == 1
+	}
+	cancel3() // the worker has it: whatever ends it now, the GETs may have gone out
+	go func() { _, _ = d.Jobs(t.Context(), time.Second, nil) }()
+	if err := <-done; err == nil || errors.Is(err, sa.ErrUPnPUnavailable) {
+		t.Errorf("ended after the pickup: %v", err)
+	}
+}

@@ -56,12 +56,19 @@ type upnpReader struct {
 	jobs    []sensorlink.UPnPJob
 	answers map[string]sensorlink.UPnPAnswer
 	ready   bool
-	err     error // what RunUPnP returns instead of the answers (the job was handed to the worker unless ErrUPnPUnavailable)
+	err     error  // what RunUPnP returns instead of the answers (the job was handed to the worker unless ErrUPnPUnavailable)
+	during  func() // runs inside RunUPnP, outside the lock (a test cancelling the round's context while the job runs)
 }
 
 func (r *upnpReader) UPnPReady() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.ready }
 
 func (r *upnpReader) RunUPnP(_ context.Context, job sensorlink.UPnPJob) ([]sensorlink.UPnPAnswer, error) {
+	r.mu.Lock()
+	during := r.during
+	r.mu.Unlock()
+	if during != nil {
+		during()
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.jobs = append(r.jobs, job)
@@ -471,5 +478,56 @@ func TestUPnPAJobNeverHandedOverKeepsTheRequest(t *testing.T) {
 	e.round()
 	if e.rd.sent() != 2 || e.svc.UPnPStats().Asked != 1 {
 		t.Fatalf("%d jobs: the request was lost, or a job never sent counted against the hour", e.rd.sent())
+	}
+}
+
+// The round's context ends while the job runs (the module turned off, core stopping): what the job used up is still written, with a
+// context of its own: one audit row, the counters, the back-off. A job no worker took, ending the same way, puts the state back.
+func TestUPnPACancelledRoundStillRecordsTheJob(t *testing.T) {
+	t.Parallel()
+	for _, notSent := range []bool{false, true} {
+		e := newUPnPEnv(t)
+		ctx, cancel := context.WithCancel(e.ctx())
+		e.rd.during = cancel
+		e.rd.err = sa.ErrStopped
+		if notSent {
+			e.rd.err = sa.ErrUPnPUnavailable
+		}
+		e.announce(key1)
+		_ = e.svc.UPnPRound(ctx)
+		audits := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.upnp_read'`)
+		asked := e.count(`SELECT count(*) FROM sa_upnp WHERE last_get_at IS NOT NULL OR failures > 0 OR pending_url IS NULL`)
+		st := e.svc.UPnPStats()
+		switch {
+		case !notSent && (audits != 1 || asked != 1 || st.Asked != 1 || st.Failed[sensorlink.UPnPError] != 1 || e.count(`SELECT count(*) FROM sa_upnp WHERE next_at IS NOT NULL AND failures = 1`) != 1):
+			t.Errorf("sent: %d audit rows, %d asked, %+v", audits, asked, st)
+		case notSent && (audits != 0 || asked != 0 || st.Asked != 0):
+			t.Errorf("not sent: %d audit rows, %d devices left as asked, %+v", audits, asked, st)
+		}
+	}
+}
+
+// Two devices at one address (a DHCP lease that moved): one job never holds the address twice; the oldest request goes, the other
+// stays pending for a later round.
+func TestUPnPDuplicateAddressInOneRound(t *testing.T) {
+	t.Parallel()
+	e := newUPnPEnv(t)
+	const otherMAC = "02:00:5e:10:00:51"
+	e.inv.mu.Lock()
+	e.inv.card[otherMAC] = "a-old"
+	e.inv.ip["a-old"] = nasIP
+	e.inv.dec["a-old"] = sa.UPnPDecision{Allowed: true}
+	e.inv.mu.Unlock()
+	e.announce(key1)
+	e.tick(time.Second)
+	if err := e.svc.RecordLocations(e.ctx(), []observe.Location{{MAC: otherMAC, IP: nasIP, URL: nasLoc, Key: key2, HeardAt: e.now}}); err != nil {
+		t.Fatal(err)
+	}
+	e.round()
+	if e.rd.sent() != 1 || len(e.rd.jobs[0].Targets) != 1 || e.rd.jobs[0].Targets[0].MAC != nasMAC {
+		t.Fatalf("%+v", e.rd.jobs)
+	}
+	if n := e.count(`SELECT count(*) FROM sa_upnp WHERE asset_id = 'a-old' AND pending_url IS NOT NULL AND last_get_at IS NULL`); n != 1 {
+		t.Fatal("the second device's request did not wait")
 	}
 }

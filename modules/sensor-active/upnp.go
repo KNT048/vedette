@@ -291,6 +291,9 @@ func (s *Service) UPnPRound(ctx context.Context) error {
 	var targets []sensorlink.UPnPTarget
 	var rows []upnpRow
 	for _, r := range due {
+		if slices.ContainsFunc(targets, func(t sensorlink.UPnPTarget) bool { return t.IP == r.ip.String() }) {
+			continue // two devices at one address (a lease that moved): the oldest request goes, this one waits for a later round
+		}
 		d, err := s.upnpInv.UPnPPolicy(ctx, r.id)
 		if err != nil {
 			return err
@@ -361,6 +364,9 @@ func (s *Service) dropPending(ctx context.Context, id string) error {
 // middle of the job or a stop still leave the devices asked (every target then ends as error, counted and in the audit row). Only a
 // job no worker could take (ErrUPnPUnavailable) sent nothing: its rows say "not sent" and each device's state is put back.
 func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, rows []upnpRow) error {
+	// what the job used up is written whatever happens to ctx (the module turned off, core stopping): one context of its own for
+	// every write after the hand-over, and for the state put back when nothing was sent
+	wctx := store.Detach(ctx)
 	ids := make([]int64, len(targets))
 	start := s.clock().UTC()
 	if err := s.db.Write(ctx, func(tx *sql.Tx) error {
@@ -388,11 +394,11 @@ func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, 
 	answers, err := s.upnp.RunUPnP(jctx, sensorlink.UPnPJob{Targets: targets})
 	if errors.Is(err, ErrUPnPUnavailable) { // never handed to a worker: nothing was sent
 		for _, id := range ids {
-			s.finishProbe(ctx, id, "not sent: "+err.Error())
+			s.finishProbe(wctx, id, "not sent: "+err.Error())
 		}
-		return s.db.Write(store.Detach(ctx), func(tx *sql.Tx) error {
+		return s.db.Write(wctx, func(tx *sql.Tx) error {
 			for _, r := range rows {
-				if _, err := tx.ExecContext(ctx, `UPDATE sa_upnp SET last_get_at = ?2, outcome = ?3, failures = ?4, next_at = ?5 WHERE asset_id = ?1`,
+				if _, err := tx.ExecContext(wctx, `UPDATE sa_upnp SET last_get_at = ?2, outcome = ?3, failures = ?4, next_at = ?5 WHERE asset_id = ?1`,
 					r.id, r.lastGet, r.outcome, r.failures, r.nextAt); err != nil {
 					return err
 				}
@@ -417,13 +423,13 @@ func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, 
 		if j := slices.IndexFunc(answers, func(a sensorlink.UPnPAnswer) bool { return a.Target == t.IP }); j >= 0 {
 			a, note = answers[j], answers[j].Outcome
 		}
-		s.finishProbe(ctx, ids[i], note)
+		s.finishProbe(wctx, ids[i], note)
 		s.upnpStats.got(a.Outcome)
 		text := ""
 		if a.Outcome == sensorlink.UPnPOK && a.Desc != nil {
 			text = upnpText(*a.Desc)
 		}
-		if err := s.fetched(store.Detach(ctx), r, a.Outcome, now); err != nil {
+		if err := s.fetched(wctx, r, a.Outcome, now); err != nil {
 			return err
 		}
 		words = append(words, t.IP+" "+a.Outcome)
@@ -433,14 +439,14 @@ func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, 
 	}
 	if s.audit != nil {
 		detail := fmt.Sprintf("%d devices asked for their UPnP description: %s", len(words), strings.Join(words, ", "))
-		if err := s.db.Write(store.Detach(ctx), func(tx *sql.Tx) error {
-			return s.auditTx(ctx, tx, "system", "inventory.upnp_read", "-", detail)
+		if err := s.db.Write(wctx, func(tx *sql.Tx) error {
+			return s.auditTx(wctx, tx, "system", "inventory.upnp_read", "-", detail)
 		}); err != nil {
-			s.log.WarnContext(ctx, "sensoractive: the audit row of a UPnP description read was not written", "error", err)
+			s.log.WarnContext(wctx, "sensoractive: the audit row of a UPnP description read was not written", "error", err)
 		}
 	}
 	if len(says) > 0 && s.says != nil {
-		if err := s.says.RecordSays(ctx, says); err != nil {
+		if err := s.says.RecordSays(wctx, says); err != nil {
 			s.log.WarnContext(ctx, "sensoractive: the UPnP descriptions read were not kept", "count", len(says), "error", err)
 		}
 	}

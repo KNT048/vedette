@@ -39,28 +39,34 @@ func (d *Dispatcher) UPnPReady() bool {
 	return d.haveBeat && d.fresh(now) && d.upnp && d.upnpSlot.overrun == ""
 }
 
-// RunUPnP implements UPnPReader.
+// RunUPnP implements UPnPReader. Every error before the worker took the job (the grammar, a worker that cannot take it, a context
+// that ended before or while the job waited for its pickup) wraps ErrUPnPUnavailable: nothing was sent. Any other error comes after
+// the hand-over, when the GETs may have gone out.
 func (d *Dispatcher) RunUPnP(ctx context.Context, job sensorlink.UPnPJob) ([]sensorlink.UPnPAnswer, error) {
 	if err := checkUPnPJob(&job); err != nil {
-		return nil, fmt.Errorf("sensoractive: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrUPnPUnavailable, err)
 	}
 	if !d.UPnPReady() {
 		return nil, ErrUPnPUnavailable
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrUPnPUnavailable, err)
 	}
 	spec := job
 	spec.Targets = slices.Clone(job.Targets)
 	j := &djob{spec: sensorlink.Job{ID: randomHex(), Kind: sensorlink.KindUPnP, UPnP: &spec}}
-	if err := d.await(ctx, d.upnpSlot, j); err != nil {
-		if errors.Is(err, ErrWorkerUnavailable) {
+	err := d.await(ctx, d.upnpSlot, j)
+	if err == nil {
+		err = j.err
+	}
+	if err != nil {
+		d.mu.Lock()
+		taken := !j.deliveredAt.IsZero() // set when a poll handed the job to the worker
+		d.mu.Unlock()
+		if !taken || errors.Is(err, ErrWorkerUnavailable) {
 			return nil, fmt.Errorf("%w: %w", ErrUPnPUnavailable, err)
 		}
 		return nil, err
-	}
-	if j.err != nil {
-		return nil, j.err
 	}
 	res := j.res
 	switch {

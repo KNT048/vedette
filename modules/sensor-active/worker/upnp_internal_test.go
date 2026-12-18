@@ -398,3 +398,27 @@ func TestUPnPJobOutOfTheGrammarIsRefused(t *testing.T) {
 		t.Fatal("a refused job connected")
 	}
 }
+
+// With no ARP entry yet the connection is opened (it makes one), and the card is checked before the first byte of the request: another
+// card's closes it unused; the job's card gets the request.
+func TestUPnPFetchChecksTheCardTheConnectionLearnt(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		learnt  string
+		outcome string
+		hits    int32
+	}{{"02:00:5e:99:99:99", sensorlink.UPnPMACMoved, 0}, {devMAC, sensorlink.UPnPOK, 1}} {
+		d := newDevice(t, false, serveDoc(miniDLNADesc))
+		nw := d.net(devMAC)
+		var calls atomic.Int32
+		nw.ARP = func(netip.Addr) (string, bool) {
+			if calls.Add(1) == 1 {
+				return "", false // before the connect: no entry
+			}
+			return c.learnt, true
+		}
+		if _, outcome := fetchUPnP(t.Context(), loc("http"), devMAC, nw); outcome != c.outcome || d.dials.Load() != 1 || d.hits.Load() != c.hits {
+			t.Errorf("learnt %s: %s, %d connections, %d requests", c.learnt, outcome, d.dials.Load(), d.hits.Load())
+		}
+	}
+}

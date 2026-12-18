@@ -75,11 +75,11 @@ func TestPassiveKindRoleBinding(t *testing.T) {
 			before := e.svc.SaysStats().Dropped
 			e.say(x)
 			dropped := e.svc.SaysStats().Dropped - before
-			if passive := observe.SaysRoleOf(k) == observe.SaysFromPassive; passive != (role == observe.SaysFromPassive) && dropped == 0 {
-				t.Errorf("kind %s (role %s) accepted from %s", k, observe.SaysRoleOf(k), role)
+			if !observe.SaysAllowed(k, role) && dropped == 0 {
+				t.Errorf("kind %s accepted from %s", k, role)
 			}
-			if wrong := e.count(`SELECT count(*) FROM inv_says WHERE kind = ? AND role <> ?`, string(k), string(observe.SaysRoleOf(k))); wrong != 0 {
-				t.Errorf("kind %s kept from the wrong role", k)
+			if wrong := e.wrongRoleRows(); wrong != "" {
+				t.Errorf("kept from a role that may not send the kind: %s", wrong)
 			}
 		}
 	}
@@ -412,5 +412,45 @@ func TestLateNameMasksKeptTexts(t *testing.T) {
 	}
 	if !strings.Contains(got, "lldp - - MikroTik RouterOS") { // the kept device's own name is "Front desk": "Lobby camera" comes only with the merge
 		t.Errorf("texts after the merge: %s", got)
+	}
+}
+
+// wrongRoleRows lists the kept rows whose role may not send their kind ("" when none).
+func (e *env) wrongRoleRows() string {
+	e.t.Helper()
+	rows, err := e.db.Reader().QueryContext(e.ctx(), `SELECT kind, role FROM inv_says`)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var bad []string
+	for rows.Next() {
+		var k, r string
+		if err := rows.Scan(&k, &r); err != nil {
+			e.t.Fatal(err)
+		}
+		if !observe.SaysAllowed(observe.SaysKind(k), observe.SaysRole(r)) {
+			bad = append(bad, k+" from "+r)
+		}
+	}
+	return strings.Join(bad, ", ")
+}
+
+// An LLDP text names the device by its chassis MAC; once a join has put that MAC on the device as its chassis mark (an observation,
+// not a card of its own), the text still reaches the device, as an observation about the chassis MAC does.
+func TestPassiveSaysReachTheDeviceByItsChassisMAC(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.record(seenAt(rtCard, rtMain, "edge-gw")...)
+	id := e.idByMAC(rtCard)
+	e.tick(time.Minute)
+	e.record(lldp(rtBase, "edge-gw")...)
+	if e.devices() != 1 {
+		t.Fatalf("%d devices after the LLDP frame, want the router alone", e.devices())
+	}
+	text := "Juniper Networks, Inc. ex4200-48t Ethernet Switch, kernel JUNOS 15.1R7.9"
+	e.say(passiveSay(rtBase, observe.SaysLLDP, text, e.now))
+	if got := e.count(`SELECT count(*) FROM inv_says WHERE asset_id = ? AND kind = 'lldp'`, id); got != 1 {
+		t.Errorf("LLDP texts on the router: %d, want 1", got)
 	}
 }

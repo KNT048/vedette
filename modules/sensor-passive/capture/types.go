@@ -75,6 +75,7 @@ type Extract struct {
 	TLSSNI   bool
 	HTTPHost bool
 	Flows    bool
+	Headers  bool // the header reader (headers.go): the Server of on-link web replies, the User-Agent of SIP and web requests
 }
 
 // Filter is one exclusion rule (INV-7): Type is "cidr", "host" or "port".

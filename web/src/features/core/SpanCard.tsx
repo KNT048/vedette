@@ -18,7 +18,7 @@ import type { NetworkState, SpanConfig, SpanStatus } from './types'
 import { errorText } from '@/lib/errorText'
 
 const TONE: Record<SpanStatus['verdict'], StateTone> = { off: 'off', ok: 'ok', own_only: 'warn', no_traffic: 'warn', no_link: 'warn', sensor_unreachable: 'danger' }
-const EXTRACT = ['dns', 'tls_sni', 'http_host', 'flows'] as const
+const EXTRACT = ['dns', 'tls_sni', 'http_host', 'flows', 'headers'] as const
 
 /** Live health of the mirrored traffic with plain advice. Refreshes every 5 seconds. */
 function Status({ iface }: { iface: string | null }) {

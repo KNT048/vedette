@@ -118,6 +118,8 @@ type convVal struct {
 	starter flowKey
 	known   bool // false: the start was not seen and the ports do not tell (no direction is a flow)
 	last    time.Time
+	// inspected: the header reader looked at a message of this direction (0: the starter's, 1: the answer's) of the conversation
+	inspected [2]bool
 }
 
 // convOf is the key of the conversation of k: the same for both directions.
@@ -165,8 +167,12 @@ type Engine struct {
 	heard      *heardClock
 	askPort    *atomic.Uint32
 	asked      askedIDs
-	says       saysState // what devices stated about themselves (says.go)
-	saysQueued int       // says items in obs
+	says       saysState              // what devices stated about themselves (says.go)
+	saysQueued int                    // says items in obs
+	binds      map[netip.Addr]binding // on-link address to MAC, for the header reader (headers.go)
+	macAddrs   map[mac]macAddr        // MAC to the on-link address it was last bound to (headers.go)
+	hdrSec     int64                  // the second the header reader's budget counts in
+	hdrN       int
 }
 
 // newEngine compiles the filters and the own-address sets.
@@ -184,7 +190,7 @@ func newEngine(cfg engineConfig) (*Engine, error) {
 		ownMAC: map[mac]bool{}, ownIP: map[netip.Addr]bool{},
 		flows: map[flowKey]*flowVal{}, convs: map[flowKey]*convVal{}, sent: map[obsKey]time.Time{}, counters: map[string]uint64{},
 		others: map[mac]time.Time{}, seen: map[mac]time.Time{}, book: cfg.Devices, heard: cfg.Heard, askPort: cfg.AskPort, asked: cfg.Asked,
-		says: newSaysState(),
+		says: newSaysState(), binds: map[netip.Addr]binding{}, macAddrs: map[mac]macAddr{},
 	}
 	if e.book == nil {
 		e.book = newDeviceBook(bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour})
@@ -624,6 +630,9 @@ func (e *Engine) handleARP(f frame, now time.Time) {
 		return
 	}
 	e.noteDevice(a.senderMAC, now)
+	if a.senderIP.IsValid() {
+		e.noteBinding(a.senderIP, a.senderMAC, now) // the header reader's binding (headers.go)
+	}
 	e.add(now, a.senderMAC, a.senderIP, observe.MAC, a.senderMAC.String(), ConfMACBinding)
 	// An ARP probe (RFC 5227: sender address 0.0.0.0) asks whether the target address is free before the sender takes it: the
 	// address it is about to use (intended), not yet held, and maybe held by another machine (a conflict).
@@ -840,6 +849,8 @@ func (e *Engine) handleUDP(f frame, ip ipv4, u udpDatagram, now time.Time, toBox
 		e.handleBrowse(f, ip, u.payload, now)
 	case u.dport == ubntPort && ip.dst == limitedBroadcast:
 		e.handleUbnt(f, ip, u.payload, now)
+	case (u.sport == sipPort || u.dport == sipPort) && e.span && !f.lan && e.extract.Headers && !toBox:
+		e.readHeaders(f, ip, u.sport, u.dport, u.payload, now)
 	case u.dport == 53 && e.span && !f.lan && e.extract.DNS && !toBox:
 		e.handleDNSQuery(f, ip, u.payload, now)
 	}
@@ -951,6 +962,7 @@ func (e *Engine) handleDHCP(f frame, b []byte, now time.Time) {
 			return
 		}
 		if m.msgType == 5 && m.yourIP.IsValid() {
+			e.noteBinding(m.yourIP, m.clientMAC, now)
 			e.add(now, m.clientMAC, m.yourIP, observe.MAC, m.clientMAC.String(), ConfMACBinding)
 		}
 	}
@@ -1266,6 +1278,9 @@ func (e *Engine) handleDNSQuery(f frame, ip ipv4, b []byte, now time.Time) {
 }
 
 func (e *Engine) handleTCP(f frame, ip ipv4, t tcpSegment, now time.Time) {
+	if e.extract.Headers && len(t.payload) > 0 {
+		e.readHeaders(f, ip, t.sport, t.dport, t.payload, now)
+	}
 	switch {
 	case e.extract.TLSSNI && (t.dport == 443 || t.dport == 8443):
 		name, err := parseClientHelloSNI(t.payload)

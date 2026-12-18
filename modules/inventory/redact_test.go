@@ -239,6 +239,7 @@ func TestRedactionKeepsRecogReads(t *testing.T) {
 		{recog.HTTPServers, redactBanner, 752, 10},
 		{recog.RTSPServers, redactBanner, 15, 2},
 		{recog.SNMPSysDescr, redactSays, 1718, 23},
+		{recog.SIPUserAgents, redactBanner, 102, 16},
 	} {
 		n, lost := 0, 0
 		var list []string
@@ -276,22 +277,24 @@ func TestRedactionKeepsRecogReads(t *testing.T) {
 func TestSaysKindTable(t *testing.T) {
 	t.Parallel()
 	type row struct {
-		role observe.SaysRole
+		role []observe.SaysRole
 		file recog.File // "" : no Recog file finds the machine's name in it (an object id; a text read and never kept)
 		cap  int
 		read string // a text the deriver reads into something, to show the kind is read
 	}
 	table := map[observe.SaysKind]row{
-		observe.SaysSysDescr:   {observe.SaysFromSNMP, recog.SNMPSysDescr, 2, "Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)"},
-		observe.SaysSysObjID:   {observe.SaysFromSNMP, "", 2, "1.3.6.1.4.1.9.1.1208"},
-		observe.SaysLLDP:       {observe.SaysFromPassive, recog.SNMPSysDescr, 2, "MikroTik RouterOS 7.25.2 (stable) RB760iGS"},
-		observe.SaysCDP:        {observe.SaysFromPassive, recog.SNMPSysDescr, 2, "Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)"},
-		observe.SaysMDNS:       {observe.SaysFromPassive, recog.MDNSDeviceInfo, 8, "usb_MFG=Brother"},
-		observe.SaysDHCPVendor: {observe.SaysFromPassive, "", 2, "MSFT 5.0"},
-		observe.SaysSSDPServer: {observe.SaysFromPassive, recog.HTTPServers, 2, "Linux UPnP/1.0 Sonos/47.2-59120 (ZPS3)"},
-		observe.SaysHTTPServer: {observe.SaysFromScan, recog.HTTPServers, 2, "Linux UPnP/1.0 Sonos/47.2-59120 (ZPS3)"},
-		observe.SaysHTTPRealm:  {observe.SaysFromScan, "", 2, `Basic realm="DCS-930L"`},
-		observe.SaysRTSPServer: {observe.SaysFromScan, recog.RTSPServers, 1, "Hipcam RealServer/V1.0"},
+		observe.SaysSysDescr:   {[]observe.SaysRole{observe.SaysFromSNMP}, recog.SNMPSysDescr, 2, "Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)"},
+		observe.SaysSysObjID:   {[]observe.SaysRole{observe.SaysFromSNMP}, "", 2, "1.3.6.1.4.1.9.1.1208"},
+		observe.SaysLLDP:       {[]observe.SaysRole{observe.SaysFromPassive}, recog.SNMPSysDescr, 2, "MikroTik RouterOS 7.25.2 (stable) RB760iGS"},
+		observe.SaysCDP:        {[]observe.SaysRole{observe.SaysFromPassive}, recog.SNMPSysDescr, 2, "Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)"},
+		observe.SaysMDNS:       {[]observe.SaysRole{observe.SaysFromPassive}, recog.MDNSDeviceInfo, 8, "usb_MFG=Brother"},
+		observe.SaysDHCPVendor: {[]observe.SaysRole{observe.SaysFromPassive}, "", 2, "MSFT 5.0"},
+		observe.SaysSSDPServer: {[]observe.SaysRole{observe.SaysFromPassive}, recog.HTTPServers, 2, "Linux UPnP/1.0 Sonos/47.2-59120 (ZPS3)"},
+		observe.SaysHTTPServer: {[]observe.SaysRole{observe.SaysFromScan, observe.SaysFromPassive}, recog.HTTPServers, 2, "Linux UPnP/1.0 Sonos/47.2-59120 (ZPS3)"},
+		observe.SaysSIPUA:      {[]observe.SaysRole{observe.SaysFromPassive}, recog.SIPUserAgents, 2, "Grandstream GXP1610 1.0.4.152"},
+		observe.SaysWebUA:      {[]observe.SaysRole{observe.SaysFromPassive}, "", 4, "Linux"},
+		observe.SaysHTTPRealm:  {[]observe.SaysRole{observe.SaysFromScan}, "", 2, `Basic realm="DCS-930L"`},
+		observe.SaysRTSPServer: {[]observe.SaysRole{observe.SaysFromScan}, recog.RTSPServers, 1, "Hipcam RealServer/V1.0"},
 	}
 	raw, err := os.ReadFile(filepath.Join(reporoot.Dir(), "web/src/locales/en/inventory.json"))
 	if err != nil {
@@ -320,8 +323,10 @@ func TestSaysKindTable(t *testing.T) {
 			t.Errorf("kind %s has no row in this table: decide its role, file, cap and words", k)
 			continue
 		}
-		if observe.SaysRoleOf(k) != r.role {
-			t.Errorf("kind %s: role %q, the table says %q", k, observe.SaysRoleOf(k), r.role)
+		for _, role := range []observe.SaysRole{observe.SaysFromSNMP, observe.SaysFromPassive, observe.SaysFromScan} {
+			if observe.SaysAllowed(k, role) != slices.Contains(r.role, role) {
+				t.Errorf("kind %s: role %s allowed %v, the table says the roles %v", k, role, observe.SaysAllowed(k, role), r.role)
+			}
 		}
 		if f, _ := saysFile(k); f != r.file {
 			t.Errorf("kind %s: saysFile %q, the table says %q", k, f, r.file)
@@ -344,6 +349,9 @@ func TestSaysKindTable(t *testing.T) {
 			got = d.maker(r.read)
 		case observe.SaysHTTPRealm, observe.SaysDHCPVendor:
 			got = d.read(k, "", r.read)
+		case observe.SaysWebUA: // no file: the token itself is the reading
+			fam, _, _, ok := webuaFamily([]saysRow{{text: r.read, lastSeen: "2026"}}, "")
+			got = derived{ok: ok && webuaFamilies[r.read], res: recog.Result{OS: fam}}
 		default:
 			got = d.read(k, "", redactKept(set, k, r.read, ownNames{}))
 		}
@@ -353,5 +361,57 @@ func TestSaysKindTable(t *testing.T) {
 	}
 	if len(table) != len(observe.SaysKinds()) {
 		t.Errorf("the table has %d rows for %d kinds: a kind was taken out of observe.SaysKinds", len(table), len(observe.SaysKinds()))
+	}
+}
+
+// What is kept, redacted again with the same names, comes back unchanged: the pass of a redaction revision and a hand-over at send
+// time (redactAgain) change nothing that today's rules already redacted. Over every example of the files kept texts are read against.
+func TestRedactAgainIsIdempotent(t *testing.T) {
+	t.Parallel()
+	set, err := recog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	makers := set.MakerNames()
+	names := []ownNames{{}, newOwnNames([]string{"office-sw1.example.com", "FPT", "Reception printer"}, []string{"QEMU virtual NIC"}, makers)}
+	checked := 0
+	for f, kinds := range map[recog.File][]observe.SaysKind{
+		recog.HTTPServers: {observe.SaysHTTPServer, observe.SaysSSDPServer}, recog.RTSPServers: {observe.SaysRTSPServer},
+		recog.SNMPSysDescr: {observe.SaysSysDescr, observe.SaysLLDP, observe.SaysCDP}, recog.SIPUserAgents: {observe.SaysSIPUA},
+		recog.MDNSDeviceInfo: {observe.SaysMDNS},
+	} {
+		for _, fp := range set.Fingerprints(f) {
+			for _, ex := range fp.Examples {
+				for _, k := range kinds {
+					for _, n := range names {
+						in := strings.Map(func(r rune) rune { // as a sender cleans it: no control characters
+							if r < 0x20 || r == 0x7f {
+								return ' '
+							}
+							return r
+						}, ex.Text)
+						once := redactAgain(set, k, in, n)
+						if once == "" {
+							continue
+						}
+						checked++
+						if twice := redactAgain(set, k, once, n); twice != once {
+							t.Errorf("%s %q: once %q, twice %q", k, ex.Text, once, twice)
+						}
+					}
+				}
+			}
+		}
+	}
+	for _, tok := range []string{"Linux", "Google Chrome OS"} {
+		if redactAgain(set, observe.SaysWebUA, tok, ownNames{}) != tok {
+			t.Errorf("a family token changed: %q", tok)
+		}
+	}
+	if redactAgain(set, observe.SaysWebUA, "Mozilla/5.0 (X11; Linux x86_64)", ownNames{}) != "" || redactAgain(set, observe.SaysDHCPVendor, "MSFT 5.0", ownNames{}) != "" {
+		t.Error("a text that is never kept was let through")
+	}
+	if checked < 4000 {
+		t.Fatalf("only %d texts checked", checked)
 	}
 }

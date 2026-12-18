@@ -10,7 +10,7 @@ export interface NetIface { name: string; role: IfaceRole; link: boolean; speed:
 export interface Management { mode: 'dhcp' | 'static'; address: string | null; prefix: number | null; gateway: string | null; dns: string[] }
 export interface SpanConfig {
   enabled: boolean; interface: string | null
-  extract: { dns: boolean; tls_sni: boolean; http_host: boolean; flows: boolean }
+  extract: { dns: boolean; tls_sni: boolean; http_host: boolean; flows: boolean; headers: boolean }
   filters: { type: 'cidr' | 'host' | 'port'; value: string }[]
   cpu_percent: number; memory_mb: number
 }
@@ -31,7 +31,7 @@ export interface SpanStatus { verdict: SpanVerdict; interface: string | null; pa
 /** A device that is switched on but not in the inventory (a printer nobody scanned yet): the box finds it with an ARP probe before it takes an address. */
 export const SILENT_DEVICES = ['192.168.10.77']
 export const CONFIRM_SECONDS = 300 // The admin signs in again at the new address (new origin, two-step), which takes more than 2 minutes
-const EXTRACT = { dns: true, tls_sni: true, http_host: true, flows: true }
+const EXTRACT = { dns: true, tls_sni: true, http_host: true, flows: true, headers: true }
 const LIMITS = { cpu_percent: 25, memory_mb: 512 }
 const ifaces = (span: boolean): NetIface[] => [
   { name: 'eth0', role: 'management', link: true, speed: '1 Gb/s', mac: '02:42:ac:11:00:a0', hears: 'own' },

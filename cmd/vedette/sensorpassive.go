@@ -101,7 +101,7 @@ func (n netHost) SpanOptions(ctx context.Context) (sensorlink.Extract, []sensorl
 	if err != nil {
 		return sensorlink.Extract{}, nil, err
 	}
-	x := sensorlink.Extract{DNS: s.Extract.DNS, SNI: s.Extract.TLSSNI, HTTP: s.Extract.HTTPHost, Flows: s.Extract.Flows}
+	x := sensorlink.Extract{DNS: s.Extract.DNS, SNI: s.Extract.TLSSNI, HTTP: s.Extract.HTTPHost, Flows: s.Extract.Flows, Headers: s.Extract.Headers}
 	f := make([]sensorlink.Filter, len(s.Filters))
 	for i, v := range s.Filters {
 		f[i] = sensorlink.Filter{Type: v.Type, Value: v.Value}

@@ -718,7 +718,8 @@ func TestContract_INV3_NoPayloadStored(t *testing.T) {
 			t.Errorf("no %s item in %d items", k, len(items))
 		}
 	}
-	dump := fmt.Sprintf("%+v %+v", items, e.sink.got)
+	saysRows, _ := e.says.rows() // the header reader's results (INV-13): a family token, never the request
+	dump := fmt.Sprintf("%+v %+v %+v", items, e.sink.got, saysRows)
 	dump += fmt.Sprintf("%+v %+v", e.devices(), e.observations())
 	for _, tbl := range []string{"core_audit", "sp_sensor", "sp_span_stat", "sp_seq"} {
 		rows, err := e.db.Reader().QueryContext(t.Context(), "SELECT * FROM "+tbl)

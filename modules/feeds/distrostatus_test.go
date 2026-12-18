@@ -186,8 +186,13 @@ VALUES ('CVE-2021-71037', 'custom', 'cisa-kev', 'Acme', 'Quillpad', 'x', '2026-0
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !ready || !maps.Equal(tier, read) {
-		t.Fatalf("the pull keeps %v\nthe matcher reads %v", slices.Sorted(maps.Keys(tier)), slices.Sorted(maps.Keys(read)))
+	for c := range read {
+		if !tier[c] {
+			t.Fatalf("the pull leaves out %s, which the matcher reads without any mark of the window", c)
+		}
+	}
+	if !ready || !maps.Equal(tier, every) { // every catalogue CVE, an older one the old tier keeps included (INV-22a)
+		t.Fatalf("the pull keeps %v\nthe catalogue holds %v", slices.Sorted(maps.Keys(tier)), slices.Sorted(maps.Keys(every)))
 	}
 	if has, err := e.svc.st.hasTierCVEs(t.Context(), now); err != nil || !has {
 		t.Fatalf("has tier CVEs: %v %v", has, err)

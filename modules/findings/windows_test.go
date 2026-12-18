@@ -406,3 +406,27 @@ func TestMatchAsset_UnknownFirstRevisionProvesNothing(t *testing.T) {
 		wantMatch(t, "Server 2022 23H2 ."+ubr, w, m, "nameonly", BasisProduct, SeverityMedium, "does not know the first public build of Windows Server 2022 23H2")
 	}
 }
+
+// Older CVEs of the devices' Windows release load into the match set (feeds old tier), marked outside the reporting window. They never
+// widen what the in-window entries are judged by: a release NVD names only in an older entry is still "not named" for the entry
+// that is compared (the guard of winNamed), and an older entry's fix builds give the device's build no month (winBuildMonth). Otherwise a
+// release Microsoft no longer lists, which only older CVEs name, would be proved "not affected" by a list that leaves it out.
+func TestMatchAsset_OlderEntriesDoNotChangeAnInWindowWindowsVerdict(t *testing.T) {
+	learnAugust2023(t)
+	pc := winPC(26100, false, "7092", "x64") // 24H2
+	older := nvdWindows("CVE-2024-30001", "2024-03-12", nvdRow{"windows_11_24h2", "*", "*", "10.0.26100.1000"})
+	older.OutsideWindow = true
+	w, m := oneMatch(t, pc, cve36884, true, older)
+	wantMatch(t, "named only by an older entry", w, m, "nameonly", BasisProduct, SeverityMedium, "has not named Windows 11 24H2")
+	if winNamed([]Vuln{cve36884, older}, "windows_11_24h2") {
+		t.Error("an older entry names the release for the guard")
+	}
+	d, ok := winDevice(rowInfo(pc.Software[0], pc))
+	if !ok {
+		t.Fatal("the device is no Windows release row")
+	}
+	withOld := winBuildMonth([]Vuln{older}, d)
+	if withOld != (winBuild{}) {
+		t.Errorf("an older entry gives the build the month %+v", withOld)
+	}
+}

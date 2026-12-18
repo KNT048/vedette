@@ -1,0 +1,423 @@
+package feeds
+
+import (
+	"context"
+	"database/sql"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/store"
+)
+
+var oldNow = time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+
+// acmeOnly keeps the one product the test devices run.
+func acmeOnly(vendor, product string, _ bool) bool { return vendor == "acme" && product == "box" }
+
+func oldRecord(cve string, published time.Time, vendor, product string) NVDRecord {
+	return NVDRecord{CVE: cve, Published: published, LastModified: published, Status: "Analyzed",
+		Affected: []AffectedRow{{CPE: "cpe:2.3:a:" + vendor + ":" + product + ":*:*:*:*:*:*:*:*", EndExcl: "2.0"}}}
+}
+
+// storeOld writes records as an NVD pull of the old tier does: the retention rule of now, the tier's admission on.
+func storeOld(t *testing.T, db *store.DB, now time.Time, keep func(string, string, bool) bool, recs ...NVDRecord) {
+	t.Helper()
+	if err := db.Write(t.Context(), func(tx *sql.Tx) error {
+		ret, err := retentionOf(t.Context(), tx, now, nil)
+		if err != nil {
+			return err
+		}
+		ret.old = oldAdmit{keep: keep, floor: now.AddDate(-oldFloorYears, 0, 0), cutoff: now.AddDate(0, 0, -windowDays)}
+		_, err = writeNVDRecords(t.Context(), tx, recs, ret, now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func hasCVE(t *testing.T, db *store.DB, cve string) bool {
+	t.Helper()
+	var n int
+	if err := db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM feeds_cve WHERE cve = ?`, cve).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n == 1
+}
+
+func prune(t *testing.T, db *store.DB, now time.Time, r pruneReach, pinned ...string) {
+	t.Helper()
+	if err := db.Write(t.Context(), func(tx *sql.Tx) error { return pruneCatalogueTier(t.Context(), tx, now, pinned, r) }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A pass that counted an older CVE keeps it for a week: a prune that finds it unreached 6 days later keeps it, one 8 days later drops it.
+func TestOldTier_PruneKeepsReachedForSevenDays(t *testing.T) {
+	t.Parallel()
+	db := migratedDB(t)
+	storeOld(t, db, oldNow, acmeOnly, oldRecord("CVE-2024-1001", oldNow.AddDate(-2, 0, 0), "acme", "box"))
+	if !hasCVE(t, db, "CVE-2024-1001") {
+		t.Fatal("the fill did not keep the older CVE of the devices' product")
+	}
+	prune(t, db, oldNow.Add(time.Hour), pruneReach{tier: true, ok: true, cves: []string{"CVE-2024-1001"}})
+	prune(t, db, oldNow.Add(6*24*time.Hour), pruneReach{tier: true, ok: true})
+	if !hasCVE(t, db, "CVE-2024-1001") {
+		t.Fatal("dropped 6 days after the pass that reached it")
+	}
+	prune(t, db, oldNow.Add(9*24*time.Hour), pruneReach{tier: true, ok: true})
+	if hasCVE(t, db, "CVE-2024-1001") {
+		t.Fatal("kept 8 days after the pass that reached it")
+	}
+	if n := count(t, db, `SELECT count(*) FROM feeds_cve_old`); n != 0 {
+		t.Fatalf("%d tier rows left after the CVE went", n)
+	}
+}
+
+// Until a pass has counted every device since the box started, nothing outside the window is dropped (the tier's CVEs are not known
+// to be unreached yet); a box with no pass hook prunes as it always did.
+func TestOldTier_NotReachedYetDefersPrune(t *testing.T) {
+	t.Parallel()
+	db := migratedDB(t)
+	storeOld(t, db, oldNow, acmeOnly, oldRecord("CVE-2024-1002", oldNow.AddDate(-2, 0, 0), "acme", "box"))
+	prune(t, db, oldNow.Add(time.Hour), pruneReach{tier: true, ok: true, cves: []string{"CVE-2024-1002"}})
+	// an outside CVE nothing keeps (written whole, as a test does)
+	write(t, db, func(tx *sql.Tx) error {
+		_, err := writeNVDRecords(t.Context(), tx, []NVDRecord{oldRecord("CVE-2024-1003", oldNow.AddDate(-2, 0, 0), "other", "thing")}, retention{all: true}, oldNow)
+		return err
+	})
+	prune(t, db, oldNow.Add(30*24*time.Hour), pruneReach{tier: true, ok: false})
+	for _, c := range []string{"CVE-2024-1002", "CVE-2024-1003"} {
+		if !hasCVE(t, db, c) {
+			t.Fatalf("%s dropped before a pass counted every device", c)
+		}
+	}
+	prune(t, db, oldNow.Add(30*24*time.Hour), pruneReach{tier: true, ok: true})
+	if hasCVE(t, db, "CVE-2024-1002") || hasCVE(t, db, "CVE-2024-1003") {
+		t.Fatal("older CVEs nothing reaches stay after a pass counted every device")
+	}
+	// no hook: the old rule
+	write(t, db, func(tx *sql.Tx) error {
+		_, err := writeNVDRecords(t.Context(), tx, []NVDRecord{oldRecord("CVE-2024-1004", oldNow.AddDate(-2, 0, 0), "other", "thing")}, retention{all: true}, oldNow)
+		return err
+	})
+	prune(t, db, oldNow, pruneReach{})
+	if hasCVE(t, db, "CVE-2024-1004") {
+		t.Fatal("a box without the tier keeps an older CVE")
+	}
+}
+
+// A CVE published more than ten years ago is never kept for the devices, however often a pass reaches it, and one inside the floor is.
+func TestOldTier_TenYearFloor(t *testing.T) {
+	t.Parallel()
+	db := migratedDB(t)
+	storeOld(t, db, oldNow, acmeOnly,
+		oldRecord("CVE-2016-2001", oldNow.AddDate(-11, 0, 0), "acme", "box"),
+		oldRecord("CVE-2018-2002", oldNow.AddDate(-9, 0, 0), "acme", "box"))
+	if hasCVE(t, db, "CVE-2016-2001") {
+		t.Fatal("the fill kept a CVE older than ten years")
+	}
+	if !hasCVE(t, db, "CVE-2018-2002") {
+		t.Fatal("the fill dropped a CVE of nine years ago")
+	}
+	// a stored one that crosses the floor goes at the next prune
+	write(t, db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_cve SET published = ? WHERE cve = 'CVE-2018-2002'`, oldNow.AddDate(-11, 0, 0).Format("2006-01-02T15:04:05.000Z"))
+		return err
+	})
+	prune(t, db, oldNow, pruneReach{tier: true, ok: true, cves: []string{"CVE-2018-2002"}})
+	if hasCVE(t, db, "CVE-2018-2002") {
+		t.Fatal("a CVE past the floor stays although a pass reached it")
+	}
+}
+
+// The fill admits a record only for a product the devices run: another vendor's old CVE, and an old CVE of the same vendor's other
+// product, are left out, for NVD's records and the CVE Program's alike.
+func TestOldTier_FillAdmitsByProductOnly(t *testing.T) {
+	t.Parallel()
+	db := migratedDB(t)
+	storeOld(t, db, oldNow, acmeOnly,
+		oldRecord("CVE-2023-3001", oldNow.AddDate(-3, 0, 0), "acme", "box"),
+		oldRecord("CVE-2023-3002", oldNow.AddDate(-3, 0, 0), "acme", "other"),
+		oldRecord("CVE-2023-3003", oldNow.AddDate(-3, 0, 0), "elsewhere", "box"))
+	if !hasCVE(t, db, "CVE-2023-3001") || hasCVE(t, db, "CVE-2023-3002") || hasCVE(t, db, "CVE-2023-3003") {
+		t.Fatalf("admitted by product: %v %v %v", hasCVE(t, db, "CVE-2023-3001"), hasCVE(t, db, "CVE-2023-3002"), hasCVE(t, db, "CVE-2023-3003"))
+	}
+	if n := count(t, db, `SELECT count(*) FROM feeds_cve_old WHERE cve = 'CVE-2023-3001'`); n != 1 {
+		t.Fatal("the admitted CVE is not noted in the tier")
+	}
+	// the CVE Program's records
+	rec := func(cve, vendor, product string) CVERecord {
+		return CVERecord{CVE: cve, State: RecordPublished, Published: oldNow.AddDate(-3, 0, 0), Updated: oldNow.AddDate(-3, 0, 0),
+			Ranges: []Range{{CVE: cve, Origin: OriginCNA, Vendor: vendor, Product: product, EndExcl: "2.0"}}}
+	}
+	write(t, db, func(tx *sql.Tx) error {
+		k, err := recordKeepOf(t.Context(), tx, oldNow, nil)
+		if err != nil {
+			return err
+		}
+		k.old = oldAdmit{keep: acmeOnly, floor: oldNow.AddDate(-oldFloorYears, 0, 0), cutoff: oldNow.AddDate(0, 0, -windowDays)}
+		_, err = writeRecords(t.Context(), tx, []CVERecord{rec("CVE-2023-3011", "acme", "box"), rec("CVE-2023-3012", "acme", "other")}, k, oldNow)
+		return err
+	})
+	if !hasCVE(t, db, "CVE-2023-3011") || hasCVE(t, db, "CVE-2023-3012") {
+		t.Fatalf("a CVE record is admitted by product: %v %v", hasCVE(t, db, "CVE-2023-3011"), hasCVE(t, db, "CVE-2023-3012"))
+	}
+	if n := count(t, db, `SELECT count(*) FROM feeds_cve_old WHERE cve = 'CVE-2023-3011'`); n != 1 {
+		t.Fatal("the admitted record's CVE is not noted in the tier")
+	}
+}
+
+// A fill is owed when the tier was never filled, or when a product the devices run is not in the scope of the last fill; a product name the
+// pass reads from a package is never in Reach.Products, so it asks for nothing. Not within a day of the last fill's start.
+func TestOldTier_FillOwedOnAGainedProductNotAPackage(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	products := []string{"acme:box"}
+	e.svc.Reach = func(context.Context) (Reach, bool, error) { return Reach{Keep: acmeOnly, Products: products}, true, nil }
+	ctx := t.Context()
+	owed := func() bool {
+		t.Helper()
+		got, err := e.svc.oldTierOwed(ctx, e.clock())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if !owed() {
+		t.Fatal("a tier never filled is not owed")
+	}
+	if err := e.svc.startOldTier(ctx, e.clock()); err != nil {
+		t.Fatal(err)
+	}
+	if owed() {
+		t.Fatal("owed while a fill is under way")
+	}
+	if err := e.svc.oldTierRecordsDone(ctx); err != nil {
+		t.Fatal(err)
+	}
+	write(t, e.db, func(tx *sql.Tx) error { return oldTierEnd(ctx, tx, e.clock().Add(time.Hour)) })
+	e.setNow(e.clock().Add(2 * 24 * time.Hour))
+	if owed() {
+		t.Fatal("owed for products the fill read")
+	}
+	// the package a device gained: findings' Products never names it, so the list is the same
+	if owed() {
+		t.Fatal("a package asked for a fill")
+	}
+	products = []string{"acme:box", "acme:gadget"}
+	if !owed() {
+		t.Fatal("a product the devices gained did not ask for a fill")
+	}
+	e.setNow(e.clock().Add(-47 * time.Hour)) // within a day of the last fill's start
+	if owed() {
+		t.Fatal("a second fill within a day of the first")
+	}
+	// no pass yet: nothing is owed
+	e.svc.Reach = func(context.Context) (Reach, bool, error) { return Reach{}, false, nil }
+	e.setNow(e.clock().Add(10 * 24 * time.Hour))
+	if owed() {
+		t.Fatal("a fill before the first pass that counted every device")
+	}
+}
+
+// The daily update stores a changed record of an older CVE the tier holds, and admits the one of a product the devices run that the
+// catalogue does not hold yet, the day NVD changes it.
+func TestOldTier_DailyUpdateAdmitsAChangedOldRecord(t *testing.T) {
+	t.Parallel()
+	db := migratedDB(t)
+	storeOld(t, db, oldNow, acmeOnly, oldRecord("CVE-2023-4001", oldNow.AddDate(-3, 0, 0), "acme", "box"))
+	later := oldNow.AddDate(0, 0, 20)
+	changed := oldRecord("CVE-2023-4001", oldNow.AddDate(-3, 0, 0), "acme", "box")
+	changed.LastModified = later
+	changed.Description = "re-analysed"
+	fresh := oldRecord("CVE-2022-4002", oldNow.AddDate(-4, 0, 0), "acme", "box")
+	fresh.LastModified = later
+	storeOld(t, db, later, acmeOnly, changed, fresh)
+	var d string
+	if err := db.Reader().QueryRowContext(t.Context(), `SELECT description FROM feeds_cve WHERE cve = 'CVE-2023-4001'`).Scan(&d); err != nil || d != "re-analysed" {
+		t.Fatalf("the changed record of a tier CVE: %q %v", d, err)
+	}
+	if !hasCVE(t, db, "CVE-2022-4002") {
+		t.Fatal("a changed older record of the devices' product was not admitted")
+	}
+	// the same update with the tier off (no pass yet) admits none of them
+	storeOld(t, db, later, nil, oldRecord("CVE-2021-4003", oldNow.AddDate(-5, 0, 0), "acme", "box"))
+	if hasCVE(t, db, "CVE-2021-4003") {
+		t.Fatal("admitted while the tier is off")
+	}
+}
+
+// A gap longer than NVD's change window drops the tier's CVEs that nothing else keeps (a pinned one stays) and the mark of the fill, so the
+// fill is owed again.
+func TestOldTier_GapDropsAndRefills(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ctx := t.Context()
+	e.svc.Reach = func(context.Context) (Reach, bool, error) { return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil }
+	e.svc.Pins = func(context.Context) ([]string, error) { return []string{"CVE-2023-5002"}, nil }
+	storeOld(t, e.db, oldNow, acmeOnly, oldRecord("CVE-2023-5001", oldNow.AddDate(-3, 0, 0), "acme", "box"), oldRecord("CVE-2023-5002", oldNow.AddDate(-3, 0, 0), "acme", "box"))
+	if err := e.svc.startOldTier(ctx, oldNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.oldTierRecordsDone(ctx); err != nil {
+		t.Fatal(err)
+	}
+	write(t, e.db, func(tx *sql.Tx) error { return oldTierEnd(ctx, tx, oldNow.Add(time.Hour)) })
+	url := "https://nvd.example.com/api"
+	cur := &recentCursor{URL: url, Mode: modeDone, From: oldNow, To: oldNow, Until: oldNow}
+	if recentGap(cur, url, oldNow.Add(30*24*time.Hour)) {
+		t.Fatal("a month is no gap")
+	}
+	if !recentGap(cur, url, oldNow.Add(70*24*time.Hour)) {
+		t.Fatal("70 days is a gap")
+	}
+	if err := e.svc.dropOldTier(ctx, oldNow.Add(70*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if hasCVE(t, e.db, "CVE-2023-5001") {
+		t.Fatal("an unpinned tier CVE survived the gap")
+	}
+	if !hasCVE(t, e.db, "CVE-2023-5002") {
+		t.Fatal("a pinned tier CVE was dropped")
+	}
+	e.setNow(oldNow.Add(70 * 24 * time.Hour))
+	if owed, err := e.svc.oldTierOwed(ctx, e.clock()); err != nil || !owed {
+		t.Fatalf("the fill after a gap: owed %v %v", owed, err)
+	}
+}
+
+// An older release's prune deletes the catalogue rows and the foreign key empties the tier: the next fill is owed though the scope has
+// its products; a fill that found nothing owes none again.
+func TestOldTier_RollbackCascadeOwesAFill(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ctx := t.Context()
+	e.svc.Reach = func(context.Context) (Reach, bool, error) { return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil }
+	fill := func(at time.Time) {
+		t.Helper()
+		if err := e.svc.startOldTier(ctx, at); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.svc.oldTierRecordsDone(ctx); err != nil {
+			t.Fatal(err)
+		}
+		write(t, e.db, func(tx *sql.Tx) error { return oldTierEnd(ctx, tx, at.Add(time.Hour)) })
+	}
+	// a fill that found nothing: no refill
+	fill(oldNow)
+	e.setNow(oldNow.Add(3 * 24 * time.Hour))
+	if owed, err := e.svc.oldTierOwed(ctx, e.clock()); err != nil || owed {
+		t.Fatalf("a fill that kept nothing owes another: %v %v", owed, err)
+	}
+	storeOld(t, e.db, oldNow, acmeOnly, oldRecord("CVE-2023-6001", oldNow.AddDate(-3, 0, 0), "acme", "box"))
+	fill(oldNow.Add(4 * 24 * time.Hour))
+	e.setNow(oldNow.Add(8 * 24 * time.Hour))
+	if owed, err := e.svc.oldTierOwed(ctx, e.clock()); err != nil || owed {
+		t.Fatalf("owed with the tier filled: %v %v", owed, err)
+	}
+	write(t, e.db, func(tx *sql.Tx) error { // what an older release's prune does
+		_, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve WHERE cve = 'CVE-2023-6001'`)
+		return err
+	})
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve_old`); n != 0 {
+		t.Fatalf("the foreign key left %d tier rows", n)
+	}
+	if owed, err := e.svc.oldTierOwed(ctx, e.clock()); err != nil || !owed {
+		t.Fatalf("an emptied tier owes no fill: %v %v", owed, err)
+	}
+}
+
+// The distribution feeds keep their rows for every catalogue CVE: one the window sets aside included, whether every age is reported or not.
+func TestOldTier_DistroKeepsEveryCatalogueCVE(t *testing.T) {
+	t.Parallel()
+	for _, everyAge := range []bool{false, true} {
+		e := newEnv(t)
+		storeOld(t, e.db, oldNow, acmeOnly, oldRecord("CVE-2023-7001", oldNow.AddDate(-3, 0, 0), "acme", "box"))
+		write(t, e.db, func(tx *sql.Tx) error { return saveWindow(t.Context(), tx, everyAge, "t", oldNow) })
+		var w Window
+		write(t, e.db, func(tx *sql.Tx) (err error) { w, err = windowOf(t.Context(), tx, oldNow); return })
+		rows, err := e.db.Reader().QueryContext(t.Context(), w.readSQL())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for rows.Next() {
+			var c string
+			if err := rows.Scan(&c); err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, c)
+		}
+		_ = rows.Close()
+		if !strings.Contains(strings.Join(got, " "), "CVE-2023-7001") {
+			t.Fatalf("every age %v: the tier's CVE is not in the distribution tier: %v", everyAge, got)
+		}
+	}
+}
+
+// No automatic path asks a source for an older CVE of the tier by its ID (INV-34): the fill reads whole lists, the daily update reads
+// the changes. A tier CVE that has no NVD record and no CVE record is the case a by-ID pass would pick up, as it does for a CVE a public
+// list names; here the origin fails the test on any path it does not declare, and the requests are counted besides.
+func TestOldTier_NeverAskedForByID(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.svc.DataDir = t.TempDir()
+	e.only(recentFeedID, cveOrgFeedID)
+	e.mirror(recentFeedID, o.url("/nvd"))
+	e.mirror(cveOrgFeedID, o.url("/repo"))
+	n := &catalogueNVD{byID: map[string]bool{}, busy: map[string]bool{}}
+	n.serve(o)
+	recordsCurrent(t, e, o)
+	o.serve("/repo/cves/deltaLog.json", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`[]`)) }) // no CVE changed
+	ctx := t.Context()
+	tier := []string{"CVE-2022-8001", "CVE-2021-8002", "CVE-2019-8003"}
+	for _, c := range tier {
+		n.byID[c] = true // NVD would answer if it were asked
+	}
+	write(t, e.db, func(tx *sql.Tx) error {
+		for _, c := range tier {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve (cve, published, updated_at) VALUES (?, '2021-03-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z')`, c); err != nil {
+				return err
+			}
+			if err := touchOld(ctx, tx, c, e.clock()); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	e.svc.Reach = func(context.Context) (Reach, bool, error) {
+		return Reach{CVEs: tier, Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil
+	}
+	if err := e.svc.startOldTier(ctx, e.clock()); err != nil { // the fill is done: the daily paths are what runs
+		t.Fatal(err)
+	}
+	if err := e.svc.oldTierRecordsDone(ctx); err != nil {
+		t.Fatal(err)
+	}
+	write(t, e.db, func(tx *sql.Tx) error { return oldTierEnd(ctx, tx, e.clock()) })
+	for range 3 {
+		for _, id := range []string{recentFeedID, cveOrgFeedID} {
+			if err := e.svc.Fetch(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.setNow(e.clock().Add(25 * time.Hour))
+	}
+	if got := n.requests("id "); len(got) != 0 {
+		t.Fatalf("NVD asked by ID for older CVEs: %v", got)
+	}
+	for _, h := range o.all() {
+		for _, c := range tier {
+			if strings.Contains(h.path, c) || strings.Contains(h.query, c) {
+				t.Fatalf("a request named an older CVE of the tier: %+v", h)
+			}
+		}
+	}
+	for _, c := range tier {
+		if !hasCVE(t, e.db, c) {
+			t.Fatalf("%s left the catalogue while a pass reached it", c)
+		}
+	}
+}

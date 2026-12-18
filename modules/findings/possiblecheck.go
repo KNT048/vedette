@@ -78,10 +78,13 @@ type ReadBudget struct {
 
 // CheckStop is a Propose error that stops the whole check (the AI unavailable, this month's budget reached): Reason is the sentence
 // a person reads. RetryAfter, when set, is when the AI can be asked again (the automatic research's share of the hour): the research
-// worker rests that long instead of researchPause when it is shorter.
+// worker rests that long instead of researchPause when it is shorter. DailyReads is set when today's automatic reads, or the
+// identifications' share of them, ran out: the work left is still pending (Identifier.ReportPending), unlike a stop for an AI that
+// cannot run.
 type CheckStop struct {
 	Reason     string
 	RetryAfter time.Duration
+	DailyReads bool
 }
 
 func (e *CheckStop) Error() string { return e.Reason }

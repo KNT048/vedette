@@ -28,8 +28,8 @@ func researchUntilHeld(t *testing.T, a *api) int {
 	t.Helper()
 	for n := 0; n < 1000; n++ {
 		if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
-			if !strings.Contains(err.Error(), "used up") {
-				t.Fatalf("automatic research %d: %v, want today's reads used up", n+1, err)
+			if !strings.Contains(err.Error(), "used up") && !strings.Contains(err.Error(), "kept for identifying software and devices") {
+				t.Fatalf("automatic research %d: %v, want today's reads used up or kept", n+1, err)
 			}
 			return n
 		}
@@ -49,6 +49,9 @@ func TestAutoRead_ResearchLeavesTheIdentificationsTheirPendingReads(t *testing.T
 	}
 	if n := researchUntilHeld(t, a); n != 7 {
 		t.Errorf("%d automatic researches ran, want 7: the last 3 reads are held for the identifications", n)
+	}
+	if _, err := a.svc.Research(a.ctx(), "system", researchReq); err == nil || !strings.Contains(err.Error(), "kept for identifying software and devices") {
+		t.Errorf("the research held by the reserve: %v, want it to say the reads are kept, not used up", err)
 	}
 	st := a.svc.AutoReadState(a.ctx())
 	if st.OtherLeft != 0 || st.IdentifyLeft != 3 || st.Left != 3 {

@@ -498,8 +498,9 @@ type identityDue struct {
 // first, then the most CVEs; stores what the box verified, and matches again the devices (devices: by name) whose lines got a product.
 // It returns how many names got one that opens. A budget or a missing profile stops it; what was stored stays. A call that fails after
 // it was sent costs its names a day's wait (identityFailedWait) and the run goes on with the next names; aiFailStreak such calls in a row
-// (a hook's refusal of a call's text aside) stop it. It reports the calls the names due need (Identifier.ReportPending) before it asks,
-// and again after, the calls of the names a stop left unasked.
+// (a hook's refusal of a call's text aside) stop it. It reports the calls the names due need (Identifier.ReportPending, at most one
+// run's) before it asks, and again when it ends, the calls of the names no call took: pending after today's reads ran out, none after
+// a stop of an AI that cannot run, so a lasting failure holds no read of the other jobs.
 func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[nameKey][]string) (int, error) {
 	names, err := s.cfg.Identifier.Products(ctx)
 	if err != nil {
@@ -547,13 +548,15 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 		}
 		return cmp.Or(strings.Compare(a.ask.key.publisher, b.ask.key.publisher), strings.Compare(a.ask.key.name, b.ask.key.name))
 	})
-	s.cfg.Identifier.ReportPending(identityCalls(len(due))) // every name due, the ones past this run's cap too
-	beyond := max(0, len(due)-identityAutoMax)
+	if len(due) == 0 {
+		s.cfg.Identifier.ReportPending(0)
+		return 0, nil
+	}
+	pending := len(due) // the names due that no call has taken yet, the ones past this run's cap too
+	s.cfg.Identifier.ReportPending(identityCalls(pending))
+	defer func() { s.cfg.Identifier.ReportPending(identityCalls(pending)) }()
 	if len(due) > identityAutoMax {
 		due = due[:identityAutoMax]
-	}
-	if len(due) == 0 {
-		return 0, nil
 	}
 	private, err := s.cfg.Identifier.PrivateNames(ctx)
 	if err != nil {
@@ -562,9 +565,7 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	scrub := newScrubber(private, commonProductWords(names))
 	linked := 0
 	touched := map[string]bool{}
-	streak := 0      // calls in a row that failed with no answer between (aiFailStreak, as the reading of advisories)
-	left := len(due) // the names due this run that no call has taken yet
-	defer func() { s.cfg.Identifier.ReportPending(identityCalls(left + beyond)) }()
+	streak := 0 // calls in a row that failed with no answer between (aiFailStreak, as the reading of advisories)
 	for i := 0; i < len(due); i += identityBatch {
 		batch := due[i:min(i+identityBatch, len(due))]
 		req := IdentifyRequest{}
@@ -579,9 +580,12 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 		ans, err := s.cfg.Identifier.Identify(ctx, SystemUser, req)
 		if err != nil {
 			if stop := (*CheckStop)(nil); errors.As(err, &stop) {
+				if !stop.DailyReads { // the AI cannot run now: nothing is held for it, the next run reports again
+					pending = 0
+				}
 				break // no profile, or a budget: what was stored stays, the rest waits for the next pass
 			}
-			left -= len(batch) // a call that reached the provider and failed: its names wait a day, not pending
+			pending -= len(batch) // a call that reached the provider and failed: its names wait a day, not pending
 			// the call failed after it was sent (an answer outside the schema, the provider): its names wait a day, the rest go on
 			keys := make([]nameKey, len(batch))
 			for k, d := range batch {
@@ -599,7 +603,7 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 			continue
 		}
 		streak = 0
-		left -= len(batch)
+		pending -= len(batch)
 		rows := verifyChoices(batch, ans, now)
 		if err := s.storeIdentities(ctx, rows); err != nil {
 			return linked, err
@@ -621,8 +625,11 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	return linked, nil
 }
 
-// identityCalls is the calls n names due need, identityBatch a call.
-func identityCalls(n int) int { return (n + identityBatch - 1) / identityBatch }
+// identityCalls is the calls n names due need, identityBatch a call, at most one run's (identityAutoMax): a larger backlog is reported
+// again by every run, so the reads held for it never exceed what the next run can use.
+func identityCalls(n int) int {
+	return min((n+identityBatch-1)/identityBatch, identityAutoMax/identityBatch)
+}
 
 // askAgain says whether the stored answer r is asked again with the candidates offered now: a product only when it left the
 // candidates; none or unsure after identityRecheck, or after identityNewTop when a candidate the answer was not offered entered the

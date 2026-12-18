@@ -898,10 +898,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   refusal aside) stop it, as in P-7 (`TestAIIdentity_FailingInARowStopsThePass`); a budget, the runaway fuse, a missing profile or an
   unreachable provider stops the run (the binary's `aiCallError`, the same rule as P-7). Every call that reached the
   provider counts toward the daily number, and the identification may use at most half of it (ai INV-6d). Each run reports the calls
-  its names due need (`Identifier.ReportPending`, at most 5 names a call) once it knows them, and again after it asked, the calls of
-  the names no call took (a budget's stop leaves them pending; nothing due reports 0), so the reading and the research leave those
+  its names due need (`Identifier.ReportPending`, at most 5 names a call, at most one run's calls) once it knows them, and again when
+  it ends, the calls of the names no call took (a stop because today's reads ran out, `CheckStop.DailyReads`, leaves them pending;
+  any other stop, such as an AI that is unavailable or unreachable, and nothing due report 0), so the reading and the research leave those
   reads of the day to it (ai INV-6d); a run the budget holds before it starts leaves the last report as it was
-  (`TestAIIdentity_ReportsPendingCalls`). `AutoIdentify` is held by the identification's own share (`ReadBudget.IdentifyReached`),
+  (`TestAIIdentity_ReportsPendingCalls`, `TestAIIdentity_ABigBacklogReportsOneRunsCalls`). `AutoIdentify` is held by the identification's own share (`ReadBudget.IdentifyReached`),
   not by what the reading may use (`Reached`) (`TestAIIdentity_RunsWhileOnlyTheOtherJobsReadsAreUsedUp`). The names sent
   have the box's device and account names, email addresses and user folders replaced (`scrubber`, `Identifier.PrivateNames`; a name that is
   one word of four letters or more that ten or more distinct catalogue products share, such as "linux" or "server", is left: it names products, not the customer,

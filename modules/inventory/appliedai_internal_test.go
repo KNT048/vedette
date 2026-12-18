@@ -490,24 +490,29 @@ func TestAIReportsPendingCalls(t *testing.T) {
 	for i := range 22 { // five calls' worth: one more than a pass makes
 		e.say("a1", "mdns", fmt.Sprintf("ty=Brother DCP-T%02d", i), e.now)
 	}
-	f.err = apierr.New(http.StatusTooManyRequests, "budget_reached", "used up")
+	f.err = apierr.New(http.StatusConflict, "ai_unavailable", "No AI model can explain findings now.")
 	e.pass()
-	if len(f.calls) != 1 || !slices.Equal(f.reports, []int{5, 5}) {
-		t.Errorf("calls %d, reports %v: a call refused for the budget leaves every text pending", len(f.calls), f.reports)
+	if len(f.calls) != 1 || !slices.Equal(f.reports, []int{4, 0}) {
+		t.Errorf("calls %d, reports %v: an AI that cannot run holds no read (at most one pass's calls before)", len(f.calls), f.reports)
+	}
+	f.err, f.reports = fmt.Errorf("%w: %w", ErrReadsUsedUp, apierr.New(http.StatusTooManyRequests, "budget_reached", "used up")), nil
+	e.pass()
+	if len(f.calls) != 2 || !slices.Equal(f.reports, []int{4, 4}) {
+		t.Errorf("calls %d, reports %v: a call refused for today's reads leaves every text pending, one pass's calls at most", len(f.calls), f.reports)
 	}
 	f.err, f.reports = nil, nil
 	e.pass()
-	if len(f.calls) != 5 || !slices.Equal(f.reports, []int{5, 1}) {
+	if len(f.calls) != 6 || !slices.Equal(f.reports, []int{4, 1}) {
 		t.Errorf("calls %d, reports %v: four calls answered, the two texts past them still pending", len(f.calls), f.reports)
 	}
 	f.reports = nil
 	e.pass()
-	if len(f.calls) != 6 || !slices.Equal(f.reports, []int{1, 0}) {
+	if len(f.calls) != 7 || !slices.Equal(f.reports, []int{1, 0}) {
 		t.Errorf("calls %d, reports %v: the last texts asked, nothing left", len(f.calls), f.reports)
 	}
 	f.reports = nil
 	e.pass()
-	if len(f.calls) != 6 || !slices.Equal(f.reports, []int{0, 0}) {
+	if len(f.calls) != 7 || !slices.Equal(f.reports, []int{0, 0}) {
 		t.Errorf("calls %d, reports %v: nothing due reports none", len(f.calls), f.reports)
 	}
 	f.reports, f.hold = nil, false

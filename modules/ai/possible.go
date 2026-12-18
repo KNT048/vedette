@@ -288,11 +288,28 @@ func (s *Service) FetchReferences(ctx context.Context, urls []string) []RefPage 
 // reads counts these rows.
 const autoReadSummary = "Read the vendor's statement"
 
-// dailyReadsReached is the automatic reading's own stop: today's number of reads (Settings.DailyReads) is used up; it goes on tomorrow.
+// dailyReadsReached is the automatic reading's own stop: today's number of reads (Settings.DailyReads), or the identifications' share
+// of it, is used up; it goes on tomorrow. It wraps ErrDailyReads.
 func (s *Service) dailyReadsReached() error {
 	wait := max(int(math.Ceil(s.meter.DayStart().AddDate(0, 0, 1).Sub(s.cfg.Clock()).Seconds())), 1)
-	return apierr.New(http.StatusTooManyRequests, "budget_reached", "Today's automatic AI reads of vendor advisories are used up; the reading goes on tomorrow. "+
-		"An administrator can change the number in Settings, AI.").With("retry_after", wait)
+	return dailyReadsError{apierr.New(http.StatusTooManyRequests, "budget_reached", "Today's automatic AI reads of vendor advisories are used up; the reading goes on tomorrow. "+
+		"An administrator can change the number in Settings, AI.").With("retry_after", wait)}
+}
+
+// ErrDailyReads marks the refusal of an automatic call because today's automatic reads, or the identifications' share of them, ran
+// out (a 429 budget_reached): the work it was for is still pending, unlike a stop of an AI that cannot run.
+var ErrDailyReads = errors.New("ai: today's automatic AI reads are used up")
+
+type dailyReadsError struct{ api *apierr.Error }
+
+func (e dailyReadsError) Error() string   { return e.api.Error() }
+func (e dailyReadsError) Unwrap() []error { return []error{e.api, ErrDailyReads} }
+
+// readsKeptForIdentification is the stop of an automatic caller other than the identifications when only the reads held for their
+// pending calls are left (AutoRead.Reserved): it goes on once they are used, or tomorrow.
+func readsKeptForIdentification() error {
+	return apierr.New(http.StatusTooManyRequests, "budget_reached", "The rest of today's automatic AI reads are kept for identifying software and devices; "+
+		"the research goes on when they are used, or tomorrow. An administrator can change the number in Settings, AI.")
 }
 
 // AutoRead is how the automatic reading of vendor advisories stands: on or off, today's number of reads, how many are left, and whether

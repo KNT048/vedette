@@ -1124,8 +1124,11 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 	if !st.Auto {
 		return apierr.New(http.StatusConflict, "ai_unavailable", "The automatic research of CVEs is switched off in Settings, AI.")
 	}
-	if st.OtherLeft <= 0 { // the last reads of the day are held for the identifications' pending calls (AutoRead.Reserved)
+	if st.Left <= 0 {
 		return s.dailyReadsReached()
+	}
+	if st.OtherLeft <= 0 { // the last reads of the day are held for the identifications' pending calls (AutoRead.Reserved)
+		return readsKeptForIdentification()
 	}
 	cfg := s.snap.Load().cfg
 	used, err := s.ResearchUsedMonth(ctx)

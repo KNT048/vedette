@@ -1725,7 +1725,9 @@ func buildServices(ctx context.Context, d *deps) error {
 		cfg.MatchPast = func(seq int64) bool { return d.Bus.Past(subFindingsMatch, seq) }
 		cfg.PendingFor = func(ctx context.Context, devices []string) (bool, error) { return matchPending(ctx, d, devices) }
 		cfg.BaselineFor = func(ctx context.Context, devices []string) ([]string, error) { return matchBaseline(ctx, d, devices) }
-		cfg.WaitingSince = func(ctx context.Context, devices []string) (map[string]time.Time, error) { return matchWaitingSince(ctx, d, devices) }
+		cfg.WaitingSince = func(ctx context.Context, devices []string) (map[string]time.Time, error) {
+			return matchWaitingSince(ctx, d, devices)
+		}
 	}
 	if d.Inventory != nil {
 		cfg.OthersChanged = d.Inventory.OthersChangedSoftware // "includes other changes": the software history since the write

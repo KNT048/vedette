@@ -196,7 +196,7 @@ func TestDeviceCheck_CheckingAndTheCounts(t *testing.T) {
 		}
 	}
 	// a-3 was never matched and a-1 has a new event waiting
-	e.svc.cfg.WaitingSince = func(_ context.Context, ids []string) (map[string]time.Time, error) {
+	e.svc.cfg.WaitingSince = func(_ context.Context, _ []string) (map[string]time.Time, error) {
 		return map[string]time.Time{"a-1": e.clock.Add(-time.Minute)}, nil
 	}
 	got := e.checks()

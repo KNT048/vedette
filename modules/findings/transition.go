@@ -368,11 +368,18 @@ func (t *transition) detected(d Detection) error {
 		if was.Via == ViaVersionMoved && d.MatchedVersion != was.ToVersion {
 			by = d.SetBy
 		}
+		note := "" // a close the reporting window made, which no longer closes anything (M-15), is undone with its reason
+		if was.Via == ViaOutsideWindow {
+			note = windowReopenNote
+		}
 		t.open()
-		t.emit(SystemUser, EvReopened, EventDetail{Why: WhyDetectedAgain, By: by})
+		t.emit(SystemUser, EvReopened, EventDetail{Why: WhyDetectedAgain, By: by, Note: note})
 	}
 	return nil
 }
+
+// windowReopenNote is the reopen note of a finding an earlier release closed as outside_window while the device was still affected.
+const windowReopenNote = "It was closed only because the CVE grew older than the reporting window; the device is still affected, so it is open again."
 
 // mitigationSeen marks a person's mitigation "not seen" when a network reading newer than their mark (and than the last sighting) still
 // reaches the flaw: a safe check that still finds it (on whatever port: it tries the flaw itself); when the mark knows the ports the
@@ -531,11 +538,10 @@ func (t *transition) gone(tr Trigger) error {
 	if via == ViaVersionMoved && (from == "" || to == "" || from == to) {
 		via = ViaDataCorrected // no version change to credit
 	}
-	if f.proofHolds() && (via == ViaDataCorrected || via == ViaDistroFixed || via == ViaOutsideWindow || via == ViaSharedWithdrawn) &&
+	if f.proofHolds() && (via == ViaDataCorrected || via == ViaDistroFixed || via == ViaSharedWithdrawn) &&
 		(f.Verified != VerifiedPerson || !tr.Corrected) {
 		// range data (or a question the match asks instead) does not undo what a safe check proved or a person confirmed, nor does the
-		// reporting window (a flaw proved on this device is reported whatever its age) or the shared feed withdrawing the research
-		// that found it; a newer reading of the device does
+		// shared feed withdrawing the research that found it; a newer reading of the device does
 		// (version_moved, removed), and a person's "not installed" or version correction
 		return nil
 	}

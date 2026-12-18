@@ -97877,11 +97877,11 @@ type FindingsGetFindingsHandledOKItemsItemHandled struct {
 	// the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 	// came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 	// was corrected: never patch credit); not_installed = a person said the software is not installed;
-	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-	// it is not affected, never patch credit.
+	// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+	// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+	// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+	// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 	Via FindingsGetFindingsHandledOKItemsItemHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -98109,11 +98109,11 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandledResolution) UnmarshalText(d
 // the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
-// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 type FindingsGetFindingsHandledOKItemsItemHandledVia string
 
 const (
@@ -106348,11 +106348,11 @@ func (s *FindingsGetFindingsIDViewOKEventsItemResolution) UnmarshalText(data []b
 // the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
-// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 type FindingsGetFindingsIDViewOKEventsItemVia string
 
 const (
@@ -106704,11 +106704,11 @@ type FindingsGetFindingsIDViewOKHandled struct {
 	// the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 	// came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 	// was corrected: never patch credit); not_installed = a person said the software is not installed;
-	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-	// it is not affected, never patch credit.
+	// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+	// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+	// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+	// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 	Via FindingsGetFindingsIDViewOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -106936,11 +106936,11 @@ func (s *FindingsGetFindingsIDViewOKHandledResolution) UnmarshalText(data []byte
 // the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
-// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 type FindingsGetFindingsIDViewOKHandledVia string
 
 const (
@@ -140086,11 +140086,11 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemResolution) UnmarshalText(data 
 // the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
-// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDReopenOKEventsItemVia string
 
 const (
@@ -140442,11 +140442,11 @@ type FindingsPostFindingsIDReopenOKHandled struct {
 	// the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 	// came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 	// was corrected: never patch credit); not_installed = a person said the software is not installed;
-	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-	// it is not affected, never patch credit.
+	// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+	// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+	// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+	// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 	Via FindingsPostFindingsIDReopenOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -140674,11 +140674,11 @@ func (s *FindingsPostFindingsIDReopenOKHandledResolution) UnmarshalText(data []b
 // the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
-// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDReopenOKHandledVia string
 
 const (
@@ -145407,11 +145407,11 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemResolution) UnmarshalText(dat
 // the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
-// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDUnverifyOKEventsItemVia string
 
 const (
@@ -145763,11 +145763,11 @@ type FindingsPostFindingsIDUnverifyOKHandled struct {
 	// the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 	// came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 	// was corrected: never patch credit); not_installed = a person said the software is not installed;
-	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-	// it is not affected, never patch credit.
+	// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+	// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+	// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+	// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 	Via FindingsPostFindingsIDUnverifyOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -145995,11 +145995,11 @@ func (s *FindingsPostFindingsIDUnverifyOKHandledResolution) UnmarshalText(data [
 // the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
-// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDUnverifyOKHandledVia string
 
 const (
@@ -150714,11 +150714,11 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemResolution) UnmarshalText(data 
 // the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
-// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDVerifyOKEventsItemVia string
 
 const (
@@ -151070,11 +151070,11 @@ type FindingsPostFindingsIDVerifyOKHandled struct {
 	// the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 	// came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 	// was corrected: never patch credit); not_installed = a person said the software is not installed;
-	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-	// it is not affected, never patch credit.
+	// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+	// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+	// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+	// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+	// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 	Via FindingsPostFindingsIDVerifyOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -151302,11 +151302,11 @@ func (s *FindingsPostFindingsIDVerifyOKHandledResolution) UnmarshalText(data []b
 // the distribution says the installed package is fixed; scan_clear = a safe check that had matched
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
-// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
-// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// outside_window = an earlier release closed it when the CVE left the reporting window (older than 12
+// months, not exploited in the wild: never patch credit); no longer made, and it opens again while the
+// device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found
+// it, and a later shared feed corrected or removed that research (or the feed was switched off): the
+// CVE is undecided again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDVerifyOKHandledVia string
 
 const (
@@ -246747,10 +246747,11 @@ type ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandled struct {
 	// affected version; software_removed = the software is gone; distro_fixed = the distribution says the
 	// installed package is fixed; scan_clear = a safe check that had matched came back clear;
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
-	// not_installed = a person said the software is not installed; outside_window = the CVE left the
-	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-	// the shared feed (the CVE is undecided again; never patch credit).
+	// not_installed = a person said the software is not installed; outside_window = an earlier release
+	// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
+	// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
+	// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
+	// credit).
 	Via ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia `json:"via"`
 }
 
@@ -246901,10 +246902,11 @@ func (s *ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledResolution
 // affected version; software_removed = the software is gone; distro_fixed = the distribution says the
 // installed package is fixed; scan_clear = a safe check that had matched came back clear;
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
-// not_installed = a person said the software is not installed; outside_window = the CVE left the
-// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-// the shared feed (the CVE is undecided again; never patch credit).
+// not_installed = a person said the software is not installed; outside_window = an earlier release
+// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
+// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
+// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
+// credit).
 type ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia string
 
 const (
@@ -247169,10 +247171,11 @@ type ReportsGetReportsDocumentOKHandledTotalsItem struct {
 	// affected version; software_removed = the software is gone; distro_fixed = the distribution says the
 	// installed package is fixed; scan_clear = a safe check that had matched came back clear;
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
-	// not_installed = a person said the software is not installed; outside_window = the CVE left the
-	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-	// the shared feed (the CVE is undecided again; never patch credit).
+	// not_installed = a person said the software is not installed; outside_window = an earlier release
+	// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
+	// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
+	// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
+	// credit).
 	Via ReportsGetReportsDocumentOKHandledTotalsItemVia `json:"via"`
 }
 
@@ -247273,10 +247276,11 @@ func (s *ReportsGetReportsDocumentOKHandledTotalsItemResolution) UnmarshalText(d
 // affected version; software_removed = the software is gone; distro_fixed = the distribution says the
 // installed package is fixed; scan_clear = a safe check that had matched came back clear;
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
-// not_installed = a person said the software is not installed; outside_window = the CVE left the
-// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-// the shared feed (the CVE is undecided again; never patch credit).
+// not_installed = a person said the software is not installed; outside_window = an earlier release
+// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
+// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
+// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
+// credit).
 type ReportsGetReportsDocumentOKHandledTotalsItemVia string
 
 const (
@@ -253153,10 +253157,11 @@ type ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandled stru
 	// affected version; software_removed = the software is gone; distro_fixed = the distribution says the
 	// installed package is fixed; scan_clear = a safe check that had matched came back clear;
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
-	// not_installed = a person said the software is not installed; outside_window = the CVE left the
-	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-	// the shared feed (the CVE is undecided again; never patch credit).
+	// not_installed = a person said the software is not installed; outside_window = an earlier release
+	// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
+	// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
+	// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
+	// credit).
 	Via ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia `json:"via"`
 }
 
@@ -253307,10 +253312,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledR
 // affected version; software_removed = the software is gone; distro_fixed = the distribution says the
 // installed package is fixed; scan_clear = a safe check that had matched came back clear;
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
-// not_installed = a person said the software is not installed; outside_window = the CVE left the
-// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-// the shared feed (the CVE is undecided again; never patch credit).
+// not_installed = a person said the software is not installed; outside_window = an earlier release
+// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
+// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
+// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
+// credit).
 type ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia string
 
 const (
@@ -253575,10 +253581,11 @@ type ReportsGetReportsHistoryIDOKDocumentHandledTotalsItem struct {
 	// affected version; software_removed = the software is gone; distro_fixed = the distribution says the
 	// installed package is fixed; scan_clear = a safe check that had matched came back clear;
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
-	// not_installed = a person said the software is not installed; outside_window = the CVE left the
-	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-	// the shared feed (the CVE is undecided again; never patch credit).
+	// not_installed = a person said the software is not installed; outside_window = an earlier release
+	// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
+	// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
+	// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
+	// credit).
 	Via ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia `json:"via"`
 }
 
@@ -253679,10 +253686,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemResolution) Unmars
 // affected version; software_removed = the software is gone; distro_fixed = the distribution says the
 // installed package is fixed; scan_clear = a safe check that had matched came back clear;
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
-// not_installed = a person said the software is not installed; outside_window = the CVE left the
-// reporting window (older than 12 months, not exploited in the wild; never patch credit);
-// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
-// the shared feed (the CVE is undecided again; never patch credit).
+// not_installed = a person said the software is not installed; outside_window = an earlier release
+// closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild;
+// never patch credit; no longer made); shared_research_withdrawn = the shared research that alone
+// found it was corrected or removed from the shared feed (the CVE is undecided again; never patch
+// credit).
 type ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia string
 
 const (

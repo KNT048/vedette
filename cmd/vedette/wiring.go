@@ -790,7 +790,7 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 // holds (scope.Pinned), with the ranges as feeds reads them for matching (matchRows: NVD's with the CVE record's CNA rows beside them,
 // else the record's), the vendor's rows read in the product's version scheme (Schemed), the publication day, EPSS and the distributions' word.
 // Every entry, the exploited lists' included, carries the same data whichever of these found it; a catalogue CVE outside the reporting
-// window is marked (OutsideWindow), never left out, so findings closes what it held of it. Nothing while the feeds module is off.
+// window is marked (OutsideWindow), never left out, so findings keeps judging the findings that hold it. Nothing while the feeds module is off.
 func (a findingsFeeds) MatchSet(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error) {
 	if a.on != nil && !a.on() {
 		return nil, nil

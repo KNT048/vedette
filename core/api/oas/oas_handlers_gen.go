@@ -25105,8 +25105,8 @@ func (s *Server) handleFeedsPutFeedsSourcesIDRequest(args [1]string, argsEscaped
 // handleFeedsPutFeedsWindowRequest handles feeds_put_feeds_window operation.
 //
 // Report CVEs of every age, or only the last 12 months and older ones exploited in the wild (the
-// default). Switched off, the older CVEs leave the data and their open findings close as outside the
-// reporting window.
+// default). Switched off, the older CVEs raise no new findings or questions, a finding already found
+// stays until the device is no longer affected, and the older CVEs no finding needs leave the data.
 //
 // PUT /feeds/window
 func (s *Server) handleFeedsPutFeedsWindowRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -25190,7 +25190,7 @@ func (s *Server) handleFeedsPutFeedsWindowRequest(args [0]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FeedsPutFeedsWindowOperation,
-			OperationSummary: "Report CVEs of every age, or only the last 12 months and older ones exploited in the wild (the default). Switched off, the older CVEs leave the data and their open findings close as outside the reporting window",
+			OperationSummary: "Report CVEs of every age, or only the last 12 months and older ones exploited in the wild (the default). Switched off, the older CVEs raise no new findings or questions, a finding already found stays until the device is no longer affected, and the older CVEs no finding needs leave the data",
 			OperationID:      "feeds_put_feeds_window",
 			Body:             request,
 			RawBody:          rawBody,

@@ -372,7 +372,7 @@ func afterFixture(t *testing.T, origin string) map[string]int {
 		if err != nil {
 			t.Fatal(err)
 		}
-		read, _ := inWindow(vulns)
+		read := inWindow(vulns)
 		st, _ := pairStates(newDevMatch(a, read, now), rows, in)
 		for _, key := range slices.Sorted(maps.Keys(st)) {
 			s := st[key]

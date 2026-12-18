@@ -113,8 +113,9 @@ type RouterConfig struct {
 	// connection test (Probe) is not noted. Now is its clock (time.Now when nil).
 	Calls *callLog
 	Now   func() time.Time
-	// CallTimeout bounds one attempt, or the request's own timeout when longer (provider.Request.Timeout, a research turn). Zero = 90 s.
-	// The caller's context can only shorten it.
+	// CallTimeout bounds one attempt with a small output limit; a bigger limit gets the time it needs at slowTokensPerSecond (callWait),
+	// and the request's own timeout wins when longer (provider.Request.Timeout, a research turn). Zero = 90 s. The caller's context can
+	// only shorten it, and an attempt with a fallback after it takes at most half of what the caller's context has left.
 	CallTimeout time.Duration
 }
 
@@ -326,8 +327,9 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 		return res, &UnavailableError{Job: job, Reasons: reasons}
 	}
 	est := estimateTokens(req)
-	for _, c := range cs {
+	for i, c := range cs {
 		p := c.p
+		more := i < len(cs)-1 // a fallback comes after this attempt
 		skipErr := func(why error) {
 			reasons = append(reasons, p.Name+": "+why.Error())
 			res.Attempts = append(res.Attempts, Attempt{ProfileID: p.ID, Profile: p.Name, Model: p.Model, Err: why, Skipped: true})
@@ -373,6 +375,10 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 		}
 		sent := req
 		sent.Timeout = max(r.callWait(req.MaxTokens), req.Timeout) // the provider client bounds a request by this, not by its own 60 s
+		if dl, ok := ctx.Deadline(); ok && more {
+			// a hung primary must leave its fallback time to answer within the caller's own deadline (a person's question)
+			sent.Timeout = min(sent.Timeout, max(time.Until(dl)/2, 10*time.Millisecond))
+		}
 		actx, cancel := context.WithTimeout(ctx, sent.Timeout)
 		resp, err := cl.Complete(actx, sent)
 		cancel()

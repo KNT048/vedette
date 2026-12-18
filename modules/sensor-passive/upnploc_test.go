@@ -80,3 +80,40 @@ func TestUPnPItemChecks(t *testing.T) {
 		t.Fatalf("stats %+v", st)
 	}
 }
+
+// The sensor's drops of the says, header and LOCATION families reach the sensor's card once a heartbeat carries them, with what core
+// handed on and the description reads; 0 from the sensor while it is not online.
+func TestSensorCountersReachTheAPI(t *testing.T) {
+	t.Parallel()
+	backendOnly(t)
+	e := newEnv(t, nil, false, func(c *sp.Config, _ *env) {
+		c.Locations = &locRecorder{}
+		c.UPnPReads = func() sp.UPnPReads {
+			return sp.UPnPReads{Asked: 3, Answered: 2, Failed: map[string]int64{"timeout": 1}, NotAsked: map[string]int64{"fragile": 4}}
+		}
+	})
+	out, err := sp.NewSensorHandlers(e.svc).InventoryGetInventorySensors(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := out.Sensors[0]; s.IdentityTexts.TooLong != 0 || s.UpnpReads.Asked != 3 || s.UpnpReads.NotAsked["fragile"] != 4 {
+		t.Fatalf("before a heartbeat: %+v", s)
+	}
+	hb := &sensorlink.PassiveHeartbeat{Version: "1.0.0", Interfaces: []sensorlink.HeartbeatIface{}, Drops: map[string]int64{
+		"says_too_long": 2, "says_unpaired": 5, "headers_forwarded": 7, "headers_server_offlink": 1, "upnp_not_root": 18, "upnp_bad_location": 1}}
+	if _, err := e.svc.PassiveHeartbeat(t.Context(), hb); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Observations(t.Context(), request(epochA, 1, locIt(macN(1), "192.168.10.50", "http://192.168.10.50:49153/d.xml#0123456789abcdef"))); err != nil {
+		t.Fatal(err)
+	}
+	out, err = sp.NewSensorHandlers(e.svc).InventoryGetInventorySensors(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := out.Sensors[0]
+	if s.IdentityTexts.TooLong != 2 || s.IdentityTexts.Unpaired != 5 || s.Headers.Forwarded != 7 || s.Headers.ServerOfflink != 1 ||
+		s.UpnpLocations.NotRoot != 18 || s.UpnpLocations.BadLocation != 1 || s.UpnpLocations.Handed != 1 || s.UpnpReads.Failed["timeout"] != 1 {
+		t.Fatalf("after a heartbeat: %+v", s)
+	}
+}

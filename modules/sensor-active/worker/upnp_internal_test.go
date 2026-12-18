@@ -108,7 +108,7 @@ func TestParseUPnPDescriptionRefuses(t *testing.T) {
 		doc  string
 		want error
 	}{
-		"billion laughs": {`<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol"><!ENTITY lol2 "&lol;&lol;&lol;">]><root xmlns="urn:schemas-upnp-org:device-1-0"><device><manufacturer>&lol2;</manufacturer></device></root>`, errUPnPParse},
+		"billion laughs":     {`<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol"><!ENTITY lol2 "&lol;&lol;&lol;">]><root xmlns="urn:schemas-upnp-org:device-1-0"><device><manufacturer>&lol2;</manufacturer></device></root>`, errUPnPParse},
 		"external entity":    {`<!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]><root xmlns="urn:schemas-upnp-org:device-1-0"><device><manufacturer>&x;</manufacturer></device></root>`, errUPnPParse},
 		"unknown entity":     {`<root xmlns="urn:schemas-upnp-org:device-1-0"><device><manufacturer>&x;</manufacturer></device></root>`, errUPnPParse},
 		"latin1":             {`<?xml version="1.0" encoding="ISO-8859-1"?><root xmlns="urn:schemas-upnp-org:device-1-0"><device><manufacturer>Acme</manufacturer></device></root>`, errUPnPCharset},

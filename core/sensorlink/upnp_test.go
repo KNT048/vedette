@@ -141,8 +141,8 @@ func TestUPnPAnswersOfAResult(t *testing.T) {
 		t.Fatalf("%v %+v", err, r)
 	}
 	for name, body := range map[string]string{
-		"failed result": strings.Replace(ok, `"done"`, `"failed"`, 1),
-		"outcome":       strings.Replace(ok, `"timeout"`, `"lost"`, 1),
+		"failed result":       strings.Replace(ok, `"done"`, `"failed"`, 1),
+		"outcome":             strings.Replace(ok, `"timeout"`, `"lost"`, 1),
 		"fields on a failure": strings.Replace(ok, `"outcome":"timeout"`, `"outcome":"timeout","desc":{"manufacturer":"x"}`, 1),
 		"target twice":        strings.Replace(ok, `192.168.1.21`, `192.168.1.20`, 1),
 		"a name":              strings.Replace(ok, `192.168.1.21`, `printer.local`, 1),

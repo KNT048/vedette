@@ -381,7 +381,7 @@ func (s *Service) SaysStats() SaysStats {
 	return SaysStats{Handed: s.saysStats.handed.Load(), NoSink: s.saysStats.noSink.Load(), Failed: s.saysStats.failed.Load()}
 }
 
-type saysCounters struct{ handed, noSink, failed atomic.Int64 }
+type saysCounters struct{ handed, noSink, failed, headers atomic.Int64 }
 
 // saysItem reports whether f is the field of a says item.
 func saysItem(f observe.Field) bool { return strings.HasPrefix(string(f), sensorlink.SaysFieldPrefix) }
@@ -407,6 +407,11 @@ func (s *Service) recordSays(ctx context.Context, obs []observe.Observation, now
 		return
 	}
 	s.saysStats.handed.Add(int64(len(rows)))
+	for _, r := range rows {
+		if r.Kind == observe.SaysSIPUA || r.Kind == observe.SaysWebUA || r.Kind == observe.SaysHTTPServer { // the header reader's kinds
+			s.saysStats.headers.Add(1)
+		}
+	}
 	for _, o := range obs {
 		s.repeats.add(o, now)
 	}

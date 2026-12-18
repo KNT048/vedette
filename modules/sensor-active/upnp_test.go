@@ -168,6 +168,9 @@ func TestUPnPRoundAsksOnceAndKeepsTheFields(t *testing.T) {
 	if e.rd.sent() != 1 {
 		t.Fatal("asked twice")
 	}
+	if st := e.svc.UPnPStats(); st.Asked != 1 || st.Answered != 1 || st.Pending != 1 || len(st.Failed) != 0 {
+		t.Fatalf("%+v", st)
+	}
 }
 
 // A fragile device, an excluded one, one set to never: the box never asks, and keeps no LOCATION of it. A device that turned fragile
@@ -193,6 +196,9 @@ func TestUPnPNeverFragileNorExcluded(t *testing.T) {
 	if e.count(`SELECT count(*) FROM sa_probe`) != 0 {
 		t.Error("a probe row without a request")
 	}
+	if st := e.svc.UPnPStats(); st.NotAsked["fragile"] != 1 || st.Asked != 0 {
+		t.Errorf("%+v", st)
+	}
 }
 
 // The announced address must be the one the inventory bound to the card; an unknown card is nobody.
@@ -210,7 +216,7 @@ func TestUPnPIPMustBeInventoryIP(t *testing.T) {
 	if e.rd.sent() != 0 || e.count(`SELECT count(*) FROM sa_upnp`) != 0 {
 		t.Fatal("asked an address that is not the card's")
 	}
-	if st := e.svc.UPnPStats(); st.AddressMismatch != 1 || st.UnknownCard != 1 {
+	if st := e.svc.UPnPStats(); st.NotAsked["ip_mismatch"] != 1 || st.NotAsked["unknown_card"] != 1 {
 		t.Fatalf("%+v", st)
 	}
 }
@@ -275,6 +281,9 @@ func TestUPnPFailurePause(t *testing.T) {
 	e.round()
 	if e.rd.sent() != 4 {
 		t.Fatalf("%d jobs after the pause", e.rd.sent())
+	}
+	if st := e.svc.UPnPStats(); st.Asked != 4 || st.Failed[sensorlink.UPnPTimeout] != 4 {
+		t.Fatalf("%+v", st)
 	}
 }
 

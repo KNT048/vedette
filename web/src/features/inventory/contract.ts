@@ -378,6 +378,32 @@ export const SettingsSaved = InventorySettings.extend({
 })
 
 export const SensorStatus = z.enum(['online', 'offline', 'never_connected', 'starting']).describe('online: a heartbeat in the last 90 s; offline: it reported before, then nothing for 90 s; never_connected: no heartbeat ever; starting: not online while the box is still starting the sensor container (an appliance after setup or after the module is turned on: the start is being retried, for up to 10 minutes, or was confirmed less than 3 minutes ago). A container-only install never says starting: the customer starts it')
+const count = z.number().int().min(0)
+const dropNote = ' Counted by the sensor since it started and read from its heartbeat; 0 while it is not online.'
+export const SensorTexts = z.object({
+  handed: count.describe('Texts devices stated about themselves (LLDP, CDP, mDNS, SSDP, DHCP and the header reader) that core handed to the inventory since it started'),
+  too_long: count.describe('Not sent: 199 bytes or more, possibly cut.' + dropNote), budget: count.describe('Not sent: over the 12 new texts one device may send in an hour.' + dropNote),
+  proxy: count.describe('Not sent: a proxy or reflector repeating other devices\' mDNS.' + dropNote), off_link: count.describe('Not sent: an SSDP announcement a router forwarded.' + dropNote),
+  conflict: count.describe('Not sent: a host name two cards named.' + dropNote), unpaired: count.describe('Not sent: an mDNS record not tied to its device.' + dropNote),
+  rejected: count.describe('Refused by core (an older core does not know the field).' + dropNote),
+}).describe('What became of the texts devices state about themselves (suggestions)')
+export const SensorHeaders = z.object({
+  handed: count.describe('Header texts (a web server\'s Server line, a SIP or web User-Agent) core handed to the inventory since it started'),
+  budget: count.describe('Left out: over a device\'s budget.' + dropNote), conflict: count.describe('Left out: one card for several systems.' + dropNote),
+  forwarded: count.describe('Left out: a packet a router forwarded.' + dropNote), multi_ip: count.describe('Left out: a card seen with several addresses.' + dropNote),
+  proxy: count.describe('Left out: a proxy.' + dropNote), server_offlink: count.describe('Left out: a web server off the box\'s network.' + dropNote),
+  unbound: count.describe('Left out: a card the box has not bound to an address.' + dropNote),
+}).describe('What became of the headers the SPAN reader reads')
+export const SensorLocations = z.object({
+  handed: count.describe('Root devices\' own UPnP description addresses core handed to active discovery since it started'),
+  bad_location: count.describe('Left out: another host, a name, or a port that is never asked.' + dropNote), not_root: count.describe('Left out: not a root device.' + dropNote),
+  off_link: count.describe('Left out: a device of another network, read by its card only.' + dropNote), rejected: count.describe('Refused by core.' + dropNote),
+}).describe('What became of the UPnP description addresses devices announce')
+export const SensorUPnPReads = z.object({
+  pending: count.describe('Requests kept until the device may be asked'), asked: count.describe('Requests sent (one web request each)'), answered: count.describe('Requests whose description was read'),
+  failed: z.record(z.string(), count).describe('Requests that failed, by outcome: timeout, refused, status, redirect, too_big, encoding, not_xml, parse, mac_moved, off_link, error'),
+  not_asked: z.record(z.string(), count).describe('Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored, by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate, …'),
+}).describe('What became of the box\'s requests for the UPnP description each device announces (active discovery, since core started)')
 /** Only the sensor of this box itself (multiple sites are not supported yet). */
 export const Sensor = z.object({
   id: z.string(), name: z.string(), interface: z.string().nullable().describe('The port the sensor listens on: the card chosen (the SPAN port when SPAN is on), else the default card, the management port; null: none. Set in Settings → Box network; on a container-only install with PATCH /inventory/sensors/{id}'), interfaces: z.array(z.string()).describe('The cards the sensor reported in its last heartbeat'), span: z.boolean(),
@@ -386,6 +412,7 @@ export const Sensor = z.object({
   status: SensorStatus, last_seen: dt.nullable(), version: z.string().nullable(), devices_seen: z.number().int(),
   capture_error: z.enum(['no_permission', 'no_interface', 'filters_invalid', 'capture_failed']).nullable().describe('Why the sensor, online, does not capture on its card (from its heartbeat): no_permission = no CAP_NET_RAW (rootless container), no_interface = the card is not on that machine, filters_invalid = the capture filters cannot be read, capture_failed = anything else (the sensor log says what); null while it captures, has no card, or is not online'),
   kernel_dropped: z.number().int().describe('How many packets the sensor\'s operating system dropped before the sensor could read them (its capture buffer was full), counted since the sensor started and read from its heartbeat; 0 while it is not online. A number that keeps growing means the sensor cannot keep up with the traffic it is given'),
+  identity_texts: SensorTexts, headers: SensorHeaders, upnp_locations: SensorLocations, upnp_reads: SensorUPnPReads,
 })
 export const SensorsResponse = z.object({ sensors: z.array(Sensor) })
 export const SensorPatch = z.object({

@@ -1,17 +1,18 @@
 package sensoractive
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"net/netip"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -77,19 +78,55 @@ const (
 	UPnPWaitSuggestions = "suggestions_off"
 )
 
-// UPnPStats counts what became of the LOCATIONs and the GETs since start (the audit rows and the probe log are what a person reads).
+// UPnPStats counts, since core started, what became of the LOCATIONs and the GETs: the requests kept for later (Pending), the GETs
+// sent (Asked) and read (Answered), the GETs that failed by outcome (sensorlink.UPnPOutcomes but ok), and the announcements and due
+// requests not asked by reason (the inventory's refusal: fragile, excluded, never, turned_off, ignored, by_hand, box, settling,
+// suggestions_off, ...; unknown_card: no device has the card; ip_mismatch: the announced address is not the card's; moved: the card or
+// the address changed before the job; invalid: out of the grammar; off: the module or the network listener is off; rate: a round
+// held by the hour's cap). The person reads them on the sensor's card (GET /inventory/sensors upnp_reads).
 type UPnPStats struct {
-	Pending, UnknownCard, AddressMismatch, Refused, Sent int64
+	Pending, Asked, Answered int64
+	Failed, NotAsked         map[string]int64
 }
 
 type upnpCounters struct {
-	pending, unknownCard, mismatch, refused, sent atomic.Int64
+	mu                       sync.Mutex
+	pending, asked, answered int64
+	failed, notAsked         map[string]int64
+}
+
+func (c *upnpCounters) not(reason string, n int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.notAsked == nil {
+		c.notAsked = map[string]int64{}
+	}
+	if reason == "" {
+		reason = "other"
+	}
+	c.notAsked[reason] += n
+}
+
+func (c *upnpCounters) got(outcome string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.asked++
+	if outcome == sensorlink.UPnPOK {
+		c.answered++
+		return
+	}
+	if c.failed == nil {
+		c.failed = map[string]int64{}
+	}
+	c.failed[outcome]++
 }
 
 // UPnPStats returns the counters.
 func (s *Service) UPnPStats() UPnPStats {
 	c := &s.upnpStats
-	return UPnPStats{Pending: c.pending.Load(), UnknownCard: c.unknownCard.Load(), AddressMismatch: c.mismatch.Load(), Refused: c.refused.Load(), Sent: c.sent.Load()}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return UPnPStats{Pending: c.pending, Asked: c.asked, Answered: c.answered, Failed: maps.Clone(c.failed), NotAsked: maps.Clone(c.notAsked)}
 }
 
 // upnpState is the Service's own part of the description reads.
@@ -117,14 +154,14 @@ func (s *Service) RecordLocations(ctx context.Context, locs []observe.Location) 
 		return nil
 	}
 	if !s.upnpGate() {
-		s.upnpStats.refused.Add(int64(len(locs)))
+		s.upnpStats.not("off", int64(len(locs)))
 		return nil
 	}
 	now := s.clock().UTC()
 	for _, l := range locs {
 		loc, err := sensorlink.ParseUPnPLocation(l.URL)
 		if err != nil || loc.String() != l.URL || loc.IP != l.IP || !localnet.Addr(l.IP) || !sensorlink.UPnPPortAllowed(loc.Port) || !upnpKeyRE.MatchString(l.Key) || !sensorlink.ValidMAC(l.MAC) {
-			s.upnpStats.refused.Add(1)
+			s.upnpStats.not("invalid", 1)
 			continue
 		}
 		id, ip, err := s.upnpInv.DeviceOfCard(ctx, l.MAC)
@@ -133,10 +170,10 @@ func (s *Service) RecordLocations(ctx context.Context, locs []observe.Location) 
 		}
 		switch {
 		case id == "":
-			s.upnpStats.unknownCard.Add(1)
+			s.upnpStats.not("unknown_card", 1)
 			continue
 		case ip != l.IP: // the address of the announcement is not the one the box bound to that card
-			s.upnpStats.mismatch.Add(1)
+			s.upnpStats.not("ip_mismatch", 1)
 			continue
 		}
 		d, err := s.upnpInv.UPnPPolicy(ctx, id)
@@ -145,7 +182,7 @@ func (s *Service) RecordLocations(ctx context.Context, locs []observe.Location) 
 		}
 		keep := d.Allowed || d.Reason == UPnPWaitSettling || d.Reason == UPnPWaitSuggestions
 		if !keep || d.MAC != l.MAC || d.IP != l.IP {
-			s.upnpStats.refused.Add(1)
+			s.upnpStats.not(cmp.Or(d.Reason, "moved"), 1)
 			if err := s.heard(ctx, id, l, now); err != nil {
 				return err
 			}
@@ -156,7 +193,9 @@ func (s *Service) RecordLocations(ctx context.Context, locs []observe.Location) 
 			return err
 		}
 		if pended {
-			s.upnpStats.pending.Add(1)
+			s.upnpStats.mu.Lock()
+			s.upnpStats.pending++
+			s.upnpStats.mu.Unlock()
 		}
 	}
 	return nil
@@ -240,6 +279,7 @@ func (s *Service) UPnPRound(ctx context.Context) error {
 	}
 	room := min(upnpPerHour-used, sensorlink.MaxUPnPTargets)
 	if room <= 0 {
+		s.upnpStats.not("rate", 1)
 		return nil
 	}
 	due, err := s.upnpDue(ctx, now, room)
@@ -254,7 +294,11 @@ func (s *Service) UPnPRound(ctx context.Context) error {
 			return err
 		}
 		if !d.Allowed || d.MAC != r.mac || d.IP != r.ip { // changed since the announcement: marked fragile, excluded, moved, ...
-			s.upnpStats.refused.Add(1)
+			reason := d.Reason
+			if d.Allowed {
+				reason = "moved"
+			}
+			s.upnpStats.not(reason, 1)
 			if d.Allowed || (d.Reason != UPnPWaitSettling && d.Reason != UPnPWaitSuggestions) {
 				if err := s.dropPending(ctx, r.id); err != nil {
 					return err
@@ -351,7 +395,7 @@ func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, 
 		}
 		a := answers[j]
 		s.finishProbe(ctx, ids[i], a.Outcome)
-		s.upnpStats.sent.Add(1)
+		s.upnpStats.got(a.Outcome)
 		text := ""
 		if a.Outcome == sensorlink.UPnPOK && a.Desc != nil {
 			text = upnpText(*a.Desc)

@@ -78858,6 +78858,236 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
                             "description": "How many packets the sensor's operating system dropped before the sensor could read them (its capture buffer was full), counted since the sensor started and read from its heartbeat; 0 while it is not online. A number that keeps growing means the sensor cannot keep up with the traffic it is given"
+                          },
+                          "identity_texts": {
+                            "type": "object",
+                            "properties": {
+                              "handed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Texts devices stated about themselves (LLDP, CDP, mDNS, SSDP, DHCP and the header reader) that core handed to the inventory since it started"
+                              },
+                              "too_long": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Not sent: 199 bytes or more, possibly cut. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "budget": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Not sent: over the 12 new texts one device may send in an hour. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "proxy": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Not sent: a proxy or reflector repeating other devices' mDNS. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "off_link": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Not sent: an SSDP announcement a router forwarded. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "conflict": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Not sent: a host name two cards named. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "unpaired": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Not sent: an mDNS record not tied to its device. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "rejected": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Refused by core (an older core does not know the field). Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              }
+                            },
+                            "required": [
+                              "handed",
+                              "too_long",
+                              "budget",
+                              "proxy",
+                              "off_link",
+                              "conflict",
+                              "unpaired",
+                              "rejected"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What became of the texts devices state about themselves (suggestions)"
+                          },
+                          "headers": {
+                            "type": "object",
+                            "properties": {
+                              "handed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Header texts (a web server's Server line, a SIP or web User-Agent) core handed to the inventory since it started"
+                              },
+                              "budget": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Left out: over a device's budget. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "conflict": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Left out: one card for several systems. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "forwarded": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Left out: a packet a router forwarded. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "multi_ip": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Left out: a card seen with several addresses. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "proxy": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Left out: a proxy. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "server_offlink": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Left out: a web server off the box's network. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "unbound": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Left out: a card the box has not bound to an address. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              }
+                            },
+                            "required": [
+                              "handed",
+                              "budget",
+                              "conflict",
+                              "forwarded",
+                              "multi_ip",
+                              "proxy",
+                              "server_offlink",
+                              "unbound"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What became of the headers the SPAN reader reads"
+                          },
+                          "upnp_locations": {
+                            "type": "object",
+                            "properties": {
+                              "handed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Root devices' own UPnP description addresses core handed to active discovery since it started"
+                              },
+                              "bad_location": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Left out: another host, a name, or a port that is never asked. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "not_root": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Left out: not a root device. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "off_link": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Left out: a device of another network, read by its card only. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              },
+                              "rejected": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Refused by core. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                              }
+                            },
+                            "required": [
+                              "handed",
+                              "bad_location",
+                              "not_root",
+                              "off_link",
+                              "rejected"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What became of the UPnP description addresses devices announce"
+                          },
+                          "upnp_reads": {
+                            "type": "object",
+                            "properties": {
+                              "pending": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Requests kept until the device may be asked"
+                              },
+                              "asked": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Requests sent (one web request each)"
+                              },
+                              "answered": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Requests whose description was read"
+                              },
+                              "failed": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "description": "Requests that failed, by outcome: timeout, refused, status, redirect, too_big, encoding, not_xml, parse, mac_moved, off_link, error"
+                              },
+                              "not_asked": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "description": "Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored, by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate, …"
+                              }
+                            },
+                            "required": [
+                              "pending",
+                              "asked",
+                              "answered",
+                              "failed",
+                              "not_asked"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What became of the box's requests for the UPnP description each device announces (active discovery, since core started)"
                           }
                         },
                         "required": [
@@ -78873,7 +79103,11 @@
                           "version",
                           "devices_seen",
                           "capture_error",
-                          "kernel_dropped"
+                          "kernel_dropped",
+                          "identity_texts",
+                          "headers",
+                          "upnp_locations",
+                          "upnp_reads"
                         ],
                         "additionalProperties": false
                       }
@@ -79077,6 +79311,236 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "How many packets the sensor's operating system dropped before the sensor could read them (its capture buffer was full), counted since the sensor started and read from its heartbeat; 0 while it is not online. A number that keeps growing means the sensor cannot keep up with the traffic it is given"
+                    },
+                    "identity_texts": {
+                      "type": "object",
+                      "properties": {
+                        "handed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Texts devices stated about themselves (LLDP, CDP, mDNS, SSDP, DHCP and the header reader) that core handed to the inventory since it started"
+                        },
+                        "too_long": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Not sent: 199 bytes or more, possibly cut. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "budget": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Not sent: over the 12 new texts one device may send in an hour. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "proxy": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Not sent: a proxy or reflector repeating other devices' mDNS. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "off_link": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Not sent: an SSDP announcement a router forwarded. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "conflict": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Not sent: a host name two cards named. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "unpaired": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Not sent: an mDNS record not tied to its device. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "rejected": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Refused by core (an older core does not know the field). Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        }
+                      },
+                      "required": [
+                        "handed",
+                        "too_long",
+                        "budget",
+                        "proxy",
+                        "off_link",
+                        "conflict",
+                        "unpaired",
+                        "rejected"
+                      ],
+                      "additionalProperties": false,
+                      "description": "What became of the texts devices state about themselves (suggestions)"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "properties": {
+                        "handed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Header texts (a web server's Server line, a SIP or web User-Agent) core handed to the inventory since it started"
+                        },
+                        "budget": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Left out: over a device's budget. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "conflict": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Left out: one card for several systems. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "forwarded": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Left out: a packet a router forwarded. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "multi_ip": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Left out: a card seen with several addresses. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "proxy": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Left out: a proxy. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "server_offlink": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Left out: a web server off the box's network. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "unbound": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Left out: a card the box has not bound to an address. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        }
+                      },
+                      "required": [
+                        "handed",
+                        "budget",
+                        "conflict",
+                        "forwarded",
+                        "multi_ip",
+                        "proxy",
+                        "server_offlink",
+                        "unbound"
+                      ],
+                      "additionalProperties": false,
+                      "description": "What became of the headers the SPAN reader reads"
+                    },
+                    "upnp_locations": {
+                      "type": "object",
+                      "properties": {
+                        "handed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Root devices' own UPnP description addresses core handed to active discovery since it started"
+                        },
+                        "bad_location": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Left out: another host, a name, or a port that is never asked. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "not_root": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Left out: not a root device. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "off_link": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Left out: a device of another network, read by its card only. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        },
+                        "rejected": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Refused by core. Counted by the sensor since it started and read from its heartbeat; 0 while it is not online."
+                        }
+                      },
+                      "required": [
+                        "handed",
+                        "bad_location",
+                        "not_root",
+                        "off_link",
+                        "rejected"
+                      ],
+                      "additionalProperties": false,
+                      "description": "What became of the UPnP description addresses devices announce"
+                    },
+                    "upnp_reads": {
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Requests kept until the device may be asked"
+                        },
+                        "asked": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Requests sent (one web request each)"
+                        },
+                        "answered": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Requests whose description was read"
+                        },
+                        "failed": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "description": "Requests that failed, by outcome: timeout, refused, status, redirect, too_big, encoding, not_xml, parse, mac_moved, off_link, error"
+                        },
+                        "not_asked": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "description": "Announcements or due requests not asked, by reason: fragile, excluded, never, turned_off, ignored, by_hand, box, address_doubt, settling, suggestions_off, unknown_card, ip_mismatch, moved, invalid, off, rate, …"
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "asked",
+                        "answered",
+                        "failed",
+                        "not_asked"
+                      ],
+                      "additionalProperties": false,
+                      "description": "What became of the box's requests for the UPnP description each device announces (active discovery, since core started)"
                     }
                   },
                   "required": [
@@ -79092,7 +79556,11 @@
                     "version",
                     "devices_seen",
                     "capture_error",
-                    "kernel_dropped"
+                    "kernel_dropped",
+                    "identity_texts",
+                    "headers",
+                    "upnp_locations",
+                    "upnp_reads"
                   ],
                   "additionalProperties": false
                 }

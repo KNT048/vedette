@@ -772,6 +772,70 @@
       "filters_invalid": "The capture filters cannot be read, so it captures nothing until they change.",
       "capture_failed": "The capture keeps failing and is retried; the sensor's log says why."
     },
+    "counts": {
+      "title": "What the sensor sent and left out",
+      "none": "Nothing yet.",
+      "identity_texts": {
+        "title": "What devices say about themselves",
+        "handed_one": "{{count}} text kept for suggestions", "handed_other": "{{count}} texts kept for suggestions",
+        "too_long_one": "{{count}} too long to read whole", "too_long_other": "{{count}} too long to read whole",
+        "budget_one": "{{count}} over a device's limit for the hour", "budget_other": "{{count}} over a device's limit for the hour",
+        "proxy_one": "{{count}} repeated by another device", "proxy_other": "{{count}} repeated by another device",
+        "off_link_one": "{{count}} forwarded by a router", "off_link_other": "{{count}} forwarded by a router",
+        "conflict_one": "{{count}} a name two cards claimed", "conflict_other": "{{count}} a name two cards claimed",
+        "unpaired_one": "{{count}} not tied to its device", "unpaired_other": "{{count}} not tied to its device",
+        "rejected_one": "{{count}} refused by the box", "rejected_other": "{{count}} refused by the box"
+      },
+      "headers": {
+        "title": "Headers read on the mirror port",
+        "handed_one": "{{count}} kept for suggestions", "handed_other": "{{count}} kept for suggestions",
+        "budget_one": "{{count}} over a device's limit", "budget_other": "{{count}} over a device's limit",
+        "conflict_one": "{{count}} from a card that speaks for several systems", "conflict_other": "{{count}} from a card that speaks for several systems",
+        "forwarded_one": "{{count}} forwarded by a router", "forwarded_other": "{{count}} forwarded by a router",
+        "multi_ip_one": "{{count}} from a card with several addresses", "multi_ip_other": "{{count}} from a card with several addresses",
+        "proxy_one": "{{count}} from a proxy", "proxy_other": "{{count}} from a proxy",
+        "server_offlink_one": "{{count}} from a web server outside your network", "server_offlink_other": "{{count}} from a web server outside your network",
+        "unbound_one": "{{count}} from a card with no known address", "unbound_other": "{{count}} from a card with no known address"
+      },
+      "upnp_locations": {
+        "title": "UPnP description addresses devices announce",
+        "handed_one": "{{count}} passed on", "handed_other": "{{count}} passed on",
+        "bad_location_one": "{{count}} pointing elsewhere than the device", "bad_location_other": "{{count}} pointing elsewhere than the device",
+        "not_root_one": "{{count}} not the device's own description", "not_root_other": "{{count}} not the device's own description",
+        "off_link_one": "{{count}} from another network", "off_link_other": "{{count}} from another network",
+        "rejected_one": "{{count}} refused by the box", "rejected_other": "{{count}} refused by the box"
+      },
+      "upnp_reads": {
+        "title": "UPnP descriptions the box read",
+        "asked_one": "{{count}} asked, {{answered}} read, {{pending}} waiting", "asked_other": "{{count}} asked, {{answered}} read, {{pending}} waiting",
+        "failed": {
+          "timeout_one": "{{count}} no answer in time", "timeout_other": "{{count}} no answer in time",
+          "refused_one": "{{count}} connection refused", "refused_other": "{{count}} connection refused",
+          "status_one": "{{count}} answered with an error", "status_other": "{{count}} answered with an error",
+          "redirect_one": "{{count}} redirected (not followed)", "redirect_other": "{{count}} redirected (not followed)",
+          "too_big_one": "{{count}} too large", "too_big_other": "{{count}} too large",
+          "encoding_one": "{{count}} compressed or not UTF-8", "encoding_other": "{{count}} compressed or not UTF-8",
+          "not_xml_one": "{{count}} not a UPnP description", "not_xml_other": "{{count}} not a UPnP description",
+          "parse_one": "{{count}} refused by the reader", "parse_other": "{{count}} refused by the reader",
+          "mac_moved_one": "{{count}} address now another device's (not sent)", "mac_moved_other": "{{count}} address now another device's (not sent)",
+          "off_link_one": "{{count}} not on the box's network (not sent)", "off_link_other": "{{count}} not on the box's network (not sent)",
+          "other_one": "{{count}} failed", "other_other": "{{count}} failed"
+        },
+        "not_asked": {
+          "fragile_one": "{{count}} not asked: fragile", "fragile_other": "{{count}} not asked: fragile",
+          "excluded_one": "{{count}} not asked: excluded", "excluded_other": "{{count}} not asked: excluded",
+          "never_one": "{{count}} not asked: set to never scan", "never_other": "{{count}} not asked: set to never scan",
+          "turned_off_one": "{{count}} not asked: network scan off", "turned_off_other": "{{count}} not asked: network scan off",
+          "ignored_one": "{{count}} not asked: ignored", "ignored_other": "{{count}} not asked: ignored",
+          "settling_one": "{{count}} waiting: type not known for 30 minutes yet", "settling_other": "{{count}} waiting: type not known for 30 minutes yet",
+          "suggestions_off_one": "{{count}} not asked: suggestions are off", "suggestions_off_other": "{{count}} not asked: suggestions are off",
+          "unknown_card_one": "{{count}} not asked: device not known yet", "unknown_card_other": "{{count}} not asked: device not known yet",
+          "ip_mismatch_one": "{{count}} not asked: address is not the device's", "ip_mismatch_other": "{{count}} not asked: address is not the device's",
+          "rate_one": "{{count}} rounds held by the hourly limit", "rate_other": "{{count}} rounds held by the hourly limit",
+          "other_one": "{{count}} not asked for another reason", "other_other": "{{count}} not asked for another reason"
+        }
+      }
+    },
     "kernelDropped": {
       "label": "Packets lost",
       "value_one": "{{count}} packet was dropped before the sensor could read it. The sensor cannot keep up with the traffic on this card; if the number keeps growing, give it a less busy card.",

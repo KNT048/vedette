@@ -62,16 +62,16 @@ func TestUPnPLocationRefused(t *testing.T) {
 		p       Packet
 		counter string
 	}{
-		"forged host":  {notifyFrom(upnpCam, upnpCamIP, "upnp:rootdevice", "http://192.168.10.1:80/desc.xml"), "upnp_bad_location"},
-		"host name":    {notifyFrom(upnpCam, upnpCamIP, "upnp:rootdevice", "http://cam.local:80/desc.xml"), "upnp_bad_location"},
-		"user info":    {notifyFrom(upnpCam, upnpCamIP, "upnp:rootdevice", "http://x@192.168.10.50/desc.xml"), "upnp_bad_location"},
-		"print port":   {notifyFrom(upnpCam, upnpCamIP, "upnp:rootdevice", "http://192.168.10.50:9100/desc.xml"), "upnp_bad_location"},
-		"low port":     {notifyFrom(upnpCam, upnpCamIP, "upnp:rootdevice", "http://192.168.10.50:515/desc.xml"), "upnp_bad_location"},
-		"not root":     {notifyFrom(upnpCam, upnpCamIP, "urn:schemas-upnp-org:service:HPFederation:1", "http://192.168.10.50/(null)"), "upnp_not_root"},
-		"off link":     {notifyFrom(upnpCam, offLinkIP, "upnp:rootdevice", "http://198.51.100.214/desc.xml"), "upnp_off_link"},
-		"by router":    {notifyFrom(pktgen.Router, offLinkIP, "upnp:rootdevice", "http://198.51.100.214/desc.xml"), ""},
-		"goodbye":      {udpTTL(upnpCam, upnpCamIP, ssdpGroup, 1900, 1900, 4, []byte(strings.Replace(string(pktgen.SSDPNotify("x", "upnp:rootdevice", "uuid:1", "http://192.168.10.50/d.xml")), "ssdp:alive", "ssdp:byebye", 1))), ""},
-		"the box":      {notifyFrom(pktgen.Box, pktgen.BoxIP, "upnp:rootdevice", "http://"+pktgen.BoxIP.String()+"/d.xml"), ""},
+		"forged host": {notifyFrom(upnpCam, upnpCamIP, "upnp:rootdevice", "http://192.168.10.1:80/desc.xml"), "upnp_bad_location"},
+		"host name":   {notifyFrom(upnpCam, upnpCamIP, "upnp:rootdevice", "http://cam.local:80/desc.xml"), "upnp_bad_location"},
+		"user info":   {notifyFrom(upnpCam, upnpCamIP, "upnp:rootdevice", "http://x@192.168.10.50/desc.xml"), "upnp_bad_location"},
+		"print port":  {notifyFrom(upnpCam, upnpCamIP, "upnp:rootdevice", "http://192.168.10.50:9100/desc.xml"), "upnp_bad_location"},
+		"low port":    {notifyFrom(upnpCam, upnpCamIP, "upnp:rootdevice", "http://192.168.10.50:515/desc.xml"), "upnp_bad_location"},
+		"not root":    {notifyFrom(upnpCam, upnpCamIP, "urn:schemas-upnp-org:service:HPFederation:1", "http://192.168.10.50/(null)"), "upnp_not_root"},
+		"off link":    {notifyFrom(upnpCam, offLinkIP, "upnp:rootdevice", "http://198.51.100.214/desc.xml"), "upnp_off_link"},
+		"by router":   {notifyFrom(pktgen.Router, offLinkIP, "upnp:rootdevice", "http://198.51.100.214/desc.xml"), ""},
+		"goodbye":     {udpTTL(upnpCam, upnpCamIP, ssdpGroup, 1900, 1900, 4, []byte(strings.Replace(string(pktgen.SSDPNotify("x", "upnp:rootdevice", "uuid:1", "http://192.168.10.50/d.xml")), "ssdp:alive", "ssdp:byebye", 1))), ""},
+		"the box":     {notifyFrom(pktgen.Box, pktgen.BoxIP, "upnp:rootdevice", "http://"+pktgen.BoxIP.String()+"/d.xml"), ""},
 	} {
 		e, _ := newEngine(own)
 		if name == "by router" {

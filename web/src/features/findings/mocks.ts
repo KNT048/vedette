@@ -4,7 +4,7 @@ import kev from '@/mocks/fixtures/kev.json'
 import { API, audit, body, currentUser, fail, guard } from '@/mocks/http'
 import { collection, nowIso } from '@/mocks/db'
 import { aiAvailable, aiCandidates, assetsStore, findingsStore, isOn, recordAiRun, type AiJob } from '@/mocks/stores'
-import { liveSoftware } from '@/mocks/match'
+import { liveSoftware, matchPass } from '@/mocks/match'
 import { kevPublished as published } from '@/mocks/tiers'
 import type { Asset, Finding } from '@/lib/types'
 import { untilOk } from './accept'
@@ -421,6 +421,15 @@ export const handlers = [
 
   // The finding page's writes on findingsStore ids (modelMocks passes them through): Close, Reopen, Confirm affected
   // and its Undo, with the rules of modelMocks.
+  // "Rematch now": the mock pass runs for a moment; GET /core/status reads it (core mocks).
+  http.post(`${API}/findings/rematch`, () => {
+    const denied = guard('admin')
+    if (denied) return denied
+    if (matchPass.running) return fail(409, 'busy', 'Devices are being matched already.')
+    matchPass.running = true
+    setTimeout(() => { matchPass.running = false }, 2500)
+    return HttpResponse.json({ running: true })
+  }),
   http.post(`${API}/findings/handle`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied
     const b = await body<{ ids?: string[]; resolution: string; note?: string; until?: string; review?: string }>(request)

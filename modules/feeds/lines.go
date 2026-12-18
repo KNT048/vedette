@@ -95,7 +95,9 @@ type LineSourceDef struct {
 	RaiseOnly bool `json:"raise_only"`
 	// Line is the source's own rule for a version's release line, read for a product whose catalogue entry has none (no trains:
 	// RouterOS, one OS per device): "major" (the first number) or "major.minor" (the first two). A product with trains keeps its own;
-	// "" for none: the source's rows are then never read for a product without trains (findings sourceLine).
+	// "" for none: the source's rows are then never read for a product without trains (findings sourceLine). Only a raise-only source
+	// may state one: findings' other reads of a line (an NVD row naming the line, the unlisted-line convention) still take the product's
+	// own, so a source that closes could otherwise close such a version without them.
 	Line string `json:"line"`
 	Ref  string `json:"ref"`
 }
@@ -192,6 +194,9 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 		if len(s.CSAF) > 0 && src.Decoder != DecoderOracleCSAF ||
 			len(s.OnlyBuilds) > 0 && slices.ContainsFunc(s.Builds, func(b string) bool { return !slices.Contains(s.OnlyBuilds, b) }) {
 			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: csaf without Oracle's CSAF feed, or builds outside only_builds", s.Source)
+		}
+		if s.Line != "" && !s.RaiseOnly {
+			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: line rule only for a raise-only source", s.Source)
 		}
 		if err := c.addOSV(s); err != nil {
 			return lineCatalogue{}, err

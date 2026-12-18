@@ -1193,7 +1193,7 @@ func schemeRows(rows []Range, nvdNamed map[string]bool) []Range {
 			out = append(out, r)
 		}
 	}
-	return esxiWords(out, rows)
+	return esxiWords(junosFixLists(out), rows)
 }
 
 // describedSchemeRows adds to schemed, one CVE's scheme rows (schemeRows), the rows its description gives for a product whose vendor

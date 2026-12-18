@@ -451,6 +451,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`oracleTrains`) only say "affected". Otherwise the vendor's rows decide nothing and the CVE stays undecided (`exact_releases_only`
   when its rows give no other reason). `TestTrainCleared_ExactReleases`, `TestSchemeJudge_ExactReleasesDoNotClose`. A distribution's
   fix for a package the device runs is compared before NVD's product ranges.
+- **Junos notations beyond a plain range.** A fix list per branch ("18.4" lessThan "18.4R1-S7, 18.4R3-S2") reaches the match as one exact row
+  per branch (feeds `junosFixLists`): the vendor's rows close what is past a fix of its own branch and keep the branch between two fixes
+  affected (`TestFixListPerBranch_DecidesBothWays`). A row a scheme read from words (`versionscheme.Span.Words`: Junos's "22.2*", a
+  bare line, "12.3 prior to 12.3R11") only ever raises: a release inside it is affected, with no fixed release named (the finding's fix is
+  empty, so By fix keeps it in the rest), and the affected side wins over the product's exact rows. It is no span of `vendorRowsOf`
+  (`statements.raise`), so no closing reader (`trainCleared`, `pastEverySpan`, the gate's proofs) sees it, and it stays an unread row
+  (`SchemedRange.Unread`, kept so by `schemedRange` in `cmd/vedette`, with the span): the product's other rows decide what they decided
+  while the row did not read. `TestWordsRow_*`, `TestSchemedRange_RowsReadFromWordsStayUnread` (cmd/vedette).
 - **A list of exact releases only.** NVD's generic comparison reads a row that is one release (an exact CPE, or a record row from a
   release to the same release) as `trainCleared` reads a vendor's: it never says what an unlisted release is, so a "not affected"
   that rests on it proves nothing (`exactListProves`) unless a range of the version's own train ends at or before it, the record

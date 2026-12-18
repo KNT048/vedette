@@ -720,7 +720,7 @@ func endsOnTrain(c communityfeed.Claim, x CheckID) bool {
 		if !ok {
 			return true
 		}
-		sp, ok := sc.Span(c.Introduced, c.Fixed, c.LastAffected)
+		sp, ok := sc.ReleaseSpan(c.Introduced, c.Fixed, c.LastAffected)
 		if !ok || sp.End == nil {
 			return true
 		}
@@ -739,7 +739,7 @@ func inClaimRange(x CheckID, introduced, fixed, lastAffected string) bool {
 		if !ok {
 			return false
 		}
-		sp, ok := sc.Span(introduced, fixed, lastAffected)
+		sp, ok := sc.ReleaseSpan(introduced, fixed, lastAffected)
 		return ok && versionscheme.Judge(in, []versionscheme.Span{sp}).State == versionscheme.Affected
 	}
 	if x.Build != "" {
@@ -886,7 +886,7 @@ func jointVerdict(claims []sharedClaim, x CheckID) (verdict string, i int) {
 		var spans []versionscheme.Span
 		var at []int
 		for i, c := range claims {
-			if sp, ok := sc.Span(c.st.Introduced, c.st.FixedIn, c.st.Last); ok && sp.End != nil {
+			if sp, ok := sc.ReleaseSpan(c.st.Introduced, c.st.FixedIn, c.st.Last); ok && sp.End != nil {
 				spans, at = append(spans, sp), append(at, i)
 			}
 		}

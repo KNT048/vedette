@@ -38,7 +38,7 @@ func newSensorPassive(d deps) (*sensorpassive.Service, error) {
 		cfg.Says = d.Inventory                // the texts devices state about themselves, for suggestions a person confirms
 	}
 	cfg.Locations = activeLocations{db: d.DB, reg: d.Reg} // root devices' own LOCATIONs: sensor-active decides on a request (INV-47)
-	cfg.UPnPReads = func() sensorpassive.UPnPReads { // what became of those requests, for the sensor's card
+	cfg.UPnPReads = func() sensorpassive.UPnPReads {      // what became of those requests, for the sensor's card
 		saMu.Lock()
 		s := saServices[d.DB]
 		saMu.Unlock()

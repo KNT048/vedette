@@ -55,7 +55,6 @@ type UPnPNet struct {
 }
 
 var (
-	errUPnPOffLink  = errors.New("upnp: the address is not on a network of this machine's cards")
 	errUPnPMACMoved = errors.New("upnp: the address is not the job's card")
 	errUPnPAddress  = errors.New("upnp: a connection to another address")
 )
@@ -159,9 +158,12 @@ func (w *Worker) onOwnLink(ip netip.Addr, nw UPnPNet) bool {
 // lastOf is the broadcast address of an IPv4 prefix.
 func lastOf(p netip.Prefix) netip.Addr {
 	b := p.Addr().As4()
-	host := uint32(1)<<(32-p.Bits()) - 1
-	v := uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3]) | host
-	return netip.AddrFrom4([4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)})
+	for i := range b {
+		if bits := p.Bits() - 8*i; bits < 8 {
+			b[i] |= 0xff >> max(bits, 0)
+		}
+	}
+	return netip.AddrFrom4(b)
 }
 
 // systemPrefixes lists the IPv4 prefixes of the machine's cards that are up, loopback left out.

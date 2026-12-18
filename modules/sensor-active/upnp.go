@@ -6,8 +6,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net/netip"
 	"maps"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strconv"
@@ -229,7 +229,7 @@ func (s *Service) pendUPnP(ctx context.Context, id string, l observe.Location, n
 			return fmt.Errorf("sensoractive: read a UPnP state: %w", err)
 		}
 		fresh := last.Valid && last.String > store.FormatTS(now.Add(-upnpRefresh))
-		pended = !(slices.Contains(strings.Split(keys, ","), l.Key) && fresh)
+		pended = !slices.Contains(strings.Split(keys, ","), l.Key) || !fresh
 		ts := store.FormatTS(now)
 		if !pended {
 			_, err = tx.ExecContext(ctx, `INSERT INTO sa_upnp (asset_id, mac, ip, heard_at) VALUES (?1, ?2, ?3, ?4)

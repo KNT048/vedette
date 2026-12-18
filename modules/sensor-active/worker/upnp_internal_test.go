@@ -186,7 +186,7 @@ func newDevice(t *testing.T, tlsOn bool, h http.HandlerFunc) *device {
 	d.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		d.hits.Add(1)
 		d.mu.Lock()
-		d.reqs = append(d.reqs, r.Clone(context.Background()))
+		d.reqs = append(d.reqs, r.Clone(r.Context()))
 		d.mu.Unlock()
 		h(w, r)
 	}))
@@ -278,7 +278,7 @@ func TestUPnPFetchOutcomes(t *testing.T) {
 			_ = z.Close()
 		}, sensorlink.UPnPEncoding},
 		"401 with a cookie": {func(w http.ResponseWriter, _ *http.Request) {
-			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "1"})
+			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "1", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 			w.Header().Set("WWW-Authenticate", `Basic realm="x"`)
 			w.WriteHeader(http.StatusUnauthorized)
 		}, sensorlink.UPnPStatus},

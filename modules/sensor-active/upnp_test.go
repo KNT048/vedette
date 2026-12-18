@@ -43,10 +43,11 @@ func (u *upnpInv) UPnPPolicy(_ context.Context, id string) (sa.UPnPDecision, err
 	return d, nil
 }
 
-func (u *upnpInv) set(id string, d sa.UPnPDecision) {
+// set is the inventory's decision about the test's device.
+func (u *upnpInv) set(d sa.UPnPDecision) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.dec[id] = d
+	u.dec["a-nas"] = d
 }
 
 // upnpReader is the scan worker as a test stands it in: what each address answers, and every job it was given.
@@ -100,12 +101,6 @@ var nasIP = netip.MustParseAddr("192.168.10.50")
 func newUPnPEnv(t *testing.T) *upnpEnv {
 	t.Helper()
 	e := &upnpEnv{env: bareEnv(t, fakeOpts{}), now: time.Date(2026, 12, 18, 14, 0, 0, 0, time.UTC), discovery: true}
-	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(t.Context(), `CREATE TRIGGER inv_asset_stub_upnp BEFORE INSERT ON sa_upnp BEGIN INSERT OR IGNORE INTO inv_asset (id) VALUES (NEW.asset_id); END`)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
 	e.inv = &upnpInv{fakeInv: e.env.inv, card: map[string]string{nasMAC: "a-nas"}, ip: map[string]netip.Addr{"a-nas": nasIP},
 		dec: map[string]sa.UPnPDecision{"a-nas": {Allowed: true}}}
 	e.rd = &upnpReader{ready: true, answers: map[string]sensorlink.UPnPAnswer{nasIP.String(): {Outcome: sensorlink.UPnPOK,
@@ -179,7 +174,7 @@ func TestUPnPNeverFragileNorExcluded(t *testing.T) {
 	t.Parallel()
 	for _, reason := range []string{"fragile", "excluded", "never", "turned_off", "ignored", "box"} {
 		e := newUPnPEnv(t)
-		e.inv.set("a-nas", sa.UPnPDecision{Reason: reason})
+		e.inv.set(sa.UPnPDecision{Reason: reason})
 		e.announce(key1)
 		e.round()
 		if e.rd.sent() != 0 || e.count(`SELECT count(*) FROM sa_upnp WHERE pending_url IS NOT NULL`) != 0 {
@@ -188,7 +183,7 @@ func TestUPnPNeverFragileNorExcluded(t *testing.T) {
 	}
 	e := newUPnPEnv(t)
 	e.announce(key1)
-	e.inv.set("a-nas", sa.UPnPDecision{Reason: "fragile"})
+	e.inv.set(sa.UPnPDecision{Reason: "fragile"})
 	e.round()
 	if e.rd.sent() != 0 || e.count(`SELECT count(*) FROM sa_upnp WHERE pending_url IS NOT NULL`) != 0 {
 		t.Error("turned fragile after the announcement: asked, or its LOCATION kept")
@@ -303,13 +298,13 @@ func TestUPnPSwitchesOff(t *testing.T) {
 	e.nowMu.Lock()
 	e.discovery = true
 	e.nowMu.Unlock()
-	e.inv.set("a-nas", sa.UPnPDecision{Reason: sa.UPnPWaitSuggestions})
+	e.inv.set(sa.UPnPDecision{Reason: sa.UPnPWaitSuggestions})
 	e.announce(key1)
 	e.round()
 	if e.rd.sent() != 0 || e.count(`SELECT count(*) FROM sa_upnp WHERE pending_url IS NOT NULL`) != 1 {
 		t.Fatal("suggestions off: asked, or the LOCATION dropped")
 	}
-	e.inv.set("a-nas", sa.UPnPDecision{Reason: sa.UPnPWaitSettling})
+	e.inv.set(sa.UPnPDecision{Reason: sa.UPnPWaitSettling})
 	e.round()
 	if e.rd.sent() != 0 {
 		t.Fatal("asked an unsettled device")
@@ -317,7 +312,7 @@ func TestUPnPSwitchesOff(t *testing.T) {
 	e.rd.mu.Lock()
 	e.rd.ready = false
 	e.rd.mu.Unlock()
-	e.inv.set("a-nas", sa.UPnPDecision{Allowed: true})
+	e.inv.set(sa.UPnPDecision{Allowed: true})
 	e.round()
 	if e.rd.sent() != 0 {
 		t.Fatal("sent to a worker that is not ready")
@@ -367,7 +362,7 @@ func TestUPnPHourlyRate(t *testing.T) {
 func TestUPnPPendingURLExpires(t *testing.T) {
 	t.Parallel()
 	e := newUPnPEnv(t)
-	e.inv.set("a-nas", sa.UPnPDecision{Reason: sa.UPnPWaitSettling})
+	e.inv.set(sa.UPnPDecision{Reason: sa.UPnPWaitSettling})
 	e.announce(key1)
 	e.tick(7*24*time.Hour + time.Minute)
 	e.round()

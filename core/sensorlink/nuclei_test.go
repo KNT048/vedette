@@ -153,15 +153,15 @@ func TestNucleiHeartbeat(t *testing.T) {
 
 func TestRunningQuery(t *testing.T) {
 	t.Parallel()
-	a, b, c, d, e, f := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32), strings.Repeat("f", 32)
-	five := "running=" + strings.Join([]string{a, b, c, d, e}, ",") // protocol 6: two nmap, two nuclei and one snmp job
-	for raw, want := range map[string]int{"": 0, "wait=0": 0, "running=" + a: 1, "running=" + a + "," + b: 2, "running=" + a + "," + b + "," + c: 3, five: 5} {
+	a, b, c, d, e, f, g := strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32), strings.Repeat("d", 32), strings.Repeat("e", 32), strings.Repeat("f", 32), strings.Repeat("0", 32)
+	six := "running=" + strings.Join([]string{a, b, c, d, e, f}, ",") // protocol 6: two nmap, two nuclei, one snmp and one upnp job
+	for raw, want := range map[string]int{"": 0, "wait=0": 0, "running=" + a: 1, "running=" + a + "," + b: 2, "running=" + a + "," + b + "," + c: 3, six: 6} {
 		q, err := queryOf(newReq2(raw), rJobs)
 		if err != nil || len(q.running) != want {
 			t.Errorf("%q: %v %v", raw, err, q.running)
 		}
 	}
-	for _, raw := range []string{"running=" + a + "," + b + "," + a, five + "," + f, "running=" + a + "," + a, "running=" + a + ",", "running=,", "running=" + a + ";" + b, "running=" + a[:31]} {
+	for _, raw := range []string{"running=" + a + "," + b + "," + a, six + "," + g, "running=" + a + "," + a, "running=" + a + ",", "running=,", "running=" + a + ";" + b, "running=" + a[:31]} {
 		if _, err := queryOf(newReq2(raw), rJobs); err == nil {
 			t.Errorf("%q accepted", raw)
 		}

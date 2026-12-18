@@ -35956,6 +35956,8 @@ func (s *CoreGetCoreNetworkOKSpanOsOwner) Decode(d *jx.Decoder) error {
 		*s = CoreGetCoreNetworkOKSpanOsOwnerNetworkd
 	case CoreGetCoreNetworkOKSpanOsOwnerNm:
 		*s = CoreGetCoreNetworkOKSpanOsOwnerNm
+	case CoreGetCoreNetworkOKSpanOsOwnerIfupdown:
+		*s = CoreGetCoreNetworkOKSpanOsOwnerIfupdown
 	case CoreGetCoreNetworkOKSpanOsOwnerNone:
 		*s = CoreGetCoreNetworkOKSpanOsOwnerNone
 	default:
@@ -63620,6 +63622,8 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKSpanOsOwner) Decode(d *jx.Decoder)
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNetworkd
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNm
+	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerIfupdown
 	case CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkBoxAddressForgetOKSpanOsOwnerNone
 	default:
@@ -66121,6 +66125,8 @@ func (s *CorePostCoreNetworkManagementConfirmOKSpanOsOwner) Decode(d *jx.Decoder
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNetworkd
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNm
+	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerIfupdown
 	case CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkManagementConfirmOKSpanOsOwnerNone
 	default:
@@ -68526,6 +68532,8 @@ func (s *CorePostCoreNetworkManagementRevertOKSpanOsOwner) Decode(d *jx.Decoder)
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerNetworkd
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerNm
+	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerIfupdown
 	case CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkManagementRevertOKSpanOsOwnerNone
 	default:
@@ -70931,6 +70939,8 @@ func (s *CorePostCoreNetworkNoticeDismissOKSpanOsOwner) Decode(d *jx.Decoder) er
 		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNetworkd
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNm
+	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerIfupdown
 	case CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkNoticeDismissOKSpanOsOwnerNone
 	default:
@@ -73336,6 +73346,8 @@ func (s *CorePostCoreNetworkSpanReapplyOKSpanOsOwner) Decode(d *jx.Decoder) erro
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNetworkd
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNm
+	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerIfupdown
 	case CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkSpanReapplyOKSpanOsOwnerNone
 	default:
@@ -75804,6 +75816,8 @@ func (s *CorePostCoreNetworkSpanReleaseOKSpanOsOwner) Decode(d *jx.Decoder) erro
 		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNetworkd
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm:
 		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNm
+	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerIfupdown
 	case CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone:
 		*s = CorePostCoreNetworkSpanReleaseOKSpanOsOwnerNone
 	default:
@@ -97362,6 +97376,8 @@ func (s *CorePutCoreNetworkBoxAddressOKSpanOsOwner) Decode(d *jx.Decoder) error 
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerNetworkd
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerNm
+	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerIfupdown
 	case CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkBoxAddressOKSpanOsOwnerNone
 	default:
@@ -99863,6 +99879,8 @@ func (s *CorePutCoreNetworkInterfacesOKSpanOsOwner) Decode(d *jx.Decoder) error 
 		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerNetworkd
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerNm
+	case CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerIfupdown
 	case CorePutCoreNetworkInterfacesOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkInterfacesOKSpanOsOwnerNone
 	default:
@@ -102458,6 +102476,8 @@ func (s *CorePutCoreNetworkManagementOKSpanOsOwner) Decode(d *jx.Decoder) error 
 		*s = CorePutCoreNetworkManagementOKSpanOsOwnerNetworkd
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkManagementOKSpanOsOwnerNm
+	case CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkManagementOKSpanOsOwnerIfupdown
 	case CorePutCoreNetworkManagementOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkManagementOKSpanOsOwnerNone
 	default:
@@ -105095,6 +105115,8 @@ func (s *CorePutCoreNetworkNtpOKSpanOsOwner) Decode(d *jx.Decoder) error {
 		*s = CorePutCoreNetworkNtpOKSpanOsOwnerNetworkd
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkNtpOKSpanOsOwnerNm
+	case CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkNtpOKSpanOsOwnerIfupdown
 	case CorePutCoreNetworkNtpOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkNtpOKSpanOsOwnerNone
 	default:
@@ -107663,6 +107685,8 @@ func (s *CorePutCoreNetworkSpanOKSpanOsOwner) Decode(d *jx.Decoder) error {
 		*s = CorePutCoreNetworkSpanOKSpanOsOwnerNetworkd
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNm:
 		*s = CorePutCoreNetworkSpanOKSpanOsOwnerNm
+	case CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown:
+		*s = CorePutCoreNetworkSpanOKSpanOsOwnerIfupdown
 	case CorePutCoreNetworkSpanOKSpanOsOwnerNone:
 		*s = CorePutCoreNetworkSpanOKSpanOsOwnerNone
 	default:

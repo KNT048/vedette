@@ -234,8 +234,9 @@ detail is in its doc comment.
   texts; inventory's own words, never an observation source, so `Record` refuses them, `TestSensorsCannotWriteAppliedSources`) is applied
   without a click where the **gate table** (`appliedGates`, per source, kind of text and field: never, suggestion, applied, or an OS only
   as an allow-listed catalogue line with its version) allows it. A source's field is switched on in the table only when it passes the
-  bar: its precision on its own corpus and on the labelled real corpus, and no wrong value on the real devices it was checked on. **No
-  field of any source applies in this release** (`TestNoSourceAppliesYet`); an OS never applies from a text other than the SNMP
+  bar: its precision on its own corpus and on the labelled real corpus, and no wrong value on the real devices it was checked on. **Only the
+  AI layer's maker and model apply** (they passed the bar, INV-68); every Recog field and the AI's OS stay suggestions
+  (`TestOnlyMeasuredFieldsApply`); an OS never applies from a text other than the SNMP
   description, and the AI layer never gives a type. **Storage**: `inv_identity_applied` (one row per device, field and source: the value,
   its `value_key`, the evidence it rests on, an OS's catalogue line and version, certainty, when its text was heard and when it was
   applied), apart from the observations: `inv_asset` and `inv_observation` keep what the sources observed

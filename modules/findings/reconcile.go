@@ -516,6 +516,9 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 //     feed withdrew while it still calls the installed version affected (withdrawn: checkedDetections): shared_research_withdrawn, an
 //     exit that only undoes what the item did (the CVE is undecided again on the line). Before a version move: the withdrawal, not the
 //     move, is why it went;
+//   - a finding that rested on a shared identification (Evidence.Identity.Shared) whose product the line no longer takes because the
+//     loaded identity feed withdrew it and this box's own AI has not answered for the name (a.sharedGone): shared_research_withdrawn
+//     too, the same exit, with its own note; the box's own answer is data_corrected, judged by the closing gate;
 //   - anything else (range data changed, an answer about the platform): data_corrected.
 func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match, withdrawn bool) goneHow {
 	l, ok := lines[f.SoftwareID]
@@ -536,6 +539,9 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match,
 	}
 	if withdrawn && f.RangeOrigin == RangeAIRead && f.Evidence != nil && f.Evidence.Community {
 		return goneHow{via: ViaSharedWithdrawn}
+	}
+	if a.sharedGone.gone(l.sw, f) {
+		return goneHow{via: ViaSharedWithdrawn, identity: true}
 	}
 	cur, pkg := l.reading.Version, false
 	// a line with a package release is matched on it (detectionOf, scanLine): whatever the basis, except the device's version read
@@ -566,6 +572,25 @@ type goneHow struct {
 	from, to, by        string
 	corrected, rejected bool
 	answer              bool // by's own "not affected" answer to the pair's question closes it as their handling (Trigger.Answered)
+	identity            bool // shared_research_withdrawn of a shared identification, not of a reading (sharedGone)
+}
+
+// sharedGone is how a pass tells that a finding resting on a shared identification (Evidence.Identity.Shared) lost it because the feed
+// withdrew it: only once the box holds a verified identity feed or receiving is off (loaded: an index left empty by a restart or a
+// failed download withdraws nothing), only when nothing identifies the line any more, and only when this box's own AI has not answered
+// for the name. Any other change (the box's own answer, another product) is a change of data the closing gate judges.
+type sharedGone struct {
+	loaded bool
+	own    map[nameKey]identityRow
+}
+
+func (g sharedGone) gone(sw Software, f Finding) bool {
+	if !g.loaded || f.Evidence == nil || f.Evidence.Identity == nil || !f.Evidence.Identity.Shared || sw.AIProduct != nil {
+		return false
+	}
+	n := f.Evidence.Identity
+	_, own := g.own[nameKey{n.Publisher, n.Name}]
+	return !own
 }
 
 // enteredBy is the person who entered the version of a line that is a person's entry ("" for a source's reading, or when not known).

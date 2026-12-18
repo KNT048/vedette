@@ -18551,6 +18551,115 @@
                             }
                           ]
                         },
+                        "last_identity_submission": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sent",
+                                    "retry",
+                                    "refused",
+                                    "failed",
+                                    "not_taken"
+                                  ],
+                                  "description": "As last_submission; not_taken: the relay has no route for software identifications (an older relay an administrator runs), so they are offered again the next day"
+                                },
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "accepted": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "rejected": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "message": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "status",
+                                "items",
+                                "accepted",
+                                "rejected",
+                                "message"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The last submission of software identifications (their own run, apart from the research)"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "identity_feed": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "version": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Items of the feed"
+                                },
+                                "matched": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Program names the feed gives a product here (items of this box's name cleaning, not contradicted by another item)"
+                                },
+                                "error": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "version",
+                                "items",
+                                "matched",
+                                "error"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The last download of the signed identity feed (software identifications other boxes shared)"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "example": {
                           "type": "object",
                           "propertyNames": {
@@ -18558,6 +18667,14 @@
                           },
                           "additionalProperties": {},
                           "description": "An example submission with every field a real one has, one item (no data of this box)"
+                        },
+                        "example_identity": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {},
+                          "description": "An example submission of software identifications with every field a real one has, one item (no data of this box)"
                         }
                       },
                       "required": [
@@ -18569,7 +18686,10 @@
                         "last_submission",
                         "next_due",
                         "last_feed",
-                        "example"
+                        "last_identity_submission",
+                        "identity_feed",
+                        "example",
+                        "example_identity"
                       ],
                       "additionalProperties": false
                     }
@@ -18861,6 +18981,115 @@
                             }
                           ]
                         },
+                        "last_identity_submission": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sent",
+                                    "retry",
+                                    "refused",
+                                    "failed",
+                                    "not_taken"
+                                  ],
+                                  "description": "As last_submission; not_taken: the relay has no route for software identifications (an older relay an administrator runs), so they are offered again the next day"
+                                },
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "accepted": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "rejected": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "message": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "status",
+                                "items",
+                                "accepted",
+                                "rejected",
+                                "message"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The last submission of software identifications (their own run, apart from the research)"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "identity_feed": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "version": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Items of the feed"
+                                },
+                                "matched": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Program names the feed gives a product here (items of this box's name cleaning, not contradicted by another item)"
+                                },
+                                "error": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "version",
+                                "items",
+                                "matched",
+                                "error"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The last download of the signed identity feed (software identifications other boxes shared)"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "example": {
                           "type": "object",
                           "propertyNames": {
@@ -18868,6 +19097,14 @@
                           },
                           "additionalProperties": {},
                           "description": "An example submission with every field a real one has, one item (no data of this box)"
+                        },
+                        "example_identity": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {},
+                          "description": "An example submission of software identifications with every field a real one has, one item (no data of this box)"
                         }
                       },
                       "required": [
@@ -18879,7 +19116,10 @@
                         "last_submission",
                         "next_due",
                         "last_feed",
-                        "example"
+                        "last_identity_submission",
+                        "identity_feed",
+                        "example",
+                        "example_identity"
                       ],
                       "additionalProperties": false
                     }
@@ -50603,7 +50843,7 @@
                                 "outside_window",
                                 "shared_research_withdrawn"
                               ],
-                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
+                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off); or it rested on a software identification another box shared, which the identity feed withdrew: the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                             },
                             "by": {
                               "type": "string",
@@ -51087,7 +51327,7 @@
                                   "outside_window",
                                   "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off); or it rested on a software identification another box shared, which the identity feed withdrew: the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                               },
                               {
                                 "type": "null"
@@ -51671,9 +51911,10 @@
                               "type": "string",
                               "enum": [
                                 "ai",
+                                "ai_shared",
                                 "metadata"
                               ],
-                              "description": "ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
+                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
                             },
                             "title": {
                               "type": "string",
@@ -51738,7 +51979,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
+                      "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\", \"Identified by AI on another Vedette box as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
                     },
                     "other_hardware": {
                       "anyOf": [
@@ -52442,7 +52683,7 @@
                                 "outside_window",
                                 "shared_research_withdrawn"
                               ],
-                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
+                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off); or it rested on a software identification another box shared, which the identity feed withdrew: the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                             },
                             "by": {
                               "type": "string",
@@ -52926,7 +53167,7 @@
                                   "outside_window",
                                   "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off); or it rested on a software identification another box shared, which the identity feed withdrew: the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                               },
                               {
                                 "type": "null"
@@ -53510,9 +53751,10 @@
                               "type": "string",
                               "enum": [
                                 "ai",
+                                "ai_shared",
                                 "metadata"
                               ],
-                              "description": "ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
+                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
                             },
                             "title": {
                               "type": "string",
@@ -53577,7 +53819,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
+                      "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\", \"Identified by AI on another Vedette box as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
                     },
                     "other_hardware": {
                       "anyOf": [
@@ -54302,7 +54544,7 @@
                                 "outside_window",
                                 "shared_research_withdrawn"
                               ],
-                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
+                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off); or it rested on a software identification another box shared, which the identity feed withdrew: the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                             },
                             "by": {
                               "type": "string",
@@ -54786,7 +55028,7 @@
                                   "outside_window",
                                   "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off); or it rested on a software identification another box shared, which the identity feed withdrew: the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                               },
                               {
                                 "type": "null"
@@ -55370,9 +55612,10 @@
                               "type": "string",
                               "enum": [
                                 "ai",
+                                "ai_shared",
                                 "metadata"
                               ],
-                              "description": "ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
+                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
                             },
                             "title": {
                               "type": "string",
@@ -55437,7 +55680,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
+                      "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\", \"Identified by AI on another Vedette box as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
                     },
                     "other_hardware": {
                       "anyOf": [
@@ -56142,7 +56385,7 @@
                                 "outside_window",
                                 "shared_research_withdrawn"
                               ],
-                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
+                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off); or it rested on a software identification another box shared, which the identity feed withdrew: the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                             },
                             "by": {
                               "type": "string",
@@ -56626,7 +56869,7 @@
                                   "outside_window",
                                   "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off); or it rested on a software identification another box shared, which the identity feed withdrew: the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                               },
                               {
                                 "type": "null"
@@ -57210,9 +57453,10 @@
                               "type": "string",
                               "enum": [
                                 "ai",
+                                "ai_shared",
                                 "metadata"
                               ],
-                              "description": "ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
+                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
                             },
                             "title": {
                               "type": "string",
@@ -57277,7 +57521,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
+                      "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\", \"Identified by AI on another Vedette box as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
                     },
                     "other_hardware": {
                       "anyOf": [
@@ -61245,7 +61489,7 @@
                                   "outside_window",
                                   "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit); no longer made, and it opens again while the device is still affected; shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off); or it rested on a software identification another box shared, which the identity feed withdrew: the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                               },
                               "by": {
                                 "type": "string",
@@ -90764,7 +91008,7 @@
                                   "outside_window",
                                   "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit; no longer made); shared_research_withdrawn = the shared research that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit; no longer made); shared_research_withdrawn = the shared research or software identification that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
                               },
                               "n": {
                                 "type": "integer",
@@ -90900,7 +91144,7 @@
                                             "outside_window",
                                             "shared_research_withdrawn"
                                           ],
-                                          "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit; no longer made); shared_research_withdrawn = the shared research that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
+                                          "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit; no longer made); shared_research_withdrawn = the shared research or software identification that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
                                         },
                                         "by": {
                                           "type": "string",
@@ -93335,7 +93579,7 @@
                                       "outside_window",
                                       "shared_research_withdrawn"
                                     ],
-                                    "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit; no longer made); shared_research_withdrawn = the shared research that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
+                                    "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit; no longer made); shared_research_withdrawn = the shared research or software identification that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
                                   },
                                   "n": {
                                     "type": "integer",
@@ -93471,7 +93715,7 @@
                                                 "outside_window",
                                                 "shared_research_withdrawn"
                                               ],
-                                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit; no longer made); shared_research_withdrawn = the shared research that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
+                                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = an earlier release closed it when the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit; no longer made); shared_research_withdrawn = the shared research or software identification that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
                                             },
                                             "by": {
                                               "type": "string",

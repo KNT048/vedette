@@ -499,6 +499,9 @@ func goneTrigger(g gateGone, how goneHow, saidBy, note string, now time.Time) Tr
 	}
 	if how.via == ViaSharedWithdrawn {
 		note = sharedWithdrawnNote
+		if how.identity {
+			note = sharedIdentityWithdrawnNote
+		}
 	}
 	tr := Trigger{Kind: TrGone, At: now, Via: how.via, FromVersion: how.from, ToVersion: how.to, Actor: how.by, Corrected: how.corrected, Note: note,
 		Answered: how.answer}
@@ -511,6 +514,11 @@ func goneTrigger(g gateGone, how goneHow, saidBy, note string, now time.Time) Tr
 // sharedWithdrawnNote is the closing note of a finding that went away as shared_research_withdrawn: the history says why.
 const sharedWithdrawnNote = "The research other Vedette boxes shared was corrected or removed from the shared feed, and nothing else on this box " +
 	"says this version is affected. The CVE is undecided again on this line and is researched here."
+
+// sharedIdentityWithdrawnNote is the closing note of a finding that went away as shared_research_withdrawn because the shared
+// identification it rested on no longer applies (sharedGone).
+const sharedIdentityWithdrawnNote = "The identification another Vedette box shared for this software was withdrawn from the shared feed, " +
+	"and nothing else on this box names its product. The CVE no longer applies to this line through it."
 
 // recheckTrigger is the closing gate's one look at finding f, which Vedette closed as data_corrected before the gate decided closes
 // (Evidence.Recheck), in a pass that reads its CVE: a pair still on a line of the device that the gate does not prove not affected

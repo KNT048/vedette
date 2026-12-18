@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
@@ -31,7 +32,9 @@ import (
 // counted as identity ai_family). A version inside them is a finding labelled "Identified by AI as <title>"
 // with a one-click "Not this product"; what they say otherwise decides nothing (devMatch.aiGuard). A person's "Not this product" is
 // stored for the name, applies to every device at once, is audited and wins: that product is never offered for the name again. A line
-// the AI cannot place, and every such line while no AI runs, stays unlinked and is counted as identity none in the coverage.
+// the AI cannot place, and every such line while no AI runs, stays unlinked and is counted as identity none in the coverage, unless the
+// signed identity feed gives its name a product another box's AI chose (community_identity.go): used only while this box's AI has no
+// answer for the name, and a person's "Not this product" wins over it as over the box's own.
 //
 // What leaves the box: the publisher, the display name (with the names of the box's own devices and accounts, email addresses and
 // user folders replaced) and the version of the line, and the candidates' names and CVE counts, to the customer's own AI profile for
@@ -90,6 +93,9 @@ type AIProduct struct {
 	// Confirmed: a person confirmed the product for this line (an identity from metadata whose package reads as when they did,
 	// confirmidentity.go); its names are then the line's own, not weak. nil otherwise.
 	Confirmed *IdentityConfirmation `json:",omitempty"`
+	// Shared: the product is the signed identity feed's (another Vedette box's AI chose it, community_identity.go), used because this
+	// box's own AI has not answered for the name. Method stays IdentityAI: it is weak and only opens alike.
+	Shared bool `json:",omitempty"`
 	// meta is the hash of what an identity from metadata rests on (metaHash), "" for the AI's.
 	meta string
 }
@@ -133,7 +139,7 @@ func (p *AIProduct) ids() []identity {
 // note is the identity a finding opened through the product rests on (Evidence.Identity).
 func (p *AIProduct) note() *IdentityNote {
 	n := &IdentityNote{Method: cmpNonEmpty(p.Method, IdentityAI), Vendor: p.Vendor, Product: p.Product, Title: p.Title, Publisher: p.Publisher,
-		Name: p.Name, Basis: p.Basis}
+		Name: p.Name, Basis: p.Basis, Shared: p.Shared}
 	if c := p.Confirmed; c != nil {
 		n.ConfirmedBy, n.ConfirmedAt = c.By, c.At
 	}
@@ -150,6 +156,9 @@ type Identifier interface {
 	Identify(ctx context.Context, actor string, req IdentifyRequest) (IdentifyAnswer, error)
 	// PrivateNames are the names of the box's own devices and accounts: never sent inside a software name.
 	PrivateNames(ctx context.Context) ([]string, error)
+	// ExampleCVE is one CVE the catalogue ties to a product key of a shared identification (kind communityfeed.KeyCPE, KeyRecord or
+	// KeyKEV), the same for the same catalogue: the aggregator checks the key exists by it. "" when the catalogue ties none.
+	ExampleCVE(ctx context.Context, kind, vendor, product string) (string, error)
 }
 
 // IdentifyRequest is the lines of one identification call.
@@ -204,9 +213,12 @@ func (r identityRow) product() CatalogueProduct {
 // nameKey is a cleaned publisher and name (IdentityKey).
 type nameKey struct{ publisher, name string }
 
-// identities is fnd_identity as the match reads it: the AI's row per name, and the products a person rejected per name.
+// identities is fnd_identity as the match reads it: the AI's row per name, and the products a person rejected per name; and the
+// identity feed's product per name (community_identity.go), read where the box's AI has no row.
 type identities struct {
 	ai         map[nameKey]identityRow
+	shared     map[nameKey]communityfeed.IdentityKey
+	sharedOK   bool                          // the identity feed was loaded when these were read (sharedSnapshot.loaded)
 	rejected   map[nameKey]map[string]bool   // CatalogueProduct.key
 	rejectedBy map[nameKey]map[string]string // CatalogueProduct.key -> the person who rejected it
 	confirmed  map[string]confirmedRow       // a person's confirmation of a line's metadata identity, by line (confirmidentity.go)
@@ -237,7 +249,8 @@ func (s *Service) identities(ctx context.Context) (*identities, error) {
 		return nil, fmt.Errorf("findings: reading identities: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	out := &identities{ai: map[nameKey]identityRow{}, rejected: map[nameKey]map[string]bool{}, rejectedBy: map[nameKey]map[string]string{}}
+	snap := s.sharedIDs.current()
+	out := &identities{ai: map[nameKey]identityRow{}, shared: snap.by, sharedOK: snap.loaded, rejected: map[nameKey]map[string]bool{}, rejectedBy: map[nameKey]map[string]string{}}
 	for rows.Next() {
 		var r identityRow
 		var at string
@@ -270,9 +283,11 @@ func (s *Service) identities(ctx context.Context) (*identities, error) {
 
 // aiProductOf is the product the AI chose for line sw of a device of operating system osName (Family set when it is only a part of
 // that product's family), nil when it chose none, a person rejected it, or the line has names of its own that standard data reads (a
-// CPE, a distribution's own package, a catalogue alias). A package is the AI's only when it is a vendor's (aiPackage).
+// CPE, a distribution's own package, a catalogue alias). A package is the AI's only when it is a vendor's (aiPackage). When this box's
+// AI has no answer for the name, the identity feed's product for it (Shared), unless a person said the name is not that product: the
+// box's own answer, a product, none or unsure, always wins over the feed's.
 func (ids *identities) aiProductOf(sw Software, osName string) *AIProduct {
-	if len(ids.ai) == 0 || sw.CPE != "" || sw.Guess ||
+	if len(ids.ai) == 0 && len(ids.shared) == 0 || sw.CPE != "" || sw.Guess ||
 		len(cpeAliases[identity{vendor: productid.Norm(sw.Vendor), product: productid.Norm(sw.Product)}]) > 0 {
 		return nil
 	}
@@ -285,7 +300,13 @@ func (ids *identities) aiProductOf(sw Software, osName string) *AIProduct {
 	}
 	k := nameKey{pub, name}
 	r, ok := ids.ai[k]
-	if !ok || r.Choice != ChoiceProduct || ids.rejected[k][r.product().key()] {
+	if !ok {
+		if sh, ok := ids.shared[k]; ok && !ids.rejected[k][productid.NormKey(sh.Vendor, sh.Product)] {
+			return sharedProduct(sh, pub, name)
+		}
+		return nil
+	}
+	if r.Choice != ChoiceProduct || ids.rejected[k][r.product().key()] {
 		return nil
 	}
 	return &AIProduct{Vendor: r.Vendor, Product: r.Product, Record: r.Record, Kev: r.Kev, Title: cmpNonEmpty(r.Title, titleOf(r.product())),
@@ -302,7 +323,8 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 	if len(ids.rejectedBy) > 0 {
 		a.rejectedBy = ids.rejectedBy
 	}
-	if s.cfg.Makers == nil && len(ids.ai) == 0 {
+	a.sharedGone = sharedGone{loaded: ids.sharedOK, own: ids.ai}
+	if s.cfg.Makers == nil && len(ids.ai) == 0 && len(ids.shared) == 0 {
 		return nil
 	}
 	sws := slices.Clone(a.Software)
@@ -499,6 +521,14 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 		due = append(due, identityDue{ask: a, cands: cands, set: topSet(cands)})
 	}
 	slices.SortStableFunc(due, func(a, b identityDue) int {
+		_, sa := ids.shared[a.ask.key] // a name the identity feed covers goes last: it is asked when the budget allows, and the answer wins
+		_, sb := ids.shared[b.ask.key]
+		if sa != sb {
+			if sb {
+				return -1
+			}
+			return 1
+		}
 		ea, eb := exploitedCand(a.cands), exploitedCand(b.cands)
 		if ea != eb {
 			if ea {
@@ -563,15 +593,19 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 			return linked, err
 		}
 		for _, r := range rows {
-			if r.Choice == ChoiceProduct && r.Fit == MatchExact {
+			k := nameKey{r.Publisher, r.Name}
+			opens := r.Choice == ChoiceProduct && r.Fit == MatchExact
+			if opens {
 				linked++
-				for _, d := range devices[nameKey{r.Publisher, r.Name}] {
+			}
+			if _, shared := ids.shared[k]; opens || shared { // the box's own answer replaces the feed's product for the name, whatever it is
+				for _, d := range devices[k] {
 					touched[d] = true
 				}
 			}
 		}
 	}
-	s.rematch(ctx, slices.Sorted(maps.Keys(touched)), "its software was identified") // the new products apply now, through the match (the one detection writer)
+	s.rematch(ctx, slices.Sorted(maps.Keys(touched)), "its software was identified") // the new answers apply now, through the match (the one detection writer)
 	return linked, nil
 }
 
@@ -702,8 +736,11 @@ func (s *Service) RejectIdentity(ctx context.Context, findingID, user string) er
 	}
 	n := *f.Evidence.Identity
 	action, as := "findings.ai_identity_rejected", "as the AI chose"
-	if n.Method == IdentityMetadata {
+	switch {
+	case n.Method == IdentityMetadata:
 		action, as = "findings.metadata_identity_rejected", "as its package metadata pointed at"
+	case n.Shared:
+		as = "as another Vedette box's AI chose (a shared identification)"
 	}
 	var devices []string
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, _ func(string, any)) error {

@@ -233,6 +233,23 @@ func (c *covers) withName(k nameKey) []string {
 	return out
 }
 
+// withNames is the devices whose last full match had a line of any name of ks, unidentified or identified by the AI, by id.
+func (c *covers) withNames(ks map[nameKey]bool) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []string
+	for id, d := range c.m {
+		for k := range ks {
+			if _, ok := d.unlinked[k]; ok || d.byAI[k] {
+				out = append(out, id)
+				break
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 func (c *covers) set(id string, d deviceCover) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

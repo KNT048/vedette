@@ -10,7 +10,7 @@ import { StandalonePage } from '@/components/common/StandalonePage'
 import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
 import { CommunityExample, ShareDestination } from './CommunitySection'
-import { COMMUNITY_EXAMPLE } from './communityExample'
+import { COMMUNITY_EXAMPLE, COMMUNITY_IDENTITY_EXAMPLE } from './communityExample'
 import { Field, Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import type { ModuleId } from '@/lib/modules'
@@ -318,7 +318,7 @@ export default function SetupPage() {
               <InfoTip topic={t('setup.share.label')}>{t('setup.share.hint')}</InfoTip>
             </div>
             <ShareDestination relay={setupModules?.community_relay} />
-            <CommunityExample example={COMMUNITY_EXAMPLE} />
+            <CommunityExample example={COMMUNITY_EXAMPLE} identity={COMMUNITY_IDENTITY_EXAMPLE} />
           </div>
         ) : null}
 

@@ -8,3 +8,13 @@ export const COMMUNITY_EXAMPLE: Record<string, unknown> = {
     model: 'claude-haiku', researched_at: '2026-11-28', record_modified: '2026-11-20T08:59:00Z',
   }],
 }
+
+// The example submission of software identifications (the backend's core.CommunityIdentityExample): one program's cleaned publisher and
+// name with the product it is, as the public CVE data names it, and one public CVE of that product; no data of this box.
+export const COMMUNITY_IDENTITY_EXAMPLE: Record<string, unknown> = {
+  schema: 'vedette.identity.v1', contributor: 'c-abcdefghijklmnopqrstuv', box_version: '0.1.12',
+  items: [{
+    kind: 'software', key_version: 1, publisher: 'rarlab', name: 'winrar', maps_to: { kind: 'cpe', vendor: 'rarlab', product: 'winrar' },
+    cve: 'CVE-2023-38831', model: 'claude-haiku', made: '2026-11-28',
+  }],
+}

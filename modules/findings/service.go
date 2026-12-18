@@ -107,13 +107,14 @@ type Service struct {
 	covers    covers                                // each device's decision coverage of its last full match, and the last pass's sum (coverage.go)
 	// gateShadow: the pass keeps the closing gate's report in memory (gateshadow.go, ShadowGate). Off by default.
 	gateShadow atomic.Bool
-	check      checkState     // the one check of possible findings at a time (possiblecheck.go)
-	pass       passState      // the one match pass at a time, and a person's request for one (rematch.go)
-	idCache    identityCache  // fnd_identity as the match reads it (aiidentity.go)
-	ident      identityState  // the one identification run at a time (aiidentity.go)
-	community  communityState // the shared research feed core received, and the one pass that applies it (community.go)
-	matches    matchLedger    // each device's match lock, the matches a person's write waits for, each device's last match (outcome.go)
-	matchWait  time.Duration  // how long Settle waits for its matches; 0: MatchWait (tests set less)
+	check      checkState          // the one check of possible findings at a time (possiblecheck.go)
+	pass       passState           // the one match pass at a time, and a person's request for one (rematch.go)
+	idCache    identityCache       // fnd_identity as the match reads it (aiidentity.go)
+	ident      identityState       // the one identification run at a time (aiidentity.go)
+	community  communityState      // the shared research feed core received, and the one pass that applies it (community.go)
+	sharedIDs  sharedIdentityState // the signed identity feed's identifications, in memory only (community_identity.go)
+	matches    matchLedger         // each device's match lock, the matches a person's write waits for, each device's last match (outcome.go)
+	matchWait  time.Duration       // how long Settle waits for its matches; 0: MatchWait (tests set less)
 	// waitDone, when set, ends Settle's wait instead of matchWait's timer (tests end it on a state, not a clock)
 	waitDone func() <-chan time.Time
 }

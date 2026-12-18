@@ -34,6 +34,8 @@ type aggregator struct {
 	maintainer string
 	// cnas reads the CVE Program's CNA list: which domains are a vendor's own (evidence.VendorRule); nil, or an error, and no page is
 	cnas func(ctx context.Context) (*feeds.CNAIndex, error)
+	// idSources is where the identity step reads the public CVE data (identity_check.go)
+	idSources identitySources
 }
 
 // Caps of one run. A page past maxPagesPerDomain, or a record past maxRecords, waits for a later run (the order of the pages of one

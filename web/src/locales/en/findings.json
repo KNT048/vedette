@@ -1027,6 +1027,9 @@
   "identity": {
     "by": "Identified by AI as {{title}}",
     "byMetadata": "Identified from package metadata as {{title}}",
+    "byShared": "Identified by AI on another Vedette box as {{title}}",
+    "topicShared": "How another box identified this software",
+    "infoShared": "No standard data names this software, and your AI has not answered for it yet. Another Vedette box's AI identified a program with the same publisher and name as {{title}} ({{product}}), and that box shared it through the signed community feed (Settings → Privacy). The installed version is inside an affected range of that product. Your AI's own answer replaces it once it has one. If it is another product, choose Not this product.",
     "topic": "How your AI identified this software",
     "topicMetadata": "How Vedette identified this package",
     "infoMetadata": "No catalogue names this package. Its own metadata points at one vendor: {{reason}} Vedette took {{title}} ({{product}}) because the package name spells it with no word left over, and the installed version is inside an affected range of that product. A package writes its own metadata, so on its own this only ever opens findings, never closes one. If you know it is this product, choose Confirm product: the vendor's data then decides this software's CVEs on this device both ways. If it is another product, choose Not this product.",

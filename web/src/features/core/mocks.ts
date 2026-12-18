@@ -20,7 +20,7 @@ import { connectorsStore } from '@/mocks/connectors'
 import { newSecret, verifyTotp } from './totp'
 import { checkCode, clearCode, issueCode, maskEmail, sentBody } from './emailCode'
 import { CIDR_RE, compareVersion, fromBase64, GUESSABLE_PASSWORD, guessablePassword, isPrivateCidr, LOCAL_RANGE_NAMES, MIN_PASSWORD, validTimeZone } from './util'
-import { COMMUNITY_EXAMPLE } from './communityExample'
+import { COMMUNITY_EXAMPLE, COMMUNITY_IDENTITY_EXAMPLE } from './communityExample'
 import type { AccountSession, AdminUser, BoxBackup, BoxStatus, BoxBackups, RestoreRun, Advisory, AuditQuery, AuditRow, ManagedPackage, McpToken, OidcConfig, PrivacyFlow, GeneralView, SetupPayload, TermsState, UpdateAvailable, UpdateChannel, UpdateComponent, UpdateHistory, UpdateCheckError, UpdateRun, UpdatesState } from './types'
 
 const ROLES: Role[] = ['viewer', 'operator', 'admin']
@@ -1013,7 +1013,10 @@ function communityView(p: PrivacyStore) {
     last_submission: relay ? { at: daysAgo(0, 0.4), status: 'sent' as const, items: 12, accepted: 11, rejected: 1, message: null } : null,
     next_due: relay ? daysAgo(-1, 0.4) : null,
     last_feed: { at: daysAgo(0, 0.2), version: '2026.11.29.1', items: 1840, matched: 6, error: null },
+    last_identity_submission: relay ? { at: daysAgo(0, 0.4), status: 'sent' as const, items: 3, accepted: 3, rejected: 0, message: null } : null,
+    identity_feed: { at: daysAgo(0, 0.2), version: '2026.11.29.1', items: 420, matched: 2, error: null },
     example: COMMUNITY_EXAMPLE,
+    example_identity: COMMUNITY_IDENTITY_EXAMPLE,
   }
 }
 

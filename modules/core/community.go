@@ -64,6 +64,9 @@ const (
 	SubmitRetry   = "retry"   // a network error, a 5xx or a 429: the same claims go again the next day
 	SubmitRefused = "refused" // the relay refused the submission as a whole (400): its claims are dropped
 	SubmitFailed  = "failed"  // another answer (a wrong address): tried again the next day
+	// SubmitNotTaken: the relay has no identity route (404; an administrator's relay of an older release): nothing is said about it on
+	// the research side, and the identifications are offered again the next day.
+	SubmitNotTaken = "not_taken"
 )
 
 // CommunitySource is findings' side (cmd/vedette wires findings.Service): the readings it may share and the feed it applies.
@@ -72,6 +75,11 @@ type CommunitySource interface {
 	SharedReadings(ctx context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Claim, []communityfeed.Mark, communityfeed.Mark, error)
 	SetCommunityFeed(ctx context.Context, version string, claims []communityfeed.FeedClaim) int
 	ApplyCommunity(ctx context.Context) (int, error)
+	// SharedIdentities: the software identifications findings may share (communityfeed.Identity), after since, in the order of their
+	// marks, with the mark of each and the mark of the last one looked at.
+	SharedIdentities(ctx context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Identity, []communityfeed.Mark, communityfeed.Mark, error)
+	// SetIdentityFeed hands findings the signed identity feed's items ("" and nil: none, the feed is off); it returns how many apply.
+	SetIdentityFeed(ctx context.Context, version string, items []communityfeed.FeedIdentity) int
 }
 
 // communityState is the JSON of keyCommunity.
@@ -84,6 +92,13 @@ type communityState struct {
 	Last        *submitRecord      `json:"last,omitempty"`         // the last submission's outcome
 	Feed        *feedRecord        `json:"feed,omitempty"`         // the last feed download
 	FeedVersion string             `json:"feed_version,omitempty"` // the newest feed version applied: an older one is refused
+	// The identifications' half, apart from the research's: its own mark, attempt, outcome and feed (a relay without the identity
+	// route never touches the research's outcome).
+	IdentityMark    communityfeed.Mark `json:"identity_mark,omitzero"`
+	IdentityAttempt time.Time          `json:"identity_attempt,omitzero"`
+	IdentityLast    *submitRecord      `json:"identity_last,omitempty"`
+	IdentityFeed    *feedRecord        `json:"identity_feed,omitempty"`
+	IdentityVersion string             `json:"identity_version,omitempty"`
 }
 
 type submitRecord struct {
@@ -93,6 +108,7 @@ type submitRecord struct {
 	Accepted int       `json:"accepted"`
 	Rejected int       `json:"rejected"`
 	Message  string    `json:"message,omitempty"`
+	code     int       // the relay's HTTP status; not stored
 }
 
 type feedRecord struct {
@@ -288,7 +304,9 @@ func (m *Community) Share(ctx context.Context) error {
 		return err
 	}
 	now := m.c.Clock()
-	if !s.LastAttempt.IsZero() && now.Sub(s.LastAttempt) < shareEvery {
+	researchDue := s.LastAttempt.IsZero() || now.Sub(s.LastAttempt) >= shareEvery
+	identityDue := s.IdentityAttempt.IsZero() || now.Sub(s.IdentityAttempt) >= shareEvery
+	if !researchDue && !identityDue {
 		return nil
 	}
 	if month := communityfeed.Month(now); s.Month != month || !communityfeed.ValidContributor(s.Contributor) {
@@ -297,6 +315,14 @@ func (m *Community) Share(ctx context.Context) error {
 			return err
 		}
 		s.Contributor, s.Month = id, month
+	}
+	if identityDue {
+		if err := m.shareIdentities(ctx, &s, relay, now); err != nil {
+			return err
+		}
+	}
+	if !researchDue {
+		return nil
 	}
 	if s.SentMark.At.IsZero() && !s.SentUpTo.IsZero() {
 		s.SentMark = communityfeed.Mark{At: s.SentUpTo, Key: "\U0010FFFF"} // every reading of that time was looked at
@@ -336,6 +362,42 @@ func (m *Community) Share(ctx context.Context) error {
 		m.c.Log.InfoContext(ctx, "core: the shared research was not accepted by the relay", "status", rec.Status, "message", rec.Message)
 	}
 	return nil
+}
+
+// shareIdentities sends the software identifications findings may share (at most once a day, its own mark and outcome) to the relay's
+// identity route, and saves the state.
+func (m *Community) shareIdentities(ctx context.Context, s *communityState, relay string, now time.Time) error {
+	items, marks, last, err := m.c.Source.SharedIdentities(ctx, s.IdentityMark, communityfeed.MaxIdentities)
+	if err != nil {
+		return err
+	}
+	body, sent, _, err := communityfeed.EncodeIdentities(s.Contributor, m.c.Version, items)
+	if err != nil {
+		return err
+	}
+	mark := upTo(s.IdentityMark, last, marks, len(sent), func(i int) bool { return items[i].Validate() == nil })
+	if len(sent) == 0 { // nothing that qualifies: what was looked at is not looked at again
+		if mark == s.IdentityMark {
+			return nil
+		}
+		s.IdentityMark = mark
+		return m.save(ctx, *s, nil)
+	}
+	rec := m.post(ctx, relay+"/v1/submit-identity", body, len(sent))
+	if rec.code == http.StatusNotFound {
+		rec = submitRecord{Status: SubmitNotTaken, Message: "This relay does not take shared identifications; the box offers them again tomorrow."}
+	}
+	rec.At, rec.Items = now, len(sent)
+	s.IdentityAttempt, s.IdentityLast = now, &rec
+	if rec.Status == SubmitSent || rec.Status == SubmitRefused {
+		s.IdentityMark = mark
+	}
+	var entry *audit.Entry
+	if rec.Status != SubmitNotTaken {
+		entry = &audit.Entry{User: "system", Action: "privacy.community_submit", Target: "shared identifications",
+			Detail: fmt.Sprintf("%s: %d identifications, %d accepted, %d rejected", rec.Status, rec.Items, rec.Accepted, rec.Rejected)}
+	}
+	return m.save(ctx, *s, entry)
 }
 
 // upTo is where the readings' start moves once the first n of the valid entries (valid(i); in the order of their marks) are sent: to last,
@@ -402,7 +464,8 @@ func (m *Community) post(ctx context.Context, target string, body []byte, n int)
 	case resp.StatusCode == http.StatusBadRequest:
 		return submitRecord{Status: SubmitRefused, Rejected: n, Message: "The relay refused the submission as not well formed; its claims are dropped."}
 	}
-	return submitRecord{Status: SubmitFailed, Message: fmt.Sprintf("The relay answered %d; check its address. The box tries again tomorrow.", resp.StatusCode)}
+	return submitRecord{Status: SubmitFailed, code: resp.StatusCode,
+		Message: fmt.Sprintf("The relay answered %d; check its address. The box tries again tomorrow.", resp.StatusCode)}
 }
 
 // Feed is one run of the feed job: download, verify, hand to findings, read the lines it covers.
@@ -415,12 +478,14 @@ func (m *Community) Feed(ctx context.Context) error {
 	}
 	if !p.communityFeed() {
 		m.c.Source.SetCommunityFeed(ctx, "", nil)
+		m.c.Source.SetIdentityFeed(ctx, "", nil)
 		return nil
 	}
 	s, err := m.state(ctx)
 	if err != nil {
 		return err
 	}
+	m.identityFeed(ctx, &s)
 	rec := feedRecord{At: m.c.Clock()}
 	f, err := m.fetchFeed(ctx)
 	switch {
@@ -451,37 +516,43 @@ func (m *Community) Feed(ctx context.Context) error {
 	return nil
 }
 
+// identityFeed downloads the signed identity feed and hands it to findings; its outcome is kept apart from the research feed's (a
+// failure here never stops the research feed). An older feed than the one applied is refused and the applied one stays.
+func (m *Community) identityFeed(ctx context.Context, s *communityState) {
+	rec := feedRecord{At: m.c.Clock()}
+	var f communityfeed.IdentityFeed
+	data, version, err := m.fetchSigned(ctx, communityfeed.IdentityFeedFile, communityfeed.IdentityStatement)
+	if err == nil {
+		var dropped int
+		f, dropped, err = communityfeed.ParseIdentityFeed(data)
+		if err != nil {
+			err = errors.New("the signed feed is not well formed, so it was refused")
+		} else if dropped > 0 {
+			m.c.Log.InfoContext(ctx, "core: shared identifications that are not well formed were skipped", "count", dropped)
+		}
+	}
+	switch {
+	case errors.Is(err, errNoFeed):
+		rec.Error = "No shared identifications are published yet."
+	case err != nil:
+		rec.Error = err.Error()
+	case communityfeed.NewerVersion(s.IdentityVersion, version):
+		rec.Error = fmt.Sprintf("The feed offered (%s) is older than the one already applied (%s), so it was refused.", version, s.IdentityVersion)
+	default:
+		rec.Version, rec.Items = f.Version, len(f.Items)
+		rec.Matched = m.c.Source.SetIdentityFeed(ctx, f.Version, f.Items)
+		s.IdentityVersion = f.Version
+	}
+	s.IdentityFeed = &rec
+}
+
 var errNoFeed = errors.New("no feed published")
 
-// fetchFeed downloads the feed and its signature and checks the signature before the feed is read as anything but bytes.
+// fetchFeed downloads the research feed and its signature and checks the signature before the feed is read as anything but bytes.
 func (m *Community) fetchFeed(ctx context.Context) (communityfeed.Feed, error) {
-	data, err := m.get(ctx, m.c.FeedBase+"/"+communityfeed.FeedFile, communityfeed.MaxFeedBytes)
+	data, _, err := m.fetchSigned(ctx, communityfeed.FeedFile, communityfeed.FeedStatement)
 	if err != nil {
 		return communityfeed.Feed{}, err
-	}
-	sig, err := m.get(ctx, m.c.FeedBase+"/"+communityfeed.FeedFile+".minisig", release.MaxSigBytes)
-	if errors.Is(err, errNoFeed) {
-		return communityfeed.Feed{}, errors.New("the feed has no signature, so it was refused")
-	}
-	if err != nil {
-		return communityfeed.Feed{}, err
-	}
-	var head struct {
-		Version string `json:"version"`
-	}
-	if json.Unmarshal(data, &head) != nil {
-		return communityfeed.Feed{}, errors.New("the feed is not readable, so it was refused")
-	}
-	stmt, err := communityfeed.FeedStatement(head.Version, data)
-	if err != nil {
-		return communityfeed.Feed{}, errors.New("the feed has no valid version, so it was refused")
-	}
-	t, err := m.c.Trust()
-	if err != nil {
-		return communityfeed.Feed{}, err
-	}
-	if err := release.VerifyContent(stmt, sig, t); err != nil {
-		return communityfeed.Feed{}, errors.New("the feed's signature does not verify with the release keys, so it was refused")
 	}
 	f, dropped, err := communityfeed.ParseFeed(data)
 	if err != nil {
@@ -491,6 +562,40 @@ func (m *Community) fetchFeed(ctx context.Context) (communityfeed.Feed, error) {
 		m.c.Log.InfoContext(ctx, "core: shared feed claims that are not well formed were skipped", "count", dropped)
 	}
 	return f, nil
+}
+
+// fetchSigned downloads one feed file and its signature and returns its bytes and version only when the signature verifies with the
+// release keys over the file's statement (statement: the file's own header, so a signature over one feed never passes for another).
+func (m *Community) fetchSigned(ctx context.Context, file string, statement func(string, []byte) ([]byte, error)) ([]byte, string, error) {
+	data, err := m.get(ctx, m.c.FeedBase+"/"+file, communityfeed.MaxFeedBytes)
+	if err != nil {
+		return nil, "", err
+	}
+	sig, err := m.get(ctx, m.c.FeedBase+"/"+file+".minisig", release.MaxSigBytes)
+	if errors.Is(err, errNoFeed) {
+		return nil, "", errors.New("the feed has no signature, so it was refused")
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	var head struct {
+		Version string `json:"version"`
+	}
+	if json.Unmarshal(data, &head) != nil {
+		return nil, "", errors.New("the feed is not readable, so it was refused")
+	}
+	stmt, err := statement(head.Version, data)
+	if err != nil {
+		return nil, "", errors.New("the feed has no valid version, so it was refused")
+	}
+	t, err := m.c.Trust()
+	if err != nil {
+		return nil, "", err
+	}
+	if err := release.VerifyContent(stmt, sig, t); err != nil {
+		return nil, "", errors.New("the feed's signature does not verify with the release keys, so it was refused")
+	}
+	return data, head.Version, nil
 }
 
 func (m *Community) get(ctx context.Context, u string, limit int) ([]byte, error) {
@@ -530,6 +635,8 @@ type communityView struct {
 	Last         *submitRecord
 	NextDue      time.Time
 	FeedRec      *feedRecord
+	IdentityLast *submitRecord // the identifications' last submission (their own run)
+	IdentityFeed *feedRecord   // the identity feed's last download
 }
 
 func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (communityView, error) {
@@ -538,7 +645,8 @@ func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (commu
 		return communityView{}, err
 	}
 	relay, builtIn := relayOf(p, DefaultRelayURL)
-	v := communityView{Share: p.communityShare(), Feed: p.communityFeed(), Relay: relay, RelayBuiltIn: builtIn, Last: s.Last, FeedRec: s.Feed}
+	v := communityView{Share: p.communityShare(), Feed: p.communityFeed(), Relay: relay, RelayBuiltIn: builtIn, Last: s.Last, FeedRec: s.Feed,
+		IdentityLast: s.IdentityLast, IdentityFeed: s.IdentityFeed}
 	if !s.LastAttempt.IsZero() {
 		v.NextDue = s.LastAttempt.Add(shareEvery)
 	}
@@ -554,4 +662,13 @@ func CommunityExample() communityfeed.Submission {
 		URL: "https://bugzilla.redhat.com/show_bug.cgi?id=1147414", Quote: "This parser bug was corrected upstream in bash 4.3p30.",
 		QuoteCheck: communityfeed.QuoteTool, Model: "claude-haiku", ResearchedAt: "2026-11-28", RecordModified: "2026-11-20T08:59:00Z",
 	}}}
+}
+
+// CommunityIdentityExample is the identity submission shown before anything is sent (Privacy): one software identification with the
+// shape and the fields real ones have, of a well-known public product, and a contributor id that is not this box's.
+func CommunityIdentityExample() communityfeed.IdentitySubmission {
+	return communityfeed.IdentitySubmission{Schema: communityfeed.IdentitySchema, Contributor: "c-abcdefghijklmnopqrstuv", BoxVersion: "0.1.12",
+		Items: []communityfeed.Identity{{Kind: communityfeed.KindSoftware, KeyVersion: communityfeed.IdentityKeyVersion, Publisher: "rarlab",
+			Name: "winrar", MapsTo: communityfeed.IdentityKey{Kind: communityfeed.KeyCPE, Vendor: "rarlab", Product: "winrar"}, CVE: "CVE-2023-38831",
+			Model: "claude-haiku", Made: "2026-11-28"}}}
 }

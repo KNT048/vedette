@@ -179,7 +179,7 @@ generate-sql:
 	$(GO_TOOL) sqlc generate
 
 # Regenerate and compare with the committed copy: any difference (or a generated file git does not track) = red.
-GENERATED := core/store/coredb core/api
+GENERATED := core/store/coredb core/api api/route-modules.json
 generate-check: generate
 	git diff --exit-code -- $(GENERATED)
 	@test -z "$$(git status --porcelain -- $(GENERATED))" || { git status --porcelain -- $(GENERATED); echo "generate-check: untracked generated files"; exit 1; }
@@ -340,12 +340,14 @@ recog-pen:
 clean:
 	rm -rf bin .dev/bin dist coverage.out web/dist web/dist-demo internal/webui/dist internal/webui/licenses web/playwright-report web/test-results web/node_modules/.tmp web/node_modules/.vite $(PACK_DIR)
 
-# Go server code generated from api/openapi.json: normalise into a temp directory, run ogen, write the role table.
+# Go server code generated from api/openapi.json (and api/route-modules.json from core/server ModuleOf): normalise into a temp directory, run ogen, write the role table.
 # The normalised copy is not committed. Do not edit core/api/oas and core/api/routes/routes_gen.go by hand.
 generate-api:
 	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
 	go run ./core/api/apigen -in api/openapi.json -spec "$$tmp/openapi.json" -routes core/api/routes/routes_gen.go && \
 	go tool ogen --config core/api/ogen.yml --target core/api/oas --package oas --clean "$$tmp/openapi.json"
+	go run ./core/server/routemodulesgen -out api/route-modules.json
+	@go test ./core/server -run '^(TestModuleOfMatchesTheContracts|TestRouteModulesFixture)$$' >/dev/null || { go test ./core/server -run '^(TestModuleOfMatchesTheContracts|TestRouteModulesFixture)$$' | grep -v '^\(FAIL\|---\)' | head -20; echo "generate-api: a route has no owning module in core/server/modules_test.go (contractRoutes) or its module differs from ModuleOf; read the module's CONTRACT.md and fix the list"; exit 1; }
 
 .PHONY: reaper-install reaper-uninstall
 # Stop orphaned test/dev processes that overload the machine, every 10 minutes (launchd/systemd user).

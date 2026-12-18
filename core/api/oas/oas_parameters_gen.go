@@ -9319,6 +9319,91 @@ func decodeFindingsGetFindingsReviewParams(args [0]string, argsEscaped bool, r *
 	return params, nil
 }
 
+// FindingsPostFindingsDevicesIDCheckMuteParams is parameters of findings_post_findings_devices_id_check_mute operation.
+type FindingsPostFindingsDevicesIDCheckMuteParams struct {
+	ID string
+}
+
+func unpackFindingsPostFindingsDevicesIDCheckMuteParams(packed middleware.Parameters) (params FindingsPostFindingsDevicesIDCheckMuteParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeFindingsPostFindingsDevicesIDCheckMuteParams(args [1]string, argsEscaped bool, r *http.Request) (params FindingsPostFindingsDevicesIDCheckMuteParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     96,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.ID)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // FindingsPostFindingsIDAiParams is parameters of findings_post_findings_id_ai operation.
 type FindingsPostFindingsIDAiParams struct {
 	ID string

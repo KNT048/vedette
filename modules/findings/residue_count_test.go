@@ -325,8 +325,8 @@ func TestNothingToCheck_QueueBadgeAndAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := st["fw-01"]; ok { // nothing to check is no possible CVE: the device gets no badge (its own prompt says what to add)
-		t.Errorf("fw-01 badge %+v, want none", got)
+	if got, ok := st["fw-01"]; !ok || got.Code != CodeCannotCheck { // nothing to check is no possible CVE: the device says it cannot be checked
+		t.Errorf("fw-01 badge %+v, want cannot_check", got)
 	}
 	if got, ok := st["fw-02"]; ok {
 		t.Errorf("fw-02 (nobody added it) has badge %+v, want none", got)

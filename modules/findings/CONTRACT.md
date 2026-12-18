@@ -2104,6 +2104,23 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   committed change is always announced, a rolled-back one never is, and a write never waits for a subscriber. An event under the
   Backlog mark (`Config.Backlog`, the binary's `events.WithBaseline`) carries it in the log; a first-run summary carries the mark of
   the pass, not the backlog's.
+- **INV-64** **A device says where it stands, derived when read, never stored as an outcome** (`devicecheck.go`). `fnd_device_check` keeps
+  only when each device was last matched and what that match could read of it (`readable`: a software line with a version reached the catalogue, `MatchResult.Reached`: some entry names its product and the match found a finding, a question or proved the version outside every range; `known`:
+  something that names it; `lines`; `failed_at`), written in the match's own write for every path (`upsertPart`), refreshed by the pass
+  for the devices it skips as unchanged and marked failed for those whose match failed, and deleted with the device. Migration 0018
+  starts a device that has a finding or a question as checked at its last change, so an upgraded box shows none as checking. The
+  state is `waiting_data` (never matched, before the first load of the exploited list: `Config.DataReady`), `checking` (an event of
+  the `findings.match` reader still asks a match, `Config.WaitingSince`, its last match failed, or it was never matched; late after
+  two passes that matched something: `CheckLateAfter`), `cannot_check` (matched, nothing readable: reason `version_unknown` when a model, software or
+  OS is known, else `nothing_known`) or `checked`. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
+  or stuck: `check.state` says checking beside them), checking, possible, cannot_check; the two new codes are API output only and no stored column holds them. A person can hide the `cannot_check` marker (`MuteCheck`, light:
+  matching is untouched, never ignore); the next match clears it when a version or another software line is there. Only devices a
+  person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`.
+- **INV-65** **A request to match every device again never fails because a pass runs**: it is queued and the job runs it right after
+  (`RequestRematch`, `Jobs`); one waits at most, a second is the first. After a start, the first pass and the first event matches
+  wait for the catalogue job's identification of the stored lines (`Config.StartGate`, bounded by cmd's gate), only when the catalogue
+  changed, and never longer than ten minutes (the timeout is logged and matching runs). A failed feeds-news hint marks news
+  (`NoteNews`) and wakes the `reconcile` job, which runs once more after a pass that was running. `TestRematch_*`, `TestRunPass_WaitsForTheStartGate`.
 - **INV-62** The "why only suspected" line says how the vulnerability scan stands to the device in the words of the consent dialog
   (`why.go` `reachText`, from scan's `Reach` through `cmd/vedette` `scanReach`): a device outside the automatic scope (outside the
   networks or its address in doubt, added by hand, its network scan turned off) is still reached by a check a person starts once they

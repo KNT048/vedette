@@ -456,7 +456,7 @@ function publicReview(): PublicReview {
 export function overview(): Overview {
   const open = openRows()
   const assets = assetsStore.get().filter((a) => !isIgnored(a.id))
-  const byStatus = { under_attack: 0, exploited: 0, public_exploit: 0, critical_edge: 0, update_recommended: 0, possible: 0 }
+  const byStatus = { under_attack: 0, exploited: 0, public_exploit: 0, critical_edge: 0, update_recommended: 0, possible: 0, checking: 0, cannot_check: 0 }
   for (const a of assets) { const s = deviceStatus(a.id); if (s) byStatus[s.code] += 1 }
   // devices with open findings by their most urgent status, the box included (it carries no badge on the real box)
   const affected = statusCounts([...groupBy(open, (r) => r.asset_id).values()].map(mostUrgent))
@@ -477,7 +477,7 @@ export function overview(): Overview {
     fixes: { total: fixes.length, exploited: fixes.filter((g) => mostUrgent(g).layer <= 2).length },
     exploited: exploitedEvidence(open),
     // the state rule (inventory DeviceCounts): the added devices the Devices list holds, and the To review count
-    devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, affected },
+    devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, check: { checked: assets.length - byStatus.checking - byStatus.cannot_check, checking: byStatus.checking, cannot_check: byStatus.cannot_check, muted: 0 }, affected },
     input: inputItems().filter((i) => i.kind !== 'devices_not_added').length,
     possible: possibleCounts(),
     public_review: publicReview().total,

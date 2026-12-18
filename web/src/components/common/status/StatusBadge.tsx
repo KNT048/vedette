@@ -28,6 +28,8 @@ const LOOK: Record<BadgeCode, { cls: string; Icon: LucideIcon }> = {
   not_relevant: { cls: TAG_TONE.neutral, Icon: CircleMinus },
   false_positive: { cls: TAG_TONE.neutral, Icon: CircleX },
   possible: { cls: TAG_TONE.accent, Icon: CircleHelp },
+  checking: { cls: TAG_TONE.neutral, Icon: Clock },
+  cannot_check: { cls: TAG_TONE.neutral, Icon: CircleHelp },
 }
 
 /** The words of a status: "Exploited"; with a count, a device's badge ("2 exploited"); in a sentence, "Risk accepted until 3 Mar 2027". */

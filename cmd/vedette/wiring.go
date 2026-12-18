@@ -1708,10 +1708,20 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Wake != nil {
 		cfg.Wake = func() { d.Wake("findings", "reconcile") } // a person's "Rematch now"
 	}
+	cfg.DataReady = func(ctx context.Context) (bool, error) { // before the first load of the vulnerability data, devices wait for it
+		if feed.on != nil && !feed.on() {
+			return true, nil
+		}
+		return fs.Store().ExploitedListLoaded(ctx)
+	}
 	cfg.Reached = oldReachHoldOf(d.DB).set              // the older CVEs of the devices' software feeds keeps (feeds old tier)
 	cfg.OlderLoading = func(ctx context.Context) bool { // the coverage says their first fill is still to come
 		loading, err := fs.OldTierLoading(ctx)
 		return err == nil && loading
+	}
+	if d.Inventory != nil {
+		d.CatalogueGate = newCatalogueGate(d.Inventory.CatalogueSettled)
+		cfg.StartGate = d.CatalogueGate.wait
 	}
 	cfg.Urgency = urgencySources(d) // the urgency pass: feeds' signals, the devices' types and exposure, the intrusion alerts
 	if d.Bus != nil {
@@ -1721,6 +1731,9 @@ func buildServices(ctx context.Context, d *deps) error {
 		cfg.MatchPast = func(seq int64) bool { return d.Bus.Past(subFindingsMatch, seq) }
 		cfg.PendingFor = func(ctx context.Context, devices []string) (bool, error) { return matchPending(ctx, d, devices) }
 		cfg.BaselineFor = func(ctx context.Context, devices []string) ([]string, error) { return matchBaseline(ctx, d, devices) }
+		cfg.WaitingSince = func(ctx context.Context, devices []string) (map[string]time.Time, error) {
+			return matchWaitingSince(ctx, d, devices)
+		}
 	}
 	if d.Inventory != nil {
 		cfg.OthersChanged = d.Inventory.OthersChangedSoftware // "includes other changes": the software history since the write
@@ -1922,7 +1935,15 @@ func subscribe(d deps) {
 			return err
 		}),
 	})
-	d.Bus.Subscribe(events.Subscriber{Name: subInventoryHint, Events: rematchNames, ReconciledBy: "findings/reconcile", Timeout: rematchTimeout, Handle: rematch})
+	// How this reader may miss news: it is a hint, not durable (several feeds events are published outside a transaction, which a durable
+	// reader refuses). A restart runs the reconcile job at start, and a hint that fails wakes it (findings NoteNews: now, or right after
+	// the pass that runs), so a failed hint costs the time of one pass, never the next hourly one.
+	d.Bus.Subscribe(events.Subscriber{Name: subInventoryHint, Events: rematchNames, ReconciledBy: "findings/reconcile", Timeout: rematchTimeout,
+		Handle: wakeOnFailure(rematch, func() {
+			if d.Findings != nil {
+				d.Findings.NoteNews()
+			}
+		})})
 	// The scan module records a new KEV entry for its rescan job once findings matched the entry's devices (newKEVForScan), in a reader
 	// of its own so a wait holds no other work. A missed one is recorded by the rescan job's catch-up, which reads the entries feeds
 	// recorded as announced in the list's own transaction (feeds_kev.announced_at).
@@ -1966,6 +1987,9 @@ func matchDevices(d *deps) events.BatchHandler {
 		if d.Reg != nil && !d.Reg.Enabled("findings") {
 			return len(ds), nil
 		}
+		if err := d.CatalogueGate.hold(ctx, d.Log); err != nil {
+			return 0, err // the reader's own call ended: its events are handed again
+		}
 		for _, g := range matchGroups(ds) {
 			mctx := ctx
 			if g.baseline {
@@ -1993,6 +2017,27 @@ func matchDevices(d *deps) events.BatchHandler {
 // PendingFor: a person's write made while they wait includes their change in its outcome), by the reader's own rule (matchGroups).
 func matchPending(ctx context.Context, d *deps, devices []string) (bool, error) {
 	return d.Bus.Waiting(ctx, subFindingsMatch, "asset_id", devices, func(dl events.Delivery) bool { return len(matchGroups([]events.Delivery{dl})) > 0 })
+}
+
+// matchWaitingSince is, for each of devices the findings.match reader still has an event to match, when that event was written (the
+// device's check state is checking until the reader has matched it).
+func matchWaitingSince(ctx context.Context, d *deps, devices []string) (map[string]time.Time, error) {
+	since := map[string]time.Time{}
+	_, err := d.Bus.WaitingFor(ctx, subFindingsMatch, "asset_id", devices, func(dl events.Delivery) bool {
+		if len(matchGroups([]events.Delivery{dl})) == 0 {
+			return false
+		}
+		var ev struct {
+			AssetID string `json:"asset_id"`
+		}
+		if dl.Decode(&ev) == nil {
+			if t, ok := since[ev.AssetID]; !ok || dl.At.Before(t) {
+				since[ev.AssetID] = dl.At
+			}
+		}
+		return true
+	})
+	return since, err
 }
 
 // matchBaseline is the devices of devices for which the findings.match reader still has an event under the old-news mark (findings'

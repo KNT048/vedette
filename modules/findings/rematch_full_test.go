@@ -36,7 +36,7 @@ func TestRematch_APersonsPassIdentifiesThenMatchesEveryDevice(t *testing.T) {
 	}
 
 	const by = "ana@example.com"
-	if err := w.svc.RequestRematch(t.Context(), by); err != nil {
+	if _, err := w.svc.RequestRematch(t.Context(), by); err != nil {
 		t.Fatal(err)
 	}
 	w.feeds.onMatchSet = func() { matched = true }
@@ -56,18 +56,24 @@ func TestRematch_APersonsPassIdentifiesThenMatchesEveryDevice(t *testing.T) {
 	}
 }
 
-// While the inventory identifies the devices again the pass reads as running, and a second request is busy.
-func TestRematch_BusyWhileIdentifying(t *testing.T) {
+// While the inventory identifies the devices again the pass reads as running; a request made then is queued and the job runs it right
+// after, once.
+func TestRematch_ARequestWhileIdentifyingRunsRightAfter(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	e.svc.cfg.Wake = func() {}
 	var during bool
-	var again error
-	e.svc.cfg.Identify = func(ctx context.Context, _ string) error {
-		during, again = e.svc.MatchRunning(), e.svc.RequestRematch(ctx, "ana@example.com")
+	var queued RematchRequest
+	var identified []string
+	e.svc.cfg.Identify = func(ctx context.Context, by string) error {
+		identified = append(identified, by)
+		if len(identified) == 1 {
+			during = e.svc.MatchRunning()
+			queued, _ = e.svc.RequestRematch(ctx, "bo@example.com")
+		}
 		return nil
 	}
-	if err := e.svc.RequestRematch(t.Context(), "ana@example.com"); err != nil {
+	if _, err := e.svc.RequestRematch(t.Context(), "ana@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	if err := reconcileJob(t, e)(t.Context()); err != nil {
@@ -76,8 +82,11 @@ func TestRematch_BusyWhileIdentifying(t *testing.T) {
 	if !during {
 		t.Error("the pass did not read as running while the devices were identified again")
 	}
-	if !errors.Is(again, ErrMatchBusy) {
-		t.Errorf("a request while identifying: %v, want busy", again)
+	if !queued.Queued {
+		t.Errorf("a request while identifying: %+v, want it queued", queued)
+	}
+	if len(identified) != 2 || identified[1] != "bo@example.com" {
+		t.Errorf("identified as %v, want the queued request run right after the first", identified)
 	}
 	if e.svc.MatchRunning() {
 		t.Error("still running after the job ended")
@@ -95,7 +104,7 @@ func TestRematch_AFailingIdentifyClearsThePass(t *testing.T) {
 		e.svc.cfg.Identify = func(context.Context, string) error { return planted }
 		matched := false
 		e.feeds.onMatchSet = func() { matched = true }
-		if err := e.svc.RequestRematch(t.Context(), "ana@example.com"); err != nil {
+		if _, err := e.svc.RequestRematch(t.Context(), "ana@example.com"); err != nil {
 			t.Fatal(err)
 		}
 		if err := reconcileJob(t, e)(t.Context()); !errors.Is(err, planted) {
@@ -112,7 +121,7 @@ func TestRematch_AFailingIdentifyClearsThePass(t *testing.T) {
 		e := newEnv(t)
 		e.svc.cfg.Wake = func() {}
 		e.svc.cfg.Identify = func(context.Context, string) error { panic("boom") }
-		if err := e.svc.RequestRematch(t.Context(), "ana@example.com"); err != nil {
+		if _, err := e.svc.RequestRematch(t.Context(), "ana@example.com"); err != nil {
 			t.Fatal(err)
 		}
 		func() {
@@ -122,7 +131,7 @@ func TestRematch_AFailingIdentifyClearsThePass(t *testing.T) {
 		if e.svc.MatchRunning() {
 			t.Error("a panic while identifying left the pass running or asked")
 		}
-		if err := e.svc.RequestRematch(t.Context(), "ana@example.com"); err != nil {
+		if _, err := e.svc.RequestRematch(t.Context(), "ana@example.com"); err != nil {
 			t.Errorf("a request after the panic: %v", err)
 		}
 	})

@@ -628,7 +628,7 @@ const toRow = (a: Asset, words: string[] = []): DeviceRow => {
     ...rest, ...scanInfo(a), software_count: lines.length, service_count: services.length,
     product: a.origin === 'manual' ? lines.find((l) => !l.not_installed) ?? null : null,
     ...(words.length ? { matched_software: lines.filter(holds) } : {}),
-    ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), sources: sourcesOf(a), suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), summary: summaryOf(a),
+    ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), sources: sourcesOf(a), suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: null, summary: summaryOf(a),
   }
 }
 /** The suggestions of the search's software: over the listed devices (inventory devicelist.go topNames): the 12 names most devices
@@ -1305,7 +1305,7 @@ export const handlers = [
     const manualAt = [...observations.filter((o) => o.source === 'manual').map((o) => o.seen_at), ...a.software.filter((s) => s.source === 'manual' && s.set_at).map((s) => s.set_at!)]
       .reduce<string | null>((m, t) => (!m || t > m ? t : m), null) ?? (a.origin === 'manual' ? a.first_seen : null)
     const correction = osCorrectionOf(a)
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: null, risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {

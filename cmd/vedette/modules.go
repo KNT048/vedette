@@ -127,6 +127,7 @@ type deps struct {
 	// Module services other modules use through their own ports (issue #38, #39). Built once in serve,
 	// after the fields above, so every handler, job and subscriber shares one instance.
 	Inventory          *inventory.Service
+	CatalogueGate      *catalogueGate       // holds the first matches after a start until the catalogue job identified the lines (startgate.go)
 	AgentIntake        *agentintake.Service // osquery intake (S-INV-4): needs the inventory as the sink of devices and software
 	Findings           *findings.Service
 	FindingsFeeds      *findingsFeeds            // the catalogue port findings reads, with its kept lists: the warm-reads job fills them (warmreads.go)

@@ -788,6 +788,10 @@ func otherLines(best Match, matched []Match, v Vuln, now time.Time) []Match {
 // caller knows which pairs to create and which only to touch (idempotent by
 // (asset_id, cve), INV-6).
 type MatchResult struct {
+	// Reached are the software lines with a version that at least one entry of the catalogue reached (the entry names the product:
+	// the match found a finding, a question, or proved the version outside every range). A device with none cannot be checked: nothing
+	// could be compared with anything (devicecheck.go).
+	Reached  []string `json:"-"` // not part of the answer the fixtures keep
 	New      []Match
 	Existing []Match // pair already present (open or closed): never recreated or reopened
 	// NeedVersion lists, per software, the exploited CVEs of its product that cannot be checked because the
@@ -1485,6 +1489,11 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 		seen[v.CVE] = true
 		e := d.read(vi)
 		res.Silenced = append(res.Silenced, e.silenced...)
+		for _, o := range e.outs { // a row the entry reached: its product is one the catalogue names
+			if s := sws[o.row]; strings.TrimSpace(s.Version) != "" && !slices.Contains(res.Reached, s.ID) {
+				res.Reached = append(res.Reached, s.ID)
+			}
+		}
 		for _, i := range e.needRows {
 			s := sws[i]
 			n, ok := need[s.ID]

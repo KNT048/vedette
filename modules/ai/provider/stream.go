@@ -8,9 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -30,28 +30,48 @@ const (
 // errStreamPlain is returned by postEvents when the server answered a plain JSON body instead of events (it ignores "stream").
 var errStreamPlain = errors.New("not an event stream")
 
+// streamIdle is how long a stream may send nothing (no event, no keep-alive) before the call is given up: a provider that streams sends
+// a token or a keep-alive well within it. A variable for the tests.
+var streamIdle = 2 * time.Minute
+
 // postEvents sends body to base+path asking for Server-Sent Events, within the client's timeout or the request's own when longer, and
 // hands the data of each event to onData until the stream ends; done reports whether the stream ended with the "[DONE]" event. A 2xx
-// answer that is not an event stream comes back as plain (the server ignored "stream"), to be decoded as a non-streamed body. Every
-// error is classified like post's and never contains the key or the URL.
+// answer whose first character opens a JSON object comes back as plain (the server ignored "stream", whatever its Content-Type says),
+// to be decoded as a non-streamed body. A stream that sends nothing for streamIdle, or that is closed before its end, is an error of
+// its own. Every error is classified like post's and never contains the key or the URL.
 func (h *httpClient) postEvents(ctx context.Context, timeout time.Duration, path string, headers map[string]string, body any,
 	onData func([]byte) error) (plain []byte, done bool, err error) {
 	ctx, cancel := context.WithTimeout(ctx, max(h.timeout, timeout))
 	defer cancel()
-	resp, err := h.send(ctx, path, "text/event-stream", headers, body)
+	rctx, rcancel := context.WithCancel(ctx)
+	defer rcancel()
+	var idled atomic.Bool
+	idle := time.AfterFunc(streamIdle, func() { idled.Store(true); rcancel() })
+	defer idle.Stop()
+	resp, err := h.send(rctx, path, "text/event-stream", headers, body)
 	if err != nil {
+		if idled.Load() {
+			return nil, false, newErr(ErrTimeout, 0, fmt.Sprintf("the provider sent nothing for %v", streamIdle), h.key)
+		}
 		return nil, false, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if mt, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); resp.StatusCode < 200 || resp.StatusCode >= 300 || mt != "text/event-stream" {
-		data, err := h.readAll(ctx, resp)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		_, err := h.readAll(ctx, resp)
+		return nil, false, err
+	}
+	raw := &countingReader{r: resp.Body, left: h.maxBody * streamRawFactor, read: func() { idle.Reset(streamIdle) }}
+	rd := bufio.NewReaderSize(raw, 64<<10)
+	if first, perr := firstByte(rd); perr == nil && first == '{' { // a plain body: the server ignored "stream"
+		data, err := io.ReadAll(io.LimitReader(rd, h.maxBody+1))
 		if err != nil {
-			return nil, false, err
+			return nil, false, h.transportErr(ctx, err)
+		}
+		if int64(len(data)) > h.maxBody {
+			return nil, false, newErr(ErrTooLarge, resp.StatusCode, fmt.Sprintf("more than %d bytes", h.maxBody), h.key)
 		}
 		return data, false, errStreamPlain
 	}
-	raw := &countingReader{r: resp.Body, left: h.maxBody * streamRawFactor}
-	rd := bufio.NewReaderSize(raw, 64<<10)
 	var data bytes.Buffer
 	flush := func() (bool, error) {
 		if data.Len() == 0 {
@@ -67,15 +87,18 @@ func (h *httpClient) postEvents(ctx context.Context, timeout time.Duration, path
 	for {
 		line, err := readLine(rd)
 		if err != nil {
-			if raw.over {
+			switch {
+			case raw.over:
 				return nil, false, newErr(ErrTooLarge, resp.StatusCode, fmt.Sprintf("the answer stream passed %d bytes", h.maxBody*streamRawFactor), h.key)
-			}
-			if errors.Is(err, io.EOF) {
+			case errors.Is(err, errLineTooLong):
+				return nil, false, newErr(ErrTooLarge, resp.StatusCode, fmt.Sprintf("an event of the answer stream passed %d bytes", streamLineMax), h.key)
+			case errors.Is(err, io.EOF):
 				d, ferr := flush()
 				return nil, d, ferr
-			}
-			if errors.Is(err, errLineTooLong) {
-				return nil, false, badResponse("an event of the answer stream is too long")
+			case idled.Load():
+				return nil, false, newErr(ErrTimeout, 0, fmt.Sprintf("the answer stopped arriving: nothing for %v", streamIdle), h.key)
+			case errors.Is(err, io.ErrUnexpectedEOF) && ctx.Err() == nil:
+				return nil, false, newErr(ErrServer, resp.StatusCode, "the connection closed before the answer ended", h.key)
 			}
 			return nil, false, h.transportErr(ctx, err)
 		}
@@ -92,6 +115,22 @@ func (h *httpClient) postEvents(ctx context.Context, timeout time.Duration, path
 			}
 			data.WriteString(strings.TrimPrefix(strings.TrimPrefix(line, "data:"), " "))
 		default: // event:, id:, retry: and unknown fields carry nothing the answer needs
+		}
+	}
+}
+
+// firstByte is the first character of the body that is not white space, left unread.
+func firstByte(rd *bufio.Reader) (byte, error) {
+	for {
+		b, err := rd.Peek(1)
+		if err != nil {
+			return 0, err
+		}
+		switch b[0] {
+		case ' ', '\t', '\r', '\n':
+			_, _ = rd.ReadByte()
+		default:
+			return b[0], nil
 		}
 	}
 }
@@ -119,11 +158,12 @@ func readLine(rd *bufio.Reader) (string, error) {
 	}
 }
 
-// countingReader stops a stream after left bytes.
+// countingReader stops a stream after left bytes and calls read after every read that got bytes.
 type countingReader struct {
 	r    io.Reader
 	left int64
 	over bool
+	read func()
 }
 
 func (c *countingReader) Read(p []byte) (int, error) {
@@ -136,6 +176,9 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	}
 	n, err := c.r.Read(p)
 	c.left -= int64(n)
+	if n > 0 && c.read != nil {
+		c.read()
+	}
 	return n, err
 }
 
@@ -186,7 +229,7 @@ func (f *oaiFold) add(data []byte) error {
 		return badResponse("an event of the answer stream is not JSON")
 	}
 	if len(c.Error) > 0 && string(c.Error) != "null" {
-		return newErr(ErrServer, http.StatusOK, errorText(data), f.key)
+		return newErr(streamErrKind(c.Error), http.StatusOK, errorText(data), f.key)
 	}
 	if c.Model != "" {
 		f.model = c.Model
@@ -223,11 +266,17 @@ func (f *oaiFold) add(data []byte) error {
 			for len(f.calls) <= i {
 				f.calls = append(f.calls, oaiToolCall{Type: "function"})
 			}
+			if tc.ID != "" && f.calls[i].ID != "" && f.calls[i].ID != tc.ID { // a new call under a reused index
+				if i = len(f.calls); i > 63 {
+					return badResponse("malformed tool call")
+				}
+				f.calls = append(f.calls, oaiToolCall{Type: "function"})
+			}
 			call := &f.calls[i]
 			if tc.ID != "" {
 				call.ID = tc.ID
 			}
-			if tc.Function.Name != "" {
+			if call.Function.Name == "" { // some servers repeat the name in every delta
 				call.Function.Name = tc.Function.Name
 			}
 			call.Function.Arguments += tc.Function.Arguments
@@ -241,6 +290,36 @@ func (f *oaiFold) add(data []byte) error {
 		return newErr(ErrTooLarge, http.StatusOK, fmt.Sprintf("more than %d bytes", f.limit), f.key)
 	}
 	return nil
+}
+
+// spent estimates the tokens of a stream that failed before its usage: what was received, at 4 bytes per token, and the request's
+// own size; zero when nothing was received (the provider had not started).
+func (f *oaiFold) spent(requestBytes int) Usage {
+	if f.usageIn != nil && f.usageOu != nil {
+		return Usage{*f.usageIn, *f.usageOu}
+	}
+	if f.size == 0 {
+		return Usage{}
+	}
+	return Usage{InputTokens: requestBytes / 4, OutputTokens: int(f.size+3) / 4}
+}
+
+// streamErrKind classes an error event by its code or type: a rate limit, a refused key, or else a server error.
+func streamErrKind(raw json.RawMessage) error {
+	var e struct {
+		Code   any    `json:"code"`
+		Type   string `json:"type"`
+		Status any    `json:"status"`
+	}
+	_ = json.Unmarshal(raw, &e)
+	words := strings.ToLower(fmt.Sprint(e.Code, " ", e.Type, " ", e.Status))
+	switch {
+	case strings.Contains(words, "429") || strings.Contains(words, "rate"):
+		return ErrRateLimited
+	case strings.Contains(words, "401") || strings.Contains(words, "403") || strings.Contains(words, "auth") || strings.Contains(words, "api_key") || strings.Contains(words, "permission"):
+		return ErrAuth
+	}
+	return ErrServer
 }
 
 // body is the folded answer as a non-streamed body; done says whether the stream ended with "[DONE]". A stream that ended early with no

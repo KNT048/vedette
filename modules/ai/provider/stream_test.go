@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // sse serves body as an event stream (or with ctype) and records whether the request asked for streaming.
@@ -86,11 +88,12 @@ func TestOpenAIStreamFailsClosed(t *testing.T) {
 		{"no usage", events(`{"choices":[{"index":0,"delta":{"content":"x"},"finish_reason":"stop"}]}`, `[DONE]`), ErrBadResponse},
 		{"cut before its end", events(`{"choices":[{"index":0,"delta":{"content":"x"}}]}`), ErrBadResponse},
 		{"not JSON", events(`{"choices":`, `[DONE]`), ErrBadResponse},
-		{"error event", events(`{"error":{"message":"overloaded for `+testKey+`"}}`), ErrServer},
+		{"error event", events(`{"error":{"message":"overloaded for ` + testKey + `"}}`), ErrServer},
 		{"refusal", events(`{"choices":[{"index":0,"delta":{"refusal":"no"},"finish_reason":"stop"}]}`, usage, `[DONE]`), ErrRefused},
 		{"content filter", events(`{"choices":[{"index":0,"delta":{"content":"x"},"finish_reason":"content_filter"}]}`, usage, `[DONE]`), ErrRefused},
 		{"malformed tool call", events(`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c","function":{"name":"x","arguments":"[1]"}}]},"finish_reason":"tool_calls"}]}`, usage, `[DONE]`), ErrBadResponse},
-		{"line too long", "data: " + strings.Repeat("a", streamLineMax+10) + "\n\n", ErrBadResponse},
+		{"line too long", "data: " + strings.Repeat("a", streamLineMax+10) + "\n\n", ErrTooLarge},
+		{"rate limit event", events(`{"error":{"code":"rate_limit_exceeded","message":"slow down"}}`), ErrRateLimited},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -157,12 +160,92 @@ func TestGatewayCodesSayWhatHappened(t *testing.T) {
 	for _, c := range []struct {
 		status int
 		want   error
-	}{{524, ErrTimeout}, {522, ErrTimeout}, {520, ErrServer}, {521, ErrServer}, {526, ErrServer}} {
+	}{{524, ErrServer}, {522, ErrServer}, {520, ErrServer}, {521, ErrServer}, {526, ErrServer}} {
 		srv := serve(t, c.status, page, nil)
 		_, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq)
 		if !errors.Is(err, c.want) || !strings.Contains(err.Error(), fmt.Sprintf("HTTP %d", c.status)) || strings.Contains(err.Error(), "<html") ||
 			strings.Contains(err.Error(), testKey) {
 			t.Fatalf("%d: %v", c.status, err)
 		}
+	}
+}
+
+func TestOpenAIPlainBodyWhateverItsContentType(t *testing.T) {
+	t.Parallel()
+	plain := `{"model":"m","choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1}}`
+	for _, ct := range []string{"text/event-stream", "text/plain", ""} {
+		srv := sse(t, "\n "+plain, ct, nil)
+		if resp, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq); err != nil || resp.Text != "ok" {
+			t.Fatalf("%q: %+v %v", ct, resp, err)
+		}
+	}
+}
+
+func TestOpenAIStreamWithoutUsageIsAskedPlainAndRemembered(t *testing.T) {
+	t.Parallel()
+	var streamedCalls, plainCalls atomic.Int32
+	plain := `{"model":"m","choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1}}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(b), `"stream":true`) {
+			streamedCalls.Add(1)
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, events(`{"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}`, `[DONE]`))
+			return
+		}
+		plainCalls.Add(1)
+		_, _ = io.WriteString(w, plain)
+	}))
+	t.Cleanup(srv.Close)
+	p := must(t, cfg(StyleOpenAI, srv.URL))
+	for range 2 {
+		if resp, err := p.Complete(context.Background(), simpleReq); err != nil || resp.Usage != (Usage{3, 1}) {
+			t.Fatalf("%+v %v", resp, err)
+		}
+	}
+	if streamedCalls.Load() != 1 || plainCalls.Load() != 2 {
+		t.Fatalf("streamed %d plain %d: the second call must go plain at once", streamedCalls.Load(), plainCalls.Load())
+	}
+}
+
+func TestOpenAIStreamCutMidwaySaysSoAndCountsWhatCame(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Content-Length", "100000") // promise more than is sent, then close: an unexpected end
+		_, _ = io.WriteString(w, events(`{"choices":[{"index":0,"delta":{"content":"`+strings.Repeat("x", 400)+`"}}]}`))
+		w.(http.Flusher).Flush()
+		conn, buf, _ := w.(http.Hijacker).Hijack()
+		_ = buf.Flush()
+		_ = conn.Close()
+	}))
+	t.Cleanup(srv.Close)
+	_, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq)
+	var pe *Error
+	if !errors.Is(err, ErrServer) || !strings.Contains(err.Error(), "closed before the answer ended") || !errors.As(err, &pe) || pe.Usage.OutputTokens != 100 {
+		t.Fatalf("%v %+v", err, pe)
+	}
+}
+
+func TestOpenAIStreamThatGoesQuietTimesOut(t *testing.T) { //nolint:paralleltest // sets streamIdle
+	old := streamIdle
+	streamIdle = 200 * time.Millisecond
+	t.Cleanup(func() { streamIdle = old })
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		bw := bufio.NewWriter(w)
+		_, _ = bw.WriteString(events(`{"choices":[{"index":0,"delta":{"content":"x"}}]}`))
+		_ = bw.Flush()
+		w.(http.Flusher).Flush()
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(func() { close(release); srv.Close() })
+	_, err := must(t, cfg(StyleOpenAI, srv.URL)).Complete(context.Background(), simpleReq)
+	if !errors.Is(err, ErrTimeout) || !strings.Contains(err.Error(), "stopped arriving") {
+		t.Fatalf("%v", err)
 	}
 }

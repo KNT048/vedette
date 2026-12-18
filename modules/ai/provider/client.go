@@ -237,8 +237,7 @@ func statusErr(status int, body []byte, key Secret) *Error {
 		kind = ErrAuth
 	case status == http.StatusTooManyRequests:
 		kind = ErrRateLimited
-	case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout || status == 522 || status == 524:
-		// 522 and 524 are a gateway in front of the provider (Cloudflare) that stopped waiting for it: a time limit, not a fault
+	case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout:
 		kind = ErrTimeout
 	case status >= 500:
 		kind = ErrServer

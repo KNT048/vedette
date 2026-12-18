@@ -435,3 +435,22 @@ func (e *env) wrongRoleRows() string {
 	}
 	return strings.Join(bad, ", ")
 }
+
+// An LLDP text names the device by its chassis MAC; once a join has put that MAC on the device as its chassis mark (an observation,
+// not a card of its own), the text still reaches the device, as an observation about the chassis MAC does.
+func TestPassiveSaysReachTheDeviceByItsChassisMAC(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.record(seenAt(rtCard, rtMain, "edge-gw")...)
+	id := e.idByMAC(rtCard)
+	e.tick(time.Minute)
+	e.record(lldp(rtBase, "edge-gw")...)
+	if e.devices() != 1 {
+		t.Fatalf("%d devices after the LLDP frame, want the router alone", e.devices())
+	}
+	text := "Juniper Networks, Inc. ex4200-48t Ethernet Switch, kernel JUNOS 15.1R7.9"
+	e.say(passiveSay(rtBase, observe.SaysLLDP, text, e.now))
+	if got := e.count(`SELECT count(*) FROM inv_says WHERE asset_id = ? AND kind = 'lldp'`, id); got != 1 {
+		t.Errorf("LLDP texts on the router: %d, want 1", got)
+	}
+}

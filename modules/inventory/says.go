@@ -491,7 +491,10 @@ func (s *Service) saysDevice(ctx context.Context, q querier, x observe.Says) (st
 	case observe.SaysFromSNMP, observe.SaysFromScan:
 		err = q.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE id = ? AND is_box = 0`, x.Device).Scan(&id)
 	default:
-		err = q.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE is_box = 0 AND (mac = ?1 OR id IN (SELECT asset_id FROM inv_asset_address WHERE mac = ?1)) ORDER BY last_seen DESC LIMIT 1`, x.MAC).Scan(&id)
+		// a card of the device, or the chassis MAC its LLDP frames name (a join keeps it as a chassis "mac" observation): the same
+		// cards an observation about that MAC reaches (chassisOwner)
+		err = q.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE is_box = 0 AND (mac = ?1 OR id IN (SELECT asset_id FROM inv_asset_address WHERE mac = ?1)
+			OR id IN (SELECT asset_id FROM inv_observation WHERE field = 'mac' AND value = ?1 AND evidence = ?2)) ORDER BY last_seen DESC LIMIT 1`, x.MAC, chassisEvidence).Scan(&id)
 	}
 	if err == sql.ErrNoRows {
 		return "", nil

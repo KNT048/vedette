@@ -2,6 +2,7 @@ package observe
 
 import (
 	"context"
+	"slices"
 	"time"
 	"unicode/utf8"
 )
@@ -29,6 +30,10 @@ const (
 	SaysHTTPServer SaysKind = "httpserver"
 	SaysHTTPRealm  SaysKind = "httprealm"
 	SaysRTSPServer SaysKind = "rtspserver"
+	// What the passive sensor read from the request headers of devices on the box's own network (switch "headers"): the User-Agent of a
+	// SIP request a device sent itself, and the kind of system a web request's User-Agent names (a family token, never the text).
+	SaysSIPUA SaysKind = "sipua"
+	SaysWebUA SaysKind = "webua"
 )
 
 // SaysRole is the part of the system that sends a kind.
@@ -47,27 +52,33 @@ const (
 const MaxSaysText = 200
 
 // saysRoles says which role may send which kind: SNMP texts only from the SNMP path, announcements only from the passive sensor, what a scan heard only from the scan.
-var saysRoles = map[SaysKind]SaysRole{
-	SaysSysDescr: SaysFromSNMP, SaysSysObjID: SaysFromSNMP,
-	SaysLLDP: SaysFromPassive, SaysCDP: SaysFromPassive, SaysMDNS: SaysFromPassive, SaysDHCPVendor: SaysFromPassive, SaysSSDPServer: SaysFromPassive,
-	SaysHTTPServer: SaysFromScan, SaysHTTPRealm: SaysFromScan, SaysRTSPServer: SaysFromScan,
+var saysRoles = map[SaysKind][]SaysRole{
+	SaysSysDescr: {SaysFromSNMP}, SaysSysObjID: {SaysFromSNMP},
+	SaysLLDP: {SaysFromPassive}, SaysCDP: {SaysFromPassive}, SaysMDNS: {SaysFromPassive}, SaysDHCPVendor: {SaysFromPassive}, SaysSSDPServer: {SaysFromPassive},
+	SaysSIPUA: {SaysFromPassive}, SaysWebUA: {SaysFromPassive},
+	// a web page's Server line: what the box's own scan heard, and what the passive sensor read from a reply of an on-link server
+	SaysHTTPServer: {SaysFromScan, SaysFromPassive}, SaysHTTPRealm: {SaysFromScan}, SaysRTSPServer: {SaysFromScan},
 }
 
 // SaysKinds lists the kinds.
 func SaysKinds() []SaysKind {
-	return []SaysKind{SaysSysDescr, SaysSysObjID, SaysLLDP, SaysCDP, SaysMDNS, SaysDHCPVendor, SaysSSDPServer, SaysHTTPServer, SaysHTTPRealm, SaysRTSPServer}
+	return []SaysKind{SaysSysDescr, SaysSysObjID, SaysLLDP, SaysCDP, SaysMDNS, SaysDHCPVendor, SaysSSDPServer, SaysSIPUA, SaysWebUA, SaysHTTPServer, SaysHTTPRealm, SaysRTSPServer}
 }
 
 // SaysDerivedOnly says a kind's text is read and never kept (a DHCP vendor class, a web page's sign-in prompt): only what it said is.
 func SaysDerivedOnly(k SaysKind) bool { return k == SaysDHCPVendor || k == SaysHTTPRealm }
 
-// SaysRoleOf is the role allowed to send kind k, "" for an unknown kind.
-func SaysRoleOf(k SaysKind) SaysRole { return saysRoles[k] }
+// SaysRoleOf is the first role allowed to send kind k (the one that named it first), "" for an unknown kind.
+func SaysRoleOf(k SaysKind) SaysRole {
+	if r := saysRoles[k]; len(r) > 0 {
+		return r[0]
+	}
+	return ""
+}
 
 // SaysAllowed says role may send kind k.
 func SaysAllowed(k SaysKind, role SaysRole) bool {
-	r, ok := saysRoles[k]
-	return ok && r == role
+	return slices.Contains(saysRoles[k], role)
 }
 
 // ValidSaysText says text is one a sensor may send: valid UTF-8, no control character, shorter than MaxSaysText bytes (a text at

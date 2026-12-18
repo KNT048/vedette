@@ -34,6 +34,9 @@ type Extract struct {
 	SNI   bool `json:"sni"`
 	HTTP  bool `json:"http"`
 	Flows bool `json:"flows"`
+	// Headers: read the Server of on-link web replies and the User-Agent of SIP and web requests (sensor-protocol 6.2); an older core
+	// that does not send it leaves it off.
+	Headers bool `json:"headers"`
 }
 
 // Filter is one exclusion rule: Type is cidr, host or port.

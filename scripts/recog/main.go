@@ -9,10 +9,12 @@
 // and the hashes. Network, for a maintainer only: raw.githubusercontent.com (and api.github.com for `-ref main`), 60 s
 // limit each.
 //
-// The same run builds pen.tsv.gz, the maker of each SNMP enterprise number (1.3.6.1.4.1.<number>), from IANA's Private Enterprise
-// Numbers registry (CC0: https://www.iana.org/help/licensing-terms). The registry has no versioned address, so it is pinned by the
-// SHA-256 of the file: when IANA has moved on the build is refused and `-ref main` prints the new hash and what changed, to be reviewed
-// and set below. Only the number and the organisation name are kept, never the contact name or e-mail address.
+// pen.tsv.gz, the maker of each SNMP enterprise number (1.3.6.1.4.1.<number>), is a reviewed snapshot of IANA's Private Enterprise
+// Numbers registry (CC0: https://www.iana.org/help/licensing-terms), committed with pen.source (where and when it was taken, the
+// SHA-256 of the registry text, the count). IANA updates the registry many times a week at an address with no version, so the build
+// never reads it: `make recog` keeps the snapshot as it is. `-pen check` downloads the registry and prints what a new snapshot would
+// add, remove and rename; `-pen write` then writes it (pen.tsv.gz, pen.source, recog.source) for review in the pull request. Only the
+// number and the organisation name are kept, never the contact name or e-mail address.
 package main
 
 import (
@@ -31,6 +33,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -51,8 +54,8 @@ const (
 
 	penURL    = "https://www.iana.org/assignments/enterprise-numbers/enterprise-numbers"
 	penHost   = "www.iana.org"
-	penSHA256 = "f3b8b4904633420db6a22c291e17990ba7ee8f4997562da2c6d21d76d4d1caa7" // the registry as last updated 2026-12-16
 	penOut    = "pen.tsv.gz"
+	penSource = "pen.source" // written by -pen write: source, date, SHA-256 of the registry text, count
 	penMax    = 16 << 20
 )
 
@@ -79,9 +82,19 @@ var commitRE = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 func main() {
 	ref := flag.String("ref", "", `"main": show the newest commit and what it changes, write nothing; empty: the pinned commit`)
+	pen := flag.String("pen", "", `"check": compare IANA's registry with the committed snapshot and print the difference; "write": also replace the snapshot`)
 	dir := flag.String("out", "content/recog", "directory to write")
 	flag.Parse()
-	if err := run(*ref, *dir); err != nil {
+	var err error
+	switch *pen {
+	case "":
+		err = run(*ref, *dir)
+	case "check", "write":
+		err = updatePEN(*dir, *pen == "write", time.Now().UTC())
+	default:
+		err = errors.New(`-pen accepts only "check" or "write"`)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "recog:", err)
 		os.Exit(1)
 	}
@@ -116,21 +129,15 @@ func run(ref, dir string) error {
 		}
 		fmt.Fprintf(&note, "%s: sha256 %s\n", f.src, f.sha256)
 	}
-	raw, err := get(penURL, penHost, penMax)
+	// the enterprise-number snapshot is committed and reviewed (-pen); the build only checks that it is there
+	pen, err := os.ReadFile(filepath.Join(dir, penSource)) //nolint:gosec // a developer tool: the path is built here
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %w (run -pen write once)", penSource, err)
 	}
-	if got := hex.EncodeToString(sum(raw)); got != penSHA256 {
-		return fmt.Errorf("IANA's enterprise numbers hash to %s, the recorded value is %s: run -ref main, review, and set penSHA256", got, penSHA256)
+	if _, err := os.Stat(filepath.Join(dir, penOut)); err != nil {
+		return fmt.Errorf("%s: %w (run -pen write once)", penOut, err)
 	}
-	table, n, err := buildPEN(raw)
-	if err != nil {
-		return err
-	}
-	if err := writeIfChanged(filepath.Join(dir, penOut), table); err != nil {
-		return err
-	}
-	fmt.Fprintf(&note, "source: %s\nenterprise-numbers: sha256 %s, %d organisations (number and name only)\n", penURL, penSHA256, n)
+	note.Write(pen)
 	if extra, err := os.ReadFile(filepath.Join(dir, "sysobjid.source")); err == nil { //nolint:gosec // a developer tool: the path is built here
 		note.Write(extra) // the MIB files sysobjid.tsv states facts of: their URL and SHA-256, written by the tool that builds the table
 	}
@@ -194,13 +201,7 @@ func showNewest() error {
 		}
 		fmt.Printf("  %-32s %s\n", f.src, state)
 	}
-	if raw, err := get(penURL, penHost, penMax); err == nil {
-		state := "unchanged"
-		if got := hex.EncodeToString(sum(raw)); got != penSHA256 {
-			state = "CHANGED, new SHA-256 " + got
-		}
-		fmt.Printf("  %-32s %s\n", "IANA enterprise numbers", state)
-	}
+	fmt.Println("  IANA enterprise numbers: a snapshot of its own, see -pen check")
 	fmt.Println("To build from it set pinnedCommit and the changed hashes in scripts/recog/main.go, run `make recog`, then review the diff and `go test ./core/recog/...`.")
 	return nil
 }
@@ -273,4 +274,154 @@ func buildPEN(raw []byte) ([]byte, int, error) {
 	}
 	gz, err := gzipBytes([]byte(out.String()))
 	return gz, n, err
+}
+
+// updatePEN downloads IANA's registry, builds the table from it and prints how it differs from the committed snapshot: the numbers
+// added, removed and renamed (a count and the first twenty of each). With write it replaces pen.tsv.gz, pen.source and recog.source,
+// for a maintainer to review the diff in a pull request.
+func updatePEN(dir string, write bool, now time.Time) error {
+	raw, err := get(penURL, penHost, penMax)
+	if err != nil {
+		return err
+	}
+	table, n, err := buildPEN(raw)
+	if err != nil {
+		return err
+	}
+	old := map[int]string{}
+	if gz, err := os.ReadFile(filepath.Join(dir, penOut)); err == nil { //nolint:gosec // a developer tool: the path is built here
+		if old, err = readPEN(gz); err != nil {
+			return err
+		}
+	}
+	fresh, err := readPEN(table)
+	if err != nil {
+		return err
+	}
+	d := diffPEN(old, fresh)
+	fmt.Printf("IANA enterprise numbers: %d organisations (snapshot: %d); %d added, %d removed, %d renamed\n", n, len(old), len(d.added), len(d.removed), len(d.renamed))
+	for _, l := range d.lines(20) {
+		fmt.Println("  " + l)
+	}
+	if !write {
+		if len(d.added)+len(d.removed)+len(d.renamed) > 0 {
+			fmt.Println("Review the lines above; `-pen write` replaces the snapshot.")
+		}
+		return nil
+	}
+	if err := writeIfChanged(filepath.Join(dir, penOut), table); err != nil {
+		return err
+	}
+	src := fmt.Sprintf("source: %s\nretrieved: %s\nenterprise-numbers: sha256 %s, %d organisations (number and name only)\n", penURL, now.Format("2006-01-02"), hex.EncodeToString(sum(raw)), n)
+	if err := writeIfChanged(filepath.Join(dir, penSource), []byte(src)); err != nil {
+		return err
+	}
+	return rewriteSourceNote(dir, src)
+}
+
+// rewriteSourceNote replaces the enterprise-number lines of recog.source (from its "source: <penURL>" line to the line before the MIB
+// notes) by src, leaving the Recog and MIB lines as they are.
+func rewriteSourceNote(dir, src string) error {
+	path := filepath.Join(dir, "recog.source")
+	b, err := os.ReadFile(path) //nolint:gosec // a developer tool: the path is built here
+	if err != nil {
+		return err
+	}
+	var out strings.Builder
+	skip, done := false, false
+	for _, l := range strings.SplitAfter(string(b), "\n") {
+		switch {
+		case l == "source: "+penURL+"\n":
+			skip = true
+			if !done {
+				out.WriteString(src)
+				done = true
+			}
+			continue
+		case skip && (strings.HasPrefix(l, "retrieved: ") || strings.HasPrefix(l, "enterprise-numbers: ")):
+			continue
+		}
+		skip = false
+		out.WriteString(l)
+	}
+	if !done {
+		return fmt.Errorf("recog.source has no %q line: run make recog first", "source: "+penURL)
+	}
+	return writeIfChanged(path, []byte(out.String()))
+}
+
+// readPEN reads a gzipped "number<TAB>organisation" table.
+func readPEN(gz []byte) (map[int]string, error) {
+	r, err := gzip.NewReader(bytes.NewReader(gz))
+	if err != nil {
+		return nil, err
+	}
+	b, err := io.ReadAll(io.LimitReader(r, penMax))
+	if err != nil {
+		return nil, err
+	}
+	m := map[int]string{}
+	for _, l := range strings.Split(strings.TrimSuffix(string(b), "\n"), "\n") {
+		num, name, ok := strings.Cut(l, "\t")
+		v, err := strconv.Atoi(num)
+		if !ok || err != nil {
+			return nil, fmt.Errorf("enterprise-number table: bad line %q", l)
+		}
+		m[v] = name
+	}
+	return m, nil
+}
+
+type penDiff struct {
+	added, removed, renamed []int
+	oldNames, newNames      map[int]string
+}
+
+// lines are the first max entries of each list, for a person to read.
+func (d penDiff) lines(max int) []string {
+	var out []string
+	for i, k := range d.added {
+		if i == max {
+			out = append(out, fmt.Sprintf("... %d more added", len(d.added)-max))
+			break
+		}
+		out = append(out, fmt.Sprintf("+ %d %s", k, d.newNames[k]))
+	}
+	for i, k := range d.removed {
+		if i == max {
+			out = append(out, fmt.Sprintf("... %d more removed", len(d.removed)-max))
+			break
+		}
+		out = append(out, fmt.Sprintf("- %d %s", k, d.oldNames[k]))
+	}
+	for i, k := range d.renamed {
+		if i == max {
+			out = append(out, fmt.Sprintf("... %d more renamed", len(d.renamed)-max))
+			break
+		}
+		out = append(out, fmt.Sprintf("~ %d %s -> %s", k, d.oldNames[k], d.newNames[k]))
+	}
+	return out
+}
+
+func diffPEN(old, fresh map[int]string) penDiff {
+	var d penDiff
+	for k, v := range fresh {
+		switch o, ok := old[k]; {
+		case !ok:
+			d.added = append(d.added, k)
+		case o != v:
+			d.renamed = append(d.renamed, k)
+		}
+	}
+	for k := range old {
+		if _, ok := fresh[k]; !ok {
+			d.removed = append(d.removed, k)
+		}
+	}
+	slices.Sort(d.added)
+	slices.Sort(d.removed)
+	slices.Sort(d.renamed)
+	d.oldNames, d.newNames = old, fresh
+	return d
 }

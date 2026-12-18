@@ -84,3 +84,27 @@ func TestIdentifyDevices_RefusesAnAnswerOutsideTheSchema(t *testing.T) {
 		})
 	}
 }
+
+// A kernel or toolkit named as the maker, a version range or a version with words around it are dropped; a product of a kernel vendor is
+// never the device's.
+func TestIdentifyDevices_DropsNonMakersAndNonVersions(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	items := []ai.DeviceTextItem{
+		{Index: 1, Kind: "sysdescr", Text: "Linux (BusyBox) 4.9.0", Candidates: []ai.DeviceCandidate{{ID: "c1", Title: "Linux kernel", Product: "linux:linux_kernel"}}},
+		{Index: 2, Kind: "sysdescr", Text: "Juniper EX4200 JUNOS 8.5 - 11.2 build 3"},
+	}
+	a.fake.setAnswer(`{"items":[` +
+		`{"index":1,"cannot_tell":false,"maker":"Linux","model":"","version":"4.9.0","product":"c1","confidence":"high","reason":"x"},` +
+		`{"index":2,"cannot_tell":false,"maker":"Juniper","model":"EX4200","version":"8.5 - 11.2","product":"","confidence":"medium","reason":"x"}]}`)
+	ans, err := a.svc.IdentifyDevices(a.ctx(), "admin@example.com", items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := ans.Readings[0]; r.Maker != "" || r.Product != "" || r.Version != "4.9.0" {
+		t.Errorf("reading 1 %+v: Linux is no maker and its kernel no device product", r)
+	}
+	if r := ans.Readings[1]; r.Maker != "Juniper" || r.Model != "EX4200" || r.Version != "" {
+		t.Errorf("reading 2 %+v: a version range is no version", r)
+	}
+}

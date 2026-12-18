@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -138,16 +139,24 @@ func checkDeviceValues(r *DeviceReading, text string, chosenVendor string) {
 	if r.Model != "" && !holds(r.Model) {
 		r.Model, r.Dropped = "", append(r.Dropped, "model")
 	}
-	if r.Version != "" && !versionHeld(text, r.Version) {
+	if r.Version != "" && (!versionShape.MatchString(r.Version) || !versionHeld(text, r.Version)) {
 		r.Version, r.Dropped = "", append(r.Dropped, "version")
 	}
-	if r.Maker != "" && !holds(r.Maker) && (chosenVendor == "" || foldText(chosenVendor) != foldText(r.Maker)) {
+	if r.Maker != "" && (nonMakers[foldText(r.Maker)] || !holds(r.Maker) && (chosenVendor == "" || foldText(chosenVendor) != foldText(r.Maker))) {
 		r.Maker, r.Dropped = "", append(r.Dropped, "maker")
 	}
-	if r.Product != "" && r.Maker == "" {
+	if r.Product != "" && (r.Maker == "" || nonMakers[foldText(chosenVendor)]) {
 		r.Product, r.Dropped = "", append(r.Dropped, "product")
 	}
 }
+
+// nonMakers are words a model answers as a maker that name a kernel or a toolkit, not who made the device ("Linux (BusyBox)" is no
+// maker's text). A product of such a vendor (linux:linux_kernel) is never the device's own: a distribution's kernel is not upstream's.
+var nonMakers = map[string]bool{"linux": true, "gnulinux": true, "busybox": true, "kernel": true, "unix": true, "embedded": true}
+
+// versionShape is what a version value may look like: a number with dots, letters and signs, optionally after a "v" and with one build
+// number in parentheses ("1.0.5.0 (139)"); never a range ("8.5 - 11.2"), words around it, or a value that starts with a name.
+var versionShape = regexp.MustCompile(`^[vV]?[0-9][0-9A-Za-z._+-]*( \([0-9A-Za-z._-]+\))?$`)
 
 // versionHeld says text writes version v as a whole token, case aside: "fw 1.10" holds "1.10" but neither "1.1" nor "110".
 func versionHeld(text, v string) bool {

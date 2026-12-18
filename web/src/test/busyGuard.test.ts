@@ -48,6 +48,7 @@ const ALLOWED: { file: string; text: string; count: number; why: string }[] = [
   { file: 'components/ui/button.tsx', text: '<button className', count: 1, why: 'the Button itself: its native button is the one that draws the busy state' },
   { file: 'components/common/ActionPopover.tsx', text: 'data-running=""', count: 1, why: "a long run's button stays pressable to open the run's progress, so it draws the spinner while enabled" },
   { file: 'features/core/SetupPage.tsx', text: 'key="next"', count: 1, why: 'Continue only moves to the next step of the wizard; Finish (busy) is the step that calls the server' },
+  { file: 'features/inventory/SuggestionCard.tsx', text: 'busy-guard: Wrong version only opens the editor', count: 1, why: 'Wrong version only opens the editor; Not this (busy) is the button that calls the server' },
   { file: 'features/inventory/DevicePage.tsx', text: "remove(sw, 'software.correctionUndone')", count: 1, why: 'Undo correction in a software line\'s menu: the line\'s More button shows the wait' },
   { file: 'features/inventory/DevicePage.tsx', text: "remove(sw, 'software.removed')", count: 1, why: 'Remove in a software line\'s menu: the line\'s More button shows the wait' },
   { file: 'features/inventory/DevicePage.tsx', text: 'clearPlatform(sw)', count: 1, why: 'Clear the system answer in a software line\'s menu: the line\'s More button shows the wait' },

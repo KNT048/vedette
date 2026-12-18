@@ -1914,8 +1914,13 @@
     "confirm": "Confirm suggestion",
     "editFirst": "Edit first",
     "notThis": "Not this",
+    "wrongVersion": "Wrong version",
+    "anyVersion": "Not this hides this card, and {{name}} in any version.",
+    "hidesCard": "Not this hides this card and {{os}} on this device.",
+    "wrongVersionHint": "Type the right version; yours wins.",
     "confirmed": "Confirmed: {{what}}.",
     "dismissed": "Dismissed. Vedette will not suggest this again for this device.",
+    "dismissedAnyVersion": "Hidden: {{name}} on this device, any version.",
     "switch": "Offer suggestions from what devices say about themselves"
   }
 }

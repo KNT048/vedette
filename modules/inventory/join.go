@@ -336,7 +336,7 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 	if err := joinFloors(ctx, tx, from, into); err != nil { // the guard of announced OS lines: the later refusal, the lower floors
 		return "", err
 	}
-	if err := s.joinSays(ctx, tx, from, into); err != nil { // the texts it said and what was read of them follow it (a suggestion, never a fact)
+	if err := s.joinSays(ctx, tx, o, from, into); err != nil { // the texts it said and what was read of them follow it (a suggestion, never a fact)
 		return "", err
 	}
 	for _, q := range []string{

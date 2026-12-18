@@ -189,12 +189,13 @@ func TestEngineBoundsTheAddressesOfOneMAC(t *testing.T) {
 // The kinds a parser emits, each capped at the highest confidence a parser gives it.
 func TestMaxConfidenceKnowsOnlyTheKindsTheParsersEmit(t *testing.T) {
 	t.Parallel()
-	for kind, want := range map[string]float64{"ap": 0.6, "switch": 0.6, "router": 0.6, "firewall": 0.6, "ip_phone": 0.6, "printer": 0.5, "iot": 0.3} { // ip_phone: the LLDP Telephone bit
+	for kind, want := range map[string]float64{"ap": 0.6, "switch": 0.6, "router": 0.6, "firewall": 0.6, "ip_phone": 0.6, "printer": 0.5, "iot": 0.3,
+		"pc": 0.2, "server": 0.2} { // ip_phone: the LLDP Telephone bit; pc, server: the Windows hint (INV-16)
 		if got, ok := MaxConfidence(observe.Kind, kind); !ok || got != want {
 			t.Errorf("kind %s: %v %v, want %v", kind, got, ok, want)
 		}
 	}
-	for _, kind := range []string{"toaster", "server", "", "Printer"} {
+	for _, kind := range []string{"toaster", "laptop", "domain_controller", "", "Printer", "PC"} {
 		if _, ok := MaxConfidence(observe.Kind, kind); ok {
 			t.Errorf("kind %q is accepted: no parser emits it", kind)
 		}

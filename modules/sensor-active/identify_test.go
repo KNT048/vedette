@@ -198,8 +198,8 @@ func TestPickedPlan(t *testing.T) {
 }
 
 // The NTLM answer is untrusted text from the device. Only the two NTLM scripts of an open port are read, only a version of the
-// form major.minor.build and a plain computer name are kept, a value longer than maxElemLen is dropped, and the parse never fails
-// the batch for a script.
+// form major.minor.build is kept (never a name: TestNTLMNamesAreNotRead), a value longer than maxElemLen is dropped, and the parse
+// never fails the batch for a script.
 func TestNTLMAnswerIsReadFailClosed(t *testing.T) {
 	t.Parallel()
 	hosts, err := parseNmapXML(fixture(t, "windows11.xml"))
@@ -207,7 +207,7 @@ func TestNTLMAnswerIsReadFailClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the closed port's http-ntlm-info (6.1.7601, "forged") and the open port's smb-os-discovery are ignored
-	if got := hosts[0].ntlm; got != (ntlmInfo{version: "10.0.22631", port: 3389, dnsName: "DESKTOP-K7Q2M1", nbName: "DESKTOP-K7Q2M1"}) {
+	if got := hosts[0].ntlm; got != (ntlmInfo{version: "10.0.22631", port: 3389}) {
 		t.Fatalf("ntlm = %+v", got)
 	}
 	doc := func(elems string) []byte {
@@ -227,8 +227,7 @@ func TestNTLMAnswerIsReadFailClosed(t *testing.T) {
 		"name with a bidi mark": {"<elem key=\"NetBIOS_Computer_Name\">PC\u202eEXE</elem>", ntlmInfo{}},
 		"other key":             {`<elem key="OS">10.0.22631</elem>`, ntlmInfo{}},
 		"the first value wins":  {`<elem key="Product_Version">10.0.20348</elem><elem key="Product_Version">6.1.7601</elem>`, ntlmInfo{version: "10.0.20348", port: 3389}},
-		"DNS name before NetBIOS": {`<elem key="NetBIOS_Computer_Name">SRV1</elem><elem key="DNS_Computer_Name">srv1.corp.example</elem>`,
-			ntlmInfo{dnsName: "srv1.corp.example", nbName: "SRV1"}},
+		"names only":            {`<elem key="NetBIOS_Computer_Name">SRV1</elem><elem key="DNS_Computer_Name">srv1.corp.example</elem>`, ntlmInfo{}},
 	} {
 		hosts, err := parseNmapXML(doc(c.elems))
 		if err != nil {
@@ -237,6 +236,34 @@ func TestNTLMAnswerIsReadFailClosed(t *testing.T) {
 		}
 		if hosts[0].ntlm != c.want {
 			t.Errorf("%s: ntlm = %+v, want %+v", name, hosts[0].ntlm, c.want)
+		}
+	}
+}
+
+// An NTLM CHALLENGE also carries the device's names (its computer, domain and forest names: MS-NLMP AV pairs). None is read or
+// stored, on any scan shape: only the version is kept, and no host name comes from the answer.
+func TestNTLMNamesAreNotRead(t *testing.T) {
+	t.Parallel()
+	doc := []byte(`<?xml version="1.0"?><nmaprun><host><status state="up"/><address addr="192.168.10.20" addrtype="ipv4"/><ports>` +
+		`<port protocol="tcp" portid="135"><state state="open"/><service name="msrpc"/></port>` +
+		`<port protocol="tcp" portid="445"><state state="open"/><service name="microsoft-ds"/></port>` +
+		`<port protocol="tcp" portid="3389"><state state="open"/><service name="ms-wbt-server"/><script id="rdp-ntlm-info" output="">` +
+		`<elem key="Target_Name">CORP</elem><elem key="NetBIOS_Domain_Name">CORP</elem><elem key="NetBIOS_Computer_Name">DESK-7</elem>` +
+		`<elem key="DNS_Domain_Name">corp.example</elem><elem key="DNS_Computer_Name">desk-7.corp.example</elem>` +
+		`<elem key="DNS_Tree_Name">corp.example</elem><elem key="Product_Version">10.0.22631</elem>` +
+		`</script></port></ports></host></nmaprun>`)
+	hosts, err := parseNmapXML(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hosts[0].ntlm; got != (ntlmInfo{version: "10.0.22631", port: 3389}) {
+		t.Errorf("ntlm = %+v, want only the version", got)
+	}
+	for _, shape := range []nmapargv.Kind{nmapargv.Normal, nmapargv.Versions, nmapargv.GentleTitles} {
+		for _, o := range deviceObservations(hosts[0], shape) {
+			if o.Field == observe.Hostname || strings.Contains(strings.ToLower(o.Value), "corp") || strings.Contains(strings.ToLower(o.Value), "desk-7") {
+				t.Errorf("%s: a name from the NTLM answer was recorded: %+v", shape.Name(), o)
+			}
 		}
 	}
 }
@@ -273,12 +300,12 @@ func TestWindowsFromNTLM(t *testing.T) {
 		{"6.3.9600", []int{88, 389}, "Microsoft Windows Server 2012 R2 (build 9600)", "server"},
 		{"5.1.2600", nil, "Microsoft Windows (build 2600)", ""},
 	} {
-		h := host{addr: netip.MustParseAddr("192.168.10.20"), ports: ports(c.ports...), ntlm: ntlmInfo{version: c.version, port: 3389, nbName: "PC1"}}
+		h := host{addr: netip.MustParseAddr("192.168.10.20"), ports: ports(c.ports...), ntlm: ntlmInfo{version: c.version, port: 3389}}
 		got := map[observe.Field]string{}
 		for _, o := range deviceObservations(h, nmapargv.Normal) {
 			got[o.Field] = o.Value
 		}
-		if got[observe.OS] != c.display || got[observe.Kind] != c.kind || got[observe.Hostname] != "PC1" {
+		if got[observe.OS] != c.display || got[observe.Kind] != c.kind || got[observe.Hostname] != "" {
 			t.Errorf("%s %v: observations %v, want %q %q", c.version, c.ports, got, c.display, c.kind)
 		}
 		product := "windows"
@@ -303,7 +330,7 @@ func TestNTLMNeedsCorroboration(t *testing.T) {
 	msRDP.product = "Microsoft Terminal Services"
 	ssh := portInfo{number: 22, proto: "tcp", product: "OpenSSH", version: "9.6p1 Ubuntu 3ubuntu13", cpes: []string{"cpe:/a:openbsd:openssh:9.6p1", "cpe:/o:linux:linux_kernel"}}
 	smb := []portInfo{{number: 135, proto: "tcp"}, {number: 445, proto: "tcp"}}
-	ntlm := ntlmInfo{version: "6.1.7601", port: 3389, nbName: "ubuntu-desk"}
+	ntlm := ntlmInfo{version: "6.1.7601", port: 3389}
 	for _, c := range []struct {
 		name    string
 		ports   []portInfo

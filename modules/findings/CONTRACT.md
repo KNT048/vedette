@@ -327,9 +327,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestWiringKeptMatchEntriesAreBuiltOnceForMatchesAtOnce`, `TestWiringKeptReachFollowsEveryWrite`; on a copy of a real database
   `TestPerfKeptFollowsWrites` (`-tags perf`).
   An administrator can ask for the pass now (`POST /findings/rematch`, `RequestRematch`, audit `findings.rematch_requested`): it wakes the
-  same job, so it is the same pass with the same stamps and nothing is decided by the request; one pass runs at a time (a request while
-  one runs or is asked for answers 409 `busy`), and `GET /core/status` says `match.running` while it does.
-  `TestRematch_OnePassAtATime`, `TestRematch_TheHourlyJobMarksThePassRunning`.
+  same job, and that run (`runPass`) first has the inventory identify every device's software again (`ServiceConfig.Identify`, wired to
+  inventory's `ReidentifyAll`, INV-58; findings never imports inventory), then drops every match stamp, so the same pass with the same
+  rules and gate matches every device in full; an identification that fails is logged and the match still runs. One pass runs at a time
+  (a request while one runs, identification included, or is asked for answers 409 `busy`), and `GET /core/status` says `match.running`
+  while it does; a panic or an error anywhere in the run still ends it. `TestRematch_OnePassAtATime`,
+  `TestRematch_TheHourlyJobMarksThePassRunning`, `TestRematch_APersonsPassIdentifiesThenMatchesEveryDevice`,
+  `TestRematch_BusyWhileIdentifying`, `TestRematch_AFailingIdentifyClearsThePass`, `TestWiringRematchNowIdentifiesEveryDeviceFirst`.
 - **M-8 One fix resolver.** `FixOf(device, line, CVE)` is the only reading of what fixes a finding; the match write stores it with
   `fix_key` and `range_origin`. The fix carries its channel (`fix_channel`): `ubuntu_pro` when only Ubuntu Pro's archive has the
   distribution's fixed package (a public fix of the same package wins), `esu` when the Windows build comes only with Extended Security

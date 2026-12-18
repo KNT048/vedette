@@ -137,6 +137,22 @@ func TestContract_NetHeal_APutsTheFileBackByItselfAndThenLeavesItAlone(t *testin
 	wantSpanOS(t, h, api.NetSpanOSHealed, "") // the repair stands; since does not move
 }
 
+func TestContract_NetHeal_ASecondRepairMovesSinceEvenThoughTheStatusIsTheSame(t *testing.T) {
+	t.Parallel()
+	h := startHeal(t, func(h *healEnv) { h.putIntent(t, intentText(eth1Intent)) })
+	first := spanOSOf(t, h)
+	if first == nil || first.Status != api.NetSpanOSHealed {
+		t.Fatalf("span_os %+v", first)
+	}
+	h.m.RemoveRoot(spanFile)
+	h.clock.Advance(11 * time.Minute)
+	h.again(t)
+	second := spanOSOf(t, h)
+	if second == nil || second.Status != api.NetSpanOSHealed || second.Since == first.Since {
+		t.Fatalf("span_os after the second repair %+v, first %+v", second, first)
+	}
+}
+
 func TestContract_NetHeal_BAReinstallThatRemovedTheFileIsRepairedAtStart(t *testing.T) {
 	t.Parallel()
 	e := startSpan(t, spanLinks)

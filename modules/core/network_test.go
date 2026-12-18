@@ -116,6 +116,8 @@ type nwBox struct {
 	spanAddr atomic.Bool // eth1 holds an address
 	leased   atomic.Bool // eth0's 192.168.1.50 is a DHCP lease
 	wifi     atomic.Bool // wlan0 is a card with a leased 192.168.1.40
+	renamed  atomic.Bool // the card with eth1's address is called eth5 (a card that took another name)
+	eth9     atomic.Bool // eth9 is plugged in
 }
 
 var nwAddrRE = regexp.MustCompile(`\d+\.\d+\.\d+\.\d+/\d+`)
@@ -146,6 +148,12 @@ func (b *nwBox) interfaces() ([]ops.HostIface, error) {
 		{Name: "eth1", Index: 3, MAC: "02:00:00:00:00:02", Addrs: span},
 		{Name: "eth2", MAC: "02:00:00:00:00:03", Addrs: []netip.Prefix{netip.MustParsePrefix("fe80::1/64")}},
 		{Name: "veth1234", MAC: "02:00:00:00:00:04", Addrs: []netip.Prefix{netip.MustParsePrefix("10.88.0.1/16")}},
+	}
+	if b.renamed.Load() {
+		out[2].Name, out[2].Index = "eth5", 8
+	}
+	if b.eth9.Load() {
+		out = append(out, ops.HostIface{Name: "eth9", Index: 9, MAC: "02:00:00:00:00:09"})
 	}
 	if b.wifi.Load() {
 		w := netip.MustParsePrefix("192.168.1.40/24")
@@ -185,6 +193,27 @@ type nwSensor struct {
 	err     error
 	setErr  error // SetSpanPort fails
 	ports   []string
+	// what the sensor has stored (SpanPort): SetSpanPort moves it, and a test can set it as an older box left it
+	iface string
+	span  bool
+}
+
+func (s *nwSensor) SpanPort(context.Context) (string, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.iface, s.span, nil
+}
+
+func (s *nwSensor) stored(iface string, span bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.iface, s.span = iface, span
+}
+
+func (s *nwSensor) told() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.ports)
 }
 
 func (s *nwSensor) SpanStats(context.Context) (core.SpanMeasure, error) {
@@ -200,6 +229,7 @@ func (s *nwSensor) SetSpanPort(_ context.Context, _, iface string, span bool) er
 		return s.setErr
 	}
 	s.ports = append(s.ports, fmt.Sprintf("%s/%t", iface, span))
+	s.iface, s.span = iface, span
 	return nil
 }
 
@@ -221,14 +251,53 @@ type netEnv struct {
 	afterD  []time.Duration
 	afterMu sync.Mutex
 	taken   atomic.Value // netip.Addr the inventory has
+	gate    *core.PurgeGate
 	admin   *client
 	oper    *client
 	viewer  *client
+	// the host's SPAN upkeep, stepped by the test (netOpts.stepSpan): spanRan says a look ended, spanTick lets the next one start
+	spanRan, spanTick chan struct{}
+}
+
+func (e *netEnv) spanWait(ctx context.Context) bool {
+	select {
+	case e.spanRan <- struct{}{}:
+	case <-ctx.Done():
+		return false
+	}
+	select {
+	case <-e.spanTick:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// spanLook waits for the look of the host's upkeep that is running to end.
+func (e *netEnv) spanLook() {
+	e.t.Helper()
+	select {
+	case <-e.spanRan:
+	case <-time.After(10 * time.Second):
+		e.t.Fatal("the host's SPAN upkeep did not finish a look")
+	}
+}
+
+// spanAgain lets the host's upkeep look once more and waits for it.
+func (e *netEnv) spanAgain() {
+	e.t.Helper()
+	select {
+	case e.spanTick <- struct{}{}:
+	case <-time.After(10 * time.Second):
+		e.t.Fatal("the host's SPAN upkeep is not waiting")
+	}
+	e.spanLook()
 }
 
 type netOpts struct {
 	noHost, noSensor bool
 	absentSocket     bool // the host is a client of a socket file that does not exist (a container-only install)
+	stepSpan         bool // the host's SPAN upkeep looks only when the test says (spanLook, spanAgain)
 }
 
 // faultHost is the real host with faults a test switches on: the state it reports, the errors it answers, and
@@ -242,13 +311,33 @@ type faultHost struct {
 	confirmErr    atomic.Value // error
 	getRunErr     atomic.Value // error
 	gate          chan struct{}
-	onState       func() // runs inside the read of state/net
+	entered       chan struct{} // gets a signal when a read of state/net begins
+	onState       func()        // runs inside the read of state/net
+	spanCalls     atomic.Int32
+	spanActors    atomic.Value // []string, the actor of every net.span
+	spanErr       atomic.Value // error answered to net.span instead of the host's answer
+}
+
+func (f *faultHost) NetSpan(ctx context.Context, iface *string, requestID, actor string) (api.Run, error) {
+	f.spanCalls.Add(1)
+	prev, _ := f.spanActors.Load().([]string)
+	f.spanActors.Store(append(slices.Clone(prev), actor))
+	if e, _ := f.spanErr.Load().(errBox); e.err != nil {
+		return api.Run{}, e.err
+	}
+	return f.NetHost.NetSpan(ctx, iface, requestID, actor)
 }
 
 type errBox struct{ err error }
 
 func (f *faultHost) StateNet(ctx context.Context) (api.NetState, error) {
 	f.stateCalls.Add(1)
+	if f.entered != nil {
+		select {
+		case f.entered <- struct{}{}:
+		default:
+		}
+	}
 	if f.gate != nil {
 		<-f.gate
 	}
@@ -287,10 +376,11 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 	e := &netEnv{world: newWorld(t), m: opstest.NewMachine(t), timers: &nwTimers{}, probe: &nwProber{}, sensor: &nwSensor{measure: core.SpanMeasure{Verdict: "ok", PPS: 100, OtherMACs: 3, LastPacket: time.Date(2026, 11, 9, 11, 59, 59, 0, time.UTC)}}}
 	e.clock = servertest.NewClock(time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC))
 	e.box = &nwBox{m: e.m}
+	e.gate = &core.PurgeGate{}
 	for _, c := range []struct {
 		n string
 		p bool
-	}{{"eth0", true}, {"eth1", true}, {"eth2", false}, {"veth1234", false}} {
+	}{{"eth0", true}, {"eth1", true}, {"eth2", false}, {"veth1234", false}, {"eth5", true}, {"eth9", true}} {
 		nwCard(t, e.m.Root, c.n, c.p)
 	}
 	// eth2 is no NIC but a bond (a link that reaches the wire without a hardware parent) with one slave that the host does not list
@@ -310,15 +400,22 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 		d.Interfaces, d.Probe = e.box.interfaces, e.probe
 		d.LinkKinds = func() ([]linkclass.NetlinkLink, error) { // the kernel's link list: veth1234 is a container's side
 			return []linkclass.NetlinkLink{{Index: 2, Name: "eth0", Type: 1}, {Index: 3, Name: "eth1", Type: 1}, {Index: 4, Name: "eth2", Type: 1}, {Index: 5, Name: "eth3", Type: 1},
-				{Index: 6, Name: "veth1234", Type: 1, Kind: "veth"}, {Index: 7, Name: "wlan0", Type: 1}}, nil
+				{Index: 6, Name: "veth1234", Type: 1, Kind: "veth"}, {Index: 7, Name: "wlan0", Type: 1}, {Index: 8, Name: "eth5", Type: 1}, {Index: 9, Name: "eth9", Type: 1}}, nil
 		}
 		d.NetPoll, d.NetWait, d.NetRetryGap = time.Millisecond, 30*time.Millisecond, time.Millisecond
+		if o.stepSpan {
+			d.SpanWait = e.spanWait
+		}
 	})
 	e.hh = servertest.Start(t, e.o.Commands(), func(op *hostserver.Options) {
 		op.StateDir, op.Readers, op.Now, op.WriteGate, op.Resume = e.m.State, e.o.Readers(), e.clock.Now, e.o.WriteGate, e.o.Resume
 	})
+	e.spanRan, e.spanTick = make(chan struct{}), make(chan struct{})
 	e.o.Start(context.Background(), e.hh.Server)
 	t.Cleanup(e.o.Close)
+	if o.stepSpan {
+		e.spanLook()
+	}
 	e.nh = e.newHandlers(t, o)
 	t.Cleanup(func() {
 		if t.Failed() {
@@ -336,7 +433,7 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 func (e *netEnv) newHandlers(t *testing.T, o netOpts) *core.NetworkHandlers {
 	t.Helper()
 	cfg := core.NetworkConfig{
-		DB: e.env.DB, Auth: e.env.Svc, Audit: e.env.Audit, Log: e.logger(), Clock: e.clock.Now,
+		DB: e.env.DB, Auth: e.env.Svc, Audit: e.env.Audit, Log: e.logger(), Clock: e.clock.Now, Gate: e.gate,
 		AddressesChanged: func() { e.changed.Add(1) },
 		AddressInUse: func(_ context.Context, ip netip.Addr) (bool, error) {
 			a, _ := e.taken.Load().(netip.Addr)

@@ -5,6 +5,8 @@ import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { eachOption } from '@/test/formMatrix'
 import { sessionStore } from '@/mocks/stores'
 import { networkStore, SILENT_DEVICES } from '@/mocks/network'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/test/server'
 import { GUIDES } from './guideData'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -670,5 +672,110 @@ describe('box network: SPAN switched off in the GUI', () => {
     await waitFor(() => expect(document.getElementById('span')).toBeNull(), T)
     expect((await get()).span).toMatchObject({ enabled: false, interface: null })
     expect(main().textContent).not.toMatch(/SPAN|mirror/i)
+  })
+})
+
+describe('box network: the box keeps its SPAN port', () => {
+  type OS = NonNullable<ReturnType<typeof networkStore.get>['span_os']>
+  const os = (patch: Partial<OS>): OS => ({ status: 'restoring', reason: null, card: 'eth1', mac: '02:42:ac:11:00:a1', since: new Date().toISOString(), action: null, ...patch })
+  const play = (o: OS | null) => networkStore.set({ ...networkStore.get(), span_os: o })
+  const block = () => screen.getByTestId('span-upkeep')
+  const buttonsIn = (el: HTMLElement) => within(el).queryAllByRole('button').filter((x) => x.textContent?.trim()) // the info mark has no text
+
+  it('shows the saved card in the form while the box has lost its setting, and Save sends it', async () => {
+    asAdmin()
+    play(os({ status: 'restoring' }))
+    await open()
+    expect(within(spanSection()).getByLabelText('Capture port')).toHaveValue('eth1')
+    expect(within(spanSection()).getByRole('switch', { name: 'Capture mirrored traffic' })).toBeChecked()
+    fireEvent.change(within(spanSection()).getByLabelText('CPU cap'), { target: { value: '30' } })
+    await user().click(screen.getByRole('button', { name: 'Save SPAN settings' }))
+    await waitFor(async () => expect((await get()).span).toMatchObject({ enabled: true, interface: 'eth1' }), T)
+  })
+
+  const cases: [string, Partial<OS>, string, string | null][] = [
+    ['restoring', { status: 'restoring' }, 'Setting up the SPAN port again', null],
+    ['card missing', { status: 'card_missing', action: 'choose_card' }, 'The SPAN card is not in the box', 'Choose another card'],
+    ['undone', { status: 'blocked', reason: 'not_applied', action: 'reapply' }, 'The SPAN port could not be set up', 'Re-apply now'],
+    ['host not reached', { status: 'blocked', reason: 'host_error', action: 'reapply' }, 'The box could not reach its network service', 'Re-apply now'],
+    ['card cannot be it', { status: 'blocked', reason: 'default_route', action: 'choose_card' }, 'eth1 cannot be the SPAN port now', 'Choose another card'],
+    ['edited by hand', { status: 'blocked', reason: 'edited' }, 'The SPAN port file was changed by hand', null],
+    ['newer file', { status: 'blocked', reason: 'newer_file' }, 'A newer Vedette set up this SPAN port', null],
+    ['contested', { status: 'contested', action: 'take_back' }, 'Something keeps removing the SPAN port setting', 'Take back control'],
+    ['has an address', { status: 'has_address', action: 'choose_card' }, 'The SPAN card has an IP address', 'Choose another card'],
+  ]
+  it.each(cases)('%s: one title, at most one button, no traffic numbers', async (_n, patch, title, button) => {
+    asAdmin()
+    play(os(patch))
+    await open()
+    const b = block()
+    expect(within(b).getByText(title)).toBeInTheDocument()
+    expect(buttonsIn(b).map((x) => x.textContent?.trim().replace(/\s*i$/, ''))).toEqual(button ? [button] : [])
+    expect(within(spanSection()).queryByText('Packets per second')).toBeNull()
+    expect(within(spanSection()).queryByText('Receiving mirrored traffic')).toBeNull()
+  })
+
+  it('Re-apply and Take back control ask the box and say so', async () => {
+    asAdmin()
+    play(os({ status: 'contested', action: 'take_back' }))
+    await open()
+    await user().click(within(block()).getByRole('button', { name: 'Take back control' }))
+    expect(await screen.findByText('The SPAN port on eth1 is set up again.', undefined, T)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByTestId('span-upkeep')).toBeNull(), T)
+    expect(await within(spanSection()).findByText('Receiving mirrored traffic', undefined, T)).toBeInTheDocument()
+  })
+
+  it('Choose another card is a dialog that saves the card, with the management card disabled', async () => {
+    asAdmin()
+    play(os({ status: 'card_missing', action: 'choose_card' }))
+    await open()
+    const u = user()
+    await u.click(within(block()).getByRole('button', { name: 'Choose another card' }))
+    const dlg = await screen.findByRole('dialog', { name: 'Choose another SPAN card' }, T)
+    expect(within(dlg).getByRole('option', { name: /^eth0/ })).toBeDisabled()
+    await u.click(within(dlg).getByRole('button', { name: 'Use this card' }))
+    await waitFor(async () => expect((await get()).span).toMatchObject({ enabled: true, interface: 'eth2' }), T)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+  })
+
+  it('the dialog keeps a refusal inside itself', async () => {
+    asAdmin()
+    play(os({ status: 'card_missing', action: 'choose_card' }))
+    await open()
+    const u = user()
+    await u.click(within(block()).getByRole('button', { name: 'Choose another card' }))
+    const dlg = await screen.findByRole('dialog', { name: 'Choose another SPAN card' }, T)
+    server.use(http.put('*/api/v1/core/network/span', () => HttpResponse.json({ error: { code: 'span_card_in_use', message: 'The box reaches its network through that card.' } }, { status: 409 })))
+    await u.click(within(dlg).getByRole('button', { name: 'Use this card' }))
+    expect(await within(dlg).findByRole('alert', undefined, T)).toHaveTextContent('The box reaches its network through that card.')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('a heal is one line under the traffic verdict', async () => {
+    asAdmin()
+    play(os({ status: 'healed', action: null }))
+    await open()
+    expect(await screen.findByTestId('span-healed', undefined, T)).toHaveTextContent('The box put the SPAN port on eth1 back by itself')
+    expect(await within(spanSection()).findByText('Receiving mirrored traffic', undefined, T)).toBeInTheDocument()
+    cleanup()
+    play(os({ status: 'ok' }))
+    await open()
+    expect(screen.queryByTestId('span-healed')).toBeNull()
+  })
+
+  it('a viewer sees the state with its button disabled, and the block has no a11y violations', async () => {
+    play(os({ status: 'blocked', reason: 'not_applied', action: 'reapply' }))
+    renderApp('/settings/network', { role: 'viewer' })
+    await screen.findByTestId('span-upkeep', undefined, T)
+    expect(within(block()).getByRole('button', { name: 'Re-apply now' })).toBeDisabled()
+    await expectNoA11yViolations()
+  })
+
+  it('a box with no span_os looks as before', async () => {
+    asAdmin()
+    play(null)
+    await open()
+    expect(screen.queryByTestId('span-upkeep')).toBeNull()
+    expect(await within(spanSection()).findByText('Receiving mirrored traffic', undefined, T)).toBeInTheDocument()
   })
 })

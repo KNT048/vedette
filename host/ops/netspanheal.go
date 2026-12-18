@@ -185,6 +185,12 @@ func (o *Ops) setSpanOS(status, reason, card, mac string) {
 	o.spanOS.Store(&api.NetSpanOS{Status: status, Reason: reason, Since: now, Card: card, MAC: mac})
 }
 
+// setSpanOSAt is setSpanOS for a write of the upkeep: since is the time of the write even when the status does not change, so a
+// reader can tell a second repair from the first.
+func (o *Ops) setSpanOSAt(status, reason, card, mac string) {
+	o.spanOS.Store(&api.NetSpanOS{Status: status, Reason: reason, Since: o.d.Now().UTC().Format(time.RFC3339), Card: card, MAC: mac})
+}
+
 // reconcileSpan is one look: read-only unless the file differs from the card chosen.
 func (o *Ops) reconcileSpan(ctx context.Context) {
 	if !o.spanMu.TryLock() {
@@ -340,10 +346,10 @@ func (o *Ops) healSpan(ctx context.Context, in spanIntent, span intentSpan, card
 		o.log.WarnContext(ctx, "could not keep the time of the SPAN write", "error", err.Error())
 	}
 	if f != nil {
-		o.setSpanOS(api.NetSpanOSBlocked, spanReasonNotApplied, card, span.MAC)
+		o.setSpanOSAt(api.NetSpanOSBlocked, spanReasonNotApplied, card, span.MAC)
 		o.note(api.CmdNetSpan, "span_heal_undone", map[string]any{"card": card, "reason": reason, "lost": f.Lost})
 		return
 	}
-	o.setSpanOS(api.NetSpanOSHealed, "", card, span.MAC)
+	o.setSpanOSAt(api.NetSpanOSHealed, "", card, span.MAC)
 	o.note(api.CmdNetSpan, "span_healed", map[string]any{"card": card, "reason": reason})
 }

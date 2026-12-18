@@ -194,7 +194,7 @@ func (s *Service) SharedIdentities(ctx context.Context, since communityfeed.Mark
 	if err != nil {
 		return nil, nil, last, err
 	}
-	scrub := newScrubber(private)
+	scrub := newScrubber(private, commonProductWords(names))
 	keys := catalogueKeysOf(names)
 	for _, r := range rs {
 		it, ok, err := s.sharedIdentity(ctx, r.identityRow, ids, scrub, keys)

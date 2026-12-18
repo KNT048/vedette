@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/communityfeed"
@@ -551,7 +552,7 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	if err != nil {
 		return 0, err
 	}
-	scrub := newScrubber(private)
+	scrub := newScrubber(private, commonProductWords(names))
 	linked := 0
 	touched := map[string]bool{}
 	streak := 0 // calls in a row that failed with no answer between (aiFailStreak, as the reading of advisories)
@@ -799,11 +800,11 @@ var (
 	reUserPath = regexp.MustCompile(`(?i)(\\users\\|/users/|/home/|\\documents and settings\\)[^\\/)"]+`) // a folder name may have spaces
 )
 
-func newScrubber(private []string) scrubber {
+func newScrubber(private []string, common map[string]bool) scrubber {
 	var parts []string
 	seen := map[string]bool{}
 	add := func(n string) {
-		if len([]rune(n)) < 3 || seen[strings.ToLower(n)] {
+		if len([]rune(n)) < 3 || seen[strings.ToLower(n)] || commonName(n, common) {
 			return
 		}
 		seen[strings.ToLower(n)] = true
@@ -823,6 +824,51 @@ func newScrubber(private []string) scrubber {
 	// a name may be written with the network's domain after it ("pc-7.branch.example"): the domain names the customer too
 	return scrubber{names: regexp.MustCompile(`(?i)(^|[^\pL\pN])(` + strings.Join(parts, "|") + `)(?:\.[\pL\pN][\pL\pN-]*)*([^\pL\pN]|$)`)}
 }
+
+// commonProductMin is how many catalogue products must share a word for it to be a common product word (commonProductWords): "linux"
+// names over a hundred, "server" hundreds, while a person's name names none or one.
+const commonProductMin = 10
+
+// commonWordMin is the shortest common product word: initials and short given names ("j", "max") never are.
+const commonWordMin = 4
+
+// commonProductWords are the words of at least commonWordMin letters that at least commonProductMin distinct catalogue products (by
+// normalised vendor and product: a product named by a range, a record and the exploited list counts once) share in their names.
+func commonProductWords(names []CatalogueName) map[string]bool {
+	n := map[string]int{}
+	products := map[string]bool{}
+	for _, c := range names {
+		k := productid.NormKey(c.Vendor, c.Product)
+		if products[k] {
+			continue
+		}
+		products[k] = true
+		seen := map[string]bool{}
+		for _, w := range strings.FieldsFunc(strings.ToLower(c.Vendor+" "+c.Product), notLetterOrDigit) {
+			if len([]rune(w)) >= commonWordMin && !seen[w] {
+				seen[w] = true
+				n[w]++
+			}
+		}
+	}
+	out := map[string]bool{}
+	for w, k := range n {
+		if k >= commonProductMin {
+			out[w] = true
+		}
+	}
+	return out
+}
+
+// commonName says a private name is one common product word ("linux", "server"): it names products, not the customer, so a program's
+// name keeps it. A name of more words ("Gold Shop" may name a business), with initials or a number, or a word few products share is
+// not common.
+func commonName(name string, common map[string]bool) bool {
+	ws := strings.FieldsFunc(strings.ToLower(name), notLetterOrDigit)
+	return len(ws) == 1 && common[ws[0]]
+}
+
+func notLetterOrDigit(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
 
 // clean is s as it may be sent.
 func (sc scrubber) clean(s string) string {

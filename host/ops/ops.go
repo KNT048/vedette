@@ -242,6 +242,7 @@ type Ops struct {
 	spanHealing   atomic.Bool
 	spanOS        atomic.Pointer[api.NetSpanOS]
 	spanBadLogged atomic.Bool
+	spanContested atomic.Bool // the flap guard stopped the upkeep in this process (the intent file could not keep it)
 
 	bkMu sync.Mutex // guards backups/index.json
 	exMu sync.Mutex // guards exports/index.json

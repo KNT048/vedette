@@ -283,12 +283,19 @@ func TestContract_NetHeal_FStopsAfterThreeWritesInTenMinutesUntilTheCardIsChosen
 	h.again(t)
 	wantSpanOS(t, h, api.NetSpanOSContested, "")
 	h.again(t)
+	// The guard is sticky: ten quiet minutes do not open it.
+	h.clock.Advance(11 * time.Minute)
+	h.again(t)
+	wantSpanOS(t, h, api.NetSpanOSContested, "")
+	if !strings.Contains(h.intent(), `"contested":true`) {
+		t.Fatalf("the contested mark was not kept: %s", h.intent())
+	}
 	if _, err := h.m.ReadRoot(spanFile); err == nil || len(h.m.AllCalls()) != calls {
 		t.Fatalf("a fourth write: %v", h.m.AllCalls()[calls:])
 	}
 	// A person's choice starts over: net.span for the same card writes the file and clears the count.
 	h.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
-	if strings.Contains(h.intent(), `"writes":["`) {
+	if strings.Contains(h.intent(), `"writes":["`) || strings.Contains(h.intent(), "contested") {
 		t.Fatalf("net.span kept the writes: %s", h.intent())
 	}
 	h.m.RemoveRoot(spanFile)
@@ -393,4 +400,20 @@ func TestContract_NetHeal_HNetSpanKeepsTheChoiceAndTheGateRefusesWritesWhileItHe
 		h.look(t)
 		h.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
 	})
+}
+
+// net.apply hands the SPAN card to netplan: the old choice must not come back if the box is unmanaged again later.
+func TestContract_NetHeal_INetApplyEmptiesTheIntentWhenItRemovesTheFile(t *testing.T) {
+	t.Parallel()
+	n := startNet(t)
+	n.establish(t)
+	n.m.WriteRoot(spanFile, spanFileEth1)
+	if err := os.WriteFile(filepath.Join(n.m.State, intentFile), []byte(intentText(eth1Intent)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n.final(t, "net.apply", staticArgs("10.0.0.5/24", "10.0.0.1", span("eth1")), api.StatusSucceeded, "")
+	got, err := os.ReadFile(filepath.Join(n.m.State, intentFile))
+	if err != nil || string(got) != `{"v":1,"spans":[],"writes":[]}` {
+		t.Fatalf("intent %s, %v", got, err)
+	}
 }

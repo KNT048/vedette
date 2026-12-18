@@ -44,6 +44,9 @@ type spanIntent struct {
 	V      int          `json:"v"`
 	Spans  []intentSpan `json:"spans"`
 	Writes []time.Time  `json:"writes"`
+	// Contested is set when the host wrote three times within ten minutes and the file was gone again: it writes no more until a
+	// person chooses the card again (net.span), however long it waits.
+	Contested bool `json:"contested,omitempty"`
 }
 
 // intentSpan names a card by an address: its burned-in one (Perm) when the kernel's link list gives it, else its current one.
@@ -150,6 +153,7 @@ func (o *Ops) recordSpanIntent(ctx context.Context, card string) {
 			o.log.WarnContext(ctx, "the SPAN card has no usable hardware address, so the choice is not kept for a reinstall", "card", card)
 		}
 	}
+	o.spanContested.Store(false) // a person's choice starts the flap guard over
 	if err := o.writeSpanIntent(in); err != nil {
 		o.log.WarnContext(ctx, "could not keep the SPAN choice", "error", err.Error())
 	}
@@ -300,6 +304,10 @@ func (o *Ops) healSpan(ctx context.Context, in spanIntent, span intentSpan, card
 		return
 	}
 	now := o.d.Now().UTC()
+	if in.Contested || o.spanContested.Load() {
+		o.setSpanOS(api.NetSpanOSContested, "", card, span.MAC)
+		return
+	}
 	recent := 0
 	for _, w := range in.Writes {
 		if now.Sub(w) < spanFlapWindow && now.Sub(w) > -spanFlapWindow {
@@ -307,6 +315,11 @@ func (o *Ops) healSpan(ctx context.Context, in spanIntent, span intentSpan, card
 		}
 	}
 	if recent >= spanFlapWrites {
+		in.Contested = true
+		if err := o.writeSpanIntent(in); err != nil {
+			o.spanContested.Store(true) // this process still stops
+			o.log.WarnContext(ctx, "could not keep the SPAN contested mark", "error", err.Error())
+		}
 		o.setSpanOS(api.NetSpanOSContested, "", card, span.MAC)
 		return
 	}
@@ -323,6 +336,7 @@ func (o *Ops) healSpan(ctx context.Context, in spanIntent, span intentSpan, card
 		in.Writes = in.Writes[len(in.Writes)-spanIntentTimes:]
 	}
 	if err := o.writeSpanIntent(in); err != nil {
+		o.spanContested.Store(true) // the write times cannot be kept, so the guard cannot count: stop for this process
 		o.log.WarnContext(ctx, "could not keep the time of the SPAN write", "error", err.Error())
 	}
 	if f != nil {

@@ -1275,7 +1275,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   line as its own question (`everyAsked`, `Unchecked.every`, undecided `every_version`, so a possible CVE with its exploited flag, in the
   line's Needs your input item beside its "add the version" item), not read by a check of advisories (`checkable`). A person's
   "affected" answer (it runs on this device) makes the finding, confirmed by them, which the next match keeps; a version typed on the
-  line decides it as any version does (inside every version: a version finding). Exceptions that carry a version or a person's scope
+  line decides it as any version does (inside every version: a version finding). No finding notice tells such a CVE, so the match write
+  that first asks it publishes `findings.question.exploited_asked {asset_id, device, items: [{cve, software}], more}` (`exploitedAsked`,
+  at most `MaxAskedItems` CVEs, the device's and software's names at most 200 characters): one event per device per write, only for CVEs
+  on an exploited list that are news as a finding of them would be. A write under the Backlog mark lists only the CVEs it does not
+  judge (the pass's recent entries, whose questions the backlog write stores first: each write stores the whole match's questions), so
+  an old entry and a first catalogue load are never told; a question already asked is not told again
+  (`TestExploitedAsked_ListsTheNewsOnly`, `TestExploitedAsked_OncePerDeviceAndNeverForTheBacklog`). Exceptions that carry a version or a person's scope
   stay: "I have this" (INV-11), a CPE's literal version, a firmware line's stated version (INV-4k), and a CVE a safe check reads
   (`HasTemplate`: the scan plans its checks from the findings). `TestEveryVersion_ALineWithoutAReadableVersionOpensNoFinding`,
   `TestEveryVersion_AnEarlierFindingIsNameOnlyNow`, `TestEveryVersion_TypingAVersionMakesTheFinding`,
@@ -2171,11 +2177,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 | `findings.urgency.first_run` | notify (one summary per first load) |
 | `findings.finding.status_changed` (older read model) | notify, response, logs (SIEM export) |
 | `findings.finding.mitigation_check` (a mitigation not seen, or due for review: M-3c) | notify |
+| `findings.question.exploited_asked` (exploited every-version CVEs asked about on a line without a readable version: INV-4f) | notify (one alert per event) |
 
 Findings listens to `inventory.match.changed`, `inventory.software.changed` and `inventory.asset.discovered` / `updated` with
 `match=true` (match the device: the durable reader `findings.match` of `cmd/vedette` matches each device once for the events of a page
 of the log, under the old-news mark of its events), and to stored intrusion alerts (rate urgency, a hint the `urgency` job reconciles).
-The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`, `MitigationCheckEvent`) are JSON; their field names are the contract.
+The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`, `MitigationCheckEvent`, `ExploitedAskedEvent`) are JSON; their field names are the contract.
 Every match of a device runs under the device's own lock (`matchLedger`, `outcome.go`; the hourly pass takes it per device too, and
 records no mark, its input being read before the lock): a person's match, the reader's and the pass's never run side by side on one
 device, and of a person's and the reader's the second skips its match when the first read past its change. The reader (`MatchForEvents`) skips a

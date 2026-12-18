@@ -286,9 +286,13 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	if err := s.checkMitigations(ctx, tx, a, existing, now, emit); err != nil {
 		return res, err
 	}
-	cleared, err := replaceQuestions(ctx, tx, a.ID, qs, now)
+	cleared, added, err := replaceQuestions(ctx, tx, a.ID, qs, now)
 	if err != nil {
 		return res, err
+	}
+	// an exploited CVE asked about on a line without a readable version opens no finding: told once, when it is news (INV-4f)
+	if x, ok := exploitedAsked(ctx, a, added, vulns, judged); ok {
+		emit(EventExploitedAsked, x)
 	}
 	// an answer given for a version the line no longer has is asked again: the finding it closed is undecided again, held
 	for _, x := range cleared {

@@ -288,6 +288,7 @@ var boundedPayloads = map[string]string{
 	"findings.finding.urgency_raised":   "one finding's ids and layers",
 	"findings.finding.mitigation_check": "one finding's ids, its note (at most 500 characters) and one sighting line (at most 300)",
 	"findings.urgency.first_run":        "the counts of one urgency pass",
+	"findings.question.exploited_asked": "one device's id and name (at most 200 characters) and at most findings.MaxAskedItems CVEs, each with its software's name (at most 200)",
 	"honeypot.hit.created":              "one hit, its texts clipped by the honeypot",
 	"ids.alert.detected":                "one alert, its texts clipped by ids and the devices of its two addresses",
 	"inventory.asset.approved":          "one device id",

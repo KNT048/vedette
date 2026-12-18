@@ -26,6 +26,21 @@ func TestAnswersCarryEveryDeclaredProperty(t *testing.T) {
 	}{
 		{"get", "/inventory/devices", reflect.TypeOf(listPage(DeviceList{}, nil))},       // InventoryGetInventoryDevices
 		{"get", "/inventory/devices/{id}", reflect.TypeOf((*Service).DetailPage).Out(0)}, // InventoryGetInventoryDevicesID
+		{"get", "/inventory/catalog", reflect.TypeOf((*Service).SearchCatalog).Out(0)},
+		{"get", "/inventory/devices/{id}/sources", reflect.TypeOf((*Service).DeviceSources).Out(0)},
+		{"get", "/inventory/possible-same", reflect.TypeOf((*Service).PossibleSamePairs).Out(0)},
+		{"get", "/inventory/devices/{id}/merge-preview", reflect.TypeOf((*Service).MergePreview).Out(0)},
+		{"get", "/inventory/settings", reflect.TypeOf((*Service).Settings).Out(0)},
+		{"put", "/inventory/settings", reflect.TypeOf((*Service).SaveSettings).Out(0)},
+		{"post", "/inventory/import", reflect.TypeOf((*Service).Import).Out(0)},
+		{"patch", "/inventory/devices/{id}", reflect.TypeFor[okOutcome]()},
+		{"post", "/inventory/devices/{id}/ignore", reflect.TypeFor[okOutcome]()},
+		{"post", "/inventory/devices/{id}/differs/{field}/use", reflect.TypeFor[okOutcome]()},
+		{"post", "/inventory/devices/{id}/suggestions/{kind}/dismiss", reflect.TypeFor[okOutcome]()},
+		{"post", "/inventory/devices/{id}/identity/{field}/not-this", reflect.TypeFor[okOutcome]()},
+		{"post", "/inventory/devices/{id}/identity/{field}/not-this/undo", reflect.TypeFor[okOutcome]()},
+		{"post", "/inventory/devices/{id}/merge", reflect.TypeFor[idOutcome]()},
+		{"post", "/inventory/devices/{id}/split", reflect.TypeFor[idOutcome]()},
 	} {
 		schema, err := apischema.Response(a.method, a.path, "200")
 		if err != nil {

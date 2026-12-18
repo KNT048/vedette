@@ -36,13 +36,14 @@ var appliedReaders = []string{
 var appliedNames = []string{"SetApplied", "setApplied", "ApplyIdentity", "EffectiveIdentity", "effectiveIdentity", "appliedRowsOf", "RejectedApplied",
 	"rejectedOf", "RejectApplied", "UndoRejectApplied", "IdentityGates", "ResetIdentityGate", "IdentityLapse", "WithdrawSource", "moveApplied",
 	"recheckApplied", "admit", "atOrBelow", "SourceRecog", "SourceAI", "appliedSources", "fieldDemoted", "gates", "appliedGates",
-	"applyRecog", "reapplyRecog", "recogApplied", "appliedShown", "appliedShownAll", "AppliedIdentity", "AppliedShown",
+	"applyRecog", "reapplyRecog", "recogApplied", "appliedShown", "appliedShownAll", "AppliedIdentity", "AppliedShown", "AIIdentityPass", "OnReapply", "reapplied",
 	// the readers that return what a page shows from an applying source, and the field that carries it (Device.ShownApplied, Detail.ShownApplied)
 	"DevicesPage", "DetailPage", "ExportCSV", "ShownApplied"}
 
 // appliedUsers: "path" is every function of the file, "path:Func" one function ("(decl)": the declarations outside functions).
 var appliedUsers = []string{
 	"modules/inventory/applied.go", "modules/inventory/appliedgate.go", "modules/inventory/applied_recog.go",
+	"modules/inventory/appliedai.go",             // the AI layer: reads a device's effective identity and rejections, applies its readings
 	"modules/inventory/recog.go:SetRecogEnabled", // the Recog switch: off withdraws what Recog applied, on applies it again
 	"modules/inventory/recog.go:passRevision",    // a pass of the texts follows the gate table
 	"modules/inventory/recog.go:demotedKey",      // the state of a demoted field

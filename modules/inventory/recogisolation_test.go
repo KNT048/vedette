@@ -35,6 +35,7 @@ var recogReaders = []string{
 	"modules/inventory/says.go",          // intake, redaction, prune, merge and split moves
 	"modules/inventory/upnpdesc.go",      // the reader and the redaction of a UPnP description's fields (no Recog file reads them)
 	"modules/inventory/applied_recog.go", // what Recog applies: its readings and the device's descriptions, into the applier's own table
+	"modules/inventory/appliedai.go",     // the AI's reading of the kept texts: what it asks about and what its values rest on (INV-68)
 	"modules/inventory/service.go",       // the type of Config.Recog, the data a test stands in; nothing else
 	"modules/core/export_policy.go",
 	"scripts/recog/",
@@ -44,6 +45,7 @@ var recogReaders = []string{
 var recogUsers = []string{
 	"modules/inventory/recog.go", "modules/inventory/says.go", "modules/inventory/upnpdesc.go", "modules/inventory/applied_recog.go",
 	"modules/inventory/upnppolicy.go:UPnPPolicy", // nothing is asked of a device while suggestions are off: nothing would read the answer
+	"modules/inventory/appliedai.go:sendable",    // a text goes to the AI only as today's redaction leaves it
 	"modules/inventory/reads.go:Detail",          // the suggestions of the page
 	"modules/inventory/types.go:(decl)",          // Detail.Suggestions
 	"modules/inventory/service.go:(decl)",        // the fingerprint data of the Service

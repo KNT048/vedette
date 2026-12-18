@@ -16,7 +16,7 @@ import (
 )
 
 // applierEnv is a migrated database, a service on a clock the test moves, and a gate table that applies what the tests need
-// (the box's own table applies nothing yet: TestNoSourceAppliesYet).
+// (the box's own table is TestOnlyMeasuredFieldsApply).
 type applierEnv struct {
 	t   *testing.T
 	db  *store.DB
@@ -836,10 +836,10 @@ func TestValueKeyIsOneForEverySpelling(t *testing.T) {
 	}
 }
 
-// The gate table the box runs with applies exactly the source and fields that passed the bar (CONTRACT INV-67), and its shape holds
-// what no revision may loosen: an OS only from the SNMP description (never from a text heard on the network or a banner, never yet
-// at all), no type from the AI layer, nothing from the AI layer yet.
-func TestTheBoxGateTable(t *testing.T) {
+// The gate table the box runs with applies exactly the sources and fields that passed the bar (Recog's of CONTRACT INV-67, the AI
+// layer's maker and model), and its shape holds what no revision may loosen: an OS only from the SNMP description (never from a text
+// heard on the network or a banner, never yet at all), no type from the AI layer.
+func TestOnlyMeasuredFieldsApply(t *testing.T) {
 	t.Parallel()
 	want := map[string]bool{
 		"sysdescr vendor": true, "sysdescr model": true,
@@ -853,7 +853,8 @@ func TestTheBoxGateTable(t *testing.T) {
 			for _, f := range appliedFields {
 				g := r[f]
 				applies := g == gateApply || g == gateLine
-				if applies != (src == SourceRecog && want[kind+" "+f]) {
+				measured := (src == SourceRecog && want[kind+" "+f]) || (src == SourceAI && (f == "vendor" || f == "model"))
+				if applies != measured {
 					t.Errorf("%s %s %s: gate %d", src, kind, f, g)
 				}
 				if f == "os" && kind != "sysdescr" && g != gateNever {
@@ -882,7 +883,8 @@ func TestTheBoxGateTable(t *testing.T) {
 		t.Fatalf("gates = %+v, %v", gates, err)
 	}
 	for _, g := range gates {
-		if on := g.Source == "recog" && g.Field != "os"; g.On != on || g.Demoted {
+		on := (g.Source == string(SourceRecog) && g.Field != "os") || (g.Source == string(SourceAI) && (g.Field == "vendor" || g.Field == "model"))
+		if g.On != on || g.Demoted {
 			t.Errorf("gate %+v", g)
 		}
 	}

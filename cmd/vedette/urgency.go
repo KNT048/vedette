@@ -146,6 +146,7 @@ func urgencyFacts(ctx context.Context, r *feeds.UrgencyReader, cves []string) (m
 		if f.Published != nil {
 			c.Published = *f.Published
 		}
+		c.EPSS = f.EPSS
 		out[cve] = c
 	}
 	return out, nil
@@ -264,7 +265,7 @@ func storedUrgencies(ctx context.Context, db *sql.DB, from, upTo string) ([]find
 		return nil, err
 	}
 	ig, _ := json.Marshal(append([]string{}, ignored...))
-	rows, err := db.QueryContext(ctx, `SELECT id, asset_id, cve, fix_key, detected, urgency FROM fnd_finding WHERE first_seen <= ? AND urgency_at <= ?
+	rows, err := db.QueryContext(ctx, `SELECT id, asset_id, cve, fix_key, detected, urgency, first_seen FROM fnd_finding WHERE first_seen <= ? AND urgency_at <= ?
 		AND asset_id NOT IN (SELECT value FROM json_each(?))`, from, upTo, string(ig))
 	if err != nil {
 		return nil, err
@@ -272,10 +273,12 @@ func storedUrgencies(ctx context.Context, db *sql.DB, from, upTo string) ([]find
 	var fs []findings.Finding
 	for rows.Next() {
 		var f findings.Finding
-		if err := rows.Scan(&f.ID, &f.AssetID, &f.CVE, &f.FixKey, &f.Detected, &f.Urgency); err != nil {
+		var seen string
+		if err := rows.Scan(&f.ID, &f.AssetID, &f.CVE, &f.FixKey, &f.Detected, &f.Urgency, &seen); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
+		f.FirstSeen, _ = time.Parse(time.RFC3339Nano, seen) // layer 4 reads it (findings.TargetOf); unreadable: not known
 		fs = append(fs, f)
 	}
 	return fs, errors.Join(rows.Err(), rows.Close())

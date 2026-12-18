@@ -76,6 +76,12 @@ is always shown as confirmed; an AI answer never is.
 - **Identifying software**: when no standard data names the product an installed program is, the box offers the AI up to 20
   candidate products from its own catalogue and keeps the AI's choice only when it is one of them. The call runs as the
   `explain-finding` job (its profile, fallback, budget, skill switch and privacy rule), with no tools, memory or documents.
+- **Identifying devices**: for a device no other source names (no maker or no model stated by a person, its agent, SNMP, a scan or
+  the passive sensor), the box sends the short texts the device says about itself (an SNMP description, an mDNS record, a UPnP or web
+  server line), redacted, once per text, with up to 20 catalogue products of the makers the text names. The AI answers the maker,
+  model and version as the text writes them; the box keeps a value only when the text holds it, and an OS only from an SNMP
+  description, as a catalogue product. The values show as the AI's, below every source that states them, and a person's "Not this"
+  undoes them. Same job, switch and daily share as identifying software.
 
 ## 3. Context: rules, memories and documents
 

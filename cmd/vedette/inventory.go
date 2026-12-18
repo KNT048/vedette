@@ -109,7 +109,32 @@ func inventoryJobs(d deps) []jobs.Job {
 	// heard for 30 days, that a person rejected or that the gate table no longer applies is withdrawn, INV-67); not housekeeping:
 	// it decides what a device's identity shows, so it runs only while the inventory is on.
 	identityLapse := jobs.Job{Module: "inventory", Name: "identity-lapse", Every: 6 * time.Hour, Run: svc.IdentityLapse}
-	return []jobs.Job{prune, saysPrune, identityLapse, {Module: "inventory", Name: "recog-pass", Every: 6 * time.Hour, Run: svc.RecogPass}, {Module: "inventory", Name: "box", Every: inventory.BoxEvery, Run: func(ctx context.Context) error {
+	// ai-identity has the customer's AI read what the devices no other layer names say about themselves and applies the result as the
+	// source "ai" (INV-68); it runs every hour and after each pass of the suggestions, whose applied values rank above it.
+	// A person's undone "Not this", an admin's reset of an AI field and the source switched on wake it at once (OnReapply): the wakes
+	// coalesce in a buffer of one, and one that comes while the pass runs runs it once more. It derives from the kept readings, and asks
+	// the AI only about a text whose candidates changed (an undone "Not this" of a system offers that product again).
+	reapply := make(chan struct{}, 1)
+	svc.OnReapply(inventory.SourceAI, func(context.Context, string) {
+		select {
+		case reapply <- struct{}{}:
+		default:
+		}
+		if d.Wake != nil {
+			d.Wake("inventory", "ai-identity")
+		}
+	})
+	aiIdentity := jobs.Job{Module: "inventory", Name: "ai-identity", Every: time.Hour, Run: func(ctx context.Context) error {
+		return passCoalesced(ctx, reapply, svc.AIIdentityPass)
+	}}
+	recogPass := jobs.Job{Module: "inventory", Name: "recog-pass", Every: 6 * time.Hour, Run: func(ctx context.Context) error {
+		err := svc.RecogPass(ctx)
+		if d.Wake != nil {
+			d.Wake("inventory", "ai-identity")
+		}
+		return err
+	}}
+	return []jobs.Job{prune, saysPrune, identityLapse, aiIdentity, recogPass, {Module: "inventory", Name: "box", Every: inventory.BoxEvery, Run: func(ctx context.Context) error {
 		// The machine's name, not the container's (#471). No answer from the host since core started: keep the row's name rather
 		// than write "vedette" over it.
 		host, ok := d.BoxName.Get(ctx)
@@ -406,5 +431,25 @@ func matchOutcome(d *deps) inventory.MatchOutcome {
 			return outcome.Outcome{State: outcome.FindingsOff, Since: outcome.Millis{Time: since}, Devices: ids}, nil
 		}
 		return d.Findings.Settle(ctx, devices, actor, write)
+	}
+}
+
+// passCoalesced runs pass, and again while a wake (a send on wake) came during the run: the wake that started it, or any number that
+// came before it began, are one run.
+func passCoalesced(ctx context.Context, wake chan struct{}, pass func(ctx context.Context) error) error {
+	for {
+		select {
+		case <-wake:
+		default:
+		}
+		if err := pass(ctx); err != nil {
+			return err
+		}
+		select {
+		case <-wake: // it came while the pass ran: once more
+			continue
+		default:
+			return nil
+		}
 	}
 }

@@ -1614,7 +1614,7 @@ func buildServices(ctx context.Context, d *deps) error {
 		return fmt.Errorf("schedules: %w", err)
 	}
 	d.Inventory = newInventory(d) // before feeds: feeds takes the inventory (feeds.Inventory)
-	d.Inventory.EndWith(ctx) // its background re-reading stops with the server
+	d.Inventory.EndWith(ctx)      // its background re-reading stops with the server
 	d.BoxName.useRow(boxRowName(d.Inventory))
 	notifySvc := newNotify(d)
 	if d.Auth, err = auth.New(auth.Config{DB: d.DB, Secrets: d.Secrets, Audit: d.Audit, Mailer: notifySvc.CodeMailer(), Clock: d.Clock, Log: d.Log, Argon2: d.Argon2}); err != nil {
@@ -1775,6 +1775,10 @@ func buildServices(ctx context.Context, d *deps) error {
 		ident.users = d.Auth.ListUsers
 	}
 	d.Findings.SetIdentifier(ident)
+	// what a device says about itself is read by the AI, for the devices no other layer names, through this door (inventory appliedai.go)
+	if d.Inventory != nil {
+		d.Inventory.SetDeviceReader(deviceReader{feeds: fs.Store(), ai: d.AI, reg: d.Reg, cands: &deviceCandidates{}})
+	}
 	aiDoor := aiMitigation{svc: d.AI, cases: cases, inv: d.Inventory, log: d.Log}
 	if d.HostSocket != "" { // the box's subnets and gateways decide which firewalls are on a device's path; no host, not known
 		aiDoor.net = aiNetReader(hostclient.New(d.HostSocket))

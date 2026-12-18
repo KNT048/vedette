@@ -191,6 +191,18 @@ func (f deviceFacts) makerHeld() bool {
 	return f.vendor != "" && slices.Contains([]string{"manual", "declared", "agent", "snmp"}, f.vendorSource)
 }
 
+// contradicts says why a reading whose maker is maker is about another machine than the device ("" when it is not): the device's own
+// sources state another maker, or the card confirmed at its address names a whole device of another maker.
+func (f deviceFacts) contradicts(maker string) string {
+	if f.makerHeld() && !productid.SameMaker(f.vendor, maker) && !productid.SameMaker(maker, f.vendor) {
+		return "its maker is not the device's"
+	}
+	if f.ipMAC != "" && productid.WholeDeviceCard(f.ipMAC) && !productid.CardIsMaker(f.ipMAC, maker) {
+		return "its maker is not the maker of the device's card"
+	}
+	return ""
+}
+
 // cleanApplied is v as a row, or false when it is no value of its field: a field it cannot be, an empty, long or unprintable value,
 // no evidence, a certainty out of range or a time that is not a store timestamp.
 func cleanApplied(v AppliedValue) (appliedRow, bool) {
@@ -255,11 +267,8 @@ func (s *Service) admit(ctx context.Context, tx *sql.Tx, id string, src AppliedS
 		if c.row.field != "vendor" {
 			continue
 		}
-		if facts.makerHeld() && !productid.SameMaker(facts.vendor, c.row.value) && !productid.SameMaker(c.row.value, facts.vendor) {
-			return want, everyField("its maker is not the device's"), dropped, invalid, nil
-		}
-		if facts.ipMAC != "" && productid.WholeDeviceCard(facts.ipMAC) && !productid.CardIsMaker(facts.ipMAC, c.row.value) {
-			return want, everyField("its maker is not the maker of the device's card"), dropped, invalid, nil
+		if why := facts.contradicts(c.row.value); why != "" {
+			return want, everyField(why), dropped, invalid, nil
 		}
 	}
 	rejected, err := rejectedOf(ctx, tx, id, src)
@@ -732,6 +741,7 @@ func (s *Service) UndoRejectApplied(ctx context.Context, actor, assetID, field, 
 	}
 	lifted, undone := false, false
 	err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
+		lifted, undone = false, false // a write tried again starts over
 		srcs := atOrBelow(src)
 		var n int64
 		for _, x := range srcs {
@@ -1004,10 +1014,11 @@ func (s *Service) SetSourceOn(ctx context.Context, actor string, src AppliedSour
 	return nil
 }
 
-// OnReapply registers src's hook for "derive your values again now", called after a write committed, outside its transaction:
-// assetID is the device of an undone Not this, "" every device (an admin's reset of src's field, src switched on, a lifted
-// demotion). Registered once per source while wiring, before the box serves; fn must return at once (Recog re-derives one device in
-// the request, every device in the background).
+// OnReapply registers what to do when src's values should be derived again at once: fn(ctx, assetID) runs after the write of a
+// person's undone "Not this" commits (assetID the device; for the source the person saw and every source ranked below it), and after
+// an admin's reset of one of src's fields and src switched on commit ("": every device). It runs outside the transaction and must not
+// block (Recog re-reads one device in the request, a short write, and every device in the background); a failed write calls
+// nothing. Registered once per source while the binary wires the services, before any write.
 func (s *Service) OnReapply(src AppliedSource, fn func(ctx context.Context, assetID string)) {
 	if s.reapply == nil {
 		s.reapply = map[AppliedSource]func(ctx context.Context, assetID string){}

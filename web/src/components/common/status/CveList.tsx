@@ -29,19 +29,21 @@ const statusRank = (s: FindingStatusCode | undefined) => (s ? FINDING_STATUSES.i
  * Critical and High shown (at most `first`, CVE_FIRST by default) and the rest one click away ("+12 Medium/Low"). Without severity
  * data the server's order stays and the first `first` show. `first` 0 shows only the count line and "Show N CVEs" (a list that names
  * the fix, where the CVEs are detail). `rows` puts one CVE per line (with its status when `showStatus`, and `action` after it); the
- * default is a wrapping run. `all` shows every CVE (a printed report).
+ * default is a wrapping run. `all` shows every CVE (a printed report). `ordered` keeps the items' own order (a findings list the server
+ * ordered: urgency, EPSS, the newer CVE, then severity) and shows its first `first`.
  */
-export function CveList({ items, label, rows = false, showStatus = false, action, all = false, first: firstN = CVE_FIRST, className }: {
-  items: CveItem[]; label: string; rows?: boolean; showStatus?: boolean; action?: (item: CveItem) => ReactNode; all?: boolean; first?: number; className?: string
+export function CveList({ items, label, rows = false, showStatus = false, action, all = false, first: firstN = CVE_FIRST, ordered = false, className }: {
+  items: CveItem[]; label: string; rows?: boolean; showStatus?: boolean; action?: (item: CveItem) => ReactNode; all?: boolean; first?: number; ordered?: boolean; className?: string
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const list = useRef<HTMLUListElement>(null)
   const scored = items.some((i) => i.severity !== undefined)
-  const sorted = scored
+  const bySeverity = scored && !ordered
+  const sorted = bySeverity
     ? [...items].sort((a, b) => severityRank(b.severity) - severityRank(a.severity) || statusRank(a.status) - statusRank(b.status) || a.cve.localeCompare(b.cve))
     : items
-  const top = scored ? sorted.filter((i) => urgent(asSeverity(i.severity)?.band)) : []
+  const top = bySeverity ? sorted.filter((i) => urgent(asSeverity(i.severity)?.band)) : []
   const first = (top.length ? top : sorted).slice(0, firstN)
   const shown = all || open ? sorted : first
   const hidden = sorted.slice(first.length)

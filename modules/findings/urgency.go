@@ -60,6 +60,9 @@ type CVEFacts struct {
 	// Automatable is CISA's SSVC "automatable" decision point ("yes", "no"; "" when not given).
 	Automatable string
 	Published   time.Time // zero when not known
+	// EPSS is FIRST's score of the CVE being exploited soon; nil when none. It orders the findings of a layer in the lists (rowRank) and
+	// decides no layer.
+	EPSS *float64
 }
 
 // Target is the device and software line a finding is on, as its urgency reads them.
@@ -70,6 +73,20 @@ type Target struct {
 	// Internet: the device is reachable from the Internet (exposure), seen at InternetSeen. A line of the reasons, never a layer.
 	Internet     bool
 	InternetSeen time.Time
+	// FirstSeen is when the box first found the flaw on the line (Finding.FirstSeen); zero when not known. A finding first seen more than
+	// OlderAfter after its CVE's publication was found outside the reporting window: layer 4 needs evidence of exploitation for it.
+	FirstSeen time.Time
+}
+
+// OlderAfter is how long after its publication a CVE leaves the reporting window (feeds' 365 days, M-15): a CVE published longer ago is
+// an older CVE (the lists' order and tag, lists.go), and a finding first seen longer after its CVE's publication was found outside the
+// window, by the older CVEs' sure findings only (window.go).
+const OlderAfter = AgeLimit
+
+// foundOlder says target t's finding was first seen more than OlderAfter after its CVE's publication (c.Published); false when either
+// day is not known.
+func foundOlder(c CVEFacts, t Target) bool {
+	return !c.Published.IsZero() && !t.FirstSeen.IsZero() && t.FirstSeen.Sub(c.Published) > OlderAfter
 }
 
 // Attack is one CVE an intrusion alert on this network named, aimed at an address (the device that had it, "" when none did).
@@ -110,6 +127,9 @@ const FirstRunWindow = 36 * time.Hour
 type Loads struct {
 	Install   time.Time // the box's own first run (its install)
 	Catalogue time.Time // the end of the catalogue's first load (CVE ranges: a device's findings of old flaws appear then)
+	// OldTier is the end of the last load of the older CVEs of the devices' software (feeds: CVEs published before the reporting window
+	// that name a product the devices run): their sure findings appear then, all at once on the first load.
+	OldTier time.Time
 }
 
 // Telling is how a rise of an open finding into a more urgent layer of 1–4 is told.
@@ -127,7 +147,8 @@ const (
 //   - an attack here is news;
 //   - a rise that a first load brought, inside FirstRunWindow after that load, is a line of that load's summary: T before the day of
 //     the box's install (key "install"); a reason that came with its source's first load (key: the source and the load's day); a
-//     finding the catalogue's first load made, with T before that load's day (key: "catalogue" and the day). A reason first seen
+//     finding the catalogue's first load made, with T before that load's day (key: "catalogue" and the day); a finding first seen since
+//     the day of a load of the older CVEs (Loads.OldTier), with T before that day (key: "older" and the day). A reason first seen
 //     after its load is news, also inside the window;
 //   - else it is news when T or the finding itself is within RecentKEV (a late range or a device added later makes a new finding of
 //     an old flaw: news);
@@ -154,6 +175,8 @@ func Tell(f Finding, r Rating, now time.Time, loads Loads) (Telling, string) {
 		return TellFirstRun, newest.Source + "-" + newest.LoadedAt.UTC().Format("20060102")
 	case inWindow(loads.Catalogue) && t.Before(day(loads.Catalogue)) && !f.FirstSeen.Before(day(loads.Catalogue).Add(-24*time.Hour)):
 		return TellFirstRun, "catalogue-" + loads.Catalogue.UTC().Format("20060102")
+	case inWindow(loads.OldTier) && t.Before(day(loads.OldTier)) && !f.FirstSeen.Before(day(loads.OldTier)):
+		return TellFirstRun, "older-" + loads.OldTier.UTC().Format("20060102")
 	}
 	latest := t
 	if f.FirstSeen.After(latest) {
@@ -171,7 +194,9 @@ func Tell(f Finding, r Rating, now time.Time, loads Loads) (Telling, string) {
 //   - 2 exploited in the wild: a qualifying signal of kind exploited (an exploited list's entry is one).
 //   - 3 public exploit available: a qualifying signal of kind public_exploit.
 //   - 4 critical on an edge device: CVSS of 9 or more, attack over the network, no privileges, SSVC automatable not "no", on a product
-//     of a class attackers target first (EdgeClass).
+//     of a class attackers target first (EdgeClass). Not for a finding first seen more than OlderAfter after its CVE's publication
+//     (foundOlder: an older CVE's finding) with no reason of layers 1–3: evidence first, age second, so an older CVE with no evidence
+//     of exploitation is the lowest layer.
 //   - 5 update recommended: every other finding.
 //
 // attacks may hold other CVEs' attacks: only c's count. now bounds the attack window.
@@ -197,7 +222,7 @@ func Urgency(cve string, c CVEFacts, t Target, attacks []Attack, now time.Time) 
 			rs = append(rs, Reason{Layer: UrgencyPublicExploit, Source: g.Source, Since: g.FirstSeen, URL: g.URL, FirstLoad: g.FirstLoad, LoadedAt: g.LoadedAt})
 		}
 	}
-	if criticalEdge(c, t) {
+	if criticalEdge(c, t) && (len(rs) > 0 || !foundOlder(c, t)) {
 		rs = append(rs, Reason{Layer: UrgencyCriticalEdge, Source: string(t.Class), Since: c.Published})
 	}
 	slices.SortStableFunc(rs, func(a, b Reason) int {
@@ -341,10 +366,10 @@ type Device struct {
 	InternetSeen time.Time
 }
 
-// TargetOf is the target of a finding on device d: the class of the line's product (ClassOf), the device's exposure, and whether the
-// data detects the flaw now.
+// TargetOf is the target of a finding on device d: the class of the line's product (ClassOf), the device's exposure, whether the data
+// detects the flaw now, and when the box first found it.
 func TargetOf(f Finding, d Device) Target {
-	return Target{AssetID: f.AssetID, Class: ClassOf(f), Affected: f.Detected, Internet: d.Internet, InternetSeen: d.InternetSeen}
+	return Target{AssetID: f.AssetID, Class: ClassOf(f), Affected: f.Detected, Internet: d.Internet, InternetSeen: d.InternetSeen, FirstSeen: f.FirstSeen}
 }
 
 // rates says whether the urgency pass runs (its ports are wired): then it alone rates and tells a rise of an existing finding, and the

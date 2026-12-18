@@ -675,3 +675,74 @@ func TestConfirmFromScan_AFailedUrgencyPassKeepsTheRecord(t *testing.T) {
 		t.Fatalf("stored %s, answered %s", f.ID, rec.ID)
 	}
 }
+
+// Layer 4 (critical on an edge device) needs no evidence of exploitation, so it never applies to a finding first seen more than a year
+// after its CVE was published (a CVE that had left the reporting window when the box found it): with no evidence it is layer 5, the
+// lowest. A finding first seen inside that year keeps layer 4 however old it grows, and evidence (an attack, an exploited list, a
+// public exploit) rates a late finding as it rates any, its critical-edge reason still listed beside it.
+func TestUrgency_NoCriticalEdgeForAFindingFirstSeenOutsideTheWindow(t *testing.T) {
+	t.Parallel()
+	published := t0.AddDate(-3, 0, 0)
+	critical := CVEFacts{Published: published, CVSS: &CVSS{Score: 9.8, Version: "3.1", Vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}}
+	exploit := critical
+	exploit.Signals = []Signal{{Kind: SignalPublicExploit, Source: "metasploit", FirstSeen: published.AddDate(0, 2, 0), Qualifies: true}}
+	edge := func(firstSeen time.Time) Target {
+		return Target{AssetID: "a-1", Class: productid.ClassFirewall, Affected: true, FirstSeen: firstSeen}
+	}
+	for _, c := range []struct {
+		name    string
+		facts   CVEFacts
+		target  Target
+		want    int
+		reasons []int
+	}{
+		{"first seen in the CVE's first year", critical, edge(published.AddDate(0, 6, 0)), UrgencyCriticalEdge, []int{UrgencyCriticalEdge}},
+		{"first seen on the year's last day", critical, edge(published.AddDate(0, 0, 365)), UrgencyCriticalEdge, []int{UrgencyCriticalEdge}},
+		{"first seen after the year", critical, edge(published.AddDate(0, 0, 366)), UrgencyUpdate, nil},
+		{"first seen after the year, a public exploit", exploit, edge(published.AddDate(2, 0, 0)), UrgencyPublicExploit, []int{UrgencyPublicExploit, UrgencyCriticalEdge}},
+		{"first seen not known", critical, edge(time.Time{}), UrgencyCriticalEdge, []int{UrgencyCriticalEdge}},
+		{"published not known", CVEFacts{CVSS: critical.CVSS}, edge(t0), UrgencyCriticalEdge, []int{UrgencyCriticalEdge}},
+	} {
+		got := Urgency("CVE-1", c.facts, c.target, nil, t0)
+		var layers []int
+		for _, r := range got.Reasons {
+			layers = append(layers, r.Layer)
+		}
+		if got.Layer != c.want || !slices.Equal(layers, c.reasons) {
+			t.Errorf("%s: layer %d reasons %v, want %d %v", c.name, got.Layer, layers, c.want, c.reasons)
+		}
+	}
+	if got := TargetOf(Finding{AssetID: "a-1", FirstSeen: t0}, Device{}); !got.FirstSeen.Equal(t0) {
+		t.Errorf("TargetOf: first seen %v", got.FirstSeen)
+	}
+}
+
+// The first load of older CVEs (Loads.OldTier: the end of the fill that brings the CVEs of the devices' software published before the
+// reporting window) is one first-run summary, never one notice per finding: inside FirstRunWindow after it, a rise of a finding first seen
+// since the fill's day, for a reason dated before that day, is a line of the "older-<day>" summary. A reason dated after the fill is
+// news, a finding seen before the fill is told by the usual rule, and after the window the usual rule applies.
+func TestTell_TheOldTierFillIsAFirstRunSummary(t *testing.T) {
+	t.Parallel()
+	fill := Loads{OldTier: t0.Add(-time.Hour)} // the fill ended an hour ago (t0 is 10:00, 9 Nov)
+	old := t0.AddDate(-2, 0, 0)
+	pub3 := Rating{Layer: UrgencyPublicExploit, Reasons: []Reason{{Layer: UrgencyPublicExploit, Source: "metasploit", Since: old}}}
+	fresh := Rating{Layer: UrgencyPublicExploit, Reasons: []Reason{{Layer: UrgencyPublicExploit, Source: "metasploit", Since: t0}}}
+	for _, c := range []struct {
+		name  string
+		f     Finding
+		r     Rating
+		loads Loads
+		want  Telling
+		key   string
+	}{
+		{"a finding the fill made, an old reason", Finding{FirstSeen: t0}, pub3, fill, TellFirstRun, "older-20261109"},
+		{"a finding the fill made, a reason after it", Finding{FirstSeen: t0}, fresh, fill, TellNews, ""},
+		{"a finding seen before the fill's day", Finding{FirstSeen: t0.AddDate(0, 0, -10)}, pub3, fill, TellBacklog, ""},
+		{"after the window", Finding{FirstSeen: t0}, pub3, Loads{OldTier: t0.Add(-FirstRunWindow - time.Hour)}, TellNews, ""},
+		{"no fill yet", Finding{FirstSeen: t0}, pub3, Loads{}, TellNews, ""},
+	} {
+		if got, key := Tell(c.f, c.r, t0, c.loads); got != c.want || key != c.key {
+			t.Errorf("%s: %v %q, want %v %q", c.name, got, key, c.want, c.key)
+		}
+	}
+}

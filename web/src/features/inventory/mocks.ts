@@ -281,11 +281,11 @@ export const suggestionsStore = collection<Record<string, Suggestion[]>>('inv_su
 }), () => ({}))
 const dismissedSuggestions = collection<Record<string, string[]>>('inv_suggestion_dismissed', () => ({}))
 const recogStore = collection<{ enabled: boolean }>('inv_recog', () => ({ enabled: true }))
-// INV-67 (modules/inventory/applied.go): the window of each applying source's field: Recog applies the maker, model and type, nothing
-// else yet; a test puts its own counts with `identityGatesStore`. A field is demoted at 3 rejections that are 5 % of its values in 30 days.
+// INV-67 (modules/inventory/applied.go): the window of each applying source's field: Recog applies the maker, model and type, the AI
+// layer the maker and model; a test puts its own counts with `identityGatesStore`. A field is demoted at 3 rejections that are 5 % of its values in 30 days.
 type IdentityGateRow = { source: 'recog' | 'ai', field: 'vendor' | 'model' | 'os' | 'kind', on: boolean, applied: number, rejected: number, window: number, limit: number, share: number, demoted: boolean, demoted_at?: string }
 export const identityGatesStore = collection<IdentityGateRow[]>('inv_identity_gates', (): IdentityGateRow[] =>
-  (['recog', 'ai'] as const).flatMap((source) => (['vendor', 'model', 'os', 'kind'] as const).map((field) => ({ source, field, on: source === 'recog' && field !== 'os', applied: 0, rejected: 0, window: 30, limit: 3, share: 5, demoted: false }))))
+  (['recog', 'ai'] as const).flatMap((source) => (['vendor', 'model', 'os', 'kind'] as const).map((field) => ({ source, field, on: source === 'recog' ? field !== 'os' : field === 'vendor' || field === 'model', applied: 0, rejected: 0, window: 30, limit: 3, share: 5, demoted: false }))))
 const overBar = (g: IdentityGateRow) => g.rejected >= g.limit && g.rejected * 100 >= g.share * g.applied
 // What Recog applied to a device from what it says (not confirmed); the page shows a field only where no source states it. The sample
 // data has one (a printer heard on the network); a test puts its own with `appliedStore`. Not this moves a value to `rejectedApplied`.

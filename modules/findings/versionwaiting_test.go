@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,5 +27,94 @@ func TestVersionWaiting_AVersionlessLineIsNeverTold(t *testing.T) {
 		if strings.HasPrefix(p.Name, "findings.question.") {
 			t.Fatalf("published %s %+v: a line without a version is never told", p.Name, p.Payload)
 		}
+	}
+}
+
+// waitingNAS is a NAS whose Photo Station line has no version (one CVE its version decides, one whose rows list every version) and whose
+// QTS line has a version outside the one QTS CVE's range: the device was checked, and one line waits for its version.
+func waitingNAS(e *env) {
+	e.approvedDevice("a-1", Asset{Name: "nas01", Software: []Software{
+		{ID: "s-1", Display: "Photo Station", Vendor: "QNAP", Product: "Photo Station", KevKeys: []string{"qnap|photo station"}},
+		{ID: "s-2", Display: "QTS", Vendor: "QNAP", Product: "QTS", Version: "5.2.0", KevKeys: []string{"qnap|qts"}},
+	}})
+	ranged := qnapVuln(Affected{CPE: qnapCPE, Range: VersionRange{StartIncl: "6.0", EndExcl: "6.1.2"}})
+	ranged.CVE = "CVE-2026-0002"
+	qts := Vuln{CVE: "CVE-2026-0003", Vendor: "QNAP", Product: "QTS", Affected: []Affected{{CPE: "cpe:2.3:o:qnap:qts:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "5.0.1"}}}}
+	e.feeds.vulns = []Vuln{everyQNAP(), ranged, qts}
+	if _, err := e.svc.OnMatchChanged(e.t.Context(), "a-1"); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// The line is one item with the count of CVEs its version decides and the exploited every-version CVE named; none of its CVEs is a
+// possible row or counted as one, on the list, its counts or the audit.
+func TestVersionWaiting_OneItemPerLineNeverAPossibleCVE(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	waitingNAS(e)
+	l, err := e.svc.Possible(t.Context(), PossibleFilter{}, Page{Limit: PageMax})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Items) != 0 || l.Total != 0 || l.Counts.Possible != 0 || l.Counts.Causes[CauseVersionNeeded] != 0 {
+		t.Fatalf("rows %+v counts %+v: want no possible CVE", l.Items, l.Counts)
+	}
+	w := l.Counts.VersionWaiting
+	if len(w) != 1 || w[0].Device.ID != "a-1" || w[0].Software == nil || w[0].Software.ID != "s-1" || w[0].Count != 2 || w[0].Exploited != 2 ||
+		!slices.Equal(w[0].EveryVersion, []string{"CVE-2022-27593"}) {
+		t.Fatalf("version waiting %+v, want one item for the line, 2 CVEs, the every-version one named", w)
+	}
+	audit, err := e.svc.PossibleAudit(t.Context())
+	if err != nil || len(audit) != 0 {
+		t.Fatalf("audit %+v %v, want nothing", audit, err)
+	}
+	dc, err := e.svc.deviceCounts(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := dc["a-1"]; c == nil || c.Possible != 0 || c.VersionWaiting != 1 {
+		t.Fatalf("device counts %+v, want no possible CVE and one line waiting", c)
+	}
+}
+
+// A device with a line waiting for its version is never checked and clean: it cannot be checked (version unknown) on its badge and on
+// Home, even though another line was checked.
+func TestVersionWaiting_ADeviceWithAWaitingLineIsNeverClean(t *testing.T) {
+	t.Parallel()
+	h := newHTTPEnv(t)
+	e := h.env
+	waitingNAS(e)
+	ck := e.checks()["a-1"]
+	if ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
+		t.Fatalf("check %+v, want cannot_check, version_unknown", ck)
+	}
+	badges, _, err := e.svc.DeviceBadges(t.Context(), []string{"a-1"})
+	if err != nil || badges["a-1"].Code != CodeCannotCheck {
+		t.Fatalf("badge %+v %v, want cannot_check", badges["a-1"], err)
+	}
+	o := overviewJSON(t, h).Devices
+	if o.Check.CannotCheck != 1 || o.Check.Checked != 0 || o.ByStatus.CannotCheck != 1 || o.ByStatus.Possible != 0 {
+		t.Fatalf("Home check %+v by status %+v, want the device counted as cannot check", o.Check, o.ByStatus)
+	}
+	// hidden by a person, the marker stays hidden on the next match; the version added, the device is checked
+	if err := e.svc.MuteCheck(t.Context(), "ana@example.com", "a-1", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ck := e.checks()["a-1"]; !ck.Muted || ck.State != CheckCannotCheck {
+		t.Fatalf("after a match with nothing new: %+v, want still muted", ck)
+	}
+	e.inv.mu.Lock()
+	a := e.inv.match["a-1"]
+	a.Software[0].Version = "6.2.0"
+	e.inv.mu.Unlock()
+	e.approvedDevice("a-1", a)
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ck := e.checks()["a-1"]; ck.State != CheckChecked || ck.Muted {
+		t.Fatalf("after the version was added: %+v, want checked", ck)
 	}
 }

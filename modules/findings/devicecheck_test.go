@@ -98,7 +98,7 @@ func TestDeviceCheck_State(t *testing.T) {
 		{name: "a line lacks its version", row: lined(2, 1), state: CheckCannotCheck, reason: ReasonVersionUnknown},
 		{name: "no line, a model only", row: lined(0, 0), state: CheckCannotCheck, reason: ReasonVersionUnknown},
 	} {
-		got := checkOf(c.row, c.waiting, c.passes, true, now)
+		got := checkOf(c.row, c.waiting, c.passes, true, false, now)
 		reason := ""
 		if got.Reason != nil {
 			reason = *got.Reason

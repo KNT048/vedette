@@ -737,11 +737,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 
 ## Possible findings and the check of their advisories
 
-- **P-1 Possible.** A CVE Vedette cannot decide for a line of a device is a possible finding: an open `fnd_question` about that CVE (each
-  CVE of a `version_needed` question; `older_line` is one question per CVE), never a `fnd_finding` row, so never in the open totals, an
-  alert, a report or Home's trend. It is counted apart (`GET /findings/possible` counts, `Overview.possible`) and a finding of the same
-  (device, CVE, line) always wins (`possibleItems`). The device badge `possible` counts a device's possible CVEs when nothing open is more
-  urgent; a device with nothing to check gets no badge.
+- **P-1 Possible.** A CVE Vedette cannot decide for a line of a device is a possible finding: an open `fnd_question` about that CVE
+  (`older_line` is one question per CVE), never a `fnd_finding` row, so never in the open totals, an alert, a report or Home's trend. It
+  is counted apart (`GET /findings/possible` counts, `Overview.possible`) and a finding of the same (device, CVE, line) always wins
+  (`possibleItems`). The device badge `possible` counts a device's possible CVEs when nothing open is more urgent; a device with nothing
+  to check gets no badge. **A line with no version is one item, never one possible CVE per CVE its version decides**: the CVEs of its
+  `version_needed` question and the every-version CVEs asked about on it (INV-4f) are marked when read (`PossibleItem.VersionWaiting`,
+  `versionWaitingQuestion`, nothing stored), left out of the possible rows, every count, the badge and the audit, and listed once per line
+  in `counts.version_waiting` (device, line, how many CVEs its version decides, the exploited every-version CVEs named, CISA KEV first).
+  While a line waits for its version its device is `cannot_check` (`version_unknown`, INV-64), never checked and clean, whatever its other
+  lines (`TestVersionWaiting_OneItemPerLineNeverAPossibleCVE`, `TestVersionWaiting_ADeviceWithAWaitingLineIsNeverClean`). The decision
+  coverage still counts each of its pairs, under cause `version_needed` (a pair count, not a list of maybes).
 - **P-2 Why undecided.** Every possible CVE carries a machine-readable `detail.undecided` (`UndecidedReasons`: the reason, the range rows
   read, the advisory text that blocked a decision with its address), also in the export (`fnd_question.detail`,
   `fnd_possible_check.detail`) and grouped by `GET /findings/possible/audit`. `TestPossible_Count_EveryPossibleCVEHasAReason`.
@@ -2144,7 +2150,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the `findings.match` reader still asks a match, `Config.WaitingSince`, its last match failed, or it was never matched; late after
   two passes that matched something: `CheckLateAfter`), `cannot_check` (matched, nothing readable: reason `not_matched` when every software line has a version and
   no entry of the catalogue names any of them, `version_unknown` when a model, software or OS is known and a version is missing, else
-  `nothing_known`; a row written before 0019 reads `version_unknown` until its next match) or `checked`. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
+  `nothing_known`; a row written before 0019 reads `version_unknown` until its next match) or `checked`. A device a line of which waits
+  for its version (P-1) is `cannot_check`, `version_unknown`, even when another line was checked; its marker can be hidden as any, and
+  the next match keeps it hidden while a line still waits. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
   or stuck: `check.state` says checking beside them), checking, possible, cannot_check; the two new codes are API output only and no stored column holds them. A person can hide the `cannot_check` marker (`MuteCheck`, light:
   matching is untouched, never ignore); the next match clears it when a version or another software line is there. Only devices a
   person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`.

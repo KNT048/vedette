@@ -44,6 +44,9 @@ type PossibleItem struct {
 	// Deferred says an update its line already needs covers it (markDeferred): grouped under that fix, counted apart and left out of
 	// the automatic research; nil otherwise.
 	Deferred *Deferred
+	// VersionWaiting says the CVE waits for the version of a line that has none (versionWaitingQuestion): the line is one item
+	// (PossibleCounts.VersionWaiting), never a possible CVE of its own, counted nowhere as one.
+	VersionWaiting bool
 }
 
 // DistroPending says the item waits for the distribution's word on its own package (cause distro_silent): it is listed and counted
@@ -85,7 +88,7 @@ func (it PossibleItem) Bulk() bool {
 }
 
 // possibleItems reads the possible CVEs of devices nobody ignored (of one device when device is set): every unanswered question about a
-// CVE (each CVE of a version_needed question of a line), less those a finding of the same (device, CVE, line) has.
+// CVE (each CVE of a version_needed question of a line, marked VersionWaiting), less those a finding of the same (device, CVE, line) has.
 func (s *Service) possibleItems(ctx context.Context, device string) ([]PossibleItem, error) {
 	return s.possibleItemsOf(ctx, device, false)
 }
@@ -119,7 +122,9 @@ func (s *Service) possibleItemsOf(ctx context.Context, device string, review boo
 		if cve == "" || had[lineKey(cve, q.SoftwareID)] && (!review || !q.Detail.Review) {
 			return
 		}
-		out = append(out, possibleItemOf(q, cve, in))
+		it := possibleItemOf(q, cve, in)
+		it.VersionWaiting = versionWaitingQuestion(q)
+		out = append(out, it)
 	}
 	for _, q := range qs {
 		switch {
@@ -291,6 +296,8 @@ type PossibleCounts struct {
 	Unchecked  int            `json:"unchecked"`
 	Settled    int            `json:"settled"`
 	Causes     map[string]int `json:"causes"` // the possible CVEs of Possible by cause (PossibleCause), every cause of the list present
+	// VersionWaiting are the lines with no version, one entry each (versionWaiting): their CVEs are in no count above
+	VersionWaiting []VersionWaitingJS `json:"version_waiting"`
 	// DistroWaiting is what the distributions have not assessed yet: of DistroPending, the questions whose distribution states that it is
 	// still triaging the CVE for the package (distro_triage), one entry per (distribution, release), the most CVEs first (P-11)
 	DistroWaiting []DistroWaiting `json:"distro_waiting"`
@@ -448,11 +455,14 @@ func distroWaiting(items []PossibleItem) []DistroWaiting {
 }
 
 func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
-	c := PossibleCounts{Causes: make(map[string]int, len(PossibleCauses)), DistroWaiting: distroWaiting(items)}
+	c := PossibleCounts{Causes: make(map[string]int, len(PossibleCauses)), DistroWaiting: distroWaiting(items), VersionWaiting: []VersionWaitingJS{}}
 	for _, k := range PossibleCauses {
 		c.Causes[k] = 0
 	}
 	for _, it := range items {
+		if it.VersionWaiting { // one item per line, apart (versionWaiting)
+			continue
+		}
 		switch it.State {
 		case PossibleSettled:
 			c.Settled++
@@ -489,11 +499,18 @@ func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
 
 // possibleByDevice is how many possible CVEs (not settled) each device has, those reported only for an older build apart: the device
 // badge's counts when nothing open is more urgent. Those waiting for the distribution are not counted (the badge leaves them out), nor
-// those an update their line needs covers (the device has that open finding, which the badge shows).
-func possibleByDevice(items []PossibleItem) (main, older map[string]int) {
-	main, older = map[string]int{}, map[string]int{}
+// those an update their line needs covers (the device has that open finding, which the badge shows), nor those waiting for their line's
+// version: waiting counts those lines instead (the device cannot be checked while one waits).
+func possibleByDevice(items []PossibleItem) (main, older, waiting map[string]int) {
+	main, older, waiting = map[string]int{}, map[string]int{}, map[string]int{}
+	lines := map[[2]string]bool{}
 	for _, it := range items {
 		switch {
+		case it.VersionWaiting:
+			if k := [2]string{it.Question.AssetID, it.Question.SoftwareID}; !lines[k] {
+				lines[k] = true
+				waiting[it.Question.AssetID]++
+			}
 		case it.State == PossibleSettled, it.DistroPending(), it.Deferred != nil:
 		case it.OlderBuild != nil:
 			older[it.Question.AssetID]++
@@ -501,7 +518,7 @@ func possibleByDevice(items []PossibleItem) (main, older map[string]int) {
 			main[it.Question.AssetID]++
 		}
 	}
-	return main, older
+	return main, older, waiting
 }
 
 // PossibleFilter selects the rows of GET /findings/possible.
@@ -672,6 +689,9 @@ func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (Possi
 		if err := s.nameDistroDevices(ctx, &out.Counts); err != nil {
 			return err
 		}
+		if out.Counts.VersionWaiting, err = s.versionWaiting(ctx, items); err != nil {
+			return err
+		}
 		var assets, lines, cves []string
 		for _, it := range items {
 			assets, lines, cves = append(assets, it.Question.AssetID), append(lines, it.Question.SoftwareID), append(cves, it.CVE)
@@ -683,7 +703,7 @@ func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (Possi
 		q := strings.ToLower(strings.TrimSpace(f.Q))
 		var rows []PossibleRowJS
 		for _, it := range items {
-			if f.State == "" && it.State == PossibleSettled || f.State != "" && it.State != f.State {
+			if it.VersionWaiting || f.State == "" && it.State == PossibleSettled || f.State != "" && it.State != f.State {
 				continue
 			}
 			r := possibleRow(it, ref, rs)
@@ -768,7 +788,7 @@ func (s *Service) PossibleAudit(ctx context.Context) ([]UndecidedAudit, error) {
 		}
 		by := map[string]*UndecidedAudit{}
 		for _, it := range items {
-			if it.State == PossibleSettled {
+			if it.State == PossibleSettled || it.VersionWaiting { // a line waiting for its version is one item, not its CVEs
 				continue
 			}
 			u := it.Question.Detail.Undecided

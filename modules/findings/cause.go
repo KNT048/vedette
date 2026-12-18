@@ -50,7 +50,7 @@ func PossibleCause(it PossibleItem, rs ReadState) string {
 	case slices.Contains(distroSilentReasons, reason):
 		return CauseDistroSilent
 	case q.Kind == QuestionVersionNeeded || q.Kind == QuestionPlatform || q.Kind == QuestionPackageRelease,
-		slices.Contains([]string{UndecidedNoVersion, UndecidedNetworkVersion, UndecidedPlatform, UndecidedPackage}, reason),
+		slices.Contains([]string{UndecidedNoVersion, UndecidedEveryVersion, UndecidedNetworkVersion, UndecidedPlatform, UndecidedPackage}, reason),
 		reason == UndecidedAttribute && q.CheckKey == "": // an unlisted release line the reading can decide is the reading's (checkable)
 		return CauseVersionNeeded
 	case reason == UndecidedPlatformOnly:

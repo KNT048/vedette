@@ -20,8 +20,11 @@ func checkable(q Question) bool {
 	if q.CVE == "" || q.SoftwareID == "" || q.Detail.Version == "" || q.Detail.NVDPending {
 		return false
 	}
-	if u := q.Detail.Undecided; u != nil && (u.Reason == UndecidedNetworkVersion || u.Reason == UndecidedPackage || slices.Contains(distroSilentReasons, u.Reason)) {
-		return false // the version the device or a person states decides it, or the distribution's word: not the vendor's advisory
+	if u := q.Detail.Undecided; u != nil && (u.Reason == UndecidedNetworkVersion || u.Reason == UndecidedPackage || u.Reason == UndecidedEveryVersion ||
+		slices.Contains(distroSilentReasons, u.Reason)) {
+		// the version the device or a person states decides it, or the distribution's word, or (every version listed) whether the
+		// product runs there: not the vendor's advisory
+		return false
 	}
 	switch q.Kind {
 	case QuestionNoRangeData, QuestionOlderLine:

@@ -536,7 +536,9 @@ func (s *siblings) everyOS(c CPE, ver string, sw CPE, hasSW bool) bool {
 	if s == nil || s.v == nil {
 		return false
 	}
-	ids, every := osScope(s.v.Affected, func(r CPE, _ Affected) bool { return r.Vendor.Value == c.Vendor.Value && r.Product.Value == c.Product.Value }, ver, sw, hasSW)
+	ids, every := osScope(s.v.Affected, func(r CPE, _ Affected) bool {
+		return r.Vendor.Value == c.Vendor.Value && r.Product.Value == c.Product.Value
+	}, ver, sw, hasSW)
 	return every && len(ids) > 0
 }
 

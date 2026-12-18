@@ -141,15 +141,15 @@ func TestDerivedFirmwareOfAStoredStatementIsALineAfterAnUpdate(t *testing.T) {
 	}
 }
 
-// firmwareLine is the device's derived firmware line: its id, product, version and state ("" when it has none).
-func firmwareLine(e *env, id string) (line, product, version, state string) {
+// firmwareLine is the device's derived firmware line: its id, version and state ("" when it has none).
+func firmwareLine(e *env, id string) (line, version, state string) {
 	e.t.Helper()
-	err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT w.id, w.product, ifnull(w.version, ''), w.state FROM inv_software w
-		JOIN inv_software_reading r ON r.software_id = w.id WHERE w.asset_id = ? AND r.instance = 'os'`, id).Scan(&line, &product, &version, &state)
+	err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT w.id, ifnull(w.version, ''), w.state FROM inv_software w
+		JOIN inv_software_reading r ON r.software_id = w.id WHERE w.asset_id = ? AND r.instance = 'os'`, id).Scan(&line, &version, &state)
 	if err != nil && err != sql.ErrNoRows {
 		e.t.Fatal(err)
 	}
-	return line, product, version, state
+	return line, version, state
 }
 
 // The model a device's record gives is the merge winner of its sources, and two passive sources of one confidence take turns; a frame
@@ -159,7 +159,7 @@ func TestDerivedFirmwareStaysWhenTheModelChanges(t *testing.T) {
 	e := newEnv(t)
 	announceFirmware(e, grandstreamMAC, "Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware 1.0.4.152")
 	id := e.idByMAC(grandstreamMAC)
-	line, _, ver, state := firmwareLine(e, id)
+	line, ver, state := firmwareLine(e, id)
 	if line == "" || ver != "1.0.4.152" || state != "present" {
 		t.Fatalf("the phone's firmware line: %q %q %q", line, ver, state)
 	}
@@ -173,7 +173,7 @@ func TestDerivedFirmwareStaysWhenTheModelChanges(t *testing.T) {
 		if now != model {
 			t.Fatalf("the record's model is %q after %q: the test proves nothing", now, model)
 		}
-		if l, _, v, s := firmwareLine(e, id); l != line || v != "1.0.4.152" || s != "present" {
+		if l, v, s := firmwareLine(e, id); l != line || v != "1.0.4.152" || s != "present" {
 			t.Errorf("model %.20q: line %q %q %q, want %s present at 1.0.4.152", model, l, v, s, line)
 		}
 	}
@@ -188,7 +188,7 @@ func TestDerivedFirmwareOfALongModelIsWritten(t *testing.T) {
 	e := newEnv(t)
 	announceFirmware(e, grandstreamMAC, "Grandstream Networks, Inc.", strings.Repeat("GXP1610 ", 25), "Grandstream GXP1610 firmware 1.0.4.152")
 	id := e.idByMAC(grandstreamMAC)
-	line, _, ver, _ := firmwareLine(e, id)
+	line, ver, _ := firmwareLine(e, id)
 	if line == "" || ver != "1.0.4.152" {
 		t.Fatalf("the firmware line of a device with a long model: %q %q", line, ver)
 	}
@@ -211,7 +211,7 @@ func TestDerivedFirmwareIsNotAnotherMakersLineOfTheSameVersion(t *testing.T) {
 	}
 	e.tick(time.Minute)
 	announceFirmware(e, grandstreamMAC, "Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware 2.6") // the sync that reads both
-	if line, _, ver, _ := firmwareLine(e, e.idByMAC(grandstreamMAC)); line == "" || ver != "2.6" {
+	if line, ver, _ := firmwareLine(e, e.idByMAC(grandstreamMAC)); line == "" || ver != "2.6" {
 		t.Errorf("the phone's firmware line beside another maker's OS of the same version: %q %q", line, ver)
 	}
 }

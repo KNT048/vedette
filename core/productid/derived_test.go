@@ -116,7 +116,7 @@ func TestMatchModel(t *testing.T) {
 		{"DS-2CD2423G0-IW", "ds-2cd2xx3g0-iw", ModelSeries},
 		{"DS-2CD2423G0-IW", "ds-2cd2xx1g0", ModelNone},
 		{"DS-2CD6365G0", "ds-2cd63xx_series_firmware", ModelSeries}, // a family named with an x run (CVE-2017-7921)
-		{"DS-2DF8225IX", "ds-2dfx_series_firmware", ModelSeries},     // one x before the family word: any model of the family
+		{"DS-2DF8225IX", "ds-2dfx_series_firmware", ModelSeries},    // one x before the family word: any model of the family
 		{"DS-2CD2423G0-IW", "ds-2cd63xx_series_firmware", ModelNone},
 		{"DS-2DE4225IW", "ds-2dfx_series_firmware", ModelNone},
 		{"U6-Lite", "u6-lite_firmware", ModelExact},
@@ -160,16 +160,16 @@ func TestDeriveStatement(t *testing.T) {
 		t.Fatal("a maker written in two words")
 	}
 	for _, tc := range []struct{ maker, model, text string }{
-		{"Grandstream Networks, Inc.", "", "Grandstream GXP1610 firmware 1.0.4.152"},   // no model
-		{"Grandstream Networks, Inc.", "GX", "Grandstream GXP1610 firmware 1.0.4.152"}, // a model too short
-		{"", "GXP1610", "Grandstream GXP1610 firmware 1.0.4.152"},                      // no maker
-		{"Grandstream Networks, Inc.", "GXP1610", "JUNOS 15.1R7.9"},                    // no firmware
-		{"Grandstream Networks, Inc.", "GXP1610", "Acme Widget firmware 2.0"},          // another product's text
-		{"Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware junk"}, // no version
-		{"Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1615 firmware 1.0.4.152"},   // the text names another model of the maker
-		{"Hewlett Packard Enterprise", "ProLiant DL380 Gen9", "HPE iLO 4 firmware 2.77"},       // the BMC's firmware is not the server's
+		{"Grandstream Networks, Inc.", "", "Grandstream GXP1610 firmware 1.0.4.152"},                    // no model
+		{"Grandstream Networks, Inc.", "GX", "Grandstream GXP1610 firmware 1.0.4.152"},                  // a model too short
+		{"", "GXP1610", "Grandstream GXP1610 firmware 1.0.4.152"},                                       // no maker
+		{"Grandstream Networks, Inc.", "GXP1610", "JUNOS 15.1R7.9"},                                     // no firmware
+		{"Grandstream Networks, Inc.", "GXP1610", "Acme Widget firmware 2.0"},                           // another product's text
+		{"Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1610 firmware junk"},                  // no version
+		{"Grandstream Networks, Inc.", "GXP1610", "Grandstream GXP1615 firmware 1.0.4.152"},             // the text names another model of the maker
+		{"Hewlett Packard Enterprise", "ProLiant DL380 Gen9", "HPE iLO 4 firmware 2.77"},                // the BMC's firmware is not the server's
 		{"Grandstream Networks, Inc.", strings.Repeat("GXP1610", 10), "Grandstream firmware 1.0.4.152"}, // no model is that long
-		{"Hewlett Packard", "Widget 1", "Touchpad firmware 2.77"},                               // "hp" inside a word is no maker
+		{"Hewlett Packard", "Widget 1", "Touchpad firmware 2.77"},                                       // "hp" inside a word is no maker
 	} {
 		if _, ok := DeriveStatement(tc.maker, tc.model, tc.text); ok {
 			t.Errorf("DeriveStatement(%q, %q, %q) read a statement", tc.maker, tc.model, tc.text)

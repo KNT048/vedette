@@ -536,7 +536,7 @@ func (s *siblings) everyOS(c CPE, ver string, sw CPE, hasSW bool) bool {
 	if s == nil || s.v == nil {
 		return false
 	}
-	ids, every := osScope(s.v.Affected, func(r CPE) bool { return r.Vendor.Value == c.Vendor.Value && r.Product.Value == c.Product.Value }, ver, sw, hasSW)
+	ids, every := osScope(s.v.Affected, func(r CPE, _ Affected) bool { return r.Vendor.Value == c.Vendor.Value && r.Product.Value == c.Product.Value }, ver, sw, hasSW)
 	return every && len(ids) > 0
 }
 
@@ -680,7 +680,7 @@ func (in swInfo) installClause(v Vuln, key []identity, within *VersionRange) str
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		if own, _, _ := entryFor(c, in, key); !own {
+		if own, _, _ := entryFor(c, af, in, key); !own {
 			continue
 		}
 		if _, elsewhere := in.runsElsewhere(af, c, &v); elsewhere {
@@ -761,7 +761,7 @@ func blockingAttribute(in swInfo, v Vuln, key []identity) string {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		if own, _, _ := entryFor(c, in, key); !own {
+		if own, _, _ := entryFor(c, af, in, key); !own {
 			continue
 		}
 		if in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) { // the edition is known, the rows do not name its line: whatever the version

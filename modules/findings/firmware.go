@@ -151,33 +151,63 @@ func (in swInfo) firmwareRow(c CPE, af Affected, ver string, sib *siblings) (Tri
 	if own, _ := f.applies(c); !own {
 		return No, false
 	}
-	if af.HardwareRead && len(af.Hardware) > 0 && !slices.ContainsFunc(af.Hardware, f.hardwareHolds) {
+	if f.unread(c, af, ver) {
 		return Unknown, true
 	}
 	r := af.Range
 	if r.IsZero() {
-		switch c.Version.Kind {
-		case Any:
-			if sib == nil || sib.v == nil || !sib.v.listed() {
-				return Unknown, true
-			}
-			return No, false
-		case Value:
-			if lit, ok := c.Version.Literal(); ok && !versionscheme.SameShape(ver, lit) {
-				return Unknown, true
-			}
-		}
-		return No, false
-	}
-	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
-		if b != "" && !versionscheme.SameShape(ver, b) {
+		if c.Version.Kind == Any && (sib == nil || sib.v == nil || !sib.v.listed()) {
 			return Unknown, true
 		}
+		return No, false
 	}
 	if readable(ver, r) { // the generic comparison reads every bound: it decides
 		return No, false
 	}
 	return in.shapedRange(ver, r) // a notation the generic comparison does not read, in one shape: its numbers, with equal codes
+}
+
+// unread says row af (parsed c), which names the model of f, cannot be read against the line's version ver: NVD's list of the hardware
+// it runs on, when feeds read it, does not hold the model, or a bound (or the one version the row names) is written in another notation
+// than ver (versionscheme.SameShape).
+func (f *fwName) unread(c CPE, af Affected, ver string) bool {
+	if af.HardwareRead && len(af.Hardware) > 0 && !slices.ContainsFunc(af.Hardware, f.hardwareHolds) {
+		return true
+	}
+	r := af.Range
+	if r.IsZero() {
+		lit, ok := c.Version.Literal()
+		return c.Version.Kind == Value && ok && !versionscheme.SameShape(ver, lit)
+	}
+	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+		if b != "" && !versionscheme.SameShape(ver, b) {
+			return true
+		}
+	}
+	return false
+}
+
+// fwUnread says row af (parsed c) names the line's derived firmware (fwName.applies) and cannot be read against its version
+// (fwName.unread). Such a row may be about the device, and nothing more is known: entryFor and owns refuse it, so no reader, the
+// closing gate's proofs included, draws anything from a row the matcher does not read.
+func (in swInfo) fwUnread(c CPE, af Affected) bool {
+	f := fwOf(in.ids)
+	if f == nil {
+		return false
+	}
+	if own, _ := f.applies(c); !own {
+		return false
+	}
+	return f.unread(c, af, in.ver)
+}
+
+// owns is appliesTo of row af (parsed c) for the line's own names, except a row of its derived firmware it cannot be read against
+// (fwUnread): that row is not known to be about it or not.
+func (in swInfo) owns(c CPE, af Affected) (own, known bool) {
+	if in.fwUnread(c, af) {
+		return false, false
+	}
+	return appliesTo(c, in.cpe, in.hasCPE, in.ids)
 }
 
 // readable says the generic version comparison reads the version and every bound of r.

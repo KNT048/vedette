@@ -51,7 +51,7 @@ func cnaExactFixes(s Software, in swInfo, v Vuln, origin string, key []identity,
 		if err != nil || af.Lost || af.Range.VendorBranch {
 			continue
 		}
-		if own, _, _ := entryFor(c, in, key); !own || otherSystemRow(in, af, c, &v) {
+		if own, _, _ := entryFor(c, af, in, key); !own || otherSystemRow(in, af, c, &v) {
 			continue
 		}
 		cnaRow := recordCNARow(origin, af)

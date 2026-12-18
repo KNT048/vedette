@@ -561,7 +561,7 @@ func notComparable(os Software, vulns []Vuln) []NotComparable {
 func listsRow(in swInfo, v Vuln) bool {
 	for _, af := range v.Affected {
 		if c, err := af.cpe(); err == nil {
-			if own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids); own {
+			if own, _ := in.owns(c, af); own {
 				return true
 			}
 		}

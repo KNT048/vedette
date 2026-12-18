@@ -237,7 +237,7 @@ func fixedPartsOf(in swInfo, v Vuln, key []identity) fixedParts {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids)
+		own, _ := in.owns(c, af)
 		byKey, _ := appliesTo(c, CPE{}, false, key)
 		if !own && !byKey || !byKey && distroRelease(c) {
 			continue

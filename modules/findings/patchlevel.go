@@ -49,7 +49,7 @@ func patchLevelDecided(in swInfo, v Vuln, key []identity, within VersionRange) b
 		if err != nil {
 			continue
 		}
-		if own, _, _ := entryFor(c, in, key); !own {
+		if own, _, _ := entryFor(c, af, in, key); !own {
 			continue
 		}
 		if recordSpeaksApart(af) {

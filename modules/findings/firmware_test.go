@@ -252,3 +252,32 @@ func TestFirmware_ARowAddedForTheModelReachesTheDevice(t *testing.T) {
 		t.Errorf("entries before %v, after %v; want none, then the added one", before, after)
 	}
 }
+
+// A row the matcher does not read as the device's (NVD's hardware list without the model, a bound in another notation) is no proof
+// either: the closing gate builds nothing from it, so a finding it no longer explains is held, never closed. A row of the model the
+// line is past still closes it (the control).
+func TestFirmware_ARowTheMatcherRefusesClosesNothing(t *testing.T) {
+	t.Parallel()
+	a := fwDevice("Grandstream", "grandstream", "GXP1610", gxpMAC, "Grandstream GXP1610 firmware 1.0.6.1", "1.0.6.1")
+	s := a.Software[0]
+	const cpe = "cpe:2.3:o:grandstream:gxp1610_firmware:*:*:*:*:*:*:*:*"
+	for _, tc := range []struct {
+		name  string
+		row   Affected
+		would string
+	}{
+		{"a hardware list without the model", Affected{CPE: cpe, Range: VersionRange{EndExcl: "1.0.5"},
+			Hardware: []string{"grandstream:gxp1625"}, HardwareRead: true}, "undecided"},
+		{"a bound in another notation", Affected{CPE: cpe, Range: VersionRange{EndExcl: `1.0\(aazf.10\)c0`}}, "undecided"},
+		{"the model's own row, the line past its fix", Affected{CPE: cpe, Range: VersionRange{EndExcl: "1.0.5"},
+			Hardware: []string{"grandstream:gxp1610"}, HardwareRead: true}, "not_affected"},
+	} {
+		in := swInfoOn(s, a)
+		in.shadow = true
+		v := fwVuln("CVE-2026-0001", tc.row)
+		g := rangeProofs(in, v, keyIDs(v))
+		if would, cause, _ := gateWould(a, s, in, v, []*gateShadow{g}); would != tc.would {
+			t.Errorf("%s: gate %s (%s), want %s", tc.name, would, cause, tc.would)
+		}
+	}
+}

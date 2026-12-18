@@ -1881,7 +1881,7 @@ func nvdNames(in swInfo, v Vuln, affirming bool) bool {
 			!endBound(af.Range) && !af.Range.fromZero() && af.LineFix == "" && (!af.VendorList || !versionEvidence(af)) && (!affirming || !namesPatchLevel(c, af)) {
 			continue
 		}
-		if own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids); own {
+		if own, _ := in.owns(c, af); own {
 			return true
 		}
 		if win && winNamesWindows(c) {
@@ -2742,7 +2742,7 @@ func nvdOthersOnly(in swInfo, v Vuln) string {
 				}
 			}
 		}
-		own, known := appliesTo(c, in.cpe, in.hasCPE, in.ids)
+		own, known := in.owns(c, af)
 		byKey, _ := appliesTo(c, CPE{}, false, key)
 		if own || byKey || !known {
 			return ""
@@ -2824,7 +2824,7 @@ func listsOthersOnly(in swInfo, v Vuln) bool {
 		if err != nil {
 			return false
 		}
-		if own, known := appliesTo(c, in.cpe, in.hasCPE, in.ids); own || !known {
+		if own, known := in.owns(c, af); own || !known {
 			return false
 		}
 	}
@@ -2858,7 +2858,7 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 		if err != nil || c.Part.Kind == NA {
 			return VersionRange{}, "", false, ""
 		}
-		own, _, known := entryFor(c, in, key)
+		own, _, known := entryFor(c, af, in, key)
 		if !known {
 			return VersionRange{}, "", false, ""
 		}
@@ -2974,15 +2974,19 @@ func versionDecides(in swInfo, v Vuln, key []identity) bool {
 		if err != nil || c.Part.Kind == NA || !versionEvidence(af) {
 			return false
 		}
-		own, byKey, _ := entryFor(c, in, key)
+		own, byKey, _ := entryFor(c, af, in, key)
 		return own || byKey
 	})
 }
 
-// entryFor says whether NVD entry c is about the row for decide: it names the row itself (own: its CPE, name or alias, appliesTo) or
-// the KEV entry's own vendor and product (byKey: key, keyIDs; it finds the entry, a No on it alone proves nothing). known is
-// appliesTo's for the row. Reachability reads the same.
-func entryFor(c CPE, in swInfo, key []identity) (own, byKey, known bool) {
+// entryFor says whether NVD entry c (of row af) is about the row for decide: it names the row itself (own: its CPE, name or alias,
+// appliesTo) or the KEV entry's own vendor and product (byKey: key, keyIDs; it finds the entry, a No on it alone proves nothing). known
+// is appliesTo's for the row. A row of a derived firmware line's model it cannot be read against (swInfo.fwUnread) is neither, and not
+// known: no reader, the closing gate's included, draws a verdict or a proof from it. Reachability reads the same.
+func entryFor(c CPE, af Affected, in swInfo, key []identity) (own, byKey, known bool) {
+	if in.fwUnread(c, af) { // a row of the device's own firmware the line cannot be read against: about the device or not, unknown
+		return false, false, false
+	}
 	own, known = appliesTo(c, in.cpe, in.hasCPE, in.ids)
 	byKey, _ = appliesTo(c, CPE{}, false, key)
 	return own, byKey, known
@@ -3028,7 +3032,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 			undecidable = true // cannot tell which product this entry is about
 			continue
 		}
-		own, byKey, known := entryFor(c, in, key)
+		own, byKey, known := entryFor(c, af, in, key)
 		if !own && !byKey {
 			undecidable = undecidable || !known
 			continue
@@ -3160,7 +3164,7 @@ func lostRow(in swInfo, v Vuln, key []identity) bool {
 		if err != nil {
 			return true
 		}
-		own, byKey, known := entryFor(c, in, key)
+		own, byKey, known := entryFor(c, af, in, key)
 		return own || byKey || !known
 	})
 }

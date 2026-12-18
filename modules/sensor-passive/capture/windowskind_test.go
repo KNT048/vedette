@@ -83,10 +83,10 @@ func TestWindowsStatementsGiveAKindFromTheWire(t *testing.T) {
 		t.Errorf("Windows DHCP client: kinds %v, want pc for the client", got)
 	}
 	e, _ = newEngine(own)
-	relayed := pktgen.DHCP(1, pktgen.Laptop, netip.Addr{}, netip.Addr{}, pktgen.DHCPOpts{Type: 1, VendorClass: "MSFT 5.0"})
-	e.Handle(frameDHCP(pktgen.Router, pktgen.Bcast, pktgen.RouterIP, bcastIP, 67, 67, relayed))
-	if obs, _ := e.Drain(pktgen.T0, true); len(kinds(obs)) != 0 {
-		t.Errorf("a DHCP message of another client gave a kind: %v", kinds(obs))
+	other := pktgen.DHCP(1, pktgen.Laptop, netip.Addr{}, netip.Addr{}, pktgen.DHCPOpts{Type: 1, VendorClass: "MSFT 5.0"})
+	e.Handle(frameDHCP(pktgen.Router, pktgen.Bcast, zeroIP, bcastIP, 68, 67, other)) // the parser's port: only chaddr ≠ source stops it
+	if obs, _ := e.Drain(pktgen.T0, true); len(kinds(obs)) != 0 || e.Counters()["dhcp_mac_mismatch"] != 1 {
+		t.Errorf("a DHCP message of another client gave a kind: %v (mismatches %d)", kinds(obs), e.Counters()["dhcp_mac_mismatch"])
 	}
 	e, _ = newEngine(own)
 	xbox := pktgen.DHCP(1, pktgen.Laptop, netip.Addr{}, netip.Addr{}, pktgen.DHCPOpts{Type: 1, VendorClass: "MSFT 5.0 XBOX"})
@@ -124,6 +124,29 @@ func TestWindowsStatementsGiveAKindFromTheWire(t *testing.T) {
 			t.Errorf("%s: kinds %v, want %q for the sender", c.name, got, c.want)
 		}
 	}
+	// A router that forwards UDP 138 (ip helper-address) keeps the PC's addresses, in the IP header and the datagram, but sends the copy
+	// from its own MAC, unicast to the helper target, one hop below Windows' TTL 128: it is no Windows computer. Only an announcement
+	// as Windows sends it on its own wire (TTL 128, to the Ethernet broadcast) gives a type.
+	for _, c := range []struct {
+		name string
+		src  pktgen.MAC
+		dst  pktgen.MAC
+		ttl  byte
+	}{
+		{"forwarded to the box by a router", pktgen.Router, pktgen.Box, 127},
+		{"forwarded as a directed broadcast", pktgen.Router, pktgen.Bcast, 127},
+		{"unicast with the initial TTL", pktgen.Router, pktgen.Box, 128},
+		{"a hop below Windows' TTL", pktgen.PC, pktgen.Bcast, 127},
+	} {
+		e, _ := newEngine(own)
+		b := pktgen.UDPFrame(c.dst, c.src, pktgen.PCIP, subnetBC, 138, 138, frame(0x00051003, pktgen.PCIP))
+		b[14+8] = c.ttl
+		e.Handle(Packet{At: pktgen.T0, Data: b})
+		obs, _ := e.Drain(pktgen.T0, true)
+		if got := kinds(obs); len(got) != 0 {
+			t.Errorf("%s: kinds %v, want none", c.name, got)
+		}
+	}
 }
 
 // The Windows kind is a hint below every other type the sensor reads (inventory INV-44 orders passive types by confidence): any
@@ -131,8 +154,8 @@ func TestWindowsStatementsGiveAKindFromTheWire(t *testing.T) {
 // statement does.
 func TestWindowsKindIsTheLowestPassiveKind(t *testing.T) {
 	t.Parallel()
-	if ConfWindowsKind != 0.2 {
-		t.Errorf("ConfWindowsKind = %v, the contract says 0.2", ConfWindowsKind)
+	if observe.WindowsHintConfidence != 0.2 {
+		t.Errorf("observe.WindowsHintConfidence (ConfWindowsKind) = %v, the contract says 0.2", observe.WindowsHintConfidence)
 	}
 	others := map[string]float64{"lldp": ConfLLDPKind, "mdns": ConfMDNSKind, "mdns iot": ConfMDNSIotKind, "ssdp": ConfSSDPKind,
 		"wsd": ConfWSDKind, "vendor": ConfVendorKind}

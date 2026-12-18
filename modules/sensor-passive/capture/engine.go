@@ -40,7 +40,7 @@ const (
 	// ConfWindowsKind: pc or server from Windows' own DHCP vendor class or a Windows browse announcement (dhcpWindowsKind, windowsKind).
 	// Below every other type the sensor reads, so any other statement wins over it (inventory INV-69): it types only a device nothing
 	// else types.
-	ConfWindowsKind = 0.2
+	ConfWindowsKind = observe.WindowsHintConfidence
 	ConfOUIVendor   = 0.4 // vendor from the IEEE OUI table: says who made the card, not what the device is
 	ConfRefused     = 0.5 // the sensor dropped a new value of the device (observe.Refused): a mark, no attribute
 )
@@ -1278,9 +1278,9 @@ func (e *Engine) handleMNDP(f frame, ip ipv4, b []byte, now time.Time) {
 	}
 }
 
-// handleBrowse reads a Windows browse announcement: the computer's name, and "Microsoft Windows" with the type pc or server when the
-// server type says Windows NT and not Samba. All are hints below what a device states about its own system (0.4, the type 0.2); the
-// address is selfAnnounce's.
+// handleBrowse reads a Windows browse announcement: the computer's name, and "Microsoft Windows" when the server type says Windows NT
+// and not Samba, with the type pc or server when the frame was not forwarded (Windows' TTL 128, to the Ethernet broadcast). All are
+// hints below what a device states about its own system (0.4, the type 0.2); the address is selfAnnounce's.
 func (e *Engine) handleBrowse(f frame, ip ipv4, b []byte, now time.Time) {
 	a, err := parseBrowse(b)
 	if err != nil {
@@ -1299,9 +1299,18 @@ func (e *Engine) handleBrowse(f frame, ip ipv4, b []byte, now time.Time) {
 	}
 	if a.windows() {
 		e.add(now, f.src, netip.Addr{}, observe.OS, "Microsoft Windows", ConfBrowseOS)
-		e.add(now, f.src, netip.Addr{}, observe.Kind, a.windowsKind(), ConfWindowsKind)
+		// A router that forwards UDP 138 (ip helper-address) keeps the PC's addresses but sends the copy from its own MAC, unicast, one
+		// hop below Windows' initial TTL: the type goes only with an announcement as Windows sent it on its own wire.
+		if ip.ttl == windowsTTL && f.dst == broadcastMAC {
+			e.add(now, f.src, netip.Addr{}, observe.Kind, a.windowsKind(), ConfWindowsKind)
+		}
 	}
 }
+
+// windowsTTL is the initial IP TTL of Windows; broadcastMAC the Ethernet broadcast address a browse announcement is sent to.
+const windowsTTL = 128
+
+var broadcastMAC = mac{0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
 
 // ---- SPAN metadata (only with Span on, and only the kinds the admin switched on) ----
 

@@ -9,9 +9,9 @@ import (
 	"github.com/knt048/vedette/modules/inventory"
 )
 
-// windowsHint is the confidence of the type a Windows DHCP client or browse announcement gives (sensor-passive
-// capture.ConfWindowsKind, held at 0.2 by its own test), below every other passive type.
-const windowsHint = 0.2
+// windowsHint is the confidence of the type a Windows DHCP client or browse announcement gives (sensor-passive capture.ConfWindowsKind
+// is this constant): raising it above another passive type turns these tests red.
+const windowsHint = observe.WindowsHintConfidence
 
 // A Windows hint (INV-69) types a device pc or server only where nothing else does: every other type wins over it, and it never makes a
 // device's scanning less careful than another type would, whichever arrives first. A fragile type the hint outranks (a scan's guess)
@@ -125,5 +125,42 @@ func TestWindowsHintKeepsAPersonsScanChoices(t *testing.T) {
 	e.record(obs(typedIP, typed, observe.Kind, "pc", observe.Passive, windowsHint))
 	if dev := e.device(e.idByMAC(typed)); dev.Kind != "printer" || !dev.Fragile {
 		t.Errorf("a person's printer became %q (fragile %v)", dev.Kind, dev.Fragile)
+	}
+}
+
+// A device any source types a router or a firewall (a gateway, also a type that acts as one: a modem) keeps that type over the Windows
+// hint, whatever the hint outranks otherwise (INV-69): a router that passes on a Windows frame is never typed pc or server.
+func TestWindowsHintNeverRetypesAGateway(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	for i, c := range []struct {
+		src  observe.Source
+		kind string
+		conf float64
+	}{
+		{observe.Nmap, "router", 0.76},
+		{observe.Scan, "firewall", 0.4},
+		{observe.Nmap, "modem", 0.5},
+		{observe.Passive, "router", 0.5},
+	} {
+		for _, hintFirst := range []bool{true, false} {
+			mac := fmt.Sprintf("02:00:00:00:70:%02x", 2*i+map[bool]int{true: 0, false: 1}[hintFirst])
+			hint := obsv(mac, observe.Kind, "pc", observe.Passive, windowsHint)
+			gw := obsv(mac, observe.Kind, c.kind, c.src, c.conf)
+			if hintFirst {
+				e.record(hint, gw)
+			} else {
+				e.record(gw, hint)
+			}
+			if d := e.device(e.idByMAC(mac)); d.Kind != c.kind {
+				t.Errorf("%s %s (hint first %v): kind %q", c.src, c.kind, hintFirst, d.Kind)
+			}
+		}
+	}
+	// the hint with no gateway still types a device another scan guess names (not a gateway): pc over the scan's server
+	const mac = "02:00:00:00:70:ff"
+	e.record(obsv(mac, observe.Kind, "server", observe.Nmap, 0.76), obsv(mac, observe.Kind, "pc", observe.Passive, windowsHint))
+	if d := e.device(e.idByMAC(mac)); d.Kind != "pc" {
+		t.Errorf("the hint over a scan's server: kind %q, want pc", d.Kind)
 	}
 }

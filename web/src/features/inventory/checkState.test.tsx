@@ -319,6 +319,21 @@ describe('Home: the clean claim names its scope', () => {
     expect(screen.getByText(/^38 devices can't be checked yet/)).toBeInTheDocument()
     expect(screen.getByTestId('home-cannot-check')).toHaveAttribute('href', '/devices?q=check%3Acannot_check')
     expect(screen.queryByText('All clear')).toBeNull()
+    // the headline says the 38: the Devices tile keeps the checked part and leaves that one out (each fact once per page)
+    const line = await screen.findByTestId('home-coverage', undefined, T)
+    expect(line).toHaveTextContent(/^6 checked$/)
+    expect(within(line).queryByRole('link')).toBeNull()
+    expect(screen.getAllByText(/38/).filter((x) => /can't/.test(x.textContent ?? ''))).toHaveLength(1)
+  })
+
+  it('a first fix as the headline: the Devices tile says the can\'t-check part itself, a link to those devices', async () => {
+    const real = await get<Record<string, unknown> & { first: unknown[]; devices: Record<string, unknown> }>('/findings/overview')
+    expect(real.first.length).toBeGreaterThan(0)
+    server.use(http.get(`${location.origin}/api/v1/findings/overview`, () => HttpResponse.json({ ...real, devices: { ...real.devices, check: { checked: 6, checking: 1, cannot_check: 38, muted: 0 } } })))
+    renderApp('/')
+    const line = await screen.findByTestId('home-coverage', undefined, T)
+    expect(line).toHaveTextContent(/^6 checked · 1 checking · 38 can't check yet$/)
+    expect(within(line).getByRole('link')).toHaveTextContent('38 can\'t check yet')
   })
 
   it('devices a person chose not to be asked about are not checked either: no "All clear", the summary names the scope', async () => {

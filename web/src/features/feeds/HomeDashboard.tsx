@@ -125,6 +125,10 @@ function coverageOf(o: Overview) {
   return { ...c, total, partial: c.checking + c.cannot_check + c.muted > 0 }
 }
 
+/** Whether the Calm headline states how many devices can't be checked (Calm's own order: loading, then the CISA list's notice, then the
+ *  coverage), so the Devices tile does not say it again. */
+const calmSaysCannotCheck = (o: Overview, loading: boolean | undefined, kevNotice: ReactNode) => !loading && !kevNotice && coverageOf(o).cannot_check > 0
+
 /** The headline when nothing is first to fix: all clear, or why Vedette cannot say so yet. "All clear" only when every device was
  *  checked: with devices that can't be checked yet, still checking, or that a person chose not to be asked about, the clean claim
  *  names its scope. */
@@ -184,7 +188,7 @@ function Trend({ o }: { o: Overview }) {
 }
 
 /** The posture in one surface: open findings (trend, urgency), their severity, the devices they are on. Each count once. */
-function Posture({ o, signals }: { o: Overview; signals: boolean }) {
+function Posture({ o, signals, cannotCheckSaid = false }: { o: Overview; signals: boolean; cannotCheckSaid?: boolean }) {
   const { t } = useTranslation('feeds')
   const navigate = useNavigate()
   const closed = useClosedThisWeek(signals)
@@ -214,7 +218,7 @@ function Posture({ o, signals }: { o: Overview; signals: boolean }) {
       </Stat>
       <Stat label={t('home.stat.devices')} value={fmtNumber(affected)}
         unit={o.devices.total > 0 ? <Link to="/devices" className="no-underline hover:text-muted hover:underline">{t('home.stat.ofDevices', { count: o.devices.total, formatted: fmtNumber(o.devices.total) })}</Link> : t('home.stat.ofDevices', { count: 0, formatted: '0' })}
-        foot={o.fixes || coverageOf(o).total ? <Coverage o={o} fixes={o.fixes ? t('home.stat.fixes', { count: o.fixes.total, formatted: fmtNumber(o.fixes.total), exploited: fmtNumber(o.fixes.exploited) }) : null} /> : null}>
+        foot={o.fixes || coverageOf(o).total ? <Coverage o={o} cannotCheckSaid={cannotCheckSaid} fixes={o.fixes ? t('home.stat.fixes', { count: o.fixes.total, formatted: fmtNumber(o.fixes.total), exploited: fmtNumber(o.fixes.exploited) }) : null} /> : null}>
         <Meter value={affected} max={o.devices.total} />
       </Stat>
     </StatGroup>
@@ -225,14 +229,14 @@ function Posture({ o, signals }: { o: Overview; signals: boolean }) {
  *  ("8 checked · 20 can't check yet"), the can't-check part a link to them (Tenable's "assets with no scan result", Defender's "Not
  *  onboarded"). No "of M": the tile's "of 29 devices" counts the Vedette box too (it reads its own software and has no check state),
  *  so a second total would disagree with it; the hover says why the box is not in these parts. */
-function Coverage({ o, fixes }: { o: Overview; fixes: string | null }) {
+function Coverage({ o, fixes, cannotCheckSaid }: { o: Overview; fixes: string | null; cannotCheckSaid: boolean }) {
   const { t } = useTranslation('feeds')
   const cov = coverageOf(o)
   const part = (key: 'checked' | 'checking' | 'cannotCheck' | 'muted', n: number) => t(`home.coverage.part.${key}`, { count: n, formatted: fmtNumber(n) })
   const parts: ReactNode[] = [
     part('checked', cov.checked), // "0 checked" too: it says nothing was
     cov.checking ? part('checking', cov.checking) : null,
-    cov.cannot_check ? <Link key="cannot" to={CANNOT_CHECK_LINK} className="link" data-testid="home-cannot-check-line">{part('cannotCheck', cov.cannot_check)}</Link> : null,
+    cov.cannot_check && !cannotCheckSaid ? <Link key="cannot" to={CANNOT_CHECK_LINK} className="link" data-testid="home-cannot-check-line">{part('cannotCheck', cov.cannot_check)}</Link> : null,
     cov.muted ? part('muted', cov.muted) : null,
   ].filter((p) => p !== null)
   const line = !cov.total ? null : (
@@ -548,6 +552,7 @@ function Dashboard({ s, kevNotice, notices, prompts }: { s: Overview; kevNotice:
   const { t } = useTranslation('feeds')
   const firstRun = isFirstRun(s)
   const card = useOnboarding(s, firstRun)
+  const loading = useStillLoading()
   if (firstRun) {
     return (
       <>
@@ -559,6 +564,8 @@ function Dashboard({ s, kevNotice, notices, prompts }: { s: Overview; kevNotice:
     )
   }
   const lead = s.first[0]
+  // the Calm headline already says how many devices can't be checked: the Devices tile then leaves that part out (each fact once)
+  const headlineSaysCannotCheck = !lead && calmSaysCannotCheck(s, loading, kevNotice)
   return (
     <>
       {lead ? <NextAction item={lead} /> : <Calm o={s} kevNotice={kevNotice} />}
@@ -576,7 +583,7 @@ function Dashboard({ s, kevNotice, notices, prompts }: { s: Overview; kevNotice:
           </span>
         </p>
       ) : null}
-      <Posture o={s} signals={s.open.findings > 0} />
+      <Posture o={s} signals={s.open.findings > 0} cannotCheckSaid={headlineSaysCannotCheck} />
       {lead ? (
         <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
           <div className="min-w-0">

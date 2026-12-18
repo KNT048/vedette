@@ -157,6 +157,9 @@ type Identifier interface {
 	Identify(ctx context.Context, actor string, req IdentifyRequest) (IdentifyAnswer, error)
 	// PrivateNames are the names of the box's own devices and accounts: never sent inside a software name.
 	PrivateNames(ctx context.Context) ([]string, error)
+	// ReportPending says how many identification calls are still due (0: none), so the other automatic AI jobs leave that many of
+	// today's reads to it, within its share.
+	ReportPending(calls int)
 	// ExampleCVE is one CVE the catalogue ties to a product key of a shared identification (kind communityfeed.KeyCPE, KeyRecord or
 	// KeyKEV), the same for the same catalogue: the aggregator checks the key exists by it. "" when the catalogue ties none.
 	ExampleCVE(ctx context.Context, kind, vendor, product string) (string, error)
@@ -448,17 +451,18 @@ func (st *identityState) fail(keys []nameKey, until time.Time) {
 }
 
 // AutoIdentify starts the identification of the lines the last match pass left without an identity, in the background: when the AI can
-// run, the automatic run is on and today's automatic reads are not used up. It returns whether a run started; nothing happens while
-// another runs.
+// run, the automatic run is on and today's automatic reads for it are not used up. It returns whether a run started; nothing happens
+// while another runs. Held by the budget, it leaves the last report of pending calls as it was (identify makes them).
 func (s *Service) AutoIdentify(ctx context.Context) bool {
 	if s.cfg.Identifier == nil || s.cfg.Checker == nil || s.cfg.Checker.Ready(ctx) != nil {
 		return false
 	}
-	if b := s.cfg.Checker.Budget(ctx); !b.Auto || b.Reached {
+	if b := s.cfg.Checker.Budget(ctx); !b.Auto || b.IdentifyReached {
 		return false
 	}
 	asks, devices := s.covers.unlinked()
 	if len(asks) == 0 {
+		s.cfg.Identifier.ReportPending(0) // no line waits for a name: nothing to hold reads for
 		return false
 	}
 	s.ident.mu.Lock()
@@ -494,7 +498,8 @@ type identityDue struct {
 // first, then the most CVEs; stores what the box verified, and matches again the devices (devices: by name) whose lines got a product.
 // It returns how many names got one that opens. A budget or a missing profile stops it; what was stored stays. A call that fails after
 // it was sent costs its names a day's wait (identityFailedWait) and the run goes on with the next names; aiFailStreak such calls in a row
-// (a hook's refusal of a call's text aside) stop it.
+// (a hook's refusal of a call's text aside) stop it. It reports the calls the names due need (Identifier.ReportPending) before it asks,
+// and again after, the calls of the names a stop left unasked.
 func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[nameKey][]string) (int, error) {
 	names, err := s.cfg.Identifier.Products(ctx)
 	if err != nil {
@@ -542,6 +547,8 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 		}
 		return cmp.Or(strings.Compare(a.ask.key.publisher, b.ask.key.publisher), strings.Compare(a.ask.key.name, b.ask.key.name))
 	})
+	s.cfg.Identifier.ReportPending(identityCalls(len(due))) // every name due, the ones past this run's cap too
+	beyond := max(0, len(due)-identityAutoMax)
 	if len(due) > identityAutoMax {
 		due = due[:identityAutoMax]
 	}
@@ -555,7 +562,9 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	scrub := newScrubber(private, commonProductWords(names))
 	linked := 0
 	touched := map[string]bool{}
-	streak := 0 // calls in a row that failed with no answer between (aiFailStreak, as the reading of advisories)
+	streak := 0      // calls in a row that failed with no answer between (aiFailStreak, as the reading of advisories)
+	left := len(due) // the names due this run that no call has taken yet
+	defer func() { s.cfg.Identifier.ReportPending(identityCalls(left + beyond)) }()
 	for i := 0; i < len(due); i += identityBatch {
 		batch := due[i:min(i+identityBatch, len(due))]
 		req := IdentifyRequest{}
@@ -572,6 +581,7 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 			if stop := (*CheckStop)(nil); errors.As(err, &stop) {
 				break // no profile, or a budget: what was stored stays, the rest waits for the next pass
 			}
+			left -= len(batch) // a call that reached the provider and failed: its names wait a day, not pending
 			// the call failed after it was sent (an answer outside the schema, the provider): its names wait a day, the rest go on
 			keys := make([]nameKey, len(batch))
 			for k, d := range batch {
@@ -589,6 +599,7 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 			continue
 		}
 		streak = 0
+		left -= len(batch)
 		rows := verifyChoices(batch, ans, now)
 		if err := s.storeIdentities(ctx, rows); err != nil {
 			return linked, err
@@ -609,6 +620,9 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	s.rematch(ctx, slices.Sorted(maps.Keys(touched)), "its software was identified") // the new answers apply now, through the match (the one detection writer)
 	return linked, nil
 }
+
+// identityCalls is the calls n names due need, identityBatch a call.
+func identityCalls(n int) int { return (n + identityBatch - 1) / identityBatch }
 
 // askAgain says whether the stored answer r is asked again with the candidates offered now: a product only when it left the
 // candidates; none or unsure after identityRecheck, or after identityNewTop when a candidate the answer was not offered entered the

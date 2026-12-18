@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -23,7 +24,10 @@ type fakeReader struct {
 	calls     [][]TextAsk
 	candAsks  int
 	kept      map[string]KeptReading
+	reports   []int // every ReportPending, in order
 }
+
+func (f *fakeReader) ReportPending(calls int) { f.reports = append(f.reports, calls) }
 
 func newFakeReader() *fakeReader {
 	return &fakeReader{hold: true, ask: true, answers: map[string]TextReading{}, cands: map[string][]TextCandidate{}, kept: map[string]KeptReading{}}
@@ -394,8 +398,11 @@ func TestAIBudgetOffCallsNothing(t *testing.T) {
 	f.ask = false
 	f.answers[printerText] = brotherReading()
 	e.pass()
-	if len(f.calls) != 0 || f.candAsks != 0 {
-		t.Errorf("calls %d, candidate reads %d: nothing is asked without the budget", len(f.calls), f.candAsks)
+	if len(f.calls) != 0 {
+		t.Errorf("calls %d: nothing is asked without the budget", len(f.calls))
+	}
+	if !slices.Equal(f.reports, []int{1}) {
+		t.Errorf("reports %v: the text due is still reported as one pending call, so the other jobs leave it a read", f.reports)
 	}
 	f.kept[h] = KeptReading{Hash: h, At: e.now, Maker: "Brother", Model: "DCP-T720DW", Confidence: "high"}
 	e.pass()
@@ -471,6 +478,42 @@ func TestAIFailedCallWaitsADay(t *testing.T) {
 	e.pass()
 	if len(f.calls) != 2 {
 		t.Errorf("calls %d: a budget reached stops at once", len(f.calls))
+	}
+}
+
+// Each pass reports the calls its texts due need, before it asks and again after, the calls of the texts no call took: past the pass's
+// calls, or stopped by a budget. Nothing due, or the AI's values off, reports none.
+func TestAIReportsPendingCalls(t *testing.T) {
+	t.Parallel()
+	e, f := readerEnv(t)
+	e.device("a1", "", "", "")
+	for i := range 22 { // five calls' worth: one more than a pass makes
+		e.say("a1", "mdns", fmt.Sprintf("ty=Brother DCP-T%02d", i), e.now)
+	}
+	f.err = apierr.New(http.StatusTooManyRequests, "budget_reached", "used up")
+	e.pass()
+	if len(f.calls) != 1 || !slices.Equal(f.reports, []int{5, 5}) {
+		t.Errorf("calls %d, reports %v: a call refused for the budget leaves every text pending", len(f.calls), f.reports)
+	}
+	f.err, f.reports = nil, nil
+	e.pass()
+	if len(f.calls) != 5 || !slices.Equal(f.reports, []int{5, 1}) {
+		t.Errorf("calls %d, reports %v: four calls answered, the two texts past them still pending", len(f.calls), f.reports)
+	}
+	f.reports = nil
+	e.pass()
+	if len(f.calls) != 6 || !slices.Equal(f.reports, []int{1, 0}) {
+		t.Errorf("calls %d, reports %v: the last texts asked, nothing left", len(f.calls), f.reports)
+	}
+	f.reports = nil
+	e.pass()
+	if len(f.calls) != 6 || !slices.Equal(f.reports, []int{0, 0}) {
+		t.Errorf("calls %d, reports %v: nothing due reports none", len(f.calls), f.reports)
+	}
+	f.reports, f.hold = nil, false
+	e.pass()
+	if !slices.Equal(f.reports, []int{0}) {
+		t.Errorf("reports %v: with the AI's values off nothing is pending", f.reports)
 	}
 }
 

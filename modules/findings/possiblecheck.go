@@ -62,8 +62,13 @@ type PossibleChecker interface {
 
 // ReadBudget is how the automatic reading of advisories stands (the AI settings).
 type ReadBudget struct {
-	Auto    bool // it runs by itself after a match pass
-	Reached bool // today's reads, or this month's tokens for background jobs, are used up
+	Auto bool // it runs by itself after a match pass
+	// Reached: today's reads for the reading and the research (what the identifications' pending calls leave of them), or this
+	// month's tokens for background jobs, are used up
+	Reached bool
+	// IdentifyReached: today's reads, the identifications' share of them, or this month's tokens for background jobs are used up (the
+	// automatic identification of software waits)
+	IdentifyReached bool
 	// ResearchReached: the research share of this month's budget is used up (the research waits; the cause is ai_budget)
 	ResearchReached bool
 	// OldBefore: a CVE published before it is researched from the box's own data only, never on the web (the AI setting; zero: none

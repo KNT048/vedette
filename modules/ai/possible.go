@@ -303,9 +303,13 @@ type AutoRead struct {
 	Used   int
 	Left   int
 	Paused bool
-	// IdentifyUsed is how many of today's calls identified software (identity.go); IdentifyLeft how many more it may make: at most
-	// half of the daily number, so the reading of advisories keeps its share.
+	// IdentifyUsed is how many of today's calls identified software or devices (identity.go, deviceidentity.go); IdentifyLeft how many
+	// more they may make: at most half of the daily number, so the reading of advisories keeps its share.
 	IdentifyUsed, IdentifyLeft int
+	// Reserved is the reads of the day held for the identifications: the calls they still have pending (ReportIdentifyPending), at
+	// most what is left of their share. OtherLeft is what every other automatic caller (the reading of advisories, the research, any
+	// later background job) may still use: Left less Reserved. Nothing pending holds nothing, so no read is wasted.
+	Reserved, OtherLeft int
 }
 
 // AutoReadState reads how the automatic reading stands now. Its daily number counts the automatic identification of software too
@@ -330,8 +334,55 @@ func (s *Service) AutoReadState(ctx context.Context) AutoRead {
 	}
 	st.Left = max(0, st.Daily-st.Used)
 	st.IdentifyLeft = min(st.Left, max(0, identifyShare(st.Daily)-st.IdentifyUsed))
+	if pending := s.identifyPending(); pending > 0 && s.Ready(JobExplainFinding) == nil { // no profile runs them: nothing to hold for
+		st.Reserved = min(st.IdentifyLeft, pending)
+	}
+	st.OtherLeft = max(0, st.Left-st.Reserved)
 	st.Paused = s.scheduledPaused()
 	return st
+}
+
+// The identifications that report the calls they still need (ReportIdentifyPending).
+const (
+	IdentifySoftware = "software" // findings' identification of software
+	IdentifyDevices  = "devices"  // inventory's reading of what devices say about themselves
+)
+
+// identifyPendingTTL is how long a report of pending calls holds: an older one counts as none (its job stopped reporting).
+const identifyPendingTTL = 24 * time.Hour
+
+// pendingReport is the last report of one identification: the calls it still needs, and when it said so.
+type pendingReport struct {
+	calls int
+	at    time.Time
+}
+
+// ReportIdentifyPending records the automatic AI calls an identification (IdentifySoftware, IdentifyDevices) still needs: the items it
+// has due, by its batch size. A report replaces that identification's previous one; 0 says nothing is pending. Kept in memory only:
+// after a restart nothing is held until the jobs report again.
+func (s *Service) ReportIdentifyPending(who string, calls int) {
+	if who != IdentifySoftware && who != IdentifyDevices {
+		return
+	}
+	s.pendMu.Lock()
+	defer s.pendMu.Unlock()
+	if s.pending == nil {
+		s.pending = map[string]pendingReport{}
+	}
+	s.pending[who] = pendingReport{calls: max(0, calls), at: s.cfg.Clock()}
+}
+
+// identifyPending is the calls the identifications still need, by their reports of the last identifyPendingTTL.
+func (s *Service) identifyPending() int {
+	s.pendMu.Lock()
+	defer s.pendMu.Unlock()
+	now, n := s.cfg.Clock(), 0
+	for _, r := range s.pending {
+		if now.Sub(r.at) < identifyPendingTTL {
+			n += r.calls
+		}
+	}
+	return n
 }
 
 // identifyShare is the most automatic calls a day the identification of software may make: half of the daily number (at least one).

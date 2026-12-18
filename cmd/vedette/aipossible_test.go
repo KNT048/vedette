@@ -415,3 +415,38 @@ func TestPossibleCheckerRecords_EachIsItsRecord(t *testing.T) {
 		}
 	}
 }
+
+// The binary's doors report the identifications' pending calls, and the reading's budget leaves them those reads: with one read a day
+// and one identification call pending, the reading and the research are held while the identifications may still ask.
+func TestPossibleChecker_BudgetLeavesThePendingIdentificationsTheirReads(t *testing.T) {
+	ctx := t.Context()
+	svc, _ := researchService(t)
+	asg := svc.Assignments()
+	asg.Jobs[string(ai.JobExplainFinding)] = asg.Jobs[string(ai.JobResearchCVEs)]
+	if _, err := svc.SetAssignments(ctx, "test", asg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SetConfig(ctx, "test", ai.Settings{Tier: ai.TierMed, MonthlyBudget: 6000000, RedactPII: true, DailyReads: 1}); err != nil {
+		t.Fatal(err)
+	}
+	c := possibleChecker{ai: svc}
+	if b := c.Budget(ctx); b.Reached || b.IdentifyReached {
+		t.Fatalf("budget %+v: nothing pending, nothing held", b)
+	}
+	softwareIdentifier{ai: svc}.ReportPending(1)
+	if b := c.Budget(ctx); !b.Reached || b.IdentifyReached {
+		t.Errorf("budget %+v: the one read is held for the pending identification", b)
+	}
+	if _, ask := (deviceReader{ai: svc}).State(ctx); !ask {
+		t.Error("the reading of device texts may not ask while the identifications' read is held for them")
+	}
+	softwareIdentifier{ai: svc}.ReportPending(0)
+	deviceReader{ai: svc}.ReportPending(1)
+	if b := c.Budget(ctx); !b.Reached || b.IdentifyReached {
+		t.Errorf("budget %+v: the devices' pending call holds the read too", b)
+	}
+	deviceReader{ai: svc}.ReportPending(0)
+	if b := c.Budget(ctx); b.Reached {
+		t.Errorf("budget %+v: nothing pending, the read is the reading's again", b)
+	}
+}

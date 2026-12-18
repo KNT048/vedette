@@ -165,8 +165,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   keep it held. Such a close is told from a person's own mark by its stored answer (`Finding.answerClosedBy`: their answer to the
   pair, given before the close), and undone like no mark of theirs is: a reading that detects the flaw opens it again; their reopen
   opens it held and takes the answer back (the question is asked again, `takeBackAnswer`, one audit row); taking the answer back opens
-  it held (`reopenAnswered`) (`TestHeld_APersonsNotAffectedAnswerClosesIt`, `TestHeld_AnAnswersCloseOpensAgain`,
-  `TestHeld_AnAnswerForAnotherVersionClosesNothing`). The gate reads the line as the
+  it held (`reopenAnswered`); and when the line moves to another version, the question is asked again and the close opens held in the
+  same write (`replaceQuestions` returns the cleared answers; `TrHeld` with `Answered`, a reopened event and audit row "reopened: the
+  version changed after <person> answered not affected; the question is asked again", no status change), so it never stays "not
+  relevant" beside the open question (`TestHeld_APersonsNotAffectedAnswerClosesIt`, `TestHeld_AnAnswersCloseOpensAgain`,
+  `TestHeld_AnAnswerForAnotherVersionClosesNothing`, `TestHeld_AnAnswersCloseReopensWhenTheVersionChanges`). The gate reads the line as the
   build the match read it as (`swInfo.build`): an agent's package row is its distribution's build of the device's release, a package
   release a person gave is the build of the distribution the device's stated OS names (`platformOS`) at its release there, any other
   row the upstream build, so a distribution's statement never closes an upstream install and the statement the match decided on

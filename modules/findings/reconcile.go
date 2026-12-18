@@ -286,8 +286,26 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	if err := s.checkMitigations(ctx, tx, a, existing, now, emit); err != nil {
 		return res, err
 	}
-	if err := replaceQuestions(ctx, tx, a.ID, qs, now); err != nil {
+	cleared, err := replaceQuestions(ctx, tx, a.ID, qs, now)
+	if err != nil {
 		return res, err
+	}
+	// an answer given for a version the line no longer has is asked again: the finding it closed is undecided again, held
+	for _, x := range cleared {
+		fs, err := queryFindings(ctx, tx, `asset_id = ? AND cve = ? AND ifnull(software_id, '') = ?`, a.ID, x.CVE, x.SoftwareID)
+		if err != nil {
+			return res, err
+		}
+		for _, f := range fs {
+			if !f.answerClosedBy(x) {
+				continue
+			}
+			note := "reopened: the version changed after " + x.AnsweredBy + " answered not affected; the question is asked again"
+			if _, _, err := s.step(ctx, tx, f, false, Trigger{Kind: TrHeld, At: now, Cause: CauseNoProof, Answered: true, Note: note}, emit); err != nil {
+				return res, fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
+			}
+			res.Reopened++
+		}
 	}
 	n, err := countQuestions(ctx, tx, a.ID)
 	if err != nil {

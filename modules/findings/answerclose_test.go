@@ -239,3 +239,55 @@ func TestHeld_AnAnswerForAnotherVersionClosesNothing(t *testing.T) {
 		})
 	}
 }
+
+// A finding a person's answer closed is undecided again when the line moves to another version: the answer is no word on the new
+// version, so the question is asked again and the finding opens held in the same write, with a reopened event and an audit row that
+// say why, and no status change (no notice or response rule runs on it). Both match paths.
+func TestHeld_AnAnswersCloseReopensWhenTheVersionChanges(t *testing.T) {
+	t.Parallel()
+	for _, pass := range []bool{true, false} {
+		t.Run(fmt.Sprintf("pass=%v", pass), func(t *testing.T) {
+			t.Parallel()
+			e, id, match := heldSSLWorld(t, pass)
+			answerAs(t, e, cveOldSSL, "")
+			e.advance(time.Hour)
+			match()
+			if f := e.only(t); f.State != StateHandled || f.Via != ViaPerson {
+				t.Fatalf("not closed by the answer: %+v", f)
+			}
+			ssl := silPkg("s-rssl", "OpenSSL", "OpenSSL", "3.0.8", "1:3.0.8-1.el9", "openssl", "openssl|openssl")
+			ssl.PkgOrigin = PkgOriginDistribution
+			e.device(Asset{ID: "a-1", Name: "host-01", OS: silRocky, AgentOS: silRocky, Software: []Software{ssl}})
+			e.advance(time.Hour)
+			e.pub.take()
+			match()
+			if f := e.only(t); f.State != StateOpen || !f.Detected || f.held() == "" {
+				t.Fatalf("the answer's close was not reopened held: %+v", f)
+			}
+			if q := questionOf(t, e, cveOldSSL); q.ID == "" || q.Answer != "" || q.Detail.Version != "3.0.8" {
+				t.Fatalf("the question of 3.0.8 is not asked again: %+v", q)
+			}
+			for _, p := range e.pub.take() {
+				if p.Name == EventStatusChanged {
+					t.Fatalf("the reopen was announced: %+v", p.Payload)
+				}
+			}
+			evs, err := e.svc.Events(t.Context(), id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const why = "the version changed after qa@example.com answered not affected; the question is asked again"
+			if !slices.ContainsFunc(evs, func(ev Event) bool { return ev.Kind == EvReopened && strings.Contains(ev.Detail.Note, why) }) {
+				t.Fatalf("no reopened event that says why: %+v", evs)
+			}
+			if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'findings.status' AND target = '` + id + `' AND detail LIKE '%` + why + `%'`); n != 1 {
+				t.Fatalf("%d audit rows of the reopen", n)
+			}
+			e.advance(time.Hour)
+			match()
+			if f := e.only(t); f.State != StateOpen || f.held() == "" {
+				t.Fatalf("the next match changed it: %+v", f)
+			}
+		})
+	}
+}

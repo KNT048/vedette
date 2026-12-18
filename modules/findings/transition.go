@@ -86,7 +86,8 @@ type Trigger struct {
 	Cause GateCause // TrHeld: why the closing gate does not close it; TrRecheck: the same, "" when it proves the finding gone
 	// Answered: TrGone, the person's own "not affected" answer to the pair's question (Actor, Note) closes it as their handling (via
 	// person, not detected); TrDetected and TrReopen, the person's close being opened is such an answer's (answerClosedBy), which a
-	// detection or their reopen undoes (a person's own mark holds while detected)
+	// detection or their reopen undoes (a person's own mark holds while detected); TrHeld, such an answer is no longer given (the line
+	// moved to another version, so its question is asked again): the close opens again held, Note saying why
 	Answered bool
 	// Hardware: TrHeld of cause hardware_unproved, the finding's hardware note (Evidence.Hardware: what the vendor lists, the model);
 	// nil otherwise
@@ -186,6 +187,10 @@ func Transition(f Finding, t Trigger) (Finding, []Event, error) {
 	case TrUrgency:
 		err = tr.urgency(t.Layer, t.Tell)
 	case TrHeld:
+		if t.Answered {
+			tr.answerUndone(t.Cause, t.Note)
+			break
+		}
 		err = tr.held(t.Cause, t.Note, t.Hardware, t.FromVersion, t.ToVersion)
 	case TrRecheck:
 		tr.recheck(t.Cause)
@@ -522,6 +527,21 @@ func (t *transition) held(cause GateCause, note string, hw *HardwareNote, from, 
 	}
 	t.holdOpen(cause, note, hw, from, to) // open means detected: an open row an older build left not detected is listed again
 	return nil
+}
+
+// answerUndone opens again, held by cause, a person's close their "not affected" answer made (the caller checked answerClosedBy) once
+// that answer is no longer given: the reopen says why (note) and is no news, like the undecided reopen (WhyUndecided: legacyEvent).
+func (t *transition) answerUndone(cause GateCause, note string) {
+	f := &t.f
+	if f.State != StateHandled || f.Via != ViaPerson || f.Detected {
+		return
+	}
+	t.open()
+	t.emit(SystemUser, EvReopened, EventDetail{Why: WhyUndecided, Note: note})
+	if cause == "" {
+		cause = CauseNoProof
+	}
+	t.holdOpen(cause, "", nil, "", "")
 }
 
 // recheck is the closing gate's one look at a close Vedette made on data alone before the gate decided closes (Evidence.Recheck):

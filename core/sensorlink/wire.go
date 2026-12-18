@@ -658,6 +658,7 @@ var DropKeys = []string{
 	"metadata_failed", "new_macs_dropped", "new_macs_unconfirmed", "non_unicast_ip", "observation_failed", "observation_rejected",
 	"observations_dropped", "unusable_record", "value_empty", "value_meaningless", "value_truncated", "values_dropped", "vendor_rejected",
 	"mdns_proxy", "says_budget", "says_conflict", "says_off_link", "says_proxy", "says_rejected", "says_too_long", "says_unpaired",
+	"headers_budget", "headers_conflict", "headers_proxy", "headers_server_offlink", "headers_unbound",
 }
 
 // ValidDropKey reports whether k is in DropKeys.

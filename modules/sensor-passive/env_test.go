@@ -26,7 +26,7 @@ import (
 	"github.com/knt048/vedette/modules/sensor-passive/internal/pktgen"
 )
 
-var allExtract = sensorlink.Extract{DNS: true, SNI: true, HTTP: true, Flows: true}
+var allExtract = sensorlink.Extract{DNS: true, SNI: true, HTTP: true, Flows: true, Headers: true}
 
 // fakeHost is the box as the tests see it: a management card with an IP and a SPAN card without one.
 type fakeHost struct {

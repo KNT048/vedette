@@ -261,6 +261,7 @@ func FuzzEngineHandle(f *testing.F) {
 	f.Add(pktgen.UDPFrame(pktgen.Bcast, qAP, iloIP, limitedBroadcast, 55586, ubntPort, golden(f, "ubnt-announce-u6-lite.bin")))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		cfg := spanCfg(Filter{"port", "9"})
+		cfg.Extract.Headers = true // and the header reader
 		cfg.Clock = func() time.Time { return pktgen.T0 }
 		cfg.Heard = &heardClock{} // the IGMP query read runs too
 		var port atomic.Uint32

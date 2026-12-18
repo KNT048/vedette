@@ -697,6 +697,7 @@ describe('box network: the box keeps its SPAN port', () => {
     ['restoring', { status: 'restoring' }, 'Setting up the SPAN port again', null],
     ['card missing', { status: 'card_missing', action: 'choose_card' }, 'The SPAN card is not in the box', 'Choose another card'],
     ['undone', { status: 'blocked', reason: 'not_applied', action: 'reapply' }, 'The SPAN port could not be set up', 'Re-apply now'],
+    ['host not reached', { status: 'blocked', reason: 'host_error', action: 'reapply' }, 'The box could not reach its network service', 'Re-apply now'],
     ['card cannot be it', { status: 'blocked', reason: 'default_route', action: 'choose_card' }, 'eth1 cannot be the SPAN port now', 'Choose another card'],
     ['edited by hand', { status: 'blocked', reason: 'edited' }, 'The SPAN port file was changed by hand', null],
     ['newer file', { status: 'blocked', reason: 'newer_file' }, 'A newer Vedette set up this SPAN port', null],

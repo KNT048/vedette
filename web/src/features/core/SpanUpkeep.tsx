@@ -12,8 +12,8 @@ import { useGate } from './parts'
 import type { NetworkState, SpanOS } from './types'
 
 /** Which words say what the box does about its SPAN port (the keys under network.span.upkeep). */
-function kindOf(os: SpanOS): 'restoring' | 'card_missing' | 'not_applied' | 'edited' | 'newer_file' | 'contested' | 'has_address' | 'card_blocked' {
-  if (os.status === 'blocked') return os.reason === 'not_applied' || os.reason === 'edited' || os.reason === 'newer_file' ? os.reason : 'card_blocked'
+function kindOf(os: SpanOS): 'restoring' | 'card_missing' | 'not_applied' | 'host_error' | 'edited' | 'newer_file' | 'contested' | 'has_address' | 'card_blocked' {
+  if (os.status === 'blocked') return os.reason === 'not_applied' || os.reason === 'host_error' || os.reason === 'edited' || os.reason === 'newer_file' ? os.reason : 'card_blocked'
   return os.status === 'restoring' || os.status === 'card_missing' || os.status === 'contested' || os.status === 'has_address' ? os.status : 'restoring'
 }
 

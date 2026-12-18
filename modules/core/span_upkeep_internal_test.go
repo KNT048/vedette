@@ -43,7 +43,8 @@ func TestUpkeepViewSaysOneThing(t *testing.T) {
 		{"card not in the box", none(), on, "eth1", refused(upkeepIfaceUnknown), "card_missing", "", "choose_card"},
 		{"undone", none(), on, "eth1", refused(CodeSpanNotApplied), "blocked", "not_applied", "reapply"},
 		{"card cannot be it now", withBlock(api.SpanBlockDefaultRoute), on, "eth1", refused(CodeSpanCardInUse), "blocked", "default_route", "choose_card"},
-		{"refused for another reason", none(), on, "eth1", refused(upkeepHostError), "blocked", "not_applied", "reapply"},
+		{"the host could not be reached", none(), on, "eth1", refused(upkeepHostError), "blocked", "host_error", "reapply"},
+		{"refused for another reason", none(), on, "eth1", refused("odd_code"), "blocked", "not_applied", "reapply"},
 		{"ok", osState(api.NetSpanOSOK, "", ts(time.Hour), "eth1"), on, "eth1", spanUpkeep{}, "ok", "", ""},
 		{"healed a minute ago", osState(api.NetSpanOSHealed, "", ts(time.Minute), "eth1"), on, "eth1", spanUpkeep{}, "healed", "", ""},
 		{"healed two days ago", osState(api.NetSpanOSHealed, "", ts(48*time.Hour), "eth1"), on, "eth1", spanUpkeep{}, "ok", "", ""},
@@ -127,21 +128,26 @@ func TestUpkeepEpisodesWriteOneRowEach(t *testing.T) {
 
 func TestUpkeepMayProposeOncePerCard(t *testing.T) {
 	t.Parallel()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	listed := api.NetState{Interfaces: []api.NetInterface{{Name: "eth1", Kind: "ether"}}}
 	absent := api.NetState{}
-	if !(spanUpkeep{}).mayPropose("eth1", listed) {
+	if !(spanUpkeep{}).mayPropose("eth1", listed, now) {
 		t.Error("no record: it may propose")
 	}
 	done := spanUpkeep{Proposal: &spanProposal{Card: "eth1", Result: proposalDone}}
-	if done.mayPropose("eth1", listed) || !done.mayPropose("eth2", listed) {
+	if done.mayPropose("eth1", listed, now) || !done.mayPropose("eth2", listed, now) {
 		t.Error("a done record stops a second proposal of the same card only")
 	}
 	gone := spanUpkeep{Proposal: &spanProposal{Card: "eth1", Result: proposalRefused, Code: upkeepIfaceUnknown}}
-	if gone.mayPropose("eth1", absent) || !gone.mayPropose("eth1", listed) {
+	if gone.mayPropose("eth1", absent, now) || !gone.mayPropose("eth1", listed, now) {
 		t.Error("a card that was missing is proposed again only when it is listed")
 	}
+	down := spanUpkeep{Proposal: &spanProposal{Card: "eth1", Result: proposalRefused, Code: upkeepHostError, At: now.Add(-time.Minute)}}
+	if down.mayPropose("eth1", listed, now) || !down.mayPropose("eth1", listed, now.Add(10*time.Minute)) {
+		t.Error("a host_error is asked again, slowly: not within ten minutes, then yes")
+	}
 	no := spanUpkeep{Proposal: &spanProposal{Card: "eth1", Result: proposalRefused, Code: CodeSpanCardInUse}}
-	if no.mayPropose("eth1", listed) {
+	if no.mayPropose("eth1", listed, now) {
 		t.Error("a refusal of the host is never asked again")
 	}
 }

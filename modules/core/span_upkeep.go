@@ -30,6 +30,7 @@ const (
 	upkeepMissingWait = 60 * time.Second // a missing card is told only after this long
 	upkeepRowGap      = 10 * time.Minute // a second heal row needs this long since the last one
 	upkeepHealedFor   = 24 * time.Hour   // "the box put it back by itself" is shown this long
+	upkeepHostRetry   = 10 * time.Minute // a proposal that ended in host_error is made again after this long
 
 	// What a person can do about the SPAN port (spanOSView.Action).
 	spanActReapply    = "reapply"
@@ -69,11 +70,15 @@ type spanProposal struct {
 }
 
 // mayPropose says whether core may ask the host for the saved card: no record of an attempt for it, or the attempt was refused because
-// the card was not in the box and it is listed now (one attempt per appearance). A person's save or Re-apply clears the record.
-func (u spanUpkeep) mayPropose(saved string, st api.NetState) bool {
+// the card was not in the box and it is listed now (one attempt per appearance), or it ended in host_error (the host could not be reached)
+// and ten minutes have passed. A person's save or Re-apply clears the record.
+func (u spanUpkeep) mayPropose(saved string, st api.NetState, now time.Time) bool {
 	p := u.Proposal
 	if p == nil || p.Card != saved {
 		return true
+	}
+	if p.Result == proposalRefused && p.Code == upkeepHostError { // the host could not be reached for a while: slowly, again
+		return now.Sub(p.At) >= upkeepHostRetry
 	}
 	return p.Result == proposalRefused && p.Code == upkeepIfaceUnknown && slices.ContainsFunc(cardsOf(st), func(c api.NetInterface) bool { return c.Name == saved })
 }
@@ -115,6 +120,9 @@ func upkeepView(st api.NetState, sp SpanSettings, saved string, up spanUpkeep, n
 			return act(spanActChooseCard)
 		case p.Code == CodeSpanNotApplied:
 			v.Status, v.Reason = "blocked", strOrNil("not_applied")
+			return act(spanActReapply)
+		case p.Code == upkeepHostError:
+			v.Status, v.Reason = "blocked", strOrNil(upkeepHostError) // not the box's refusal: it could not be asked, and it is asked again
 			return act(spanActReapply)
 		}
 		v.Status = "blocked"
@@ -242,10 +250,13 @@ func (h *NetworkHandlers) SpanTick(ctx context.Context) error {
 	so := *st.SpanOS
 	now := h.now()
 	switch {
-	case so.Status == api.NetSpanOSNone && sp.Enabled && saved != "" && st.Pending == nil && up.mayPropose(saved, st):
+	case so.Status == api.NetSpanOSNone && sp.Enabled && saved != "" && st.Pending == nil && up.mayPropose(saved, st, now):
 		h.propose(ctx, st, sp, saved, &up, &rows)
 	case (so.Status == api.NetSpanOSOK || so.Status == api.NetSpanOSHealed) && sp.Enabled && so.Card != "":
 		h.followHost(ctx, so.Card, sp)
+	}
+	if so.Status != api.NetSpanOSNone && up.Proposal != nil && up.Proposal.Result == proposalDone {
+		up.Proposal = nil // the host has looked: done meant only "do not ask again before it does", so a later loss is proposed afresh
 	}
 	episodes(so, &up, now, &rows)
 	after, _ := json.Marshal(up)

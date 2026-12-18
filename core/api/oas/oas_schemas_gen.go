@@ -17103,7 +17103,8 @@ type CoreGetCoreNetworkOKSpanOs struct {
 	Action NilCoreGetCoreNetworkOKSpanOsAction `json:"action"`
 	Card   NilString                           `json:"card"`
 	MAC    NilString                           `json:"mac"`
-	// Blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code.
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
 	Reason NilString   `json:"reason"`
 	Since  NilDateTime `json:"since"`
 	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
@@ -30943,7 +30944,8 @@ type CorePostCoreNetworkBoxAddressForgetOKSpanOs struct {
 	Action NilCorePostCoreNetworkBoxAddressForgetOKSpanOsAction `json:"action"`
 	Card   NilString                                            `json:"card"`
 	MAC    NilString                                            `json:"mac"`
-	// Blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code.
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
 	Reason NilString   `json:"reason"`
 	Since  NilDateTime `json:"since"`
 	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
@@ -32133,7 +32135,8 @@ type CorePostCoreNetworkManagementConfirmOKSpanOs struct {
 	Action NilCorePostCoreNetworkManagementConfirmOKSpanOsAction `json:"action"`
 	Card   NilString                                             `json:"card"`
 	MAC    NilString                                             `json:"mac"`
-	// Blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code.
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
 	Reason NilString   `json:"reason"`
 	Since  NilDateTime `json:"since"`
 	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
@@ -33309,7 +33312,8 @@ type CorePostCoreNetworkManagementRevertOKSpanOs struct {
 	Action NilCorePostCoreNetworkManagementRevertOKSpanOsAction `json:"action"`
 	Card   NilString                                            `json:"card"`
 	MAC    NilString                                            `json:"mac"`
-	// Blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code.
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
 	Reason NilString   `json:"reason"`
 	Since  NilDateTime `json:"since"`
 	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
@@ -34485,7 +34489,8 @@ type CorePostCoreNetworkSpanReapplyOKSpanOs struct {
 	Action NilCorePostCoreNetworkSpanReapplyOKSpanOsAction `json:"action"`
 	Card   NilString                                       `json:"card"`
 	MAC    NilString                                       `json:"mac"`
-	// Blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code.
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
 	Reason NilString   `json:"reason"`
 	Since  NilDateTime `json:"since"`
 	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
@@ -45994,7 +45999,8 @@ type CorePutCoreNetworkBoxAddressOKSpanOs struct {
 	Action NilCorePutCoreNetworkBoxAddressOKSpanOsAction `json:"action"`
 	Card   NilString                                     `json:"card"`
 	MAC    NilString                                     `json:"mac"`
-	// Blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code.
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
 	Reason NilString   `json:"reason"`
 	Since  NilDateTime `json:"since"`
 	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
@@ -47186,7 +47192,8 @@ type CorePutCoreNetworkInterfacesOKSpanOs struct {
 	Action NilCorePutCoreNetworkInterfacesOKSpanOsAction `json:"action"`
 	Card   NilString                                     `json:"card"`
 	MAC    NilString                                     `json:"mac"`
-	// Blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code.
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
 	Reason NilString   `json:"reason"`
 	Since  NilDateTime `json:"since"`
 	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
@@ -48435,7 +48442,8 @@ type CorePutCoreNetworkManagementOKSpanOs struct {
 	Action NilCorePutCoreNetworkManagementOKSpanOsAction `json:"action"`
 	Card   NilString                                     `json:"card"`
 	MAC    NilString                                     `json:"mac"`
-	// Blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code.
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
 	Reason NilString   `json:"reason"`
 	Since  NilDateTime `json:"since"`
 	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
@@ -49724,7 +49732,8 @@ type CorePutCoreNetworkNtpOKSpanOs struct {
 	Action NilCorePutCoreNetworkNtpOKSpanOsAction `json:"action"`
 	Card   NilString                              `json:"card"`
 	MAC    NilString                              `json:"mac"`
-	// Blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code.
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
 	Reason NilString   `json:"reason"`
 	Since  NilDateTime `json:"since"`
 	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by
@@ -50967,7 +50976,8 @@ type CorePutCoreNetworkSpanOKSpanOs struct {
 	Action NilCorePutCoreNetworkSpanOKSpanOsAction `json:"action"`
 	Card   NilString                               `json:"card"`
 	MAC    NilString                               `json:"mac"`
-	// Blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code.
+	// Blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a
+	// span_block code.
 	Reason NilString   `json:"reason"`
 	Since  NilDateTime `json:"since"`
 	// How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by

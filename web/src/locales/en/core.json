@@ -2343,6 +2343,7 @@
         "healed": { "text": "The box put the SPAN port on {{card}} back by itself {{when}}.", "info": "Something removed its setting, for example a reinstall. It is listed in the audit log." },
         "card_missing": { "title": "The SPAN card is not in the box", "text": "{{card}} was unplugged or removed. Plug it back in and the box sets it up again, or choose another card.", "info": "The box knows the card by its hardware address {{mac}}." },
         "not_applied": { "title": "The SPAN port could not be set up", "text": "The box tried to set up {{card}} and undid it to keep its own connection safe.", "info": "Nothing was changed. If this keeps happening, choose another card." },
+        "host_error": { "title": "The box could not reach its network service", "text": "Vedette keeps trying to set up {{card}}.", "info": "Re-apply now tries at once." },
         "card_blocked": { "title": "{{card}} cannot be the SPAN port now" },
         "edited": { "title": "The SPAN port file was changed by hand", "text": "The box leaves a changed file alone, so it does not set up {{card}}.", "info": "Remove the file, then choose the port again." },
         "newer_file": { "title": "A newer Vedette set up this SPAN port", "text": "This version leaves it as it is. Update Vedette to manage it again." },

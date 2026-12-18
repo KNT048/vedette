@@ -1461,11 +1461,13 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 	} else {
 		d.span = nil
 	}
+	applied := false // net.span ran in this save: only then does the host have an intent for the card
 	return h.act(ctx, c, action, target, detail, func(ctx context.Context, id, actor string) error {
 		if iface != cur && listed {
 			var err error
 			if unmanaged {
 				err = h.applySpan(ctx, id, actor, iface)
+				applied = err == nil
 			} else {
 				err = h.apply(ctx, id, actor, d, nil)
 			}
@@ -1478,7 +1480,7 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 		}
 		// A person's save: the card is set up as saved (the upkeep must not ask again before the host has looked), or, for a card that
 		// is not in the box, nothing is known and the upkeep may propose it when it is lost.
-		if sp.Enabled && iface != "" && listed {
+		if applied && sp.Enabled && iface != "" {
 			h.setProposal(ctx, &spanProposal{Card: iface, Result: proposalDone, At: h.now()})
 		} else {
 			h.setProposal(ctx, nil)

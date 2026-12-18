@@ -338,7 +338,7 @@ export const SpanStatus = z.object({
 })
 export const SpanOS = z.object({
   status: z.enum(['ok', 'healed', 'restoring', 'card_missing', 'blocked', 'contested', 'has_address']).describe('How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address'),
-  reason: z.string().nullable().describe('blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code'),
+  reason: z.string().nullable().describe('blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code'),
   card: z.string().nullable(), mac: z.string().nullable(), since: ts.nullable(),
   action: z.enum(['reapply', 'take_back', 'choose_card']).nullable().describe('The one thing a person can do here; null = nothing in the app'),
 }).describe('The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying')

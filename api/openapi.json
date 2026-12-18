@@ -12458,7 +12458,7 @@
                               "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
                             },
                             "reason": {
-                              "description": "blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
                               "type": [
                                 "string",
                                 "null"
@@ -13023,7 +13023,7 @@
                               "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
                             },
                             "reason": {
-                              "description": "blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
                               "type": [
                                 "string",
                                 "null"
@@ -13585,7 +13585,7 @@
                               "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
                             },
                             "reason": {
-                              "description": "blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
                               "type": [
                                 "string",
                                 "null"
@@ -14158,7 +14158,7 @@
                               "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
                             },
                             "reason": {
-                              "description": "blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
                               "type": [
                                 "string",
                                 "null"
@@ -14745,7 +14745,7 @@
                               "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
                             },
                             "reason": {
-                              "description": "blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
                               "type": [
                                 "string",
                                 "null"
@@ -15288,7 +15288,7 @@
                               "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
                             },
                             "reason": {
-                              "description": "blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
                               "type": [
                                 "string",
                                 "null"
@@ -15831,7 +15831,7 @@
                               "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
                             },
                             "reason": {
-                              "description": "blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
                               "type": [
                                 "string",
                                 "null"
@@ -16405,7 +16405,7 @@
                               "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
                             },
                             "reason": {
-                              "description": "blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
                               "type": [
                                 "string",
                                 "null"
@@ -17043,7 +17043,7 @@
                               "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
                             },
                             "reason": {
-                              "description": "blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
                               "type": [
                                 "string",
                                 "null"
@@ -17586,7 +17586,7 @@
                               "description": "How the box keeps its SPAN port: ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
                             },
                             "reason": {
-                              "description": "blocked: not_applied | edited | newer_file | network_manager | no_networkd | a span_block code",
+                              "description": "blocked: not_applied | host_error | edited | newer_file | network_manager | no_networkd | a span_block code",
                               "type": [
                                 "string",
                                 "null"

@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -147,6 +149,72 @@ func TestNetworkSpanUpkeepRestoresTheSavedCard(t *testing.T) {
 	}
 }
 
+// A second loss is healed too: the record of the first attempt is cleared once the host has looked (not none), so a later none is
+// proposed afresh, one net.span and one row per loss, and nothing in between.
+func TestNetworkSpanUpkeepHealsASecondLoss(t *testing.T) {
+	t.Parallel()
+	e := newNetEnv(t, netOpts{stepSpan: true})
+	e.unmanaged()
+	e.saveSpan(true, "eth1")
+	e.spanAgain()
+	e.tick()
+	e.tick()
+	if e.spanCalls() != 1 {
+		t.Fatalf("calls %d, want 1", e.spanCalls())
+	}
+	e.spanAgain() // the host has looked: ok
+	e.tick()
+	e.tick()
+	if e.spanCalls() != 1 {
+		t.Fatalf("calls %d after the host looked", e.spanCalls())
+	}
+	// A reinstall that removes the host's state directory too: no intent, no file, status none again.
+	e.m.RemoveRoot(spanNetFile)
+	if err := os.Remove(filepath.Join(e.m.State, "net-intent.json")); err != nil {
+		t.Fatal(err)
+	}
+	e.spanAgain()
+	e.tick()
+	if e.spanCalls() != 2 {
+		t.Fatalf("calls %d, want one more for the second loss", e.spanCalls())
+	}
+	e.tick()
+	e.tick()
+	e.spanAgain()
+	e.tick()
+	if e.spanCalls() != 2 {
+		t.Fatalf("calls %d: the upkeep went on after the second restore", e.spanCalls())
+	}
+	e.wantActions("network.span_restored", "network.span_restored")
+	if _, err := e.m.ReadRoot(spanNetFile); err != nil {
+		t.Fatalf("the file is not back: %v", err)
+	}
+}
+
+// A save that asks the host for nothing (the card is already the one set up) did not give the host an intent, so it must not count as an
+// attempt: the upkeep still gives the host the card.
+func TestNetworkSpanSaveWithNoHostCallLeavesTheUpkeepArmed(t *testing.T) {
+	t.Parallel()
+	e := newNetEnv(t, netOpts{stepSpan: true})
+	e.unmanaged()
+	e.spanAgain()
+	wantOK(t, e.admin.put("/core/network/span", spanBody(nil)), 200) // net.span: file and intent
+	if e.spanCalls() != 1 {
+		t.Fatalf("calls %d", e.spanCalls())
+	}
+	if err := os.Remove(filepath.Join(e.m.State, "net-intent.json")); err != nil { // the intent is lost, the file stays
+		t.Fatal(err)
+	}
+	wantOK(t, e.admin.put("/core/network/span", spanBody(map[string]any{"cpu_percent": 30})), 200)
+	if e.spanCalls() != 1 {
+		t.Fatalf("calls %d: the card is already set up, the save asks nothing", e.spanCalls())
+	}
+	e.tick() // the host has not looked since: it still says none
+	if e.spanCalls() != 2 {
+		t.Fatalf("calls %d: the upkeep did not give the host the card", e.spanCalls())
+	}
+}
+
 func TestNetworkSpanUpkeepRefusesOnceAndNeverLoops(t *testing.T) {
 	t.Parallel()
 	t.Run("a card that is not in the box", func(t *testing.T) {
@@ -259,7 +327,11 @@ func TestNetworkSpanUpkeepFailsOpen(t *testing.T) {
 		t.Fatalf("calls %d, want 10", e2.spanCalls())
 	}
 	e2.wantActions("network.span_restore_failed")
-	e2.wantSpanOS("blocked", "not_applied", "reapply")
+	e2.wantSpanOS("blocked", "host_error", "reapply") // the host could not be reached: not "undone", and asked again later
+	e2.fault.spanErr.Store(errBox{})
+	e2.clock.Advance(11 * time.Minute)
+	e2.tick()
+	e2.wantActions("network.span_restore_failed", "network.span_restored")
 }
 
 func TestNetworkSpanUpkeepNeverActs(t *testing.T) {

@@ -112,3 +112,23 @@ func TestContract_NetRelease_AReleaseOnRemoveKeepsTheChoiceAndAReinstallSetsTheC
 		t.Fatalf("the card was not set again: %q", got)
 	}
 }
+
+// The package's release with no intent and no recorded owner (the files were lost) still takes the host's own keyfile away: it
+// names its card itself, and with NetworkManager stopped no nmcli is needed.
+func TestContract_NetRelease_ARemoveWithNoIntentStillTakesTheHostsKeyfileAway(t *testing.T) {
+	t.Parallel()
+	h := startHeal(t, nil)
+	h.m.WriteRoot(keyfile, "# vedette-span format=1 owner=nm\n[connection]\nid=vedette-span\n\n[ethernet]\nmac-address=02:00:00:00:00:02\n")
+	h.m.WriteRoot(companion, "# vedette-span-companion format=1\n[Match]\nPermanentMACAddress=02:00:00:00:00:02\n\n[Link]\nUnmanaged=yes\n")
+	if err := h.o.ReleaseNetwork(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{keyfile, companion} {
+		if got, _ := h.m.ReadRoot(f); got != "" {
+			t.Fatalf("%s stayed: %q", f, got)
+		}
+	}
+	if len(h.m.Calls("nmcli")) != 0 {
+		t.Fatalf("nmcli ran with NetworkManager stopped: %v", h.m.Calls("nmcli"))
+	}
+}

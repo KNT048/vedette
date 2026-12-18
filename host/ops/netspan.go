@@ -739,6 +739,33 @@ func (o *Ops) changeSpan(ctx context.Context, prev, next []byte, cur, want strin
 		}
 		return o.writeIn(spanNetDir, spanNetName, b, 0o644)
 	}
+	// The host's own companion file (04-, Unmanaged=yes) sorts before the 05- file and would keep the card away from it: a switch
+	// to networkd removes it in the same write and puts it back if the change is undone. A file that is not the host's stays.
+	var companion []byte
+	if next != nil {
+		if cur, st := o.readNoFollowIn(spanNetDir, companionName, maxNetworkFile); st == fileOK && bytes.HasPrefix(cur, []byte(companionHeader)) {
+			companion = cur
+		}
+	}
+	putAll := func(b []byte) error {
+		if companion != nil {
+			if err := o.removeIn(spanNetDir, companionName); err != nil {
+				return err
+			}
+			if err := put(b); err != nil {
+				return errors.Join(err, o.writeIn(spanNetDir, companionName, companion, 0o644))
+			}
+			return nil
+		}
+		return put(b)
+	}
+	undoAll := func() error {
+		err := put(prev)
+		if companion != nil {
+			err = errors.Join(err, o.writeIn(spanNetDir, companionName, companion, 0o644))
+		}
+		return err
+	}
 	apply := func(ctx context.Context) error {
 		if _, code, err := o.exec(ctx, binNetworkctl, "reload"); err != nil || code != 0 {
 			return errors.New("networkctl reload failed")
@@ -756,9 +783,9 @@ func (o *Ops) changeSpan(ctx context.Context, prev, next []byte, cur, want strin
 	return o.guardedSpanWrite(ctx, spanWrite{
 		Ref:   o.netFacts().mgmtReference(cur, want),
 		Tool:  "systemd-networkd",
-		Put:   func() error { return put(next) },
+		Put:   func() error { return putAll(next) },
 		Apply: apply,
-		Undo:  func(ctx context.Context) error { return errors.Join(put(prev), apply(ctx)) }, // the file as it was, byte for byte, in whatever format
+		Undo:  func(ctx context.Context) error { return errors.Join(undoAll(), apply(ctx)) }, // the file as it was, byte for byte, in whatever format
 	})
 }
 
@@ -831,9 +858,24 @@ func (o *Ops) removeStale(ctx context.Context, own netOwn, kind, mac string, pre
 		}
 	}
 	if ow := own.Owner; ow != nil && ow.Kind != "" && ow.Kind != api.NetSpanOwnerNetworkd && (ow.Kind != kind || ow.MAC != mac) {
-		return o.removeKind(ctx, ow.Kind, ow.MAC, prev)
+		if f := o.removeKind(ctx, ow.Kind, ow.MAC, prev); f != nil {
+			return f
+		}
 	}
-	return nil
+	return o.removePrevOwner(ctx, own, kind, mac, prev)
+}
+
+// removePrevOwner removes the files of the owner a switch left and cleanPrev has not removed yet, so a person who changes or
+// clears the SPAN card between the switch and the cleanup leaves nothing of the earlier owner behind.
+func (o *Ops) removePrevOwner(ctx context.Context, own netOwn, kind, mac string, prev spanFile) *spanFailure {
+	ow := own.Owner
+	if ow == nil || ow.Prev == "" || ow.Prev == api.NetSpanOwnerNetworkd {
+		return nil
+	}
+	if ow.Prev == kind && ow.MAC == mac {
+		return nil // the card is going to that owner: its files are the new ones
+	}
+	return o.removeKind(ctx, ow.Prev, ow.MAC, prev)
 }
 
 // removeSpanAll is net.span with no card: every file of the host for the card goes.
@@ -842,9 +884,11 @@ func (o *Ops) removeSpanAll(ctx context.Context, own netOwn, prev spanFile, _ st
 		return f
 	}
 	if ow := own.Owner; ow != nil && ow.Kind != "" && ow.Kind != api.NetSpanOwnerNetworkd {
-		return o.removeKind(ctx, ow.Kind, ow.MAC, prev)
+		if f := o.removeKind(ctx, ow.Kind, ow.MAC, prev); f != nil {
+			return f
+		}
 	}
-	return nil
+	return o.removePrevOwner(ctx, own, "", "", prev)
 }
 
 const (

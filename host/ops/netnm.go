@@ -25,6 +25,7 @@ const (
 	maxNMLines   = 4096 // devices or profiles of one box: far more than any real one
 	nmStateUnmgd = "unmanaged"
 	nmStateConn  = "connected"
+	nmStateDisc  = "disconnected"
 	iffUp        = 1 // IFF_UP in /sys/class/net/<card>/flags
 )
 
@@ -362,9 +363,13 @@ func (o *Ops) cardEffectOf(card string, strict bool) cardState {
 // itself. A profile it cannot read as the host's is left, and the files go on being removed; the error says so.
 func (o *Ops) removeNM(ctx context.Context, mac string) error {
 	var errs []error
-	owned, err := o.ownsNMProfile(ctx, mac)
-	if err != nil {
-		errs = append(errs, err)
+	// With NetworkManager stopped nothing is loaded that could be left: the files alone are the host's, and no nmcli is needed.
+	var owned bool
+	if o.processRuns("NetworkManager") {
+		var err error
+		if owned, err = o.ownsNMProfile(ctx, mac); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	if owned {
 		if err := o.nmRun(ctx, "connection", "delete", nmProfile); err != nil {
@@ -412,7 +417,25 @@ func (o *Ops) tickNM(ctx context.Context, st nmState, card, mac string) (nmTick,
 	case !there:
 		return nmTickReapply, nil
 	}
-	return nmTickUp, nil
+	// The profile is there and autoconnects. A card with no carrier (state unavailable, or disconnected with the cable out)
+	// or one NetworkManager is already activating needs nothing: "up" would fail or wait, and the profile comes up by itself.
+	// Only a card another profile holds, or one that is disconnected with a carrier, is taken up.
+	d, _ := st.device(card)
+	switch {
+	case strings.HasPrefix(d.State, nmStateConn):
+		return nmTickUp, nil
+	case d.State == nmStateDisc && o.cardCarrier(card):
+		return nmTickUp, nil
+	}
+	return nmTickNothing, nil
+}
+
+// cardCarrier says whether the kernel shows a carrier on the card (sysfs "carrier" is 1). Unreadable is "no carrier".
+func (o *Ops) cardCarrier(card string) bool {
+	sys := openSysfs(o.d.Root)
+	defer sys.close()
+	v, ok := sys.read(card, "carrier")
+	return ok && strings.TrimSpace(v) == "1"
 }
 
 // companionRight says whether the companion file is there with the right text.

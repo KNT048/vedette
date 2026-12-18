@@ -32,6 +32,7 @@ const udevRules = "etc/udev/rules.d/60-vedette-span.rules"
 func nmBox(h *healEnv) {
 	h.m.WriteRoot("proc/77/comm", "NetworkManager\n")
 	h.m.WriteRoot("sys/class/net/eth1/flags", "0x1003\n")
+	h.m.WriteRoot("sys/class/net/eth1/carrier", "1\n")
 	h.m.WriteRoot("proc/sys/net/ipv6/conf/eth1/disable_ipv6", "1\n")
 	h.m.RuleText("nmcli", "connection up vedette-span", "", 0, "", "nmup")
 	h.m.RuleText("nmcli", "DEVICE,TYPE,STATE,CONNECTION device", nmDevOn, 0, "nmup", "")
@@ -392,5 +393,99 @@ func TestContract_NetOwners_TheNoWriteWhileSomethingElseWritesRowsOfTheMatrix(t 
 	h.settle(t)
 	if got, _ := h.m.ReadRoot(keyfile); got != "" || len(h.m.AllCalls()) != 0 {
 		t.Fatalf("a write while a change waits for confirmation: %q %v", got, h.m.AllCalls())
+	}
+}
+
+// The owner of the card changes for good (NetworkManager stops for the rest of the time and networkd holds the card): the host's
+// own 04- companion goes in the same write as the 05- file, so the new file takes effect at once; the earlier owner's keyfile
+// goes only after the new owner is seen in place twice more, and with NetworkManager stopped that needs no nmcli.
+func TestContract_NetOwners_ASwitchFromNetworkManagerToNetworkdWritesTheFileAtOnceAndCleansTheOldFilesLater(t *testing.T) {
+	t.Parallel()
+	h := startHeal(t, func(h *healEnv) { nmBox(h); h.putIntent(t, intentText(eth1Intent)) })
+	h.settle(t)
+	h.again(t)
+	if got, _ := h.m.ReadRoot(keyfile); got == "" {
+		t.Fatalf("no profile: span_os %+v", spanOSOf(t, h))
+	}
+	if _, err := h.m.ReadRoot(companion); err != nil {
+		t.Fatal("no companion")
+	}
+	h.m.RemoveRoot("proc/77/comm")
+	h.m.WriteRoot("proc/78/comm", "systemd-network\n")
+	h.m.WriteRoot("run/systemd/netif/links/3", "ADMIN_STATE=unmanaged\n")
+	h.settle(t)
+	h.again(t)
+	if got, err := h.m.ReadRoot(spanFile); err != nil || got != spanFileEth1 {
+		t.Fatalf("the networkd file: %q %v; own %s; span_os %+v", got, err, h.ownFile(), spanOSOf(t, h))
+	}
+	if _, err := h.m.ReadRoot(companion); err == nil {
+		t.Fatal("the companion stayed next to the networkd file")
+	}
+	if got, _ := h.m.ReadRoot(keyfile); got == "" {
+		t.Fatal("the earlier owner's keyfile went before the new owner was seen in place")
+	}
+	for range 4 {
+		h.again(t)
+	}
+	if got, _ := h.m.ReadRoot(keyfile); got != "" {
+		t.Fatalf("the keyfile stayed: own %s", h.ownFile())
+	}
+	if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 {
+		t.Fatalf("the networkd file went: %q", got)
+	}
+	if strings.Contains(h.ownFile(), `"prev"`) && !strings.Contains(h.ownFile(), `"prev":""`) {
+		t.Fatalf("the earlier owner is still recorded: %s", h.ownFile())
+	}
+}
+
+// The other way: a card networkd holds is taken over by NetworkManager; the networkd file goes once NetworkManager is in place.
+func TestContract_NetOwners_ASwitchFromNetworkdToNetworkManagerRemovesTheNetworkdFileLater(t *testing.T) {
+	t.Parallel()
+	h := startHeal(t, func(h *healEnv) {
+		h.putIntent(t, intentText(eth1Intent))
+		h.m.WriteRoot("proc/78/comm", "systemd-network\n")
+	})
+	h.settle(t)
+	h.again(t)
+	if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 {
+		t.Fatalf("no networkd file: %q; span_os %+v", got, spanOSOf(t, h))
+	}
+	nmBox(h)
+	h.m.RemoveRoot("run/systemd/netif/links/3")
+	h.putOwn(t, strings.Replace(h.ownFile(), `"consent":null`, `"consent":{"v":1,"at":"2026-11-09T12:00:00Z","via":"update","noticed":false}`, 1))
+	for range 8 {
+		h.settle(t)
+		h.again(t)
+		if got, _ := h.m.ReadRoot(spanFile); got == "" {
+			break
+		}
+	}
+	if got, _ := h.m.ReadRoot(spanFile); got != "" {
+		t.Fatalf("the networkd file stayed: own %s span_os %+v", h.ownFile(), spanOSOf(t, h))
+	}
+	if got, _ := h.m.ReadRoot(keyfile); got == "" {
+		t.Fatal("no NetworkManager profile")
+	}
+}
+
+// A person who clears the SPAN card between a switch and its cleanup leaves none of the earlier owner's files behind.
+func TestContract_NetOwners_ClearingTheCardAfterASwitchAlsoRemovesTheEarlierOwnersFiles(t *testing.T) {
+	t.Parallel()
+	h := startHeal(t, func(h *healEnv) { nmBox(h); h.putIntent(t, intentText(eth1Intent)) })
+	h.settle(t)
+	h.again(t)
+	h.m.RemoveRoot("proc/77/comm")
+	h.m.WriteRoot("proc/78/comm", "systemd-network\n")
+	h.m.WriteRoot("run/systemd/netif/links/3", "ADMIN_STATE=unmanaged\n")
+	h.settle(t)
+	h.again(t)
+	if got, _ := h.m.ReadRoot(spanFile); got == "" {
+		t.Fatalf("no switch: %s", h.ownFile())
+	}
+	h.final(t, "net.span", api.NetSpanArgs{}, api.StatusSucceeded, "")
+	for _, f := range []string{spanFile, keyfile, companion} {
+		if got, _ := h.m.ReadRoot(f); got != "" {
+			t.Fatalf("%s stayed: %q", f, got)
+		}
 	}
 }

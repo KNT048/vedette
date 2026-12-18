@@ -1,8 +1,10 @@
 package ops
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/host/api"
@@ -93,7 +95,12 @@ func (o *Ops) releaseOS(ctx context.Context, own netOwn, mac string) error {
 	if mac == "" && own.Owner != nil {
 		mac = own.Owner.MAC
 	}
-	if mac != "" && (o.processRuns("NetworkManager") || (own.Owner != nil && (own.Owner.Kind == api.NetSpanOwnerNM || own.Owner.Prev == api.NetSpanOwnerNM))) {
+	fromFile := false
+	if mac == "" {
+		mac = o.nmKeyfileMAC() // the intent file may be lost: the host's own keyfile still names its card
+		fromFile = mac != ""
+	}
+	if mac != "" && (fromFile || o.processRuns("NetworkManager") || (own.Owner != nil && (own.Owner.Kind == api.NetSpanOwnerNM || own.Owner.Prev == api.NetSpanOwnerNM))) {
 		if err := o.removeNM(rctx, mac); err != nil {
 			errs = append(errs, err)
 		}
@@ -104,4 +111,22 @@ func (o *Ops) releaseOS(ctx context.Context, own netOwn, mac string) error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
+}
+
+// nmKeyfileMAC is the permanent address in the host's own NetworkManager keyfile ("" when there is none, it is not the host's or
+// the address is not one).
+func (o *Ops) nmKeyfileMAC() string {
+	cur, st := o.readNoFollowIn(nmDir, nmFile, maxNMKeyfile)
+	if st != fileOK || !bytes.HasPrefix(cur, []byte(nmKeyHeader)) {
+		return ""
+	}
+	for line := range strings.SplitSeq(string(cur), "\n") {
+		if v, ok := strings.CutPrefix(line, "mac-address="); ok {
+			v = strings.ToLower(strings.TrimSpace(v))
+			if validMAC(v) {
+				return v
+			}
+		}
+	}
+	return ""
 }

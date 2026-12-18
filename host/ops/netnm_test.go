@@ -386,6 +386,7 @@ func TestRemoveNMOwned(t *testing.T) {
 	ctx := tctx(t)
 	k := newCmdKit(t)
 	k.networkdRuns(t)
+	put(t, k.root, "proc/8/comm", "NetworkManager\n")
 	k.stage(t, binNmcli, "netplan-eth0\nvedette-span\n", 0, nmArgvProfiles...)
 	k.stage(t, binNmcli, nmOwnOK, 0, nmArgvOwn...)
 	put(t, k.root, nmDir+"/"+nmFile, string(renderNMKeyfile(testMAC)))
@@ -409,6 +410,26 @@ func TestRemoveNMOwned(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(k.root, spanNetDir, companionName)); err != nil {
 		t.Fatal("a person's companion was removed")
+	}
+}
+
+// With NetworkManager stopped nothing is loaded: the host's files go and no nmcli runs, so the removal can finish.
+func TestRemoveNMWithNetworkManagerStopped(t *testing.T) {
+	t.Parallel()
+	ctx := tctx(t)
+	k := newCmdKit(t)
+	put(t, k.root, nmDir+"/"+nmFile, string(renderNMKeyfile(testMAC)))
+	put(t, k.root, spanNetDir+"/"+companionName, string(renderCompanion(testMAC)))
+	if err := k.o.removeNM(ctx, testMAC); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{nmDir + "/" + nmFile, spanNetDir + "/" + companionName} {
+		if _, err := os.Stat(filepath.Join(k.root, f)); err == nil {
+			t.Errorf("%s left", f)
+		}
+	}
+	if c := k.calls(t); len(c) != 0 {
+		t.Fatalf("calls %v", c)
 	}
 }
 
@@ -440,6 +461,31 @@ func TestTickNM(t *testing.T) {
 	k.stage(t, binNmcli, "", 1, nmArgvProfiles...)
 	if _, err := k.o.tickNM(ctx, other, "eth1", testMAC); err == nil {
 		t.Fatal("a failed profile read was taken as 'missing'")
+	}
+}
+
+// A card with no carrier, or one NetworkManager is activating, is left to autoconnect: no "up", nothing for the flap guard.
+func TestTickNMLeavesACardThatCannotActivate(t *testing.T) {
+	t.Parallel()
+	ctx := tctx(t)
+	k := newCmdKit(t)
+	k.stage(t, binNmcli, "netplan-span\nvedette-span\n", 0, nmArgvProfiles...)
+	for _, state := range []string{"unavailable", "connecting (getting IP configuration)", "disconnected"} {
+		st := nmState{Devices: []nmDevice{{Name: "eth1", State: state}}}
+		if a, err := k.o.tickNM(ctx, st, "eth1", testMAC); err != nil || a != nmTickNothing {
+			t.Errorf("%s, no carrier: %v %v", state, a, err)
+		}
+	}
+	put(t, k.root, "sys/class/net/eth1/carrier", "1\n")
+	for _, state := range []string{"unavailable", "connecting (getting IP configuration)"} {
+		st := nmState{Devices: []nmDevice{{Name: "eth1", State: state}}}
+		if a, _ := k.o.tickNM(ctx, st, "eth1", testMAC); a != nmTickNothing {
+			t.Errorf("%s with carrier: %v", state, a)
+		}
+	}
+	st := nmState{Devices: []nmDevice{{Name: "eth1", State: "disconnected"}}}
+	if a, _ := k.o.tickNM(ctx, st, "eth1", testMAC); a != nmTickUp {
+		t.Errorf("disconnected with carrier: %v", a)
 	}
 }
 

@@ -141,6 +141,15 @@ type matchSet struct {
 	fwMu         sync.Mutex
 	fwVendors    map[string][]string
 	matchSetOnce // the distribution's rows and the exploited names the coverage reads (coverjudge.go)
+	// outside says some entry is outside the reporting window (Vuln.OutsideWindow); hold is the devices that read such an entry, by
+	// CVE (windowHolds): no other device reads it.
+	outside bool
+	hold    map[string]map[string]bool
+}
+
+// reads says whether device id reads entry i: every entry inside the reporting window, and one outside it only where a finding holds it.
+func (m *matchSet) reads(i int, id string) bool {
+	return !m.vulns[i].OutsideWindow || m.hold[m.vulns[i].CVE][id]
 }
 
 // cveSetOnce is the set's CVEs, computed once per pass.
@@ -172,6 +181,7 @@ func (m *matchSet) entryHash(i int) ([32]byte, bool) {
 func newMatchSet(vulns []Vuln) *matchSet {
 	m := &matchSet{vulns: vulns, byVendor: map[string][]int{}, byPkg: map[string][]int{}}
 	for i, v := range vulns {
+		m.outside = m.outside || v.OutsideWindow
 		if v.Vendor != "" || v.Product != "" || len(entryVendors(v)) == 0 {
 			m.listed = append(m.listed, i)
 			continue
@@ -192,7 +202,7 @@ func newMatchSet(vulns []Vuln) *matchSet {
 
 // forDevice is the entries the matcher reads for a, in list order.
 func (m *matchSet) forDevice(a Asset) []Vuln {
-	if len(m.listed) == len(m.vulns) {
+	if len(m.listed) == len(m.vulns) && !m.outside {
 		return m.vulns
 	}
 	if out := pick(m.vulns, m.devIdx(a)); out != nil {
@@ -203,6 +213,15 @@ func (m *matchSet) forDevice(a Asset) []Vuln {
 
 // devIdx is forDevice as indexes into the set.
 func (m *matchSet) devIdx(a Asset) []int {
+	at := m.byDevice(a)
+	if m.outside {
+		at = slices.DeleteFunc(at, func(i int) bool { return !m.reads(i, a.ID) })
+	}
+	return at
+}
+
+// byDevice is devIdx before the reporting window: the entries that can concern a by what it runs.
+func (m *matchSet) byDevice(a Asset) []int {
 	if len(m.listed) == len(m.vulns) {
 		at := make([]int, len(m.vulns))
 		for i := range at {

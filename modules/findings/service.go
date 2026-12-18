@@ -557,22 +557,15 @@ func (s *Service) matchDevice(ctx context.Context, assetID string) (res UpsertRe
 	if err != nil {
 		return UpsertResult{}, err
 	}
-	vulns, outside, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, pinned))
+	win, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, pinned), assetID)
 	if err != nil {
 		return UpsertResult{}, fmt.Errorf("findings: reading the catalogue: %w", err)
 	}
 	ph.mark("catalogue")
-	closed, err := s.closeOutside(ctx, assetID, outside)
-	if err != nil {
-		return UpsertResult{}, err
-	}
-	ph.mark("close_outside")
-	set := newMatchSet(vulns)
-	dev := set.forDevice(a)
+	dev := win.set().forDevice(a)
 	a.winList = dev
 	ph.mark("entries")
-	res, err = s.upsert(ctx, a, dev, cveSet(vulns), nil, true)
-	res.Closed += closed
+	res, err = s.upsert(ctx, a, dev, cveSet(win.vulns), nil, true)
 	if err != nil {
 		return res, err
 	}
@@ -969,11 +962,11 @@ func (s *Service) matchOne(ctx context.Context, assetID, cve string) (Asset, Mat
 	if !ok {
 		return Asset{}, MatchResult{}, false, nil
 	}
-	vulns, _, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, []string{cve}))
+	win, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, []string{cve}), assetID)
 	if err != nil {
 		return Asset{}, MatchResult{}, false, fmt.Errorf("findings: reading the catalogue: %w", err)
 	}
-	dev := newMatchSet(vulns).forDevice(a)
+	dev := win.set().forDevice(a)
 	i := slices.IndexFunc(dev, func(v Vuln) bool { return v.CVE == cve })
 	if i < 0 {
 		return Asset{}, MatchResult{}, false, nil

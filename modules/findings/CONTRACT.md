@@ -133,7 +133,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   longer reads its CVE. "Gone"
   closes an open finding as `patched` when something changed on the device (`version_moved`, `software_removed`, `distro_fixed`,
   `scan_clear`) and as `not_relevant` when only data changed (`data_corrected`), a person said the software is not installed
-  (`not_installed`), the CVE left the reporting window (`outside_window`, M-15) or the shared feed withdrew the only reading that
+  (`not_installed`), an earlier release's close when the CVE left the reporting window (`outside_window`, M-15: no longer made) or the shared feed withdrew the only reading that
   opened it (`shared_research_withdrawn`, P-14). The Handled list leaves out what Vedette closed by correcting its own match (`data_corrected` or `shared_research_withdrawn` by Vedette: never
   a flaw someone handled) unless asked (`corrections=true`), and counts it under the same filters (`HandledList.corrections`;
   `TestHandled_LeavesOutVedettesMatchCorrections`). When the match's proof explains Vedette's close (the distribution's fixed package release, its word on the package),
@@ -196,8 +196,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   opened it, a version moved to one the gate proves not affected);
   `goneTrigger` and `recheckTrigger` build the only triggers that close a finding the match no longer detects (`TrGone`) or keep a
   close made before the gate (`TrRecheck`), and they close only on that answer (anything else is held, M-3a); `checkVerdictOf` is the
-  only way a check of the box's own is settled "not affected" (a vendor's CSAF or OpenVEX statuses through the gate). The reporting
-  window's exit (`window.go`, `outside_window`, M-15) is the one other `TrGone`, and the state machine (`transition.go`) only lists
+  only way a check of the box's own is settled "not affected" (a vendor's CSAF or OpenVEX statuses through the gate); the reporting
+  window closes nothing (M-15), and the state machine (`transition.go`) only lists
   and applies triggers (`TriggerKinds`, its `case`s). Every other step only states evidence (`Proof`, `Blocker`): a matcher step that returns "not
   affected" (`outNotAffected`) carries what the gate reads (`Match.gate`). Research other boxes shared is a proof of its own format
   (`FormatCommunity`, `ProofSource.Community`: the feed's item) that no kind may come from (`kindFormats`): `Gate` takes its "not
@@ -611,15 +611,19 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **M-15 The reporting window.** Feeds marks a catalogue CVE of the match set that is outside its reporting window (feeds INV-34:
   published before the last 12 months, no exploited-list entry, no exploited signal, no public exploit dated in the last 12 months, no
   intrusion alert of this network naming it in the last 12 months, and
-  CVEs of every age not reported): `Vuln.OutsideWindow`. The matcher never reads such an entry (`inWindow`, in the pass, the match of
-  one device and `matchOne`): it is no finding and no question (not "undecided": out of scope). Every detected finding of it goes away
-  through Transition as `not_relevant` via `outside_window` by Vedette (`closeOutside`, before the devices are matched; its event and
-  audit row like any close), unless a safe check proved it or a person confirmed it (`proofHolds`: a flaw proved on the device is
-  reported whatever its age). Nothing is deleted: the finding opens again when its CVE is back inside the window and the match detects
-  it. Its pin keeps the CVE's data in the catalogue, never inside the window. An exploited CVE whose evidence is more than ten years old
-  is inside the window and is no `outside_window` close: the matcher opens nothing for it and holds what is open (INV-14z).
-  `TestWindow_AFindingOutsideTheWindowClosesAndOpensAgain`,
-  `TestWindow_AConfirmedFindingStaysOpen`, `TestWindow_NoQuestionAndCountedApart`.
+  CVEs of every age not reported): `Vuln.OutsideWindow`. The window decides which CVEs may open something new, never that a finding
+  goes: the matcher reads such an entry only on a device that holds a finding of it (`windowHolds`: open, still detected, or closed as
+  `outside_window` by an earlier release; in the pass, the match of one device and `matchOne`, through `matchSet.reads`). There the
+  finding is judged as any other and leaves only through the match and the closing gate (`version_moved` or `software_removed` with
+  credit, held while nothing proves it gone, M-3a); nothing closes because a CVE grew old, and a proved or confirmed flaw stays
+  reported whatever its age. On every other device the CVE is no finding and no question (not "undecided": out of scope): a device that
+  runs the same version but has no finding of it gets none. A finding an earlier release closed as `outside_window` while the device
+  was still affected opens again at the next match (`detected_again`, with the note that it was closed only because the CVE grew older
+  than the reporting window, in its event, history and audit row). Its pin keeps the CVE's data in the catalogue and the
+  distributions' rows of the devices' packages (feeds INV-22a, INV-34), never puts it inside the window for other devices. An
+  exploited CVE whose evidence is more than ten years old is inside the window: the matcher opens nothing for it and holds what is
+  open (INV-14z). `TestWindow_AFindingLeavesOnlyByTheMatch`, `TestWindow_AFindingTheWindowClosedOpensAgain`,
+  `TestWindow_AnOldCVEOpensNothingNew`, `TestWindow_AConfirmedFindingStaysOpen`, `TestWindow_NoQuestionAndCountedApart`.
 
 ## Possible findings and the check of their advisories
 
@@ -1755,7 +1759,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   sentence ("CVE-… was published on …, and the latest evidence that it is exploited or has a public exploit dates from …, both more than
   10 years ago …") and a
   gate step (`prodEvidenceAged`) that names the cause `evidence_aged`: an open finding stays open, held, never closed, and never through
-  the reporting window's close (M-15's `closeOutside` reads the window's mark only). A CVE on no exploited list and with no public
+  the reporting window (M-15, which closes nothing). A CVE on no exploited list and with no public
   exploit keeps the 12 months of the reporting window (feeds INV-34). `TestSilence_AnExploitedCVEWhoseEvidenceIsTenYearsOld`,
   `TestSilence_AnOpenFindingOfARuledOutPairIsHeldNeverClosed`. A person's answer holds against each of the rules of what the match no
   longer opens (INV-14's unlisted release, INV-14y, INV-14z): a pair one of them rules out is listed apart (`MatchResult.Silenced`), and

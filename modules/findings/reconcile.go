@@ -679,16 +679,12 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	if err != nil {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: %w", err))...)
 	}
-	vulns, outside, err := s.matchSet(ctx, NewMatchScope(assets, pinned))
+	win, err := s.matchSet(ctx, NewMatchScope(assets, pinned), "")
 	if err != nil {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: reading the catalogue: %w", err))...)
 	}
-	if n, err := s.closeOutside(ctx, "", outside); err != nil { // before the devices: their writes then read the findings as closed
-		failed = append(failed, fmt.Errorf("findings: reconcile: the reporting window: %w", err))
-	} else {
-		res.Closed += n
-	}
-	in := passInput{set: newMatchSet(vulns), ok: true, shadow: s.gateShadow.Load()}
+	vulns := win.vulns
+	in := passInput{set: win.set(), ok: true, shadow: s.gateShadow.Load()}
 	if s.cfg.HaveSince != nil {
 		if in.since, err = s.cfg.HaveSince(ctx); err != nil {
 			in.ok = false // every device is matched; its write reports the error
@@ -768,7 +764,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	s.stamps.keepOnly(matched)
 	if len(vulns) > 0 {
 		// A pass that could not count every device records nothing: the last complete coverage stands until a pass counts them all.
-		if missing := s.covers.pass(covered, s.now().UTC(), len(outside), in.shadow); len(missing) > 0 {
+		if missing := s.covers.pass(covered, s.now().UTC(), win.aside, in.shadow); len(missing) > 0 {
 			s.cfg.Log.WarnContext(ctx, "findings: the pass could not count every device; the last complete coverage stands", "devices", missing)
 		} else if err := s.storeCoverage(ctx); err != nil { // counts only: the pass's writes stand
 			if ctx.Err() != nil {

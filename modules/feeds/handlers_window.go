@@ -29,8 +29,9 @@ func (h *FeedHandlers) FeedsGetFeedsWindow(ctx context.Context) (*oas.FeedsGetFe
 }
 
 // FeedsPutFeedsWindow implements PUT /feeds/window (admin): report CVEs of every age, or the window (the default). A change is audited
-// and makes findings match again at once: switched off, the older CVEs are outside the window from now on (their open findings close
-// as outside_window) and the pull job's prune drops them from the data at its next check; switched on, the next catalogue pulls read
+// and makes findings match again at once: switched off, the older CVEs are outside the window from now on (they open no new finding or
+// question; a finding of one stays and leaves only through the match, findings M-15) and the pull job's prune drops the ones no
+// finding pins from the data at its next check; switched on, the next catalogue pulls read
 // NVD's whole set and the CVE Program's whole list once more and keep every record (everyAgeOwed, recordsEveryAge).
 func (h *FeedHandlers) FeedsPutFeedsWindow(ctx context.Context, req *oas.FeedsPutFeedsWindowReq) (*oas.FeedsPutFeedsWindowOK, error) {
 	if err := h.s.ready(ctx); err != nil {

@@ -902,7 +902,7 @@ describe('feeds: which CVEs the box reports (S-FEED-4)', () => {
     expect(screen.getByText(/^Changed by /)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('switch', { name: 'Report CVEs of every age' }))
     dlg = await screen.findByRole('dialog', { name: 'Report only the last 12 months and exploited CVEs?' })
-    expect(within(dlg).getByText(/close as outside the reporting window/)).toBeInTheDocument()
+    expect(within(dlg).getByText(/Findings Vedette already found stay/)).toBeInTheDocument()
     await userEvent.click(within(dlg).getByRole('button', { name: 'Switch off' }))
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Report CVEs of every age' })).not.toBeChecked())
     await expectNoA11yViolations()

@@ -1309,8 +1309,8 @@ type Handler interface {
 	// FeedsPutFeedsWindow implements feeds_put_feeds_window operation.
 	//
 	// Report CVEs of every age, or only the last 12 months and older ones exploited in the wild (the
-	// default). Switched off, the older CVEs leave the data and their open findings close as outside the
-	// reporting window.
+	// default). Switched off, the older CVEs raise no new findings or questions, a finding already found
+	// stays until the device is no longer affected, and the older CVEs no finding needs leave the data.
 	//
 	// PUT /feeds/window
 	FeedsPutFeedsWindow(ctx context.Context, req *FeedsPutFeedsWindowReq) (*FeedsPutFeedsWindowOK, error)

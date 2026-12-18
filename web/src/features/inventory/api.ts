@@ -9,8 +9,11 @@ import type {
   AddDeviceInput, AddDeviceResult, AgentKind, AgentReport, AgentsResponse, CatalogResponse, CreateTokenResult, DeviceDetail, DevicesResponse, DeviceSourcesView,
   ImportResult, InventorySettings, KeepSeparateInput, MergeChoice, MergeInput, MergePreview, RegularScan, SamePairs, SampleResult, Sensor, SensorPatch, SensorsResponse, SettingsInput, SettingsSaved, SourcesInput, SourcesState, SnmpResponse, SplitInput,
   DeviceSnmp, DeviceSnmpInput, DetectedField, SnmpCheckResult,
-  WazuhConnection, WazuhInput, WazuhTestResult,
+  WazuhConnection, WazuhInput, WazuhTestResult, AppliedValue, IdentityGate,
 } from './types'
+
+/** A field of the identity an applying source can show (INV-67). */
+export type AppliedField = 'vendor' | 'model' | 'os' | 'kind'
 
 /** The device page reads its device again every minute while it is open, so "last seen", a new agent report and its software show
  *  without a reload (the lists keep their page: their page lives in the URL). */
@@ -139,6 +142,9 @@ export function useDeviceAction(id: string) {
     useDetected: useMutation({ mutationFn: (b: { field: DetectedField; detected: string }) => api.post<WithOutcome>(`${base}/differs/${b.field}/use`, { detected: b.detected }).then(follow), onSuccess: inv }),
     /** INV-65: Not this, for the suggestion read from one kind of text (a different value later is a new suggestion). */
     dismissSuggestion: useMutation({ mutationFn: (kind: string) => api.post<WithOutcome>(`${base}/suggestions/${kind}/dismiss`).then(follow), onSuccess: inv }),
+    /** INV-67: Not this of a value an applying source shows (its value_key), and its Undo. */
+    notThis: useMutation({ mutationFn: (b: { field: AppliedField; source: AppliedValue['source']; value_key: string }) => api.post<WithOutcome>(`${base}/identity/${b.field}/not-this`, { source: b.source, value_key: b.value_key }).then(follow), onSuccess: inv }),
+    undoNotThis: useMutation({ mutationFn: (b: { field: AppliedField; source: AppliedValue['source']; value_key: string }) => api.post<WithOutcome>(`${base}/identity/${b.field}/not-this/undo`, { source: b.source, value_key: b.value_key }).then(follow), onSuccess: inv }),
     keepEntered: useMutation({ mutationFn: (b: { field: DetectedField; detected: string }) => api.post(`${base}/differs/${b.field}/keep`, { detected: b.detected }), onSuccess: inv }),
     patch: useMutation({ mutationFn: (b: { name?: string; kind?: AssetKind; fragile?: boolean; regular_scan?: RegularScan; notes?: string; os?: string }) => api.patch<WithOutcome>(base, b).then(follow), onSuccess: inv }),
     addSoftware: useMutation({ mutationFn: (b: Omit<AddDeviceInput, 'name' | 'ip'>) => api.post<WithOutcome<{ kev_cves: number }>>(`${base}/software`, b).then(follow), onSuccess: inv }),
@@ -290,3 +296,16 @@ export function useDeviceSnmpActions(id: string) {
   }
 }
 
+
+/** INV-67: each applying source's field and what people answered about its values (the Recog card under the switch). */
+export function useIdentityGates(enabled = true) {
+  return useQuery({ queryKey: ['inventory', 'identity-gates'], queryFn: () => api.get<{ items: IdentityGate[] }>('/inventory/identity/gates'), enabled })
+}
+/** An admin lets a demoted field apply again (POST …/reset). */
+export function useResetIdentityGate() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (g: Pick<IdentityGate, 'source' | 'field'>) => api.post<IdentityGate>(`/inventory/identity/gates/${g.source}/${g.field}/reset`),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['inventory', 'identity-gates'] }), qc.invalidateQueries({ queryKey: ['inventory'] })]),
+  })
+}

@@ -9,9 +9,9 @@ import type { DeviceRow, ListSoftware, SoftwareName } from './types'
 // (`source:snmp source:osquery`), different keys = both. The list is bounded (MaxListed = 2000) and loaded whole, so this runs in the client,
 // except `software:`: the list carries no software lines, so the server says which lines of which devices hold the words (SoftwareMatches).
 
-/** The six feeds a customer names (#849): DeviceRow.sources from the box (#855: osquery is a bound node key, wazuh an address the Wazuh
+/** The feeds a customer names (#849): DeviceRow.sources from the box (#855: osquery is a bound node key, wazuh an address the Wazuh
  *  connection delivered), so `source:osquery` and `source:wazuh` are exact. */
-export const SOURCES = ['snmp', 'osquery', 'wazuh', 'scan', 'passive', 'manual'] as const
+export const SOURCES = ['snmp', 'osquery', 'wazuh', 'scan', 'passive', 'manual', 'recog'] as const
 export type SourceToken = (typeof SOURCES)[number]
 export const feedsOfRow = (d: DeviceRow): ReadonlySet<SourceToken> => new Set(d.sources)
 
@@ -46,7 +46,8 @@ const mac = (s: string) => s.toLowerCase().replace(/[^0-9a-f]/g, '')
 
 /** The text one row is searched in. */
 function haystack(d: DeviceRow): string {
-  return [nameOf(d, kindLabel(d.kind)), d.hostname, d.ip, d.mac, d.vendor?.value, d.model?.value, d.os?.value].filter(Boolean).join(' ').toLowerCase()
+  return [nameOf(d, kindLabel(d.kind)), d.hostname, d.ip, d.mac, d.vendor?.value, d.model?.value, d.os?.value, d.applied?.vendor?.value, d.applied?.model?.value, d.applied?.os?.value]
+    .filter(Boolean).join(' ').toLowerCase()
 }
 
 /** Ids of the devices that may be the same machine as another (GET /inventory/possible-same), for `possible:same`. */

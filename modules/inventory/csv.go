@@ -592,6 +592,7 @@ func ipOwner(ctx context.Context, q querier, ip string) (string, error) {
 func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (io.Reader, error) {
 	// the CSV has no sources column; its risk column says what the marker says; when the markers cannot be read it is empty, and a
 	// risk filter is 503 risk_unavailable (filtered), never every device
+	f.withApplied = true
 	items, _, err := s.filtered(ctx, s.db.Reader(), f, 0, false, true, false)
 	if err != nil {
 		return nil, err
@@ -604,7 +605,9 @@ func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (
 	// is everything read, for people.
 	// network_scan is the stored network scan setting (on, off or default: not the value it resolves to) and regular_scan as stored, so
 	// a re-import keeps what holds the box back (off, never) and never turns a network scan on by itself.
-	b.WriteString("name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version,network_scan,regular_scan\r\n")
+	// vendor and model are what the row shows, a value an applying source gave too (INV-67); kind stays the device's type, because an
+	// import reads it back as a person's; not_confirmed names each value the page shows that no one confirmed ("vendor: Arista; kind: switch").
+	b.WriteString("name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version,network_scan,regular_scan,not_confirmed\r\n")
 	stored, err := storedScanSources(ctx, s.db.Reader())
 	if err != nil {
 		return nil, err
@@ -649,7 +652,22 @@ func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (
 		if netScan == "" {
 			netScan = "default"
 		}
-		cells := []string{deref(d.Hostname), ip, deref(d.MAC), d.Kind, obsValue(d.Vendor), obsValue(d.Model), obsValue(d.OS), strings.Join(sw, "; "), yesNo(d.Approved), yesNo(d.Fragile), d.Origin, src, conf, d.LastSeen, deref(d.UserName), riskWords(d.Risk), product, version, netScan, d.RegularScan}
+		vendor, model, osText := obsValue(d.Vendor), obsValue(d.Model), obsValue(d.OS)
+		var unconfirmed []string
+		if d.ShownApplied != nil {
+			for _, fv := range d.ShownApplied.Fields() {
+				unconfirmed = append(unconfirmed, fv[0]+": "+fv[1])
+			}
+			for _, x := range []struct {
+				v   *AppliedShown
+				out *string
+			}{{d.ShownApplied.Vendor, &vendor}, {d.ShownApplied.Model, &model}, {d.ShownApplied.OS, &osText}} {
+				if x.v != nil {
+					*x.out = x.v.Value
+				}
+			}
+		}
+		cells := []string{deref(d.Hostname), ip, deref(d.MAC), d.Kind, vendor, model, osText, strings.Join(sw, "; "), yesNo(d.Approved), yesNo(d.Fragile), d.Origin, src, conf, d.LastSeen, deref(d.UserName), riskWords(d.Risk), product, version, netScan, d.RegularScan, strings.Join(unconfirmed, "; ")}
 		for j, c := range cells {
 			if j > 0 {
 				b.WriteByte(',')

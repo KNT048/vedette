@@ -308,6 +308,8 @@
   "POST /inventory/devices/{id}/approve": "inventory",
   "POST /inventory/devices/{id}/differs/{field}/keep": "inventory",
   "POST /inventory/devices/{id}/differs/{field}/use": "inventory",
+  "POST /inventory/devices/{id}/identity/{field}/not-this": "inventory",
+  "POST /inventory/devices/{id}/identity/{field}/not-this/undo": "inventory",
   "POST /inventory/devices/{id}/ignore": "inventory",
   "POST /inventory/devices/{id}/keep-separate": "inventory",
   "POST /inventory/devices/{id}/merge": "inventory",

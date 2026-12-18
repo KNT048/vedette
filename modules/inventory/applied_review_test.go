@@ -3,6 +3,7 @@ package inventory
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -225,11 +226,11 @@ func TestMergeKeepsTheRejectedCount(t *testing.T) {
 	}
 }
 
-// A merge that folds two rejections of one value into one lifts a demotion, with an audit row.
+// A merge that folds two rejections of one value into one lifts a demotion of three, with an audit row.
 func TestMergeThatFoldsTwoRejectionsIsAudited(t *testing.T) {
 	t.Parallel()
 	e := newApplierEnv(t)
-	for _, id := range []string{"a", "b"} {
+	for _, id := range []string{"a", "b", "c"} {
 		e.device(id, "", "", "")
 		e.set(id, SourceRecog, val("model", "AX1", e.reading(id, "sysdescr", "fp1"), e.ts()))
 		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "model", "AX1", SourceRecog); err != nil {
@@ -298,57 +299,85 @@ func TestMalformedValueDoesNotWithdrawTheRest(t *testing.T) {
 	}
 }
 
-// A rejection counts against the source's window also after the window was reset, and also when it names the OS by its name.
+// A rejection counts against the source's window also after the window was reset, and also when it names the OS by its name. (The
+// AI layer: an admin's reset has Recog apply again from its readings at once, the AI layer only when it next answers.)
 func TestRejectionsCountAfterAResetAndByName(t *testing.T) {
 	t.Parallel()
 	e := newApplierEnv(t)
-	for _, id := range []string{"d0", "d1"} {
+	for _, id := range []string{"d0", "d1", "d2"} {
 		e.device(id, "", "", "")
-		e.set(id, SourceRecog, e.osLine("juniper|junos os", "Juniper Junos OS 15.1R7.9", "15.1R7.9", e.reading(id, "sysdescr", "fp1")),
-			val("model", "AX"+id, e.reading(id, "sysdescr", "fp2"), e.ts()))
+		h := e.text(id, "Acme "+id)
+		e.set(id, SourceAI, e.osLine("juniper|junos os", "Juniper Junos OS 15.1R7.9", "15.1R7.9", h), val("model", "AX"+id, h, e.ts()))
 	}
-	if _, err := e.svc.ResetIdentityGate(t.Context(), "op@example.test", SourceRecog, "model"); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{"d0", "d1"} {
-		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "model", "AX"+id, SourceRecog); err != nil {
+	for _, f := range []string{"model", "os"} {
+		if _, err := e.svc.ResetIdentityGate(t.Context(), "op@example.test", SourceAI, f); err != nil {
 			t.Fatal(err)
 		}
-		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "os", "Juniper Junos OS 18.4R1", SourceRecog); err != nil {
+	}
+	for _, id := range []string{"d0", "d1", "d2"} {
+		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "model", "AX"+id, SourceAI); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "os", "Juniper Junos OS 18.4R1", SourceAI); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, f := range []string{"model", "os"} {
-		if d, err := fieldDemoted(t.Context(), e.db.Reader(), SourceRecog, f); err != nil || !d {
-			t.Errorf("%s: two rejections did not demote it (%v)", f, err)
+		if d, err := fieldDemoted(t.Context(), e.db.Reader(), SourceAI, f); err != nil || !d {
+			t.Errorf("%s: three rejections did not demote it (%v)", f, err)
 		}
 	}
 }
 
-// Turning a rejection back asks Recog to read its texts again, so the value can apply without waiting for a new text.
-func TestUndoAsksForAPass(t *testing.T) {
+// Turning a rejection back reads the device again at once (its hook); only an undo that lifts a demotion also asks the next pass to
+// read every kept text again, since the field applies again on every device.
+func TestUndoAsksForAPassOnlyWhenItLifts(t *testing.T) {
 	t.Parallel()
 	e := newApplierEnv(t)
-	e.device("a1", "", "", "")
-	e.exec(`INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES ('pass:says', 'r1', ?1, 'system')`, e.ts())
-	if err := e.svc.RejectApplied(t.Context(), "op@example.test", "a1", "model", "AX100", SourceRecog); err != nil {
+	pass := func() {
+		e.exec(`INSERT OR REPLACE INTO inv_recog_state (key, value, updated_at, updated_by) VALUES ('pass:says', 'r1', ?1, 'system')`, e.ts())
+	}
+	passKept := func() bool { return e.count(`SELECT count(*) FROM inv_recog_state WHERE key = 'pass:says'`) == 1 }
+	for i := range 3 {
+		id := fmt.Sprintf("d%d", i)
+		e.device(id, "", "", "")
+		e.set(id, SourceRecog, val("model", fmt.Sprintf("AX%d00", i), e.reading(id, "sysdescr", "fp1"), e.ts()))
+	}
+	pass()
+	if err := e.svc.RejectApplied(t.Context(), "op@example.test", "d0", "model", "AX000", SourceRecog); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "a1", "model", "AX100", SourceRecog); err != nil {
+	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "d0", "model", "AX000", SourceRecog); err != nil {
 		t.Fatal(err)
 	}
-	if e.count(`SELECT count(*) FROM inv_recog_state WHERE key = 'pass:says'`) != 0 {
-		t.Error("the undo did not ask for a pass of the texts")
+	if !passKept() {
+		t.Error("an undo that lifted nothing asked for a pass over every text")
+	}
+	for i := range 3 {
+		if err := e.svc.RejectApplied(t.Context(), "op@example.test", fmt.Sprintf("d%d", i), "model", fmt.Sprintf("AX%d00", i), SourceRecog); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !e.gate(SourceRecog, "model").Demoted {
+		t.Fatal("3 of 3 did not demote")
+	}
+	pass()
+	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "d1", "model", "AX100", SourceRecog); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.WaitRecogPasses()
+	if passKept() {
+		t.Error("an undo that lifted a demotion did not ask for a pass")
 	}
 }
 
-// Taking back a "Not this" given by the OS name lifts exactly the count that rejection added to the window, so two such
-// answers that were both taken back leave the field applying.
+// Taking back a "Not this" given by the OS name lifts exactly the count that rejection added to the window, so three such
+// answers that were all taken back leave the field applying.
 func TestUndoByNameLiftsTheRejectionCount(t *testing.T) {
 	t.Parallel()
 	e := newApplierEnv(t)
 	const name = "Juniper Junos OS 15.1R7.9"
-	for _, id := range []string{"d0", "d1"} {
+	for _, id := range []string{"d0", "d1", "d2"} {
 		e.device(id, "", "", "")
 		e.set(id, SourceRecog, e.osLine("juniper|junos os", name, "15.1R7.9", e.reading(id, "sysdescr", "fp1")))
 		if err := e.svc.RejectApplied(t.Context(), "op@example.test", id, "os", name, SourceRecog); err != nil {
@@ -356,15 +385,15 @@ func TestUndoByNameLiftsTheRejectionCount(t *testing.T) {
 		}
 	}
 	if d, err := fieldDemoted(t.Context(), e.db.Reader(), SourceRecog, "os"); err != nil || !d {
-		t.Fatalf("two rejections did not demote the field (%v)", err)
+		t.Fatalf("three rejections did not demote the field (%v)", err)
 	}
-	for _, id := range []string{"d0", "d1"} {
+	for _, id := range []string{"d0", "d1", "d2"} {
 		if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", id, "os", name, SourceRecog); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, rejected, err := window(t.Context(), e.db.Reader(), SourceRecog, "os"); err != nil || rejected != 0 {
-		t.Errorf("after two undos %d rejections are still counted (%v)", rejected, err)
+	if _, rejected, err := window(t.Context(), e.db.Reader(), SourceRecog, "os", e.ts()); err != nil || rejected != 0 {
+		t.Errorf("after the undos %d rejections are still counted (%v)", rejected, err)
 	}
 	if e.audits("inventory.identity_source_restored") == 0 {
 		t.Error("lifting the demotion left no audit row")
@@ -386,10 +415,10 @@ func TestUndoLiftsOnlyItsOwnCount(t *testing.T) {
 	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "d0", "os", "Juniper Junos OS 15.1R7.9", SourceRecog); err != nil {
 		t.Fatal(err)
 	}
-	if _, rejected, _ := window(t.Context(), e.db.Reader(), SourceRecog, "os"); rejected != 0 {
+	if _, rejected, _ := window(t.Context(), e.db.Reader(), SourceRecog, "os", e.ts()); rejected != 0 {
 		t.Errorf("os: %d still counted", rejected)
 	}
-	if _, rejected, _ := window(t.Context(), e.db.Reader(), SourceRecog, "model"); rejected != 1 {
+	if _, rejected, _ := window(t.Context(), e.db.Reader(), SourceRecog, "model", e.ts()); rejected != 1 {
 		t.Errorf("model: %d counted, want 1", rejected)
 	}
 }

@@ -343,7 +343,7 @@ func TestAISwitchOffWithdrawsAndOnRederives(t *testing.T) {
 func TestAIUndoAndResetRederiveAtTheNextPass(t *testing.T) {
 	t.Parallel()
 	e, f := readerEnv(t)
-	for _, id := range []string{"a1", "a2", "a3"} {
+	for _, id := range []string{"a1", "a2", "a3", "a4"} {
 		e.device(id, "", "", "")
 		e.say(id, "mdns", printerText, e.now)
 	}
@@ -364,21 +364,21 @@ func TestAIUndoAndResetRederiveAtTheNextPass(t *testing.T) {
 	if got := e.applied("a1", SourceAI); !slices.Contains(got, "model=DCP-T720DW") {
 		t.Errorf("applied %v: the undone rejection applies at the next pass", got)
 	}
-	// two rejections of the model demote the field everywhere; the reset applies it again where nobody rejected it
-	for _, id := range []string{"a1", "a2"} {
+	// three rejections of the model (3 of 4) demote the field everywhere; the reset applies it again where nobody rejected it
+	for _, id := range []string{"a1", "a2", "a3"} {
 		if err := e.svc.RejectApplied(ctx, "op@example.test", id, "model", "DCP-T720DW", SourceAI); err != nil {
 			t.Fatal(err)
 		}
 	}
 	e.pass()
-	if got := e.applied("a3", SourceAI); slices.Contains(got, "model=DCP-T720DW") {
+	if got := e.applied("a4", SourceAI); slices.Contains(got, "model=DCP-T720DW") {
 		t.Fatalf("applied %v while the field is demoted", got)
 	}
 	if _, err := e.svc.ResetIdentityGate(ctx, "admin@example.test", SourceAI, "model"); err != nil {
 		t.Fatal(err)
 	}
 	e.pass()
-	if got := e.applied("a3", SourceAI); !slices.Contains(got, "model=DCP-T720DW") {
+	if got := e.applied("a4", SourceAI); !slices.Contains(got, "model=DCP-T720DW") {
 		t.Errorf("applied %v: the reset applies the model again at the next pass", got)
 	}
 	if got := e.applied("a1", SourceAI); slices.Contains(got, "model=DCP-T720DW") {
@@ -528,7 +528,7 @@ func TestAIReportsPendingCalls(t *testing.T) {
 func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
 	t.Parallel()
 	e, f := readerEnv(t)
-	for _, id := range []string{"a1", "a2", "a3"} {
+	for _, id := range []string{"a1", "a2", "a3", "a4"} {
 		e.device(id, "", "", "")
 		e.say(id, "mdns", printerText, e.now)
 	}
@@ -568,13 +568,13 @@ func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
 		t.Error("the undone value is not back after the pass it woke")
 	}
 
-	for _, id := range []string{"a1", "a2"} { // two rejections demote the field everywhere
+	for _, id := range []string{"a1", "a2", "a3"} { // three rejections (3 of 4) demote the field everywhere
 		if err := e.svc.RejectApplied(ctx, "op@example.test", id, "model", "DCP-T720DW", SourceAI); err != nil {
 			t.Fatal(err)
 		}
 	}
 	e.pass()
-	if hasModel("a3") {
+	if hasModel("a4") {
 		t.Fatal("the demoted field still applies")
 	}
 	state = `SELECT count(*) FROM inv_identity_tally WHERE source = 'ai' AND field = 'model'`
@@ -585,7 +585,7 @@ func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
 		t.Fatalf("calls %+v: the reset wakes the pass for every device, after its write committed", calls)
 	}
 	e.pass()
-	if !hasModel("a3") {
+	if !hasModel("a4") {
 		t.Error("the reset field is not back after the pass it woke")
 	}
 
@@ -596,7 +596,7 @@ func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.pass()
-	if len(calls) != 2 || hasModel("a3") {
+	if len(calls) != 2 || hasModel("a4") {
 		t.Fatalf("calls %+v: switching off wakes nothing and withdraws", calls)
 	}
 	state = `SELECT count(*) FROM inv_recog_state WHERE key = 'applied:ai'`
@@ -607,8 +607,8 @@ func TestReapplyHookWakesTheAIPassAfterCommit(t *testing.T) {
 		t.Fatalf("calls %+v: switching on wakes the pass for every device, after its write committed", calls)
 	}
 	e.pass()
-	if !hasModel("a3") || len(f.calls) != 1 {
-		t.Errorf("model back %v, AI calls %d: the woken pass applies again from the kept reading, with no call", hasModel("a3"), len(f.calls))
+	if !hasModel("a4") || len(f.calls) != 1 {
+		t.Errorf("model back %v, AI calls %d: the woken pass applies again from the kept reading, with no call", hasModel("a4"), len(f.calls))
 	}
 }
 

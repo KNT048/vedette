@@ -34,6 +34,8 @@ var outcomeRunners = map[string]bool{"withOutcome": true, "settled": true, "Sett
 // excluded are the operations (operationId) that reach a match and answer no outcome, each with its reason.
 var excluded = map[string]string{
 	"inventory_post_inventory_import": "bulk: a CSV of many devices; matching each in the request would hold it for minutes, the findings.match reader matches them",
+	"inventory_put_inventory_recog": "the identification switch: Recog applies only a maker, model and type, which findings never matches on (inventory INV-67); " +
+		"the match it reaches is the withdrawal of an applied OS line, a field the gate table never lets Recog apply (inventory TestRecogSwitchAsksNoMatch)",
 }
 
 // modulePkgs are the packages whose routes the census reads.

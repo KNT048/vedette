@@ -314,6 +314,8 @@ var contractRoutes = map[string][]string{
 		"POST /inventory/devices/{id}/split",
 		"POST /inventory/devices/{id}/software",
 		"POST /inventory/devices/{id}/suggestions/{kind}/dismiss",
+		"POST /inventory/devices/{id}/identity/{field}/not-this",
+		"POST /inventory/devices/{id}/identity/{field}/not-this/undo",
 		"POST /inventory/devices/{id}/suspicious",
 		"POST /inventory/devices/{id}/ignore",
 		"POST /inventory/identity/gates/{source}/{field}/reset",

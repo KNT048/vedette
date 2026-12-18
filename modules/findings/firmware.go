@@ -155,10 +155,11 @@ func (in swInfo) firmwareRow(c CPE, af Affected, ver string, sib *siblings) (Tri
 		return Unknown, true
 	}
 	r := af.Range
+	// a row of every version: NVD's (no range, any version) or a CVE record's (from 0, no end)
+	if (r.IsZero() && c.Version.Kind == Any || r.fromZero()) && (sib == nil || sib.v == nil || !sib.v.listed()) {
+		return Unknown, true
+	}
 	if r.IsZero() {
-		if c.Version.Kind == Any && (sib == nil || sib.v == nil || !sib.v.listed()) {
-			return Unknown, true
-		}
 		return No, false
 	}
 	if readable(ver, r) { // the generic comparison reads every bound: it decides

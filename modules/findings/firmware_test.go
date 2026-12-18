@@ -179,6 +179,16 @@ func TestFirmware_AllVersionsRowIsNoFindingUnlessExploited(t *testing.T) {
 	if got, _ := fwCVEs(t, a, fwVuln("CVE-2026-0005", every)); len(got) != 0 {
 		t.Errorf("every version: %v", got)
 	}
+	// a CVE record's "every version" (from 0, no end) is the same statement
+	fromZero := Affected{CPE: "cpe:2.3:*:grandstream:gxp1610:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "0"}, CNARow: true}
+	if got, _ := fwCVEs(t, a, fwVuln("CVE-2026-0012", fromZero)); len(got) != 0 {
+		t.Errorf("a CVE record's every version: %v", got)
+	}
+	exploited := fwVuln("CVE-2026-0012", fromZero)
+	exploited.Vendor, exploited.Product = "Grandstream", "GXP1610"
+	if got, _ := fwCVEs(t, a, exploited); len(got) != 1 {
+		t.Errorf("a CVE record's every version on an exploited list: %v, want the finding", got)
+	}
 }
 
 // The scope reaches the rows of the model whatever grammar they are written in, and a row of another model is not kept.

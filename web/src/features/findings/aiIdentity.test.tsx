@@ -1,6 +1,7 @@
 // A finding opened through the AI's identification of its software (no standard data names the program) says "Identified by AI as
 // <title>", with the AI's reason and model behind the info icon, and a person's "Not this product" closes it in one click. One its
-// package metadata identified can also be confirmed for its line ("Confirm product"), and the confirmation undone.
+// package metadata identified can also be confirmed for its line ("Confirm product"), and the confirmation undone. One another Vedette
+// box's AI identified, shared through the signed community feed, says so.
 import { describe, expect, it } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -34,6 +35,17 @@ describe('Identified by AI', () => {
     await userEvent.click(within(badge).getByRole('button', { name: /How Vedette identified this package/ }))
     expect((await screen.findAllByText(/maintainer address \(acme\.example\) point at Acme Corp/, {}, T)).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/only ever opens findings, never closes one/).length).toBeGreaterThan(0)
+  })
+
+  it('another box\'s identification, shared through the signed feed, says so, with no reason or model of that box', async () => {
+    render(<AiIdentityBadge identity={{ method: 'ai_shared', title: 'winscp', vendor: 'winscp', product: 'winscp', reason: '', model: '', confirmed: null }} />)
+    const badge = screen.getByTestId('shared-identity')
+    expect(badge).toHaveTextContent('Identified by AI on another Vedette box as winscp')
+    expect(screen.queryByTestId('ai-identity')).toBeNull()
+    await userEvent.click(within(badge).getByRole('button', { name: /How another box identified this software/ }))
+    expect((await screen.findAllByText(/shared it through the signed community feed/, {}, T)).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Your AI's own answer replaces it/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/The AI:/)).toBeNull()
   })
 
   it('a finding the AI did not identify has neither', async () => {

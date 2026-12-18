@@ -10944,6 +10944,24 @@ func (s *CoreGetCorePrivacyOKCommunity) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.IdentityFeed.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "identity_feed",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.LastFeed.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -10962,6 +10980,24 @@ func (s *CoreGetCorePrivacyOKCommunity) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.LastIdentitySubmission.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "last_identity_submission",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.LastSubmission.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -10976,6 +11012,60 @@ func (s *CoreGetCorePrivacyOKCommunity) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "last_submission",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Items)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "items",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Matched)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "matched",
 			Error: err,
 		})
 	}
@@ -11037,6 +11127,109 @@ func (s *CoreGetCorePrivacyOKCommunityLastFeed) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Accepted)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "accepted",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Items)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "items",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Rejected)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rejected",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus) Validate() error {
+	switch s {
+	case "sent":
+		return nil
+	case "retry":
+		return nil
+	case "refused":
+		return nil
+	case "failed":
+		return nil
+	case "not_taken":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *CoreGetCorePrivacyOKCommunityLastSubmission) Validate() error {
@@ -13880,6 +14073,24 @@ func (s *CorePatchCorePrivacyOKCommunity) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.IdentityFeed.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "identity_feed",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.LastFeed.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -13898,6 +14109,24 @@ func (s *CorePatchCorePrivacyOKCommunity) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.LastIdentitySubmission.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "last_identity_submission",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.LastSubmission.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -13912,6 +14141,60 @@ func (s *CorePatchCorePrivacyOKCommunity) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "last_submission",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Items)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "items",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Matched)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "matched",
 			Error: err,
 		})
 	}
@@ -13973,6 +14256,109 @@ func (s *CorePatchCorePrivacyOKCommunityLastFeed) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Accepted)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "accepted",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Items)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "items",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Rejected)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rejected",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus) Validate() error {
+	switch s {
+	case "sent":
+		return nil
+	case "retry":
+		return nil
+	case "refused":
+		return nil
+	case "failed":
+		return nil
+	case "not_taken":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *CorePatchCorePrivacyOKCommunityLastSubmission) Validate() error {
@@ -59905,6 +60291,8 @@ func (s FindingsGetFindingsIDViewOKIdentityMethod) Validate() error {
 	switch s {
 	case "ai":
 		return nil
+	case "ai_shared":
+		return nil
 	case "metadata":
 		return nil
 	default:
@@ -79444,6 +79832,8 @@ func (s FindingsPostFindingsIDReopenOKIdentityMethod) Validate() error {
 	switch s {
 	case "ai":
 		return nil
+	case "ai_shared":
+		return nil
 	case "metadata":
 		return nil
 	default:
@@ -82158,6 +82548,8 @@ func (s FindingsPostFindingsIDUnverifyOKIdentityMethod) Validate() error {
 	switch s {
 	case "ai":
 		return nil
+	case "ai_shared":
+		return nil
 	case "metadata":
 		return nil
 	default:
@@ -84836,6 +85228,8 @@ func (s *FindingsPostFindingsIDVerifyOKIdentity) Validate() error {
 func (s FindingsPostFindingsIDVerifyOKIdentityMethod) Validate() error {
 	switch s {
 	case "ai":
+		return nil
+	case "ai_shared":
 		return nil
 	case "metadata":
 		return nil

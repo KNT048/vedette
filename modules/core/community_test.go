@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -542,6 +544,56 @@ func TestCommunity_TheRelayClientReachesOnlyPublicAddresses(t *testing.T) {
 	}
 	if err := core.ExportRelayDial("tcp", "93.184.215.14:443"); err != nil {
 		t.Errorf("a public address was refused: %v", err)
+	}
+}
+
+// The identity example shown before anything is sent is what a real identity submission carries: its item is well formed and has
+// exactly the fields of the wire schema (the web's copy, communityExample.ts, is held to the same list by its own test).
+func TestCommunity_TheIdentityExampleIsAValidSubmission(t *testing.T) {
+	t.Parallel()
+	ex := core.CommunityIdentityExample()
+	body, sent, dropped, err := communityfeed.EncodeIdentities(ex.Contributor, ex.BoxVersion, ex.Items)
+	if err != nil || dropped != 0 || len(sent) != len(ex.Items) || len(ex.Items) != 1 {
+		t.Fatalf("the example does not encode as shown: %v, %d dropped", err, dropped)
+	}
+	var sub struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(body, &sub); err != nil {
+		t.Fatal(err)
+	}
+	keys := slices.Sorted(maps.Keys(sub.Items[0]))
+	if want := []string{"cve", "key_version", "kind", "made", "maps_to", "model", "name", "publisher"}; !slices.Equal(keys, want) {
+		t.Errorf("item fields %v, want %v", keys, want)
+	}
+}
+
+// Privacy shows the identifications' own last submission and identity feed beside the research's, and their example.
+func TestCommunity_PrivacyShowsTheIdentityHalf(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	admin := w.setupAdmin()
+	c, _ := admin.get("/core/privacy").JSON["community"].(map[string]any)
+	if c["last_identity_submission"] != nil || c["identity_feed"] != nil || c["example_identity"] == nil {
+		t.Fatalf("default community = %v", c)
+	}
+	if err := w.env.DB.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `INSERT INTO core_setting (key, value, updated_at, updated_by) VALUES ('core_community', ?,
+			'2026-12-18T00:00:00.000Z', 'system') ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+			`{"identity_last":{"at":"2026-12-18T09:00:00Z","status":"not_taken","items":3,"accepted":0,"rejected":0,"message":"The relay takes no identifications yet."},`+
+				`"identity_feed":{"at":"2026-12-18T10:00:00Z","version":"2026.12.18","items":40,"matched":4}}`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	g := admin.get("/core/privacy")
+	c, _ = g.JSON["community"].(map[string]any)
+	sub, _ := c["last_identity_submission"].(map[string]any)
+	feed, _ := c["identity_feed"].(map[string]any)
+	if sub["status"] != "not_taken" || sub["items"] != float64(3) || sub["message"] != "The relay takes no identifications yet." ||
+		feed["version"] != "2026.12.18" || feed["items"] != float64(40) || feed["matched"] != float64(4) || feed["error"] != nil ||
+		c["last_submission"] != nil || c["last_feed"] != nil {
+		t.Errorf("community = %s", g.Raw)
 	}
 }
 

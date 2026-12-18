@@ -36992,12 +36992,24 @@ func (s *CoreGetCorePrivacyOKCommunity) encodeFields(e *jx.Encoder) {
 		s.Example.Encode(e)
 	}
 	{
+		e.FieldStart("example_identity")
+		s.ExampleIdentity.Encode(e)
+	}
+	{
 		e.FieldStart("feed")
 		e.Bool(s.Feed)
 	}
 	{
+		e.FieldStart("identity_feed")
+		s.IdentityFeed.Encode(e)
+	}
+	{
 		e.FieldStart("last_feed")
 		s.LastFeed.Encode(e)
+	}
+	{
+		e.FieldStart("last_identity_submission")
+		s.LastIdentitySubmission.Encode(e)
 	}
 	{
 		e.FieldStart("last_submission")
@@ -37025,16 +37037,19 @@ func (s *CoreGetCorePrivacyOKCommunity) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCoreGetCorePrivacyOKCommunity = [9]string{
-	0: "example",
-	1: "feed",
-	2: "last_feed",
-	3: "last_submission",
-	4: "next_due",
-	5: "relay_builtin",
-	6: "relay_default",
-	7: "relay_url",
-	8: "share",
+var jsonFieldsNameOfCoreGetCorePrivacyOKCommunity = [12]string{
+	0:  "example",
+	1:  "example_identity",
+	2:  "feed",
+	3:  "identity_feed",
+	4:  "last_feed",
+	5:  "last_identity_submission",
+	6:  "last_submission",
+	7:  "next_due",
+	8:  "relay_builtin",
+	9:  "relay_default",
+	10: "relay_url",
+	11: "share",
 }
 
 // Decode decodes CoreGetCorePrivacyOKCommunity from json.
@@ -37056,8 +37071,18 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"example\"")
 			}
-		case "feed":
+		case "example_identity":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.ExampleIdentity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"example_identity\"")
+			}
+		case "feed":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.Feed = bool(v)
@@ -37068,8 +37093,18 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"feed\"")
 			}
+		case "identity_feed":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.IdentityFeed.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"identity_feed\"")
+			}
 		case "last_feed":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.LastFeed.Decode(d); err != nil {
 					return err
@@ -37078,8 +37113,18 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"last_feed\"")
 			}
+		case "last_identity_submission":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.LastIdentitySubmission.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_identity_submission\"")
+			}
 		case "last_submission":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.LastSubmission.Decode(d); err != nil {
 					return err
@@ -37089,7 +37134,7 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_submission\"")
 			}
 		case "next_due":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.NextDue.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -37099,7 +37144,7 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"next_due\"")
 			}
 		case "relay_builtin":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.RelayBuiltin = string(v)
@@ -37111,7 +37156,7 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"relay_builtin\"")
 			}
 		case "relay_default":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Bool()
 				s.RelayDefault = bool(v)
@@ -37123,7 +37168,7 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"relay_default\"")
 			}
 		case "relay_url":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.RelayURL = string(v)
@@ -37135,7 +37180,7 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"relay_url\"")
 			}
 		case "share":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.Share = bool(v)
@@ -37157,7 +37202,7 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -37257,6 +37302,224 @@ func (s CoreGetCorePrivacyOKCommunityExample) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CoreGetCorePrivacyOKCommunityExample) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s CoreGetCorePrivacyOKCommunityExampleIdentity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s CoreGetCorePrivacyOKCommunityExampleIdentity) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes CoreGetCorePrivacyOKCommunityExampleIdentity from json.
+func (s *CoreGetCorePrivacyOKCommunityExampleIdentity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCorePrivacyOKCommunityExampleIdentity to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CoreGetCorePrivacyOKCommunityExampleIdentity")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CoreGetCorePrivacyOKCommunityExampleIdentity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCorePrivacyOKCommunityExampleIdentity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at")
+		json.EncodeDateTime(e, s.At)
+	}
+	{
+		e.FieldStart("error")
+		s.Error.Encode(e)
+	}
+	{
+		e.FieldStart("items")
+		e.Int(s.Items)
+	}
+	{
+		e.FieldStart("matched")
+		e.Int(s.Matched)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCoreGetCorePrivacyOKCommunityIdentityFeed = [5]string{
+	0: "at",
+	1: "error",
+	2: "items",
+	3: "matched",
+	4: "version",
+}
+
+// Decode decodes CoreGetCorePrivacyOKCommunityIdentityFeed from json.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCorePrivacyOKCommunityIdentityFeed to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.At = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "error":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Error.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"error\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Items = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		case "matched":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Matched = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"matched\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CoreGetCorePrivacyOKCommunityIdentityFeed")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCoreGetCorePrivacyOKCommunityIdentityFeed) {
+					name = jsonFieldsNameOfCoreGetCorePrivacyOKCommunityIdentityFeed[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -37417,6 +37680,229 @@ func (s *CoreGetCorePrivacyOKCommunityLastFeed) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CoreGetCorePrivacyOKCommunityLastFeed) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("accepted")
+		e.Int(s.Accepted)
+	}
+	{
+		e.FieldStart("at")
+		json.EncodeDateTime(e, s.At)
+	}
+	{
+		e.FieldStart("items")
+		e.Int(s.Items)
+	}
+	{
+		e.FieldStart("message")
+		s.Message.Encode(e)
+	}
+	{
+		e.FieldStart("rejected")
+		e.Int(s.Rejected)
+	}
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCoreGetCorePrivacyOKCommunityLastIdentitySubmission = [6]string{
+	0: "accepted",
+	1: "at",
+	2: "items",
+	3: "message",
+	4: "rejected",
+	5: "status",
+}
+
+// Decode decodes CoreGetCorePrivacyOKCommunityLastIdentitySubmission from json.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCorePrivacyOKCommunityLastIdentitySubmission to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "accepted":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Accepted = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"accepted\"")
+			}
+		case "at":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.At = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Items = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Message.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "rejected":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.Rejected = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"rejected\"")
+			}
+		case "status":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CoreGetCorePrivacyOKCommunityLastIdentitySubmission")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCoreGetCorePrivacyOKCommunityLastIdentitySubmission) {
+					name = jsonFieldsNameOfCoreGetCorePrivacyOKCommunityLastIdentitySubmission[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus as json.
+func (s CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus from json.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus(v) {
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusSent:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusSent
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken
+	default:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -46697,12 +47183,24 @@ func (s *CorePatchCorePrivacyOKCommunity) encodeFields(e *jx.Encoder) {
 		s.Example.Encode(e)
 	}
 	{
+		e.FieldStart("example_identity")
+		s.ExampleIdentity.Encode(e)
+	}
+	{
 		e.FieldStart("feed")
 		e.Bool(s.Feed)
 	}
 	{
+		e.FieldStart("identity_feed")
+		s.IdentityFeed.Encode(e)
+	}
+	{
 		e.FieldStart("last_feed")
 		s.LastFeed.Encode(e)
+	}
+	{
+		e.FieldStart("last_identity_submission")
+		s.LastIdentitySubmission.Encode(e)
 	}
 	{
 		e.FieldStart("last_submission")
@@ -46730,16 +47228,19 @@ func (s *CorePatchCorePrivacyOKCommunity) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePatchCorePrivacyOKCommunity = [9]string{
-	0: "example",
-	1: "feed",
-	2: "last_feed",
-	3: "last_submission",
-	4: "next_due",
-	5: "relay_builtin",
-	6: "relay_default",
-	7: "relay_url",
-	8: "share",
+var jsonFieldsNameOfCorePatchCorePrivacyOKCommunity = [12]string{
+	0:  "example",
+	1:  "example_identity",
+	2:  "feed",
+	3:  "identity_feed",
+	4:  "last_feed",
+	5:  "last_identity_submission",
+	6:  "last_submission",
+	7:  "next_due",
+	8:  "relay_builtin",
+	9:  "relay_default",
+	10: "relay_url",
+	11: "share",
 }
 
 // Decode decodes CorePatchCorePrivacyOKCommunity from json.
@@ -46761,8 +47262,18 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"example\"")
 			}
-		case "feed":
+		case "example_identity":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.ExampleIdentity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"example_identity\"")
+			}
+		case "feed":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.Feed = bool(v)
@@ -46773,8 +47284,18 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"feed\"")
 			}
+		case "identity_feed":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.IdentityFeed.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"identity_feed\"")
+			}
 		case "last_feed":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.LastFeed.Decode(d); err != nil {
 					return err
@@ -46783,8 +47304,18 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"last_feed\"")
 			}
+		case "last_identity_submission":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.LastIdentitySubmission.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_identity_submission\"")
+			}
 		case "last_submission":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.LastSubmission.Decode(d); err != nil {
 					return err
@@ -46794,7 +47325,7 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_submission\"")
 			}
 		case "next_due":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.NextDue.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -46804,7 +47335,7 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"next_due\"")
 			}
 		case "relay_builtin":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.RelayBuiltin = string(v)
@@ -46816,7 +47347,7 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"relay_builtin\"")
 			}
 		case "relay_default":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Bool()
 				s.RelayDefault = bool(v)
@@ -46828,7 +47359,7 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"relay_default\"")
 			}
 		case "relay_url":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.RelayURL = string(v)
@@ -46840,7 +47371,7 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"relay_url\"")
 			}
 		case "share":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.Share = bool(v)
@@ -46862,7 +47393,7 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -46962,6 +47493,224 @@ func (s CorePatchCorePrivacyOKCommunityExample) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePatchCorePrivacyOKCommunityExample) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s CorePatchCorePrivacyOKCommunityExampleIdentity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s CorePatchCorePrivacyOKCommunityExampleIdentity) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes CorePatchCorePrivacyOKCommunityExampleIdentity from json.
+func (s *CorePatchCorePrivacyOKCommunityExampleIdentity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePatchCorePrivacyOKCommunityExampleIdentity to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePatchCorePrivacyOKCommunityExampleIdentity")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePatchCorePrivacyOKCommunityExampleIdentity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePatchCorePrivacyOKCommunityExampleIdentity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at")
+		json.EncodeDateTime(e, s.At)
+	}
+	{
+		e.FieldStart("error")
+		s.Error.Encode(e)
+	}
+	{
+		e.FieldStart("items")
+		e.Int(s.Items)
+	}
+	{
+		e.FieldStart("matched")
+		e.Int(s.Matched)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePatchCorePrivacyOKCommunityIdentityFeed = [5]string{
+	0: "at",
+	1: "error",
+	2: "items",
+	3: "matched",
+	4: "version",
+}
+
+// Decode decodes CorePatchCorePrivacyOKCommunityIdentityFeed from json.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePatchCorePrivacyOKCommunityIdentityFeed to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.At = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "error":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Error.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"error\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Items = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		case "matched":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Matched = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"matched\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePatchCorePrivacyOKCommunityIdentityFeed")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePatchCorePrivacyOKCommunityIdentityFeed) {
+					name = jsonFieldsNameOfCorePatchCorePrivacyOKCommunityIdentityFeed[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -47122,6 +47871,229 @@ func (s *CorePatchCorePrivacyOKCommunityLastFeed) MarshalJSON() ([]byte, error) 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePatchCorePrivacyOKCommunityLastFeed) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("accepted")
+		e.Int(s.Accepted)
+	}
+	{
+		e.FieldStart("at")
+		json.EncodeDateTime(e, s.At)
+	}
+	{
+		e.FieldStart("items")
+		e.Int(s.Items)
+	}
+	{
+		e.FieldStart("message")
+		s.Message.Encode(e)
+	}
+	{
+		e.FieldStart("rejected")
+		e.Int(s.Rejected)
+	}
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfCorePatchCorePrivacyOKCommunityLastIdentitySubmission = [6]string{
+	0: "accepted",
+	1: "at",
+	2: "items",
+	3: "message",
+	4: "rejected",
+	5: "status",
+}
+
+// Decode decodes CorePatchCorePrivacyOKCommunityLastIdentitySubmission from json.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePatchCorePrivacyOKCommunityLastIdentitySubmission to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "accepted":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Accepted = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"accepted\"")
+			}
+		case "at":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.At = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "items":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Items = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Message.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "rejected":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.Rejected = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"rejected\"")
+			}
+		case "status":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePatchCorePrivacyOKCommunityLastIdentitySubmission")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePatchCorePrivacyOKCommunityLastIdentitySubmission) {
+					name = jsonFieldsNameOfCorePatchCorePrivacyOKCommunityLastIdentitySubmission[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus as json.
+func (s CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus from json.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus(v) {
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusSent:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusSent
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken
+	default:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -198097,6 +199069,8 @@ func (s *FindingsGetFindingsIDViewOKIdentityMethod) Decode(d *jx.Decoder) error 
 	switch FindingsGetFindingsIDViewOKIdentityMethod(v) {
 	case FindingsGetFindingsIDViewOKIdentityMethodAi:
 		*s = FindingsGetFindingsIDViewOKIdentityMethodAi
+	case FindingsGetFindingsIDViewOKIdentityMethodAiShared:
+		*s = FindingsGetFindingsIDViewOKIdentityMethodAiShared
 	case FindingsGetFindingsIDViewOKIdentityMethodMetadata:
 		*s = FindingsGetFindingsIDViewOKIdentityMethodMetadata
 	default:
@@ -250163,6 +251137,8 @@ func (s *FindingsPostFindingsIDReopenOKIdentityMethod) Decode(d *jx.Decoder) err
 	switch FindingsPostFindingsIDReopenOKIdentityMethod(v) {
 	case FindingsPostFindingsIDReopenOKIdentityMethodAi:
 		*s = FindingsPostFindingsIDReopenOKIdentityMethodAi
+	case FindingsPostFindingsIDReopenOKIdentityMethodAiShared:
+		*s = FindingsPostFindingsIDReopenOKIdentityMethodAiShared
 	case FindingsPostFindingsIDReopenOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDReopenOKIdentityMethodMetadata
 	default:
@@ -257455,6 +258431,8 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentityMethod) Decode(d *jx.Decoder) e
 	switch FindingsPostFindingsIDUnverifyOKIdentityMethod(v) {
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodAi:
 		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAi
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared:
+		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata
 	default:
@@ -264651,6 +265629,8 @@ func (s *FindingsPostFindingsIDVerifyOKIdentityMethod) Decode(d *jx.Decoder) err
 	switch FindingsPostFindingsIDVerifyOKIdentityMethod(v) {
 	case FindingsPostFindingsIDVerifyOKIdentityMethodAi:
 		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAi
+	case FindingsPostFindingsIDVerifyOKIdentityMethodAiShared:
+		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAiShared
 	case FindingsPostFindingsIDVerifyOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDVerifyOKIdentityMethodMetadata
 	default:
@@ -325898,6 +326878,50 @@ func (s *NilCoreGetCoreOidcOKDefaultRole) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CoreGetCorePrivacyOKCommunityIdentityFeed as json.
+func (o NilCoreGetCorePrivacyOKCommunityIdentityFeed) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CoreGetCorePrivacyOKCommunityIdentityFeed from json.
+func (o *NilCoreGetCorePrivacyOKCommunityIdentityFeed) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCoreGetCorePrivacyOKCommunityIdentityFeed to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CoreGetCorePrivacyOKCommunityIdentityFeed
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCoreGetCorePrivacyOKCommunityIdentityFeed) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCoreGetCorePrivacyOKCommunityIdentityFeed) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CoreGetCorePrivacyOKCommunityLastFeed as json.
 func (o NilCoreGetCorePrivacyOKCommunityLastFeed) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -325938,6 +326962,50 @@ func (s NilCoreGetCorePrivacyOKCommunityLastFeed) MarshalJSON() ([]byte, error) 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilCoreGetCorePrivacyOKCommunityLastFeed) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CoreGetCorePrivacyOKCommunityLastIdentitySubmission as json.
+func (o NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CoreGetCorePrivacyOKCommunityLastIdentitySubmission from json.
+func (o *NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CoreGetCorePrivacyOKCommunityLastIdentitySubmission
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -326558,6 +327626,50 @@ func (s *NilCoreGetMeOKTwofaMethod) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CorePatchCorePrivacyOKCommunityIdentityFeed as json.
+func (o NilCorePatchCorePrivacyOKCommunityIdentityFeed) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CorePatchCorePrivacyOKCommunityIdentityFeed from json.
+func (o *NilCorePatchCorePrivacyOKCommunityIdentityFeed) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePatchCorePrivacyOKCommunityIdentityFeed to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePatchCorePrivacyOKCommunityIdentityFeed
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePatchCorePrivacyOKCommunityIdentityFeed) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePatchCorePrivacyOKCommunityIdentityFeed) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CorePatchCorePrivacyOKCommunityLastFeed as json.
 func (o NilCorePatchCorePrivacyOKCommunityLastFeed) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -326598,6 +327710,50 @@ func (s NilCorePatchCorePrivacyOKCommunityLastFeed) MarshalJSON() ([]byte, error
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilCorePatchCorePrivacyOKCommunityLastFeed) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePatchCorePrivacyOKCommunityLastIdentitySubmission as json.
+func (o NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CorePatchCorePrivacyOKCommunityLastIdentitySubmission from json.
+func (o *NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v CorePatchCorePrivacyOKCommunityLastIdentitySubmission
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

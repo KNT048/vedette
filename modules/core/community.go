@@ -635,6 +635,8 @@ type communityView struct {
 	Last         *submitRecord
 	NextDue      time.Time
 	FeedRec      *feedRecord
+	IdentityLast *submitRecord // the identifications' last submission (their own run)
+	IdentityFeed *feedRecord   // the identity feed's last download
 }
 
 func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (communityView, error) {
@@ -643,7 +645,8 @@ func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (commu
 		return communityView{}, err
 	}
 	relay, builtIn := relayOf(p, DefaultRelayURL)
-	v := communityView{Share: p.communityShare(), Feed: p.communityFeed(), Relay: relay, RelayBuiltIn: builtIn, Last: s.Last, FeedRec: s.Feed}
+	v := communityView{Share: p.communityShare(), Feed: p.communityFeed(), Relay: relay, RelayBuiltIn: builtIn, Last: s.Last, FeedRec: s.Feed,
+		IdentityLast: s.IdentityLast, IdentityFeed: s.IdentityFeed}
 	if !s.LastAttempt.IsZero() {
 		v.NextDue = s.LastAttempt.Add(shareEvery)
 	}
@@ -659,4 +662,13 @@ func CommunityExample() communityfeed.Submission {
 		URL: "https://bugzilla.redhat.com/show_bug.cgi?id=1147414", Quote: "This parser bug was corrected upstream in bash 4.3p30.",
 		QuoteCheck: communityfeed.QuoteTool, Model: "claude-haiku", ResearchedAt: "2026-11-28", RecordModified: "2026-11-20T08:59:00Z",
 	}}}
+}
+
+// CommunityIdentityExample is the identity submission shown before anything is sent (Privacy): one software identification with the
+// shape and the fields real ones have, of a well-known public product, and a contributor id that is not this box's.
+func CommunityIdentityExample() communityfeed.IdentitySubmission {
+	return communityfeed.IdentitySubmission{Schema: communityfeed.IdentitySchema, Contributor: "c-abcdefghijklmnopqrstuv", BoxVersion: "0.1.12",
+		Items: []communityfeed.Identity{{Kind: communityfeed.KindSoftware, KeyVersion: communityfeed.IdentityKeyVersion, Publisher: "rarlab",
+			Name: "winrar", MapsTo: communityfeed.IdentityKey{Kind: communityfeed.KeyCPE, Vendor: "rarlab", Product: "winrar"}, CVE: "CVE-2023-38831",
+			Model: "claude-haiku", Made: "2026-11-28"}}}
 }

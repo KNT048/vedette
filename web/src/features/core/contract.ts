@@ -259,6 +259,12 @@ export const CommunityFeedState = z.object({
   at: ts, version: z.string().nullable(), items: z.number().int().describe('Items of the feed'), matched: z.number().int().describe('Items about a CVE this box has a possible question of'),
   error: z.string().nullable(),
 })
+export const CommunityIdentitySubmission = CommunitySubmission.extend({
+  status: z.enum(['sent', 'retry', 'refused', 'failed', 'not_taken']).describe('As last_submission; not_taken: the relay has no route for software identifications (an older relay an administrator runs), so they are offered again the next day'),
+}).describe('The last submission of software identifications (their own run, apart from the research)')
+export const CommunityIdentityFeedState = CommunityFeedState.extend({
+  matched: z.number().int().describe('Program names the feed gives a product here (items of this box\'s name cleaning, not contradicted by another item)'),
+}).describe('The last download of the signed identity feed (software identifications other boxes shared)')
 export const CommunityState = z.object({
   share: z.boolean().describe('Send researched product facts to the relay (flow 17)'),
   feed: z.boolean().describe('Receive the signed shared feed'),
@@ -268,7 +274,10 @@ export const CommunityState = z.object({
   last_submission: CommunitySubmission.nullable(),
   next_due: ts.nullable().describe('When the next submission may go (at most one a day)'),
   last_feed: CommunityFeedState.nullable(),
+  last_identity_submission: CommunityIdentitySubmission.nullable(),
+  identity_feed: CommunityIdentityFeedState.nullable(),
   example: z.record(z.string(), z.unknown()).describe('An example submission with every field a real one has, one item (no data of this box)'),
+  example_identity: z.record(z.string(), z.unknown()).describe('An example submission of software identifications with every field a real one has, one item (no data of this box)'),
 })
 export const PrivacyState = z.object({
   flows: z.array(PrivacyFlow).describe('Exactly the flows listed in PRIVACY.md'),

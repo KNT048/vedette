@@ -17749,10 +17749,15 @@ func (s *CoreGetCorePrivacyOK) SetUpdateCheck(val bool) {
 type CoreGetCorePrivacyOKCommunity struct {
 	// An example submission with every field a real one has, one item (no data of this box).
 	Example CoreGetCorePrivacyOKCommunityExample `json:"example"`
+	// An example submission of software identifications with every field a real one has, one item (no data
+	// of this box).
+	ExampleIdentity CoreGetCorePrivacyOKCommunityExampleIdentity `json:"example_identity"`
 	// Receive the signed shared feed.
-	Feed           bool                                           `json:"feed"`
-	LastFeed       NilCoreGetCorePrivacyOKCommunityLastFeed       `json:"last_feed"`
-	LastSubmission NilCoreGetCorePrivacyOKCommunityLastSubmission `json:"last_submission"`
+	Feed                   bool                                                   `json:"feed"`
+	IdentityFeed           NilCoreGetCorePrivacyOKCommunityIdentityFeed           `json:"identity_feed"`
+	LastFeed               NilCoreGetCorePrivacyOKCommunityLastFeed               `json:"last_feed"`
+	LastIdentitySubmission NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission `json:"last_identity_submission"`
+	LastSubmission         NilCoreGetCorePrivacyOKCommunityLastSubmission         `json:"last_submission"`
 	// When the next submission may go (at most one a day).
 	NextDue NilDateTime `json:"next_due"`
 	// The relay address built into this version; empty: it ships none.
@@ -17772,14 +17777,29 @@ func (s *CoreGetCorePrivacyOKCommunity) GetExample() CoreGetCorePrivacyOKCommuni
 	return s.Example
 }
 
+// GetExampleIdentity returns the value of ExampleIdentity.
+func (s *CoreGetCorePrivacyOKCommunity) GetExampleIdentity() CoreGetCorePrivacyOKCommunityExampleIdentity {
+	return s.ExampleIdentity
+}
+
 // GetFeed returns the value of Feed.
 func (s *CoreGetCorePrivacyOKCommunity) GetFeed() bool {
 	return s.Feed
 }
 
+// GetIdentityFeed returns the value of IdentityFeed.
+func (s *CoreGetCorePrivacyOKCommunity) GetIdentityFeed() NilCoreGetCorePrivacyOKCommunityIdentityFeed {
+	return s.IdentityFeed
+}
+
 // GetLastFeed returns the value of LastFeed.
 func (s *CoreGetCorePrivacyOKCommunity) GetLastFeed() NilCoreGetCorePrivacyOKCommunityLastFeed {
 	return s.LastFeed
+}
+
+// GetLastIdentitySubmission returns the value of LastIdentitySubmission.
+func (s *CoreGetCorePrivacyOKCommunity) GetLastIdentitySubmission() NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission {
+	return s.LastIdentitySubmission
 }
 
 // GetLastSubmission returns the value of LastSubmission.
@@ -17817,14 +17837,29 @@ func (s *CoreGetCorePrivacyOKCommunity) SetExample(val CoreGetCorePrivacyOKCommu
 	s.Example = val
 }
 
+// SetExampleIdentity sets the value of ExampleIdentity.
+func (s *CoreGetCorePrivacyOKCommunity) SetExampleIdentity(val CoreGetCorePrivacyOKCommunityExampleIdentity) {
+	s.ExampleIdentity = val
+}
+
 // SetFeed sets the value of Feed.
 func (s *CoreGetCorePrivacyOKCommunity) SetFeed(val bool) {
 	s.Feed = val
 }
 
+// SetIdentityFeed sets the value of IdentityFeed.
+func (s *CoreGetCorePrivacyOKCommunity) SetIdentityFeed(val NilCoreGetCorePrivacyOKCommunityIdentityFeed) {
+	s.IdentityFeed = val
+}
+
 // SetLastFeed sets the value of LastFeed.
 func (s *CoreGetCorePrivacyOKCommunity) SetLastFeed(val NilCoreGetCorePrivacyOKCommunityLastFeed) {
 	s.LastFeed = val
+}
+
+// SetLastIdentitySubmission sets the value of LastIdentitySubmission.
+func (s *CoreGetCorePrivacyOKCommunity) SetLastIdentitySubmission(val NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) {
+	s.LastIdentitySubmission = val
 }
 
 // SetLastSubmission sets the value of LastSubmission.
@@ -17867,6 +17902,81 @@ func (s *CoreGetCorePrivacyOKCommunityExample) init() CoreGetCorePrivacyOKCommun
 		*s = m
 	}
 	return m
+}
+
+// An example submission of software identifications with every field a real one has, one item (no data
+// of this box).
+type CoreGetCorePrivacyOKCommunityExampleIdentity map[string]jx.Raw
+
+func (s *CoreGetCorePrivacyOKCommunityExampleIdentity) init() CoreGetCorePrivacyOKCommunityExampleIdentity {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// The last download of the signed identity feed (software identifications other boxes shared).
+type CoreGetCorePrivacyOKCommunityIdentityFeed struct {
+	At    time.Time `json:"at"`
+	Error NilString `json:"error"`
+	// Items of the feed.
+	Items int `json:"items"`
+	// Program names the feed gives a product here (items of this box's name cleaning, not contradicted by
+	// another item).
+	Matched int       `json:"matched"`
+	Version NilString `json:"version"`
+}
+
+// GetAt returns the value of At.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) GetAt() time.Time {
+	return s.At
+}
+
+// GetError returns the value of Error.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) GetError() NilString {
+	return s.Error
+}
+
+// GetItems returns the value of Items.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) GetItems() int {
+	return s.Items
+}
+
+// GetMatched returns the value of Matched.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) GetMatched() int {
+	return s.Matched
+}
+
+// GetVersion returns the value of Version.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) GetVersion() NilString {
+	return s.Version
+}
+
+// SetAt sets the value of At.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetError sets the value of Error.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetItems sets the value of Items.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) SetItems(val int) {
+	s.Items = val
+}
+
+// SetMatched sets the value of Matched.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) SetMatched(val int) {
+	s.Matched = val
+}
+
+// SetVersion sets the value of Version.
+func (s *CoreGetCorePrivacyOKCommunityIdentityFeed) SetVersion(val NilString) {
+	s.Version = val
 }
 
 type CoreGetCorePrivacyOKCommunityLastFeed struct {
@@ -17927,6 +18037,142 @@ func (s *CoreGetCorePrivacyOKCommunityLastFeed) SetMatched(val int) {
 // SetVersion sets the value of Version.
 func (s *CoreGetCorePrivacyOKCommunityLastFeed) SetVersion(val NilString) {
 	s.Version = val
+}
+
+// The last submission of software identifications (their own run, apart from the research).
+type CoreGetCorePrivacyOKCommunityLastIdentitySubmission struct {
+	Accepted int       `json:"accepted"`
+	At       time.Time `json:"at"`
+	Items    int       `json:"items"`
+	Message  NilString `json:"message"`
+	Rejected int       `json:"rejected"`
+	// As last_submission; not_taken: the relay has no route for software identifications (an older relay
+	// an administrator runs), so they are offered again the next day.
+	Status CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus `json:"status"`
+}
+
+// GetAccepted returns the value of Accepted.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) GetAccepted() int {
+	return s.Accepted
+}
+
+// GetAt returns the value of At.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) GetAt() time.Time {
+	return s.At
+}
+
+// GetItems returns the value of Items.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) GetItems() int {
+	return s.Items
+}
+
+// GetMessage returns the value of Message.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) GetMessage() NilString {
+	return s.Message
+}
+
+// GetRejected returns the value of Rejected.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) GetRejected() int {
+	return s.Rejected
+}
+
+// GetStatus returns the value of Status.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) GetStatus() CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus {
+	return s.Status
+}
+
+// SetAccepted sets the value of Accepted.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) SetAccepted(val int) {
+	s.Accepted = val
+}
+
+// SetAt sets the value of At.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetItems sets the value of Items.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) SetItems(val int) {
+	s.Items = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) SetMessage(val NilString) {
+	s.Message = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmission) SetStatus(val CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus) {
+	s.Status = val
+}
+
+// As last_submission; not_taken: the relay has no route for software identifications (an older relay
+// an administrator runs), so they are offered again the next day.
+type CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus string
+
+const (
+	CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusSent     CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus = "sent"
+	CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry    CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus = "retry"
+	CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused  CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus = "refused"
+	CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed   CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus = "failed"
+	CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus = "not_taken"
+)
+
+// AllValues returns all CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus values.
+func (CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus) AllValues() []CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus {
+	return []CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus{
+		CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusSent,
+		CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry,
+		CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused,
+		CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed,
+		CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusSent:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus) UnmarshalText(data []byte) error {
+	switch CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus(data) {
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusSent:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusSent
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken:
+		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type CoreGetCorePrivacyOKCommunityLastSubmission struct {
@@ -23211,10 +23457,15 @@ func (s *CorePatchCorePrivacyOK) SetUpdateCheck(val bool) {
 type CorePatchCorePrivacyOKCommunity struct {
 	// An example submission with every field a real one has, one item (no data of this box).
 	Example CorePatchCorePrivacyOKCommunityExample `json:"example"`
+	// An example submission of software identifications with every field a real one has, one item (no data
+	// of this box).
+	ExampleIdentity CorePatchCorePrivacyOKCommunityExampleIdentity `json:"example_identity"`
 	// Receive the signed shared feed.
-	Feed           bool                                             `json:"feed"`
-	LastFeed       NilCorePatchCorePrivacyOKCommunityLastFeed       `json:"last_feed"`
-	LastSubmission NilCorePatchCorePrivacyOKCommunityLastSubmission `json:"last_submission"`
+	Feed                   bool                                                     `json:"feed"`
+	IdentityFeed           NilCorePatchCorePrivacyOKCommunityIdentityFeed           `json:"identity_feed"`
+	LastFeed               NilCorePatchCorePrivacyOKCommunityLastFeed               `json:"last_feed"`
+	LastIdentitySubmission NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission `json:"last_identity_submission"`
+	LastSubmission         NilCorePatchCorePrivacyOKCommunityLastSubmission         `json:"last_submission"`
 	// When the next submission may go (at most one a day).
 	NextDue NilDateTime `json:"next_due"`
 	// The relay address built into this version; empty: it ships none.
@@ -23234,14 +23485,29 @@ func (s *CorePatchCorePrivacyOKCommunity) GetExample() CorePatchCorePrivacyOKCom
 	return s.Example
 }
 
+// GetExampleIdentity returns the value of ExampleIdentity.
+func (s *CorePatchCorePrivacyOKCommunity) GetExampleIdentity() CorePatchCorePrivacyOKCommunityExampleIdentity {
+	return s.ExampleIdentity
+}
+
 // GetFeed returns the value of Feed.
 func (s *CorePatchCorePrivacyOKCommunity) GetFeed() bool {
 	return s.Feed
 }
 
+// GetIdentityFeed returns the value of IdentityFeed.
+func (s *CorePatchCorePrivacyOKCommunity) GetIdentityFeed() NilCorePatchCorePrivacyOKCommunityIdentityFeed {
+	return s.IdentityFeed
+}
+
 // GetLastFeed returns the value of LastFeed.
 func (s *CorePatchCorePrivacyOKCommunity) GetLastFeed() NilCorePatchCorePrivacyOKCommunityLastFeed {
 	return s.LastFeed
+}
+
+// GetLastIdentitySubmission returns the value of LastIdentitySubmission.
+func (s *CorePatchCorePrivacyOKCommunity) GetLastIdentitySubmission() NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission {
+	return s.LastIdentitySubmission
 }
 
 // GetLastSubmission returns the value of LastSubmission.
@@ -23279,14 +23545,29 @@ func (s *CorePatchCorePrivacyOKCommunity) SetExample(val CorePatchCorePrivacyOKC
 	s.Example = val
 }
 
+// SetExampleIdentity sets the value of ExampleIdentity.
+func (s *CorePatchCorePrivacyOKCommunity) SetExampleIdentity(val CorePatchCorePrivacyOKCommunityExampleIdentity) {
+	s.ExampleIdentity = val
+}
+
 // SetFeed sets the value of Feed.
 func (s *CorePatchCorePrivacyOKCommunity) SetFeed(val bool) {
 	s.Feed = val
 }
 
+// SetIdentityFeed sets the value of IdentityFeed.
+func (s *CorePatchCorePrivacyOKCommunity) SetIdentityFeed(val NilCorePatchCorePrivacyOKCommunityIdentityFeed) {
+	s.IdentityFeed = val
+}
+
 // SetLastFeed sets the value of LastFeed.
 func (s *CorePatchCorePrivacyOKCommunity) SetLastFeed(val NilCorePatchCorePrivacyOKCommunityLastFeed) {
 	s.LastFeed = val
+}
+
+// SetLastIdentitySubmission sets the value of LastIdentitySubmission.
+func (s *CorePatchCorePrivacyOKCommunity) SetLastIdentitySubmission(val NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) {
+	s.LastIdentitySubmission = val
 }
 
 // SetLastSubmission sets the value of LastSubmission.
@@ -23329,6 +23610,81 @@ func (s *CorePatchCorePrivacyOKCommunityExample) init() CorePatchCorePrivacyOKCo
 		*s = m
 	}
 	return m
+}
+
+// An example submission of software identifications with every field a real one has, one item (no data
+// of this box).
+type CorePatchCorePrivacyOKCommunityExampleIdentity map[string]jx.Raw
+
+func (s *CorePatchCorePrivacyOKCommunityExampleIdentity) init() CorePatchCorePrivacyOKCommunityExampleIdentity {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// The last download of the signed identity feed (software identifications other boxes shared).
+type CorePatchCorePrivacyOKCommunityIdentityFeed struct {
+	At    time.Time `json:"at"`
+	Error NilString `json:"error"`
+	// Items of the feed.
+	Items int `json:"items"`
+	// Program names the feed gives a product here (items of this box's name cleaning, not contradicted by
+	// another item).
+	Matched int       `json:"matched"`
+	Version NilString `json:"version"`
+}
+
+// GetAt returns the value of At.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) GetAt() time.Time {
+	return s.At
+}
+
+// GetError returns the value of Error.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) GetError() NilString {
+	return s.Error
+}
+
+// GetItems returns the value of Items.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) GetItems() int {
+	return s.Items
+}
+
+// GetMatched returns the value of Matched.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) GetMatched() int {
+	return s.Matched
+}
+
+// GetVersion returns the value of Version.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) GetVersion() NilString {
+	return s.Version
+}
+
+// SetAt sets the value of At.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetError sets the value of Error.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetItems sets the value of Items.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) SetItems(val int) {
+	s.Items = val
+}
+
+// SetMatched sets the value of Matched.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) SetMatched(val int) {
+	s.Matched = val
+}
+
+// SetVersion sets the value of Version.
+func (s *CorePatchCorePrivacyOKCommunityIdentityFeed) SetVersion(val NilString) {
+	s.Version = val
 }
 
 type CorePatchCorePrivacyOKCommunityLastFeed struct {
@@ -23389,6 +23745,142 @@ func (s *CorePatchCorePrivacyOKCommunityLastFeed) SetMatched(val int) {
 // SetVersion sets the value of Version.
 func (s *CorePatchCorePrivacyOKCommunityLastFeed) SetVersion(val NilString) {
 	s.Version = val
+}
+
+// The last submission of software identifications (their own run, apart from the research).
+type CorePatchCorePrivacyOKCommunityLastIdentitySubmission struct {
+	Accepted int       `json:"accepted"`
+	At       time.Time `json:"at"`
+	Items    int       `json:"items"`
+	Message  NilString `json:"message"`
+	Rejected int       `json:"rejected"`
+	// As last_submission; not_taken: the relay has no route for software identifications (an older relay
+	// an administrator runs), so they are offered again the next day.
+	Status CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus `json:"status"`
+}
+
+// GetAccepted returns the value of Accepted.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) GetAccepted() int {
+	return s.Accepted
+}
+
+// GetAt returns the value of At.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) GetAt() time.Time {
+	return s.At
+}
+
+// GetItems returns the value of Items.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) GetItems() int {
+	return s.Items
+}
+
+// GetMessage returns the value of Message.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) GetMessage() NilString {
+	return s.Message
+}
+
+// GetRejected returns the value of Rejected.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) GetRejected() int {
+	return s.Rejected
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) GetStatus() CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus {
+	return s.Status
+}
+
+// SetAccepted sets the value of Accepted.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) SetAccepted(val int) {
+	s.Accepted = val
+}
+
+// SetAt sets the value of At.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetItems sets the value of Items.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) SetItems(val int) {
+	s.Items = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) SetMessage(val NilString) {
+	s.Message = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmission) SetStatus(val CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus) {
+	s.Status = val
+}
+
+// As last_submission; not_taken: the relay has no route for software identifications (an older relay
+// an administrator runs), so they are offered again the next day.
+type CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus string
+
+const (
+	CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusSent     CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus = "sent"
+	CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry    CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus = "retry"
+	CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused  CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus = "refused"
+	CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed   CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus = "failed"
+	CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus = "not_taken"
+)
+
+// AllValues returns all CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus values.
+func (CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus) AllValues() []CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus {
+	return []CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus{
+		CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusSent,
+		CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry,
+		CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused,
+		CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed,
+		CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusSent:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus) UnmarshalText(data []byte) error {
+	switch CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus(data) {
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusSent:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusSent
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRetry
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusRefused
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusFailed
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken:
+		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type CorePatchCorePrivacyOKCommunityLastSubmission struct {
@@ -97741,8 +98233,9 @@ type FindingsGetFindingsHandledOKItemsItemHandled struct {
 	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-	// it is not affected, never patch credit.
+	// research (or the feed was switched off); or it rested on a software identification another box
+	// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+	// again on the line, never a claim that it is not affected, never patch credit.
 	Via FindingsGetFindingsHandledOKItemsItemHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -97973,8 +98466,9 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandledResolution) UnmarshalText(d
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 // never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 // research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// research (or the feed was switched off); or it rested on a software identification another box
+// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+// again on the line, never a claim that it is not affected, never patch credit.
 type FindingsGetFindingsHandledOKItemsItemHandledVia string
 
 const (
@@ -103350,8 +103844,9 @@ type FindingsGetFindingsIDViewOK struct {
 	// Null unless the finding is open and held: the data no longer detects it and nothing proves it gone.
 	Held NilFindingsGetFindingsIDViewOKHeld `json:"held"`
 	ID   string                             `json:"id"`
-	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
-	// "Identified from package metadata as ", with "Not this product". null for any other finding.
+	// A finding opened through a product chosen for its software: labelled "Identified by AI as ",
+	// "Identified by AI on another Vedette box as " or "Identified from package metadata as ", with "Not
+	// this product". null for any other finding.
 	Identity NilFindingsGetFindingsIDViewOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
@@ -106212,8 +106707,9 @@ func (s *FindingsGetFindingsIDViewOKEventsItemResolution) UnmarshalText(data []b
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 // never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 // research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// research (or the feed was switched off); or it rested on a software identification another box
+// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+// again on the line, never a claim that it is not affected, never patch credit.
 type FindingsGetFindingsIDViewOKEventsItemVia string
 
 const (
@@ -106568,8 +107064,9 @@ type FindingsGetFindingsIDViewOKHandled struct {
 	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-	// it is not affected, never patch credit.
+	// research (or the feed was switched off); or it rested on a software identification another box
+	// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+	// again on the line, never a claim that it is not affected, never patch credit.
 	Via FindingsGetFindingsIDViewOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -106800,8 +107297,9 @@ func (s *FindingsGetFindingsIDViewOKHandledResolution) UnmarshalText(data []byte
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 // never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 // research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// research (or the feed was switched off); or it rested on a software identification another box
+// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+// again on the line, never a claim that it is not affected, never patch credit.
 type FindingsGetFindingsIDViewOKHandledVia string
 
 const (
@@ -107195,9 +107693,12 @@ type FindingsGetFindingsIDViewOKIdentity struct {
 	// /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product
 	// is then the line's own and the vendor's data decides its CVEs both ways. null otherwise.
 	Confirmed NilFindingsGetFindingsIDViewOKIdentityConfirmed `json:"confirmed"`
-	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
-	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
-	// numbering authorities, and the package name spells one of that vendor's products.
+	// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
+	// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
+	// this box's AI has not answered for the software's name (its own answer always wins; no reason or
+	// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
+	// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
+	// package name spells one of that vendor's products.
 	Method FindingsGetFindingsIDViewOKIdentityMethod `json:"method"`
 	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
@@ -107308,13 +107809,17 @@ func (s *FindingsGetFindingsIDViewOKIdentityConfirmed) SetBy(val string) {
 	s.By = val
 }
 
-// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
-// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
-// numbering authorities, and the package name spells one of that vendor's products.
+// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
+// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
+// this box's AI has not answered for the software's name (its own answer always wins; no reason or
+// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
+// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
+// package name spells one of that vendor's products.
 type FindingsGetFindingsIDViewOKIdentityMethod string
 
 const (
 	FindingsGetFindingsIDViewOKIdentityMethodAi       FindingsGetFindingsIDViewOKIdentityMethod = "ai"
+	FindingsGetFindingsIDViewOKIdentityMethodAiShared FindingsGetFindingsIDViewOKIdentityMethod = "ai_shared"
 	FindingsGetFindingsIDViewOKIdentityMethodMetadata FindingsGetFindingsIDViewOKIdentityMethod = "metadata"
 )
 
@@ -107322,6 +107827,7 @@ const (
 func (FindingsGetFindingsIDViewOKIdentityMethod) AllValues() []FindingsGetFindingsIDViewOKIdentityMethod {
 	return []FindingsGetFindingsIDViewOKIdentityMethod{
 		FindingsGetFindingsIDViewOKIdentityMethodAi,
+		FindingsGetFindingsIDViewOKIdentityMethodAiShared,
 		FindingsGetFindingsIDViewOKIdentityMethodMetadata,
 	}
 }
@@ -107330,6 +107836,8 @@ func (FindingsGetFindingsIDViewOKIdentityMethod) AllValues() []FindingsGetFindin
 func (s FindingsGetFindingsIDViewOKIdentityMethod) MarshalText() ([]byte, error) {
 	switch s {
 	case FindingsGetFindingsIDViewOKIdentityMethodAi:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKIdentityMethodAiShared:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKIdentityMethodMetadata:
 		return []byte(s), nil
@@ -107343,6 +107851,9 @@ func (s *FindingsGetFindingsIDViewOKIdentityMethod) UnmarshalText(data []byte) e
 	switch FindingsGetFindingsIDViewOKIdentityMethod(data) {
 	case FindingsGetFindingsIDViewOKIdentityMethodAi:
 		*s = FindingsGetFindingsIDViewOKIdentityMethodAi
+		return nil
+	case FindingsGetFindingsIDViewOKIdentityMethodAiShared:
+		*s = FindingsGetFindingsIDViewOKIdentityMethodAiShared
 		return nil
 	case FindingsGetFindingsIDViewOKIdentityMethodMetadata:
 		*s = FindingsGetFindingsIDViewOKIdentityMethodMetadata
@@ -137088,8 +137599,9 @@ type FindingsPostFindingsIDReopenOK struct {
 	// Null unless the finding is open and held: the data no longer detects it and nothing proves it gone.
 	Held NilFindingsPostFindingsIDReopenOKHeld `json:"held"`
 	ID   string                                `json:"id"`
-	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
-	// "Identified from package metadata as ", with "Not this product". null for any other finding.
+	// A finding opened through a product chosen for its software: labelled "Identified by AI as ",
+	// "Identified by AI on another Vedette box as " or "Identified from package metadata as ", with "Not
+	// this product". null for any other finding.
 	Identity NilFindingsPostFindingsIDReopenOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
@@ -139950,8 +140462,9 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemResolution) UnmarshalText(data 
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 // never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 // research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// research (or the feed was switched off); or it rested on a software identification another box
+// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+// again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDReopenOKEventsItemVia string
 
 const (
@@ -140306,8 +140819,9 @@ type FindingsPostFindingsIDReopenOKHandled struct {
 	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-	// it is not affected, never patch credit.
+	// research (or the feed was switched off); or it rested on a software identification another box
+	// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+	// again on the line, never a claim that it is not affected, never patch credit.
 	Via FindingsPostFindingsIDReopenOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -140538,8 +141052,9 @@ func (s *FindingsPostFindingsIDReopenOKHandledResolution) UnmarshalText(data []b
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 // never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 // research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// research (or the feed was switched off); or it rested on a software identification another box
+// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+// again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDReopenOKHandledVia string
 
 const (
@@ -140933,9 +141448,12 @@ type FindingsPostFindingsIDReopenOKIdentity struct {
 	// /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product
 	// is then the line's own and the vendor's data decides its CVEs both ways. null otherwise.
 	Confirmed NilFindingsPostFindingsIDReopenOKIdentityConfirmed `json:"confirmed"`
-	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
-	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
-	// numbering authorities, and the package name spells one of that vendor's products.
+	// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
+	// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
+	// this box's AI has not answered for the software's name (its own answer always wins; no reason or
+	// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
+	// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
+	// package name spells one of that vendor's products.
 	Method FindingsPostFindingsIDReopenOKIdentityMethod `json:"method"`
 	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
@@ -141046,13 +141564,17 @@ func (s *FindingsPostFindingsIDReopenOKIdentityConfirmed) SetBy(val string) {
 	s.By = val
 }
 
-// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
-// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
-// numbering authorities, and the package name spells one of that vendor's products.
+// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
+// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
+// this box's AI has not answered for the software's name (its own answer always wins; no reason or
+// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
+// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
+// package name spells one of that vendor's products.
 type FindingsPostFindingsIDReopenOKIdentityMethod string
 
 const (
 	FindingsPostFindingsIDReopenOKIdentityMethodAi       FindingsPostFindingsIDReopenOKIdentityMethod = "ai"
+	FindingsPostFindingsIDReopenOKIdentityMethodAiShared FindingsPostFindingsIDReopenOKIdentityMethod = "ai_shared"
 	FindingsPostFindingsIDReopenOKIdentityMethodMetadata FindingsPostFindingsIDReopenOKIdentityMethod = "metadata"
 )
 
@@ -141060,6 +141582,7 @@ const (
 func (FindingsPostFindingsIDReopenOKIdentityMethod) AllValues() []FindingsPostFindingsIDReopenOKIdentityMethod {
 	return []FindingsPostFindingsIDReopenOKIdentityMethod{
 		FindingsPostFindingsIDReopenOKIdentityMethodAi,
+		FindingsPostFindingsIDReopenOKIdentityMethodAiShared,
 		FindingsPostFindingsIDReopenOKIdentityMethodMetadata,
 	}
 }
@@ -141068,6 +141591,8 @@ func (FindingsPostFindingsIDReopenOKIdentityMethod) AllValues() []FindingsPostFi
 func (s FindingsPostFindingsIDReopenOKIdentityMethod) MarshalText() ([]byte, error) {
 	switch s {
 	case FindingsPostFindingsIDReopenOKIdentityMethodAi:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKIdentityMethodAiShared:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKIdentityMethodMetadata:
 		return []byte(s), nil
@@ -141081,6 +141606,9 @@ func (s *FindingsPostFindingsIDReopenOKIdentityMethod) UnmarshalText(data []byte
 	switch FindingsPostFindingsIDReopenOKIdentityMethod(data) {
 	case FindingsPostFindingsIDReopenOKIdentityMethodAi:
 		*s = FindingsPostFindingsIDReopenOKIdentityMethodAi
+		return nil
+	case FindingsPostFindingsIDReopenOKIdentityMethodAiShared:
+		*s = FindingsPostFindingsIDReopenOKIdentityMethodAiShared
 		return nil
 	case FindingsPostFindingsIDReopenOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDReopenOKIdentityMethodMetadata
@@ -142409,8 +142937,9 @@ type FindingsPostFindingsIDUnverifyOK struct {
 	// Null unless the finding is open and held: the data no longer detects it and nothing proves it gone.
 	Held NilFindingsPostFindingsIDUnverifyOKHeld `json:"held"`
 	ID   string                                  `json:"id"`
-	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
-	// "Identified from package metadata as ", with "Not this product". null for any other finding.
+	// A finding opened through a product chosen for its software: labelled "Identified by AI as ",
+	// "Identified by AI on another Vedette box as " or "Identified from package metadata as ", with "Not
+	// this product". null for any other finding.
 	Identity NilFindingsPostFindingsIDUnverifyOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
@@ -145271,8 +145800,9 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemResolution) UnmarshalText(dat
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 // never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 // research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// research (or the feed was switched off); or it rested on a software identification another box
+// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+// again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDUnverifyOKEventsItemVia string
 
 const (
@@ -145627,8 +146157,9 @@ type FindingsPostFindingsIDUnverifyOKHandled struct {
 	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-	// it is not affected, never patch credit.
+	// research (or the feed was switched off); or it rested on a software identification another box
+	// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+	// again on the line, never a claim that it is not affected, never patch credit.
 	Via FindingsPostFindingsIDUnverifyOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -145859,8 +146390,9 @@ func (s *FindingsPostFindingsIDUnverifyOKHandledResolution) UnmarshalText(data [
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 // never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 // research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// research (or the feed was switched off); or it rested on a software identification another box
+// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+// again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDUnverifyOKHandledVia string
 
 const (
@@ -146254,9 +146786,12 @@ type FindingsPostFindingsIDUnverifyOKIdentity struct {
 	// /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product
 	// is then the line's own and the vendor's data decides its CVEs both ways. null otherwise.
 	Confirmed NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed `json:"confirmed"`
-	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
-	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
-	// numbering authorities, and the package name spells one of that vendor's products.
+	// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
+	// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
+	// this box's AI has not answered for the software's name (its own answer always wins; no reason or
+	// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
+	// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
+	// package name spells one of that vendor's products.
 	Method FindingsPostFindingsIDUnverifyOKIdentityMethod `json:"method"`
 	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
@@ -146367,13 +146902,17 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentityConfirmed) SetBy(val string) {
 	s.By = val
 }
 
-// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
-// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
-// numbering authorities, and the package name spells one of that vendor's products.
+// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
+// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
+// this box's AI has not answered for the software's name (its own answer always wins; no reason or
+// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
+// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
+// package name spells one of that vendor's products.
 type FindingsPostFindingsIDUnverifyOKIdentityMethod string
 
 const (
 	FindingsPostFindingsIDUnverifyOKIdentityMethodAi       FindingsPostFindingsIDUnverifyOKIdentityMethod = "ai"
+	FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared FindingsPostFindingsIDUnverifyOKIdentityMethod = "ai_shared"
 	FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata FindingsPostFindingsIDUnverifyOKIdentityMethod = "metadata"
 )
 
@@ -146381,6 +146920,7 @@ const (
 func (FindingsPostFindingsIDUnverifyOKIdentityMethod) AllValues() []FindingsPostFindingsIDUnverifyOKIdentityMethod {
 	return []FindingsPostFindingsIDUnverifyOKIdentityMethod{
 		FindingsPostFindingsIDUnverifyOKIdentityMethodAi,
+		FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared,
 		FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata,
 	}
 }
@@ -146389,6 +146929,8 @@ func (FindingsPostFindingsIDUnverifyOKIdentityMethod) AllValues() []FindingsPost
 func (s FindingsPostFindingsIDUnverifyOKIdentityMethod) MarshalText() ([]byte, error) {
 	switch s {
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodAi:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata:
 		return []byte(s), nil
@@ -146402,6 +146944,9 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentityMethod) UnmarshalText(data []by
 	switch FindingsPostFindingsIDUnverifyOKIdentityMethod(data) {
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodAi:
 		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAi
+		return nil
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared:
+		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared
 		return nil
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata
@@ -147716,8 +148261,9 @@ type FindingsPostFindingsIDVerifyOK struct {
 	// Null unless the finding is open and held: the data no longer detects it and nothing proves it gone.
 	Held NilFindingsPostFindingsIDVerifyOKHeld `json:"held"`
 	ID   string                                `json:"id"`
-	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
-	// "Identified from package metadata as ", with "Not this product". null for any other finding.
+	// A finding opened through a product chosen for its software: labelled "Identified by AI as ",
+	// "Identified by AI on another Vedette box as " or "Identified from package metadata as ", with "Not
+	// this product". null for any other finding.
 	Identity NilFindingsPostFindingsIDVerifyOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
@@ -150578,8 +151124,9 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemResolution) UnmarshalText(data 
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 // never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 // research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// research (or the feed was switched off); or it rested on a software identification another box
+// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+// again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDVerifyOKEventsItemVia string
 
 const (
@@ -150934,8 +151481,9 @@ type FindingsPostFindingsIDVerifyOKHandled struct {
 	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-	// it is not affected, never patch credit.
+	// research (or the feed was switched off); or it rested on a software identification another box
+	// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+	// again on the line, never a claim that it is not affected, never patch credit.
 	Via FindingsPostFindingsIDVerifyOKHandledVia `json:"via"`
 	// Mitigated: the TCP ports Vedette checks the measure on, lowest first ("Watching port 443"); [] when
 	// the mark names none: any network reading of the software after the mark counts. null for any other
@@ -151166,8 +151714,9 @@ func (s *FindingsPostFindingsIDVerifyOKHandledResolution) UnmarshalText(data []b
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
 // never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
 // research other Vedette boxes shared found it, and a later shared feed corrected or removed that
-// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
-// it is not affected, never patch credit.
+// research (or the feed was switched off); or it rested on a software identification another box
+// shared, which the identity feed withdrew or this box's own AI answer replaced: the CVE is undecided
+// again on the line, never a claim that it is not affected, never patch credit.
 type FindingsPostFindingsIDVerifyOKHandledVia string
 
 const (
@@ -151561,9 +152110,12 @@ type FindingsPostFindingsIDVerifyOKIdentity struct {
 	// /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product
 	// is then the line's own and the vendor's data decides its CVEs both ways. null otherwise.
 	Confirmed NilFindingsPostFindingsIDVerifyOKIdentityConfirmed `json:"confirmed"`
-	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
-	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
-	// numbering authorities, and the package name spells one of that vendor's products.
+	// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
+	// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
+	// this box's AI has not answered for the software's name (its own answer always wins; no reason or
+	// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
+	// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
+	// package name spells one of that vendor's products.
 	Method FindingsPostFindingsIDVerifyOKIdentityMethod `json:"method"`
 	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
@@ -151674,13 +152226,17 @@ func (s *FindingsPostFindingsIDVerifyOKIdentityConfirmed) SetBy(val string) {
 	s.By = val
 }
 
-// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
-// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
-// numbering authorities, and the package name spells one of that vendor's products.
+// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
+// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
+// this box's AI has not answered for the software's name (its own answer always wins; no reason or
+// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
+// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
+// package name spells one of that vendor's products.
 type FindingsPostFindingsIDVerifyOKIdentityMethod string
 
 const (
 	FindingsPostFindingsIDVerifyOKIdentityMethodAi       FindingsPostFindingsIDVerifyOKIdentityMethod = "ai"
+	FindingsPostFindingsIDVerifyOKIdentityMethodAiShared FindingsPostFindingsIDVerifyOKIdentityMethod = "ai_shared"
 	FindingsPostFindingsIDVerifyOKIdentityMethodMetadata FindingsPostFindingsIDVerifyOKIdentityMethod = "metadata"
 )
 
@@ -151688,6 +152244,7 @@ const (
 func (FindingsPostFindingsIDVerifyOKIdentityMethod) AllValues() []FindingsPostFindingsIDVerifyOKIdentityMethod {
 	return []FindingsPostFindingsIDVerifyOKIdentityMethod{
 		FindingsPostFindingsIDVerifyOKIdentityMethodAi,
+		FindingsPostFindingsIDVerifyOKIdentityMethodAiShared,
 		FindingsPostFindingsIDVerifyOKIdentityMethodMetadata,
 	}
 }
@@ -151696,6 +152253,8 @@ func (FindingsPostFindingsIDVerifyOKIdentityMethod) AllValues() []FindingsPostFi
 func (s FindingsPostFindingsIDVerifyOKIdentityMethod) MarshalText() ([]byte, error) {
 	switch s {
 	case FindingsPostFindingsIDVerifyOKIdentityMethodAi:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKIdentityMethodAiShared:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKIdentityMethodMetadata:
 		return []byte(s), nil
@@ -151709,6 +152268,9 @@ func (s *FindingsPostFindingsIDVerifyOKIdentityMethod) UnmarshalText(data []byte
 	switch FindingsPostFindingsIDVerifyOKIdentityMethod(data) {
 	case FindingsPostFindingsIDVerifyOKIdentityMethodAi:
 		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAi
+		return nil
+	case FindingsPostFindingsIDVerifyOKIdentityMethodAiShared:
+		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAiShared
 		return nil
 	case FindingsPostFindingsIDVerifyOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDVerifyOKIdentityMethodMetadata
@@ -196974,6 +197536,51 @@ func (o NilCoreGetCoreOidcOKDefaultRole) Or(d CoreGetCoreOidcOKDefaultRole) Core
 	return d
 }
 
+// NewNilCoreGetCorePrivacyOKCommunityIdentityFeed returns new NilCoreGetCorePrivacyOKCommunityIdentityFeed with value set to v.
+func NewNilCoreGetCorePrivacyOKCommunityIdentityFeed(v CoreGetCorePrivacyOKCommunityIdentityFeed) NilCoreGetCorePrivacyOKCommunityIdentityFeed {
+	return NilCoreGetCorePrivacyOKCommunityIdentityFeed{
+		Value: v,
+	}
+}
+
+// NilCoreGetCorePrivacyOKCommunityIdentityFeed is nullable CoreGetCorePrivacyOKCommunityIdentityFeed.
+type NilCoreGetCorePrivacyOKCommunityIdentityFeed struct {
+	Value CoreGetCorePrivacyOKCommunityIdentityFeed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCorePrivacyOKCommunityIdentityFeed) SetTo(v CoreGetCorePrivacyOKCommunityIdentityFeed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCorePrivacyOKCommunityIdentityFeed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCorePrivacyOKCommunityIdentityFeed) SetToNull() {
+	o.Null = true
+	var v CoreGetCorePrivacyOKCommunityIdentityFeed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCorePrivacyOKCommunityIdentityFeed) Get() (v CoreGetCorePrivacyOKCommunityIdentityFeed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCorePrivacyOKCommunityIdentityFeed) Or(d CoreGetCorePrivacyOKCommunityIdentityFeed) CoreGetCorePrivacyOKCommunityIdentityFeed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCoreGetCorePrivacyOKCommunityLastFeed returns new NilCoreGetCorePrivacyOKCommunityLastFeed with value set to v.
 func NewNilCoreGetCorePrivacyOKCommunityLastFeed(v CoreGetCorePrivacyOKCommunityLastFeed) NilCoreGetCorePrivacyOKCommunityLastFeed {
 	return NilCoreGetCorePrivacyOKCommunityLastFeed{
@@ -197013,6 +197620,51 @@ func (o NilCoreGetCorePrivacyOKCommunityLastFeed) Get() (v CoreGetCorePrivacyOKC
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCoreGetCorePrivacyOKCommunityLastFeed) Or(d CoreGetCorePrivacyOKCommunityLastFeed) CoreGetCorePrivacyOKCommunityLastFeed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCoreGetCorePrivacyOKCommunityLastIdentitySubmission returns new NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission with value set to v.
+func NewNilCoreGetCorePrivacyOKCommunityLastIdentitySubmission(v CoreGetCorePrivacyOKCommunityLastIdentitySubmission) NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission {
+	return NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission{
+		Value: v,
+	}
+}
+
+// NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission is nullable CoreGetCorePrivacyOKCommunityLastIdentitySubmission.
+type NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission struct {
+	Value CoreGetCorePrivacyOKCommunityLastIdentitySubmission
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) SetTo(v CoreGetCorePrivacyOKCommunityLastIdentitySubmission) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) SetToNull() {
+	o.Null = true
+	var v CoreGetCorePrivacyOKCommunityLastIdentitySubmission
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) Get() (v CoreGetCorePrivacyOKCommunityLastIdentitySubmission, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) Or(d CoreGetCorePrivacyOKCommunityLastIdentitySubmission) CoreGetCorePrivacyOKCommunityLastIdentitySubmission {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -197649,6 +198301,51 @@ func (o NilCoreGetMeOKTwofaMethod) Or(d CoreGetMeOKTwofaMethod) CoreGetMeOKTwofa
 	return d
 }
 
+// NewNilCorePatchCorePrivacyOKCommunityIdentityFeed returns new NilCorePatchCorePrivacyOKCommunityIdentityFeed with value set to v.
+func NewNilCorePatchCorePrivacyOKCommunityIdentityFeed(v CorePatchCorePrivacyOKCommunityIdentityFeed) NilCorePatchCorePrivacyOKCommunityIdentityFeed {
+	return NilCorePatchCorePrivacyOKCommunityIdentityFeed{
+		Value: v,
+	}
+}
+
+// NilCorePatchCorePrivacyOKCommunityIdentityFeed is nullable CorePatchCorePrivacyOKCommunityIdentityFeed.
+type NilCorePatchCorePrivacyOKCommunityIdentityFeed struct {
+	Value CorePatchCorePrivacyOKCommunityIdentityFeed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePatchCorePrivacyOKCommunityIdentityFeed) SetTo(v CorePatchCorePrivacyOKCommunityIdentityFeed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePatchCorePrivacyOKCommunityIdentityFeed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePatchCorePrivacyOKCommunityIdentityFeed) SetToNull() {
+	o.Null = true
+	var v CorePatchCorePrivacyOKCommunityIdentityFeed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePatchCorePrivacyOKCommunityIdentityFeed) Get() (v CorePatchCorePrivacyOKCommunityIdentityFeed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePatchCorePrivacyOKCommunityIdentityFeed) Or(d CorePatchCorePrivacyOKCommunityIdentityFeed) CorePatchCorePrivacyOKCommunityIdentityFeed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePatchCorePrivacyOKCommunityLastFeed returns new NilCorePatchCorePrivacyOKCommunityLastFeed with value set to v.
 func NewNilCorePatchCorePrivacyOKCommunityLastFeed(v CorePatchCorePrivacyOKCommunityLastFeed) NilCorePatchCorePrivacyOKCommunityLastFeed {
 	return NilCorePatchCorePrivacyOKCommunityLastFeed{
@@ -197688,6 +198385,51 @@ func (o NilCorePatchCorePrivacyOKCommunityLastFeed) Get() (v CorePatchCorePrivac
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePatchCorePrivacyOKCommunityLastFeed) Or(d CorePatchCorePrivacyOKCommunityLastFeed) CorePatchCorePrivacyOKCommunityLastFeed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePatchCorePrivacyOKCommunityLastIdentitySubmission returns new NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission with value set to v.
+func NewNilCorePatchCorePrivacyOKCommunityLastIdentitySubmission(v CorePatchCorePrivacyOKCommunityLastIdentitySubmission) NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission {
+	return NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission{
+		Value: v,
+	}
+}
+
+// NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission is nullable CorePatchCorePrivacyOKCommunityLastIdentitySubmission.
+type NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission struct {
+	Value CorePatchCorePrivacyOKCommunityLastIdentitySubmission
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) SetTo(v CorePatchCorePrivacyOKCommunityLastIdentitySubmission) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) SetToNull() {
+	o.Null = true
+	var v CorePatchCorePrivacyOKCommunityLastIdentitySubmission
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) Get() (v CorePatchCorePrivacyOKCommunityLastIdentitySubmission, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) Or(d CorePatchCorePrivacyOKCommunityLastIdentitySubmission) CorePatchCorePrivacyOKCommunityLastIdentitySubmission {
 	if v, ok := o.Get(); ok {
 		return v
 	}

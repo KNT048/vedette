@@ -32,11 +32,6 @@ type HealthFailure struct {
 	Reason string `json:"reason"`
 }
 
-// failing says whether the profile's last call failed: a failure newer than its last answer.
-func (h *ProfileHealth) failing() bool {
-	return h != nil && h.LastFailure != nil && (h.LastOK == nil || *h.LastOK < h.LastFailure.At)
-}
-
 // profileHealth reads the health of every profile with a real call since `since`, by profile id. Rows of a request that was never sent
 // (outcome not_sent or capped) and connection tests are left out. trigger narrows the rows to a trigger prefix ("" = every call).
 func (s *Service) profileHealth(ctx context.Context, since time.Time, trigger string) (map[string]*ProfileHealth, error) {
@@ -129,4 +124,3 @@ func (s *Service) watchFailing(ctx context.Context) error {
 	}
 	return nil
 }
-

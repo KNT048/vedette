@@ -720,7 +720,7 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 			return s.budgetReached(s.profileBudgetStop(name, spec.Job))
 		}
 		entry.Summary = "No profile answered: " + strings.Join(reasons, "; ")
-		s.nameLastProfile(&entry, res) // the profile that failed carries the row, so its health shows the failure
+		s.nameLastProfile(&entry, res)      // the profile that failed carries the row, so its health shows the failure
 		if out := notSent(res); out != "" { // every profile was skipped: no request left the box
 			entry.Summary, entry.Outcome = "Not sent: no AI model could take the call: "+strings.Join(reasons, "; "), out
 		}

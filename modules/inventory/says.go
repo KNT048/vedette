@@ -7,9 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/netip"
-	"regexp"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -18,8 +15,8 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// Says: the short texts devices say about themselves (SNMP description, LLDP and CDP description, mDNS record, DHCP vendor class),
-// kept in inv_says and read against the Recog fingerprints (recog.go) to offer a person a suggestion. Nothing here is an
+// Says: the short texts devices say about themselves (SNMP description, LLDP and CDP description, mDNS record, DHCP vendor class, the
+// SERVER line of a UPnP announcement, the Server line and sign-in prompt the box's own scan heard), kept in inv_says and read against the Recog fingerprints (recog.go) to offer a person a suggestion. Nothing here is an
 // observation: no field of a device, no finding, no scan decision reads these tables (TestRecogIsReadByNoMatchingCode).
 
 var _ observe.SaysSink = (*Service)(nil)
@@ -56,60 +53,28 @@ func (s *Service) SaysStats() SaysStats {
 	return st
 }
 
-var (
-	// serialWords opens a serial number: "SN", "S/N", "Serial", "Serial No.", "Serial Number", "SerialNum".
-	serialWords = `(?:s/?n|serial(?: ?(?:no\.?|num(?:ber)?))?)`
-	// serialSepRE: a serial marked by a separator ("SN: ABC123", "S/N#ABC", "SerialNum: 1").
-	serialSepRE = regexp.MustCompile(`(?i)\b` + serialWords + `\s*[:#=]\s*[^\s;,]+`)
-	// serialBareRE: a serial after the word alone ("S/N ABC123456", "Serial 01010101010"); only a token of 5 or more with a digit is one,
-	// so "serial console" and "SN 5000 series" stay (serialToken).
-	serialBareRE = regexp.MustCompile(`(?i)\b` + serialWords + `\s+([A-Za-z0-9][A-Za-z0-9-]{4,})`)
-	pairRE       = regexp.MustCompile(`(?i)\b(?:ser|serial|sn|loc|location|uuid|mac|name|host(?:name)?)=[^;]*;?`)
-	spacesRE     = regexp.MustCompile(`\s{2,}`)
-	// unameRE is the shape of uname's output that net-snmp answers with ("FreeBSD gw.example.com 14.0 ..."): the second word is the
-	// host name. It runs whether or not a fingerprint matched; a word that begins like a release ("5.4.0") is not a host name.
-	unameRE   = regexp.MustCompile(`^(?i:(Linux|FreeBSD|OpenBSD|NetBSD|DragonFly|Darwin|SunOS|AIX|HP-UX|IRIX64?|pfSense|OPNsense|Windows)) ([^\s]+) `)
-	digitsRE  = regexp.MustCompile(`[0-9]`)
-	releaseRE = regexp.MustCompile(`^[0-9]+\.[0-9]`)
-	// dottedQuadRE: a host name that is an address is a host name ("Linux 10.20.30.40 5.4.0 ..."), not a release
-	dottedQuadRE = regexp.MustCompile(`^[0-9]{1,3}(?:\.[0-9]{1,3}){3}$`)
-)
-
-// redactSays drops serial numbers, locations, ids and the host name of a uname-style description from a text before it is kept: the
-// stored text keeps what names the product, never what names the machine or its place.
-func redactSays(text string) string {
-	t := pairRE.ReplaceAllString(text, "")
-	t = serialSepRE.ReplaceAllString(t, "")
-	t = serialBareRE.ReplaceAllStringFunc(t, func(m string) string {
-		if digitsRE.MatchString(serialBareRE.FindStringSubmatch(m)[1]) {
-			return ""
-		}
-		return m
-	})
-	if m := unameRE.FindStringSubmatchIndex(t); m != nil {
-		if host := t[m[4]:m[5]]; host != "-" && (!releaseRE.MatchString(host) || dottedQuadRE.MatchString(host)) {
-			t = t[:m[4]] + "-" + t[m[5]:]
-		}
-	}
-	t = spacesRE.ReplaceAllString(t, " ")
-	return strings.TrimSpace(strings.Trim(strings.TrimSpace(t), ";,"))
-}
-
 func saysHash(text string) string {
 	h := sha256.Sum256([]byte(text))
 	return hex.EncodeToString(h[:])
 }
 
-// saysItem is one row ready to be written: validated, redacted and (for a text that is read and not kept) already derived.
+// saysItem is one row ready to be written: validated, of a known device, redacted and (for a text that is read and not kept) already
+// derived.
 type saysItem struct {
 	observe.Says
-	text    string // what is kept (redacted); for dhcp60 the raw text, which is never written
+	text    string // what is kept (redacted); for a text that is read and not kept, the raw text, which is never written
 	heardAt string
-	derived *derived // dhcp60 only
+	device  string   // the device the row was found to belong to before the writer was taken
+	names   string   // ownNames.key of that device's names when the text was redacted
+	derived *derived // a text that is read and not kept only
 }
 
 // RecordSays implements observe.SaysSink: it keeps the texts devices said and reads them. It never fails for a row it cannot keep
 // (a kind its role may not send, a text at the cap, an unknown device or card, a stale row): that row is dropped and counted.
+//
+// The order: each row's device is found and its own names read first (a read), then the text is redacted with them and read against
+// the fingerprints, and only then is the single writer taken; inside it the device is found again, and a row whose device or names
+// changed in between is redacted again there (rare: a merge, or a name heard in that instant).
 func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 	if len(says) == 0 {
 		return nil
@@ -149,28 +114,40 @@ func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 			}
 			it.MAC = m
 		}
-		if observe.SaysDerivedOnly(x.Kind) {
-			it.text = x.Text // read, never kept: a vendor class can carry a serial that the fingerprint needs to match, a sign-in prompt is text a person typed
-			it.derived = s.deriveOne(x.Kind, x.Text)
-		} else {
-			// what the fingerprint says names the machine goes first (a uname-style description holds the host name), then what
-			// any text can hold (serial numbers, locations); the copy that is kept, and read, is this one
-			t := x.Text
-			if f, ok := saysFile(x.Kind); ok {
-				t = s.recogSet().Redact(f, t)
-			}
-			if x.Kind == observe.SaysHTTPServer || x.Kind == observe.SaysRTSPServer {
-				it.text = redactBanner(t) // a Server line has its own redaction: the labels a fingerprint reads stay
-			} else {
-				it.text = redactSays(t)
-			}
-			if it.text == "" || !observe.ValidSaysText(it.text) {
-				s.says.dropped.Add(1)
-				continue
-			}
-		}
 		items = append(items, it)
 	}
+	if len(items) == 0 {
+		return nil
+	}
+	// the device of each row and its names, read before the writer is taken; a row of no device is dropped here (no device is made
+	// from a text)
+	rd := s.db.Reader()
+	names := map[string]ownNames{}
+	kept := items[:0]
+	for _, it := range items {
+		id, err := s.saysDevice(ctx, rd, it.Says)
+		if err != nil {
+			return err
+		}
+		if id == "" {
+			s.says.dropped.Add(1)
+			continue
+		}
+		n, ok := names[id]
+		if !ok {
+			if n, err = s.ownNamesOf(ctx, rd, id); err != nil {
+				return err
+			}
+			names[id] = n
+		}
+		it.device = id
+		if !s.prepareSays(&it, n) {
+			s.says.dropped.Add(1)
+			continue
+		}
+		kept = append(kept, it)
+	}
+	items = kept
 	if len(items) == 0 {
 		return nil
 	}
@@ -182,14 +159,17 @@ func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 		}
 	}
 	for _, it := range items {
-		if it.Kind == observe.SaysSysDescr {
+		switch {
+		case observe.SaysDerivedOnly(it.Kind):
+		case it.Kind == observe.SaysSysDescr:
 			d.warmSNMP(oids[it.Device], it.text)
-		} else {
+		default:
 			d.warm(it.Kind, it.text)
 		}
 	}
 	return s.db.Write(ctx, func(tx *sql.Tx) error {
 		touched := map[string]map[observe.SaysKind]bool{}
+		txNames := map[string]ownNames{}
 		for _, it := range items {
 			id, err := s.saysDevice(ctx, tx, it.Says)
 			if err != nil {
@@ -198,6 +178,20 @@ func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 			if id == "" {
 				s.says.dropped.Add(1)
 				continue
+			}
+			n, ok := txNames[id]
+			if !ok {
+				if n, err = s.ownNamesOf(ctx, tx, id); err != nil {
+					return err
+				}
+				txNames[id] = n
+			}
+			if id != it.device || n.key != it.names { // the device was merged, or a name was heard, since the text was redacted
+				it.device = id
+				if !s.prepareSays(&it, n) {
+					s.says.dropped.Add(1)
+					continue
+				}
 			}
 			if observe.SaysDerivedOnly(it.Kind) {
 				if err := s.putDerivedOnly(ctx, tx, id, it); err != nil {
@@ -222,17 +216,86 @@ func (s *Service) RecordSays(ctx context.Context, says []observe.Says) error {
 	})
 }
 
+// prepareSays makes what is kept of a row with the names of its device: a text that is read and not kept is read now (its names do
+// not matter: nothing of it is written); any other is redacted. False when nothing that may be kept is left.
+func (s *Service) prepareSays(it *saysItem, n ownNames) bool {
+	it.names = n.key
+	if observe.SaysDerivedOnly(it.Kind) {
+		it.text = it.Text // read, never kept: a vendor class can carry a serial that the fingerprint needs to match, a sign-in prompt is text a person typed
+		it.derived = s.deriveOne(it.Kind, it.Text)
+		return true
+	}
+	it.text = redactKept(s.recogSet(), it.Kind, it.Text, n)
+	return it.text != "" && observe.ValidSaysText(it.text)
+}
+
+// redactKept is the copy of a text that is kept, and read: what the fingerprint says names the machine goes first (a uname-style
+// description holds the host name; the fingerprint finds it in the text as the device sent it), then the names the device gave
+// itself, then what any text can hold (addresses, host names, serial numbers, locations), with the rules of its shape.
+func redactKept(set *recog.Set, k observe.SaysKind, text string, n ownNames) string {
+	t := text
+	if f, ok := saysFile(k); ok {
+		t = set.Redact(f, t)
+	}
+	t = n.mask(t)
+	if bannerKind(k) {
+		return redactBanner(t) // a Server line has its own redaction: the labels a fingerprint reads stay
+	}
+	return redactSays(t)
+}
+
+// bannerKind says a kind is a Server line (of a web page, a video stream or a UPnP announcement).
+func bannerKind(k observe.SaysKind) bool {
+	return k == observe.SaysHTTPServer || k == observe.SaysRTSPServer || k == observe.SaysSSDPServer
+}
+
+// ownNamesOf reads the names device id gave itself or was given (its host name, every host name a source heard it state: LLDP and CDP
+// system names, DHCP option 12, mDNS, NetBIOS, a reverse lookup; the name a person gave it) and the words that name a product, which
+// are never masked: the makers the fingerprint data knows and the device's own maker and model from any source (its OUI included).
+func (s *Service) ownNamesOf(ctx context.Context, q querier, id string) (ownNames, error) {
+	rows, err := q.QueryContext(ctx, `SELECT 'n', hostname FROM inv_asset WHERE id = ?1 AND hostname IS NOT NULL
+		UNION SELECT 'n', user_name FROM inv_asset WHERE id = ?1 AND user_name IS NOT NULL
+		UNION SELECT 'n', value FROM inv_observation WHERE asset_id = ?1 AND field = 'hostname'
+		UNION SELECT 'p', vendor FROM inv_asset WHERE id = ?1 AND vendor IS NOT NULL
+		UNION SELECT 'p', model FROM inv_asset WHERE id = ?1 AND model IS NOT NULL
+		UNION SELECT 'p', value FROM inv_observation WHERE asset_id = ?1 AND field IN ('vendor', 'model')`, id)
+	if err != nil {
+		return ownNames{}, fmt.Errorf("inventory: read the names of a device: %w", err)
+	}
+	var names, products []string
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			_ = rows.Close()
+			return ownNames{}, fmt.Errorf("inventory: read the names of a device: %w", err)
+		}
+		if k == "n" {
+			names = append(names, v)
+		} else {
+			products = append(products, v)
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return ownNames{}, fmt.Errorf("inventory: read the names of a device: %w", err)
+	}
+	var makers map[string]bool
+	if set := s.recogSet(); set != nil {
+		makers = set.MakerNames()
+	}
+	return newOwnNames(names, products, makers), nil
+}
+
 // saysDevice finds the device a row belongs to: an SNMP text names it (the answer came from its read address), a passive text
 // names the card that sent it. "" when the device is gone, is the box, or the card is no device's: the row is dropped, no device
 // is made from a text.
-func (s *Service) saysDevice(ctx context.Context, tx *sql.Tx, x observe.Says) (string, error) {
+func (s *Service) saysDevice(ctx context.Context, q querier, x observe.Says) (string, error) {
 	var id string
 	var err error
 	switch x.Role {
 	case observe.SaysFromSNMP, observe.SaysFromScan:
-		err = tx.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE id = ? AND is_box = 0`, x.Device).Scan(&id)
+		err = q.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE id = ? AND is_box = 0`, x.Device).Scan(&id)
 	default:
-		err = tx.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE is_box = 0 AND (mac = ?1 OR id IN (SELECT asset_id FROM inv_asset_address WHERE mac = ?1)) ORDER BY last_seen DESC LIMIT 1`, x.MAC).Scan(&id)
+		err = q.QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE is_box = 0 AND (mac = ?1 OR id IN (SELECT asset_id FROM inv_asset_address WHERE mac = ?1)) ORDER BY last_seen DESC LIMIT 1`, x.MAC).Scan(&id)
 	}
 	if err == sql.ErrNoRows {
 		return "", nil
@@ -358,106 +421,10 @@ func saysFile(k observe.SaysKind) (recog.File, bool) {
 		return recog.SNMPSysDescr, true
 	case observe.SaysMDNS:
 		return recog.MDNSDeviceInfo, true
-	case observe.SaysHTTPServer:
+	case observe.SaysHTTPServer, observe.SaysSSDPServer: // a UPnP announcement's SERVER line has the shape of a web page's
 		return recog.HTTPServers, true
 	case observe.SaysRTSPServer:
 		return recog.RTSPServers, true
 	}
 	return "", false
-}
-
-var (
-	ipv4RE      = regexp.MustCompile(`[0-9]{1,3}(?:\.[0-9]{1,3}){3}`)
-	ipv6RE      = regexp.MustCompile(`(?i)\b[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}\b`)
-	bannerMACRE = regexp.MustCompile(`(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b|\b[0-9a-f]{2}(?:-[0-9a-f]{2}){5}\b|\b[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\b`)
-	// hostRE: a name of two or more dot-separated labels that ends in a word of letters only (a version never does: "1.1.1f", "2.4.41"),
-	// or a name under a private suffix.
-	hostRE  = regexp.MustCompile(`(?i)\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.(?:[a-z]{2,24}|local|lan|home|internal|localdomain|corp|intranet)\b`)
-	braceRE = regexp.MustCompile(`\{[^}]*\}`)
-)
-
-// redactBanner takes out of a Server line what names the machine or its network, never what names the product: addresses (IPv4, IPv6,
-// MAC), host names and the brace group some print servers fill with an id. A dotted number after a slash, a "v" or a letter is a
-// version and stays ("Boa/0.94.14", "Jetty(9.4.12.v2018)").
-func redactBanner(t string) string {
-	t = pairRE.ReplaceAllString(t, "") // ser=, loc=, uuid=, name=, host=: the pairs a text can carry
-	t = braceRE.ReplaceAllString(t, "-")
-	t = serialSepRE.ReplaceAllStringFunc(t, func(m string) string { // "Serial Number: AB12" -> "Serial Number: -": the label stays, the value goes
-		i := strings.IndexAny(m, ":#=")
-		return m[:i+1] + " -"
-	})
-	t = bannerMACRE.ReplaceAllString(t, "-")
-	t = ipv6RE.ReplaceAllString(t, "-")
-	t = maskIPv4(t)
-	t = serialBareRE.ReplaceAllStringFunc(t, func(m string) string { // "S/N ABC123456789" -> "S/N -" (only a token with a digit is a serial: "serial console" stays)
-		if v := serialBareRE.FindStringSubmatch(m)[1]; digitsRE.MatchString(v) {
-			return m[:len(m)-len(v)] + "-"
-		}
-		return m
-	})
-	t = hostRE.ReplaceAllStringFunc(t, func(m string) string {
-		if looksLikeProduct(m) {
-			return m
-		}
-		return "-"
-	})
-	return strings.TrimSpace(spacesRE.ReplaceAllString(t, " "))
-}
-
-// looksLikeProduct keeps a dotted word that is a product's name or a file name, not a host: a name with an upper-case first letter
-// word and no digits ("Node.js", "Mono.Net") and the known product suffixes.
-func looksLikeProduct(m string) bool {
-	switch strings.ToLower(m[strings.LastIndex(m, ".")+1:]) {
-	case "js", "net", "io", "py", "rb", "so", "dll", "exe", "cgi", "php", "asp", "aspx", "jsp", "html", "htm", "xml", "txt", "conf", "cfg":
-		return true
-	}
-	return false
-}
-
-// maskIPv4 replaces the IPv4 addresses of a Server line by "-". The rule, since a version looks like an address: a dotted quad
-// (each part up to 255, not part of a longer dotted number) is masked when it stands alone (the start or an end of a word: space,
-// bracket, comma, semicolon, "=", "@", ":", "[", and a full stop or slash after it), when it follows "//" or "@" (a URL's host), and
-// when it follows "/", "-" or "_" and is a private, loopback, link-local or shared-address range (a version is rarely 10.x.y.z or
-// 192.168.x.y); it is kept after "v", "V", a letter, or "/", "-", "_" when it is a public-looking number ("Acme-Cam/1.2.3.4",
-// "Boa/0.94.14.21", "(v10.2.1.9)"). A maker whose version looks like a private address loses it from the kept text, which keeps the
-// rest of the line.
-func maskIPv4(t string) string {
-	var b strings.Builder
-	last := 0
-	for _, loc := range ipv4RE.FindAllStringIndex(t, -1) {
-		from, to := loc[0], loc[1]
-		if from > 0 && (t[from-1] >= '0' && t[from-1] <= '9' || (t[from-1] == '.' && from > 1 && t[from-2] >= '0' && t[from-2] <= '9')) {
-			continue // the tail of a longer dotted number
-		}
-		if to < len(t) && t[to] == '.' && to+1 < len(t) && t[to+1] >= '0' && t[to+1] <= '9' {
-			continue // the head of a longer dotted number
-		}
-		ip, err := netip.ParseAddr(t[from:to])
-		if err != nil { // a part over 255, or a leading zero
-			continue
-		}
-		prev := byte(' ')
-		if from > 0 {
-			prev = t[from-1]
-		}
-		private := ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || (ip.As4()[0] == 100 && ip.As4()[1]&0xc0 == 64)
-		mask := false
-		switch {
-		case from >= 2 && t[from-2:from] == "//", prev == '@':
-			mask = true
-		case prev == '/' || prev == '-' || prev == '_':
-			mask = private
-		case prev == 'v' || prev == 'V' || (prev >= 'a' && prev <= 'z') || (prev >= 'A' && prev <= 'Z'):
-			mask = false
-		default: // a space, a bracket, a comma, "=", ":" ...: the address stands alone
-			mask = true
-		}
-		if mask {
-			b.WriteString(t[last:from])
-			b.WriteString("-")
-			last = to
-		}
-	}
-	b.WriteString(t[last:])
-	return b.String()
 }

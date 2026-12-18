@@ -1819,6 +1819,7 @@
       "cdp": "its CDP announcement",
       "dhcp60": "its DHCP request",
       "httpserver": "the web page's own reply (its Server line)",
+      "ssdpserver": "its UPnP announcement",
       "rtspserver": "its video stream's own reply (its Server line)",
       "httprealm": "its web page's sign-in prompt"
     },

@@ -84,5 +84,168 @@
       <param pos="0" name="hw.vendor" value="DrayTek"/>
       <param pos="1" name="hw.model"/>
     </fingerprint>
+    <fingerprint pattern="^(?:[^ ]{1,40} )?RouterOS ([0-9]{1,2}\.[0-9]{1,3}(?:\.[0-9]{1,3})?(?:(?:rc|beta)[0-9]{1,3})?)(?: \((?:stable|long-term|testing|development)\))?(?: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})? ([A-Za-z0-9][A-Za-z0-9+._/-]{1,40})$" certainty="0.9">
+      <description>mikrotik-routeros-lldp: the LLDP system description of RouterOS (its first word, the platform, can be renamed and is not read)</description>
+      <example>MikroTik RouterOS 7.25.2 (stable) 2026-11-20 11:11:10 RB760iGS</example>
+      <example>- RouterOS 6.49.10 (long-term) CRS326-24G-2S+</example>
+      <example negative="true">RouterOS RB750Gr3 7.12.1</example>
+      <param pos="0" name="hw.vendor" value="MikroTik"/>
+      <param pos="2" name="hw.model"/>
+      <param pos="0" name="os.vendor" value="MikroTik"/>
+      <param pos="0" name="os.product" value="RouterOS"/>
+      <param pos="1" name="os.version"/>
+    </fingerprint>
+  </fingerprints>
+  <fingerprints file="mdns_device-info_txt">
+    <fingerprint pattern="^(?:ty=|product=\()(?:Brother) ([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)?$" certainty="0.6">
+      <description>printer-brother-ty-product: a printer's ty or product key that names Brother (ty is a name a person can change on some models)</description>
+      <example>ty=Brother HL-L2350DW series</example>
+      <example>product=(Brother HL-L2350DW series)</example>
+      <example negative="true">ty=Brother</example>
+      <param pos="0" name="hw.vendor" value="Brother"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:ty=|product=\()(?:HP|Hewlett-Packard|Hewlett Packard) ([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)?$" certainty="0.6">
+      <description>printer-hp-ty-product: a printer's ty or product key that names HP (ty is a name a person can change on some models)</description>
+      <example>ty=HP Color LaserJet MFP M479fdw</example>
+      <example>product=(HP Color LaserJet MFP M479fdw)</example>
+      <example negative="true">ty=HPE ProLiant</example>
+      <param pos="0" name="hw.vendor" value="HP"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:ty=|product=\()(?:Canon) ([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)?$" certainty="0.6">
+      <description>printer-canon-ty-product: a printer's ty or product key that names Canon (ty is a name a person can change on some models)</description>
+      <example>ty=Canon MF640C Series</example>
+      <example>product=(Canon MF640C Series)</example>
+      <example negative="true">ty=Canon</example>
+      <param pos="0" name="hw.vendor" value="Canon"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:ty=|product=\()(?:EPSON|Epson) ([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)?$" certainty="0.6">
+      <description>printer-epson-ty-product: a printer's ty or product key that names Epson (ty is a name a person can change on some models)</description>
+      <example>ty=EPSON ET-2750 Series</example>
+      <example>product=(EPSON ET-2750 Series)</example>
+      <example negative="true">ty=EPSONET-2750</example>
+      <param pos="0" name="hw.vendor" value="Epson"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:ty=|product=\()(?:Xerox|XEROX) ([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)?$" certainty="0.6">
+      <description>printer-xerox-ty-product: a printer's ty or product key that names Xerox (ty is a name a person can change on some models)</description>
+      <example>ty=Xerox VersaLink C405</example>
+      <example>product=(Xerox VersaLink C405)</example>
+      <example negative="true">ty=Xerox</example>
+      <param pos="0" name="hw.vendor" value="Xerox"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:ty=|product=\()(?:Lexmark|LEXMARK) ([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)?$" certainty="0.6">
+      <description>printer-lexmark-ty-product: a printer's ty or product key that names Lexmark (ty is a name a person can change on some models)</description>
+      <example>ty=Lexmark MS610de</example>
+      <example>product=(Lexmark MS610de)</example>
+      <example negative="true">ty=Lexmark</example>
+      <param pos="0" name="hw.vendor" value="Lexmark"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:ty=|product=\()(?:KYOCERA|Kyocera) ([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)?$" certainty="0.6">
+      <description>printer-kyocera-ty-product: a printer's ty or product key that names Kyocera (ty is a name a person can change on some models)</description>
+      <example>ty=KYOCERA ECOSYS M2540dn</example>
+      <example>product=(KYOCERA ECOSYS M2540dn)</example>
+      <example negative="true">ty=Kyocera</example>
+      <param pos="0" name="hw.vendor" value="Kyocera"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:ty=|product=\()(?:RICOH|Ricoh) ([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)?$" certainty="0.6">
+      <description>printer-ricoh-ty-product: a printer's ty or product key that names Ricoh (ty is a name a person can change on some models)</description>
+      <example>ty=RICOH MP C3004</example>
+      <example>product=(RICOH MP C3004)</example>
+      <example negative="true">ty=Ricoh</example>
+      <param pos="0" name="hw.vendor" value="Ricoh"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:ty=|product=\()(?:KONICA MINOLTA|Konica Minolta) ([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)?$" certainty="0.6">
+      <description>printer-konica-minolta-ty-product: a printer's ty or product key that names Konica Minolta (ty is a name a person can change on some models)</description>
+      <example>ty=KONICA MINOLTA bizhub C258</example>
+      <example>product=(KONICA MINOLTA bizhub C258)</example>
+      <example negative="true">ty=KONICA</example>
+      <param pos="0" name="hw.vendor" value="Konica Minolta"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:ty=|product=\()(?:SHARP|Sharp) ([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)?$" certainty="0.6">
+      <description>printer-sharp-ty-product: a printer's ty or product key that names Sharp (ty is a name a person can change on some models)</description>
+      <example>ty=SHARP MX-3071</example>
+      <example>product=(SHARP MX-3071)</example>
+      <example negative="true">ty=SHARP</example>
+      <param pos="0" name="hw.vendor" value="Sharp"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:usb_MFG|mfg)=([A-Za-z][A-Za-z0-9 .,&amp;-]{0,30}[A-Za-z0-9.])$" certainty="0.6">
+      <description>printer-maker-key: the maker key of a printer's record (usb_MFG of IPP, mfg of a scanner or LPD queue): the maker as the device states it</description>
+      <example>usb_MFG=Brother</example>
+      <example>mfg=Hewlett-Packard</example>
+      <example negative="true">usb_MFG=</example>
+      <param pos="1" name="hw.vendor"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^(?:usb_MDL|mdl)=([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?$" certainty="0.6">
+      <description>printer-model-key: the model key of a printer's record (usb_MDL, mdl); a model only, the maker comes from its own key</description>
+      <example>usb_MDL=HL-L2350DW series</example>
+      <example>mdl=OfficeJet Pro 9010</example>
+      <example negative="true">usb_MDL=</example>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^product=\(([A-Za-z0-9][A-Za-z0-9 ._/+-]{0,48}?[A-Za-z0-9+])(?: [Ss]eries)?\)$" certainty="0.6">
+      <description>printer-product-no-maker: the product key of a print queue that names no known maker gives a model only (a generic text never gives a maker)</description>
+      <example>product=(LaserJet Pro M404-M405)</example>
+      <example negative="true">product=()</example>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^ty=((?:[A-Z][A-Za-z]{1,15} ){0,2}[A-Za-z]{0,10}-?[0-9][A-Za-z0-9-]{1,15})(?: [Ss]eries)?$" certainty="0.6">
+      <description>printer-ty-no-maker: a ty key that names no known maker gives a model only, and only in a model's shape (a few capitalised words, then a token with a digit), since a person can rename it</description>
+      <example>ty=LaserJet Pro M404dn</example>
+      <example negative="true">ty=Printer in the copy room</example>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Printer"/>
+    </fingerprint>
+    <fingerprint pattern="^md=(Chromecast(?: Ultra| HD| Audio)?|Google TV Streamer)$" certainty="0.8">
+      <description>google-cast-player: the md key of a Google Cast streaming player</description>
+      <example>md=Chromecast Ultra</example>
+      <example negative="true">md=Chromecast-like Stick</example>
+      <param pos="0" name="hw.vendor" value="Google"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Media Player"/>
+    </fingerprint>
+    <fingerprint pattern="^md=(Google Home(?: Mini| Max)?|(?:Google )?Nest (?:Mini|Audio))$" certainty="0.8">
+      <description>google-cast-speaker: the md key of a Google speaker</description>
+      <example>md=Google Home Mini</example>
+      <example>md=Google Nest Audio</example>
+      <example negative="true">md=Google Home Hub Max Pro</example>
+      <param pos="0" name="hw.vendor" value="Google"/>
+      <param pos="1" name="hw.model"/>
+      <param pos="0" name="hw.device" value="Smart Speaker"/>
+    </fingerprint>
+    <fingerprint pattern="^md=((?:Google )?Nest Hub(?: Max)?)$" certainty="0.8">
+      <description>google-cast-display: the md key of a Google display (no device word: it is a speaker, a screen and a hub)</description>
+      <example>md=Google Nest Hub Max</example>
+      <example negative="true">md=Nest Hubcap</example>
+      <param pos="0" name="hw.vendor" value="Google"/>
+      <param pos="1" name="hw.model"/>
+    </fingerprint>
+    <fingerprint pattern="^md=([A-Za-z0-9][A-Za-z0-9 ._+-]{0,38}[A-Za-z0-9+])$" certainty="0.6">
+      <description>md-model: the md key of a cast receiver or a HomeKit accessory names its model only; which of the two sent it is not in the text, so no maker and no kind</description>
+      <example>md=Eve Energy 20EBO8301</example>
+      <example negative="true">md=</example>
+      <param pos="1" name="hw.model"/>
+    </fingerprint>
   </fingerprints>
 </overlay>

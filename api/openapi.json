@@ -75526,6 +75526,7 @@
                               "lldp",
                               "cdp",
                               "dhcp60",
+                              "ssdpserver",
                               "httpserver",
                               "httprealm",
                               "rtspserver"
@@ -75541,11 +75542,12 @@
                               "lldp",
                               "cdp",
                               "dhcp60",
+                              "ssdpserver",
                               "httpserver",
                               "httprealm",
                               "rtspserver"
                             ],
-                            "description": "Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp (what it announced), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page, its video stream and its sign-in prompt said to the box's own scan). The page says it in words"
+                            "description": "Where the text came from: sysdescr and sysobjid (the device's SNMP answer), mdns, lldp, cdp, ssdpserver (what it announced: an mDNS record, an LLDP or CDP description, the SERVER line of a UPnP announcement), dhcp60 (its DHCP vendor class), httpserver, rtspserver and httprealm (what its web page, its video stream and its sign-in prompt said to the box's own scan). The page says it in words"
                           },
                           "heard_at": {
                             "type": "string",
@@ -77889,6 +77891,7 @@
                 "lldp",
                 "cdp",
                 "dhcp60",
+                "ssdpserver",
                 "httpserver",
                 "httprealm",
                 "rtspserver"

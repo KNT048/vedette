@@ -2,6 +2,7 @@ package capture
 
 import (
 	"encoding/binary"
+	"slices"
 	"strings"
 )
 
@@ -9,6 +10,7 @@ const (
 	dnsTypeA   = 1
 	dnsTypePTR = 12
 	dnsTypeTXT = 16
+	dnsTypeSRV = 33
 
 	maxDNSMessage = 9000 // an mDNS message is at most 9000 bytes (RFC 6762 §17)
 	maxDNSRecords = 64   // records read from one message; more is malformed
@@ -133,19 +135,20 @@ func (m dnsMessage) rdataName(r dnsRecord) (string, bool) {
 	return n, err == nil
 }
 
-// txtPairs reads the key=value strings of a TXT rdata (DNS-SD), at most 32 strings.
+// mdnsModelKeys are the TXT keys mdnsModel reads; no other key of a TXT record is read into a value.
+var mdnsModelKeys = []string{"model", "md", "ty", "usb_mdl", "usb_mfg", "product"}
+
+// txtPairs reads the key=value strings of a TXT rdata (DNS-SD), at most 32 strings, keeping only the keys of mdnsModelKeys (lower case).
 func txtPairs(rdata []byte) map[string]string {
 	out := map[string]string{}
-	for i, n := 0, 0; i < len(rdata) && n < 32; n++ {
-		l := int(rdata[i])
-		if i+1+l > len(rdata) {
-			break
+	txtStrings(rdata, func(s string) bool {
+		if k, v, ok := strings.Cut(s, "="); ok && len(k) <= 32 {
+			if k = strings.ToLower(k); slices.Contains(mdnsModelKeys, k) {
+				out[k] = v
+			}
 		}
-		if k, v, ok := strings.Cut(string(rdata[i+1:i+1+l]), "="); ok && len(k) <= 32 {
-			out[strings.ToLower(k)] = v
-		}
-		i += 1 + l
-	}
+		return true
+	})
 	return out
 }
 

@@ -194,6 +194,11 @@ func RR(name string, typ uint16, rdata []byte) DNSRecord { return DNSRecord{name
 // A returns the rdata of an A record.
 func A(ip netip.Addr) []byte { a := ip.As4(); return a[:] }
 
+// SRV returns the rdata of an SRV record: priority 0, weight 0, the port, then the target host name.
+func SRV(port uint16, target string) []byte {
+	return append(binary.BigEndian.AppendUint16([]byte{0, 0, 0, 0}, port), encodeName(target)...)
+}
+
 // NameRData encodes a domain name for PTR rdata.
 func NameRData(name string) []byte { return encodeName(name) }
 

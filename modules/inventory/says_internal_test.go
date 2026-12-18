@@ -112,8 +112,9 @@ func TestRedactBannerSerials(t *testing.T) {
 	}
 }
 
-// The rule for an IPv4 address in a Server line (maskIPv4): alone, after "//" or "@", or after "/", "-" or "_" in a private range it is
-// taken out; a public-looking number after "/", "-", "_", "v" or a letter is a version and stays.
+// The rule for an IPv4 address in a Server line (maskIPv4, versionQuad): an address is taken out wherever it stands unless its place
+// shows a version (glued to a letter, after a model token or a version word, or a public number after a product word and "/", "-",
+// "_"); TestRedactBannerIPv4Positions holds the rest of the cases.
 func TestRedactBannerIPv4(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{

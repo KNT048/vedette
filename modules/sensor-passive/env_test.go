@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/netip"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -236,7 +237,8 @@ type env struct {
 	nowMu sync.Mutex
 	now   func() time.Time
 	sink  *countingSink
-	cfg   sp.Config // what New got, for the capture of a remote run (see remote_test.go)
+	says  *saysRecorder // the says sink the service was given (the inventory behind it)
+	cfg   sp.Config     // what New got, for the capture of a remote run (see remote_test.go)
 	rem   *remote
 	beat  sync.Once
 
@@ -297,6 +299,54 @@ func (c *countingSink) attributes() int {
 	return n
 }
 
+// saysRecorder is the says sink of the tests: it keeps what it was handed, whether the device of each row existed in the inventory
+// at that moment, and hands it on to the inventory unless told to fail.
+type saysRecorder struct {
+	inner   observe.SaysSink
+	env     *env
+	mu      sync.Mutex
+	got     []observe.Says
+	existed []bool
+	fail    error
+}
+
+func (r *saysRecorder) RecordSays(ctx context.Context, says []observe.Says) error {
+	ex := make([]bool, len(says))
+	if l, err := r.env.inv.Devices(ctx); err == nil { // no t.Fatal here: this may run on the server's goroutine
+		for i, x := range says {
+			ex[i] = slices.ContainsFunc(l.Items, func(d inventory.Device) bool { return d.MAC != nil && *d.MAC == x.MAC })
+		}
+	}
+	r.mu.Lock()
+	r.got, r.existed = append(r.got, says...), append(r.existed, ex...)
+	fail := r.fail
+	r.mu.Unlock()
+	if fail != nil {
+		return fail
+	}
+	return r.inner.RecordSays(ctx, says)
+}
+
+func (r *saysRecorder) RecogPassNeeded(ctx context.Context, source string) (bool, error) {
+	return r.inner.RecogPassNeeded(ctx, source)
+}
+
+func (r *saysRecorder) RecogPassDone(ctx context.Context, source string) error {
+	return r.inner.RecogPassDone(ctx, source)
+}
+
+func (r *saysRecorder) rows() ([]observe.Says, []bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]observe.Says(nil), r.got...), append([]bool(nil), r.existed...)
+}
+
+// withoutSays gives the service no says sink.
+func withoutSays() option { return func(c *sp.Config, _ *env) { c.Says = nil } }
+
+// withSaysError makes the says sink fail every call with err.
+func withSaysError(err error) option { return func(_ *sp.Config, e *env) { e.says.fail = err } }
+
 type option func(*sp.Config, *env)
 
 // withClock starts the test clock at base; it then runs with real time, so the loop's flush and heartbeat
@@ -341,9 +391,10 @@ func newEnv(t *testing.T, files map[string][]pktgen.Frame, hold bool, opts ...op
 	}
 	e.inv = inv
 	e.sink = &countingSink{inner: inv}
+	e.says = &saysRecorder{inner: inv, env: e}
 	name := "vedette-test"
 	e.name.Store(&name)
-	cfg := sp.Config{Links: noLowerLinks{}, DB: db, Audit: aud, Sink: e.sink, Meta: e.meta, Host: e.host, Log: slog.New(slog.DiscardHandler), Version: "1.0.0", Name: func(context.Context) string { return *e.name.Load() },
+	cfg := sp.Config{Links: noLowerLinks{}, DB: db, Audit: aud, Sink: e.sink, Says: e.says, Meta: e.meta, Host: e.host, Log: slog.New(slog.DiscardHandler), Version: "1.0.0", Name: func(context.Context) string { return *e.name.Load() },
 		Enabled: func() bool { return !e.off.Load() },
 		KnownMACs: func(ctx context.Context) ([]string, error) {
 			l, err := inv.Devices(ctx)

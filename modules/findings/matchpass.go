@@ -100,6 +100,9 @@ func (sc MatchScope) KeepOld(vendor, product string, record bool) bool {
 }
 
 func (sc MatchScope) keep(vendor, product string, record, narrow bool) bool {
+	if narrow && oldTierSkips(productid.Norm(vendor), productid.Norm(product)) {
+		return false
+	}
 	if sc.fw.keeps(vendor, product) {
 		return true
 	}
@@ -124,16 +127,39 @@ func (sc MatchScope) keep(vendor, product string, record, narrow bool) bool {
 	return false
 }
 
+// linuxOSKeys are the productid.NormKey of the Linux operating systems (the kernel, the distributions NVD lists a package's CVE beside): the
+// older CVEs feeds keeps for the devices' software leave them out (KeepOld), since the CVEs they are listed in are of other software, a
+// distribution's package is judged by the distribution's data, and a kernel's upstream ranges decide nothing on a distribution's build.
+var linuxOSKeys = func() map[string]bool {
+	m := map[string]bool{"linux|linux": true, "linux|kernel": true}
+	for name, family := range runningOnFamilies {
+		if family != "linux" {
+			continue
+		}
+		v, p, _ := strings.Cut(name, ":")
+		m[productid.NormKey(v, p)] = true
+		m[productid.NormKey(v, "linux")] = true // a CVE record's "Debian Linux"
+	}
+	return m
+}()
+
+// oldTierSkips says the (normalised) vendor and product are a Linux operating system.
+func oldTierSkips(vendor, product string) bool { return linuxOSKeys[productid.NormKey(vendor, product)] }
+
 // Products are the names of the products the scope's devices run, one string each and sorted: a catalogue product (its key), a name a CVE
 // record writes, a Windows release, a firmware line's model, an alias that matches a prefix. Never a distribution's package. feeds reads
 // the first fill of the older CVEs for them (Reach.Products).
 func (sc MatchScope) Products() []string {
 	var out []string
 	for k := range sc.keys {
-		out = append(out, k)
+		if !linuxOSKeys[k] {
+			out = append(out, k)
+		}
 	}
 	for k := range sc.records {
-		out = append(out, "record:"+k)
+		if !linuxOSKeys[k] {
+			out = append(out, "record:"+k)
+		}
 	}
 	for p := range sc.winRels {
 		out = append(out, "windows:"+p)

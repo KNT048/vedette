@@ -3,6 +3,7 @@ package findings
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -529,5 +530,34 @@ func TestCoverage_SaysWhenTheOlderCVEsAreStillLoading(t *testing.T) {
 	loading = false
 	if c, _, err = e.svc.Coverage(t.Context()); err != nil || c.OlderLoading {
 		t.Fatalf("coverage after the fill: %+v %v", c, err)
+	}
+}
+
+// The older CVEs feeds keeps for the devices' software leave out the Linux operating systems: the kernel and the distributions list
+// thousands of CVEs of other software beside their own, a distribution's package is judged by the distribution's data, and the upstream
+// ranges of a kernel decide nothing on a distribution's build. Keep (the match set) still reads their in-window entries.
+func TestMatchScope_KeepOldLeavesOutTheLinuxOperatingSystems(t *testing.T) {
+	t.Parallel()
+	a := Asset{ID: "a-lx", Name: "host", Software: []Software{
+		{ID: "s-k", Display: "Linux kernel", Vendor: "linux", Product: "linux_kernel", Version: "5.10.0", CPE: "cpe:2.3:o:linux:linux_kernel:5.10.0:*:*:*:*:*:*:*", Source: "agent"},
+		{ID: "s-d", Display: "Debian", Vendor: "debian", Product: "debian_linux", Version: "12", CPE: "cpe:2.3:o:debian:debian_linux:12:*:*:*:*:*:*:*", Source: "agent"},
+		{ID: "s-f", Display: "FortiOS", Vendor: "Fortinet", Product: "FortiOS", Version: "7.2.5", CPE: "cpe:2.3:o:fortinet:fortios:7.2.5:*:*:*:*:*:*:*", Source: "snmp"},
+	}}
+	sc := NewMatchScope([]Asset{a}, nil)
+	for _, p := range [][2]string{{"linux", "linux_kernel"}, {"linux", "linux"}, {"debian", "debian_linux"}} {
+		if sc.KeepOld(p[0], p[1], false) {
+			t.Errorf("KeepOld keeps %s:%s", p[0], p[1])
+		}
+	}
+	if !sc.Keep("linux", "linux_kernel", false) || !sc.Keep("debian", "debian_linux", false) {
+		t.Error("Keep lost the Linux operating systems for the match set")
+	}
+	if !sc.KeepOld("fortinet", "fortios", false) {
+		t.Error("KeepOld dropped a network system")
+	}
+	for _, n := range sc.Products() {
+		if strings.Contains(n, "linux") {
+			t.Errorf("a Linux operating system asks for a fill: %s", n)
+		}
 	}
 }

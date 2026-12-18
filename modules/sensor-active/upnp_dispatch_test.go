@@ -70,8 +70,8 @@ func TestUPnPOnlyToAWorkerThatSaysIt(t *testing.T) {
 			if answer == "192.168.10.50" && (o.err != nil || len(o.a) != 1) {
 				t.Errorf("%v %+v", o.err, o.a)
 			}
-			if answer != "192.168.10.50" && !errors.Is(o.err, sa.ErrResultRejected) {
-				t.Errorf("an answer for another target: %v", o.err)
+			if answer != "192.168.10.50" && (o.err != nil || len(o.a) != 0) {
+				t.Errorf("an answer for another target was kept, or refused the result: %v %+v", o.err, o.a)
 			}
 		case <-cctx.Done():
 			t.Fatal("no end")

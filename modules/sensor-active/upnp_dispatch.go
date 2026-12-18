@@ -72,12 +72,15 @@ func (d *Dispatcher) RunUPnP(ctx context.Context, job sensorlink.UPnPJob) ([]sen
 	case res.Status != "done":
 		return nil, fmt.Errorf("sensoractive: the worker reported %s (%s)", res.Status, res.Reason)
 	}
-	for _, a := range res.UPnP {
-		if !slices.ContainsFunc(job.Targets, func(t sensorlink.UPnPTarget) bool { return t.IP == a.Target }) {
-			return nil, fmt.Errorf("%w: a upnp answer for a target the job did not name", ErrResultRejected)
+	// an answer for a target the job did not name is dropped, never the job's own answers (its GETs were sent)
+	out := slices.DeleteFunc(slices.Clone(res.UPnP), func(a sensorlink.UPnPAnswer) bool {
+		named := slices.ContainsFunc(job.Targets, func(t sensorlink.UPnPTarget) bool { return t.IP == a.Target })
+		if !named {
+			d.log.WarnContext(ctx, "sensor_active_upnp_answer_dropped", "reason", "a target the job did not name")
 		}
-	}
-	return res.UPnP, nil
+		return !named
+	})
+	return out, nil
 }
 
 // checkUPnPJob is the grammar of the wire (sensorlink.CheckUPnPJob) and every target a local address (core/localnet, as nmap's).

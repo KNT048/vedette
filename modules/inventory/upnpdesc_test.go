@@ -53,6 +53,8 @@ func TestUPnPSoftwareStackNamesNoMaker(t *testing.T) {
 		"manufacturer=Petr Nejedly; modelName=Serviio; deviceType=MediaServer:1",
 		"manufacturer=PacketVideo; modelName=TwonkyServer; version=8.5.1; deviceType=MediaServer:1",
 		"manufacturer=Universal Media Server; modelName=UMS; deviceType=MediaServer:1",
+		"manufacturer=NETGEAR; modelName=ReadyDLNA; modelNumber=1.1.5; deviceType=MediaServer:1", // a ReadyNAS's media server
+		"manufacturer=NETGEAR; modelName=Windows Media Connect compatible (ReadyDLNA); deviceType=MediaServer:1",
 	} {
 		id := e.nakedDevice(fmt.Sprintf("52:54:00:76:6e:%02x", 0xa0+i), fmt.Sprintf("192.168.30.%d", 101+i))
 		e.say(upnpSay(id, text, e.now))

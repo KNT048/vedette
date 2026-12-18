@@ -817,7 +817,7 @@
           "encoding_one": "{{count}} compressed or not UTF-8", "encoding_other": "{{count}} compressed or not UTF-8",
           "not_xml_one": "{{count}} not a UPnP description", "not_xml_other": "{{count}} not a UPnP description",
           "parse_one": "{{count}} refused by the reader", "parse_other": "{{count}} refused by the reader",
-          "mac_moved_one": "{{count}} address now another device's (not sent)", "mac_moved_other": "{{count}} address now another device's (not sent)",
+          "mac_moved_one": "{{count}} address now another device's (no request sent)", "mac_moved_other": "{{count}} address now another device's (no request sent)",
           "off_link_one": "{{count}} not on the box's network (not sent)", "off_link_other": "{{count}} not on the box's network (not sent)",
           "other_one": "{{count}} failed", "other_other": "{{count}} failed"
         },

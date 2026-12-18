@@ -26,8 +26,9 @@ import (
 // The UPnP description reads (sensor-active INV-47). For each target of a upnp job, in order and one at a time, a second apart, the
 // worker asks the device for the document its own announcement named: one plain GET of the target's LOCATION, rebuilt from the job's
 // fields, to the target's address and port and nowhere else. Before anything is sent the address must be on a network one of the
-// worker's own cards is directly connected to and not one of its own addresses; once the connection is open, the kernel's ARP
-// table must give the job's card for it (else it is closed unused: mac_moved). The request has no cookie, no credential, no proxy
+// worker's own cards is directly connected to and not one of its own addresses, and a complete entry of the kernel's ARP table for
+// it must be the job's card (else nothing is sent: mac_moved); with no entry yet the connection is opened (which makes one) and the
+// card is checked before a byte of the request (else the connection is closed unused: mac_moved). The request has no cookie, no credential, no proxy
 // and nothing about the network: GET, the Host the URL gives, a fixed User-Agent, Accept-Encoding identity and Connection close. A
 // redirect is never followed. Everything (connect, TLS, headers, body) has UPnPTimeout together; the body is read up to
 // upnpMaxBody and a longer one is refused, never parsed in part. The document is read by ParseUPnPDescription, and only its fields
@@ -260,11 +261,14 @@ func fetchUPnP(parent context.Context, loc sensorlink.UPnPLocation, wantMAC stri
 			if addr != hostport {
 				return nil, errUPnPAddress
 			}
+			if mac, ok := arp(loc.IP); ok && mac != wantMAC { // a complete entry of another card: no connection at all
+				return nil, errUPnPMACMoved
+			}
 			c, err := dial(ctx, addr)
 			if err != nil {
 				return nil, err
 			}
-			if mac, ok := arp(loc.IP); !ok || mac != wantMAC { // after the connection opened, before a byte of the request
+			if mac, ok := arp(loc.IP); !ok || mac != wantMAC { // no entry before (the connect made one): checked before a byte of the request
 				_ = c.Close()
 				return nil, errUPnPMACMoved
 			}
@@ -461,6 +465,9 @@ func ParseUPnPDescription(b []byte) (sensorlink.UPnPDesc, error) {
 			}
 			if field != "" && len(stack) == 3 {
 				v := cleanUPnP(text.String())
+				if !sensorlink.ValidUPnPValue(v) {
+					v = "" // core's own rule (XML allows DEL and C1 controls): the field goes, the answer stays one core takes
+				}
 				switch field {
 				case "deviceType":
 					d.DeviceType = v

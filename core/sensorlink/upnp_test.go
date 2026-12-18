@@ -140,18 +140,55 @@ func TestUPnPAnswersOfAResult(t *testing.T) {
 	if err != nil || len(r.UPnP) != 2 || r.UPnP[0].Desc.ModelName != "Sonos Port" {
 		t.Fatalf("%v %+v", err, r)
 	}
-	for name, body := range map[string]string{
-		"failed result":       strings.Replace(ok, `"done"`, `"failed"`, 1),
-		"outcome":             strings.Replace(ok, `"timeout"`, `"lost"`, 1),
-		"fields on a failure": strings.Replace(ok, `"outcome":"timeout"`, `"outcome":"timeout","desc":{"manufacturer":"x"}`, 1),
-		"target twice":        strings.Replace(ok, `192.168.1.21`, `192.168.1.20`, 1),
-		"a name":              strings.Replace(ok, `192.168.1.21`, `printer.local`, 1),
-		"control":             strings.Replace(ok, `Sonos Port`, `Sonos\u0007Port`, 1),
-		"long":                strings.Replace(ok, `Sonos Port`, strings.Repeat("a", MaxUPnPValue+1), 1),
-		"unknown field":       strings.Replace(ok, `"model_name"`, `"serial_number":"1","model_name"`, 1),
+	if _, err := decodeJobResult([]byte(strings.Replace(ok, `"model_name"`, `"serial_number":"1","model_name"`, 1))); err == nil {
+		t.Error("an unknown field was accepted") // the shape of the wire stays strict
+	}
+}
+
+// One bad value or answer never rejects the whole result (the GETs were sent: core must see every answer it can): a value core's
+// check refuses (a control character, DEL, over the cap) is emptied, an answer of an unknown outcome or with fields on a failure loses
+// its fields and reads as error, an answer for a name or a target named twice is dropped; the good answers stay as they are.
+func TestUPnPOneBadValueNeverRejectsTheResult(t *testing.T) {
+	t.Parallel()
+	ok := `{"status":"done","reason":"","exit_code":0,"truncated":false,"xml_b64":"","upnp":[{"target":"192.168.1.20","outcome":"ok","desc":{"manufacturer":"Sonos, Inc.","model_name":"Sonos Port"}},{"target":"192.168.1.21","outcome":"timeout"}]}`
+	for name, c := range map[string]struct {
+		body  string
+		check func(r *JobResult) bool
+	}{
+		"DEL": {strings.Replace(ok, `Sonos, Inc.`, `Sonos\u007f`, 1), func(r *JobResult) bool {
+			return len(r.UPnP) == 2 && r.UPnP[0].Outcome == UPnPOK && r.UPnP[0].Desc.Manufacturer == "" && r.UPnP[0].Desc.ModelName == "Sonos Port"
+		}},
+		"control": {strings.Replace(ok, `Sonos Port`, `Sonos\u0007Port`, 1), func(r *JobResult) bool {
+			return len(r.UPnP) == 2 && r.UPnP[0].Desc.ModelName == "" && r.UPnP[0].Desc.Manufacturer == "Sonos, Inc."
+		}},
+		"long": {strings.Replace(ok, `Sonos Port`, strings.Repeat("a", MaxUPnPValue+1), 1), func(r *JobResult) bool {
+			return len(r.UPnP) == 2 && r.UPnP[0].Desc.ModelName == ""
+		}},
+		"unknown outcome": {strings.Replace(ok, `"timeout"`, `"lost"`, 1), func(r *JobResult) bool {
+			return len(r.UPnP) == 2 && r.UPnP[1].Outcome == UPnPError
+		}},
+		"fields on a failure": {strings.Replace(ok, `"outcome":"timeout"`, `"outcome":"timeout","desc":{"manufacturer":"x"}`, 1), func(r *JobResult) bool {
+			return len(r.UPnP) == 2 && r.UPnP[1].Desc == nil && r.UPnP[1].Outcome == UPnPTimeout
+		}},
+		"target twice": {strings.Replace(ok, `192.168.1.21`, `192.168.1.20`, 1), func(r *JobResult) bool {
+			return len(r.UPnP) == 1 && r.UPnP[0].Desc.ModelName == "Sonos Port"
+		}},
+		"a name":             {strings.Replace(ok, `192.168.1.21`, `printer.local`, 1), func(r *JobResult) bool { return len(r.UPnP) == 1 }},
+		"on a failed result": {strings.Replace(ok, `"done"`, `"failed"`, 1), func(r *JobResult) bool { return len(r.UPnP) == 0 }},
 	} {
-		if _, err := decodeJobResult([]byte(body)); err == nil {
-			t.Errorf("%s: accepted", name)
+		r, err := decodeJobResult([]byte(c.body))
+		if err != nil || !c.check(r) {
+			t.Errorf("%s: %v %+v", name, err, r)
+			continue
+		}
+		for _, a := range r.UPnP {
+			if a.Desc != nil {
+				for _, v := range a.Desc.Values() {
+					if !ValidUPnPValue(v) {
+						t.Errorf("%s: %q kept", name, v)
+					}
+				}
+			}
 		}
 	}
 }

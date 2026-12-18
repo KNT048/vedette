@@ -253,6 +253,8 @@ type upnpRow struct {
 	id, mac, url, key string
 	ip                netip.Addr
 	failures          int
+	// the state before the job, put back only when the job never reached a worker
+	lastGet, outcome, nextAt sql.NullString
 }
 
 // UPnPRound asks the devices whose description is due for it: at most what is left of the hour's upnpPerHour and
@@ -274,7 +276,7 @@ func (s *Service) UPnPRound(ctx context.Context) error {
 		return nil
 	}
 	var used int
-	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM sa_probe WHERE shape = 'upnp' AND time >= ?`, store.FormatTS(now.Add(-time.Hour))).Scan(&used); err != nil {
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM sa_probe WHERE shape = 'upnp' AND time >= ? AND result NOT LIKE 'not sent%'`, store.FormatTS(now.Add(-time.Hour))).Scan(&used); err != nil {
 		return fmt.Errorf("sensoractive: count UPnP requests: %w", err)
 	}
 	room := min(upnpPerHour-used, sensorlink.MaxUPnPTargets)
@@ -324,7 +326,7 @@ func (s *Service) UPnPRound(ctx context.Context) error {
 
 // upnpDue lists the devices with a pending LOCATION that may be asked now: not within a day of their last GET, not backing off.
 func (s *Service) upnpDue(ctx context.Context, now time.Time, limit int) ([]upnpRow, error) {
-	q, err := s.db.Reader().QueryContext(ctx, `SELECT asset_id, mac, ip, pending_url, pending_key, failures FROM sa_upnp
+	q, err := s.db.Reader().QueryContext(ctx, `SELECT asset_id, mac, ip, pending_url, pending_key, failures, last_get_at, outcome, next_at FROM sa_upnp
 		WHERE pending_url IS NOT NULL AND (next_at IS NULL OR next_at <= ?1) AND (last_get_at IS NULL OR last_get_at <= ?2)
 		ORDER BY pending_at, asset_id LIMIT ?3`, store.FormatTS(now), store.FormatTS(now.Add(-upnpDayFloor)), limit)
 	if err != nil {
@@ -335,7 +337,7 @@ func (s *Service) upnpDue(ctx context.Context, now time.Time, limit int) ([]upnp
 	for q.Next() {
 		var r upnpRow
 		var ip string
-		if err := q.Scan(&r.id, &r.mac, &ip, &r.url, &r.key, &r.failures); err != nil {
+		if err := q.Scan(&r.id, &r.mac, &ip, &r.url, &r.key, &r.failures, &r.lastGet, &r.outcome, &r.nextAt); err != nil {
 			return nil, fmt.Errorf("sensoractive: read UPnP requests: %w", err)
 		}
 		if r.ip, err = netip.ParseAddr(ip); err != nil {
@@ -353,17 +355,27 @@ func (s *Service) dropPending(ctx context.Context, id string) error {
 	})
 }
 
-// upnpJob writes one probe row a target, sends the job and keeps what came back.
+// upnpJob writes one probe row a target, sends the job and keeps what came back. The device's day, its back-off and the hour's count
+// are used up when the job is handed to the worker, not when its result is taken: in the transaction of the probe rows each device is
+// marked asked now with a provisional failure (last_get_at, failures + 1, next_at), so a result core refuses, a worker lost in the
+// middle of the job or a stop still leave the devices asked (every target then ends as error, counted and in the audit row). Only a
+// job no worker could take (ErrUPnPUnavailable) sent nothing: its rows say "not sent" and each device's state is put back.
 func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, rows []upnpRow) error {
 	ids := make([]int64, len(targets))
+	start := s.clock().UTC()
 	if err := s.db.Write(ctx, func(tx *sql.Tx) error {
 		for i, t := range targets {
 			res, err := tx.ExecContext(ctx, `INSERT INTO sa_probe (time, run_id, shape, rate, hosts, flags, targets, result) VALUES (?, NULL, 'upnp', 1, 1, ?, ?, 'started')`,
-				s.now(), "GET "+t.Scheme+" port "+strconv.Itoa(t.Port), t.IP)
+				store.FormatTS(start), "GET "+t.Scheme+" port "+strconv.Itoa(t.Port), t.IP)
 			if err != nil {
 				return err
 			}
 			if ids[i], err = res.LastInsertId(); err != nil {
+				return err
+			}
+			r := rows[i]
+			if _, err := tx.ExecContext(ctx, `UPDATE sa_upnp SET last_get_at = ?2, outcome = 'error', failures = ?3, next_at = ?4 WHERE asset_id = ?1`,
+				r.id, store.FormatTS(start), r.failures+1, store.FormatTS(start.Add(upnpWait(r.failures+1)))); err != nil {
 				return err
 			}
 		}
@@ -374,33 +386,44 @@ func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, 
 	jctx, cancel := context.WithTimeout(ctx, upnpJobBudget+30*time.Second)
 	defer cancel()
 	answers, err := s.upnp.RunUPnP(jctx, sensorlink.UPnPJob{Targets: targets})
-	if err != nil {
+	if errors.Is(err, ErrUPnPUnavailable) { // never handed to a worker: nothing was sent
 		for _, id := range ids {
 			s.finishProbe(ctx, id, "not sent: "+err.Error())
 		}
-		if errors.Is(err, ErrUPnPUnavailable) || errors.Is(err, ErrWorkerUnavailable) {
-			return nil // waits for the worker: the requests stay pending
-		}
-		return err
+		return s.db.Write(store.Detach(ctx), func(tx *sql.Tx) error {
+			for _, r := range rows {
+				if _, err := tx.ExecContext(ctx, `UPDATE sa_upnp SET last_get_at = ?2, outcome = ?3, failures = ?4, next_at = ?5 WHERE asset_id = ?1`,
+					r.id, r.lastGet, r.outcome, r.failures, r.nextAt); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	}
+	if err != nil { // handed over: the GETs may have gone out, whatever came back
+		s.log.WarnContext(ctx, "sensoractive: a UPnP description job ended without a result core took; its devices count as asked", "error", err)
+		answers = nil
 	}
 	now := s.clock().UTC()
 	var says []observe.Says
 	var words []string
 	for i, t := range targets {
 		r := rows[i]
-		j := slices.IndexFunc(answers, func(a sensorlink.UPnPAnswer) bool { return a.Target == t.IP })
-		if j < 0 {
-			s.finishProbe(ctx, ids[i], "not reached: the job ran out of time") // stays pending
-			continue
+		a := sensorlink.UPnPAnswer{Target: t.IP, Outcome: sensorlink.UPnPError}
+		note := "error: the job ended before this device's answer"
+		if err != nil {
+			note = "error: " + err.Error()
 		}
-		a := answers[j]
-		s.finishProbe(ctx, ids[i], a.Outcome)
+		if j := slices.IndexFunc(answers, func(a sensorlink.UPnPAnswer) bool { return a.Target == t.IP }); j >= 0 {
+			a, note = answers[j], answers[j].Outcome
+		}
+		s.finishProbe(ctx, ids[i], note)
 		s.upnpStats.got(a.Outcome)
 		text := ""
 		if a.Outcome == sensorlink.UPnPOK && a.Desc != nil {
 			text = upnpText(*a.Desc)
 		}
-		if err := s.fetched(ctx, r, a.Outcome, now); err != nil {
+		if err := s.fetched(store.Detach(ctx), r, a.Outcome, now); err != nil {
 			return err
 		}
 		words = append(words, t.IP+" "+a.Outcome)
@@ -408,9 +431,9 @@ func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, 
 			says = append(says, observe.Says{Role: observe.SaysFromScan, Kind: observe.SaysUPnPDesc, Device: r.id, Text: text, HeardAt: now})
 		}
 	}
-	if len(words) > 0 && s.audit != nil {
+	if s.audit != nil {
 		detail := fmt.Sprintf("%d devices asked for their UPnP description: %s", len(words), strings.Join(words, ", "))
-		if err := s.db.Write(ctx, func(tx *sql.Tx) error {
+		if err := s.db.Write(store.Detach(ctx), func(tx *sql.Tx) error {
 			return s.auditTx(ctx, tx, "system", "inventory.upnp_read", "-", detail)
 		}); err != nil {
 			s.log.WarnContext(ctx, "sensoractive: the audit row of a UPnP description read was not written", "error", err)
@@ -422,6 +445,14 @@ func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, 
 		}
 	}
 	return nil
+}
+
+// upnpWait is how long a device waits after its fails-th failure in a row: a day, a week from the third.
+func upnpWait(fails int) time.Duration {
+	if fails >= upnpMaxFails {
+		return upnpPause
+	}
+	return upnpBackoff
 }
 
 // fetched records the end of one GET: the LOCATION goes; an answer read adds the key to the last upnpKeysKept, a failure counts and
@@ -447,12 +478,8 @@ func (s *Service) fetched(ctx context.Context, r upnpRow, outcome string, now ti
 				failures = 0, next_at = NULL, keys = ?4 WHERE asset_id = ?1`, r.id, ts, outcome, strings.Join(list, ","))
 		} else {
 			fails := r.failures + 1
-			wait := upnpBackoff
-			if fails >= upnpMaxFails {
-				wait = upnpPause
-			}
 			_, err = tx.ExecContext(ctx, `UPDATE sa_upnp SET pending_url = NULL, pending_key = NULL, pending_at = NULL, last_get_at = ?2, outcome = ?3,
-				failures = ?4, next_at = ?5 WHERE asset_id = ?1`, r.id, ts, outcome, fails, store.FormatTS(now.Add(wait)))
+				failures = ?4, next_at = ?5 WHERE asset_id = ?1`, r.id, ts, outcome, fails, store.FormatTS(now.Add(upnpWait(fails))))
 		}
 		return err
 	})

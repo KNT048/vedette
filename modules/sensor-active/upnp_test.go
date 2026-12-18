@@ -56,6 +56,7 @@ type upnpReader struct {
 	jobs    []sensorlink.UPnPJob
 	answers map[string]sensorlink.UPnPAnswer
 	ready   bool
+	err     error // what RunUPnP returns instead of the answers (the job was handed to the worker unless ErrUPnPUnavailable)
 }
 
 func (r *upnpReader) UPnPReady() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.ready }
@@ -64,6 +65,9 @@ func (r *upnpReader) RunUPnP(_ context.Context, job sensorlink.UPnPJob) ([]senso
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.jobs = append(r.jobs, job)
+	if r.err != nil {
+		return nil, r.err
+	}
 	var out []sensorlink.UPnPAnswer
 	for _, t := range job.Targets {
 		a, ok := r.answers[t.IP]
@@ -400,4 +404,72 @@ func repeat(b byte, n int) []byte {
 		out[i] = b
 	}
 	return out
+}
+
+// A GET that was sent uses up the device's day whatever became of its result: a result core refused, a worker lost in the middle of
+// the job, a job stopped. The next rounds do not ask those devices again within the day; the counters and the audit row show it.
+func TestUPnPASentJobUsesUpTheDayWhateverItsResult(t *testing.T) {
+	t.Parallel()
+	for name, err := range map[string]error{"result refused": sa.ErrResultRejected, "worker lost": sa.ErrWorkerLost, "stopped": sa.ErrStopped} {
+		e := newUPnPEnv(t)
+		e.rd.err = err
+		e.announce(key1)
+		e.round()
+		for range 4 {
+			e.tick(time.Minute)
+			e.announce(key1)
+			e.round()
+		}
+		if e.rd.sent() != 1 {
+			t.Errorf("%s: %d jobs, want 1", name, e.rd.sent())
+		}
+		if st := e.svc.UPnPStats(); st.Asked != 1 || st.Failed[sensorlink.UPnPError] != 1 {
+			t.Errorf("%s: %+v", name, st)
+		}
+		if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.upnp_read'`); n != 1 {
+			t.Errorf("%s: %d audit rows", name, n)
+		}
+		if n := e.count(`SELECT count(*) FROM sa_upnp WHERE failures = 1 AND next_at IS NOT NULL AND last_get_at IS NOT NULL AND outcome = 'error'`); n != 1 {
+			t.Errorf("%s: no back-off recorded", name)
+		}
+		e.tick(24 * time.Hour)
+		e.rd.err = nil
+		e.announce(key1)
+		e.round()
+		if e.rd.sent() != 2 {
+			t.Errorf("%s: not asked again after the day: %d jobs", name, e.rd.sent())
+		}
+	}
+}
+
+// A job never handed to a worker (none could take it) sent nothing: the request stays pending, nothing is counted, and its probe rows
+// do not count against the hour's cap.
+func TestUPnPAJobNeverHandedOverKeepsTheRequest(t *testing.T) {
+	t.Parallel()
+	e := newUPnPEnv(t)
+	e.rd.err = sa.ErrUPnPUnavailable
+	e.announce(key1)
+	e.round()
+	if st := e.svc.UPnPStats(); st.Asked != 0 || len(st.Failed) != 0 {
+		t.Fatalf("%+v", st)
+	}
+	if n := e.count(`SELECT count(*) FROM sa_upnp WHERE pending_url IS NOT NULL AND last_get_at IS NULL AND failures = 0`); n != 1 {
+		t.Fatal("the request was not kept as it was")
+	}
+	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
+		for range 59 { // with the one "not sent" row: 60 rows in the hour, 59 of them requests
+			if _, err := tx.ExecContext(e.ctx(), `INSERT INTO sa_probe (time, shape, rate, hosts, flags, targets, result) VALUES ('2026-12-18T13:50:00.000Z', 'upnp', 1, 1, 'GET http port 80', '192.168.10.9', 'ok')`); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.rd.err = nil
+	e.tick(time.Minute)
+	e.round()
+	if e.rd.sent() != 2 || e.svc.UPnPStats().Asked != 1 {
+		t.Fatalf("%d jobs: the request was lost, or a job never sent counted against the hour", e.rd.sent())
+	}
 }

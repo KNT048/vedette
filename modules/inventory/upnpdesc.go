@@ -41,7 +41,7 @@ func upnpParts(text string) map[string]string {
 
 // upnpStacks are the root devices whose maker and model name the UPnP or media software, not the machine it runs on: the software's
 // own defaults, from its public source or documentation (MiniDLNA configure.ac: "Justin Maggard", "Windows Media Connect compatible
-// (MiniDLNA)", its version as the model number; miniupnpd upnpdescstrings.h: the OS name as the maker and "<OS> router" as the
+// (MiniDLNA)", its version as the model number, and NETGEAR ReadyNAS's build of it, "ReadyDLNA"; miniupnpd upnpdescstrings.h: the OS name as the maker and "<OS> router" as the
 // model, "MiniUPnP"/"MiniUPnPd" for its embedded devices; Kodi UPnP.cpp: "XBMC Foundation", "Kodi"; Jellyfin's DLNA profile:
 // "Jellyfin", "Jellyfin Server"; Gerbera's documentation: "Gerbera Developers"; Windows Media Player's network sharing service:
 // "Microsoft Corporation", "Windows Media Player Sharing"; Plex, Twonky, Serviio, Rygel, Universal Media Server, Emby, MediaTomb,
@@ -58,7 +58,7 @@ var upnpStacks = struct {
 		// the OS names miniupnpd writes as the maker of its root device (its configure script's OS_NAME)
 		"linux", "openwrt", "pfsense", "opnsense", "freebsd", "openbsd", "netbsd", "dragonfly", "darwin", "astlinux", "tomato",
 		"openembedded", "ddwrt", "sunos"},
-	models: []string{"minidlna", "readymedia", "windowsmediaconnect", "windowsmediaplayer", "plexmediaserver", "kodi", "xbmc", "jellyfin",
+	models: []string{"minidlna", "readymedia", "readydlna", "windowsmediaconnect", "windowsmediaplayer", "plexmediaserver", "kodi", "xbmc", "jellyfin",
 		"embyserver", "gerbera", "mediatomb", "rygel", "serviio", "twonky", "universalmediaserver", "ps3mediaserver", "miniupnpd",
 		"bubbleupnp", "assetupnp", "fuppes", "ushare"},
 }

@@ -76,6 +76,21 @@ func TestParseUPnPDescriptionReadsTheRootDevice(t *testing.T) {
 	}
 }
 
+// A value core's check would refuse (DEL, which XML allows, or any control character) drops that field only: the answer stays one
+// core takes.
+func TestParseUPnPDescriptionDropsAFieldCoreRefuses(t *testing.T) {
+	t.Parallel()
+	d, err := ParseUPnPDescription([]byte(`<root xmlns="urn:schemas-upnp-org:device-1-0"><device><manufacturer>Acme&#127;</manufacturer><modelName>M1&#x85;x</modelName><modelNumber>N1</modelNumber></device></root>`))
+	if err != nil || d.Manufacturer != "" || d.ModelNumber != "N1" {
+		t.Fatalf("%v %+v", err, d)
+	}
+	for _, v := range d.Values() {
+		if !sensorlink.ValidUPnPValue(v) {
+			t.Fatalf("%q would be refused by core", v)
+		}
+	}
+}
+
 // What the document says beyond the five fields is never read: the result has no field for it, and a document full of identifiers
 // gives the five fields only.
 func TestParseUPnPDescriptionNeverReadsIdentifiers(t *testing.T) {
@@ -329,8 +344,8 @@ func TestUPnPFetchMACMoved(t *testing.T) {
 	if _, outcome := fetchUPnP(t.Context(), loc("http"), devMAC, d.net("02:00:5e:99:99:99")); outcome != sensorlink.UPnPMACMoved {
 		t.Fatal(outcome)
 	}
-	if d.hits.Load() != 0 {
-		t.Fatal("a request reached a device at the address of another card")
+	if d.hits.Load() != 0 || d.dials.Load() != 0 {
+		t.Fatalf("%d requests, %d connections to an address the ARP table gives to another card", d.hits.Load(), d.dials.Load())
 	}
 }
 

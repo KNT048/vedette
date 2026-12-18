@@ -868,9 +868,7 @@ func decodeJobResult(raw []byte) (*JobResult, error) {
 	if err := checkSNMPAnswers(&r); err != nil {
 		return nil, err
 	}
-	if err := checkUPnPAnswers(&r); err != nil {
-		return nil, err
-	}
+	cleanUPnPAnswers(&r) // one bad answer never refuses the result: the GETs were sent
 	var err error
 	if r.xml, err = decodeOutput(&r, r.XMLB64, MaxResultXML, "xml_b64"); err != nil {
 		return nil, err

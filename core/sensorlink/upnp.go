@@ -233,7 +233,7 @@ const (
 	UPnPEncoding = "encoding"  // a compressed body, or a character set other than UTF-8
 	UPnPNotXML   = "not_xml"   // not an XML document of the UPnP device schema
 	UPnPParse    = "parse"     // refused by the parser (a DOCTYPE or entity, too deep, a field twice, a second root device)
-	UPnPMACMoved = "mac_moved" // the address was not the job's card when the connection opened: nothing was sent
+	UPnPMACMoved = "mac_moved" // the ARP table gives the address to another card: no request was sent (when the box had no entry for it yet, a connection was opened to learn it, then closed)
 	UPnPOffLink  = "off_link"  // the address is not on a network of the worker's own cards, or is one of its own: nothing was sent
 	UPnPError    = "error"     // anything else
 )
@@ -265,44 +265,58 @@ func (d UPnPDesc) Values() []string {
 	return []string{d.DeviceType, d.Manufacturer, d.ModelName, d.ModelNumber, d.Version}
 }
 
-// checkUPnPAnswers checks the shape of the upnp answers of a result: only on a done result, at most MaxUPnPTargets, distinct
-// canonical IPv4 targets, a known outcome, fields only with ok, each value valid UTF-8 with no control character and at most
-// MaxUPnPValue bytes. Which targets the job named is the Dispatcher's check.
-func checkUPnPAnswers(r *JobResult) error {
+// cleanUPnPAnswers makes the upnp answers of a result ones core can keep, answer by answer, and never refuses the result for them:
+// the GETs were sent, and core must record every answer it can (a refused result would leave every device of the job unrecorded).
+// Only a done result has answers (on another, they are dropped); at most MaxUPnPTargets are kept; an answer whose target is not a
+// canonical IPv4 address, or names a target already answered, is dropped; an unknown outcome reads as error; fields stay only on an
+// ok answer; a value core's check refuses (ValidUPnPValue) is emptied. Which targets the job named is the Dispatcher's check.
+func cleanUPnPAnswers(r *JobResult) {
 	if len(r.UPnP) == 0 {
-		return nil
+		return
 	}
-	if r.Status != "done" || len(r.UPnP) > MaxUPnPTargets {
-		return invalid("upnp")
+	if r.Status != "done" {
+		r.UPnP = nil
+		return
+	}
+	if len(r.UPnP) > MaxUPnPTargets {
+		r.UPnP = r.UPnP[:MaxUPnPTargets]
 	}
 	seen := map[string]bool{}
+	out := r.UPnP[:0]
 	for _, a := range r.UPnP {
 		ip, err := netip.ParseAddr(a.Target)
-		if err != nil || !ip.Is4() || ip.String() != a.Target || seen[a.Target] || !slices.Contains(UPnPOutcomes, a.Outcome) {
-			return invalid("upnp answer")
-		}
-		seen[a.Target] = true
-		if a.Desc == nil {
+		if err != nil || !ip.Is4() || ip.String() != a.Target || seen[a.Target] {
 			continue
 		}
+		seen[a.Target] = true
+		if !slices.Contains(UPnPOutcomes, a.Outcome) {
+			a.Outcome = UPnPError
+		}
 		if a.Outcome != UPnPOK {
-			return invalid("upnp fields on a failed answer")
+			a.Desc = nil
 		}
-		for _, v := range a.Desc.Values() {
-			if !validUPnPValue(v) {
-				return invalid("upnp value")
+		if a.Desc != nil {
+			d := *a.Desc
+			for _, f := range []*string{&d.DeviceType, &d.Manufacturer, &d.ModelName, &d.ModelNumber, &d.Version} {
+				if !ValidUPnPValue(*f) {
+					*f = ""
+				}
 			}
+			a.Desc = &d
 		}
+		out = append(out, a)
 	}
-	return nil
+	r.UPnP = out
 }
 
-func validUPnPValue(v string) bool {
+// ValidUPnPValue says a value of an answer is one core keeps: valid UTF-8, no control character (DEL and C1 included), at most
+// MaxUPnPValue bytes. The worker drops a field that is not (ParseUPnPDescription), and core empties it again.
+func ValidUPnPValue(v string) bool {
 	if len(v) > MaxUPnPValue || !utf8.ValidString(v) {
 		return false
 	}
 	for _, r := range v {
-		if r < 0x20 || r == 0x7f {
+		if r < 0x20 || (r >= 0x7f && r <= 0x9f) {
 			return false
 		}
 	}

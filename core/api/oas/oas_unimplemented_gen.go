@@ -2611,6 +2611,17 @@ func (UnimplementedHandler) InventoryGetInventoryExportCsv(ctx context.Context, 
 	return r, ht.ErrNotImplemented
 }
 
+// InventoryGetInventoryIdentityGates implements inventory_get_inventory_identity_gates operation.
+//
+// Every field of every source that applies an identity without a click: whether it applies at all, its
+// last applied values and how many of them people said Not this of, and whether that made it a
+// suggestion (INV-67).
+//
+// GET /inventory/identity/gates
+func (UnimplementedHandler) InventoryGetInventoryIdentityGates(ctx context.Context) (r *InventoryGetInventoryIdentityGatesOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // InventoryGetInventoryImportTemplateCsv implements inventory_get_inventory_import_template_csv operation.
 //
 // Download a sample CSV for importing devices.
@@ -2957,9 +2968,11 @@ func (UnimplementedHandler) InventoryPostInventoryDevicesIDSplit(ctx context.Con
 
 // InventoryPostInventoryDevicesIDSuggestionsKindDismiss implements inventory_post_inventory_devices_id_suggestions_kind_dismiss operation.
 //
-// Not this: the suggestion read from one kind of text is dismissed for this device (each field's
-// value; a different value later is a new suggestion). Nothing about the device changes. One audit
-// row. 404 not_found.
+// Not this: the values the suggestion of one kind of text showed are dismissed for this device, in any
+// spelling (a maker by its brand, a model without its punctuation, a system named with a version in
+// any version), so they are neither suggested nor applied again by the suggestions or the AI layer;
+// the other readings of that text are not. Nothing about the device's own sources changes. One audit
+// row. 404 not_found: no device, or no such suggestion.
 //
 // POST /inventory/devices/{id}/suggestions/{kind}/dismiss
 func (UnimplementedHandler) InventoryPostInventoryDevicesIDSuggestionsKindDismiss(ctx context.Context, params InventoryPostInventoryDevicesIDSuggestionsKindDismissParams) (r *InventoryPostInventoryDevicesIDSuggestionsKindDismissOK, _ error) {
@@ -2972,6 +2985,18 @@ func (UnimplementedHandler) InventoryPostInventoryDevicesIDSuggestionsKindDismis
 //
 // POST /inventory/devices/{id}/suspicious
 func (UnimplementedHandler) InventoryPostInventoryDevicesIDSuspicious(ctx context.Context, req *InventoryPostInventoryDevicesIDSuspiciousReq, params InventoryPostInventoryDevicesIDSuspiciousParams) (r *InventoryPostInventoryDevicesIDSuspiciousOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// InventoryPostInventoryIdentityGatesSourceFieldReset implements inventory_post_inventory_identity_gates_source_field_reset operation.
+//
+// Reset the window of one field of one applying source: the rejections counted so far stop counting, a
+// field that became a suggestion applies again and the source reads its texts again at its next pass;
+// each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no
+// such source or field.
+//
+// POST /inventory/identity/gates/{source}/{field}/reset
+func (UnimplementedHandler) InventoryPostInventoryIdentityGatesSourceFieldReset(ctx context.Context, params InventoryPostInventoryIdentityGatesSourceFieldResetParams) (r *InventoryPostInventoryIdentityGatesSourceFieldResetOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

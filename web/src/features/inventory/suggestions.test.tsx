@@ -127,6 +127,51 @@ describe('a suggestion on the device page', () => {
     expect(screen.queryByTestId('suggestion-sysdescr')).toBeNull()
   })
 
+  it('Not this says it covers any version of the system, on the card and after the click', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    suggest(snmp())
+    renderApp(`/devices/${ID}`, { role: 'admin' })
+    const user = userEvent.setup()
+    const c = await card()
+    expect(within(c).getByTestId('suggestion-any-version')).toHaveTextContent('Not this hides this card, and Cisco IOS in any version.')
+    await user.click(within(c).getByRole('button', { name: 'Not this' }))
+    expect(await screen.findByText(/^Hidden: Cisco IOS on this device, any version\./, undefined, T)).toBeVisible()
+  })
+
+  it('Wrong version opens the OS editor; what the person saves is the device OS, theirs', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    suggest(snmp({ type: 'switch' }))
+    renderApp(`/devices/${ID}`, { role: 'admin' })
+    const user = userEvent.setup()
+    const wrong = within(await card()).getByRole('button', { name: 'Wrong version' })
+    expect(wrong).toHaveAttribute('title', 'Type the right version; yours wins.')
+    await user.click(wrong)
+    const input = await screen.findByDisplayValue('Cisco IOS 15.0(2)SE11', undefined, T)
+    await user.clear(input)
+    await user.type(input, 'Cisco IOS 15.2(7)E3')
+    await user.click(within(await screen.findByRole('dialog', undefined, T)).getByRole('button', { name: 'Save' }))
+    await vi.waitFor(() => expect(assetsStore.get().find((x) => x.id === ID)!.os?.value).toBe('Cisco IOS 15.2(7)E3'), T)
+    expect(assetsStore.get().find((x) => x.id === ID)!.os?.source).toBe('manual')
+  })
+
+  it('a suggestion with no system has no Wrong version and no any-version note', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    suggest(snmp({ os: undefined, os_confirmable: undefined, type: 'switch' }))
+    renderApp(`/devices/${ID}`, { role: 'admin' })
+    const c = await card()
+    expect(within(c).queryByRole('button', { name: 'Wrong version' })).toBeNull()
+    expect(within(c).queryByTestId('suggestion-any-version')).toBeNull()
+  })
+
+  it('a system without a version has no Wrong version and its note says it hides the card', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    suggest(snmp({ os: 'Linux', os_confirmable: false }))
+    renderApp(`/devices/${ID}`, { role: 'admin' })
+    const c = await card()
+    expect(within(c).queryByRole('button', { name: 'Wrong version' })).toBeNull()
+    expect(within(c).getByTestId('suggestion-any-version')).toHaveTextContent('Not this hides this card and Linux on this device.')
+  })
+
   it('Edit first opens the OS editor with the suggested system typed in; nothing is saved until Save', async () => {
     sessionStore.set({ userId: 'u-admin' })
     suggest(snmp())

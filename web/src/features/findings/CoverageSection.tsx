@@ -69,7 +69,7 @@ function CoverageBody({ c }: { c: Coverage }) {
         <p role="status" className="-mt-5 mb-8 max-w-3xl text-meta font-medium text-danger">{t('coverage.missed.some', { n: fmt(missed.pairs), exploited: fmt(missed.exploited),
           list: missed.packages.map((p) => `${p.package} (${p.distro} ${p.release}) ${fmt(p.pairs)}`).join(', ') })}</p>
       ) : null}
-      {c.older_loading ? <p role="status" className="-mt-5 mb-8 max-w-3xl text-meta text-muted">{t('coverage.olderLoading')}</p> : null}
+      {c.older_loading ? <p role="status" className="-mt-5 mb-8 flex max-w-3xl items-center gap-1 text-meta text-muted">{t('coverage.olderLoading')}<InfoTip topic={t('coverage.olderLoading')}>{t('coverage.olderLoadingInfo')}</InfoTip></p> : null}
       <div className="grid divide-y divide-rule border-y border-rule">
         <Fold id="coverage" title={t('coverage.details.table')} note={t('coverage.details.tableNote', { decided: fmt(c.decided.length), undecided: fmt(c.possible.length) })}>
           <CoverageTable c={c} />
@@ -85,7 +85,7 @@ function CoverageBody({ c }: { c: Coverage }) {
               <dd key={`${m.method}-v`} className="text-right tabular-nums">{fmt(m.lines)}</dd>,
             ])}
           </dl>
-          {c.outside_window > 0 ? <p className="mt-3 max-w-3xl text-meta text-muted">{t('coverage.outsideWindow', { n: fmt(c.outside_window) })}</p> : null}
+          {c.outside_window > 0 ? <p className="mt-3 flex max-w-3xl items-center gap-1 text-meta text-muted">{t('coverage.outsideWindow', { n: fmt(c.outside_window) })}<InfoTip topic={t('coverage.details.identity')}>{t('coverage.outsideWindowInfo')}</InfoTip></p> : null}
         </Fold>
       </div>
     </>

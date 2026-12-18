@@ -89,8 +89,11 @@ type LineSourceDef struct {
 	Rank string `json:"rank"`
 	// ConventionNeedsRanges: the source's convention rows hold only where NVD or the CVE record states ranges of the product for the
 	// CVE (none of them covering the version): a CVE no one else has assessed yet is not decided by the convention alone.
-	ConventionNeedsRanges bool   `json:"convention_needs_ranges"`
-	Ref                   string `json:"ref"`
+	ConventionNeedsRanges bool `json:"convention_needs_ranges"`
+	// RaiseOnly: the source's statements can open a finding, never close or downgrade one: findings reads its affected rows (and the
+	// fix release they name) and nothing else of it; a fixed, not affected, outside-the-ranges or unlisted-line verdict decides nothing.
+	RaiseOnly bool   `json:"raise_only"`
+	Ref       string `json:"ref"`
 }
 
 type lineSourcesFile struct {
@@ -738,6 +741,7 @@ type LineCover struct {
 	AbsentFrom  []LineAbsence
 	Stale       bool
 	NeedsRanges bool // line-sources.json convention_needs_ranges
+	RaiseOnly   bool // line-sources.json raise_only
 }
 
 // LineAbsence is a build known to ship none of the parts a statement places its CVE in: the catalogue's name of the build
@@ -869,7 +873,7 @@ WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, source_id, product`,
 		}
 		c.StatedAt, _ = time.Parse(time.DateOnly, day)
 		c.Absent, c.Name, c.Builds, c.Stale = def.Absent, def.Name, def.Builds, stale[c.Source]
-		c.Rank, c.Listed, c.NeedsRanges = cmpOrStr(def.Rank, RankVendor), def.Listed, def.ConventionNeedsRanges
+		c.Rank, c.Listed, c.NeedsRanges, c.RaiseOnly = cmpOrStr(def.Rank, RankVendor), def.Listed, def.ConventionNeedsRanges, def.RaiseOnly
 		if c.Absent == "" {
 			c.Absent = AbsentUnknown
 		}

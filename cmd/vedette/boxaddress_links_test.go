@@ -213,6 +213,10 @@ func (mgmtHost) NetRelease(context.Context, string, string) (api.Run, error) {
 	return api.Run{}, nil
 }
 
+func (mgmtHost) NetRestore(context.Context, string, string, string, string) (api.Run, error) {
+	return api.Run{}, nil
+}
+
 func (mgmtHost) GetRun(context.Context, string) (api.Run, error) { return api.Run{}, nil }
 
 func (mgmtHost) Events(context.Context, string, uint64) *hostclient.Stream { return nil }

@@ -704,6 +704,8 @@
     "colProduct": "Software",
     "countLink_one": "{{count}} maybe affected",
     "countLink_other": "{{count}} maybe affected",
+    "countLinkVersion_one": "{{count}} line needs its version",
+    "countLinkVersion_other": "{{count}} lines need their version",
     "countLinkOlder_one": "{{count}} older-build only",
     "countLinkOlder_other": "{{count}} older-build only",
     "countLinkDistro_one": "{{count}} CVE waiting on {{distro}} {{release}}",
@@ -1598,6 +1600,18 @@
     "button": "Ask AI"
   },
   "nr": {
+    "version": {
+      "lineOn": "{{software}} on {{device}}: add its version.",
+      "line": "{{software}}: add its version.",
+      "cves_one": "Vedette cannot check {{n}} CVE without it.",
+      "cves_other": "Vedette cannot check {{n}} CVEs without it.",
+      "cvesEvery_one": "Vedette cannot check {{n}} CVE without it; exploited ones that affect every version:",
+      "cvesEvery_other": "Vedette cannot check {{n}} CVEs without it; exploited ones that affect every version:",
+      "firmware": "Its firmware",
+      "add": "Add its version",
+      "addOf": "Add the version of {{software}} on {{device}}",
+      "openDevice": "Open the device"
+    },
     "filters": "Filter what needs review",
     "states": "State",
     "search": "CVE, device or software",

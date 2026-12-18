@@ -4,6 +4,7 @@
 #   <package> <source package> <exact version> <debian-security snapshot> <SHA-256 of the amd64 .deb> <SHA-256 of the arm64 .deb>
 #
 # The .deb is fetched from http://deb.debian.org/debian-security/pool/updates/main/<pool>/<source>/<package>_<version>_<arch>.deb
+# (<arch> is all for a package the base holds for all architectures: one .deb, so both hash fields are the same)
 # and, once Debian drops it from there, from http://snapshot.debian.org/archive/debian-security/<snapshot>/ (the same path).
 # The hashes are those of the Packages index of trixie-security as apt verified it with the base's Debian archive key, and the
 # snapshot is one at which snapshot.debian.org serves the same bytes.
@@ -26,3 +27,10 @@ openssl-provider-legacy openssl 3.5.10-1~deb13u1 20261204T051318Z 15c713d20c7a67
 # of the libraries are the base's, so its ld.so.cache stays right (images-check and honeypot-check regenerate one and compare).
 libc6 glibc 2.41-12+deb13u6 20261208T173612Z e9bb3497fa0def62266ef6300d07ce830ef52d52922352723417d3719ef87f0e ebcfd639bfc151e63d4826ea573aebc2a1cda2e0558b544fe712ea0fbd58ac30
 libc-bin glibc 2.41-12+deb13u6 20261208T173612Z dd40c7d860e114b554160c0c2834b91dd2d8f01d0ed20c7c429621aee15dd3b0 4974b72a1dbe563e3331c9072a670707773bd4c416cb06d3aad7c1962703e468
+# CVE-2026-150246 (HIGH), read on 2026-12-18 (every package of the source that the base holds; login.defs is for all architectures:
+# one .deb, the same hash twice). Their conffiles and maintainer scripts are the base's own, byte for byte. On an upgrade from
+# 1:4.17.4-2 the scripts would check that the shadow group is gid 42 (the base's is), run systemd-tmpfiles (not in the image) and
+# remove /etc/cron.daily/passwd only below 1:4.7-2; shadowconfig and the conffile adoption run on a first install only. passwd's
+# setuid and setgid programs keep the base's owner, group and mode (security-deb.sh checks each against the base).
+login.defs shadow 1:4.17.5-0+deb13u1 20261215T210359Z 3fb067d6e9491eb88024ed12f2356394c1ae60e6da50291830ec9bccb28bd798 3fb067d6e9491eb88024ed12f2356394c1ae60e6da50291830ec9bccb28bd798
+passwd shadow 1:4.17.5-0+deb13u1 20261215T210359Z 35deae8ce611c865bc9fc88120d9e4eaa93e001324a1db8403adfec280ce693b d3155608228bd2a3d671cab10854cf2e0ad610695098dab78724cf794499af97

@@ -222484,6 +222484,8 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) Decode(d *jx.Decode
 	switch FindingsGetFindingsPossibleAuditOKGroupsItemReason(v) {
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonNoVersion:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonNoVersion
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonEveryVersion:
+		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonEveryVersion
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonPlatformUnknown:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonPlatformUnknown
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonPackageUnknown:
@@ -229607,6 +229609,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Decode(d *jx.Dec
 	switch FindingsGetFindingsPossibleOKItemsItemUndecidedReason(v) {
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonNoVersion:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonNoVersion
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonEveryVersion:
+		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonEveryVersion
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonPlatformUnknown:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonPlatformUnknown
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonPackageUnknown:
@@ -236725,6 +236729,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) Decode(d *jx.Decod
 	switch FindingsGetFindingsReviewOKItemsItemUndecidedReason(v) {
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonNoVersion:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonNoVersion
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonEveryVersion:
+		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonEveryVersion
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonPlatformUnknown:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonPlatformUnknown
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonPackageUnknown:

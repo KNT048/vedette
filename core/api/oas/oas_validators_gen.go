@@ -69696,6 +69696,8 @@ func (s FindingsGetFindingsPossibleAuditOKGroupsItemReason) Validate() error {
 	switch s {
 	case "no_version":
 		return nil
+	case "every_version":
+		return nil
 	case "platform_unknown":
 		return nil
 	case "package_unknown":
@@ -72647,6 +72649,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Validate() error 
 	switch s {
 	case "no_version":
 		return nil
+	case "every_version":
+		return nil
 	case "platform_unknown":
 		return nil
 	case "package_unknown":
@@ -75405,6 +75409,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecided) Validate() error {
 func (s FindingsGetFindingsReviewOKItemsItemUndecidedReason) Validate() error {
 	switch s {
 	case "no_version":
+		return nil
+	case "every_version":
 		return nil
 	case "platform_unknown":
 		return nil

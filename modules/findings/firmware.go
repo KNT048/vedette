@@ -184,7 +184,8 @@ func (in swInfo) firmwareRow(c CPE, af Affected, ver string, sib *siblings) (Tri
 	}
 	r := af.Range
 	// a row of every version: NVD's (no range, any version) or a CVE record's (from 0, no end)
-	if (r.IsZero() && c.Version.Kind == Any || r.fromZero()) && (sib == nil || sib.v == nil || !sib.v.listed()) {
+	everyFrom0 := r.StartExcl == "" && r.EndIncl == "" && r.EndExcl == "" && zeroStart(r.StartIncl) // "0", "0.0": every version
+	if (r.IsZero() && c.Version.Kind == Any || everyFrom0) && (sib == nil || sib.v == nil || !sib.v.listed()) {
 		return Unknown, true
 	}
 	if r.IsZero() {
@@ -246,7 +247,7 @@ func (in swInfo) fwNotationUnread(c CPE, af Affected) bool {
 // which is a bound of no notation, so the line's own notation needs no agreeing with it.
 func zeroStart(b string) bool {
 	b = strings.TrimSpace(b)
-	return b != "" && strings.Trim(b, "0.") == ""
+	return strings.Contains(b, "0") && strings.Trim(b, "0.") == "" && !strings.HasPrefix(b, ".") && !strings.HasSuffix(b, ".")
 }
 
 // fwUnread says row af (parsed c) names the line's derived firmware (fwName.applies) and cannot be read against its version

@@ -408,3 +408,24 @@ func TestFirmware_AnUnreadRowHoldsTheOthersProofs(t *testing.T) {
 		t.Errorf("a range from 0.0 in the line's own notation: findings %v, want one", got)
 	}
 }
+
+// A start of 0 in any number of groups with no end is every version, the same statement as "from 0": no finding unless the CVE is on an
+// exploited list. A start that is no number ("." alone) is no 0.
+func TestFirmware_EveryVersionFromAZeroInAnyGroups(t *testing.T) {
+	t.Parallel()
+	const cpe = "cpe:2.3:o:hp:m426fdn_firmware:*:*:*:*:*:*:*:*"
+	dated := fwDevice("HP", "hp", "M426fdn", "94:57:a5:68:6c:ab", "HP LaserJet M426fdn firmware 20170728", "20170728")
+	if got, _ := fwCVEs(t, dated, fwVuln("CVE-2026-0305", Affected{CPE: cpe, Range: VersionRange{StartIncl: "0.0"}, CNARow: true})); len(got) != 0 {
+		t.Errorf("every version from 0.0, not exploited: findings %v", got)
+	}
+	for _, b := range []string{".", "0.", ".0", ""} {
+		if zeroStart(b) {
+			t.Errorf("zeroStart(%q) = true", b)
+		}
+	}
+	for _, b := range []string{"0", "0.0", "0.0.0"} {
+		if !zeroStart(b) {
+			t.Errorf("zeroStart(%q) = false", b)
+		}
+	}
+}

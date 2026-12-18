@@ -19,9 +19,11 @@ export function useStepWords() {
   const { t } = useTranslation('findings')
   const version = (fix: Fix) => (fix.channel === 'ubuntu_pro' ? t('byFix.rest.pro', { version: fix.version }) : fix.channel === 'esu' ? t('byFix.rest.esu', { version: fix.version }) : fix.version ?? '')
   return {
-    line: (step: Fix, rest: StepRest[]) => {
+    line: (step: Fix, rest: StepRest[], total?: number) => {
       if (!rest.length) return ''
       const parts = rest.map((r) => t(`byFix.rest.${restKind(step, r.fix)}`, { count: r.findings, version: version(r.fix) }))
+      const left = rest.reduce((n, r) => n + r.findings, 0)
+      if (step.version && total !== undefined && total > left) return t('byFix.rest.leadOf', { cleared: total - left, total, parts: parts.join(' · ') })
       return t(step.version ? 'byFix.rest.lead' : 'byFix.rest.leadAlso', { parts: parts.join(' · ') })
     },
     tag: (step: Fix, fix: Fix) => t(`byFix.restTag.${restKind(step, fix)}`, { version: version(fix) }),

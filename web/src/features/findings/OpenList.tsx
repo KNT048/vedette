@@ -280,7 +280,7 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
         {/* what the step's release does not fix on each device, and a release on another line than the device runs: said once, here */}
         {card.items.filter((d) => d.rest.length || d.line_change).map((d) => (
           <span key={`rest-${d.device.id}/${d.software?.id ?? ''}`} className="[overflow-wrap:anywhere]" data-testid="step-rest">
-            {card.devices > 1 ? `${d.device.name}: ` : ''}{[d.line_change ? words.lineChange(card.fix, d.software?.version) : '', words.line(card.fix, d.rest)].filter(Boolean).join(' ')}
+            {card.devices > 1 ? `${d.device.name}: ` : ''}{[d.line_change ? words.lineChange(card.fix, d.software?.version) : '', words.line(card.fix, d.rest, d.findings)].filter(Boolean).join(' ')}
           </span>
         ))}
         {same.map((p) => (
@@ -447,7 +447,7 @@ function BlockRow({ device, block, twice = false, state, open, onToggle, activeI
   const installed = [useInstalled()(sw?.version ? [twice ? shortLine(sw.name, sw.version) : sw.version] : []), block.line_change ? t('byFix.otherLine') : '',
     block.cause_rest ? t('byFix.causeRest') : ''].filter(Boolean).join(' · ')
   const items = useMemo(() => block.findings.map((row) => ({ row, device, block })), [block, device])
-  const notes = [block.line_change ? words.lineChange(block.fix, sw?.version) : '', words.line(block.fix, block.rest)].filter(Boolean).join(' ')
+  const notes = [block.line_change ? words.lineChange(block.fix, sw?.version) : '', words.line(block.fix, block.rest, block.findings.length)].filter(Boolean).join(' ')
   return (
     <FixRow title={title} tag={device.public ? <ExternalTag /> : undefined} note={twice && sw ? <span title={[sw.name, sw.version].filter(Boolean).join(' ')}>{installed}</span> : installed} status={block.status} severity={top(block)} count={block.findings.length} open={open} onToggle={onToggle}>
       <CveRows items={items} total={items.length} withDevice={false} activeId={activeId} onOpen={onOpen} />

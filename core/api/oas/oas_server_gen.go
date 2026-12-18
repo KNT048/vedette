@@ -1847,6 +1847,14 @@ type Handler interface {
 	//
 	// GET /inventory/export.csv
 	InventoryGetInventoryExportCsv(ctx context.Context, params InventoryGetInventoryExportCsvParams) (InventoryGetInventoryExportCsvOK, error)
+	// InventoryGetInventoryIdentityGates implements inventory_get_inventory_identity_gates operation.
+	//
+	// Every field of every source that applies an identity without a click: whether it applies at all, its
+	// last applied values and how many of them people said Not this of, and whether that made it a
+	// suggestion (INV-67).
+	//
+	// GET /inventory/identity/gates
+	InventoryGetInventoryIdentityGates(ctx context.Context) (*InventoryGetInventoryIdentityGatesOK, error)
 	// InventoryGetInventoryImportTemplateCsv implements inventory_get_inventory_import_template_csv operation.
 	//
 	// Download a sample CSV for importing devices.
@@ -2103,9 +2111,11 @@ type Handler interface {
 	InventoryPostInventoryDevicesIDSplit(ctx context.Context, req *InventoryPostInventoryDevicesIDSplitReq, params InventoryPostInventoryDevicesIDSplitParams) (*InventoryPostInventoryDevicesIDSplitOK, error)
 	// InventoryPostInventoryDevicesIDSuggestionsKindDismiss implements inventory_post_inventory_devices_id_suggestions_kind_dismiss operation.
 	//
-	// Not this: the suggestion read from one kind of text is dismissed for this device (each field's
-	// value; a different value later is a new suggestion). Nothing about the device changes. One audit
-	// row. 404 not_found.
+	// Not this: the values the suggestion of one kind of text showed are dismissed for this device, in any
+	// spelling (a maker by its brand, a model without its punctuation, a system named with a version in
+	// any version), so they are neither suggested nor applied again by the suggestions or the AI layer;
+	// the other readings of that text are not. Nothing about the device's own sources changes. One audit
+	// row. 404 not_found: no device, or no such suggestion.
 	//
 	// POST /inventory/devices/{id}/suggestions/{kind}/dismiss
 	InventoryPostInventoryDevicesIDSuggestionsKindDismiss(ctx context.Context, params InventoryPostInventoryDevicesIDSuggestionsKindDismissParams) (*InventoryPostInventoryDevicesIDSuggestionsKindDismissOK, error)
@@ -2115,6 +2125,15 @@ type Handler interface {
 	//
 	// POST /inventory/devices/{id}/suspicious
 	InventoryPostInventoryDevicesIDSuspicious(ctx context.Context, req *InventoryPostInventoryDevicesIDSuspiciousReq, params InventoryPostInventoryDevicesIDSuspiciousParams) (*InventoryPostInventoryDevicesIDSuspiciousOK, error)
+	// InventoryPostInventoryIdentityGatesSourceFieldReset implements inventory_post_inventory_identity_gates_source_field_reset operation.
+	//
+	// Reset the window of one field of one applying source: the rejections counted so far stop counting, a
+	// field that became a suggestion applies again and the source reads its texts again at its next pass;
+	// each rejected value stays rejected. One audit row inventory.identity_gate_reset. 404 not_found: no
+	// such source or field.
+	//
+	// POST /inventory/identity/gates/{source}/{field}/reset
+	InventoryPostInventoryIdentityGatesSourceFieldReset(ctx context.Context, params InventoryPostInventoryIdentityGatesSourceFieldResetParams) (*InventoryPostInventoryIdentityGatesSourceFieldResetOK, error)
 	// InventoryPostInventoryImport implements inventory_post_inventory_import operation.
 	//
 	// Import devices from CSV content; invalid rows are reported by row number, valid rows are still added.

@@ -44,7 +44,8 @@ func storedLine(id string) string {
 //   - every finding of the device that was detected until now, whose CVE is in vulns and that this match no longer detects, goes
 //     away the way the data says (goneVia) when the closing gate proves it gone or for an exit that is not data, else it is held open
 //     (gateGoneOf, M-3a): a safe check's proof or a person's confirmation holds against data alone (Transition); a close Vedette made
-//     before the gate decided closes is asked of the gate once (recheck);
+//     before the gate decided closes is asked of the gate once (recheck); a close the reporting window made beside a question this match
+//     asks of its pair is asked of the gate the same way (undecided: held open unless the gate proves it gone, M-15);
 //   - the device's questions become those of qm (the match of the whole list), and a question a person answered of a pair a rule of
 //     what the match no longer opens ruled out stays with its answer (answeredSilenced).
 //
@@ -214,6 +215,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	if err != nil {
 		return res, err
 	}
+	asked := openQuestions(qs, personSaid)
 	for _, f := range existing {
 		k := lineKey(f.CVE, f.SoftwareID)
 		if seen[k] {
@@ -230,7 +232,10 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		// open means detected: an open finding the match no longer detects (one reopened before Transition closed such a reopen) is
 		// judged now, also when the pass no longer reads its CVE (it left the catalogue)
 		stale := f.State == StateOpen && !f.Detected
-		if !f.Detected && !stale {
+		// a close an earlier release made only because the CVE grew older than the reporting window, beside a question this match asks
+		// of its pair, is undecided: asked of the gate like a finding that went away, it opens again held unless the gate proves it gone
+		undecided := f.windowClosed() && asked[k]
+		if !f.Detected && !stale && !undecided {
 			continue
 		}
 		how := goneVia(a, lines, f, proofs, said.withdrawn[k]) // a safe check's proof or a person's confirmation holds against data alone (Transition)
@@ -255,6 +260,9 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		if slices.ContainsFunc(evs, func(e Event) bool { return e.Kind == EvHandled }) {
 			res.Closed++
 		}
+		if undecided && slices.ContainsFunc(evs, func(e Event) bool { return e.Kind == EvHeld }) {
+			res.Reopened++
+		}
 		if shadow { // the pass's report: what the gate decided for every finding that went away
 			s.covers.recordGone(g)
 		}
@@ -272,6 +280,23 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	}
 	res.Questions = n
 	return res, nil
+}
+
+// openQuestions is the pairs (lineKey) device's questions qs ask about that no person has answered: a question of one CVE, or of each CVE
+// a question of a line lists. personSaid: the pairs a person's word decided (checkedDetections; their answer row is kept, not in qs).
+func openQuestions(qs []Question, personSaid map[string]string) map[string]bool {
+	out := map[string]bool{}
+	for _, q := range qs {
+		if q.Answer != "" {
+			continue
+		}
+		for _, cve := range append([]string{q.CVE}, q.Detail.CVEList...) {
+			if k := lineKey(cve, q.SoftwareID); cve != "" && personSaid[k] == "" {
+				out[k] = true
+			}
+		}
+	}
+	return out
 }
 
 // recheck asks the closing gate once about finding f, which Vedette closed as data_corrected before the gate decided closes

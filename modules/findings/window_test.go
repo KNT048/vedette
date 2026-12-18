@@ -300,3 +300,183 @@ func qnapVuln2() Vuln {
 func inWindow(vulns []Vuln) []Vuln {
 	return slices.DeleteFunc(slices.Clone(vulns), func(v Vuln) bool { return v.OutsideWindow })
 }
+
+// cveOldSSL is a made-up CVE of OpenSSL 3.0 to 3.5, published two years before the tests' day, on no exploited list.
+const cveOldSSL = "CVE-2024-71002"
+
+// oldSSL is cveOldSSL's catalogue entry as a box with Red Hat's data on reads it, outside the reporting window when outside is set,
+// with the distribution rows rows (none: Red Hat lists nothing for the CVE, so the match asks distro_not_listed of a Red Hat build).
+func oldSSL(outside bool, rows ...DistroFix) Vuln {
+	return Vuln{CVE: cveOldSSL, NVDAnswered: true, Origin: RangeNVD, Published: t0.AddDate(-2, 0, 0), OutsideWindow: outside, Distro: rows,
+		DistroOn: map[string]bool{DistroRHEL: true},
+		Affected: []Affected{{CPE: "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "3.0", EndExcl: "3.6"}}}}
+}
+
+// windowRHELWorld is device a-1 on Rocky Linux 9 with Red Hat's OpenSSL build 3.0.7, open as affected by cveOldSSL (Red Hat's row
+// fixes it in a later build), then closed as outside_window the way an earlier release closed it (or by a person's mark that
+// close left no longer detected, when person is set). match is the pass over every device (pass) or the match of a-1 alone.
+func windowRHELWorld(t *testing.T, pass, person bool) (e *env, id string, match func()) {
+	t.Helper()
+	e = newEnv(t)
+	ssl := silPkg("s-rssl", "OpenSSL", "OpenSSL", "3.0.7", "1:3.0.7-27.el9", "openssl", "openssl|openssl")
+	ssl.PkgOrigin = PkgOriginDistribution
+	e.inv.match = map[string]Asset{"a-1": {ID: "a-1", Name: "host-01", OS: silRocky, AgentOS: silRocky, Software: []Software{ssl}}}
+	e.inv.assets = map[string]AssetView{"a-1": {ID: "a-1", Hostname: ptr("host-01"), IP: "192.0.2.31", Kind: "server", Approved: true}}
+	e.feeds.vulns = []Vuln{oldSSL(false, silRow(DistroRHEL, "9", "openssl", "fixed", "1:3.0.7-30.el9"))}
+	match = func() {
+		t.Helper()
+		var err error
+		if pass {
+			_, err = e.svc.Reconcile(t.Context())
+		} else {
+			_, err = e.svc.OnMatchChanged(t.Context(), "a-1")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	match()
+	f := e.only(t)
+	if f.State != StateOpen || !f.Detected {
+		t.Fatalf("seeded: %+v", f)
+	}
+	id = f.ID
+	e.advance(time.Hour)
+	at := store.FormatTS(*e.clock)
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+		if person { // a person's "not relevant", then the earlier releases' window close of it
+			if _, err := tx.ExecContext(t.Context(), `UPDATE fnd_finding SET state = 'handled', resolution = 'not_relevant', via = 'person',
+resolved_by = 'qa@example.com', resolved_at = ?, detected = 0 WHERE id = ?`, at, id); err != nil {
+				return err
+			}
+			_, err := tx.ExecContext(t.Context(), `INSERT INTO fnd_finding_event (finding_id, ts, actor, kind, detail)
+VALUES (?, ?, 'system', 'no_longer_detected', '{"via":"outside_window"}')`, id, at)
+			return err
+		}
+		_, err := tx.ExecContext(t.Context(), `UPDATE fnd_finding SET state = 'handled', resolution = 'not_relevant', via = 'outside_window',
+resolved_by = ?, resolved_at = ?, detected = 0 WHERE id = ?`, SystemUser, at, id)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.advance(time.Hour)
+	return e, id, match
+}
+
+// A finding an earlier release closed only because its CVE grew older than the reporting window, whose pair the match now asks a
+// question about (Red Hat lists nothing for the CVE: distro_not_listed), is undecided: it opens again held, never stays "not relevant"
+// beside an open question, and its held event says why. Without a question it stays as it is; a person's close is never touched; a
+// person's "not affected" answer to the question keeps it closed, and after their "affected" answer it stays open. Both match paths.
+func TestWindow_AWindowCloseBesideAnOpenQuestionIsUndecided(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name     string
+		person   bool                // the close is a person's
+		after    Vuln                // the catalogue entry at the match
+		answered string              // a person answered the pair's question this way before the match ("" none)
+		state    State               // the finding after the match
+		via      Via                 // its way when handled
+		held     bool                // open, held by the closing gate's cause, with the window's note
+		then     func(*env, Finding) // a person's next step, checked after one more match
+	}{
+		{name: "an open question", after: oldSSL(true), state: StateOpen, held: true},
+		{name: "no question, the distribution's fix installed", after: oldSSL(true, silRow(DistroRHEL, "9", "openssl", "fixed", "1:3.0.7-20.el9")),
+			state: StateHandled, via: ViaOutsideWindow},
+		{name: "a person's close", person: true, after: oldSSL(true), state: StateHandled, via: ViaPerson},
+		{name: "the question answered not affected", after: oldSSL(true), answered: AnswerNotAffected, state: StateHandled, via: ViaOutsideWindow},
+		{name: "then answered affected", after: oldSSL(true), state: StateOpen, held: true, then: func(e *env, f Finding) {
+			qs, err := questionsOf(e.t.Context(), e.db.Reader(), "a-1")
+			if err != nil {
+				e.t.Fatal(err)
+			}
+			i := slices.IndexFunc(qs, func(q Question) bool { return q.CVE == cveOldSSL && q.SoftwareID == "s-rssl" && q.Answer == "" })
+			if i < 0 {
+				e.t.Fatalf("no open question of the pair: %+v", qs)
+			}
+			got, err := e.svc.AnswerQuestion(e.t.Context(), qs[i].ID, AnswerAffected, "The build has the flaw: checked the changelog.", "qa@example.com")
+			if err != nil || got != f.ID {
+				e.t.Fatalf("answering affected: %q %v", got, err)
+			}
+		}},
+	} {
+		for _, pass := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/pass=%v", c.name, pass), func(t *testing.T) {
+				t.Parallel()
+				e, id, match := windowRHELWorld(t, pass, c.person)
+				if c.answered != "" {
+					if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+						_, err := tx.ExecContext(t.Context(), `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, cves, asked_at, answer,
+answered_by, answered_at) VALUES ('q-answered', 'a-1', 's-rssl', ?, 'no_range_data', 1, ?, ?, 'qa@example.com', ?)`, cveOldSSL,
+							store.FormatTS(*e.clock), c.answered, store.FormatTS(*e.clock))
+						return err
+					}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				e.feeds.vulns = []Vuln{c.after}
+				match()
+				f := e.only(t)
+				t.Logf("after the match: %s %s %s detected=%v held=%q", f.State, f.Resolution, f.Via, f.Detected, f.held())
+				if f.ID != id || f.State != c.state || f.State == StateHandled && f.Via != c.via || c.held != (f.held() != "") ||
+					f.State == StateOpen && !f.Detected {
+					t.Fatalf("want %s %q held=%v, got %+v", c.state, c.via, c.held, f)
+				}
+				open := e.count(`SELECT count(*) FROM fnd_question WHERE asset_id = 'a-1' AND cve = '` + cveOldSSL + `' AND answer IS NULL
+AND json_extract(detail, '$.undecided.reason') = '` + DistroNotListed + `'`)
+				if c.held {
+					if open == 0 {
+						t.Fatal("held with no open question beside it: the case asks nothing")
+					}
+					evs, err := e.svc.Events(t.Context(), id)
+					if err != nil {
+						t.Fatal(err)
+					}
+					i := slices.IndexFunc(evs, func(ev Event) bool { return ev.Kind == EvHeld })
+					if i < 0 || !strings.Contains(evs[i].Detail.Note, "older than the reporting window") || e.heldEvents(t, id) != 1 {
+						t.Fatalf("the held event does not say why: %+v", evs)
+					}
+				}
+				if c.then == nil {
+					return
+				}
+				c.then(e, f)
+				e.advance(time.Hour)
+				match()
+				if g := e.only(t); g.State != StateOpen || !g.Detected || !g.Confirmed() {
+					t.Fatalf("after the person's answer: %+v", g)
+				}
+				if n := e.count(`SELECT count(*) FROM fnd_question WHERE cve = '` + cveOldSSL + `' AND answer = 'affected'`); n != 1 {
+					t.Fatalf("%d answers kept", n)
+				}
+			})
+		}
+	}
+}
+
+// A person's reopen of what the earlier releases' window close left (its own outside_window close, or a person's mark it left no longer
+// detected) opens it held for the closing gate at the next match: the reopen never closes it again as outside_window.
+func TestWindow_APersonsReopenOfAWindowCloseIsHeld(t *testing.T) {
+	t.Parallel()
+	base := Finding{ID: "f-1", AssetID: "a-1", CVE: cveOldQuill, SoftwareID: "s-1", Basis: DetectDeviceVersion, Verified: VerifiedNo,
+		RangeOrigin: RangeNVD, MatchedVersion: "2.4.0", Fix: Fix{Kind: FixUnknown}, FixKey: "acme|quillpad|unknown|", Urgency: 5, UrgencyAt: t0,
+		FirstSeen: t0, LastSeen: t0, UpdatedAt: t0, State: StateHandled, Resolution: ResolutionNotRelevant, ResolvedAt: t0}
+	window, person := base, base
+	window.Via, window.ResolvedBy = ViaOutsideWindow, SystemUser
+	person.Via, person.ResolvedBy = ViaPerson, "qa@example.com"
+	for _, c := range []struct {
+		name string
+		f    Finding
+		via  Via // lastGone: how the data last said it went away
+	}{
+		{"its own outside_window close", window, ViaOutsideWindow},
+		{"a person's mark the window close left no longer detected", person, ViaOutsideWindow},
+	} {
+		g, evs, err := Transition(c.f, Trigger{Kind: TrReopen, At: t0.Add(time.Hour), Actor: "qa@example.com", Via: c.via})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if g.State != StateOpen || !g.Detected || g.held() != CauseNoProof || !slices.ContainsFunc(evs, func(e Event) bool { return e.Kind == EvHeld }) {
+			t.Errorf("%s: want open, held by %s; got %s %s detected=%v held=%q", c.name, CauseNoProof, g.State, g.Via, g.Detected, g.held())
+		}
+	}
+}

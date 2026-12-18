@@ -140,6 +140,12 @@ func (f Finding) held() GateCause {
 // recheck says the closing gate still has to look once at this close Vedette made on data alone (Evidence.Recheck).
 func (f Finding) recheck() bool { return f.Evidence != nil && f.Evidence.Recheck }
 
+// windowClosed says f is a close an earlier release made only because its CVE grew older than the reporting window (M-15): Vedette's
+// outside_window close, not detected since.
+func (f Finding) windowClosed() bool {
+	return f.State == StateHandled && f.Via == ViaOutsideWindow && f.ResolvedBy == SystemUser && !f.Detected
+}
+
 // silenced says the network went quiet on f while a person's mitigation held it (Evidence.MitigationSilence): its line's absence or a
 // clear safe check is the measure's effect, never proof the flaw is gone.
 func (f Finding) silenced() bool { return f.Evidence != nil && f.Evidence.MitigationSilence }

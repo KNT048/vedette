@@ -378,6 +378,11 @@ func (t *transition) detected(d Detection) error {
 	return nil
 }
 
+// windowHeldNote is the held note of a finding an earlier release closed as outside_window that the closing gate does not prove gone
+// while the match asks a question of its pair (the one case the match sends TrHeld for such a close: applyMatch's undecided).
+const windowHeldNote = "It was closed only because the CVE grew older than the reporting window; a question about this device's " +
+	"software is open, so it is open again until that question is answered."
+
 // windowReopenNote is the reopen note of a finding an earlier release closed as outside_window while the device was still affected.
 const windowReopenNote = "It was closed only because the CVE grew older than the reporting window; the device is still affected, so it is open again."
 
@@ -483,6 +488,13 @@ func (t *transition) held(cause GateCause, note string, hw *HardwareNote, from, 
 	if f.State == StateHandled && f.silenced() {
 		// a handling the gate holds on its line's absence after the network went quiet (gateGoneOf): it stands, not detected now
 		f.Detected = false
+		return nil
+	}
+	if f.windowClosed() {
+		// closed only because the CVE grew older than the reporting window, and the closing gate does not prove it gone (a question of
+		// the pair waits): open again, held, until the data or a person decides it (M-15)
+		t.open()
+		t.holdOpen(cause, strings.TrimSpace(windowHeldNote+" "+note), hw, from, to)
 		return nil
 	}
 	if f.State != StateOpen || f.proofHolds() { // a person's handling stands; a safe check's or a person's confirmation holds it
@@ -666,6 +678,10 @@ func (t *transition) reopen(tr Trigger) error {
 	t.emit(t.actor, EvReopened, EventDetail{Why: WhyPerson, Note: note})
 	switch {
 	case !t.f.Detected && t.before.recheck(): // Vedette's close rested on no proof: open, held, until the next match asks the gate
+		t.holdOpen(CauseNoProof, "", nil, "", "")
+	case !t.f.Detected && (t.before.windowClosed() || tr.Via == ViaOutsideWindow):
+		// what the earlier releases' window close left (M-15: the window closes nothing now) is no proof it went away: open, held,
+		// until the next match asks the gate, never closed as outside_window again
 		t.holdOpen(CauseNoProof, "", nil, "", "")
 	case !t.f.Detected && t.before.silenced():
 		// the network went quiet on it while a mitigation held it, whatever handling it has now: that silence proves nothing gone, so it

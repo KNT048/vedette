@@ -629,7 +629,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   scope): another device on the same version, or a second line of the product on the device (a second install, a new line, a merged
   device), gets none. A person's "patched" a newer reading contradicts opens again (`still_detected`). A finding an earlier release closed as `outside_window` while the device
   was still affected opens again at the next match (`detected_again`, with the note that it was closed only because the CVE grew older
-  than the reporting window, in its event, history and audit row). Its pin keeps the CVE's data in the catalogue and the
+  than the reporting window, in its event, history and audit row). One the match no longer detects but asks a question about (the
+  same device, line and CVE, one no person answered: `openQuestions`) is undecided, never "not relevant" beside an open question: it is
+  asked of the closing gate like a finding that went away and, unless the gate proves it gone, opens again held by the gate's cause
+  (`TrHeld` on `Finding.windowClosed`; its held event's note, `windowHeldNote`, says it was closed only because of the CVE's age and a
+  question waits), so the person's answer or the data decides it through the gate. A person's reopen of such a close, or of a mark that
+  close left no longer detected, opens it held (`no_proof`) for the next match, never closed as `outside_window` again. Without a
+  question it stays as it is; a person's close, and a pair whose question a person answered "not affected", are not touched
+  (`TestWindow_AWindowCloseBesideAnOpenQuestionIsUndecided`, `TestWindow_APersonsReopenOfAWindowCloseIsHeld`). Its pin keeps the CVE's data in the catalogue and the
   distributions' rows of the devices' packages (feeds INV-22a, INV-34), never puts it inside the window for other lines. An
   exploited CVE whose evidence is more than ten years old is inside the window: the matcher opens nothing for it and holds what is
   open (INV-14z). `TestWindow_AFindingLeavesOnlyByTheMatch`, `TestWindow_AFindingTheWindowClosedOpensAgain`,

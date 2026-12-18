@@ -247,6 +247,9 @@ func TestWiringSpanSensorIsAbsentWhileTheModuleIsOff(t *testing.T) {
 	if err := none.SetSpanPort(ctx, "a@b.c", "eth1", true); !errors.Is(err, core.ErrNoSensor) {
 		t.Errorf("no service, set: %v", err)
 	}
+	if _, _, err := none.SpanPort(ctx); !errors.Is(err, core.ErrNoSensor) {
+		t.Errorf("no service, read: %v", err)
+	}
 }
 
 // M1 of the SP-4 review: the SPAN card is chosen against the cards the host reports, with the module off and before any
@@ -272,6 +275,9 @@ func TestWiringSpanPortCanBeChosenWithTheModuleOff(t *testing.T) {
 	}
 	if err := sensor.SetSpanPort(ctx, "admin@acme.example", "eth9", true); err == nil {
 		t.Error("a card the host does not have was accepted")
+	}
+	if iface, span, err := sensor.SpanPort(ctx); err != nil || iface != "eth1" || !span { // what core's SPAN upkeep reads: the stored choice
+		t.Errorf("SpanPort = %q %v %v", iface, span, err)
 	}
 	if rep, err := s.d.SensorPassive.Config(ctx, 0, ""); err != nil || rep.Config.Interface != "eth1" || !rep.Config.Span {
 		t.Errorf("config %+v %v", rep, err)

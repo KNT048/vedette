@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/knt048/vedette/core/api/oas"
@@ -59,6 +60,8 @@ var ErrNoSensor = errors.New("core: no sensor is measuring the SPAN port")
 type SpanSensor interface {
 	// SpanStats returns the measured health of the mirrored traffic.
 	SpanStats(ctx context.Context) (SpanMeasure, error)
+	// SpanPort returns the card the sensor is set to listen on and whether it is a SPAN port, as stored (ErrNoSensor: nothing to ask).
+	SpanPort(ctx context.Context) (iface string, span bool, err error)
 	// SetSpanPort tells the sensor which card to listen on; iface "" with span false stops it.
 	SetSpanPort(ctx context.Context, actor, iface string, span bool) error
 }
@@ -124,8 +127,11 @@ type NetworkHandlers struct {
 	lan      netip.Prefix
 	lanOK    bool
 	sensorMu sync.Mutex
-	sensorOn string // the SPAN port the sensor was last told to use ("eth1/true", "/false"); "" before the first time
-	after    func(d time.Duration, f func())
+	// The SPAN upkeep (span_upkeep.go): the retries after a transient failure (under mu) and whether the host could not be read at the last look.
+	upkeepTry  upkeepTry
+	upkeepDown atomic.Bool
+	sensorOn   string // the SPAN port the sensor was last told to use ("eth1/true", "/false"); "" before the first time
+	after      func(d time.Duration, f func())
 }
 
 type stateFlight struct {
@@ -207,7 +213,9 @@ type SpanExtract struct {
 
 // SpanSettings is what core keeps of the SPAN capture: the host only knows which card it is.
 type SpanSettings struct {
-	Enabled    bool         `json:"enabled"`
+	Enabled bool `json:"enabled"`
+	// Interface is the card the person saved for SPAN (empty in a setting saved before it was kept: savedCard then asks the sensor).
+	Interface  string       `json:"interface,omitempty"`
 	Extract    SpanExtract  `json:"extract"`
 	Filters    []SpanFilter `json:"filters"`
 	CPUPercent int          `json:"cpu_percent"`
@@ -523,6 +531,7 @@ type netView struct {
 	BoxAddress netBoxAddrView    `json:"box_address"`
 	Span       netSpanView       `json:"span"`
 	SpanStatus spanStatusView    `json:"span_status"`
+	SpanOS     *spanOSView       `json:"span_os"`
 	NTP        netNTPView        `json:"ntp"`
 	DefaultNTP string            `json:"default_ntp"`
 	DecoyIPs   []string          `json:"decoy_ips"`
@@ -594,7 +603,7 @@ func dnsInUse(st api.NetState) []string {
 	return out
 }
 
-func (h *NetworkHandlers) composeNet(st api.NetState, rec *pendingRecord, sp SpanSettings, status spanStatusView, box boxAddressSetting, links BoxLinks) netView {
+func (h *NetworkHandlers) composeNet(st api.NetState, rec *pendingRecord, sp SpanSettings, saved string, upkeep *spanOSView, status spanStatusView, box boxAddressSetting, links BoxLinks) netView {
 	m := mgmtViewOf(st)
 	mgmt := mgmtIface(st)
 	span := spanIface(st)
@@ -629,11 +638,11 @@ func (h *NetworkHandlers) composeNet(st api.NetState, rec *pendingRecord, sp Spa
 		}
 		v.Interfaces = append(v.Interfaces, iv)
 	}
-	sv := netSpanView{Enabled: sp.Enabled && span != "", Extract: sp.Extract, Filters: sp.Filters, CPUPercent: sp.CPUPercent, MemoryMB: sp.MemoryMB}
-	if span != "" {
-		sv.Interface = refTo(span)
-	}
+	// The form shows what the person saved, not what the host has set up now: a box that lost its SPAN file still has the choice, and
+	// saving the loaded form sets the card up again. span_status.interface is the card set up now; span_os says why they differ.
+	sv := netSpanView{Enabled: sp.Enabled, Interface: strOrNil(saved), Extract: sp.Extract, Filters: sp.Filters, CPUPercent: sp.CPUPercent, MemoryMB: sp.MemoryMB}
 	v.Span = sv
+	v.SpanOS = upkeep
 	v.NTP = netNTPView{Mode: "default", Servers: []string{}}
 	if len(st.Config.NTP) > 0 {
 		v.NTP = netNTPView{Mode: "custom", Servers: slices.Clone(st.Config.NTP)}
@@ -681,7 +690,8 @@ func (h *NetworkHandlers) view(ctx context.Context, fresh bool) (netView, error)
 	if h.links != nil {
 		links = h.links(ctx)
 	}
-	return h.composeNet(st, rec, sp, h.spanStatus(ctx, st, sp), box, links), nil
+	saved := h.savedCard(ctx, st, sp)
+	return h.composeNet(st, rec, sp, saved, upkeepView(st, sp, saved, h.loadUpkeep(ctx), h.now()), h.spanStatus(ctx, st, sp), box, links), nil
 }
 
 // spanStatus is the health of the mirrored traffic. What only a look at the traffic can say (other MACs, the last
@@ -1374,7 +1384,8 @@ func (h *NetworkHandlers) CorePutCoreNetworkSpan(ctx context.Context, req *oas.C
 	}
 	if name != "" {
 		cards := cardsOf(st)
-		if !slices.ContainsFunc(cards, func(i api.NetInterface) bool { return i.Name == name }) {
+		// The saved card may be unplugged: saving the loaded form then stores the settings and asks the host for nothing.
+		if !slices.ContainsFunc(cards, func(i api.NetInterface) bool { return i.Name == name }) && name != h.savedCard(ctx, st, stored) {
 			names := make([]string, len(cards))
 			for i, x := range cards {
 				names[i] = x.Name
@@ -1408,7 +1419,11 @@ func (h *NetworkHandlers) CorePutCoreNetworkSpan(ctx context.Context, req *oas.C
 	}
 	detail := fmt.Sprintf("off, %d filters", len(sp.Filters))
 	if sp.Enabled {
-		detail = fmt.Sprintf("on, %s, %d filters", name, len(sp.Filters))
+		where := name
+		if !slices.ContainsFunc(cardsOf(st), func(i api.NetInterface) bool { return i.Name == name }) {
+			where += " (not in the box now)"
+		}
+		detail = fmt.Sprintf("on, %s, %d filters", where, len(sp.Filters))
 	}
 	if err := h.setSpan(ctx, c, st, name, sp, "SPAN capture", detail); err != nil {
 		return nil, err
@@ -1428,14 +1443,17 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 		action = "network.interfaces"
 	}
 	cur := spanIface(st)
+	sp.Interface = iface
+	// A card that is not in the box now (the saved choice of an unplugged card) is stored and not asked of the host.
+	listed := iface == "" || slices.ContainsFunc(cardsOf(st), func(i api.NetInterface) bool { return i.Name == iface })
 	d, ok := currentDesired(st)
 	// A box whose network is set outside Vedette takes its SPAN card through net.span (one networkd file of the host's,
 	// the management card untouched); a box Vedette manages through net.apply with the rest of its network.
 	unmanaged := st.Unmanaged != nil
-	if iface != cur && !unmanaged && !ok {
+	if iface != cur && listed && !unmanaged && !ok {
 		return errManagementNotSet()
 	}
-	if iface != cur && st.Pending != nil {
+	if iface != cur && listed && st.Pending != nil {
 		return errChangePending()
 	}
 	if iface != "" {
@@ -1443,11 +1461,13 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 	} else {
 		d.span = nil
 	}
+	applied := false // net.span ran in this save: only then does the host have an intent for the card
 	return h.act(ctx, c, action, target, detail, func(ctx context.Context, id, actor string) error {
-		if iface != cur {
+		if iface != cur && listed {
 			var err error
 			if unmanaged {
 				err = h.applySpan(ctx, id, actor, iface)
+				applied = err == nil
 			} else {
 				err = h.apply(ctx, id, actor, d, nil)
 			}
@@ -1457,6 +1477,16 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 		}
 		if err := h.db.Write(ctx, func(tx *sql.Tx) error { return putSettingTx(ctx, tx, keyNetSpan, sp, h.now(), c.Email) }); err != nil {
 			return err
+		}
+		// A person's save: the card is set up as saved (the upkeep must not ask again before the host has looked), or, for a card that
+		// is not in the box, nothing is known and the upkeep may propose it when it is lost.
+		if applied && sp.Enabled && iface != "" {
+			h.setProposal(ctx, &spanProposal{Card: iface, Result: proposalDone, At: h.now()})
+		} else {
+			h.setProposal(ctx, nil)
+		}
+		if !listed {
+			return nil
 		}
 		// The settings are saved and the port is set. Telling the sensor may fail: the answer then carries the
 		// verdict sensor_unreachable (span_status) and every look at the page tries again.

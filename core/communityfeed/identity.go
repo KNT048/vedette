@@ -121,8 +121,8 @@ func keyWords(k IdentityKey) (words map[string]bool, joined []string) {
 }
 
 // PublicIdentity says whether a cleaned publisher and name hold only public words for the product they name: each word is a word of
-// the product's own vendor or product, a part of at least 4 letters of their joined form, or a generic word (genericWords). A
-// person's name, an internal program's name or any other word keeps the item on the box.
+// the product's own vendor or product, a part of at least 4 letters of their joined form or its first 3, or a generic word
+// (genericWords). A person's name, an internal program's name or any other word keeps the item on the box.
 func PublicIdentity(publisher, name string, k IdentityKey) bool {
 	words, joined := keyWords(k)
 	ok := func(w string) bool {
@@ -130,10 +130,13 @@ func PublicIdentity(publisher, name string, k IdentityKey) bool {
 			return true
 		}
 		n := productid.Norm(w)
-		if len(n) < 4 {
-			return false
+		switch {
+		case len(n) >= 4:
+			return slices.ContainsFunc(joined, func(j string) bool { return strings.Contains(j, n) })
+		case len(n) == 3: // the start of a joined key ("vlc" of vlcmediaplayer, a record key written as one word)
+			return slices.ContainsFunc(joined, func(j string) bool { return strings.HasPrefix(j, n) })
 		}
-		return slices.ContainsFunc(joined, func(j string) bool { return strings.Contains(j, n) })
+		return false
 	}
 	ns := strings.Fields(name)
 	if len(ns) == 0 {

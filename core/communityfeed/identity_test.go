@@ -30,6 +30,8 @@ func TestPublicIdentityKeepsPrivateWordsHome(t *testing.T) {
 		{"intel", "intel processor graphics", "intel", "graphics_driver", false},
 		{"watchguard", "watchguard system manager", "watchguard", "systemmanager", true},
 		{"microsoft", "", "microsoft", "visio", false},
+		{"videolan", "vlc", "videolan", "vlcmediaplayer", true},
+		{"videolan", "mediaplayer abc", "videolan", "vlcmediaplayer", false},
 	} {
 		if got := PublicIdentity(c.publisher, c.name, IdentityKey{Kind: KeyCPE, Vendor: c.vendor, Product: c.product}); got != c.want {
 			t.Errorf("%q %q -> %s:%s: public %v, want %v", c.publisher, c.name, c.vendor, c.product, got, c.want)

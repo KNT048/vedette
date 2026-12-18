@@ -37,6 +37,10 @@ const (
 	ConfMDNSIotKind = 0.3
 	ConfBrowseName  = 0.4 // the server name of a Windows browse announcement: a NetBIOS name, cut to 15 characters
 	ConfBrowseOS    = 0.4 // "Microsoft Windows" from a browse announcement's server type: the family, as DHCP option 60 says it
+	// ConfWindowsKind: pc or server from Windows' own DHCP vendor class or a Windows browse announcement (dhcpWindowsKind, windowsKind).
+	// Below every other type the sensor reads, so any other statement wins over it (inventory INV-69): it types only a device nothing
+	// else types.
+	ConfWindowsKind = 0.2
 	ConfOUIVendor   = 0.4 // vendor from the IEEE OUI table: says who made the card, not what the device is
 	ConfRefused     = 0.5 // the sensor dropped a new value of the device (observe.Refused): a mark, no attribute
 )
@@ -994,6 +998,9 @@ func (e *Engine) handleDHCP(f frame, b []byte, now time.Time) {
 		if os := dhcpOS(m.vendorClass); os != "" {
 			e.add(now, m.clientMAC, m.clientIP, observe.OS, os, ConfDHCPOS)
 		}
+		if k := dhcpWindowsKind(m.vendorRaw); k != "" {
+			e.add(now, m.clientMAC, m.clientIP, observe.Kind, k, ConfWindowsKind)
+		}
 		e.say(now, m.clientMAC, observe.SaysDHCPVendor, m.vendorRaw) // core reads it and keeps only what it says, never the text
 		// A REQUEST in the SELECTING state (RFC 2131 4.3.2: option 50 and option 54, no ciaddr) takes the address the server named
 		// in its offer: the address the client is about to hold (intended), not yet bound (the server's ACK binds it).
@@ -1271,8 +1278,9 @@ func (e *Engine) handleMNDP(f frame, ip ipv4, b []byte, now time.Time) {
 	}
 }
 
-// handleBrowse reads a Windows browse announcement: the computer's name, and "Microsoft Windows" when the server type says
-// Windows NT and not Samba. Both are hints below what a device states about its own system (0.4); the address is selfAnnounce's.
+// handleBrowse reads a Windows browse announcement: the computer's name, and "Microsoft Windows" with the type pc or server when the
+// server type says Windows NT and not Samba. All are hints below what a device states about its own system (0.4, the type 0.2); the
+// address is selfAnnounce's.
 func (e *Engine) handleBrowse(f frame, ip ipv4, b []byte, now time.Time) {
 	a, err := parseBrowse(b)
 	if err != nil {
@@ -1291,6 +1299,7 @@ func (e *Engine) handleBrowse(f frame, ip ipv4, b []byte, now time.Time) {
 	}
 	if a.windows() {
 		e.add(now, f.src, netip.Addr{}, observe.OS, "Microsoft Windows", ConfBrowseOS)
+		e.add(now, f.src, netip.Addr{}, observe.Kind, a.windowsKind(), ConfWindowsKind)
 	}
 }
 

@@ -57,13 +57,13 @@ func TestRealDiscoveryFrames(t *testing.T) {
 		phone + " mac=" + phone + " @ 0.9", phone + " model=GXP1610 @ 0.5", phone + " os=Grandstream GXP1610 firmware 1.0.4.152 @ 0.5",
 		phone + " stated_ip=192.0.2.109 @ 0.6", phone + " vendor=Grandstream Networks, Inc. @ 0.4",
 		// Windows: the computer name from LLDP's chassis ID; the browse announcement says Windows; on-link: its address
-		pc + " mac=" + pc + " @ 0.9", pc + " hostname=PC-DESK-2 @ 0.7", pc + " os=Microsoft Windows @ 0.4",
+		pc + " mac=" + pc + " @ 0.9", pc + " hostname=PC-DESK-2 @ 0.7", pc + " os=Microsoft Windows @ 0.4", pc + " kind=pc @ 0.2",
 		pc + " self_ip=192.0.2.113 @ 0.9", pc + " vendor=HP Inc. @ 0.4",
 		// the same from the other subnet: name and family, no address
-		pcOther + " mac=" + pcOther + " @ 0.9", pcOther + " hostname=PC-OFFICE-1 @ 0.7", pcOther + " os=Microsoft Windows @ 0.4",
+		pcOther + " mac=" + pcOther + " @ 0.9", pcOther + " hostname=PC-OFFICE-1 @ 0.7", pcOther + " os=Microsoft Windows @ 0.4", pcOther + " kind=pc @ 0.2",
 		pcOther + " vendor=GIGA-BYTE TECHNOLOGY CO.,LTD. @ 0.4",
 		// browse only: the name at the browse confidence; its browse broadcast and WS-Discovery give its address
-		pc3 + " hostname=DESKTOP-ABC1234 @ 0.4", pc3 + " os=Microsoft Windows @ 0.4", pc3 + " self_ip=192.0.2.117 @ 0.9",
+		pc3 + " hostname=DESKTOP-ABC1234 @ 0.4", pc3 + " os=Microsoft Windows @ 0.4", pc3 + " kind=pc @ 0.2", pc3 + " self_ip=192.0.2.117 @ 0.9",
 		pc3 + " vendor=Intel Corporate @ 0.4",
 		// the iLO: its NOTIFY names generation and firmware, and gives its address
 		ilo + " model=iLO 4 @192.0.2.100 0.5", ilo + " os=HPE iLO 4 firmware 2.77 @192.0.2.100 0.5",

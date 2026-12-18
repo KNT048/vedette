@@ -3,6 +3,10 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"maps"
+	"sync"
+	"time"
 )
 
 // openAI speaks Chat Completions: POST {base}/chat/completions with a bearer key (omitted when there is
@@ -12,6 +16,12 @@ type openAI struct {
 	model  string
 	compat bool
 }
+
+// plainServers are the servers (address and model) that refused streaming or stream without token counts, for the life of the process:
+// a client is built per call, so the knowledge lives here, and such a server is sent plain at once instead of answering twice.
+var plainServers sync.Map
+
+func (o *openAI) plainKey() string { return o.h.base.String() + "\x00" + o.model }
 
 func (o *openAI) String() string { return "provider(openai)" }
 
@@ -30,11 +40,75 @@ func (o *openAI) Complete(ctx context.Context, r Request) (Response, error) {
 	if o.h.key.IsSet() {
 		headers["Authorization"] = "Bearer " + o.h.key.Reveal()
 	}
-	data, err := o.h.post(ctx, r.Timeout, "/chat/completions", headers, body)
+	return o.stream(ctx, r.Timeout, headers, body)
+}
+
+// stream sends the request streamed (stream.go) and decodes the folded answer like a non-streamed one. A server that ignores "stream"
+// answers a plain body, decoded as it is. One that refuses the request as streamed (400, 404, 415 or 422 before any event), or streams to
+// its end without token counts (which every call must carry), is asked once more without the streaming fields; only when that plain call
+// answers is the server sent plain from then on (a 400 for something else, tools a model does not take, fails the same way plain and
+// keeps streaming on). The tokens of a stream that failed midway, or of one that came without its counts, are counted from what was
+// received.
+func (o *openAI) stream(ctx context.Context, timeout time.Duration, headers map[string]string, body map[string]any) (Response, error) {
+	if _, ok := plainServers.Load(o.plainKey()); ok {
+		return o.once(ctx, timeout, headers, body)
+	}
+	streamed := maps.Clone(body)
+	streamed["stream"] = true
+	streamed["stream_options"] = map[string]any{"include_usage": true}
+	f := &oaiFold{key: o.h.key, limit: o.h.maxBody}
+	plain, done, err := o.h.postEvents(ctx, timeout, "/chat/completions", headers, streamed, f.add)
+	reqBytes := func() int {
+		n, _ := json.Marshal(body)
+		return len(n)
+	}
+	switch {
+	case errors.Is(err, errStreamPlain):
+		return decodeOpenAI(plain)
+	case refusesStreaming(err):
+		res, perr := o.once(ctx, timeout, headers, body)
+		if perr == nil {
+			plainServers.Store(o.plainKey(), true)
+		}
+		return res, perr
+	case err != nil:
+		var pe *Error
+		if errors.As(err, &pe) && pe.Usage == (Usage{}) {
+			pe.Usage = f.spent(reqBytes())
+		}
+		return Response{}, err
+	}
+	data, err := f.body(done)
+	if err != nil {
+		return Response{}, err
+	}
+	if f.usageIn == nil && done { // streamed to its end without token counts: this server streams without them
+		spent := f.spent(reqBytes())
+		res, perr := o.once(ctx, timeout, headers, body)
+		if perr != nil {
+			return res, perr
+		}
+		plainServers.Store(o.plainKey(), true)
+		res.Usage = Usage{InputTokens: min(res.Usage.InputTokens+spent.InputTokens, MaxUsageTokens), OutputTokens: min(res.Usage.OutputTokens+spent.OutputTokens, MaxUsageTokens)}
+		return res, nil
+	}
+	return decodeOpenAI(data)
+}
+
+// once sends the request not streamed.
+func (o *openAI) once(ctx context.Context, timeout time.Duration, headers map[string]string, body map[string]any) (Response, error) {
+	data, err := o.h.post(ctx, timeout, "/chat/completions", headers, body)
 	if err != nil {
 		return Response{}, err
 	}
 	return decodeOpenAI(data)
+}
+
+// refusesStreaming says whether err is a server's refusal of the request as sent, which a server that does not know the streaming
+// fields gives.
+func refusesStreaming(err error) bool {
+	var pe *Error
+	return errors.As(err, &pe) && errors.Is(pe.Kind, ErrRequest) && (pe.Status == 400 || pe.Status == 404 || pe.Status == 415 || pe.Status == 422)
 }
 
 type oaiToolCall struct {

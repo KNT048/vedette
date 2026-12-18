@@ -19900,7 +19900,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "POST":
 														r.name = InventoryPostInventoryDevicesIDSuggestionsKindDismissOperation
-														r.summary = "Not this: the suggestion read from one kind of text is dismissed for this device (each field's value; a different value later is a new suggestion). Nothing about the device changes. One audit row. 404 not_found"
+														r.summary = "Not this: the values the suggestion of one kind of text showed are dismissed for this device, in any spelling (a maker by its brand, a model without its punctuation, a system named with a version in any version), so they are neither suggested nor applied again by the suggestions or the AI layer; the other readings of that text are not. Nothing about the device's own sources changes. One audit row. 404 not_found: no device, or no such suggestion"
 														r.operationID = "inventory_post_inventory_devices_id_suggestions_kind_dismiss"
 														r.operationGroup = ""
 														r.pathPattern = "/inventory/devices/{id}/suggestions/{kind}/dismiss"

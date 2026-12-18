@@ -46,3 +46,16 @@ CREATE TABLE inv_identity_tally (
     rejected_at TEXT NOT NULL DEFAULT '' CHECK (rejected_at = '' OR rejected_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     PRIMARY KEY (source, field, asset_id, value_key)
 ) WITHOUT ROWID;
+
+-- inv_recog_state also keeps whether an applying source is switched off (key 'applied:<source>', value 'off'; absent = on), so a
+-- source that was withdrawn stays withdrawn: the check of its key is widened (the table is rebuilt; its rows are copied as they are,
+-- and an older release, which reads only 'enabled' and 'pass:*', ignores the new key).
+CREATE TABLE inv_recog_state_new (
+    key        TEXT NOT NULL PRIMARY KEY CHECK (key = 'enabled' OR key GLOB 'pass:[a-z]*' OR key GLOB 'applied:[a-z]*'),
+    value      TEXT NOT NULL CHECK (length(value) <= 80),
+    updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_by TEXT NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320)
+);
+INSERT INTO inv_recog_state_new (key, value, updated_at, updated_by) SELECT key, value, updated_at, updated_by FROM inv_recog_state;
+DROP TABLE inv_recog_state;
+ALTER TABLE inv_recog_state_new RENAME TO inv_recog_state;

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -67,6 +68,14 @@ type ApplyResult struct {
 	// Dropped are the evidence ids of values left out because the text they rest on no longer belongs to the device (a merge, a
 	// split or an expiry since the source read it).
 	Dropped []string
+	// Fields says, for each field the caller gave a value of, whether it is applied and why not.
+	Fields map[string]FieldResult
+}
+
+// FieldResult is what became of one value a source gave.
+type FieldResult struct {
+	Applied bool
+	Why     string // the reason it is not applied ("" when it is)
 }
 
 // RejectedKey is one value a person said "Not this" of, for one source.
@@ -78,8 +87,9 @@ type RejectedKey struct {
 
 // ValueKey is a value as a rejection names it, the same for every source and every spelling of it: a maker by its brand
 // (productid.MakerBrand: "Brother Industries, Ltd." and "brother" are one), a model and a product line in lower-case letters and
-// digits, a type by its id, an OS by its catalogue key ("juniper|junos os") or else its name without the version (rejecting "Junos
-// 15.1R7" holds after an upgrade; another version is the editor's job). "" for a value that has none.
+// digits, a type by its id, an OS by its catalogue key ("juniper|junos os") or else its name without a trailing word that looks like
+// a version (dotted, or digits with letters or brackets: rejecting "Junos 15.1R7" holds after an upgrade; another version is the
+// editor's job). A bare number is part of the name: "Windows 10" and "Windows 11" are two systems. "" for a value that has none.
 func ValueKey(field, value string) string {
 	v := strings.TrimSpace(value)
 	var k string
@@ -95,8 +105,8 @@ func ValueKey(field, value string) string {
 			k = strings.ToLower(v)
 			break
 		}
-		if m := suggestedOSVersionRE.FindStringSubmatch(v); m != nil {
-			v = m[1]
+		if i := strings.LastIndexAny(v, " \t"); i > 0 && osVersionWordRE.MatchString(v[i+1:]) {
+			v = strings.TrimSpace(v[:i])
 		}
 		k = normText(v)
 	default:
@@ -107,6 +117,10 @@ func ValueKey(field, value string) string {
 	}
 	return k
 }
+
+// osVersionWordRE is a word that is a version, not a part of the name: digits followed by a dot, a dash, a bracket or a letter
+// ("15.1R7.9", "15.0(2)SE11", "10.1.14-h6", "20.04"); a bare number ("10", "2019") is not.
+var osVersionWordRE = regexp.MustCompile(`^[0-9]+(?:[.\-_(][^\s]*|[A-Za-z][^\s]*)$`)
 
 // appliedRow is a row of inv_identity_applied, or a value on its way to become one.
 type appliedRow struct {
@@ -188,7 +202,7 @@ func cleanApplied(v AppliedValue) (appliedRow, bool) {
 		r.product, r.version = "", ""
 	}
 	if r.key = ValueKey(r.field, r.value); r.field == "os" && r.product != "" {
-		r.key = r.product
+		r.key = ValueKey("os", r.product) // the catalogue line, in the one spelling a rejection uses
 	}
 	return r, r.key != ""
 }
@@ -200,8 +214,14 @@ func isStoreTS(s string) bool {
 
 // admit is the values of vals that src may apply to the device now, by field, with the reason each other value was left out (by
 // field, for the audit row of a withdrawal) and the evidence of values whose text is not the device's.
-func (s *Service) admit(ctx context.Context, tx *sql.Tx, id string, src AppliedSource, vals []AppliedValue, facts deviceFacts) (want map[string]appliedRow, why map[string]string, dropped []string, err error) {
-	want, why = map[string]appliedRow{}, map[string]string{}
+//
+// invalid are the fields of values that are no values (a field it cannot be, an empty or long text, a certainty out of range): they
+// are refused on their own, and what the source applied of such a field before stays as it was.
+func (s *Service) admit(ctx context.Context, tx *sql.Tx, id string, src AppliedSource, vals []AppliedValue, facts deviceFacts) (want map[string]appliedRow, why map[string]string, dropped []string, invalid map[string]bool, err error) {
+	want, why, invalid = map[string]appliedRow{}, map[string]string{}, map[string]bool{}
+	if on, err := sourceOn(ctx, tx, src); err != nil || !on {
+		return want, everyField("the source is switched off"), nil, invalid, err
+	}
 	type candidate struct {
 		row  appliedRow
 		kind string
@@ -210,15 +230,20 @@ func (s *Service) admit(ctx context.Context, tx *sql.Tx, id string, src AppliedS
 	for _, v := range vals {
 		r, ok := cleanApplied(v)
 		if !ok {
+			invalid[v.Field] = true
 			continue
 		}
 		kind, belongs, err := s.evidenceKind(ctx, tx, id, src, r.evidence)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		if !belongs {
 			dropped = append(dropped, r.evidence)
 			why[r.field] = "its text is no longer the device's"
+			continue
+		}
+		if _, known := productid.ByKey(r.product); r.field == "os" && r.product != "" && !known {
+			why[r.field] = "its system is not a line of the catalogue"
 			continue
 		}
 		cands = append(cands, candidate{r, kind})
@@ -230,15 +255,15 @@ func (s *Service) admit(ctx context.Context, tx *sql.Tx, id string, src AppliedS
 			continue
 		}
 		if facts.makerHeld() && !productid.SameMaker(facts.vendor, c.row.value) && !productid.SameMaker(c.row.value, facts.vendor) {
-			return want, everyField("its maker is not the device's"), dropped, nil
+			return want, everyField("its maker is not the device's"), dropped, invalid, nil
 		}
 		if facts.ipMAC != "" && productid.WholeDeviceCard(facts.ipMAC) && !productid.CardIsMaker(facts.ipMAC, c.row.value) {
-			return want, everyField("its maker is not the maker of the device's card"), dropped, nil
+			return want, everyField("its maker is not the maker of the device's card"), dropped, invalid, nil
 		}
 	}
 	rejected, err := rejectedOf(ctx, tx, id, src)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	cut := store.FormatTS(s.clock().UTC().Add(-SaysTTL))
 	conflict := map[string]bool{}
@@ -257,7 +282,7 @@ func (s *Service) admit(ctx context.Context, tx *sql.Tx, id string, src AppliedS
 		}
 		demoted, err := fieldDemoted(ctx, tx, src, f)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		if demoted {
 			why[f] = "people said too many of its values were wrong; it is a suggestion until an admin resets it"
@@ -277,7 +302,7 @@ func (s *Service) admit(ctx context.Context, tx *sql.Tx, id string, src AppliedS
 		delete(want, f)
 		why[f] = "its texts disagree"
 	}
-	return want, why, dropped, nil
+	return want, why, dropped, invalid, nil
 }
 
 // everyField is the same reason for every field.
@@ -303,11 +328,26 @@ func (s *Service) setApplied(ctx context.Context, tx *sql.Tx, o *outbox, id stri
 	if err != nil {
 		return res, err
 	}
-	want, whyNot, dropped, err := s.admit(ctx, tx, id, src, vals, facts)
+	want, whyNot, dropped, invalid, err := s.admit(ctx, tx, id, src, vals, facts)
 	if err != nil {
 		return res, err
 	}
 	res.Dropped = dropped
+	res.Fields = map[string]FieldResult{}
+	for _, v := range vals {
+		if _, ok := want[v.Field]; ok {
+			res.Fields[v.Field] = FieldResult{Applied: true}
+		} else if r, seen := res.Fields[v.Field]; !seen || !r.Applied {
+			reason := whyNot[v.Field]
+			if reason == "" && invalid[v.Field] {
+				reason = "not a valid value"
+			}
+			if reason == "" {
+				reason = "not applied"
+			}
+			res.Fields[v.Field] = FieldResult{Why: reason}
+		}
+	}
 	now := s.now()
 	var added, gone []string
 	osMoved := false
@@ -316,6 +356,8 @@ func (s *Service) setApplied(ctx context.Context, tx *sql.Tx, o *outbox, id stri
 		n, has := want[f]
 		switch {
 		case !had && !has:
+			continue
+		case had && !has && invalid[f]: // a value that is no value is refused alone: the field keeps what it had
 			continue
 		case had && !has:
 			if _, err := tx.ExecContext(ctx, `DELETE FROM inv_identity_applied WHERE asset_id = ? AND field = ? AND source = ?`, id, f, string(src)); err != nil {
@@ -411,7 +453,17 @@ func (s *Service) recheckApplied(ctx context.Context, tx *sql.Tx, o *outbox, id,
 		if len(rows) == 0 {
 			continue
 		}
-		if _, err := s.setApplied(ctx, tx, o, id, src, asValues(rows), why); err != nil {
+		vals := asValues(rows)
+		for i := range vals { // a text heard again since the value was applied keeps it alive: the lapse reads when it was last heard
+			at, err := s.textHeard(ctx, tx, id, src, vals[i].Evidence)
+			if err != nil {
+				return err
+			}
+			if at != "" {
+				vals[i].HeardAt = at
+			}
+		}
+		if _, err := s.setApplied(ctx, tx, o, id, src, vals, why); err != nil {
 			return err
 		}
 	}
@@ -475,10 +527,54 @@ func tally(ctx context.Context, tx *sql.Tx, src AppliedSource, field, id, key, a
 		ON CONFLICT (source, field, asset_id, value_key) DO UPDATE SET applied_at = excluded.applied_at`, string(src), field, id, key, at); err != nil {
 		return fmt.Errorf("inventory: count an applied value: %w", err)
 	}
+	return trimTally(ctx, tx, src, field)
+}
+
+// trimTally keeps the last identityWindow values of src's field.
+func trimTally(ctx context.Context, tx *sql.Tx, src AppliedSource, field string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_identity_tally WHERE source = ?1 AND field = ?2 AND (asset_id, value_key) NOT IN
 		(SELECT asset_id, value_key FROM inv_identity_tally WHERE source = ?1 AND field = ?2 ORDER BY applied_at DESC, asset_id, value_key LIMIT ?3)`,
 		string(src), field, identityWindow); err != nil {
 		return fmt.Errorf("inventory: keep the window of applied values: %w", err)
+	}
+	return nil
+}
+
+// rejectValue records a person's "Not this" of a value (field, key) for each of srcs and counts it against the window of each
+// source that applied the value (also when the window was reset since, and also when the person named an OS by its name and the
+// source applied it as a catalogue line).
+func rejectValue(ctx context.Context, tx *sql.Tx, actor, id, field, key string, srcs []AppliedSource, now string) error {
+	for _, x := range srcs {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_rejected (asset_id, field, source, value_key, rejected_at, rejected_by) VALUES (?, ?, ?, ?, ?, ?)`,
+			id, field, string(x), key, now, actor); err != nil {
+			return fmt.Errorf("inventory: reject a value: %w", err)
+		}
+		if !slices.Contains(appliedFields, field) {
+			continue
+		}
+		keys := []string{key}
+		rows, err := appliedRowsOf(ctx, tx, id, x)
+		if err != nil {
+			return err
+		}
+		if r, ok := rows[field]; ok && (r.key == key || ValueKey(field, r.value) == key) {
+			if r.key != key {
+				keys = append(keys, r.key)
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_tally (source, field, asset_id, value_key, applied_at) VALUES (?, ?, ?, ?, ?)`,
+				string(x), field, id, r.key, r.appliedAt); err != nil {
+				return fmt.Errorf("inventory: count a rejected value: %w", err)
+			}
+		}
+		for _, k := range keys {
+			if _, err := tx.ExecContext(ctx, `UPDATE inv_identity_tally SET rejected_at = ? WHERE source = ? AND field = ? AND asset_id = ? AND value_key = ? AND rejected_at = ''`,
+				now, string(x), field, id, k); err != nil {
+				return fmt.Errorf("inventory: count a rejected value: %w", err)
+			}
+		}
+		if err := trimTally(ctx, tx, x, field); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -522,19 +618,11 @@ func (s *Service) RejectApplied(ctx context.Context, actor, assetID, field, valu
 		seen := key
 		if rows, err := appliedRowsOf(ctx, tx, assetID, src); err != nil {
 			return err
-		} else if r, ok := rows[field]; ok && r.key == key {
+		} else if r, ok := rows[field]; ok && (r.key == key || ValueKey(field, r.value) == key) {
 			seen = r.value
 		}
-		now := s.now()
-		for _, x := range srcs {
-			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_rejected (asset_id, field, source, value_key, rejected_at, rejected_by) VALUES (?, ?, ?, ?, ?, ?)`,
-				assetID, field, string(x), key, now, actor); err != nil {
-				return fmt.Errorf("inventory: reject a value: %w", err)
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE inv_identity_tally SET rejected_at = ? WHERE source = ? AND field = ? AND asset_id = ? AND value_key = ? AND rejected_at = ''`,
-				now, string(x), field, assetID, key); err != nil {
-				return fmt.Errorf("inventory: count a rejected value: %w", err)
-			}
+		if err := rejectValue(ctx, tx, actor, assetID, field, key, srcs, s.now()); err != nil {
+			return err
 		}
 		if err := s.auditTx(ctx, tx, actor, "inventory.identity_rejected", deviceName(ctx, tx, assetID), fmt.Sprintf("%s %s, from %s", fieldWord[field], seen, sourcesWord(srcs))); err != nil {
 			return err
@@ -547,7 +635,7 @@ func (s *Service) RejectApplied(ctx context.Context, actor, assetID, field, valu
 }
 
 // UndoRejectApplied takes a person's "Not this" back for src and every source ranked below it (also the suggestions' own record of
-// it): the value applies again when the source next says it. Audited.
+// it): the value applies again when the source next says it (Recog reads its texts again at once). Audited.
 func (s *Service) UndoRejectApplied(ctx context.Context, actor, assetID, field, valueKey string, src AppliedSource) error {
 	key, err := rejectionKey(field, valueKey, src)
 	if err != nil {
@@ -582,6 +670,11 @@ func (s *Service) UndoRejectApplied(ctx context.Context, actor, assetID, field, 
 		}
 		if n == 0 {
 			return nil
+		}
+		if slices.Contains(srcs, SourceRecog) { // the value applies again at the next pass over the texts, not only when one is heard anew
+			if err := recogPassAgain(ctx, tx); err != nil {
+				return err
+			}
 		}
 		if err := s.auditTx(ctx, tx, actor, "inventory.identity_reject_undone", deviceName(ctx, tx, assetID), fmt.Sprintf("%s %s, from %s", fieldWord[field], key, sourcesWord(srcs))); err != nil {
 			return err
@@ -701,7 +794,11 @@ type IdentityGate struct {
 
 func (s *Service) gateOf(ctx context.Context, q querier, src AppliedSource, field string) (IdentityGate, error) {
 	applied, rejected, err := window(ctx, q, src, field)
-	return IdentityGate{Source: string(src), Field: field, On: s.gates.on(src, field), Applied: applied, Rejected: rejected,
+	if err != nil {
+		return IdentityGate{}, err
+	}
+	on, err := sourceOn(ctx, q, src)
+	return IdentityGate{Source: string(src), Field: field, On: on && s.gates.on(src, field), Applied: applied, Rejected: rejected,
 		Window: identityWindow, Limit: identityDemoteAt, Demoted: rejected >= identityDemoteAt}, err
 }
 
@@ -773,11 +870,16 @@ func (s *Service) IdentityLapse(ctx context.Context) error {
 	})
 }
 
-// WithdrawSource withdraws every value src applies, from every device, a page at a time (a source switched off), with one audit
-// row and the count. It returns how many devices lost a value.
+// WithdrawSource switches src off and withdraws every value it applies, from every device, a page at a time, with one audit row and
+// the count. The source stays off (nothing it says applies, and the lapse job withdraws what slipped in) until SetSourceOn. It
+// returns how many devices lost a value.
 func (s *Service) WithdrawSource(ctx context.Context, actor string, src AppliedSource, why string) (int, error) {
 	if !src.valid() {
 		return 0, fmt.Errorf("inventory: %q is no applying source", src)
+	}
+	// the state first: a value a pass or a late answer gives while the devices are paged is refused by the rules inside its own write
+	if err := s.db.Write(ctx, func(tx *sql.Tx) error { return putSourceState(ctx, tx, actor, src, false, s.now()) }); err != nil {
+		return 0, err
 	}
 	devices := 0
 	err := s.pageApplied(ctx, src, func(tx *sql.Tx, o *outbox, id string) error {
@@ -799,6 +901,25 @@ func (s *Service) WithdrawSource(ctx context.Context, actor string, src AppliedS
 	}
 	return devices, s.db.Write(ctx, func(tx *sql.Tx) error {
 		return s.auditTx(ctx, tx, actor, "inventory.identity_withdrawn", "-", fmt.Sprintf("%s: every value withdrawn from %d devices (%s)", sourceName(src), devices, why))
+	})
+}
+
+// SetSourceOn switches an applying source on or off (a source starts on, its gates decide what applies). Off applies nothing
+// from it, with no withdrawal (WithdrawSource does both); on lets it apply again, and Recog reads its texts again. Audited.
+func (s *Service) SetSourceOn(ctx context.Context, actor string, src AppliedSource, on bool) error {
+	if !src.valid() {
+		return fmt.Errorf("inventory: %q is no applying source", src)
+	}
+	return s.db.Write(ctx, func(tx *sql.Tx) error {
+		if err := putSourceState(ctx, tx, actor, src, on, s.now()); err != nil {
+			return err
+		}
+		if on && src == SourceRecog {
+			if err := recogPassAgain(ctx, tx); err != nil {
+				return err
+			}
+		}
+		return s.auditTx(ctx, tx, actor, "inventory.identity_source_switched", "-", sourceName(src)+": "+map[bool]string{true: "on", false: "off"}[on])
 	})
 }
 
@@ -844,10 +965,23 @@ func (s *Service) pageApplied(ctx context.Context, src AppliedSource, fn func(tx
 }
 
 // moveApplied gives device into the applied values, rejections and counted values of device from, which joins it (rows into has
-// stay), and runs the rules again over into: a value whose text did not come along, or that into's card or maker contradicts, is
-// withdrawn. A split moves none: each side's texts are read again.
-func (s *Service) moveApplied(ctx context.Context, tx *sql.Tx, from, into string) error {
+// stay; a counted value both hold stays rejected if either was), and runs the rules again over into: a value whose text did not
+// come along, or that into's card or maker contradicts, is withdrawn. A field whose demotion the merge lifts or brings says so in
+// the audit log. A split moves none: each side's texts are read again.
+func (s *Service) moveApplied(ctx context.Context, tx *sql.Tx, o *outbox, from, into string) error {
+	before := map[string]map[AppliedSource]bool{}
+	for _, f := range appliedFields {
+		d, err := demotedOf(ctx, tx, appliedSources, f)
+		if err != nil {
+			return err
+		}
+		before[f] = d
+	}
 	for _, q := range []string{
+		`UPDATE inv_identity_tally SET rejected_at = (SELECT f.rejected_at FROM inv_identity_tally f WHERE f.asset_id = ?2 AND f.source = inv_identity_tally.source
+			AND f.field = inv_identity_tally.field AND f.value_key = inv_identity_tally.value_key)
+			WHERE asset_id = ?1 AND rejected_at = '' AND EXISTS (SELECT 1 FROM inv_identity_tally f WHERE f.asset_id = ?2 AND f.source = inv_identity_tally.source
+			AND f.field = inv_identity_tally.field AND f.value_key = inv_identity_tally.value_key AND f.rejected_at <> '')`,
 		`UPDATE OR IGNORE inv_identity_applied SET asset_id = ?1 WHERE asset_id = ?2`,
 		`UPDATE OR IGNORE inv_identity_rejected SET asset_id = ?1 WHERE asset_id = ?2`,
 		`UPDATE OR IGNORE inv_identity_tally SET asset_id = ?1 WHERE asset_id = ?2`,
@@ -857,7 +991,15 @@ func (s *Service) moveApplied(ctx context.Context, tx *sql.Tx, from, into string
 			return fmt.Errorf("inventory: move applied values to the kept device: %w", err)
 		}
 	}
-	return s.recheckApplied(ctx, tx, nil, into, "merged")
+	if err := s.recheckApplied(ctx, tx, o, into, "merged"); err != nil {
+		return err
+	}
+	for _, f := range appliedFields {
+		if err := s.noteDemotions(ctx, tx, o, systemActor, appliedSources, f, before[f]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // IdentityValue is one field of a device's identity as a page shows it: what the sources observed, or an applied value where none

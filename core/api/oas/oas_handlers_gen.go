@@ -39116,9 +39116,11 @@ func (s *Server) handleInventoryPostInventoryDevicesIDSplitRequest(args [1]strin
 
 // handleInventoryPostInventoryDevicesIDSuggestionsKindDismissRequest handles inventory_post_inventory_devices_id_suggestions_kind_dismiss operation.
 //
-// Not this: the suggestion read from one kind of text is dismissed for this device (each field's
-// value; a different value later is a new suggestion). Nothing about the device changes. One audit
-// row. 404 not_found.
+// Not this: the values the suggestion of one kind of text showed are dismissed for this device, in any
+// spelling (a maker by its brand, a model without its punctuation, a system named with a version in
+// any version), so they are neither suggested nor applied again by the suggestions or the AI layer;
+// the other readings of that text are not. Nothing about the device's own sources changes. One audit
+// row. 404 not_found: no device, or no such suggestion.
 //
 // POST /inventory/devices/{id}/suggestions/{kind}/dismiss
 func (s *Server) handleInventoryPostInventoryDevicesIDSuggestionsKindDismissRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39197,7 +39199,7 @@ func (s *Server) handleInventoryPostInventoryDevicesIDSuggestionsKindDismissRequ
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryDevicesIDSuggestionsKindDismissOperation,
-			OperationSummary: "Not this: the suggestion read from one kind of text is dismissed for this device (each field's value; a different value later is a new suggestion). Nothing about the device changes. One audit row. 404 not_found",
+			OperationSummary: "Not this: the values the suggestion of one kind of text showed are dismissed for this device, in any spelling (a maker by its brand, a model without its punctuation, a system named with a version in any version), so they are neither suggested nor applied again by the suggestions or the AI layer; the other readings of that text are not. Nothing about the device's own sources changes. One audit row. 404 not_found: no device, or no such suggestion",
 			OperationID:      "inventory_post_inventory_devices_id_suggestions_kind_dismiss",
 			Body:             nil,
 			RawBody:          rawBody,

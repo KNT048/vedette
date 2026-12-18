@@ -198,7 +198,7 @@ detail is in its doc comment.
   (`cmd/vedette`: the same inputs through the real wiring with the switch off and on give the same match input, rows, findings and
   questions). The page (`Detail.Suggestions`) shows a field only where no person and no source holds a value (nmap's guess and a
   passive hint are not statements), not rejected (a person's "Not this", the shared rejection of INV-67: a dismissed value is hidden
-  by its value key, so another version of a dismissed system stays hidden, which the OS editor corrects), not older than 30 days, not
+  by its value key, so another version of a dismissed system whose name ends in a version stays hidden, which the OS editor corrects), not older than 30 days, not
   of a denied fingerprint (`content/recog/deny.txt`, checked at read time), while `inv_recog_state` `enabled` is not `false` (`PUT /inventory/recog`, admin, audit
   `inventory.suggestions_switch`: effective at once). **Confirm is no route of its own**: the page sends `PATCH /inventory/devices/{id}`
   with the ticked fields of the suggestion (maker, model, OS, type), the request the editors send, so what it leaves is what typing leaves
@@ -211,8 +211,9 @@ detail is in its doc comment.
   before it takes the writer; `RecogPass` (job `recog-pass`) reads the kept texts again when the revision of the data, overlay, deny
   list and rules changed; the stored SNMP answers are handed over by sensor-active (`RecogPassNeeded`/`RecogPassDone`, source `snmp`).
   `inv_says` and `inv_recog` are `skipAll` in the export policy, in no CSV, support export or AI context; `inv_recog_dismissed` is exported.
-  Not this of a suggestion (`POST …/suggestions/{kind}/dismiss`) writes the shared rejection of each value for Recog and every source
-  ranked below it (INV-67) as well as its own row.
+  Not this of a suggestion (`POST …/suggestions/{kind}/dismiss`) writes the shared rejection of each value the card showed, for Recog
+  and every source ranked below it (INV-67), as well as its own row; a reading of the same text that another card shows or a stronger
+  source holds is not rejected (`TestNotThisRejectsOnlyTheFieldsTheCardShowed`); a card that is not shown is 404.
 - **INV-66** A person's maker and model of a device (`PATCH /inventory/devices/{id}` `vendor`, `model`; `setIdentityTx`, audit
   `inventory.set_vendor`/`set_model`, `clear_vendor`/`clear_model`): trimmed, 1 to 100 printable characters without `<` `>` (400
   `bad_vendor`/`bad_model`), `""` clears. Each is a manual observation, one per field (the person's previous one goes, every source's
@@ -259,8 +260,12 @@ detail is in its doc comment.
   none does not block; `TestCardCheckBlocksWholeDeviceMaker`, `TestModuleCardDoesNotBlock`). **Value keys**: `ValueKey(field, value)` is
   the one normalisation of a value for every source and every caller (a maker by its brand, `productid.MakerBrand`: "Brother
   Industries, Ltd." and "brother" are one; a model and a product line in lower-case letters and digits; a type by its id; an OS by its
-  catalogue key, else its name without the version), applied inside `SetApplied` whatever the caller passes, so a rejected value never
-  comes back in another spelling (`TestValueKeyIsOneForEverySpelling`). The **diff key** (field, value key, product, version) decides a
+  catalogue key, else its name without a trailing word that looks like a version, so "Windows 10" and "Windows 11" are two systems and
+  "Junos 15.1R7" and "Junos 18.4R1" one, `TestOSKeyStripsOnlyAVersionShapedWord`), applied inside `SetApplied` whatever the caller
+  passes, an OS line's product included (`TestAppliedOSLineKeyIsNormalised`; a product the catalogue does not know applies nothing),
+  so a rejected value never comes back in another spelling (`TestValueKeyIsOneForEverySpelling`). `ApplyIdentity` and `SetApplied`
+  report per field what became of each value (`ApplyResult.Fields`); a value that is no value is refused on its own and the field
+  keeps what it had (`TestMalformedValueDoesNotWithdrawTheRest`). The **diff key** (field, value key, product, version) decides a
   change: a re-heard text, another certainty, fingerprint or spelling of the same value updates the row with no audit row and no
   announcement; a change writes one audit row per device (`inventory.identity_applied`, `inventory.identity_withdrawn` with the reason:
   no longer heard, a person said it is not this, merged, the source is a suggestion again, rule revision) and, when an OS line moved, one
@@ -276,15 +281,23 @@ detail is in its doc comment.
   **People's answers demote a source's field**: `inv_identity_tally` keeps each source's last `identityWindow` (10) applied values of a
   field and whether each was rejected; at `identityDemoteAt` (2) rejected among them the field of that source acts as a suggestion
   everywhere (its values withdrawn from every device, audit `inventory.identity_source_demoted`); an undone rejection that brings the
-  count below lifts it (`inventory.identity_source_restored`), and an admin resets the window (`POST
+  count below lifts it (`inventory.identity_source_restored`; a rejection counts after a reset of the window and when it names an OS by
+  its name, `TestRejectionsCountAfterAResetAndByName`), and an admin resets the window (`POST
   /inventory/identity/gates/{source}/{field}/reset`, audit `inventory.identity_gate_reset`; a Recog reset reads the kept texts again at
   the next pass); `GET /inventory/identity/gates` shows every source's field with its window, rejections and state
   (`TestDemotionAtTwoOfTheLastTen`, `TestUndoLiftsADemotion`). The tally is not tied to the device: a device deleted later does not
   take back what people said. **Lapse**: the job `identity-lapse` (not housekeeping: it runs while the inventory is on) runs the rules
-  again over every device that holds an applied value, a page of 200 at a time, and withdraws what no longer passes
-  (`TestLapseJobWithdrawsEverySource`); `WithdrawSource` withdraws every value of a source, paged, with one audit row and the count (a
-  source switched off). **Moves**: a merge moves the applied values, rejections and counted values and runs the rules again over the
-  kept device (`joinSays` → `moveApplied`, `TestJoinMovesAppliedAndRejected`); a split moves none (each side's texts are read again).
+  again over every device that holds an applied value, a page of 200 at a time, and withdraws what no longer passes: a text counts as
+  heard when it was last heard (`inv_says.last_seen`, `inv_recog.text_at`), not when the value was applied
+  (`TestLapseJobWithdrawsEverySource`, `TestLapseReadsWhenTheTextWasLastHeard`). **A source's switch**: `inv_recog_state` key
+  `applied:<source>` is `off` for a source switched off, checked inside the write of every value (`SetApplied`, `ApplyIdentity`) so a
+  late answer or the next pass applies nothing; `WithdrawSource` sets it and withdraws every value of the source, paged, with one audit
+  row and the count; `SetSourceOn` clears it (audit `inventory.identity_source_switched`; Recog reads its texts again)
+  (`TestWithdrawSourceLasts`). An undone rejection of Recog's value asks for a pass over the texts at once. **Moves**: a merge moves the
+  applied values, rejections and counted values (a counted value both devices hold stays rejected if either was; a demotion the merge
+  lifts or brings is audited) and runs the rules again over the kept device (`joinSays` → `moveApplied`,
+  `TestJoinMovesAppliedAndRejected`, `TestMergeKeepsTheRejectedCount`, `TestMergeThatFoldsTwoRejectionsIsAudited`); a split moves none
+  (each side's texts are read again).
   A deleted device takes its applied values and rejections. All three tables are exported (the export policy).
 - **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every
   `core/lifecycle` participant inside inventory's write transaction, so every module's

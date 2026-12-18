@@ -1054,13 +1054,6 @@ CREATE TABLE inv_os_floor (
     PRIMARY KEY (asset_id, grp)
 ) WITHOUT ROWID;
 
-CREATE TABLE inv_recog_state (
-    key        TEXT NOT NULL PRIMARY KEY CHECK (key = 'enabled' OR key GLOB 'pass:[a-z]*'),
-    value      TEXT NOT NULL CHECK (length(value) <= 80),
-    updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    updated_by TEXT NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320)
-);
-
 CREATE TABLE "inv_says" (
     asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
     kind       TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 20 AND kind NOT GLOB '*[^a-z0-9]*'),
@@ -1129,6 +1122,13 @@ CREATE TABLE inv_identity_tally (
     rejected_at TEXT NOT NULL DEFAULT '' CHECK (rejected_at = '' OR rejected_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     PRIMARY KEY (source, field, asset_id, value_key)
 ) WITHOUT ROWID;
+
+CREATE TABLE "inv_recog_state" (
+    key        TEXT NOT NULL PRIMARY KEY CHECK (key = 'enabled' OR key GLOB 'pass:[a-z]*' OR key GLOB 'applied:[a-z]*'),
+    value      TEXT NOT NULL CHECK (length(value) <= 80),
+    updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_by TEXT NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320)
+);
 
 -- module agent-intake
 

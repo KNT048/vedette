@@ -599,12 +599,19 @@ type suggestionRow struct {
 
 // suggestionsOf is the suggestions to show on the page of device a (osc: the OS a person set, nil when none).
 func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc *OSCorrection) ([]Suggestion, error) {
+	out, _, err := s.suggestionsShown(ctx, q, a, osc)
+	return out, err
+}
+
+// suggestionsShown is the suggestions of suggestionsOf and, by kind of text, the readings each of them shows (a "Not this" of a
+// suggestion rejects these and no other reading of its text).
+func (s *Service) suggestionsShown(ctx context.Context, q querier, a AssetCore, osc *OSCorrection) ([]Suggestion, map[string][]suggestionRow, error) {
 	set := s.recogSet()
 	if set == nil {
-		return []Suggestion{}, nil
+		return []Suggestion{}, nil, nil
 	}
 	if on, err := s.recogEnabled(ctx, q); err != nil || !on {
-		return []Suggestion{}, err
+		return []Suggestion{}, nil, err
 	}
 	held := map[string]bool{
 		"vendor": a.Vendor != nil,
@@ -615,7 +622,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 	}
 	rows, err := q.QueryContext(ctx, `SELECT kind, field, value, fp, certainty, text_at FROM inv_recog WHERE asset_id = ? AND text_at >= ?`, a.ID, store.FormatTS(s.clock().UTC().Add(-SaysTTL)))
 	if err != nil {
-		return nil, fmt.Errorf("inventory: read the suggestions: %w", err)
+		return nil, nil, fmt.Errorf("inventory: read the suggestions: %w", err)
 	}
 	byKind := map[string][]suggestionRow{}
 	for rows.Next() {
@@ -623,7 +630,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 		var c float64
 		if err := rows.Scan(&kind, &field, &value, &fp, &c, &at); err != nil {
 			_ = rows.Close()
-			return nil, fmt.Errorf("inventory: read the suggestions: %w", err)
+			return nil, nil, fmt.Errorf("inventory: read the suggestions: %w", err)
 		}
 		if set.Denied(fp) || (kind == string(observe.SaysWebUA) && at < store.FormatTS(s.clock().UTC().Add(-WebUATTL))) {
 			continue
@@ -631,14 +638,14 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 		byKind[kind] = append(byKind[kind], suggestionRow{field, value, fp, c, at})
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return nil, fmt.Errorf("inventory: read the suggestions: %w", err)
+		return nil, nil, fmt.Errorf("inventory: read the suggestions: %w", err)
 	}
 	if len(byKind) == 0 {
-		return []Suggestion{}, nil
+		return []Suggestion{}, nil, nil
 	}
 	rejected, err := rejectedOf(ctx, q, a.ID, SourceRecog) // a person's "Not this", shared with the applier (INV-67)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	disagree := osDisagree(byKind)
 	statedModels := func(except string) map[string]bool { // the models the other texts of the device name
@@ -654,6 +661,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 	}
 	named := normText(deviceNames(a, osc))
 	out := []Suggestion{}
+	shown := map[string][]suggestionRow{}
 	for _, kind := range suggestionOrder {
 		sg := Suggestion{ID: kind, SourceKind: kind, Certainty: 1}
 		offered := false
@@ -673,6 +681,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 				}
 			}
 			offered = true
+			shown[kind] = append(shown[kind], r)
 			sg.HeardAt, sg.Certainty = r.textAt, min(sg.Certainty, r.certainty)
 			switch r.field {
 			case "vendor":
@@ -697,7 +706,7 @@ func (s *Service) suggestionsOf(ctx context.Context, q querier, a AssetCore, osc
 		}
 		out = append(out, sg)
 	}
-	return out, nil
+	return out, shown, nil
 }
 
 // deviceNames is what the device already says of its maker, model and system, from any source (a person's OS included).
@@ -718,8 +727,11 @@ var digitRE = regexp.MustCompile(`[0-9]`)
 
 func osHasVersion(os string) bool { return digitRE.MatchString(os) }
 
-// DismissSuggestion records "Not this" for the suggestion read from one kind of text on a device: each field's current value is
-// kept as dismissed (a later, different value is a new suggestion). 404 when the device or the suggestion is not there.
+// DismissSuggestion records "Not this" for the suggestion read from one kind of text on a device: the values the card showed are
+// kept as dismissed, not the other readings of that text (what another card shows, or a stronger source holds, stays). It holds for
+// the value in any spelling and, for a maker, a model or a system, for the next version of it (ValueKey): the value is not
+// suggested again, nor applied by Recog or the AI layer. Nothing about the device's own sources changes. 404 when the device or the
+// suggestion is not there.
 func (s *Service) DismissSuggestion(ctx context.Context, actor, id, kind string) error {
 	if !slices.Contains(suggestionOrder, kind) {
 		return apierr.New(http.StatusNotFound, apierr.CodeNotFound, "There is no such suggestion.")
@@ -728,21 +740,31 @@ func (s *Service) DismissSuggestion(ctx context.Context, actor, id, kind string)
 		return err
 	}
 	return s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-		res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_recog_dismissed (asset_id, field, value, dismissed_at, dismissed_by)
-			SELECT asset_id, field, value, ?3, ?4 FROM inv_recog WHERE asset_id = ?1 AND kind = ?2`, id, kind, s.now(), actor)
+		items, err := s.loadDevices(ctx, tx, "WHERE a.id = ?", 0, id)
 		if err != nil {
-			return fmt.Errorf("inventory: dismiss a suggestion: %w", err)
+			return err
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			var have int
-			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM inv_recog WHERE asset_id = ? AND kind = ?`, id, kind).Scan(&have); err != nil {
-				return err
-			}
-			if have == 0 {
-				return apierr.New(http.StatusNotFound, apierr.CodeNotFound, "There is no such suggestion.")
+		if len(items) == 0 {
+			return notFoundDevice()
+		}
+		osc, err := osCorrection(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		_, shown, err := s.suggestionsShown(ctx, tx, items[0].AssetCore, osc)
+		if err != nil {
+			return err
+		}
+		if len(shown[kind]) == 0 {
+			return apierr.New(http.StatusNotFound, apierr.CodeNotFound, "There is no such suggestion.")
+		}
+		now := s.now()
+		for _, r := range shown[kind] {
+			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_recog_dismissed (asset_id, field, value, dismissed_at, dismissed_by) VALUES (?, ?, ?, ?, ?)`, id, r.field, r.value, now, actor); err != nil {
+				return fmt.Errorf("inventory: dismiss a suggestion: %w", err)
 			}
 		}
-		if err := s.rejectReadings(ctx, tx, actor, id, kind); err != nil {
+		if err := s.rejectReadings(ctx, tx, o, actor, id, shown[kind]); err != nil {
 			return err
 		}
 		if err := s.auditTx(ctx, tx, actor, "inventory.suggestion_dismissed", deviceName(ctx, tx, id), kind); err != nil {
@@ -760,38 +782,39 @@ func keyField(f string) string {
 	return f
 }
 
-// rejectReadings gives a person's "Not this" of the readings of one kind of text its shared rejection (inv_identity_rejected, INV-67):
-// for Recog and every source ranked below it, by value key, so the value is neither suggested nor applied again by them. The
-// suggestions' own record (inv_recog_dismissed) is written as well until an older release can no longer run on this database.
-func (s *Service) rejectReadings(ctx context.Context, tx *sql.Tx, actor, id, kind string) error {
-	rows, err := tx.QueryContext(ctx, `SELECT field, value FROM inv_recog WHERE asset_id = ? AND kind = ?`, id, kind)
-	if err != nil {
-		return fmt.Errorf("inventory: read a suggestion: %w", err)
-	}
-	var vals [][2]string
-	for rows.Next() {
-		var f, v string
-		if err := rows.Scan(&f, &v); err != nil {
-			_ = rows.Close()
-			return err
+// rejectReadings gives a person's "Not this" of the readings a card showed its shared rejection (inv_identity_rejected, INV-67):
+// for Recog and every source ranked below it, by value key, so the value is neither suggested nor applied again by them, and
+// against the window of the sources that applied it. The suggestions' own record (inv_recog_dismissed) is written as well until an
+// older release can no longer run on this database.
+func (s *Service) rejectReadings(ctx context.Context, tx *sql.Tx, o *outbox, actor, id string, readings []suggestionRow) error {
+	srcs := atOrBelow(SourceRecog)
+	before := map[string]map[AppliedSource]bool{}
+	for _, r := range readings {
+		if f := keyField(r.field); slices.Contains(appliedFields, f) && before[f] == nil {
+			d, err := demotedOf(ctx, tx, srcs, f)
+			if err != nil {
+				return err
+			}
+			before[f] = d
 		}
-		vals = append(vals, [2]string{f, v})
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return err
 	}
 	now := s.now()
-	for _, fv := range vals {
-		f := keyField(fv[0])
-		key := ValueKey(f, fv[1])
+	for _, r := range readings {
+		f := keyField(r.field)
+		key := ValueKey(f, r.value)
 		if key == "" {
 			continue
 		}
-		for _, src := range atOrBelow(SourceRecog) {
-			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_rejected (asset_id, field, source, value_key, rejected_at, rejected_by) VALUES (?, ?, ?, ?, ?, ?)`,
-				id, f, string(src), key, now, actor); err != nil {
-				return fmt.Errorf("inventory: reject a suggestion: %w", err)
-			}
+		if err := rejectValue(ctx, tx, actor, id, f, key, srcs, now); err != nil {
+			return err
+		}
+	}
+	for _, f := range appliedFields {
+		if before[f] == nil {
+			continue
+		}
+		if err := s.noteDemotions(ctx, tx, o, actor, srcs, f, before[f]); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -799,7 +822,7 @@ func (s *Service) rejectReadings(ctx context.Context, tx *sql.Tx, actor, id, kin
 
 // copyDismissed gives every "Not this" the suggestions kept on their own (inv_recog_dismissed, the table before the shared
 // rejections) its shared rejection, keyed as the applier keys values (ValueKey; a "hint" is a type, a family stays a family), for
-// Recog and every source ranked below it. Idempotent: it runs first in every pass of the job "identity-lapse", so an answer an older
+// Recog only: an older answer cannot say what its card showed, and the AI layer was never asked. Idempotent: it runs first in every pass of the job "identity-lapse", so an answer an older
 // release wrote after a rollback is taken over too; an undone rejection removes the old row as well (forgetDismissed). It returns
 // how many rows it wrote.
 func (s *Service) copyDismissed(ctx context.Context) (int64, error) {
@@ -828,15 +851,13 @@ func (s *Service) copyDismissed(ctx context.Context) (int64, error) {
 			if key == "" {
 				continue
 			}
-			for _, src := range atOrBelow(SourceRecog) {
-				res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_rejected (asset_id, field, source, value_key, rejected_at, rejected_by) VALUES (?, ?, ?, ?, ?, ?)`,
-					r.id, f, string(src), key, r.at, r.by)
-				if err != nil {
-					return fmt.Errorf("inventory: copy a dismissed suggestion: %w", err)
-				}
-				c, _ := res.RowsAffected()
-				n += c
+			res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO inv_identity_rejected (asset_id, field, source, value_key, rejected_at, rejected_by) VALUES (?, ?, 'recog', ?, ?, ?)`,
+				r.id, f, key, r.at, r.by)
+			if err != nil {
+				return fmt.Errorf("inventory: copy a dismissed suggestion: %w", err)
 			}
+			c, _ := res.RowsAffected()
+			n += c
 		}
 		return nil
 	})
@@ -902,6 +923,56 @@ func (s *Service) evidenceKind(ctx context.Context, q querier, id string, src Ap
 		return kind, true, nil
 	}
 	return "", false, nil
+}
+
+// sourceOn says whether src may apply (inv_recog_state 'applied:<source>' is 'off' for a source switched off; absent is on).
+func sourceOn(ctx context.Context, q querier, src AppliedSource) (bool, error) {
+	var v string
+	err := q.QueryRowContext(ctx, `SELECT value FROM inv_recog_state WHERE key = ?`, "applied:"+string(src)).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("inventory: read whether a source applies: %w", err)
+	}
+	return v != "off", nil
+}
+
+func putSourceState(ctx context.Context, tx *sql.Tx, actor string, src AppliedSource, on bool, at string) error {
+	if on {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_recog_state WHERE key = ?`, "applied:"+string(src)); err != nil {
+			return fmt.Errorf("inventory: switch a source on: %w", err)
+		}
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_recog_state (key, value, updated_at, updated_by) VALUES (?1, 'off', ?2, ?3)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`, "applied:"+string(src), at, actor); err != nil {
+		return fmt.Errorf("inventory: switch a source off: %w", err)
+	}
+	return nil
+}
+
+// textHeard is when the text an applied value rests on was last heard ("" when the device no longer keeps it): the newest time of
+// the reading of that kind by that fingerprint (Recog) or of the text of that hash (the AI layer).
+func (s *Service) textHeard(ctx context.Context, q querier, id string, src AppliedSource, evidence string) (string, error) {
+	var at sql.NullString
+	var err error
+	switch src {
+	case SourceRecog:
+		k, fp, ok := strings.Cut(evidence, ":")
+		if !ok {
+			return "", nil
+		}
+		err = q.QueryRowContext(ctx, `SELECT max(text_at) FROM inv_recog WHERE asset_id = ? AND kind = ? AND fp = ?`, id, k, fp).Scan(&at)
+	case SourceAI:
+		err = q.QueryRowContext(ctx, `SELECT max(last_seen) FROM inv_says WHERE asset_id = ? AND text_hash = ?`, id, evidence).Scan(&at)
+	default:
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("inventory: read when a text was last heard: %w", err)
+	}
+	return at.String, nil
 }
 
 // recogPassAgain makes the next pass of the job "recog-pass" read every kept text again (its revision is forgotten).

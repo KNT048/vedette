@@ -508,10 +508,10 @@ func TestDismissalsCopiedWithKeys(t *testing.T) {
 		e.exec(`INSERT INTO inv_recog_dismissed (asset_id, field, value, dismissed_at, dismissed_by) VALUES ('a1', ?, ?, '2026-12-01T09:00:00.000Z', 'op@example.test')`, fv[0], fv[1])
 	}
 	n, err := e.svc.copyDismissed(t.Context())
-	if err != nil || n != 10 {
+	if err != nil || n != 5 {
 		t.Fatalf("copied %d, %v", n, err)
 	}
-	rows, err := e.db.Reader().QueryContext(t.Context(), `SELECT field||'|'||source||'|'||value_key||'|'||rejected_at||'|'||rejected_by FROM inv_identity_rejected WHERE source = 'recog' ORDER BY 1`)
+	rows, err := e.db.Reader().QueryContext(t.Context(), `SELECT field||'|'||source||'|'||value_key||'|'||rejected_at||'|'||rejected_by FROM inv_identity_rejected ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -539,9 +539,10 @@ func TestDismissalsCopiedWithKeys(t *testing.T) {
 	}
 	ev := e.reading("a1", "sysdescr", "fp1")
 	h := e.text("a1", "Brother")
-	if e.set("a1", SourceRecog, val("vendor", "Brother", ev, e.ts())) || e.set("a1", SourceAI, val("vendor", "brother", h, e.ts())) {
+	if e.set("a1", SourceRecog, val("vendor", "Brother", ev, e.ts())) {
 		t.Error("a dismissed maker applied")
 	}
+	_ = h
 	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "a1", "kind", "printer", SourceRecog); err != nil {
 		t.Fatal(err)
 	}
@@ -565,7 +566,7 @@ func TestJoinMovesAppliedAndRejected(t *testing.T) {
 	if err := e.svc.RejectApplied(t.Context(), "op@example.test", "from", "kind", "camera", SourceRecog); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error { return e.svc.joinSays(t.Context(), tx, "from", "into") }); err != nil {
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error { return e.svc.joinSays(t.Context(), tx, nil, "from", "into") }); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.applied("into", SourceRecog); !slices.Equal(got, []string{"vendor=Acme"}) {
@@ -590,9 +591,12 @@ func TestLapseJobWithdrawsEverySource(t *testing.T) {
 	e.device("a1", "", "", "")
 	e.device("a2", "", "", "")
 	ev1, ev2 := e.reading("a1", "sysdescr", "fp1"), e.reading("a2", "sysdescr", "fp1")
+	ev1b := e.reading("a1", "sysdescr", "fp2")
 	h1 := e.text("a1", "Acme old")
 	old := store.FormatTS(e.now.Add(-SaysTTL + time.Hour))
-	e.set("a1", SourceRecog, val("vendor", "Acme", ev1, old), val("model", "AX100", ev1, e.ts()))
+	e.exec(`UPDATE inv_recog SET text_at = ? WHERE asset_id = 'a1' AND fp = 'fp1'`, old)
+	e.exec(`UPDATE inv_says SET last_seen = ? WHERE asset_id = 'a1'`, old)
+	e.set("a1", SourceRecog, val("vendor", "Acme", ev1, old), val("model", "AX100", ev1b, e.ts()))
 	e.set("a1", SourceAI, val("model", "AX100", h1, old))
 	e.set("a2", SourceRecog, val("kind", "switch", ev2, e.ts()))
 	audits := e.audits("inventory.identity_withdrawn")

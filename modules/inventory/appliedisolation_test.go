@@ -40,6 +40,8 @@ var appliedNames = []string{"SetApplied", "setApplied", "ApplyIdentity", "Effect
 var appliedUsers = []string{
 	"modules/inventory/applied.go", "modules/inventory/appliedgate.go",
 	"modules/inventory/recog.go:suggestionsOf",     // a person's Not this hides a suggestion of the same value
+	"modules/inventory/recog.go:suggestionsShown",  // the same, and the readings a card shows
+	"modules/inventory/recog.go:textHeard",         // when the text an applied value rests on was last heard
 	"modules/inventory/recog.go:DismissSuggestion", // Not this of a suggestion is the shared rejection, and runs the rules again
 	"modules/inventory/recog.go:rejectReadings",
 	"modules/inventory/recog.go:copyDismissed",

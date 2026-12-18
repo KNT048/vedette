@@ -23,7 +23,8 @@ type Edit = 'os' | 'kind' | 'vendor' | 'model'
  *  own statement, INV-41 and INV-66), so the page cannot tell it from typing. Each field has its own tick: a right system never drags a
  *  wrong type along. A system without a version ("Linux") is shown as information only: saved as the person's OS it would stand for
  *  what the device itself states later. Edit first opens the editor of the first field with the value typed in; Not this hides the
- *  suggestion for this device. Under 90 % sure the card says "Possibly". The kind of system a device's web requests name (webua) is
+ *  suggestion for this device, and for a system it hides every version of it (the card says so); Wrong version opens the OS editor
+ *  instead, so a person who only meant the version types the right one, which wins over every source. Under 90 % sure the card says "Possibly". The kind of system a device's web requests name (webua) is
  *  said as "Seems to run ...": information only, with no Confirm and no Edit first. */
 export function SuggestionCard({ d, out, onEdit }: { d: DeviceDetail; out: IdentityOutcome; onEdit: (field: Edit, suggested?: string) => void }) {
   if (!d.suggestions.length) return null
@@ -68,13 +69,15 @@ function One({ d, s, out, onEdit }: { d: DeviceDetail; s: Suggestion; out: Ident
   })
   const dismiss = useMutation({
     mutationFn: () => act.dismissSuggestion.mutateAsync(s.id),
-    onSuccess: () => toast.success(t('suggestion.dismissed')), onError: (e) => toast.error(errorText(e)),
+    onSuccess: () => toast.success(s.os && !fromWeb ? t('suggestion.dismissedAnyVersion', { os: s.os }) : t('suggestion.dismissed')), onError: (e) => toast.error(errorText(e)),
   })
   const busy = confirm.isPending || dismiss.isPending
   const sure = s.certainty >= 0.9
   const editField = (f: Field): Edit => (f === 'type' ? 'kind' : f === 'family' ? 'model' : f)
   const editable = chosen[0] ?? facts.find((f) => f.confirmable)
   const hasInfoOnly = facts.some((f) => !f.confirmable && f.key === 'os')
+  // a person's Not this of a system covers every version of it (INV-67); one who only meant the version edits the OS instead
+  const osShown = !fromWeb && facts.some((f) => f.key === 'os')
   const id = `suggestion-${s.id}`
   return (
     <section role="group" aria-label={t('suggestion.label')} data-testid={id} className="grid gap-2 rounded-md bg-subtle p-3">
@@ -101,9 +104,11 @@ function One({ d, s, out, onEdit }: { d: DeviceDetail; s: Suggestion; out: Ident
       {fromWeb ? <p className="text-caption text-muted">{t('suggestion.webuaNote')}</p>
         : chosen.length ? <p className="text-caption text-muted">{t('suggestion.note', { what })}</p> : <p className="text-caption text-muted">{t('suggestion.noteContext')}</p>}
       {hasInfoOnly ? <p className="text-caption text-muted">{t('suggestion.familyOnly')}</p> : null}
+      {osShown ? <p className="text-caption text-muted" data-testid="suggestion-any-version">{t('suggestion.anyVersion', { os: s.os })}</p> : null}
       <span className="flex flex-wrap gap-2">
         {facts.some((f) => f.confirmable) ? <Button size="sm" disabled={!can || busy || !chosen.length} busy={confirm.isPending} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => confirm.mutate()}>{t('suggestion.confirm')}</Button> : null}
         {editable ? <Button size="sm" variant="ghost" disabled={!can} title={needRole} onClick={() => onEdit(editField(editable.key), editable.key === 'type' ? s.type : editable.key === 'os' ? s.os : editable.key === 'vendor' ? s.vendor : s.model)}>{t('suggestion.editFirst')}</Button> : null}
+        {osShown ? <Button size="sm" variant="ghost" disabled={!can || busy} title={needRole} onClick={() => onEdit('os', s.os)}>{t('suggestion.wrongVersion')}</Button> : null}
         <Button size="sm" variant="ghost" disabled={!can || busy} busy={dismiss.isPending} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => dismiss.mutate()}>{t('suggestion.notThis')}</Button>
       </span>
     </section>

@@ -372,6 +372,33 @@ func TestDismissSurvivesRevision(t *testing.T) {
 	wantAPIError(t, e.svc.DismissSuggestion(e.ctx(), "op@example.com", "no-such-device", "sysdescr"), 404, "not_found")
 }
 
+// A person who only meant "wrong version" uses the OS editor: Not this hid every version of the system, but what the person types is
+// the device's OS whatever was dismissed, and it is the person's (manual), which outranks every source.
+func TestWrongVersionIsAPersonEditAfterNotThis(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := e.foundDevice(vmCard1, "192.0.2.10")
+	e.say(e.snmpSays(id, ciscoText)...)
+	if err := e.svc.DismissSuggestion(e.ctx(), "op@example.com", id, "sysdescr"); err != nil {
+		t.Fatal(err)
+	}
+	const right = "Cisco IOS 15.2(7)E3"
+	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", id, inventory.Patch{OS: ptr(right)}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := e.svc.Detail(e.ctx(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Asset.OS == nil || d.Asset.OS.Value != right || d.Asset.OS.Source != "manual" {
+		t.Fatalf("the person's version must be the device's OS: %+v", d.Asset.OS)
+	}
+	m, ok, err := e.svc.MatchInput(e.ctx(), id)
+	if err != nil || !ok || m.ManualOS != right {
+		t.Fatalf("matching must read the person's version: ok=%v err=%v manual=%q", ok, err, m.ManualOS)
+	}
+}
+
 func TestRecogOffIsInert(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

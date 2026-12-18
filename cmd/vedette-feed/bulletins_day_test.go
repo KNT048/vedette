@@ -40,8 +40,8 @@ func TestBuiltInChangelogHeaderReadsOlderReleases(t *testing.T) {
 		t.Fatal(err)
 	}
 	for line, day := range map[string]string{
-		"What's new in 7.24 (2026-Aug-14 11:33):": "2026-08-14",
-		"What's new in 7.24 (2026-08-14):":        "2026-08-14",
+		"What's new in 7.24 (2026-Aug-14 11:33):":  "2026-08-14",
+		"What's new in 7.24 (2026-08-14):":         "2026-08-14",
 		"What's new in 7.24  (2026-Jan-13 12:15):": "2026-01-13",
 	} {
 		m := re.FindStringSubmatch(line)

@@ -47,7 +47,7 @@ func TestRedactBannerIPv4Positions(t *testing.T) {
 		"see 192.168.1.5.":                   "see -.",
 		"GoAhead http://192.168.1.5/login":   "GoAhead http://-/login",
 		"GoAhead http://203.0.113.9/":        "GoAhead http://-/",
-		"GoAhead https://user@10.0.0.7:8443": "GoAhead https://user@-:8443",
+		"GoAhead https://user@10.0.0.7:8443": "GoAhead https://-:8443",
 		"proxy/192.168.1.5":                  "proxy/-",
 		"proxy/203.0.113.5":                  "proxy/-",
 		"dev-192.168.1.5":                    "dev--",
@@ -99,14 +99,14 @@ func TestRedactUnseparatedMAC(t *testing.T) {
 	})
 }
 
-// A version after a model token stays, whatever its range looks like.
+// A version after a model token stays; a private address after a space does not (TestRedactPrivateAddressAfterASpace).
 func TestRedactKeepsVersionAfterModel(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
-		"Grandstream GXP1610 1.0.4.152":     "Grandstream GXP1610 1.0.4.152",
-		"Yealink SIP-T46G 28.81.0.40":       "Yealink SIP-T46G 28.81.0.40",
-		"snomD785/10.1.73.16":               "snomD785/10.1.73.16",
-		"Grandstream GXP1610, 192.168.1.20": "Grandstream GXP1610, 192.168.1.20",
+		"Grandstream GXP1610 1.0.4.152":  "Grandstream GXP1610 1.0.4.152",
+		"Yealink SIP-T46G 28.81.0.40":    "Yealink SIP-T46G 28.81.0.40",
+		"snomD785/10.1.73.16":            "snomD785/10.1.73.16",
+		"Grandstream GXP1610, 1.0.4.152": "Grandstream GXP1610, 1.0.4.152",
 	}
 	checkRedaction(t, "redactBanner", redactBanner, cases)
 	checkRedaction(t, "redactSays", redactSays, map[string]string{"GXP1610 1.0.4.152": "GXP1610 1.0.4.152"})
@@ -123,6 +123,49 @@ func TestRedactKeepsDigitLabelVersions(t *testing.T) {
 		"Acme httpd gw.example.com": "Acme httpd -",
 	}
 	checkRedaction(t, "redactBanner", redactBanner, cases)
+}
+
+// A dotted name ending in a suffix a product also uses (.net, .io, .js) is a host unless it is two labels beginning in upper case
+// ("Node.js", "ASP.NET"); a mail address or a user at a host goes whole.
+func TestRedactHostNamesWithProductSuffixes(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		"Apache/2.4.41 (Ubuntu) files.acme.net": "Apache/2.4.41 (Ubuntu) -",
+		"Server at nas.contoso.io port 80":      "Server at - port 80",
+		"contact admin@acme.net":                "contact -",
+		"Acme cam user@pc-anna":                 "Acme cam -",
+		"Acme lib.so httpd":                     "Acme - httpd",
+		"Node.js express":                       "Node.js express",
+		"Microsoft-IIS/10.0 ASP.NET 4.0":        "Microsoft-IIS/10.0 ASP.NET 4.0",
+		"Eltex TAU-1.IP":                        "Eltex TAU-1.IP",
+	}
+	checkRedaction(t, "redactBanner", redactBanner, cases)
+	checkRedaction(t, "redactSays", redactSays, map[string]string{"Acme Switch 2.1 mgmt sw1.corp.acme.net": "Acme Switch 2.1 mgmt -"})
+}
+
+// A private, loopback, link-local or shared address after a space is an address whatever token stands before it, unless a version word
+// does; "/" or " : " to a model token, a version word, or a public number keep the rule of a version.
+func TestRedactPrivateAddressAfterASpace(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		"Linux UPnP/1.0 DESKTOP-PC7 192.168.1.20": "Linux UPnP/1.0 DESKTOP-PC7 -",
+		"Juniper WXC-500 192.168.0.1":             "Juniper WXC-500 -",
+		"Building B3 10.0.0.5":                    "Building B3 -",
+		"Acme GXP1610, 10.0.0.5":                  "Acme GXP1610, -",
+		"Acme GXP1610 127.0.0.1":                  "Acme GXP1610 -",
+		"Acme GXP1610 169.254.3.4":                "Acme GXP1610 -",
+		"Acme GXP1610 100.64.1.1":                 "Acme GXP1610 -",
+		"Acme 10.0.0.5-eth0":                      "Acme --eth0",
+		"snomD785/10.1.73.16":                     "snomD785/10.1.73.16",
+		"Juniper WXC-500 : 10.1.2.3":              "Juniper WXC-500 : 10.1.2.3",
+		"Acme firmware: 192.168.0.1":              "Acme firmware: 192.168.0.1",
+		"Acme Version 10.0.0.5":                   "Acme Version 10.0.0.5",
+		"Yealink SIP-T46G 28.81.0.40":             "Yealink SIP-T46G 28.81.0.40",
+		"SonicWall SMA 210 (10.2.1.9-57sv)":       "SonicWall SMA 210 (10.2.1.9-57sv)",
+	}
+	checkRedaction(t, "redactBanner", redactBanner, cases)
+	delete(cases, "Linux UPnP/1.0 DESKTOP-PC7 192.168.1.20") // a description that begins "Linux <word>" is uname's: its second word goes as the host
+	checkRedaction(t, "redactSays", redactSays, cases)
 }
 
 // No host name survives in a kept text, of a Server line or of a description.

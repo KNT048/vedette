@@ -2258,6 +2258,18 @@ func (UnimplementedHandler) FindingsPostFindingsQuestionsMitigate(ctx context.Co
 	return r, ht.ErrNotImplemented
 }
 
+// FindingsPostFindingsRematch implements findings_post_findings_rematch operation.
+//
+// Match every device again now instead of at the next hourly pass: the same pass (a device nothing
+// moved for keeps its match), started at once; it answers while the pass runs on (running true). 409
+// busy while a pass runs or one is already asked for; 409 not_started when the box cannot start it.
+// Audit findings.rematch_requested.
+//
+// POST /findings/rematch
+func (UnimplementedHandler) FindingsPostFindingsRematch(ctx context.Context) (r *FindingsPostFindingsRematchOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // FindingsPostFindingsReviewConfirm implements findings_post_findings_review_confirm operation.
 //
 // Confirm AI "not affected" answers at once, at most 500, in one transaction: each question is

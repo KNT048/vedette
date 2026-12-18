@@ -19,6 +19,7 @@ func consentBox(t *testing.T) (*Ops, string) {
 	t.Helper()
 	o, root := newNetOps(t)
 	o.cfg.CoreData = filepath.Join(filepath.Dir(root), "core_data")
+	o.d.ChainTop = filepath.Dir(root) // core's tree is trusted from the test's own directory up, not from / (a sticky /tmp)
 	o.cfg.Version = "1.4.0"
 	if err := os.MkdirAll(o.cfg.CoreData, 0o700); err != nil {
 		t.Fatal(err)

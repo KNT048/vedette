@@ -298,20 +298,6 @@ func (c *countingSink) attributeFields() []string {
 	return out
 }
 
-// attributes counts the observations about a device's attributes: the address claims a frame's IP header gives (self_ip,
-// stated_ip) are left out.
-func (c *countingSink) attributes() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	n := 0
-	for _, o := range c.got {
-		if !observe.AddressField(o.Field) {
-			n++
-		}
-	}
-	return n
-}
-
 // saysRecorder is the says sink of the tests: it keeps what it was handed, whether the device of each row existed in the inventory
 // at that moment, and hands it on to the inventory unless told to fail.
 type saysRecorder struct {

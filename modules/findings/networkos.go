@@ -431,6 +431,9 @@ func statedRow(a Asset, s Software) bool {
 	if ver == "" {
 		return false
 	}
+	if firmwareStated(a, s) { // the device's own firmware that no row reads (firmware.go): on its maker's card, or its SNMP answer
+		return true
+	}
 	id := ""
 	if c, err := ParseCPE(s.CPE); s.CPE != "" && err == nil {
 		id = cpeProductID(c)
@@ -558,7 +561,7 @@ func notComparable(os Software, vulns []Vuln) []NotComparable {
 func listsRow(in swInfo, v Vuln) bool {
 	for _, af := range v.Affected {
 		if c, err := af.cpe(); err == nil {
-			if own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids); own {
+			if own, _ := in.owns(c, af); own {
 				return true
 			}
 		}

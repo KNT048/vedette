@@ -131,7 +131,7 @@ func pastRecordFix(in swInfo, v Vuln, key []identity) bool {
 		if err != nil || af.AffectedOnly {
 			continue
 		}
-		if own, _, _ := entryFor(c, in, key); !own {
+		if own, _, _ := entryFor(c, af, in, key); !own {
 			continue
 		}
 		if otherSystem(in, c) {
@@ -388,8 +388,9 @@ func unlistedLine(in swInfo, v Vuln, key []identity) bool {
 		return false
 	}
 	for _, name := range v.UnlistedUnaffected { // the product's own CNA states every version its record does not list unaffected
-		if c, err := (Affected{CPE: name}).cpe(); err == nil {
-			if o, _, _ := entryFor(c, in, key); o {
+		row := Affected{CPE: name}
+		if c, err := row.cpe(); err == nil {
+			if o, _, _ := entryFor(c, row, in, key); o {
 				return false
 			}
 		}
@@ -400,7 +401,7 @@ func unlistedLine(in swInfo, v Vuln, key []identity) bool {
 		if err != nil || af.Lost || af.Range.VendorBranch { // the vendor's range for one line says nothing of the lines it does not name
 			continue
 		}
-		if o, _, _ := entryFor(c, in, key); !o || otherSystemRow(in, af, c, &v) || naVersionApart(c, in.ver, v.Affected) || earlierMarker(c, af, v.Affected) {
+		if o, _, _ := entryFor(c, af, in, key); !o || otherSystemRow(in, af, c, &v) || naVersionApart(c, in.ver, v.Affected) || earlierMarker(c, af, v.Affected) {
 			continue
 		}
 		own = append(own, af)
@@ -601,7 +602,7 @@ func (ar *asideReader) aside(af Affected) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	if own, _, _ := entryFor(ac, in, ar.key); !own {
+	if own, _, _ := entryFor(ac, af, in, ar.key); !own {
 		return "", false // a row only the exploited list's key reaches: decide never reads its "affected" (decide)
 	}
 	if t, _ := in.eval(ac, af, in.ver, ar.sib); t != Yes {
@@ -658,7 +659,7 @@ func (ar *asideReader) lineFix() {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		if own, _, _ := entryFor(c, in, ar.key); !own || otherSystemRow(in, d, c, v) || naVersionApart(c, in.ver, v.Affected) ||
+		if own, _, _ := entryFor(c, d, in, ar.key); !own || otherSystemRow(in, d, c, v) || naVersionApart(c, in.ver, v.Affected) ||
 			earlierMarker(c, d, v.Affected) || !buildRow(in, c, d.Range, ar.sib) {
 			continue
 		}

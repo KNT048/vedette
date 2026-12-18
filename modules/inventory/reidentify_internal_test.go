@@ -364,7 +364,7 @@ func TestReidentify_TheCatalogueThatStoredTheLinesMovesNothing(t *testing.T) {
 	t.Parallel()
 	r := replayFixture(t)
 	lines := 0
-	ids, err := devicesWithSoftware(t.Context(), r.db.Reader(), "", 1000)
+	ids, err := devicesToIdentify(t.Context(), r.db.Reader(), "", 1000)
 	if err != nil {
 		t.Fatal(err)
 	}

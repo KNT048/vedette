@@ -635,7 +635,7 @@ func rowEntries(s Software, in swInfo, v Vuln) []Affected {
 		if err != nil {
 			continue
 		}
-		if own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids); !own || chromium && edgeLegacyOf(c, af, v) || naVersionApart(c, in.ver, v.Affected) {
+		if own, _ := in.owns(c, af); !own || chromium && edgeLegacyOf(c, af, v) || naVersionApart(c, in.ver, v.Affected) {
 			continue
 		}
 		out = append(out, af)

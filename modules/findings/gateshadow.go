@@ -649,7 +649,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		own, byKey, _ := entryFor(c, in, key)
+		own, byKey, _ := entryFor(c, af, in, key)
 		if !own && !byKey {
 			continue
 		}
@@ -797,7 +797,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		if own, _, _ := entryFor(c, in, key); !own {
+		if own, _, _ := entryFor(c, u, in, key); !own {
 			continue
 		}
 		vn, _ := c.Vendor.Literal()
@@ -880,7 +880,7 @@ func nearRowsApart(in swInfo, v Vuln, key []identity, products []ProductRef) (os
 		if err != nil {
 			return nil, false
 		}
-		if own, byKey, _ := entryFor(c, in, key); own || byKey {
+		if own, byKey, _ := entryFor(c, af, in, key); own || byKey {
 			continue // read with the line's own rows
 		}
 		cv, okV := c.Vendor.Literal()
@@ -1248,7 +1248,7 @@ func lineAfterFix(in swInfo, v Vuln, key []identity) ([]Proof, []ProductRef) {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		if mine, _, _ := entryFor(c, in, key); !mine || rowOfAnotherRelease(c, af.Range, in.ver) {
+		if mine, _, _ := entryFor(c, af, in, key); !mine || rowOfAnotherRelease(c, af.Range, in.ver) {
 			continue
 		}
 		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {

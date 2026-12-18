@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/coredb"
@@ -51,6 +53,9 @@ type Reach struct {
 	Products []string
 }
 
+// ErrNoReach is what Deps.Reach answers when no pass hook is active (findings is off): the old tier is off and the prune is the plain rule.
+var ErrNoReach = errors.New("feeds: no pass reads what the devices run")
+
 // reach is Deps.Reach: ok is false while no pass counted every device since the box started (nothing is dropped or read for the old
 // tier then), and for a box that has no such hook (tests, no findings).
 func (s *Service) reach(ctx context.Context) (r Reach, ok bool, err error) {
@@ -58,6 +63,9 @@ func (s *Service) reach(ctx context.Context) (r Reach, ok bool, err error) {
 		return Reach{}, false, nil
 	}
 	r, ok, err = s.Reach(ctx)
+	if errors.Is(err, ErrNoReach) {
+		return Reach{}, false, nil
+	}
 	if err != nil {
 		return Reach{}, false, fmt.Errorf("feeds: what the last pass reached: %w", err)
 	}
@@ -85,6 +93,10 @@ func (s *Service) oldAdmitOf(ctx context.Context, now time.Time) (oldAdmit, erro
 func (s *Service) recordKeepOf(ctx context.Context, q coredb.DBTX, now time.Time, pinned []string) (recordKeep, error) {
 	k, err := recordKeepOf(ctx, q, now, pinned)
 	if err != nil {
+		return k, err
+	}
+	// the whole list's records older than the window are read only while a fill reads it (phase one): any other read keeps the cheap skip
+	if phase, err := s.st.oldTierPhase(ctx); err != nil || phase != modeFill {
 		return k, err
 	}
 	k.old, err = s.oldAdmitOf(ctx, now)
@@ -137,16 +149,32 @@ type pruneReach struct {
 	cves     []string
 }
 
-// pruneReachOf reads Deps.Reach for the prune.
-func (s *Service) pruneReachOf(ctx context.Context) (pruneReach, error) {
+// oldTierNoPassAfter is how long after the start a prune waits for a pass that counted every device before it is the plain rule again.
+const oldTierNoPassAfter = 3 * 24 * time.Hour
+
+// pruneReachOf reads Deps.Reach for the prune at now. A box with no pass hook, with findings off (ErrNoReach), or whose passes have not
+// counted every device within oldTierNoPassAfter of the start prunes by the plain rule: the old tier is off and the catalogue never grows
+// without bound for want of a reading. Service.oldTierFallback says it for the feed's note.
+func (s *Service) pruneReachOf(ctx context.Context, now time.Time) (pruneReach, error) {
+	s.oldTierFallback.Store(false)
 	if s.Reach == nil {
 		return pruneReach{}, nil
 	}
-	r, ok, err := s.reach(ctx)
-	if err != nil {
-		return pruneReach{}, err
+	r, ok, err := s.Reach(ctx)
+	switch {
+	case errors.Is(err, ErrNoReach):
+		s.oldTierFallback.Store(true)
+		return pruneReach{}, nil
+	case err != nil:
+		return pruneReach{}, fmt.Errorf("feeds: what the last pass reached: %w", err)
+	case !ok || r.Keep == nil:
+		if now.Sub(s.started) >= oldTierNoPassAfter {
+			s.oldTierFallback.Store(true)
+			return pruneReach{}, nil
+		}
+		return pruneReach{tier: true}, nil
 	}
-	return pruneReach{tier: true, ok: ok, cves: r.CVEs}, nil
+	return pruneReach{tier: true, ok: true, cves: r.CVEs}, nil
 }
 
 // pruneOldTier notes the outside CVEs the pass reached and drops the ones the tier keeps no longer: the rows not reached within
@@ -209,11 +237,25 @@ func (s *Service) OldTierLoading(ctx context.Context) (bool, error) {
 	if s.Reach == nil {
 		return false, nil
 	}
+	if on, err := s.oldFeedsOn(ctx); err != nil || !on {
+		return false, err // a fill cannot finish while a feed it reads is off: nothing says it is loading
+	}
 	c, err := s.st.nvdCursor(ctx, selectorOldTier)
 	if err != nil || c == nil || c.Mode != modeDone {
 		return err == nil, err
 	}
 	return s.oldTierOwed(ctx, s.now())
+}
+
+// oldFeedsOn says both feeds the fill reads, the CVE records and nvd-recent, are on.
+func (s *Service) oldFeedsOn(ctx context.Context) (bool, error) {
+	for _, id := range []string{cveOrgFeedID, recentFeedID} {
+		src, err := s.st.source(ctx, id)
+		if err != nil || !src.Enabled {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // oldTierOwed says a fill of the tier is due now: a pass counted every device since the start (Deps.Reach ok), no fill is under way, and
@@ -243,7 +285,7 @@ func (s *Service) oldTierOwed(ctx context.Context, now time.Time) (bool, error) 
 		return false, err
 	}
 	for _, p := range r.Products {
-		if !scope[p] {
+		if !scope[clipScope(p)] {
 			return true, nil
 		}
 	}
@@ -271,11 +313,17 @@ func (s *Service) startOldTier(ctx context.Context, now time.Time) error {
 	})
 }
 
+// clipScope is a product name as feeds_old_scope keeps it: at most 200 bytes, cut on a character boundary. Both the write and the
+// comparison use it, so a long name is found again and owes no second fill.
 func clipScope(p string) string {
-	if len(p) > 200 {
-		return p[:200]
+	if len(p) <= 200 {
+		return p
 	}
-	return p
+	n := 200
+	for n > 0 && !utf8.RuneStart(p[n]) {
+		n--
+	}
+	return p[:n]
 }
 
 // oldTierPhase is where a fill stands: modeFill (the CVE Program's list), modeWalk (NVD's copy), modeDone or "" (none).
@@ -335,7 +383,11 @@ func (s *Service) oldNVDOwed(ctx context.Context) (owed bool, since time.Time, e
 		return false, time.Time{}, err
 	}
 	_, ok, err := s.reach(ctx)
-	return ok, c.From, err
+	if err != nil || !ok {
+		return false, c.From, err
+	}
+	on, err := s.oldFeedsOn(ctx)
+	return on, c.From, err
 }
 
 // oldTierRecordsDone moves a fill whose first phase (the CVE Program's list) just ended to the second (NVD's copy).
@@ -392,11 +444,13 @@ func (s *Service) dropOldTier(ctx context.Context, now time.Time) error {
 		if err != nil {
 			return fmt.Errorf("feeds: drop old tier: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve WHERE cve IN (SELECT cve FROM feeds_cve_old) AND cve NOT IN (SELECT value FROM json_each(?))`, string(held)); err != nil {
-			return fmt.Errorf("feeds: drop old tier: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve_old`); err != nil {
-			return fmt.Errorf("feeds: drop old tier: %w", err)
+		if !w.EveryAge { // every age reported: the window keeps these rows by rule, only the mark of the fill goes
+			if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve WHERE cve IN (SELECT cve FROM feeds_cve_old) AND cve NOT IN (SELECT value FROM json_each(?))`, string(held)); err != nil {
+				return fmt.Errorf("feeds: drop old tier: %w", err)
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve_old`); err != nil {
+				return fmt.Errorf("feeds: drop old tier: %w", err)
+			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_nvd_cursor WHERE selector = ?`, selectorOldTier); err != nil {
 			return fmt.Errorf("feeds: drop old tier: %w", err)

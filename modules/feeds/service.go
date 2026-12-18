@@ -146,6 +146,9 @@ type Service struct {
 	idleMu     sync.Mutex
 	distroIdle map[string]bool // The distribution feeds the last check found no device for
 
+	started         time.Time   // when this service was built: the start of the box, for the old tier's fallback (pruneReachOf)
+	oldTierFallback atomic.Bool // the last prune ran the plain rule because no pass counted every device (said in nvd-recent's note)
+
 	nvdMu    sync.Mutex
 	nvdAsked map[string]time.Time // when each CVE was last asked of NVD by id (fetchMissing)
 	nvd      *nvdRun              // the NVD pull running now, or paused to go on later; nil when none
@@ -193,7 +196,7 @@ func NewService(d Deps) (*Service, error) {
 	}
 	st := NewStore(d.DB)
 	st.zone = d.Zone
-	return &Service{Deps: d, st: st, locks: map[string]*feedGate{}}, nil
+	return &Service{Deps: d, st: st, locks: map[string]*feedGate{}, started: d.Clock()}, nil
 }
 
 // Store gives other modules the read methods (VulnByCVE, VulnsByProductKey, HasTemplate, IOCLookup, KevPairs).
@@ -247,7 +250,7 @@ func (s *Service) maintain(ctx context.Context, now time.Time) error {
 
 // prune is the retention rule with the old tier: Deps.Reach says which older CVEs a pass counted.
 func (s *Service) prune(ctx context.Context, now time.Time, pinned []string) error {
-	reach, err := s.pruneReachOf(ctx)
+	reach, err := s.pruneReachOf(ctx, now)
 	if err != nil {
 		return err
 	}

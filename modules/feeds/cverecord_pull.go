@@ -1030,15 +1030,20 @@ func readArchived(e archiveEntry, body func() ([]byte, error), k recordKeep, run
 	case err != nil:
 		return CVERecord{}, false, err
 	}
+	older := false // not held and older than the window: read only for the old tier
 	if !k.have[e.CVE] {
 		// a record older than the window is read only for the old tier (oldtier.go): the one it admits is of a product the devices run
-		if pub, ok := recordPublished(b); !ok || pub.Before(k.cutoff) && (k.old.keep == nil || pub.Before(k.old.floor)) {
+		pub, ok := recordPublished(b)
+		if !ok || pub.Before(k.cutoff) && (k.old.keep == nil || pub.Before(k.old.floor)) {
 			return CVERecord{}, false, nil
 		}
+		older = pub.Before(k.cutoff)
 	}
 	rec, err := ParseCVERecord(b, e.CVE)
 	if err != nil {
-		run.unreadable++
+		if !older { // a legacy record the tier only looked at is no unreadable record of the catalogue
+			run.unreadable++
+		}
 		return CVERecord{}, false, nil
 	}
 	return rec, k.keeps(rec), nil

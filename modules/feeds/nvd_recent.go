@@ -604,6 +604,9 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 	} else if rp.mirrorWhy != "" {
 		line += " NVD's copy on GitHub was not used (" + rp.mirrorWhy + "); Vedette read NVD's API instead."
 	}
+	if s.oldTierFallback.Load() {
+		line += " Older CVEs of your devices' software are not kept: no pass has counted every device yet."
+	}
 	s.mirrorTidy(ctx, now)
 	p.out.Note = strings.TrimSpace(line + " " + p.out.Note)
 	p.kevRanges, p.kevRangesFirst, p.catalogueRanges = rp.kevChanged, rp.kevFirst, rp.catalogue

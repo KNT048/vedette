@@ -364,8 +364,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   of such a product the day it changes; the CVE Program's change log never fetches an older CVE by its ID. **Gap.** NVD's data older than
   `recentMaxSpan` fills the window again, and the tier's CVEs no list or pin keeps are dropped with the mark of the fill, so it fills again; a
   pinned older CVE keeps its rows until the daily update replaces them. **By ID, never.** An older CVE kept for the devices' software is
-  never chosen for a by-ID request by an automatic path (NVD's `cveId`, a CVE record's path, a reference page): `askable` and
-  `publicListedSQL` never add the tier. A person's own check may ask. The timing of a fill tells an observer the inventory changed
+  never chosen for a by-ID request by an automatic path (NVD's `cveId`, a CVE record's path, a reference page, the fix history, Red Hat's
+  documents): `askable` and `publicListedSQL` never add the tier, except the few random older CVEs the check of NVD's copy asks NVD for once per load,
+  chosen from the copy without the inventory. A person's own check may ask. `TestOldTier_HistoryAndVEXNeverTakeATierCVE`.
+  The whole list's records older than the window are read only while a fill reads it (`recordKeepOf`); any other read keeps the cheap skip, and an
+  older record that does not parse is never counted unreadable. With no pass that counted every device within three days of the start, or with
+  findings off (`ErrNoReach`), the prune is the plain rule again and nvd-recent's note says so (`TestOldTier_PruneFallsBackWhenNoPassCounts`). The
+  coverage and the walk wait for a fill only while the CVE records feed and nvd-recent are both on (`TestOldTier_LoadingOnlyWhileBothFeedsAreOn`).
+  Above the ceiling the oldest published go first, a pinned one stays (`TestOldTier_CeilingDropsTheOldestFirst`). The timing of a fill tells an observer the inventory changed
   (PRIVACY.md); no new host, nothing new leaves. `Store.OldTierFilled` is the end of the last fill (findings tells the rises it brings as one
   first-run summary). `TestOldTier_PruneKeepsReachedForSevenDays`, `_NotReachedYetDefersPrune`, `_TenYearFloor`, `_FillAdmitsByProductOnly`,
   `_FillOwedOnAGainedProductNotAPackage`, `_DailyUpdateAdmitsAChangedOldRecord`, `_GapDropsAndRefills`, `_RollbackCascadeOwesAFill`,

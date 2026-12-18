@@ -32,6 +32,9 @@ func StatementScheme(r Range) (s *versionscheme.Scheme, sp versionscheme.Span, u
 		return nil, versionscheme.Span{}, false, false
 	}
 	s, sp, _, ok = rangeScheme(r)
+	if sp.Words { // a range read from words only ever says "affected": it supports no "not affected" (a model's, an unaffected range's)
+		return nil, versionscheme.Span{}, false, false
+	}
 	return s, sp, r.Unaffected(), ok
 }
 
@@ -49,6 +52,7 @@ func rangeScheme(r Range) (s *versionscheme.Scheme, sp versionscheme.Span, fixed
 		return nil, versionscheme.Span{}, nil, false
 	}
 	switch {
+	case sp.Words: // words state no fixed release (the row's own Fixed is the end it was written with: "22.2*")
 	case r.Fixed != "" && sp.End != nil && !sp.EndIncl && (r.Fixed == r.EndExcl):
 		fixed = sp.End
 	case r.Fixed != "":

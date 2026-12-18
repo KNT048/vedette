@@ -109,6 +109,10 @@ func inventoryJobs(d deps) []jobs.Job {
 	// heard for 30 days, that a person rejected or that the gate table no longer applies is withdrawn, INV-67); not housekeeping:
 	// it decides what a device's identity shows, so it runs only while the inventory is on.
 	identityLapse := jobs.Job{Module: "inventory", Name: "identity-lapse", Every: 6 * time.Hour, Run: svc.IdentityLapse}
+	// passive-kind-prune deletes the types devices announced and were not heard announcing for 30 days, and folds each device again
+	// (its type falls back to the next source or to unknown); not housekeeping: it deletes by the silence of the device, and while
+	// the inventory is off nothing is heard.
+	passiveKindPrune := jobs.Job{Module: "inventory", Name: "passive-kind-prune", Every: 6 * time.Hour, Run: svc.PrunePassiveKinds}
 	// ai-identity has the customer's AI read what the devices no other layer names say about themselves and applies the result as the
 	// source "ai" (INV-68); it runs every hour and after each pass of the suggestions, whose applied values rank above it.
 	// A person's undone "Not this", an admin's reset of an AI field and the source switched on wake it at once (OnReapply): the wakes
@@ -134,7 +138,7 @@ func inventoryJobs(d deps) []jobs.Job {
 		}
 		return err
 	}}
-	return []jobs.Job{prune, saysPrune, identityLapse, aiIdentity, recogPass, {Module: "inventory", Name: "box", Every: inventory.BoxEvery, Run: func(ctx context.Context) error {
+	return []jobs.Job{prune, saysPrune, identityLapse, passiveKindPrune, aiIdentity, recogPass, {Module: "inventory", Name: "box", Every: inventory.BoxEvery, Run: func(ctx context.Context) error {
 		// The machine's name, not the container's (#471). No answer from the host since core started: keep the row's name rather
 		// than write "vedette" over it.
 		host, ok := d.BoxName.Get(ctx)

@@ -38,7 +38,8 @@ func schemedRows(t testing.TB, scheme, product string, spans ...[3]string) []Sch
 		if !ok {
 			t.Fatalf("%s: span %v does not read", scheme, x)
 		}
-		out = append(out, SchemedRange{Product: product, Scheme: s, Span: sp, Origin: RangeCNA}) // a CVE record's rows
+		// a CVE record's rows; one read from words is unread too, and raises (cmd/vedette schemedRange)
+		out = append(out, SchemedRange{Product: product, Scheme: s, Span: sp, Origin: RangeCNA, Unread: sp.Words})
 	}
 	return out
 }

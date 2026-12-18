@@ -37,8 +37,9 @@ var appliedNames = []string{"SetApplied", "setApplied", "ApplyIdentity", "Effect
 	"rejectedOf", "RejectApplied", "UndoRejectApplied", "IdentityGates", "ResetIdentityGate", "IdentityLapse", "WithdrawSource", "moveApplied",
 	"recheckApplied", "admit", "atOrBelow", "SourceRecog", "SourceAI", "appliedSources", "fieldDemoted", "gates", "appliedGates",
 	"applyRecog", "reapplyRecog", "recogApplied", "appliedShown", "appliedShownAll", "AppliedIdentity", "AppliedShown", "AIIdentityPass", "OnReapply", "reapplied",
-	// the readers that return what a page shows from an applying source, and the field that carries it (Device.ShownApplied, Detail.ShownApplied)
-	"DevicesPage", "DetailPage", "ExportCSV", "ShownApplied"}
+	// the readers that return what a page shows from an applying source, and the field that carries it (Device.ShownApplied,
+	// Detail.ShownApplied, ListRow.ShownApplied); listPage builds the Devices list's answer from DevicesPage
+	"DevicesPage", "DetailPage", "ExportCSV", "ShownApplied", "listPage", "ListPage", "ListRow"}
 
 // appliedUsers: "path" is every function of the file, "path:Func" one function ("(decl)": the declarations outside functions).
 var appliedUsers = []string{
@@ -64,6 +65,8 @@ var appliedUsers = []string{
 	"modules/inventory/reads.go:DetailPage",                                             // the device page shows it
 	"modules/inventory/reads.go:Name",                                                   // the page's name reads the effective identity (a row of DevicesPage only)
 	"modules/inventory/types.go:(decl)",                                                 // Device.ShownApplied, Detail.ShownApplied (set by the page and the export only)
+	"modules/inventory/devicelist.go:(decl)",                                            // ListRow.ShownApplied, the Devices list's answer
+	"modules/inventory/devicelist.go:listPage",                                          // copies a row's applied identity into the list's answer
 	"modules/inventory/csv.go:ExportCSV",                                                // the export's maker, model and not_confirmed
 	"modules/inventory/handlers.go:InventoryPostInventoryDevicesIDIdentityFieldNotThis", // a person's Not this of an applied value
 	"modules/inventory/handlers.go:InventoryPostInventoryDevicesIDIdentityFieldNotThisUndo",

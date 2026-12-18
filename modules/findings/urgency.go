@@ -148,7 +148,7 @@ const (
 //   - a rise that a first load brought, inside FirstRunWindow after that load, is a line of that load's summary: T before the day of
 //     the box's install (key "install"); a reason that came with its source's first load (key: the source and the load's day); a
 //     finding the catalogue's first load made, with T before that load's day (key: "catalogue" and the day); a finding first seen since
-//     the day of a load of the older CVEs (Loads.OldTier), with T before that day (key: "older" and the day). A reason first seen
+//     the day before a load of the older CVEs (Loads.OldTier; the pass that found it may be a day older than the load's end), with T before that day (key: "older" and the day). A reason first seen
 //     after its load is news, also inside the window;
 //   - else it is news when T or the finding itself is within RecentKEV (a late range or a device added later makes a new finding of
 //     an old flaw: news);
@@ -175,7 +175,7 @@ func Tell(f Finding, r Rating, now time.Time, loads Loads) (Telling, string) {
 		return TellFirstRun, newest.Source + "-" + newest.LoadedAt.UTC().Format("20060102")
 	case inWindow(loads.Catalogue) && t.Before(day(loads.Catalogue)) && !f.FirstSeen.Before(day(loads.Catalogue).Add(-24*time.Hour)):
 		return TellFirstRun, "catalogue-" + loads.Catalogue.UTC().Format("20060102")
-	case inWindow(loads.OldTier) && t.Before(day(loads.OldTier)) && !f.FirstSeen.Before(day(loads.OldTier)):
+	case inWindow(loads.OldTier) && t.Before(day(loads.OldTier)) && !f.FirstSeen.Before(day(loads.OldTier).Add(-24*time.Hour)):
 		return TellFirstRun, "older-" + loads.OldTier.UTC().Format("20060102")
 	}
 	latest := t

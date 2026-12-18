@@ -42,7 +42,7 @@ describe('Settings → Diagnostics', () => {
   })
 
   it('names the distribution pairs a pass missed, and says when a pass counted before these measures', async () => {
-    server.use(http.get(`${API}/findings/coverage`, () => HttpResponse.json({ at: '2026-11-20T09:00:00.000Z', devices: 1, lines: 2, pairs: 3, outside_window: 0, decided: [],
+    server.use(http.get(`${API}/findings/coverage`, () => HttpResponse.json({ at: '2026-11-20T09:00:00.000Z', devices: 1, lines: 2, pairs: 3, outside_window: 0, older_loading: false, decided: [],
       possible: [], identity: [], no_fix: [], unjudged: null,
       distro_missed: { pairs: 4, exploited: 1, packages: [{ distro: 'debian', release: '13', package: 'openssl', pairs: 3 }, { distro: 'ubuntu', release: '26.04', package: 'curl', pairs: 1 }] } })))
     renderApp('/settings/diagnostics')
@@ -51,8 +51,24 @@ describe('Settings → Diagnostics', () => {
     expect(within(section).getAllByText('Counted from the next full check.').length).toBeGreaterThan(0)
   })
 
+  it('says the older CVEs of the devices\' software are still loading while their first fill is owed', async () => {
+    const body = (loading: boolean) => ({ at: '2026-11-20T09:00:00.000Z', devices: 1, lines: 2, pairs: 3, outside_window: 0, older_loading: loading, decided: [],
+      possible: [], identity: [], no_fix: [], unjudged: null, distro_missed: null })
+    server.use(http.get(`${API}/findings/coverage`, () => HttpResponse.json(body(true))))
+    renderApp('/settings/diagnostics')
+    expect(await screen.findByText(/still loading the older CVEs of the software your devices run/, {}, T)).toBeInTheDocument()
+  })
+
+  it('says nothing of a load of older CVEs once it is done', async () => {
+    server.use(http.get(`${API}/findings/coverage`, () => HttpResponse.json({ at: '2026-11-20T09:00:00.000Z', devices: 1, lines: 2, pairs: 3, outside_window: 0, older_loading: false, decided: [],
+      possible: [], identity: [], no_fix: [], unjudged: null, distro_missed: null })))
+    renderApp('/settings/diagnostics')
+    await screen.findByText(/^Last check /, {}, T)
+    expect(screen.queryByText(/still loading the older CVEs/)).not.toBeInTheDocument()
+  })
+
   it('a cause counted before the matcher named its reasons says when they come instead of a blank cell', async () => {
-    server.use(http.get(`${API}/findings/coverage`, () => HttpResponse.json({ at: '2026-11-20T09:00:00.000Z', devices: 1, lines: 2, pairs: 3, outside_window: 0, decided: [],
+    server.use(http.get(`${API}/findings/coverage`, () => HttpResponse.json({ at: '2026-11-20T09:00:00.000Z', devices: 1, lines: 2, pairs: 3, outside_window: 0, older_loading: false, decided: [],
       possible: [{ cause: 'version_needed', count: 2, details: [] }, { cause: 'other_dropped', count: 1, details: [] }], identity: [], no_fix: [], unjudged: null, distro_missed: null })))
     renderApp('/settings/diagnostics')
     await open(/^Decided and [\w ]+, by source$/)
@@ -75,7 +91,7 @@ describe('Settings → Diagnostics', () => {
   })
 
   it('orders decided rows before undecided ones and counts a share of nothing as 0', () => {
-    const rows = coverageRows({ at: null, devices: 0, lines: 0, pairs: 3, outside_window: 0, decided: [{ by: 'nvd', affected: 1, not_affected: 1 }], possible: [{ cause: 'other_dropped', count: 1, details: [] }], identity: [], no_fix: [], unjudged: null, distro_missed: null })
+    const rows = coverageRows({ at: null, devices: 0, lines: 0, pairs: 3, outside_window: 0, older_loading: false, decided: [{ by: 'nvd', affected: 1, not_affected: 1 }], possible: [{ cause: 'other_dropped', count: 1, details: [] }], identity: [], no_fix: [], unjudged: null, distro_missed: null })
     expect(rows.map((r) => [r.outcome, r.name, r.pairs])).toEqual([['decided', 'nvd', 2], ['undecided', 'other_dropped', 1]])
     expect(share(1, 0)).toBe('0%')
     expect(share(1, 3)).toBe('33.3%')

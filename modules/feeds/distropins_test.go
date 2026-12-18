@@ -11,7 +11,7 @@ import (
 
 // A distribution pull keeps the rows of a CVE a finding pins (Deps.Pins) for the devices' packages, whatever the CVE's age: findings
 // judges a package finding by the distribution's word after its CVE grew older than the reporting window, so the pull must not drop
-// that word. An older CVE no finding pins stays out (the window is not widened).
+// that word. So does it for an older CVE the old tier keeps for the devices' software: every CVE of the catalogue has its rows (INV-22a).
 func TestDistroPullKeepsTheRowsOfAPinnedOldCVE(t *testing.T) {
 	t.Parallel()
 	const old = "CVE-2020-0003" // debianTierJSON's curl row; published 2020, on no exploited list
@@ -20,7 +20,7 @@ func TestDistroPullKeepsTheRowsOfAPinnedOldCVE(t *testing.T) {
 		pins []string
 		want int
 	}{
-		{"no finding pins it", nil, 0},
+		{"the catalogue holds it and no finding pins it", nil, 1},
 		{"a finding pins it", []string{old}, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {

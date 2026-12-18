@@ -48,7 +48,11 @@ func urgencySources(d *deps) findings.UrgencySources {
 				return findings.Loads{}, err
 			}
 			catalogue, err := facts.CatalogueLoaded(ctx)
-			return findings.Loads{Install: install, Catalogue: catalogue}, err
+			if err != nil {
+				return findings.Loads{}, err
+			}
+			old, err := facts.OldTierFilled(ctx)
+			return findings.Loads{Install: install, Catalogue: catalogue, OldTier: old}, err
 		},
 	}
 }

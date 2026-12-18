@@ -190,8 +190,7 @@ func (s *Store) recentProducts(ctx context.Context, cve string) ([]string, bool,
 }
 
 // tierCVEs lists the catalogue's CVEs the match pass reads (the distribution feeds keep their rows of the devices' packages for these,
-// DistroWant.Tier): the match pass's own set (the wiring's MatchSet: a CVE of the catalogue that OutsideWindow does not set aside),
-// whether NVD has analysed it yet or not, so a pair the matcher reaches never lacks the distribution's word because the pull left its
+// DistroWant.Tier): every CVE of the catalogue (readSQL), whether NVD has analysed it yet or not, so a pair the matcher reaches never lacks the distribution's word because the pull left its
 // CVE out. The pull adds the CVEs a finding pins (Deps.Pins), which the match pass reads on that finding's line whatever their age
 // (findings M-15). ready is false while nvd-recent is not loaded: the set is then what the catalogue holds now (it never shrinks below what the
 // match pass reads), and the pull keeps no record of the packages it kept them for, so the pull after the load runs in full
@@ -221,14 +220,11 @@ func (s *Store) tierCVEs(ctx context.Context, now time.Time) (map[string]bool, b
 	return out, st.Recent == TierReady, rows.Err()
 }
 
-// readSQL is the CVEs of the catalogue (feeds_cve: every CVE with ranges or on an exploited list has a row) the reporting window lets
-// the match pass read: every one but those OutsideWindow sets aside (published before the window and kept by no exploited-list entry,
-// exploited signal or recent public exploit; a CVE with no date counts as recent); every one while every age is reported.
+// readSQL is the CVEs of the catalogue the distribution feeds keep their rows for: every one (feeds_cve: every CVE with ranges or on an
+// exploited list has a row), the older CVEs the old tier keeps for the devices' software included, whether the window sets them aside
+// or not (INV-22a): a pair the matcher reaches, an older CVE of a device's package among them, never lacks the distribution's word.
 func (w Window) readSQL() string {
-	if w.EveryAge {
-		return `SELECT cve FROM feeds_cve`
-	}
-	return `SELECT cve FROM feeds_cve WHERE published IS NULL OR published >= ` + w.since() + ` OR cve IN (` + w.keptSQL() + `)`
+	return `SELECT cve FROM feeds_cve`
 }
 
 // hasTierCVEs says whether tierCVEs would list any CVE, without reading them.

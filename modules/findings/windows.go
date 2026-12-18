@@ -607,10 +607,14 @@ func winEval(c CPE, r VersionRange, d winDev) (Tri, VersionRange, int) {
 }
 
 // winNamed says whether any entry of the list names the release NVD calls product (review H2: a release NVD has never named, or a
-// name this table has wrong, is never ruled out by the entries that name only others).
+// name this table has wrong, is never ruled out by the entries that name only others). An entry outside the reporting window does not
+// count (a release only older CVEs name is still one NVD has not named for the entries judged now).
 func winNamed(vulns []Vuln, product string) bool {
 	needle := ":microsoft:" + product + ":"
 	for _, v := range vulns {
+		if v.OutsideWindow {
+			continue // an older CVE (feeds old tier) never widens what the entries inside the window are judged by
+		}
 		for _, af := range v.Affected {
 			if strings.Contains(af.CPE, needle) {
 				return true
@@ -812,6 +816,9 @@ func winUnpinned(c CPE, d winDev) bool {
 func winBuildMonth(vulns []Vuln, d winDev) winBuild {
 	own, other, otherLow := map[monthKey]int{}, map[monthKey]int{}, map[monthKey]int{}
 	for _, v := range vulns {
+		if v.OutsideWindow {
+			continue // the month a build carries is read from the entries inside the window, as before older CVEs were kept
+		}
 		for _, af := range v.Affected {
 			if !strings.Contains(af.CPE, ":microsoft:windows") {
 				continue // not a Windows row: no parse (review r2 #4 of #806: 6x faster on the whole list)

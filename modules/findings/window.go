@@ -159,3 +159,23 @@ func sureOld(m Match, in swInfo, v Vuln, now time.Time) bool {
 	}
 	return !v.Published.IsZero() && !v.Published.Before(now.AddDate(-EvidenceAge, 0, 0))
 }
+
+// Reach is what a pass over every device read, for feeds' older CVEs (Service.Reached): the CVEs of the pass's match set, whether a
+// range's product is one the devices run (MatchScope.KeepOld) and the products' names (MatchScope.Products).
+type Reach struct {
+	CVEs     []string
+	Keep     func(vendor, product string, record bool) bool
+	Products []string
+}
+
+// reached hands feeds what a pass that counted every device read.
+func (s *Service) reached(sc MatchScope, vulns []Vuln) {
+	if s.cfg.Reached == nil {
+		return
+	}
+	cves := make([]string, len(vulns))
+	for i := range vulns {
+		cves[i] = vulns[i].CVE
+	}
+	s.cfg.Reached(Reach{CVEs: cves, Keep: sc.KeepOld, Products: sc.Products()})
+}

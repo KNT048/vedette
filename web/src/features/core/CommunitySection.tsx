@@ -16,14 +16,21 @@ import { errorText } from '@/lib/errorText'
 
 type Community = PrivacyState['community']
 
-/** The example of what one submission carries, as it would be sent: shown at first-run setup and under Privacy (flow 17). */
-export function CommunityExample({ example }: { example: Record<string, unknown> }) {
+/** The example of what one submission carries, as it would be sent: shown at first-run setup and under Privacy (flow 17); with the
+ *  example of a submission of software identifications when given. */
+export function CommunityExample({ example, identity }: { example: Record<string, unknown>; identity?: Record<string, unknown> }) {
   const { t } = useTranslation('core')
   return (
     <details className="rounded-md border border-rule p-2">
       <summary className="cursor-pointer text-meta font-medium">{t('privacy.community.example')}</summary>
       <InfoLine className="mt-2 text-meta text-muted" topic={t('privacy.community.example')} info={t('privacy.community.exampleInfo')}>{t('privacy.community.exampleLine')}</InfoLine>
       <pre className="mt-2 max-h-72 overflow-auto rounded bg-sunken p-2 font-mono text-caption leading-snug" data-testid="community-example">{JSON.stringify(example, null, 2)}</pre>
+      {identity ? (
+        <>
+          <p className="mt-3 text-meta text-muted">{t('privacy.community.exampleIdentityLine')}</p>
+          <pre className="mt-2 max-h-72 overflow-auto rounded bg-sunken p-2 font-mono text-caption leading-snug" data-testid="community-identity-example">{JSON.stringify(identity, null, 2)}</pre>
+        </>
+      ) : null}
     </details>
   )
 }
@@ -61,6 +68,8 @@ export function CommunitySection({ c }: { c: Community }) {
     }
   }
   const last = c.last_submission
+  const idLast = c.last_identity_submission
+  const idFeed = c.identity_feed
   return (
     <SettingsGroups className="my-8">
     <SettingsGroup id="community" title={t('privacy.community.title')} description={t('privacy.community.desc')} info={t('privacy.community.info')}>
@@ -89,14 +98,27 @@ export function CommunitySection({ c }: { c: Community }) {
             : t(`privacy.community.last.${last.status}`, { at: fmtDateTime(last.at), items: last.items, accepted: last.accepted, rejected: last.rejected })}
           {last?.message && c.relay_url && c.share ? <span className="block text-muted">{last.message}</span> : null}
           {c.share && c.relay_url && c.next_due ? <span className="block text-muted">{t('privacy.community.next', { at: fmtDateTime(c.next_due) })}</span> : null}
+          {c.share && c.relay_url ? (
+            <span className="block text-muted" data-testid="community-identity-last">
+              {idLast ? t(`privacy.community.identityLast.${idLast.status}`, { at: fmtDateTime(idLast.at), items: idLast.items, accepted: idLast.accepted, rejected: idLast.rejected })
+                : t('privacy.community.identityNone')}
+            </span>
+          ) : null}
         </p>
         <p className="text-meta" data-testid="community-feed-state">
           {!c.feed ? t('privacy.community.feedOff')
             : !c.last_feed ? t('privacy.community.feedNone')
             : c.last_feed.error ? t('privacy.community.feedError', { at: fmtDateTime(c.last_feed.at), error: c.last_feed.error })
             : t('privacy.community.feedOk', { at: fmtDateTime(c.last_feed.at), version: c.last_feed.version, items: c.last_feed.items, matched: c.last_feed.matched })}
+          {c.feed ? (
+            <span className="block text-muted" data-testid="community-identity-feed">
+              {!idFeed ? t('privacy.community.identityFeedNone')
+                : idFeed.error ? t('privacy.community.identityFeedError', { at: fmtDateTime(idFeed.at), error: idFeed.error })
+                : t('privacy.community.identityFeedOk', { at: fmtDateTime(idFeed.at), version: idFeed.version, items: idFeed.items, matched: idFeed.matched })}
+            </span>
+          ) : null}
         </p>
-        <CommunityExample example={c.example} />
+        <CommunityExample example={c.example} identity={c.example_identity} />
       </div>
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent title={t('privacy.community.relayDialog')} description={t('privacy.community.relayDialogDesc')}>

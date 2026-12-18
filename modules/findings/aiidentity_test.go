@@ -19,12 +19,17 @@ type fakeIdentifier struct {
 	failing  int   // the next calls that fail (a bad answer, a provider error), after reaching the provider
 	err      error // every call stops with it (a budget, no profile)
 	private  []string
+	examples map[string]string // ExampleCVE's answer by "kind:vendor:product"
 	sent     []IdentifyRequest
 }
 
 func (f *fakeIdentifier) Products(context.Context) ([]CatalogueName, error) { return f.products, nil }
 
 func (f *fakeIdentifier) PrivateNames(context.Context) ([]string, error) { return f.private, nil }
+
+func (f *fakeIdentifier) ExampleCVE(_ context.Context, kind, vendor, product string) (string, error) {
+	return f.examples[kind+":"+vendor+":"+product], nil
+}
 
 func (f *fakeIdentifier) Identify(_ context.Context, _ string, req IdentifyRequest) (IdentifyAnswer, error) {
 	f.sent = append(f.sent, req)

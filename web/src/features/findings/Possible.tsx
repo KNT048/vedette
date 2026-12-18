@@ -201,7 +201,8 @@ export function AiReadReject({ check }: { check: PossibleCheck }) {
 }
 
 /** "Identified by AI as <title>" on a finding opened through the AI's identification of its software (no standard data names it): the
- *  AI's reason and model behind the info icon; "Identified from package metadata as <title>" when the package's own metadata chose it,
+ *  AI's reason and model behind the info icon; "Identified by AI on another Vedette box as <title>" when the signed community feed gave
+ *  the product because this box's AI has not answered for the name; "Identified from package metadata as <title>" when the package's own metadata chose it,
  *  with the fields that pointed at the vendor, and "Identified as <title> by <person>" once a person confirmed that product for the
  *  line. Its "Not this product" is AiIdentityReject and its "Confirm product" or Undo AiIdentityConfirm, among the page's actions. */
 export function AiIdentityBadge({ identity }: { identity: AiIdentity }) {
@@ -226,6 +227,16 @@ export function AiIdentityBadge({ identity }: { identity: AiIdentity }) {
         <Chip tone="accent">{t('identity.byMetadata', { title: identity.title })}</Chip>
         <InfoTip topic={t('identity.topicMetadata')}>
           <p>{t('identity.infoMetadata', { title: identity.title, product: `${identity.vendor}:${identity.product}`, reason: identity.reason })}</p>
+        </InfoTip>
+      </span>
+    )
+  }
+  if (identity.method === 'ai_shared') {
+    return (
+      <span className="inline-flex items-center gap-1" data-testid="shared-identity">
+        <Chip tone="accent" icon={Users}>{t('identity.byShared', { title: identity.title })}</Chip>
+        <InfoTip topic={t('identity.topicShared')}>
+          <p>{t('identity.infoShared', { title: identity.title, product: `${identity.vendor}:${identity.product}` })}</p>
         </InfoTip>
       </span>
     )

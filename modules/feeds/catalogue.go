@@ -889,6 +889,39 @@ func (s *Store) CatalogueProducts(ctx context.Context) ([]CatalogueProduct, erro
 	return out, rows.Err()
 }
 
+// ExampleCVE is one catalogue CVE that names a product, chosen the same way for the same catalogue: kind "cpe" is a range's CPE names
+// (NVD's rows first), "record" a CVE record's product key (a range with no CPE), "kev" an exploited-list entry's own vendor and product
+// compared as productid.Key writes them (lower case, trimmed; CISA's list first). Among them one on an exploited list first, then the
+// lowest id (year, then number). "" when none names it. A shared software identification carries it so the feed's aggregator can check
+// the product exists in the public data.
+func (s *Store) ExampleCVE(ctx context.Context, kind, vendor, product string) (string, error) {
+	const order = `CAST(substr(cve, 5, 4) AS INTEGER), CAST(substr(cve, 10) AS INTEGER), cve`
+	var q string
+	switch kind {
+	case "cpe", "record":
+		op := "<>"
+		if kind == "record" {
+			op = "="
+		}
+		q = `SELECT cve FROM feeds_cve_range r WHERE vendor = ?1 AND product = ?2 AND cpe ` + op + ` ''
+			ORDER BY origin <> 'nvd', NOT EXISTS (SELECT 1 FROM feeds_kev k WHERE k.cve = r.cve), ` + order + ` LIMIT 1`
+	case "kev":
+		q = `SELECT cve FROM feeds_kev WHERE lower(trim(vendor)) = ?1 AND lower(trim(product)) = ?2
+			ORDER BY source_id <> 'cisa-kev', ` + order + ` LIMIT 1`
+	default:
+		return "", fmt.Errorf("feeds: example CVE: unknown kind %q", kind)
+	}
+	var cve string
+	err := s.db.Reader().QueryRowContext(ctx, q, vendor, product).Scan(&cve)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("feeds: example CVE: %w", err)
+	}
+	return cve, nil
+}
+
 // MatchName is the vendor and product a range names, as the matcher compares them with a device's software: a CPE's own names; for a
 // CVE record's product key (record), the product the catalogue knows by that name (core/productid ByRangeName), by its NVD name
 // when it has one, else by its own normalised name; a record key the catalogue does not know stays as it is. So a record that names

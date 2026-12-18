@@ -477,6 +477,11 @@ func (c softwareIdentifier) Identify(ctx context.Context, actor string, req find
 	return out, nil
 }
 
+// ExampleCVE is the catalogue's CVE for a shared identification's product key (feeds' ExampleCVE: the key kinds are the same words).
+func (c softwareIdentifier) ExampleCVE(ctx context.Context, kind, vendor, product string) (string, error) {
+	return c.feeds.ExampleCVE(ctx, kind, vendor, product)
+}
+
 // PrivateNames are every device's name and hostname, and every account's name, email address and the part of it before the @.
 func (c softwareIdentifier) PrivateNames(ctx context.Context) ([]string, error) {
 	var out []string

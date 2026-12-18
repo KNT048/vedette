@@ -198,6 +198,9 @@ type Asset struct {
 	// CatalogueProduct.key) and who said it: a finding opened through the AI's choice of one of them closes as that person's
 	// (identityRejectedBy); nil when none. Shared, never changed.
 	rejectedBy map[nameKey]map[string]string
+	// sharedGone tells a finding resting on a shared identification lost it to the feed, read from the same identities as the
+	// lines' products (withAIProducts); zero (never gone) when the match did not read them. Shared, never changed.
+	sharedGone sharedGone
 	// winList is the whole stored exploited list a Windows release row's build month is read from when
 	// the match gets only a part of it (Reconcile's backlog and recent writes); nil: the match's own list.
 	winList []Vuln
@@ -645,6 +648,9 @@ type IdentityNote struct {
 	// match read it as the line's own product; "" and zero otherwise.
 	ConfirmedBy string    `json:",omitempty"`
 	ConfirmedAt time.Time `json:",omitzero"`
+	// Shared: the product is the signed identity feed's (another Vedette box's AI chose it), used because this box's AI has not
+	// answered for the name; Method is IdentityAI. The API names it method ai_shared.
+	Shared bool `json:",omitempty"`
 }
 
 // Reading is one reading of a software row as the matcher compared it (Evidence.Read).
@@ -1404,6 +1410,9 @@ func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out 
 		if s.AIProduct.Method == IdentityMetadata {
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No catalogue names this package. " + oneLine(s.AIProduct.Basis, 300) +
 				" It is identified as " + clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + " from that metadata, which the package states itself.")
+		} else if s.AIProduct.Shared {
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No standard data names this software: the AI of another Vedette box identified it as " +
+				clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + ", shared through the signed community feed; this box's AI has not answered for it.")
 		} else {
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No standard data names this software: the AI identified it as " +
 				clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + " among the products of Vedette's catalogue.")

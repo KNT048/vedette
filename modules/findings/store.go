@@ -63,6 +63,8 @@ type identityDoc struct {
 	// ConfirmedBy and ConfirmedAt: IdentityNote's (a person confirmed the product for the line); absent otherwise.
 	ConfirmedBy string    `json:"confirmed_by,omitempty"`
 	ConfirmedAt time.Time `json:"confirmed_at,omitzero"`
+	// Shared: IdentityNote's (the identity feed's product, another box's AI chose it); absent otherwise.
+	Shared bool `json:"shared,omitempty"`
 }
 
 // readDoc is the JSON of Evidence.Read.
@@ -82,7 +84,7 @@ func newEvidenceDoc(e *Evidence) *evidenceDoc {
 		MitigationSilence: e.MitigationSilence}
 	if n := e.Identity; n != nil {
 		d.Identity = &identityDoc{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis,
-			ConfirmedBy: n.ConfirmedBy, ConfirmedAt: n.ConfirmedAt.UTC()}
+			ConfirmedBy: n.ConfirmedBy, ConfirmedAt: n.ConfirmedAt.UTC(), Shared: n.Shared}
 	}
 	if n := e.Hardware; n != nil {
 		d.Hardware = &hardwareDoc{Vendor: n.Vendor, Listed: slices.Clone(n.Listed), Model: n.Model, Kept: n.Kept}
@@ -115,7 +117,7 @@ func (d *evidenceDoc) evidence() *Evidence {
 		MitigationSilence: d.MitigationSilence}
 	if n := d.Identity; n != nil {
 		e.Identity = &IdentityNote{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis,
-			ConfirmedBy: n.ConfirmedBy, ConfirmedAt: n.ConfirmedAt}
+			ConfirmedBy: n.ConfirmedBy, ConfirmedAt: n.ConfirmedAt, Shared: n.Shared}
 	}
 	if n := d.Hardware; n != nil {
 		e.Hardware = &HardwareNote{Vendor: n.Vendor, Listed: slices.Clone(n.Listed), Model: n.Model, Kept: n.Kept}

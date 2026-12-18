@@ -114,7 +114,9 @@ func (h *APIHandlers) communityJSON(ctx context.Context, p privacySetting) (oas.
 	out := oas.CoreGetCorePrivacyOKCommunity{Share: v.Share, Feed: v.Feed, RelayURL: v.Relay, RelayDefault: v.RelayBuiltIn, RelayBuiltin: DefaultRelayURL,
 		NextDue:        oas.NilDateTime{Null: true},
 		LastSubmission: oas.NilCoreGetCorePrivacyOKCommunityLastSubmission{Null: true}, LastFeed: oas.NilCoreGetCorePrivacyOKCommunityLastFeed{Null: true},
-		Example: oas.CoreGetCorePrivacyOKCommunityExample{}}
+		LastIdentitySubmission: oas.NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission{Null: true},
+		IdentityFeed:           oas.NilCoreGetCorePrivacyOKCommunityIdentityFeed{Null: true},
+		Example:                oas.CoreGetCorePrivacyOKCommunityExample{}, ExampleIdentity: oas.CoreGetCorePrivacyOKCommunityExampleIdentity{}}
 	if !v.NextDue.IsZero() {
 		out.NextDue = oas.NewNilDateTime(v.NextDue)
 	}
@@ -132,18 +134,34 @@ func (h *APIHandlers) communityJSON(ctx context.Context, p privacySetting) (oas.
 		out.LastFeed = oas.NewNilCoreGetCorePrivacyOKCommunityLastFeed(oas.CoreGetCorePrivacyOKCommunityLastFeed{At: f.At, Version: nilText(f.Version),
 			Items: f.Items, Matched: f.Matched, Error: nilText(f.Error)})
 	}
-	b, err := json.Marshal(CommunityExample())
-	if err != nil {
+	if l := v.IdentityLast; l != nil {
+		out.LastIdentitySubmission = oas.NewNilCoreGetCorePrivacyOKCommunityLastIdentitySubmission(oas.CoreGetCorePrivacyOKCommunityLastIdentitySubmission{
+			At: l.At, Status: oas.CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus(l.Status), Items: l.Items, Accepted: l.Accepted,
+			Rejected: l.Rejected, Message: nilText(l.Message)})
+	}
+	if f := v.IdentityFeed; f != nil {
+		out.IdentityFeed = oas.NewNilCoreGetCorePrivacyOKCommunityIdentityFeed(oas.CoreGetCorePrivacyOKCommunityIdentityFeed{At: f.At,
+			Version: nilText(f.Version), Items: f.Items, Matched: f.Matched, Error: nilText(f.Error)})
+	}
+	if err := rawObject(CommunityExample(), out.Example); err != nil {
 		return out, err
 	}
-	var m map[string]json.RawMessage
-	if err := json.Unmarshal(b, &m); err != nil {
+	if err := rawObject(CommunityIdentityExample(), out.ExampleIdentity); err != nil {
 		return out, err
-	}
-	for k, raw := range m {
-		out.Example[k] = jx.Raw(raw)
 	}
 	return out, nil
+}
+
+// rawObject puts the JSON object of v into out, key by key.
+func rawObject[M ~map[string]jx.Raw](v any, out M) error {
+	m, err := apijson.Into[map[string]json.RawMessage](v)
+	if err != nil {
+		return err
+	}
+	for k, raw := range *m {
+		out[k] = jx.Raw(raw)
+	}
+	return nil
 }
 
 // greenboneOn is flow 16's state: on while Greenbone is enabled. Core does not read exposure's tables; the binary's

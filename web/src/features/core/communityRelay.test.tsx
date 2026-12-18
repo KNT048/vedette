@@ -34,6 +34,9 @@ describe('the shared research relay address', () => {
     expect(within(section).getByTestId('community-relay-origin')).toHaveTextContent('Built into Vedette')
     expect(within(section).getByRole('switch', { name: /Share researched product facts/ })).toBeChecked()
     expect(within(section).getByTestId('community-last')).toHaveTextContent(/Last sent /)
+    // the software identifications' own run and feed, beside the research's
+    expect(within(section).getByTestId('community-identity-last')).toHaveTextContent(/Software identifications last sent .*: 3 items, 3 accepted, 0 rejected\./)
+    expect(within(section).getByTestId('community-identity-feed')).toHaveTextContent(/Identity feed 2026\.11\.29\.1 checked .*: 420 identifications, 2 usable here\./)
 
     await u.click(within(section).getByRole('button', { name: 'Use another address' }))
     let dialog = await screen.findByRole('dialog')

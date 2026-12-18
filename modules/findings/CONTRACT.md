@@ -134,7 +134,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   closes an open finding as `patched` when something changed on the device (`version_moved`, `software_removed`, `distro_fixed`,
   `scan_clear`) and as `not_relevant` when only data changed (`data_corrected`), a person said the software is not installed
   (`not_installed`), an earlier release's close when the CVE left the reporting window (`outside_window`, M-15: no longer made) or the shared feed withdrew the only reading that
-  opened it (`shared_research_withdrawn`, P-14). The Handled list leaves out what Vedette closed by correcting its own match (`data_corrected` or `shared_research_withdrawn` by Vedette: never
+  opened it, or the shared identification it rested on no longer applies (`shared_research_withdrawn`, P-14, INV-63). The Handled list leaves out what Vedette closed by correcting its own match (`data_corrected` or `shared_research_withdrawn` by Vedette: never
   a flaw someone handled) unless asked (`corrections=true`), and counts it under the same filters (`HandledList.corrections`;
   `TestHandled_LeavesOutVedettesMatchCorrections`). When the match's proof explains Vedette's close (the distribution's fixed package release, its word on the package),
   the proof's sentence is the closing note, so the handled line says the real reason; the proof is that of the finding's own CVE and
@@ -152,7 +152,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   gate's proof of the new version is the credited close), or for an exit that is not data: the software removed, a person's "not
   installed", a person's "Not this product", a person's answer to or rejection of the AI's reading a finding of the AI's rests on
   (`checkedDetections` personSaid; such an exit is that person's close, `resolved_by` names them), the shared feed's withdrawal of
-  the only reading that opened it (`shared_research_withdrawn`, P-14; Vedette's close). The gate reads the line as the
+  the only reading that opened it, or of the shared identification it rested on (`shared_research_withdrawn`, P-14, INV-63; Vedette's close). The gate reads the line as the
   build the match read it as (`swInfo.build`): an agent's package row is its distribution's build of the device's release, a package
   release a person gave is the build of the distribution the device's stated OS names (`platformOS`) at its release there, any other
   row the upstream build, so a distribution's statement never closes an upstream install and the statement the match decided on
@@ -843,7 +843,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   nothing is closed, proved or asked on the AI's word. "Not this product" (`POST /findings/{id}/identity/reject`, operator, audit
   `findings.ai_identity_rejected`) stores a `rejected` row for the name that wins over the AI (the product is never offered for it
   again), drops the AI's choice and matches again at once the finding's device and every device whose last match had a line of that
-  name (the findings close `data_corrected`, resolved by that person: `goneVia`, `identityRejectedBy`). No AI: nothing runs, the lines stay `none` in the coverage. `TestAIIdentity_*`,
+  name (the findings close `data_corrected`, resolved by that person: `goneVia`, `identityRejectedBy`). No AI: nothing runs, and the lines stay `none` in the coverage unless the identity feed names their product (INV-63). `TestAIIdentity_*`,
   `TestIdentityCandidates`, `TestIdentityScrubber`, `TestAIIdentity_ADistributionsNativePackageIsNotTheAIs`.
 - **P-9m A vendor's package gets its product from its package metadata** (`metaidentity.go`), before the AI is asked. A packaged line
   the device's distribution did not build (not `swInfo.pkgBuilt`, its origin not `distribution`), with no CPE and no catalogue name, whose
@@ -2008,6 +2008,42 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   networks or its address in doubt, added by hand, its network scan turned off) is still reached by a check a person starts once they
   confirm it, and the line says so; an excluded address and never scan get their own words (nothing reaches them); a reason not
   known says nothing. `TestContract_WhySuspectedSaysAPickWithConsentReachesTheDevice`, scan `TestReach_PerDevice`.
+- **INV-63** **Software identifications are shared through the community feed, and a shared one never outranks this box's own AI or a
+  person** (`community_identity.go`; core INV-44i sends and receives; wire format `vedette.identity.v1`, `core/communityfeed`
+  `Identity`). **Out**: `SharedIdentities(since, limit)` gives, in mark order (`at`, then publisher and name: `identityMark`), the box's
+  own `fnd_identity` rows of kind `ai`, choice `product`, fit `exact`, made at least `shareHold` (72 hours) before the call
+  (`at <= now − shareHold` in the query, so the mark never passes a row still waiting), at most `limit` rows looked at. A row is held
+  back, and the mark moves past it, when a person's `rejected` row names its product for the name, when the box's scrubber
+  (`newScrubber(Identifier.PrivateNames)`) would change its publisher or name (a text is never changed to be sent), when the catalogue
+  no longer names its product, when the catalogue ties no CVE to its key (`Identifier.ExampleCVE`, feeds `ExampleCVE`: NVD's rows first,
+  then a CVE on an exploited list, then the lowest id; CISA's list first for an exploited-list key), or when the item fails
+  `communityfeed.Validate` (every word of publisher and name is the product's own or a closed generic word, `PublicIdentity`). The key
+  is the catalogue's (`catalogueKeys.of`): a CPE's names when a range names the product by a CPE, else a CVE record's product key, else
+  the exploited-list entry's own halves (`Kev`). An item carries only the cleaned publisher and name, the key, one CVE, `ModelFamily` and
+  the day: never `none` or `unsure`, the version, a device, the reason, the model id or the box. No Identifier: nothing
+  (`TestSharedIdentity_SentOnlyAfterTheHold`, `TestSharedIdentity_HeldBackRows`, `TestSharedIdentity_TheKeyKindFollowsTheCatalogue`).
+  **In**: `SetIdentityFeed(version, items)` keeps, in memory only (never in `fnd_identity`), the items of this box's
+  `IdentityKeyVersion` and kind `software` that are well formed with a contributor; two items that give one name different keys are both
+  dropped, then an item whose product shares no telling word with the name (`sharesNameWord`, the check of the box's own AI) is dropped;
+  `("", nil)` clears it. When a name's product changes or goes, the identity cache is dropped and every device whose last match had a
+  line of that name (`covers.withNames`) is matched again at once; it returns the number of names kept
+  (`TestSharedIdentity_ConflictsAndUnrelatedNamesAreDropped`). **Effect**: `aiProductOf` gives a line the feed's product
+  (`AIProduct.Shared`; method `ai`, so the coverage, `weakMethod`, the deferred grouping and `aiGuard` read it as the AI's: it only
+  opens) only when this box has no `ai` row for the name and no person rejected that product for it; the box's own answer (a product,
+  `none` or `unsure`) always wins. A `cpe` key reads as a CPE's and a record key's names, a `record` key as a record key only, a `kev` key
+  as the exploited-list entry (`Kev`). Its finding's summary says another box's AI identified the software, `Evidence.Identity.Shared`
+  is stored, and the view's method is `ai_shared` with no reason or model (`TestSharedIdentity_OpensOnlyWhereTheBoxHasNoAnswer`).
+  `identify` still asks the AI about such a name, after every other name, and matches its devices again on any answer
+  (`TestSharedIdentity_ACoveredNameIsAskedLast`, `TestSharedIdentity_TheBoxsOwnAnswerWins`). "Not this product" works on it as on the
+  AI's own (a `rejected` row for publisher, name and product; the audit line says the identification was shared), and the feed never
+  brings it back (`TestSharedIdentity_APersonsRejectionBlocksIt`). **Withdrawal**: a finding whose evidence is a shared identification
+  the line no longer takes because the feed dropped it (or receiving was switched off) ends by Vedette as `shared_research_withdrawn`
+  with its own note (`sharedIdentityWithdrawnNote`): an exit of the closing gate, never "not affected", never patch credit
+  (`TestSharedIdentity_AWithdrawnItemDisappears`). Only then (`sharedGone`, in `goneVia`): while the box has held no verified identity
+  feed since it started (a restart, a slow or failed download, a release without the file) nothing is withdrawn and the closing gate
+  judges as for any change of data (`TestSharedIdentity_NoFeedSinceStartWithdrawsNothing`); the box's own AI answering for the name
+  (none, unsure or another product) is a change of data the closing gate judges, never this exit
+  (`TestSharedIdentity_TheBoxsOwnAnswerWins`).
 
 ## Preconditions and postconditions
 

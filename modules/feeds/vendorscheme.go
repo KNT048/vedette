@@ -64,6 +64,10 @@ func rangeScheme(r Range) (s *versionscheme.Scheme, sp versionscheme.Span, fixed
 	case r.Origin != OriginNVD && r.DefaultStatus == DefaultUnaffected && sp.End != nil && !sp.EndIncl && r.EndExcl != r.StartIncl:
 		fixed = sp.End // the versions from the end on are unaffected: the vendor's fixed release
 	}
+	if fixed != nil {
+		f := versionscheme.FinalRelease(*fixed) // a pre-release (the kernel's "7.4-rc2") is no release to move to: its line's final one is
+		fixed = &f
+	}
 	return s, sp, fixed, true
 }
 

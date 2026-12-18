@@ -275,9 +275,16 @@ func (o *Ops) ifdownCard(ctx context.Context, card string) error {
 	return o.ifupdownRun(ctx, binIfdown, card, "not configured")
 }
 
+// keepQuietKey marks a release for an update (the keep-network marker): the customer's stanza is put back in the file, but the card
+// is not brought up by ifupdown, so it stays quiet under the host's udev rule until the reinstall takes the stanza again.
+type keepQuietKey struct{}
+
 // ifupCard puts the card back as ifupdown has it: IPv6 on again (the udev rule of the take-over switched it off, and the rule acts
 // only when the card appears, so removing it does not undo that), then ifup <card>; a card already configured is fine.
 func (o *Ops) ifupCard(ctx context.Context, card string) error {
+	if ctx.Value(keepQuietKey{}) != nil {
+		return nil // an update keeps the card quiet: the file is back, the card stays down until the reinstall takes it again
+	}
 	if err := o.enableIPv6(card); err != nil {
 		o.log.WarnContext(ctx, "IPv6 could not be switched back on for the card", "card", card, "error", err.Error())
 	}

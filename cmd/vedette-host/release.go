@@ -55,6 +55,10 @@ func runReleaseNetwork(ctx context.Context, confPath, stateDir, auditLog string,
 		say("done with errors: " + err.Error())
 		return nil
 	}
+	if sys.NetworkKept() {
+		say("done: the SPAN card's settings are kept for a reinstall (an ifupdown take-over was put back)")
+		return nil
+	}
 	say("done")
 	return nil
 }

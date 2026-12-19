@@ -1343,7 +1343,7 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 		}
 	case outMatch:
 		m.Evidence.Hardware = hardwareNoteOf(a, s, info, v) // the vendor lists the CVE only on other hardware than the stated model
-		m.Evidence.Summary += winAsNote(s, info)             // read as one of the releases its build may be: said so
+		m.Evidence.Summary += winAsNote(s, info)            // read as one of the releases its build may be: said so
 		e.matched = append(e.matched, m)
 		// on a tie, a match with version evidence wins (versionBacked): whether the CVE is a
 		// finding never depends on the order of the rows; between two without it, the agent's row wins, so its note and

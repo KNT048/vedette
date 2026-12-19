@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/store"
 )
 
 // The reads below are for the modules that use the exploited lists through their own ports (inventory.KEV, findings.Feeds). They
@@ -206,18 +207,112 @@ func (s *Store) KevPulledAt(ctx context.Context) (time.Time, error) {
 	return *r.LastSuccess, nil
 }
 
-// ExploitedListLoaded says the vulnerability data has loaded once: each of the sources a match reads (the CISA list, NVD's affected
-// versions and recent records, the CVE records) that is switched on has had one successful pull. Before that no device can be
-// checked, and findings says its devices wait for the data. A later failed pull does not undo it: the data it holds is still a check.
-func (s *Store) ExploitedListLoaded(ctx context.Context) (bool, error) {
-	var n int
-	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM feeds_source WHERE id IN ('cisa-kev', 'nvd-kev', 'nvd-recent', 'cve-org')
-		AND enabled = 1 AND (last_success IS NULL OR last_success = '')`).Scan(&n); err != nil {
-		return false, fmt.Errorf("feeds: reading whether the vulnerability data is loaded: %w", err)
+// The sources a match reads before a device may be called checked: at least one exploited list, and every vulnerability source that is on.
+var (
+	exploitedSources     = []string{"cisa-kev", "vulncheck-kev"}
+	vulnerabilitySources = []string{"nvd-kev", "nvd-recent", "cve-org"}
+)
+
+const (
+	dataGiveUpFailures = 5             // failed pulls in a row after which a source is no longer waited for
+	dataGiveUpAfter    = 6 * time.Hour // or the time since the box first knew the source with nothing loaded from it
+)
+
+// DataLoad is where the first load of the vulnerability data stands: Waiting are the sources still to load (ids), GaveUp the ones the box
+// stopped waiting for (failing or silent too long; kept once the data is ready, so a page can say what is missing).
+type DataLoad struct {
+	Waiting, GaveUp []string
+}
+
+// Ready says nothing is waited for any more.
+func (d DataLoad) Ready() bool { return len(d.Waiting) == 0 }
+
+// DataLoadState says whether the vulnerability data has loaded once. Once it has, a row of feeds_data_loaded says so for good: a source
+// turned on later, a pull state reset or a failing pull never sends the box back to waiting. Before that a source counts as loaded when
+// it had a successful pull, or (the paged NVD and CVE-record pulls) when its first pass has put data in: a paused pull is progress.
+// A source that failed dataGiveUpFailures pulls in a row, or that gave nothing dataGiveUpAfter after the box first knew it, is given up
+// on: the box stops waiting and the devices show what is known, with the source named.
+func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, error) {
+	var gave string
+	err := s.db.Reader().QueryRowContext(ctx, `SELECT gave_up FROM feeds_data_loaded WHERE id = 'data'`).Scan(&gave)
+	if err == nil {
+		return DataLoad{GaveUp: splitIDs(gave)}, nil
 	}
-	var kev int
-	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM feeds_source WHERE id = 'cisa-kev' AND enabled = 1`).Scan(&kev); err != nil {
-		return false, fmt.Errorf("feeds: reading whether the vulnerability data is loaded: %w", err)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return DataLoad{}, fmt.Errorf("feeds: reading whether the vulnerability data is loaded: %w", err)
 	}
-	return n == 0 && kev > 0, nil
+	type row struct {
+		enabled, ok bool
+		failures    int
+		created     time.Time
+	}
+	read := func(id string) (row, error) {
+		var r row
+		var created string
+		err := s.db.Reader().QueryRowContext(ctx, `SELECT enabled, (last_success IS NOT NULL AND last_success <> '') OR ifnull(records, 0) > 0 OR
+			EXISTS (SELECT 1 FROM feeds_nvd_cursor c WHERE (c.mode = 'done' OR c.next_index > 0) AND CASE feeds_source.id
+			  WHEN 'nvd-recent' THEN c.selector IN ('recent', 'walk', 'walk_every_age', 'walk_reader', 'mirror')
+			  WHEN 'cve-org' THEN c.selector IN ('cve_record', 'cve_record_own', 'cve_record_every_age') ELSE 0 END), failures, created_at FROM feeds_source WHERE id = ?`, id).Scan(&r.enabled, &r.ok, &r.failures, &created)
+		if errors.Is(err, sql.ErrNoRows) {
+			return row{}, nil
+		}
+		if err != nil {
+			return row{}, fmt.Errorf("feeds: reading whether the vulnerability data is loaded: %w", err)
+		}
+		r.created, _ = time.Parse(time.RFC3339Nano, created)
+		return r, nil
+	}
+	var out DataLoad
+	check := func(ids []string, needOne bool) error {
+		var waiting, gave []string
+		anyOn, anyOK := false, false
+		for _, id := range ids {
+			r, err := read(id)
+			if err != nil {
+				return err
+			}
+			if !r.enabled {
+				continue
+			}
+			anyOn = true
+			switch {
+			case r.ok:
+				anyOK = true
+			case r.failures >= dataGiveUpFailures || !r.created.IsZero() && now.Sub(r.created) >= dataGiveUpAfter:
+				gave = append(gave, id)
+			default:
+				waiting = append(waiting, id)
+			}
+		}
+		if needOne && anyOn && !anyOK { // an exploited list is enough when one is loaded; while none is, those still hoped for are waited for
+			out.Waiting = append(out.Waiting, waiting...)
+		} else if !needOne {
+			out.Waiting = append(out.Waiting, waiting...)
+		}
+		out.GaveUp = append(out.GaveUp, gave...)
+		return nil
+	}
+	if err := check(exploitedSources, true); err != nil {
+		return DataLoad{}, err
+	}
+	if err := check(vulnerabilitySources, false); err != nil {
+		return DataLoad{}, err
+	}
+	if out.Ready() {
+		werr := s.db.Write(ctx, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO feeds_data_loaded (id, at, gave_up) VALUES ('data', ?, ?)`, store.FormatTS(now), strings.Join(out.GaveUp, ","))
+			return err
+		})
+		if werr != nil {
+			return DataLoad{}, fmt.Errorf("feeds: recording that the vulnerability data loaded: %w", werr)
+		}
+	}
+	return out, nil
+}
+
+func splitIDs(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, ",")
 }

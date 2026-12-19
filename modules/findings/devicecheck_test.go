@@ -472,6 +472,24 @@ func TestDeviceCheck_MatchedBeforeTheDataLoadedIsNotChecked(t *testing.T) {
 	}
 }
 
+// A device waiting for data names the sources it waits for; once the box gave up on one, the device is checked and names it.
+func TestDeviceCheck_NamesTheMissingSource(t *testing.T) {
+	e := newEnv(t)
+	e.approvedDevice("a-1", nas("6.1.1"))
+	waiting, gave := []string{"nvd-recent"}, []string(nil)
+	e.svc.cfg.DataLoad = func(context.Context) ([]string, []string, error) { return waiting, gave, nil }
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ck := e.checks()["a-1"]; ck.State != CheckWaitingData || len(ck.MissingData) != 1 || ck.MissingData[0] != "nvd-recent" {
+		t.Fatalf("waiting: %+v, want waiting_data naming nvd-recent", ck)
+	}
+	waiting, gave = nil, []string{"nvd-recent"}
+	if ck := e.checks()["a-1"]; ck.State != CheckChecked || len(ck.MissingData) != 1 || ck.MissingData[0] != "nvd-recent" {
+		t.Fatalf("gave up: %+v, want checked naming nvd-recent", ck)
+	}
+}
+
 // M5: "checked" needs a versioned line that reached the catalogue. A line with a version whose product no catalogue entry names cannot
 // be compared with anything: the device is cannot_check, never "checked, clean". A line of a product the catalogue names is checked, a
 // version outside every range included.

@@ -616,6 +616,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`sourceLine`). `TestLineJudge_SourceLineRaisesBelowTheFix`, `TestLineJudge_SourceLineNeverClosesAtOrPastTheFix`,
   `TestLineJudge_SourceLineFactOfAnotherLineSaysNothing`, `TestLineJudge_NoTrainsNoSourceLineJudgesNothing`,
   `TestLineJudge_SourceLineDoesNotOverrideTrains`.
+  A by-name source (line-sources.json `by_name`, `LineCover.ByName`: the makers' advisories, feeds INV-64) names products as their
+  makers do ("hp|integrated lights-out 4"), not as catalogue keys, lists `ranges` (read as `osv_ranges` are: a version inside a range
+  is affected) and is raise-only. Its statement is read for a software line whose maker is the statement's (`productid.SameMaker` by
+  the line's vendor, the resolved product's or its CPE's) and whose name shares a name key with the statement's product
+  (`productid.NameKeys`: normalised, a trailing firmware, hardware or software word dropped, the catalogue's names; the maker's part
+  left aside) (`namedBy`); every statement of the source that names the line is read together. The candidate index reaches a row of
+  the statement's maker however its vendor spells it (`withNamedCandidates`). A loose name match only ever opens a finding.
+  `TestLineJudge_ByNameAdvisoryRaises`, `TestLineJudge_ByNameAdvisoryNeverClosesNorReachesOthers`,
+  `TestLineJudge_ByNameAdvisoryReadsEveryNamingStatement`, `TestWithNamedCandidates`.
 - **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
   INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),
   the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json

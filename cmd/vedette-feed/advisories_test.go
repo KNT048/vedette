@@ -386,3 +386,28 @@ func TestAdvisoriesFetch_ROLIEAndDirectory(t *testing.T) {
 		t.Fatal("no host")
 	}
 }
+
+// A 429 ends the source's run: no further document is asked, the rest waits for the next run.
+func TestAdvisoriesFetch_StopsWhenAskedToSlowDown(t *testing.T) {
+	t.Parallel()
+	var srv *httptest.Server
+	asked := 0
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/csaf/changes.csv" {
+			_, _ = w.Write([]byte("\"a.json\",\"2026-11-11T00:00:00Z\"\n\"b.json\",\"2026-11-10T00:00:00Z\"\n\"c.json\",\"2026-11-09T00:00:00Z\"\n"))
+			return
+		}
+		asked++
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+	var out bytes.Buffer
+	f := &advFetch{fetchRun: &fetchRun{client: fetchClient(srv.Client()), now: time.Now, sleep: func(context.Context, time.Duration) error { return nil },
+		gap: time.Second, last: map[string]time.Time{}, dir: t.TempDir(), out: &out}, maxDocs: 10}
+	s := advisorySource{ID: "example-csaf", Vendor: "Example", Format: formatCSAF}
+	s.Fetch.Directory = srv.URL + "/csaf/"
+	f.source(t.Context(), s)
+	if asked != 1 || !strings.Contains(out.String(), "stopped this run, 3 documents wait") {
+		t.Errorf("asked %d: %s", asked, out.String())
+	}
+}

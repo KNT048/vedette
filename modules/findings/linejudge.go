@@ -61,6 +61,95 @@ type LineCover struct {
 	// RouterOS): "major" or "major.minor" (line-sources.json line). A product with trains keeps its own rule; "" with no trains: the
 	// source's rows are never read for the product (sourceLine).
 	Line string
+	// ByName: Product is "brand|product" as the maker names it, not a catalogue key (line-sources.json by_name: the makers'
+	// advisories, raise-only ranges): the statement is read for every software line it names (namedBy).
+	ByName bool
+	// named are, for a by-name cover lineJudge reads, the products of every statement of the source that names the line: their rows
+	// together are the source's ranges for it (rangeRows).
+	named []string
+}
+
+// ranges says the source's rows are ranges of the product's versions (an OSV record's, a maker's advisory's), not release lines.
+func (c LineCover) ranges() bool { return c.Listed == ListedOSVRanges || c.Listed == ListedRanges }
+
+// namedBy says a by-name statement's product ("hp|integrated lights-out 4") names the software line of product p (row s): the line's
+// maker is the statement's (productid.SameMaker, by the line's vendor, the catalogue's or its CPE's) and a name key of the statement's
+// product is one of the line's (productid.NameKeys: normalised, a trailing firmware, hardware or software word dropped, the
+// catalogue's names of it), the maker's part left aside. A loose match only ever opens a finding: such sources are raise-only.
+func namedBy(product string, p productid.Product, s Software) bool {
+	brand, name, ok := strings.Cut(product, "|")
+	if !ok || brand == "" || name == "" {
+		return false
+	}
+	makers := []string{p.Vendor, s.Vendor}
+	for _, c := range p.CPEs {
+		makers = append(makers, c.Vendor)
+	}
+	if !slices.ContainsFunc(makers, func(m string) bool { return m != "" && productid.SameMaker(m, brand) }) {
+		return false
+	}
+	want := map[string]bool{}
+	for _, k := range productid.NameKeys(brand, name) {
+		_, pk, _ := strings.Cut(k, "|")
+		want[pk] = true
+	}
+	names := [][2]string{{p.Vendor, p.Product}, {s.Vendor, s.Product}}
+	for _, c := range p.CPEs {
+		if !c.Prefix {
+			names = append(names, [2]string{c.Vendor, strings.ReplaceAll(c.Product, "_", " ")})
+		}
+	}
+	for _, a := range p.Also {
+		v, pr, _ := strings.Cut(a, "|")
+		names = append(names, [2]string{v, pr})
+	}
+	for _, n := range names {
+		for _, k := range productid.NameKeys(n[0], n[1]) {
+			if _, pk, _ := strings.Cut(k, "|"); want[pk] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// withNamedCandidates adds to out (nvdCandidates: per row, the entries it may be matched with) the entries with a by-name line
+// statement whose maker is the row's: such a statement names the maker as its brand ("paloalto"), which the row's vendor need not
+// spell ("paloaltonetworks"), so the vendor index alone would not reach it.
+func withNamedCandidates(sws []Software, vulns []Vuln, out []map[int]bool) []map[int]bool {
+	brands := map[int][]string{}
+	for vi, v := range vulns {
+		for _, c := range v.LineCovers {
+			if b, _, ok := strings.Cut(c.Product, "|"); c.ByName && ok && !slices.Contains(brands[vi], b) {
+				brands[vi] = append(brands[vi], b)
+			}
+		}
+	}
+	if len(brands) == 0 {
+		return out
+	}
+	for i, s := range sws {
+		makers := []string{s.Vendor}
+		if c, err := ParseCPE(s.CPE); s.CPE != "" && err == nil {
+			if vn, ok := c.Vendor.Literal(); ok {
+				makers = append(makers, vn)
+			}
+		}
+		for vi, bs := range brands {
+			if out[i][vi] {
+				continue
+			}
+			if slices.ContainsFunc(bs, func(b string) bool {
+				return slices.ContainsFunc(makers, func(m string) bool { return m != "" && productid.SameMaker(m, b) })
+			}) {
+				if out[i] == nil {
+					out[i] = map[int]bool{}
+				}
+				out[i][vi] = true
+			}
+		}
+	}
+	return out
 }
 
 // LineAbsence is a build known to ship none of the parts a statement places its CVE in: the catalogue's name of the build ("Temurin"),
@@ -89,6 +178,10 @@ const AbsentUnaffectedIfAssessed = "unaffected_if_assessed"
 // ListedOSVRanges says a line source's rows are the affected ranges an OSV record states for the product's package (feeds
 // line-sources.json): one row per range, its Line the range's first release, never a release line of the product.
 const ListedOSVRanges = "osv_ranges"
+
+// ListedRanges says a line source's rows are the affected ranges a maker's advisory states for a product (feeds line-sources.json
+// listed ranges, the makers' advisories): read as ListedOSVRanges are, over the product's versions; such a source is raise-only.
+const ListedRanges = "ranges"
 
 // ListedFixedRelease says a line source's rows state one way that a release line is fixed from a release on (feeds line-sources.json):
 // a version of the line at or past the row's Fixed is fixed, one below it is not stated affected (a vendor's list of a release's
@@ -173,6 +266,14 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 	var others []LineCover // statements limited to builds the line's is not one of
 	for _, c := range v.LineCovers {
 		switch {
+		case c.ByName && namedBy(c.Product, p, s): // a maker's own name of the line's product: every such statement of the source
+			if have, ok := covers[c.Source]; ok {
+				c.named = append(have.named, c.Product)
+			} else {
+				c.named = []string{c.Product}
+				ranks = appendRank(ranks, c.rank())
+			}
+			covers[c.Source] = c
 		case c.Product != p.Key:
 		case len(c.OnlyBuilds) == 0 || slices.Contains(c.OnlyBuilds, p.Distribution):
 			covers[c.Source] = c
@@ -356,6 +457,13 @@ func lineProduct(s Software) (productid.Product, bool) {
 	return p, ok
 }
 
+func appendRank(ranks []sourceRank, r sourceRank) []sourceRank {
+	if slices.Contains(ranks, r) {
+		return ranks
+	}
+	return append(ranks, r)
+}
+
 // lowerWho is a source's name inside a sentence: "The Node.js security team" -> "the Node.js security team".
 func lowerWho(name string) string {
 	if rest, ok := strings.CutPrefix(name, "The "); ok {
@@ -389,7 +497,7 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 	}
 	for _, r := range v.Lines {
 		c, ok := covers[r.Source]
-		if !ok || c.rank() != rk || c.Listed == ListedOSVRanges || r.Product != p.Key {
+		if !ok || c.rank() != rk || c.ranges() || r.Product != p.Key {
 			continue
 		}
 		if sl := sourceLine(p, c, ver); sl == "" || r.Line != sl {
@@ -427,7 +535,7 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 		pick(got, r, c, conv, "")
 	}
 	for _, src := range slices.Sorted(maps.Keys(covers)) {
-		if c := covers[src]; c.rank() == rk && c.Listed == ListedOSVRanges {
+		if c := covers[src]; c.rank() == rk && c.ranges() {
 			got, r, until := rangeVerdict(p, ver, c, v.Lines)
 			pick(got, r, c, false, until)
 		}
@@ -443,7 +551,7 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 			return lineRead{}
 		}
 		return best
-	case (best.verdict == lineFixed || best.verdict == lineUnaffected) && (best.cover.Listed == ListedOSVRanges || best.cover.Listed == ListedFixedRelease):
+	case (best.verdict == lineFixed || best.verdict == lineUnaffected) && (best.cover.ranges() || best.cover.Listed == ListedFixedRelease):
 		if nvdCovers(in, v) {
 			return held()
 		}
@@ -465,7 +573,7 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 	var assessed, notAssessed lineRead
 	for _, src := range slices.Sorted(maps.Keys(covers)) {
 		c := covers[src]
-		if c.rank() != rk || c.Listed == ListedOSVRanges || c.RaiseOnly {
+		if c.rank() != rk || c.ranges() || c.RaiseOnly {
 			continue
 		}
 		sup, ok := supportOf(v.LineSupport, p.Key, line)
@@ -566,7 +674,7 @@ func rangeVerdict(p productid.Product, ver string, c LineCover, lines []LineRow)
 func rangeRows(c LineCover, lines []LineRow) []LineRow {
 	var rows []LineRow
 	for _, r := range lines {
-		if r.Source == c.Source && r.Product == c.Product && len(r.Platforms) == 0 && r.Status == "affected" {
+		if r.Source == c.Source && (r.Product == c.Product || slices.Contains(c.named, r.Product)) && len(r.Platforms) == 0 && r.Status == "affected" {
 			rows = append(rows, r)
 		}
 	}
@@ -761,7 +869,7 @@ func lineDecision(s Software, v Vuln, r lineRead) (Tri, VersionRange, string) {
 	switch {
 	case len(r.parts) > 0: // parts the line's build does not ship: the source's page and the build fact's are named in the sentence
 		return No, VersionRange{}, "Not affected: " + notShippedSaid(r, v.CVE) + closed
-	case r.cover.Listed == ListedOSVRanges: // a reviewed database's ranges: no release line
+	case r.cover.ranges(): // a reviewed database's ranges: no release line
 		why = rangeWhy(who, product, v.CVE, r)
 	case r.convention && r.cover.Absent == AbsentUnaffectedIfAssessed:
 		why = fmt.Sprintf("%s's advisory assesses release line %s of %s and does not list it as affected by %s; %s lists the affected releases of every line its advisory assesses",
@@ -828,7 +936,7 @@ func lineAffectedSaid(a Asset, s Software, v Vuln, r lineRead) string {
 			cmp.Or(distroName(in), "the distribution"), pkg)
 		installs, moves = func(string) string { return upd }, upd
 	}
-	if r.cover.Listed == ListedOSVRanges { // a reviewed database's range of the product's versions
+	if r.cover.ranges() { // a reviewed database's range of the product's versions
 		from := ""
 		if r.row.Introduced != "" {
 			from = " from " + clean(r.row.Introduced)
@@ -888,7 +996,7 @@ func lineFixStated(a Asset, s Software, in swInfo, v Vuln) (string, bool) {
 			continue
 		}
 		var rows []LineRow
-		if c.Listed == ListedOSVRanges {
+		if c.ranges() {
 			rows = rangeRows(c, v.Lines)
 			if !okM || !rangeSpans(rows, vm[0]) || slices.ContainsFunc(rows, func(r LineRow) bool { return !r.Explicit }) {
 				continue

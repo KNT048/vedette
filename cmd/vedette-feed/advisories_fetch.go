@@ -7,7 +7,8 @@ package main
 // first, at most --max-docs a source and run; a document whose file name names CVEs none of which is on the KEV catalogue given
 // (--kev) is not fetched (Microsoft's and Palo Alto's per-CVE documents). Every request is a plain HTTPS GET with the project's
 // User-Agent, one a second per host, redirects only within the host, size caps on every answer, a document only from the host of
-// the list that names it. Nothing works around a site's bot protection: an answer other than 200 is a note, never retried. A source
+// the list that names it. Nothing works around a site's bot protection: an answer other than 200 is a note, never retried, and a 429
+// or 403 ends the source's run (the rest waits for the next one). A source
 // whose terms allow no automated reading has no fetch: its documents are saved by hand.
 
 import (
@@ -166,6 +167,11 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 			break
 		}
 		body, _, status, err := f.get(ctx, e.url, asMaxDocBytes)
+		if status == 429 || status == 403 { // the site asks to slow down or refuses: stop, the rest waits for the next run
+			failed++
+			notes = append(notes, fmt.Sprintf("%s: %d: stopped this run, %d documents wait for the next", e.url, status, len(want)-i))
+			break
+		}
 		if err != nil || status != 200 {
 			failed++
 			if len(notes) < 20 {

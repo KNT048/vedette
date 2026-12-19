@@ -851,6 +851,21 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   row: "7.25 includes the fix" does not say 7.24 ever shipped the flaw, and a raise-only row there would open a finding nothing can
   close, so other lines are left to the other sources. It is the first shipped `raise_only` source: its rows open findings and close
   none (findings M-13). `TestBulletinStatements`, `TestBulletinStatements_WhatIsLeftOut`, `TestBulletinLinesPull`.
+- **INV-64** Device makers' advisories (`vendor-advisories`, on by default, every 6 hours, rank `vendor`, listed `ranges`, absent
+  `unknown`, `raise_only`, `by_name`; `lines_advisories.go`) are never read from the makers' sites by a box: the project's feed tool
+  reads makers' CSAF 2.0 documents (one reader for every provider: Siemens, Schneider Electric, ABB, SICK, Palo Alto Networks, Trend
+  Micro, CISA's industrial and IT advisories) and bulletin pages that list affected products with their fix (HPE's, saved by hand)
+  into `advisories.json` (`core/advisoryfacts`: per fact a CVE, the product as the maker names it in `brand|product` form, the affected
+  versions from `introduced` up to `fixed` or `last_affected`, the advisory's day and address), which the release key signs
+  (statement header `vedette advisory facts v1`) and the feed repository's latest GitHub release carries. The box fetches it with
+  `signedFacts` whatever its devices run (the products are makers' names only findings matches; same host as the other facts files;
+  `Deps.VerifyRelease` over `advisoryfacts.Statement` before `advisoryfacts.Parse`; an older version refused; a 404 before any applied
+  version is an ok pull noting the facts are not published yet). Per (product, CVE) one statement, linking the advisory of its newest
+  fact and dated by it; per fact one explicit `affected` row keyed by its first affected release (`0` from the first release), of two
+  from the same first release the wider kept. No row is ever `unaffected`; the stored rows keep only the catalogue's CVEs (INV-34).
+  The source lists no catalogue products (line-sources.json `by_name`, only with listed `ranges`, `raise_only` and absent `unknown`):
+  findings reads a statement for every software line it names (findings M-13). `TestAdvisoryStatements`, `TestAdvisoryLinesPull`,
+  `TestLineSources_ByNameRanges`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:

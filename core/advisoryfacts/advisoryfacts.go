@@ -51,6 +51,8 @@ const (
 	MaxFacts = 40_000
 	// MaxURL bounds the length of a fact's page address.
 	MaxURL = 400
+	// MaxProduct bounds the length of a fact's product, the box's line statements' bound (feeds_line_cve.product).
+	MaxProduct = 60
 )
 
 // ErrInvalid is the error of a file that does not read: every error of Parse and Statement wraps it.
@@ -168,7 +170,7 @@ func (x Fact) Check() error {
 		return invalid("date %q", clip(x.Date))
 	case !CVERE.MatchString(x.CVE):
 		return invalid("CVE %q", clip(x.CVE))
-	case !productRE.MatchString(x.Product) || x.Product != productid.NormalizeKey(x.Product):
+	case len(x.Product) > MaxProduct || !productRE.MatchString(x.Product) || x.Product != productid.NormalizeKey(x.Product):
 		return invalid("product %q", clip(x.Product))
 	case x.Introduced == "" && x.Fixed == "" && x.LastAffected == "":
 		return invalid("no version bound")
@@ -289,7 +291,7 @@ func NewerVersion(a, b string) bool {
 
 // ProductKey is a fact's product for a maker and a product as an advisory names them: the maker's brand (productid.MakerBrand), and
 // the product's words without the maker's name in front, a part in brackets ("(iLO 4)": another name of the same product) or the
-// space around them, lower case. false when either is empty or the result does not have the fact's form.
+// space around them, lower case, cut at a word to MaxProduct. false when either is empty or the result does not have the fact's form.
 func ProductKey(maker, product string) (string, bool) {
 	brand := productid.MakerBrand(maker)
 	words := strings.Fields(strings.ReplaceAll(dropBrackets(product), "|", " "))
@@ -304,8 +306,12 @@ func ProductKey(maker, product string) (string, bool) {
 	if slices.Contains(spellings, productid.Norm(name)) { // the maker's name alone names no product
 		return "", false
 	}
-	if len(name) > 100 {
-		return "", false
+	for len(brand)+1+len(name) > MaxProduct { // a long name is cut at a word: a name key of its first words still names the product
+		i := strings.LastIndexByte(name, ' ')
+		if i <= 0 {
+			return "", false
+		}
+		name = name[:i]
 	}
 	k := brand + "|" + name
 	if brand == "" || name == "" || !productRE.MatchString(k) {

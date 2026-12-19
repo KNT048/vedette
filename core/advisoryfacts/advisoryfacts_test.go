@@ -80,6 +80,7 @@ func TestProductKey(t *testing.T) {
 		{"Palo Alto Networks", "PAN-OS", "paloalto|pan-os"},
 		{"Schneider Electric", "Schneider Electric  Modicon M340", "schneiderelectric|modicon m340"},
 		{"Cisco", "Cisco", ""}, // the maker's name alone names no product
+		{"Siemens", "SIMATIC S7-1500 Software Controller CPU 1507S F incl. SIPLUS variants for every panel", "siemens|simatic s7-1500 software controller cpu 1507s f"}, // cut at a word to 60,
 		{"", "PAN-OS", ""},
 	} {
 		got, ok := ProductKey(c.maker, c.product)

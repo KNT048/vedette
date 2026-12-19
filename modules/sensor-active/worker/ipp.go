@@ -647,9 +647,6 @@ var nonAlnum = regexp.MustCompile(`[^a-z0-9]+`)
 
 func normFw(s string) string { return nonAlnum.ReplaceAllString(strings.ToLower(s), "") }
 
-// ippChecksum is a checksum a printer writes after its version ("1.23:7FC5").
-var ippChecksum = regexp.MustCompile(`^(.+?):[0-9A-Fa-f]{4,8}$`)
-
 // pickFirmware picks the printer's own firmware version from the parts an answer names, and returns it with outcome ok, or no version
 // with no_firmware (none stated, or none readable) or firmware_ambiguous (the lists are broken, or name parts of which none is the
 // printer's). The names and the versions pair by position; a hole, two lists of different lengths or more than ippMaxFirmware parts
@@ -690,10 +687,7 @@ func pickFirmware(names, versions []IPPValue) (string, string) {
 	if pick < 0 {
 		return "", sensorlink.IPPAmbiguous
 	}
-	v := versions[pick].Text
-	if m := ippChecksum.FindStringSubmatch(v); m != nil {
-		v = m[1]
-	}
+	v := versions[pick].Text // as the printer wrote it: core keeps it and reads the version the matcher compares (IPPMatchVersion)
 	if !sensorlink.ValidIPPFirmware(v) {
 		return "", sensorlink.IPPNoFirmware
 	}

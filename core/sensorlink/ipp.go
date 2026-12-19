@@ -103,9 +103,29 @@ type IPPAnswer struct {
 // Kyocera writes "2S0_2000.001.828", so "_" and "+" are in it.
 var ippVersionRE = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._()+-]{0,39}$`)
 
-// ValidIPPFirmware says v is a firmware version an answer may carry: a token of the version's grammar with a digit in it.
+// ippBuildTag is a build tag or checksum a printer writes after its version, ":" and 4 to 8 hex digits ("1.23:7FC5").
+var ippBuildTag = regexp.MustCompile(`^(.+?):[0-9A-Fa-f]{4,8}$`)
+
+// ValidIPPFirmware says v is a firmware version an answer may carry, as the printer wrote it: a token of the version's grammar with a
+// digit in it, optionally followed by a build tag (ippBuildTag).
 func ValidIPPFirmware(v string) bool {
+	if m := ippBuildTag.FindStringSubmatch(v); m != nil {
+		v = m[1]
+	}
 	return ippVersionRE.MatchString(v) && strings.ContainsAny(v, "0123456789")
+}
+
+// IPPMatchVersion is the version the matcher reads of a firmware string as the printer wrote it: without a trailing build tag
+// ("1.23:7FC5" is "1.23"; a notation reads the leading number, never the checksum). The raw string is kept beside it (the device's
+// last answer); "" when v is no firmware an answer may carry.
+func IPPMatchVersion(v string) string {
+	if !ValidIPPFirmware(v) {
+		return ""
+	}
+	if m := ippBuildTag.FindStringSubmatch(v); m != nil {
+		return m[1]
+	}
+	return v
 }
 
 // ValidIPPValue says a maker or a model is one core keeps: 1..MaxIPPValue bytes of valid UTF-8 with no control or format character

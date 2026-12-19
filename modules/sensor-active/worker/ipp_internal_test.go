@@ -135,7 +135,7 @@ func TestParseIPPRealAnswers(t *testing.T) {
 		body                    []byte
 		maker, model, fw, outcm string
 	}{
-		"Brother":                {brotherDCPT720DW, "Brother", "DCP-T720DW", "1.23", sensorlink.IPPOK},
+		"Brother":                {brotherDCPT720DW, "Brother", "DCP-T720DW", "1.23:7FC5", sensorlink.IPPOK},
 		"Epson":                  {epsonXP6000, "EPSON", "XP-6000 Series", "20.44.NU25M7", sensorlink.IPPOK},
 		"HPDatecode":             {hpM402dn, "HP", "LaserJet Pro M402dn", "20160608", sensorlink.IPPOK},
 		"Kyocera":                {kyoceraM2040dn, "Kyocera", "ECOSYS M2040dn", "2S0_2000.001.828", sensorlink.IPPOK},
@@ -280,7 +280,7 @@ func TestPickFirmware(t *testing.T) {
 		names, versions []IPPValue
 		fw, outcome     string
 	}{
-		"main":                   {v("MAIN"), v("1.23:7FC5"), "1.23", sensorlink.IPPOK},
+		"main":                   {v("MAIN"), v("1.23:7FC5"), "1.23:7FC5", sensorlink.IPPOK},
 		"main among parts":       {v("Engine", "Main Firmware", "NIC"), v("3.0", "1.5", "2.0"), "1.5", sensorlink.IPPOK},
 		"datecode among parts":   {v("Engine", "20170728"), v("E1", "20170728"), "20170728", sensorlink.IPPOK},
 		"LoneSubComponentIsNone": {v("NIC"), v("2.0"), "", sensorlink.IPPAmbiguous},
@@ -298,9 +298,10 @@ func TestPickFirmware(t *testing.T) {
 	}
 }
 
-func TestVersionChecksumDropped(t *testing.T) {
+// The firmware goes to core as the printer wrote it, a build tag included; one of another shape is none.
+func TestVersionChecksumKeptRaw(t *testing.T) {
 	t.Parallel()
-	for in, want := range map[string]string{"1.23:7FC5": "1.23", "1.23:7fc5a0b1": "1.23", "1.23:7F": "", "1.23:XYZW": "", "2.0": "2.0"} {
+	for in, want := range map[string]string{"1.23:7FC5": "1.23:7FC5", "1.23:7fc5a0b1": "1.23:7fc5a0b1", "1.23:7F": "", "1.23:XYZW": "", "2.0": "2.0"} {
 		fw, _ := pickFirmware([]IPPValue{{Text: "Main"}}, []IPPValue{{Text: in}})
 		if fw != want {
 			t.Errorf("%q: %q, want %q", in, fw, want)
@@ -373,7 +374,7 @@ func TestIPPOnlyPort631(t *testing.T) {
 	t.Parallel()
 	p := &ippPrinter{plain: newDevice(t, false, serveIPP(brotherDCPT720DW))}
 	a := ippWorker(p.net(devMAC)).readIPP(t.Context(), ippTarget)
-	if a != (sensorlink.IPPAnswer{Target: devIP, Outcome: sensorlink.IPPOK, Maker: "Brother", Model: "DCP-T720DW", Firmware: "1.23"}) {
+	if a != (sensorlink.IPPAnswer{Target: devIP, Outcome: sensorlink.IPPOK, Maker: "Brother", Model: "DCP-T720DW", Firmware: "1.23:7FC5"}) {
 		t.Fatalf("%+v", a)
 	}
 	if p.dialed.Load() != 1 || p.addrs[0] != devIP+":631" {
@@ -526,7 +527,7 @@ func TestIPPJobRunsEveryTarget(t *testing.T) {
 	cur := &activeJob{job: sensorlink.Job{ID: "j", Kind: sensorlink.KindIPP, TimeoutS: sensorlink.MaxIPPSeconds,
 		IPP: &sensorlink.IPPJob{Targets: []sensorlink.IPPTarget{{IP: "192.168.11.9", MAC: devMAC}, ippTarget}}}}
 	res := w.executeIPP(t.Context(), t.Context(), cur)
-	if res.Status != "done" || len(res.IPP) != 2 || res.IPP[0].Outcome != sensorlink.IPPOffLink || res.IPP[1].Firmware != "1.23" || gaps.Load() != 1 {
+	if res.Status != "done" || len(res.IPP) != 2 || res.IPP[0].Outcome != sensorlink.IPPOffLink || res.IPP[1].Firmware != "1.23:7FC5" || gaps.Load() != 1 {
 		t.Fatalf("%+v", res)
 	}
 	cur.job.IPP.Targets[0].IP = "8.8.8.8"

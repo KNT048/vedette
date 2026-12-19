@@ -121,3 +121,23 @@ func TestIPPHeartbeatField(t *testing.T) {
 		t.Fatalf("an older shape grew a field: %s", raw)
 	}
 }
+
+// The matcher reads the leading version of a firmware string, never its build tag; the raw string stays valid on the wire.
+func TestIPPMatchVersionDropsTheBuildTag(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"1.23:7FC5": "1.23", "1.23:7fc5a0b1": "1.23", "20.44.NU25M7": "20.44.NU25M7", "2S0_2000.001.828": "2S0_2000.001.828",
+		"1.23:7F": "", "1.23:XYZW": "", ":7FC5": "", "MAIN": "", "": "",
+	} {
+		if got := IPPMatchVersion(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+		if ValidIPPFirmware(in) != (want != "") {
+			t.Errorf("%q: valid %v", in, ValidIPPFirmware(in))
+		}
+	}
+	r, err := decodeJobResult([]byte(`{"status":"done","reason":"","exit_code":0,"truncated":false,"xml_b64":"","ipp":[{"target":"192.168.1.20","outcome":"ok","maker":"Brother","model":"DCP-T720DW","firmware":"1.23:7FC5"}]}`))
+	if err != nil || r.IPP[0].Firmware != "1.23:7FC5" || r.IPP[0].Outcome != IPPOK {
+		t.Fatalf("%v %+v", err, r)
+	}
+}

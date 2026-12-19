@@ -166,6 +166,7 @@ func (o *Ops) recordSpanIntent(ctx context.Context, card, by string, anyway bool
 // spanLoop looks at once, then after every spanWait, until ctx ends.
 func (o *Ops) spanLoop(ctx context.Context) {
 	for {
+		o.fillBaselineMgmt() // a record made before the box had its connection learns it at the first look that sees one
 		o.reconcileSpan(ctx)
 		if !o.spanWait(ctx) {
 			return

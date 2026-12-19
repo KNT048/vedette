@@ -253,6 +253,10 @@ type Ops struct {
 	nmMemo     nmCache
 	roleMemo   roleCache
 	netOwnBad  atomic.Bool
+	// recMu guards net/baseline.json and its copies (the record of the box's network files); hashes is the reader's memory of the
+	// files' hashes.
+	recMu  sync.Mutex
+	hashes hashMemo
 	// ifupFault is a test hook: it fails the named step of an ifupdown take-over (netifupdown.go). Production leaves it nil.
 	ifupFault func(step string) error
 
@@ -435,6 +439,7 @@ func (o *Ops) Commands() []server.Command {
 		o.cmdOSCheck(), o.cmdOSInstall(), o.cmdAutoSecurity(), o.cmdTimezoneSet(), o.cmdReboot(), o.cmdRebootCancel(),
 		o.cmdBackupCreate(), o.cmdBackupRestore(), o.cmdBackupPurge(), o.cmdLogsExport(),
 		o.cmdNetApply(), o.cmdNetConfirm(), o.cmdNetRevert(), o.cmdNetNTP(), o.cmdNetSpan(), o.cmdNetRelease(), o.cmdNetRestore(),
+		o.cmdNetRecordedRestore(), o.cmdNetRecordedKeep(),
 		o.cmdDecoyAdd(), o.cmdDecoyRemove(), o.cmdDecoySetPorts(),
 		o.cmdContainerStart(), o.cmdContainerStop(), o.cmdContainerPull(), o.cmdContainerRollback(),
 		o.cmdHostSelfUpdate(), o.cmdZapBaseline(), o.cmdZapActive(), o.cmdZapStop(), o.cmdZapPrepare(),
@@ -549,9 +554,10 @@ func (o *Ops) Start(ctx context.Context, n Notifier) {
 	o.recoverNet(ctx)
 	o.recordAtStart(ctx) // the record of the confirmed network file: adopted, dropped or reported; never while a change waits
 	o.startedAt = o.d.Now()
-	o.decideNetOwn(ctx) // the consent step: before the SPAN upkeep and before adoptHostPackage writes versions.json
-	o.recoverTaken(ctx) // a take-over of an ifupdown stanza the last run died in the middle of: put back before any look
-	go o.spanLoop(lctx) // keeps the SPAN file in step with the chosen card; never delays READY
+	o.decideNetOwn(ctx)          // the consent step: before the SPAN upkeep and before adoptHostPackage writes versions.json
+	o.recordBaselineAtStart(ctx) // the record of the box's network files, once the box agreed: reads only, never delays READY
+	o.recoverTaken(ctx)          // a take-over of an ifupdown stanza the last run died in the middle of: put back before any look
+	go o.spanLoop(lctx)          // keeps the SPAN file in step with the chosen card; never delays READY
 	o.reconcileAtStart(ctx, hpReady)
 	o.sweepBackups()
 	o.checkCoreAtStart()

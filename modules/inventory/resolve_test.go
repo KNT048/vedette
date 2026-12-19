@@ -31,6 +31,18 @@ func TestResolve_Rules(t *testing.T) {
 		state           string
 		unmarked        bool
 	}{
+		{name: "rule 4a: the agent's full Windows build outranks the NTLM build of the same release, which does not match", line: present,
+			readings: []Reading{read("osquery", "", "10.0.26100.9711", "", before), read("nmap", instanceNTLM, "10.0.26100", "", after)},
+			source:   "osquery", version: "10.0.26100.9711", state: statePresent},
+		{name: "rule 4a: a stale NTLM build after the agent reports an upgrade does not match", line: present,
+			readings: []Reading{read("osquery", "", "10.0.26200.7092", "", before), read("nmap", instanceNTLM, "10.0.26100", "", before)},
+			source:   "osquery", version: "10.0.26200.7092", state: statePresent},
+		{name: "rule 4a: a person's full build outranks the NTLM build read after it", line: present,
+			readings: []Reading{entry("10.0.22631.4317", ""), read("nmap", instanceNTLM, "10.0.22631", "", after)},
+			source:   sourceManual, version: "10.0.22631.4317", state: statePresent},
+		{name: "rule 4a: without an agent or a person's version the NTLM build is the line", line: present,
+			readings: []Reading{read("nmap", instanceNTLM, "10.0.26100", "", before)},
+			source:   "nmap", version: "10.0.26100", state: statePresent},
 		{name: "entry against an older reading read after it", line: present,
 			readings: []Reading{entry("10.2p1", ""), read("nmap", "", "9.6p1", "", after)},
 			source:   sourceManual, version: "10.2p1", matched: []string{"9.6p1"}, state: statePresent},

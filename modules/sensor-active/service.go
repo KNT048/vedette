@@ -1301,7 +1301,7 @@ func (s *Service) recordHost(ctx context.Context, assetID string, ip netip.Addr,
 	case full: // both read nmap's top 1000 and nmapargv.ExtraPorts with -sV (probeDevice)
 		// the readings of the ports the weekly follow-up read (observe.PortInstance) are not this scan's to replace, except on the
 		// ports this scan found open and read itself: an older follow-up reading there must not stay next to this one
-		scope := []string{"", statedInstance}
+		scope := []string{"", statedInstance, observe.InstanceNTLM}
 		for _, p := range tcpPorts(h.ports) {
 			scope = append(scope, observe.PortInstance(p))
 		}
@@ -1314,8 +1314,18 @@ func (s *Service) recordHost(ctx context.Context, assetID string, ip netip.Addr,
 		// (only what such a look reads is replaced: the banners of the last normal scan stay); a build the table does not list is a
 		// guess, which only a full scan records (as nmap's guess): the stated mark is never on a guess, and a statement of a guess alone
 		// replaces the stated reading of an earlier build with none
+		// The Windows build the device names in its NTLM answer (rdp-ntlm-info on an open 3389, corroborated by 135 and 445) is
+		// recorded too, as the keyed build line (ntlmLine): it replaces only the NTLM reading of an earlier scan
+		var scope []string
+		list := statedSoftware(h)
 		if len(h.statedFirmware()) > 0 {
-			if err := s.sw.ReplaceSoftware(ctx, hint, observe.Nmap, []string{statedInstance}, statedSoftware(h)); err != nil {
+			scope = append(scope, statedInstance)
+		}
+		if w, ok := windowsOf(h); ok && w.build != 0 {
+			scope, list = append(scope, observe.InstanceNTLM), append(list, ntlmLine(w))
+		}
+		if len(scope) > 0 {
+			if err := s.sw.ReplaceSoftware(ctx, hint, observe.Nmap, scope, list); err != nil {
 				return fmt.Errorf("sensoractive: recording software: %w", err)
 			}
 		}

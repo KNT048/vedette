@@ -75042,6 +75042,36 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Validate() err
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Releases == nil {
+			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    2,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Releases)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "releases",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -75308,6 +75338,17 @@ func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind)
 	}
 }
 
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) Validate() error {
+	switch s {
+	case "version":
+		return nil
+	case "windows_revision":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *FindingsGetFindingsPossibleAuditOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -75448,6 +75489,8 @@ func (s FindingsGetFindingsPossibleAuditOKGroupsItemReason) Validate() error {
 	case "ai_unsure":
 		return nil
 	case "version_from_network":
+		return nil
+	case "windows_patch_level":
 		return nil
 	case "distro_not_listed":
 		return nil
@@ -76626,6 +76669,36 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Validate() error
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Releases == nil {
+			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    2,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Releases)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "releases",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -76886,6 +76959,17 @@ func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) V
 	case "ip":
 		return nil
 	case "domain":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) Validate() error {
+	switch s {
+	case "version":
+		return nil
+	case "windows_revision":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -78796,6 +78880,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Validate() error 
 	case "ai_unsure":
 		return nil
 	case "version_from_network":
+		return nil
+	case "windows_patch_level":
 		return nil
 	case "distro_not_listed":
 		return nil
@@ -81559,6 +81645,8 @@ func (s FindingsGetFindingsReviewOKItemsItemUndecidedReason) Validate() error {
 	case "ai_unsure":
 		return nil
 	case "version_from_network":
+		return nil
+	case "windows_patch_level":
 		return nil
 	case "distro_not_listed":
 		return nil

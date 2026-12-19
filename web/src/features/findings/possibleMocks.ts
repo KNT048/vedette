@@ -69,6 +69,7 @@ export function versionWaiting(device?: string): PossibleCounts['version_waiting
   }
   return [...lines.values()].map((l) => ({
     device: deviceRef(assetOf(l.q.asset_id)!), software: l.q.software ? { id: l.q.software.id, name: l.q.software.name, version: null } : null,
+    reason: 'version' as const, build: '', releases: [],
     count: l.cves.size, exploited: [...l.cves].filter((c) => POSSIBLE_EXPLOITED.has(c)).length, every_version: l.every.sort(),
   })).sort((a, b) => b.exploited - a.exploited || b.count - a.count || a.device.name.localeCompare(b.device.name))
 }

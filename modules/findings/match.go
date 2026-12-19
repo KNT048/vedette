@@ -1240,6 +1240,10 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 	a, now := d.a, d.now
 	keep := func(m Match) *Match { return &m } // only a kept match leaves the loop: the loop's own stays on the stack
 	s := d.sws[i]
+	if d.infos[i].winOnly != 0 { // a Windows build without its update revision: one gate before every reading (winBuildOnly)
+		r.buildOnlyRow(e, i, keyed)
+		return
+	}
 	if keyed && !r.haveKey {
 		r.key, r.haveKey = keyIDs(v), true
 	}
@@ -1500,7 +1504,8 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 		e := d.read(vi)
 		res.Silenced = append(res.Silenced, e.silenced...)
 		for _, o := range e.outs { // a row the entry reached: its product is one the catalogue names
-			if s := sws[o.row]; strings.TrimSpace(s.Version) != "" && !slices.Contains(res.Reached, s.ID) {
+			// a Windows build without its update revision compares with nothing (winBuildOnly): never a reached line
+			if s := sws[o.row]; strings.TrimSpace(s.Version) != "" && infos[o.row].winOnly == 0 && !slices.Contains(res.Reached, s.ID) {
 				res.Reached = append(res.Reached, s.ID)
 			}
 		}
@@ -2720,6 +2725,9 @@ type swInfo struct {
 	pkgOrigin, pkgMaint string
 	// winNamed: the software is a Windows release row and NVD names its release in some entry of the list.
 	winNamed bool
+	// winOnly: the build of a Windows line read without its update revision ("10.0.26100", winBuildOnlyOf); 0 for every other row. Such
+	// a line decides no Windows CVE either way (winBuildOnly).
+	winOnly int
 	// winBuild: the month of the monthly update a Windows release row's build carries, read from the list's fix builds
 	// (winBuildMonth); zero when not known or not computed (FixedInFor), and then the month rule never closes.
 	winBuild winBuild
@@ -2867,6 +2875,7 @@ func newSWInfo(s Software, osName string) swInfo {
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one
 	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream && slices.Contains(in.ids, linuxKernel)
+	in.winOnly = winBuildOnlyOf(s, in)
 	return in
 }
 
@@ -3844,7 +3853,7 @@ func (d *devMatch) speakIndex() *speakIndex {
 		if always {
 			x.always = append(x.always, i)
 		}
-		if _, ok := winDevice(in); ok {
+		if _, ok := winDevice(in); ok || in.winOnly != 0 {
 			x.win = append(x.win, i)
 		}
 		if dd := in.pkgDistro; dd != nil && in.pkgSrc != "" {

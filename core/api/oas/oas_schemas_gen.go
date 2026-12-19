@@ -133720,21 +133720,38 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Set
 	s.Name = val
 }
 
-// One software line with no version: one item ("add its version"), never one possible CVE per CVE its
-// version would decide. Derived when read, nothing stored.
+// One software line waiting for its version (or a Windows line for its monthly update revision): one
+// item ("add its version"), never one possible CVE per CVE its version would decide. Derived when
+// read, nothing stored.
 type FindingsGetFindingsOverviewOKPossibleVersionWaitingItem struct {
+	// Windows_revision: the build the line states ("10.0.26100"); empty otherwise.
+	Build string `json:"build"`
 	// The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not
 	// in possible, its causes, the device badge or the audit).
 	Count  int                                                           `json:"count"`
 	Device FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice `json:"device"`
-	// Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV's
-	// first, then VulnCheck KEV's, each by id; empty when none.
+	// Of count, the exploited CVEs whose rows list every version of the product as affected
+	// (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then
+	// VulnCheck KEV's, each by id; empty when none.
 	EveryVersion []string `json:"every_version"`
 	// How many of count are on an exploited list.
 	Exploited int `json:"exploited"`
+	// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+	// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+	// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+	// gives the full build.
+	Reason FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason `json:"reason"`
+	// Windows_revision: the release the build is ("Windows 11 24H2"), or its client and its server release
+	// when the read cannot tell them apart; empty otherwise or when Vedette knows none.
+	Releases []string `json:"releases"`
 	// The line with no version (version null); null for the device's own firmware, whose version is set on
 	// the device.
 	Software NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware `json:"software"`
+}
+
+// GetBuild returns the value of Build.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetBuild() string {
+	return s.Build
 }
 
 // GetCount returns the value of Count.
@@ -133757,9 +133774,24 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetExploited()
 	return s.Exploited
 }
 
+// GetReason returns the value of Reason.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetReason() FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason {
+	return s.Reason
+}
+
+// GetReleases returns the value of Releases.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetReleases() []string {
+	return s.Releases
+}
+
 // GetSoftware returns the value of Software.
 func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetSoftware() NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware {
 	return s.Software
+}
+
+// SetBuild sets the value of Build.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetBuild(val string) {
+	s.Build = val
 }
 
 // SetCount sets the value of Count.
@@ -133780,6 +133812,16 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetEveryVersio
 // SetExploited sets the value of Exploited.
 func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetExploited(val int) {
 	s.Exploited = val
+}
+
+// SetReason sets the value of Reason.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetReason(val FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) {
+	s.Reason = val
+}
+
+// SetReleases sets the value of Releases.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetReleases(val []string) {
+	s.Releases = val
 }
 
 // SetSoftware sets the value of Software.
@@ -134605,6 +134647,51 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind
 	}
 }
 
+// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+// gives the full build.
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason string
+
+const (
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason = "version"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason = "windows_revision"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason values.
+func (FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) AllValues() []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason {
+	return []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason{
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason(data) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware struct {
 	// The software line of the device (inventory).
 	ID string `json:"id"`
@@ -134666,13 +134753,16 @@ type FindingsGetFindingsPossibleAuditOKGroupsItem struct {
 	// every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 	// product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 	// version typed on the line decides it). version_from_network: only a version read from the network,
-	// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-	// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-	// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-	// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-	// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-	// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-	// security data of that distribution).
+	// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+	// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+	// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+	// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+	// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+	// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+	// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+	// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+	// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+	// distribution).
 	Reason FindingsGetFindingsPossibleAuditOKGroupsItemReason `json:"reason"`
 }
 
@@ -134710,13 +134800,16 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItem) SetReason(val FindingsGet
 // every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 // product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 // version typed on the line decides it). version_from_network: only a version read from the network,
-// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-// security data of that distribution).
+// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+// distribution).
 type FindingsGetFindingsPossibleAuditOKGroupsItemReason string
 
 const (
@@ -134742,6 +134835,7 @@ const (
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonUnparsedVendorText      FindingsGetFindingsPossibleAuditOKGroupsItemReason = "unparsed_vendor_text"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonAiUnsure                FindingsGetFindingsPossibleAuditOKGroupsItemReason = "ai_unsure"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork      FindingsGetFindingsPossibleAuditOKGroupsItemReason = "version_from_network"
+	FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel       FindingsGetFindingsPossibleAuditOKGroupsItemReason = "windows_patch_level"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed         FindingsGetFindingsPossibleAuditOKGroupsItemReason = "distro_not_listed"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherPackages     FindingsGetFindingsPossibleAuditOKGroupsItemReason = "distro_other_packages"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherReleases     FindingsGetFindingsPossibleAuditOKGroupsItemReason = "distro_other_releases"
@@ -134775,6 +134869,7 @@ func (FindingsGetFindingsPossibleAuditOKGroupsItemReason) AllValues() []Findings
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonUnparsedVendorText,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonAiUnsure,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork,
+		FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherPackages,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherReleases,
@@ -134830,6 +134925,8 @@ func (s FindingsGetFindingsPossibleAuditOKGroupsItemReason) MarshalText() ([]byt
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonAiUnsure:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed:
 		return []byte(s), nil
@@ -134916,6 +135013,9 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) UnmarshalText(data 
 		return nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork
+		return nil
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel
 		return nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed
@@ -135730,21 +135830,38 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetNa
 	s.Name = val
 }
 
-// One software line with no version: one item ("add its version"), never one possible CVE per CVE its
-// version would decide. Derived when read, nothing stored.
+// One software line waiting for its version (or a Windows line for its monthly update revision): one
+// item ("add its version"), never one possible CVE per CVE its version would decide. Derived when
+// read, nothing stored.
 type FindingsGetFindingsPossibleOKCountsVersionWaitingItem struct {
+	// Windows_revision: the build the line states ("10.0.26100"); empty otherwise.
+	Build string `json:"build"`
 	// The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not
 	// in possible, its causes, the device badge or the audit).
 	Count  int                                                         `json:"count"`
 	Device FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice `json:"device"`
-	// Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV's
-	// first, then VulnCheck KEV's, each by id; empty when none.
+	// Of count, the exploited CVEs whose rows list every version of the product as affected
+	// (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then
+	// VulnCheck KEV's, each by id; empty when none.
 	EveryVersion []string `json:"every_version"`
 	// How many of count are on an exploited list.
 	Exploited int `json:"exploited"`
+	// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+	// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+	// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+	// gives the full build.
+	Reason FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason `json:"reason"`
+	// Windows_revision: the release the build is ("Windows 11 24H2"), or its client and its server release
+	// when the read cannot tell them apart; empty otherwise or when Vedette knows none.
+	Releases []string `json:"releases"`
 	// The line with no version (version null); null for the device's own firmware, whose version is set on
 	// the device.
 	Software NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware `json:"software"`
+}
+
+// GetBuild returns the value of Build.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetBuild() string {
+	return s.Build
 }
 
 // GetCount returns the value of Count.
@@ -135767,9 +135884,24 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetExploited() i
 	return s.Exploited
 }
 
+// GetReason returns the value of Reason.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetReason() FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason {
+	return s.Reason
+}
+
+// GetReleases returns the value of Releases.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetReleases() []string {
+	return s.Releases
+}
+
 // GetSoftware returns the value of Software.
 func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetSoftware() NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware {
 	return s.Software
+}
+
+// SetBuild sets the value of Build.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetBuild(val string) {
+	s.Build = val
 }
 
 // SetCount sets the value of Count.
@@ -135790,6 +135922,16 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetEveryVersion(
 // SetExploited sets the value of Exploited.
 func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetExploited(val int) {
 	s.Exploited = val
+}
+
+// SetReason sets the value of Reason.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetReason(val FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) {
+	s.Reason = val
+}
+
+// SetReleases sets the value of Releases.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetReleases(val []string) {
+	s.Releases = val
 }
 
 // SetSoftware sets the value of Software.
@@ -136609,6 +136751,51 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) 
 		return nil
 	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain:
 		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+// gives the full build.
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason string
+
+const (
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion         FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason = "version"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason = "windows_revision"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason values.
+func (FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) AllValues() []FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason {
+	return []FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason{
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason(data) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -140329,13 +140516,16 @@ type FindingsGetFindingsPossibleOKItemsItemUndecided struct {
 	// every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 	// product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 	// version typed on the line decides it). version_from_network: only a version read from the network,
-	// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-	// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-	// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-	// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-	// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-	// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-	// security data of that distribution).
+	// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+	// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+	// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+	// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+	// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+	// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+	// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+	// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+	// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+	// distribution).
 	Reason FindingsGetFindingsPossibleOKItemsItemUndecidedReason `json:"reason"`
 	// Up to 500 characters of advisory text the box could not read as ranges.
 	Text OptString `json:"text"`
@@ -140387,13 +140577,16 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecided) SetURL(val OptString) 
 // every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 // product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 // version typed on the line decides it). version_from_network: only a version read from the network,
-// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-// security data of that distribution).
+// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+// distribution).
 type FindingsGetFindingsPossibleOKItemsItemUndecidedReason string
 
 const (
@@ -140419,6 +140612,7 @@ const (
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonUnparsedVendorText      FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "unparsed_vendor_text"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonAiUnsure                FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "ai_unsure"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork      FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "version_from_network"
+	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel       FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "windows_patch_level"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed         FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "distro_not_listed"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherPackages     FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "distro_other_packages"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherReleases     FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "distro_other_releases"
@@ -140452,6 +140646,7 @@ func (FindingsGetFindingsPossibleOKItemsItemUndecidedReason) AllValues() []Findi
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonUnparsedVendorText,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonAiUnsure,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork,
+		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherPackages,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherReleases,
@@ -140507,6 +140702,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemUndecidedReason) MarshalText() ([]
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonAiUnsure:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed:
 		return []byte(s), nil
@@ -140593,6 +140790,9 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecidedReason) UnmarshalText(da
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed
@@ -145925,13 +146125,16 @@ type FindingsGetFindingsReviewOKItemsItemUndecided struct {
 	// every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 	// product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 	// version typed on the line decides it). version_from_network: only a version read from the network,
-	// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-	// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-	// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-	// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-	// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-	// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-	// security data of that distribution).
+	// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+	// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+	// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+	// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+	// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+	// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+	// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+	// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+	// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+	// distribution).
 	Reason FindingsGetFindingsReviewOKItemsItemUndecidedReason `json:"reason"`
 	// Up to 500 characters of advisory text the box could not read as ranges.
 	Text OptString `json:"text"`
@@ -145983,13 +146186,16 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecided) SetURL(val OptString) {
 // every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 // product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 // version typed on the line decides it). version_from_network: only a version read from the network,
-// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-// security data of that distribution).
+// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+// distribution).
 type FindingsGetFindingsReviewOKItemsItemUndecidedReason string
 
 const (
@@ -146015,6 +146221,7 @@ const (
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonUnparsedVendorText      FindingsGetFindingsReviewOKItemsItemUndecidedReason = "unparsed_vendor_text"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonAiUnsure                FindingsGetFindingsReviewOKItemsItemUndecidedReason = "ai_unsure"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork      FindingsGetFindingsReviewOKItemsItemUndecidedReason = "version_from_network"
+	FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel       FindingsGetFindingsReviewOKItemsItemUndecidedReason = "windows_patch_level"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed         FindingsGetFindingsReviewOKItemsItemUndecidedReason = "distro_not_listed"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherPackages     FindingsGetFindingsReviewOKItemsItemUndecidedReason = "distro_other_packages"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherReleases     FindingsGetFindingsReviewOKItemsItemUndecidedReason = "distro_other_releases"
@@ -146048,6 +146255,7 @@ func (FindingsGetFindingsReviewOKItemsItemUndecidedReason) AllValues() []Finding
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonUnparsedVendorText,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonAiUnsure,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork,
+		FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherPackages,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherReleases,
@@ -146103,6 +146311,8 @@ func (s FindingsGetFindingsReviewOKItemsItemUndecidedReason) MarshalText() ([]by
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonAiUnsure:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed:
 		return []byte(s), nil
@@ -146189,6 +146399,9 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) UnmarshalText(data
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed

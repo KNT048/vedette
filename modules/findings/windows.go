@@ -645,16 +645,20 @@ func winRow(s Software) bool {
 	return ok
 }
 
-// withoutCoveredWindows drops the rows the device's Windows release row covers (winCovers); a device without one keeps every row.
+// withoutCoveredWindows drops the rows the device's Windows release row covers (winCovers), and a Windows line read without its update
+// revision (winBuildOnlyRow) beside a row of the full build (an agent's, a release table's or not: winFullBuildRow): only the full build
+// is read. A device without either keeps every row.
 func withoutCoveredWindows(sws []Software) []Software {
-	if !slices.ContainsFunc(sws, winRow) {
+	release := slices.ContainsFunc(sws, winRow)
+	if !release && !slices.ContainsFunc(sws, winFullBuildRow) {
 		return sws
 	}
 	out := make([]Software, 0, len(sws))
 	for _, s := range sws {
-		if !winCovers(s) {
-			out = append(out, s)
+		if release && winCovers(s) || winBuildOnlyRow(s) {
+			continue
 		}
+		out = append(out, s)
 	}
 	return out
 }
@@ -682,8 +686,12 @@ func winFix(w winVerdict, d winDev) (kind, fixed, branch string) {
 	return "fixed", end, ""
 }
 
-// windowsFixedIn is FixedInFor of a Windows release row (winFix). ok is false when windowsDecide does not read the entry.
+// windowsFixedIn is FixedInFor of a Windows release row (winFix). ok is false when windowsDecide does not read the entry. A Windows line
+// without its update revision has no fixed release (nil, true): no reader falls through to the generic ranges for it.
 func windowsFixedIn(in swInfo, v Vuln) (*FixedIn, bool) {
+	if in.winOnly != 0 { // the build without its revision: no fixed build is a step for it (winBuildOnly)
+		return nil, true
+	}
 	w, ok := windowsDecide(in, v, true, time.Time{})
 	if !ok {
 		return nil, false

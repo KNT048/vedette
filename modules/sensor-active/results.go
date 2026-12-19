@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/winrel"
 	"github.com/knt048/vedette/modules/sensor-active/nmapargv"
 )
 
@@ -91,23 +93,8 @@ func generalKind(c osClass, name string) string {
 	return ""
 }
 
-// winRelease names the Windows release of an NTLM version: client and server releases can share one build (14393, 17763,
-// 26100), so both names are kept; "" when that build has no such release.
+// winRelease names the Windows release of an older NTLM version (6.x): client and server releases share each, so both names are kept.
 type winRelease struct{ client, server string }
-
-// windowsBuilds maps the build of a Windows 10.0 version to its release: the feature updates and the Server releases Microsoft
-// publishes (https://learn.microsoft.com/en-us/windows/release-health/release-information,
-// https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information,
-// https://learn.microsoft.com/en-us/windows-server/get-started/windows-server-release-info).
-var windowsBuilds = map[string]winRelease{
-	"10240": {"Windows 10 1507", ""}, "10586": {"Windows 10 1511", ""}, "14393": {"Windows 10 1607", "Windows Server 2016"},
-	"15063": {"Windows 10 1703", ""}, "16299": {"Windows 10 1709", ""}, "17134": {"Windows 10 1803", ""},
-	"17763": {"Windows 10 1809", "Windows Server 2019"}, "18362": {"Windows 10 1903", ""}, "18363": {"Windows 10 1909", ""},
-	"19041": {"Windows 10 2004", ""}, "19042": {"Windows 10 20H2", ""}, "19043": {"Windows 10 21H1", ""}, "19044": {"Windows 10 21H2", ""},
-	"19045": {"Windows 10 22H2", ""}, "20348": {"", "Windows Server 2022"}, "22000": {"Windows 11 21H2", ""},
-	"22621": {"Windows 11 22H2", ""}, "22631": {"Windows 11 23H2", ""}, "26100": {"Windows 11 24H2", "Windows Server 2025"},
-	"26200": {"Windows 11 25H2", ""},
-}
 
 // windowsMinor maps the major.minor of an older Windows version to its release.
 var windowsMinor = map[string]winRelease{
@@ -120,40 +107,76 @@ type winOS struct {
 	display string // "Microsoft Windows 11 23H2 (build 22631)", "Microsoft Windows 10 1809 / Server 2019 (build 17763)"
 	version string // "10.0.22631": the release, without the monthly update revision
 	kind    string // pc, server, or "" when the build does not tell which (a build both release, or one not in the table)
+	// build is the 10.0 build (0 for an older release, 6.x); rels the releases core/winrel says it is: one when the build or the
+	// device's domain controller ports decide it, the client and the server release when the build is both, none when not known.
+	build int
+	rels  []winrel.Release
 }
 
 // windowsOf reads the Windows version a device put in its NTLM challenge (rdp-ntlm-info, http-ntlm-info). It is the device's own
 // answer, not a fingerprint guess, so it names the release (feature update); it never carries the monthly update revision (UBR),
 // so the patch level stays unknown. It is taken only when something else on the device says Windows (ntlmCorroborated): FreeRDP
-// on Linux answers with a Windows version too. A build only a client or only Windows Server has gives that release and its kind;
-// a build both share (14393, 17763, 26100, and the 6.x ones) names both and gives no kind, unless the device is a domain controller
-// (Kerberos 88 and LDAP 389 open), which only Windows Server is.
+// on Linux answers with a Windows version too. A 10.0 build is named by core/winrel (the releases agent-intake and findings use):
+// a build only a client or only Windows Server has gives that release and its kind; a build both share (14393, 17763, 26100, and
+// the 6.x ones) names both and gives no kind, unless the device is a domain controller (Kerberos 88 and LDAP 389 open), which only
+// Windows Server is.
 func windowsOf(h host) (winOS, bool) {
 	v := h.ntlm.version
 	if v == "" || !ntlmCorroborated(h) {
 		return winOS{}, false
 	}
 	parts := strings.Split(v, ".")
-	rel, ok := windowsMinor[parts[0]+"."+parts[1]]
-	if parts[0] == "10" && parts[1] == "0" {
-		rel, ok = windowsBuilds[parts[2]]
-	}
 	dc := openTCP(h, 88) && openTCP(h, 389)
 	w := winOS{version: v}
 	name := "Windows"
-	switch {
-	case !ok && dc:
-		name, w.kind = "Windows Server", "server"
-	case !ok:
-	case rel.server == "":
-		name, w.kind = rel.client, "pc"
-	case rel.client == "" || dc:
-		name, w.kind = rel.server, "server"
-	default:
+	if b, ok := winrel.ParseBuildVersion(v); ok { // a 10.0 build of five digits: the only form findings reads as a build (ntlmLine)
+		w.build, w.rels = b, winrel.ByBuildBoth(b)
+		if dc && len(w.rels) == 2 {
+			w.rels = w.rels[1:]
+		}
+		switch {
+		case len(w.rels) == 0 && dc:
+			name, w.kind = "Windows Server", "server"
+		case len(w.rels) == 0:
+		case len(w.rels) == 1 && w.rels[0].Server:
+			name, w.kind = w.rels[0].Display, "server"
+		case len(w.rels) == 1:
+			name, w.kind = w.rels[0].Display, "pc"
+		default:
+			name = w.rels[0].Display + " / " + strings.TrimPrefix(w.rels[1].Display, "Windows ")
+		}
+	} else if rel, ok := windowsMinor[parts[0]+"."+parts[1]]; ok {
 		name = rel.client + " / " + strings.TrimPrefix(rel.server, "Windows ")
+		if dc {
+			name, w.kind = rel.server, "server"
+		}
+	} else if dc {
+		name, w.kind = "Windows Server", "server"
 	}
 	w.display = "Microsoft " + name + " (build " + parts[2] + ")"
 	return w, true
+}
+
+// ntlmLine is the software line of a 10.0 Windows build the device named in its NTLM answer: the build without its monthly update
+// revision (winrel.BuildVersion, "10.0.26100"), keyed for matching (CISA's "Microsoft | Windows"), so findings reads each Windows CVE
+// that reaches it as waiting for the revision, never as affected or fixed. The release core/winrel decides is the product (the same
+// line an agent's full build lands on) with its NVD CPE; a build both a client and a server release share, or one the table does not
+// know, is "Windows (build N)" with no CPE, and findings reads it as every release of the build.
+func ntlmLine(w winOS) observe.Software {
+	s := observe.Software{Vendor: "microsoft", Version: winrel.BuildVersion(w.build), KevKeys: []string{"microsoft|windows"},
+		Confidence: nmapCeiling, Instance: observe.InstanceNTLM}
+	if len(w.rels) == 1 {
+		r := w.rels[0]
+		s.Display, s.Product = r.Display, r.Display
+		s.CPE = "cpe:2.3:o:microsoft:" + r.Product + ":" + s.Version + ":*:*:*:*:*:*:*"
+		return s
+	}
+	s.Product = "Windows (build " + strconv.Itoa(w.build) + ")"
+	s.Display = s.Product
+	if len(w.rels) == 2 {
+		s.Display = w.rels[0].Display + " / " + strings.TrimPrefix(w.rels[1].Display, "Windows ")
+	}
+	return s
 }
 
 // ntlmCorroborated says whether the NTLM answer may name the device's OS: -sV read a Microsoft product on the
@@ -343,10 +366,12 @@ func softwareOf(h host) []observe.Software {
 		}
 	}
 	if w, ok := windowsOf(h); ok {
-		// The release is the device's own answer, but the build without its monthly revision cannot be placed in a vendor range
-		// (NVD ends Windows ranges at a revision, 10.0.22631.4317): with match keys it would flag every Windows flaw of that release
-		// as affected. So it is stored with its version and no match keys (Guess) until a person adds Windows with its full
-		// version on the device page.
+		if w.build != 0 { // a 10.0 build: a keyed line findings reads as waiting for the monthly update revision (ntlmLine)
+			add(ntlmLine(w))
+			return out
+		}
+		// An older release (6.x): NVD names those releases without build ranges, so the version decides nothing; stored with its
+		// version and no match keys (Guess) until a person adds Windows with its full version on the device page.
 		product, cpe := "windows", "cpe:/o:microsoft:windows"
 		if w.kind == "server" {
 			product, cpe = "windows server", "cpe:/o:microsoft:windows_server"
@@ -499,7 +524,7 @@ func identified(hosts []host, ip netip.Addr, shape nmapargv.Kind) (found []strin
 	for j, s := range sw {
 		line := "Software: " + s.Display
 		switch {
-		case s.Guess, slices.Contains(found, line): // the guessed OS is the "Operating system" line already
+		case s.Guess, s.Instance == observe.InstanceNTLM, slices.Contains(found, line): // the "Operating system" line says it already
 		case len(found) == maxFound-1 && j < len(sw)-1:
 			found = append(found, fmt.Sprintf("Software: %d more, on the device page", len(sw)-j))
 			return found, ""
@@ -509,7 +534,7 @@ func identified(hosts []host, ip netip.Addr, shape nmapargv.Kind) (found []strin
 	}
 	_, ntlmOS := windowsOf(h)
 	switch {
-	case slices.ContainsFunc(sw, func(s observe.Software) bool { return !s.Guess && s.Version != "" }):
+	case slices.ContainsFunc(sw, func(s observe.Software) bool { return !s.Guess && s.Version != "" && s.Instance != observe.InstanceNTLM }):
 		return found, ""
 	case h.noPortAnswered():
 		return found, WhyFiltered

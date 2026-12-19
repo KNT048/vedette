@@ -73,7 +73,8 @@ func checkReading(a Asset, m MatchResult) (readable bool, known int) {
 	}
 	versioned := func(v string) bool { return strings.ContainsAny(v, "0123456789") }
 	if len(a.Software) > 0 {
-		if !slices.ContainsFunc(a.Software, func(s Software) bool { return !versioned(s.Version) }) {
+		// a Windows build without its update revision is a version still missing (winBuildOnly)
+		if !slices.ContainsFunc(a.Software, func(s Software) bool { return !versioned(s.Version) || winBuildOnlyRow(s) }) {
 			return readable, knownVersioned
 		}
 		return readable, knownSome
@@ -110,7 +111,9 @@ func noteChecked(ctx context.Context, tx *sql.Tx, a Asset, m MatchResult, now ti
 
 // waitsForVersion says a line of the match has no version and waits for one (versionWaitingQuestion): the questions the match asks.
 func waitsForVersion(m MatchResult) bool {
-	return len(m.NeedVersion) > 0 || slices.ContainsFunc(m.Unchecked, func(u Unchecked) bool { return u.every && strings.TrimSpace(u.Version) == "" })
+	return len(m.NeedVersion) > 0 || slices.ContainsFunc(m.Unchecked, func(u Unchecked) bool {
+		return u.every && strings.TrimSpace(u.Version) == "" || u.Reason == UncheckedWindowsPatch // a Windows build waits for its revision
+	})
 }
 
 // checkRow is one fnd_device_check row.

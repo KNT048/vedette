@@ -33,6 +33,9 @@ import (
 //     source other than nmap's guess reads a release of the line, rules 1 to 4 run as if there were no entry (the strongest source
 //     with a release is the line, under the person's name for it); the entry stays a reading, so the line stays the person's when
 //     no source reads it any more, and a version-less entry never leaves the line without the release a source read.
+//     4a. A device's NTLM answer (instance ntlm: a Windows build without its monthly update revision, "10.0.26100") never feeds
+//     matching beside an agent's reading or a person's entry with a version: those read the full build ("10.0.26100.9711"), which
+//     the NTLM build only repeats with less, or a newer build the machine moved to since (a stale 26100 after an upgrade to 26200).
 //  5. A "not installed" mark holds until a reading first seen after the mark (a new install, or the source reading a new release),
 //     also across a removal. A line with no reading and no entry is removed; one that gets a reading again is present.
 
@@ -40,6 +43,8 @@ import (
 const (
 	instanceOSGuess = "os_guess" // nmap's OS fingerprint: a guess, never matched
 	instanceOS      = "os"       // the operating system a network device states (SNMP, LLDP)
+	// instanceNTLM is the Windows build a device names in its NTLM answer (observe.InstanceNTLM), without the update revision (rule 4a)
+	instanceNTLM = observe.InstanceNTLM
 )
 
 // The states of a software line.
@@ -245,8 +250,12 @@ func Resolve(line LineState, readings []Reading) Resolution {
 	}
 	// rule 4
 	eff := res.Effective
+	fullBuild := slices.ContainsFunc(rs, func(r Reading) bool { return (agentSource(r.Source) || r.entry()) && hasRelease(r) })
 	for _, r := range rs {
 		if r.entry() || r.guess() || r.Source == eff.Source && r.Instance == eff.Instance && r.Addr == eff.Addr {
+			continue
+		}
+		if r.Instance == instanceNTLM && fullBuild { // rule 4a
 			continue
 		}
 		if pkgrel.Same(eff.Version, eff.PkgVersion, r.Version, r.PkgVersion) || !hasRelease(r) && !hasRelease(eff) {

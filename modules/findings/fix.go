@@ -29,13 +29,16 @@ import (
 //
 // It never guesses: a range's end that is itself listed affected (Junos' release-by-release lists) is no fix.
 func FixOf(a Asset, s Software, v Vuln) Fix {
+	in := swInfoOn(s, a)
+	if in.winOnly != 0 { // a Windows build without its update revision: no update is named from it (winBuildOnly)
+		return Fix{Kind: FixUnknown}
+	}
 	if f, ok := lineFix(a, s, v); ok { // the vendor's fixed release of the device's release line (M-13)
 		return f
 	}
 	if f, ok := schemeFix(a, s, v); ok {
 		return f
 	}
-	in := swInfoOn(s, a)
 	if f, ok := windowsFixedIn(in, v); ok {
 		return winFixOf(in, f)
 	}

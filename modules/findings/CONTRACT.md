@@ -753,7 +753,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestVersionWaiting_ACatalogueCVEThatWaitsForTheVersionJoinsTheItem`). A CVE whose ranges of the line's product the vendor states only
   in its own notation (`Vuln.Schemed`, read in the product's version scheme: Synology's DSM builds) waits for the version the same way
   (`schemeDecides`), exploited or only in the catalogue (`TestVersionWaiting_RangesInTheProductsNotationWaitForTheVersion`). The decision
-  coverage still counts each of its pairs, under cause `version_needed` (a pair count, not a list of maybes).
+  coverage still counts each of its pairs, under cause `version_needed` (a pair count, not a list of maybes). A Windows line with its
+  build and no update revision waits the same way for the revision (INV-15w): its entry has reason `windows_revision`, the build and
+  the release(s), and names every exploited CVE of its count (`every_version`); a line with no version has reason `version`.
 - **P-2 Why undecided.** Every possible CVE carries a machine-readable `detail.undecided` (`UndecidedReasons`: the reason, the range rows
   read, the advisory text that blocked a decision with its address), also in the export (`fnd_question.detail`,
   `fnd_possible_check.detail`) and grouped by `GET /findings/possible/audit`. `TestPossible_Count_EveryPossibleCVEHasAReason`.
@@ -2040,6 +2042,22 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestMatchAsset_ASettledListProvesNothing`, `TestMatchAsset_XPEraEntriesAreNeverClosedByTheirList`,
   `TestMatchAsset_NeitherTheCVEYearNorTheListingDateProves`, `TestMatchAsset_ShippedComparesWithTheFirstPublicBuildsUpdate`,
   `TestGateWindows_ReleasedAfterTheFixIsMicrosoftsReleaseData`.
+- **INV-15w** A Windows line with its build and no monthly update revision (version exactly `10.0.<build>`, `winBuildOnlyOf`: a
+  network read such as NTLM's version field, or a person who typed only the build) decides no CVE either way: every Windows fix is a
+  revision of a build, and the build alone may be any monthly update of it (24H2 and Server 2025 share 26100; 17763, 19044 and 26100
+  also ship as LTSC; a preview build may sit below the first public one). One gate at the start of every (line, CVE) reading
+  (`rowReader.row` -> `buildOnlyRow`), before NVD's or CVE.org's ranges, the Windows rules, the exploited list's key, a scan template or an
+  advisory check, makes each CVE that reaches the line (CISA's key; for an exploited entry a row naming Windows or a component its
+  update services; for any other a row of one of the build's releases, `winBuildOnlyReaches`) an undecided `windows_patch_level`
+  question: never a finding, never a proof the closing gate reads, no fix step (`FixOf`, `windowsFixedIn`), never checkable by an
+  advisory or the AI (`checkable`), never a reached line (`MatchResult.Reached`), never deferred. When the build is the client and the
+  server release (`core/winrel` `ByBuildBoth`), both releases' rows reach it. Beside a row of the full build (an agent's, or a person's
+  `10.0.B.R`) the build-only line is not read at all (`withoutCoveredWindows`). Its questions wait for the revision the way a line with
+  no version waits (P-1): one `version_waiting` entry per line, reason `windows_revision`, with the build, the release(s) and every
+  exploited CVE named; the device is `cannot_check` (`version_unknown`) while it waits.
+  `TestWindowsBuildOnlyLineNeverYesFromARevisionBound`, `TestWindowsBuildOnly_EveryPathIsOneQuestion`,
+  `TestWindowsBuildOnly_NoAdvisoryCheck`, `TestWindowsBuildOnly_NoFixStep`, `TestWindowsBuildOnly_NotReached`,
+  `TestWindowsBuildOnly_AnAgentLineBesideIsTheOnlyOneRead`, `TestWindowsPatchWaiting_OneEntryPerLine`, `TestWindowsPatchWaiting_Items`.
 - **INV-16** `content/catalog/platform-limits.json` lists CVEs that affect a product only on some platforms. The list is kept by hand,
   so it proves nothing: a row whose evidence names no platform, or names only platforms the list says the CVE does not affect (the
   device's own reading: agent OS, its SNMP answer, a `closed_platform` OS stated over SNMP or set by a person for every row

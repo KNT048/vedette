@@ -17,7 +17,12 @@ import (
 
 // versionWaitingQuestion says an unanswered question waits for the version of a line that has none: the line's version_needed question,
 // an every-version CVE asked about on it, or a CVE asked about on it because the line has no version (undecided no_version).
+// A Windows line read with its build alone waits the same way, for its monthly update revision (windowsPatchQuestion): the same
+// one entry, reason windows_revision.
 func versionWaitingQuestion(q Question) bool {
+	if windowsPatchQuestion(q) {
+		return true
+	}
 	if q.Answer != "" || strings.TrimSpace(q.Detail.Version) != "" {
 		return false
 	}
@@ -25,15 +30,33 @@ func versionWaitingQuestion(q Question) bool {
 	return q.Kind == QuestionVersionNeeded || u != nil && (u.Reason == UndecidedEveryVersion || u.Reason == UndecidedNoVersion)
 }
 
+// windowsPatchQuestion says an unanswered question waits for the update revision of a Windows line read with its build alone
+// (undecided windows_patch_level, winBuildOnly).
+func windowsPatchQuestion(q Question) bool {
+	u := q.Detail.Undecided
+	return q.Answer == "" && u != nil && u.Reason == UndecidedWindowsPatch
+}
+
+// What a waiting line waits for (VersionWaitingJS.Reason).
+const (
+	WaitingVersion         = "version"          // the line has no version
+	WaitingWindowsRevision = "windows_revision" // a Windows line has its build and no monthly update revision (winBuildOnly)
+)
+
 // VersionWaitingJS is contract.ts VersionWaiting: one line of one device that waits for its version.
 type VersionWaitingJS struct {
 	Device   deviceRefJS    `json:"device"`
 	Software *softwareRefJS `json:"software"` // null for a line of the device's own firmware, which its version is set on the device
+	Reason   string         `json:"reason"`   // WaitingVersion or WaitingWindowsRevision
+	// Build and Releases: windows_revision only, the build the line states ("10.0.26100") and the release it is, or the client and the
+	// server release of the build when the read cannot tell them apart; "" and empty otherwise.
+	Build    string   `json:"build"`
+	Releases []string `json:"releases"`
 	// Count is how many CVEs the version would decide on the line (each once); Exploited how many of them are on an exploited list
 	Count     int `json:"count"`
 	Exploited int `json:"exploited"`
 	// EveryVersion are the exploited CVEs whose rows list every version of the product as affected: CISA KEV's first, then VulnCheck
-	// KEV's, each by id
+	// KEV's, each by id. For windows_revision every exploited CVE of Count: the update revision decides each of them.
 	EveryVersion []string `json:"every_version"`
 }
 
@@ -43,6 +66,7 @@ func (s *Service) versionWaiting(ctx context.Context, items []PossibleItem) ([]V
 		asset, sw, name string
 		cves, exploited map[string]bool
 		every           []string
+		windows         *WindowsPatchWait
 	}
 	var order []*line
 	lines := map[[2]string]*line{}
@@ -60,9 +84,13 @@ func (s *Service) versionWaiting(ctx context.Context, items []PossibleItem) ([]V
 			order = append(order, l)
 		}
 		l.cves[it.CVE] = true
+		win := windowsPatchQuestion(q)
+		if win && l.windows == nil {
+			l.windows = cmp.Or(q.Detail.Windows, &WindowsPatchWait{Build: q.Detail.Version})
+		}
 		if it.Exploited {
 			l.exploited[it.CVE] = true
-			if u := q.Detail.Undecided; q.CVE != "" && u != nil && u.Reason == UndecidedEveryVersion && !slices.Contains(l.every, it.CVE) {
+			if u := q.Detail.Undecided; q.CVE != "" && u != nil && (u.Reason == UndecidedEveryVersion || win) && !slices.Contains(l.every, it.CVE) {
 				l.every = append(l.every, it.CVE)
 				everyCVEs = append(everyCVEs, it.CVE)
 			}
@@ -91,7 +119,12 @@ func (s *Service) versionWaiting(ctx context.Context, items []PossibleItem) ([]V
 		}
 	}
 	for _, l := range order {
-		w := VersionWaitingJS{Device: deviceRef(ref.device(l.asset)), Count: len(l.cves), Exploited: len(l.exploited), EveryVersion: l.every}
+		w := VersionWaitingJS{Device: deviceRef(ref.device(l.asset)), Reason: WaitingVersion, Releases: []string{}, Count: len(l.cves),
+			Exploited: len(l.exploited), EveryVersion: l.every}
+		if l.windows != nil {
+			w.Reason, w.Build = WaitingWindowsRevision, l.windows.Build
+			w.Releases = append(w.Releases, l.windows.Releases...)
+		}
 		if w.EveryVersion == nil {
 			w.EveryVersion = []string{}
 		}

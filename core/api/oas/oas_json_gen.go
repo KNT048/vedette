@@ -238301,6 +238301,10 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Encode(e *jx.E
 // encodeFields encodes fields.
 func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("build")
+		e.Str(s.Build)
+	}
+	{
 		e.FieldStart("count")
 		e.Int(s.Count)
 	}
@@ -238321,17 +238325,32 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) encodeFields(e
 		e.Int(s.Exploited)
 	}
 	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+	{
+		e.FieldStart("releases")
+		e.ArrStart()
+		for _, elem := range s.Releases {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("software")
 		s.Software.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItem = [5]string{
-	0: "count",
-	1: "device",
-	2: "every_version",
-	3: "exploited",
-	4: "software",
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItem = [8]string{
+	0: "build",
+	1: "count",
+	2: "device",
+	3: "every_version",
+	4: "exploited",
+	5: "reason",
+	6: "releases",
+	7: "software",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItem from json.
@@ -238343,8 +238362,20 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "count":
+		case "build":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Build = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"build\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Count = int(v)
@@ -238356,7 +238387,7 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"count\"")
 			}
 		case "device":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Device.Decode(d); err != nil {
 					return err
@@ -238366,7 +238397,7 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"device\"")
 			}
 		case "every_version":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.EveryVersion = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -238386,7 +238417,7 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"every_version\"")
 			}
 		case "exploited":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.Exploited = int(v)
@@ -238397,8 +238428,38 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"exploited\"")
 			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		case "releases":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				s.Releases = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Releases = append(s.Releases, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"releases\"")
+			}
 		case "software":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Software.Decode(d); err != nil {
 					return err
@@ -238417,7 +238478,7 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -239035,6 +239096,46 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind
 	return s.Decode(d)
 }
 
+// Encode encodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason as json.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason from json.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason(v) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision
+	default:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -239469,6 +239570,8 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) Decode(d *jx.Decode
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonAiUnsure
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherPackages:
@@ -241331,6 +241434,10 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Encode(e *jx.Enc
 // encodeFields encodes fields.
 func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("build")
+		e.Str(s.Build)
+	}
+	{
 		e.FieldStart("count")
 		e.Int(s.Count)
 	}
@@ -241351,17 +241458,32 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) encodeFields(e *
 		e.Int(s.Exploited)
 	}
 	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+	{
+		e.FieldStart("releases")
+		e.ArrStart()
+		for _, elem := range s.Releases {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("software")
 		s.Software.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItem = [5]string{
-	0: "count",
-	1: "device",
-	2: "every_version",
-	3: "exploited",
-	4: "software",
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItem = [8]string{
+	0: "build",
+	1: "count",
+	2: "device",
+	3: "every_version",
+	4: "exploited",
+	5: "reason",
+	6: "releases",
+	7: "software",
 }
 
 // Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItem from json.
@@ -241373,8 +241495,20 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "count":
+		case "build":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Build = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"build\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Count = int(v)
@@ -241386,7 +241520,7 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 				return errors.Wrap(err, "decode field \"count\"")
 			}
 		case "device":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Device.Decode(d); err != nil {
 					return err
@@ -241396,7 +241530,7 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 				return errors.Wrap(err, "decode field \"device\"")
 			}
 		case "every_version":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.EveryVersion = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -241416,7 +241550,7 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 				return errors.Wrap(err, "decode field \"every_version\"")
 			}
 		case "exploited":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.Exploited = int(v)
@@ -241427,8 +241561,38 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"exploited\"")
 			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		case "releases":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				s.Releases = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Releases = append(s.Releases, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"releases\"")
+			}
 		case "software":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Software.Decode(d); err != nil {
 					return err
@@ -241447,7 +241611,7 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -242061,6 +242225,46 @@ func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) M
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason as json.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason from json.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason(v) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision
+	default:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -247493,6 +247697,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Decode(d *jx.Dec
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonAiUnsure
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherPackages:
@@ -254613,6 +254819,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) Decode(d *jx.Decod
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonAiUnsure
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherPackages:

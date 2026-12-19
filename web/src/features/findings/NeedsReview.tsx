@@ -235,6 +235,7 @@ function VersionWaitingLines({ lines, devices }: { lines: WaitingLine[]; devices
     <div className="grid gap-1" data-testid="version-waiting">
       {lines.map((w) => {
         const sw = w.software?.name ?? t('nr.version.firmware')
+        if (w.reason === 'windows_revision') return <WindowsRevisionLine key={`${w.device.id}|${w.software?.id ?? ''}`} w={w} devices={devices} onType={() => setEditing(w)} />
         return (
           <div key={`${w.device.id}|${w.software?.id ?? ''}`} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-md border border-rule px-3 py-2 text-sm" data-testid="version-waiting-line">
             <span className="min-w-0 py-1">
@@ -249,6 +250,30 @@ function VersionWaitingLines({ lines, devices }: { lines: WaitingLine[]; devices
         )
       })}
       {editing?.software ? <VersionDialog sw={{ id: editing.software.id, display: editing.software.name, version: null }} assetId={editing.device.id} deviceName={editing.device.name} onClose={() => setEditing(null)} /> : null}
+    </div>
+  )
+}
+
+/** A Windows line whose build a network read gave without its monthly update revision: which build, the releases it may be when the
+ *  read cannot tell client from server, how many CVEs wait for the revision and the exploited ones by name. Two ways out: the agent
+ *  (it reads the full build) or the full build a person types (winver shows it). */
+function WindowsRevisionLine({ w, devices, onType }: { w: WaitingLine; devices: boolean; onType: () => void }) {
+  const { t } = useTranslation('findings')
+  const roles = useRoles()
+  const sw = w.software?.name ?? 'Windows'
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-md border border-rule px-3 py-2 text-sm" data-testid="version-waiting-line">
+      <span className="min-w-0 py-1">
+        <span className="font-medium">{devices ? t('nr.windows.lineOn', { software: sw, device: w.device.name, build: w.build }) : t('nr.windows.line', { software: sw, build: w.build })}</span>{' '}
+        {w.releases.length > 1 ? <>{t('nr.windows.either', { client: w.releases[0], server: w.releases[1] })}{' '}</> : null}
+        {w.every_version.length ? <>{t('nr.windows.cvesExploited', { count: w.count, n: fmt(w.count) })}{' '}
+          {w.every_version.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Link to={`/cve/${encodeURIComponent(c)}`} className="link">{c}</Link></Fragment>)}.</>
+          : t('nr.windows.cves', { count: w.count, n: fmt(w.count) })}
+      </span>
+      <span className="flex flex-wrap items-center gap-3">
+        <TextLink to="/devices/setup?tab=agents" className="text-sm">{t('nr.windows.agent')}</TextLink>
+        {w.software ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator ?? t('nr.windows.typeHint')} aria-label={t('nr.windows.typeOf', { device: w.device.name })} onClick={onType}>{t('nr.windows.type')}</Button> : null}
+      </span>
     </div>
   )
 }

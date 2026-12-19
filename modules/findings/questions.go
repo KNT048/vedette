@@ -29,6 +29,8 @@ const (
 	UncheckedNoVersion      UncheckedReason = "no_version"      // the row has no version, and no "add the version" item lists the CVE
 	UncheckedNetworkVersion UncheckedReason = "network_version" // only a version read from the network, for a CVE on no exploited list
 	UncheckedDistroSilent   UncheckedReason = "distro_silent"   // a distribution's package its distribution's data has no word on
+	// UncheckedWindowsPatch: a Windows line with its build and no update revision (winBuildOnly), which decides no Windows CVE.
+	UncheckedWindowsPatch UncheckedReason = "windows_patch_level"
 )
 
 // Unchecked is one exploited CVE of one software row of the device that gave no finding, no "add the version" item and no
@@ -83,6 +85,8 @@ type Unchecked struct {
 	// identity: every, the product the AI or the package's metadata chose for the line, which the match rests on (Evidence.Identity);
 	// nil otherwise. Kept on the question (QuestionDetail.Identity).
 	identity *IdentityNote
+	// windows: windows_patch_level only, the build and the releases the line may be (QuestionDetail.Windows); nil otherwise.
+	windows *WindowsPatchWait
 }
 
 // explainUnchecked adds to each unchecked row with no version data its question needs (no_nvd_data, no_nvd_versions) what the reason
@@ -108,6 +112,10 @@ func (d *devMatch) explainUnchecked(us []Unchecked, vulns []Vuln) {
 	}
 	for k := range us {
 		u := &us[k]
+		if u.Reason == UncheckedWindowsPatch { // the update revision decides, whatever the rows say
+			u.undecided = undecidedOf(*u, nil)
+			continue
+		}
 		i, okR := row[u.SoftwareID]
 		v, okV := byCVE[u.CVE]
 		if !okR || !okV {
@@ -204,6 +212,8 @@ func platformOnly(in swInfo, v Vuln) []Affected {
 func undecidedOf(u Unchecked, own []Affected) *Undecided {
 	out := &Undecided{}
 	switch {
+	case u.Reason == UncheckedWindowsPatch:
+		out.Reason = UndecidedWindowsPatch
 	case u.every: // the rows list every version: only whether the product runs here is missing
 		out.Reason = UndecidedEveryVersion
 	case u.Reason == UncheckedDistroSilent && u.silence == CauseVersionNeeded: // an agent's package row without its release or source

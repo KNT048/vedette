@@ -129,7 +129,7 @@ func betterAnchor(a, b anchor) bool {
 
 // deferrable says the item may be grouped under its line's anchor (the first two conditions at the top of this file, but the signal).
 func deferrable(it PossibleItem) bool {
-	return it.State == PossibleOpen && !it.Exploited && it.Question.SoftwareID != "" && !it.DistroPending()
+	return it.State == PossibleOpen && !it.Exploited && it.Question.SoftwareID != "" && !it.DistroPending() && !windowsPatchQuestion(it.Question)
 }
 
 // lineRefs reads, once per markDeferred, the catalogue entries of some CVEs and the devices of some lines: what the target of an update

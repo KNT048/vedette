@@ -700,7 +700,7 @@ func questionsOfMatch(m MatchResult) []Question {
 		switch {
 		case u.Line != "":
 			kind = QuestionOlderLine
-		case u.Reason == UncheckedNotComparable:
+		case u.Reason == UncheckedNotComparable, u.Reason == UncheckedWindowsPatch:
 			kind = QuestionNotComparable
 		case u.Reason == UncheckedPlatformUnknown:
 			kind = QuestionPlatform
@@ -713,7 +713,7 @@ func questionsOfMatch(m MatchResult) []Question {
 		}
 		q := Question{SoftwareID: storedLine(u.SoftwareID), CVE: u.CVE, Kind: kind, Cves: 1,
 			Detail: QuestionDetail{Software: u.Software, Version: u.Version, Source: u.Source, Reason: string(u.Reason), NVDPending: u.NVDPending, Choice: u.Answer,
-				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers, Distro: u.distro, Identity: u.identity}}
+				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers, Distro: u.distro, Identity: u.identity, Windows: u.windows}}
 		if kind == QuestionOlderLine {
 			q.Detail.Line, q.Detail.Fixes = u.Line, newestPerLine(u.fixes)
 		}

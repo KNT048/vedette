@@ -279,8 +279,12 @@ const (
 const Scripts = "rdp-ntlm-info,http-ntlm-info,http-title,ssl-cert,http-hp-ilo-info,vmware-version,http-auth"
 
 // TitleScripts is the exact NSE script list of the GentleTitles shape: the page title and the certificate subject, both in
-// nmap's "default, safe" categories, read only from ports their portrules match (web and TLS ports).
-const TitleScripts = "http-title,ssl-cert,http-hp-ilo-info,vmware-version"
+// nmap's "default, safe" categories, read only from ports their portrules match (web and TLS ports), and rdp-ntlm-info, whose
+// portrule is the RDP port 3389 alone (port_or_service(3389, "ms-wbt-server"); without -sV the service name comes from the port
+// number): one NTLM NEGOTIATE without credentials, the CHALLENGE read for the Windows build, never an AUTHENTICATE, so nothing
+// logs in. http-ntlm-info is left out: its portrule is every web port, and an embedded web UI of an unknown device would get an
+// Authorization header it never asked for.
+const TitleScripts = "http-title,ssl-cert,http-hp-ilo-info,vmware-version,rdp-ntlm-info"
 
 // titleScriptTimeout caps each script of GentleTitles, so a device that answers slowly cannot stretch the gentle scan.
 const titleScriptTimeout = "20s"

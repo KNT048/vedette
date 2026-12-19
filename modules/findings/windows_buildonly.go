@@ -1,9 +1,7 @@
 package findings
 
 import (
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/knt048/vedette/core/productid"
@@ -21,17 +19,14 @@ import (
 // line is not read at all (withoutCoveredWindows). The lists show its questions as the line's one waiting entry (PossibleCounts.VersionWaiting,
 // reason windows_revision): the device cannot be checked while it waits.
 
-// winBuildOnlyRE is a Windows 10.0 version with a build and no update revision.
-var winBuildOnlyRE = regexp.MustCompile(`^10\.0\.([1-9][0-9]{4})$`)
-
-// winBuildOnlyOf is the build of a Microsoft Windows line whose version is exactly "10.0.<build>" (winBuildOnly); 0 for every other
-// row. A Windows line is an operating-system CPE of Windows, or a Microsoft row CISA's "Microsoft | Windows" key reaches.
+// winBuildOnlyOf is the build of a Microsoft Windows line whose version is exactly "10.0.<build>" (winrel.ParseBuildVersion, the
+// form a network read writes with winrel.BuildVersion); 0 for every other row. A Windows line is an operating-system CPE of Windows,
+// or a Microsoft row CISA's "Microsoft | Windows" key reaches.
 func winBuildOnlyOf(s Software, in swInfo) int {
-	m := winBuildOnlyRE.FindStringSubmatch(strings.TrimSpace(in.ver))
-	if m == nil || !windowsLine(s, in) {
+	b, ok := winrel.ParseBuildVersion(strings.TrimSpace(in.ver))
+	if !ok || !windowsLine(s, in) {
 		return 0
 	}
-	b, _ := strconv.Atoi(m[1])
 	return b
 }
 
@@ -56,26 +51,15 @@ func winFullBuildRow(s Software) bool {
 	return winVersionRE.MatchString(strings.TrimSpace(in.ver)) && windowsLine(s, in)
 }
 
-// winBuildCandidates is the client and the server release of a build core/winrel knows, the client first; one when it knows one.
-func winBuildCandidates(build int) []winrel.Release {
-	var out []winrel.Release
-	for _, server := range []bool{false, true} {
-		if r, ok := winrel.ByBuild(build, server); ok {
-			out = append(out, r)
-		}
-	}
-	return out
-}
-
 // winBuildReleases is the release a build-only line is: the one its CPE names when that release has the line's build, else every
-// release of the build (winBuildCandidates); nil when core/winrel knows none.
+// release of the build (winrel.ByBuildBoth); nil when core/winrel knows none.
 func winBuildReleases(in swInfo) []winrel.Release {
 	if p, ok := windowsProduct(in.cpe); in.hasCPE && ok {
 		if r, ok := winrel.ByProduct(p); ok && r.Build == in.winOnly {
 			return []winrel.Release{r}
 		}
 	}
-	return winBuildCandidates(in.winOnly)
+	return winrel.ByBuildBoth(in.winOnly)
 }
 
 // winBuildOnlyReaches says entry v reaches a build-only line: CISA's key reaches it (keyed), or NVD's list may name its vendor
@@ -140,7 +124,7 @@ func (r *rowReader) buildOnlyRow(e *entryRead, i int, keyed bool) {
 
 // winPatchWaitOf is what a build-only line's question waits for: the build and the releases it may be.
 func winPatchWaitOf(in swInfo) *WindowsPatchWait {
-	w := &WindowsPatchWait{Build: "10.0." + strconv.Itoa(in.winOnly), Releases: []string{}}
+	w := &WindowsPatchWait{Build: winrel.BuildVersion(in.winOnly), Releases: []string{}}
 	for _, r := range winBuildReleases(in) {
 		w.Releases = append(w.Releases, r.Display)
 	}

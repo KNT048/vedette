@@ -16,6 +16,7 @@ package winrel
 import (
 	"regexp"
 	"slices"
+	"strconv"
 	"sync/atomic"
 	"time"
 )
@@ -169,6 +170,38 @@ func ByBuild(build int, server bool) (Release, bool) {
 		}
 	}
 	return Release{}, false
+}
+
+// ByBuildBoth is every release of a build: the client release first, then the server one; one when only one side has the build
+// (22631, 20348), none when neither the table nor the learned releases have it. A build read without the OS name (an NTLM answer,
+// "10.0.26100") is any of them: 24H2 and Server 2025 share 26100, 1809 and Server 2019 17763, 1607 and Server 2016 14393.
+func ByBuildBoth(build int) []Release {
+	var out []Release
+	for _, server := range []bool{false, true} {
+		if r, ok := ByBuild(build, server); ok {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// buildVersionRE is a Windows 10.0 version with its build and no monthly update revision (BuildVersion).
+var buildVersionRE = regexp.MustCompile(`^10\.0\.([1-9][0-9]{4})$`)
+
+// BuildVersion is the version a reading gives a Windows 10.0 build without its monthly update revision: "10.0.26100". A network read
+// (NTLM's version field) knows no more; findings reads such a version as "patch level unknown" (ParseBuildVersion), never as a
+// revision older than every fix.
+func BuildVersion(build int) string { return "10.0." + strconv.Itoa(build) }
+
+// ParseBuildVersion is the build of a version BuildVersion writes, exactly "10.0.<five-digit build>"; false for any other version (a
+// revision "10.0.26100.7092", a 6.x release, text around it).
+func ParseBuildVersion(v string) (build int, ok bool) {
+	m := buildVersionRE.FindStringSubmatch(v)
+	if m == nil {
+		return 0, false
+	}
+	b, err := strconv.Atoi(m[1])
+	return b, err == nil
 }
 
 func tableByBuild(build int, server bool) (Release, bool) {

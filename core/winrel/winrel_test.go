@@ -166,3 +166,41 @@ func TestBaseline_HostileRows(t *testing.T) {
 		}
 	}
 }
+
+// A build read without its revision round-trips through BuildVersion and ParseBuildVersion; nothing else parses as one.
+func TestBuildVersionRoundTrip(t *testing.T) {
+	for _, b := range []int{10240, 17763, 22631, 26100, 28000} {
+		v := BuildVersion(b)
+		if got, ok := ParseBuildVersion(v); !ok || got != b {
+			t.Errorf("%d: %q parsed as %d %v", b, v, got, ok)
+		}
+	}
+	for _, v := range []string{"10.0.26100.1", "10.0.26100.7092", "6.1.7601", "10.0.2610", "10.0.026100", " 10.0.26100", "10.0.26100 ", "10.0.126100", "11.0.26100", ""} {
+		if b, ok := ParseBuildVersion(v); ok {
+			t.Errorf("%q parsed as build %d", v, b)
+		}
+	}
+}
+
+// Every release of a build, the client first: a build both share gives both, a one-sided build one, an unknown build none.
+func TestByBuildBoth(t *testing.T) {
+	names := func(rs []Release) []string {
+		var out []string
+		for _, r := range rs {
+			out = append(out, r.Display)
+		}
+		return out
+	}
+	for b, want := range map[int][]string{
+		26100: {"Windows 11 24H2", "Windows Server 2025"},
+		17763: {"Windows 10 1809", "Windows Server 2019"},
+		14393: {"Windows 10 1607", "Windows Server 2016"},
+		22631: {"Windows 11 23H2"},
+		20348: {"Windows Server 2022"},
+		28000: nil,
+	} {
+		if got := names(ByBuildBoth(b)); strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("%d: %v, want %v", b, got, want)
+		}
+	}
+}

@@ -362,7 +362,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   nothing outside the window. **Fill.** `oldTierOwed` (selector `old_tier` of `feeds_nvd_cursor`: fill, walk, done): owed once a pass has
   counted every device and the tier was never filled, or `Reach.Products` names a product `feeds_old_scope` lacks (never a package),
   or the tier is empty though the last fill kept some (an older release's prune emptied it through the foreign key); never within 24 hours
-  of the last fill's start. It reads the CVE Program's whole list (`recordsOldTier`), then NVD's copy (gaps only; its API's whole set when
+  of the last fill's start. A fill owed does not wait for the CVE Program's next due pull: after each match pass that handed `Deps.Reach`, the binary tells `ReachMoved`, which asks for that pull as "Fetch now" does (its schedule and back-off do not hold it, the source's floor and NVD's wait do; at most once per `oldTierAskAgain`, 6 hours), so a box updated from a release without the tier starts its fill at the heavy lane's next run (`TestOldTier_AnUpdatedBoxStartsTheFillAfterTheFirstPass`). It reads the CVE Program's whole list (`recordsOldTier`), then NVD's copy (gaps only; its API's whole set when
   the copy is unusable), and admits a record only when one of its rows names a product `Reach.Keep` holds (`oldAdmit`; Windows rows only for
   the devices' own releases), published within ten years. **Daily.** NVD's update and the CVE Program's whole list admit a changed record
   of such a product the day it changes; the CVE Program's change log never fetches an older CVE by its ID. **Gap.** NVD's data older than

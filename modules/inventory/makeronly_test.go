@@ -1,6 +1,8 @@
 package inventory_test
 
 import (
+	"io"
+	"strings"
 	"testing"
 
 	"github.com/knt048/vedette/modules/inventory"
@@ -77,4 +79,56 @@ func TestAddDeviceWithAMakerOnly(t *testing.T) {
 	}
 	_, err = e.svc.AddSoftware(e.ctx(), "it@acme.example", custom, inventory.AddInput{Vendor: "only a maker"})
 	wantAPIError(t, err, 400, "incomplete_product")
+}
+
+// INV-13 with INV-4: an export imports back whole, a device added by its maker alone too. The row has no product, so its maker is read
+// from the vendor column of a device a person added (origin manual), never from a value no one confirmed nor from a discovered device.
+func TestContract_INV13_AMakerOnlyDeviceImportsBackWithItsMaker(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	withIP := e.addDevice(inventory.AddInput{Vendor: "Synology", Name: "nas-office", IP: "192.168.40.5"})
+	noIP := e.addDevice(inventory.AddInput{Vendor: "Hikvision", Name: "gate camera"})
+	rd, err := e.svc.ExportCSV(e.ctx(), "it@acme.example", inventory.DeviceFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(rd)
+	text := strings.TrimPrefix(string(raw), "\ufeff")
+
+	b := newEnv(t)
+	r := b.importCSV(text)
+	if len(r.Errors) != 0 {
+		t.Fatalf("errors = %+v", r.Errors)
+	}
+	makers := map[string]string{}
+	for _, id := range r.IDs {
+		d := b.detail(id)
+		if len(d.Asset.Software) != 0 {
+			t.Fatalf("%s: software %+v, want none", id, d.Asset.Software)
+		}
+		if d.Asset.Vendor != nil && d.Asset.Hostname != nil {
+			if d.Asset.Vendor.Source != "manual" {
+				t.Fatalf("%s: vendor source %q, want the person's", *d.Asset.Hostname, d.Asset.Vendor.Source)
+			}
+			makers[*d.Asset.Hostname] = d.Asset.Vendor.Value
+		}
+	}
+	if makers["nas-office"] != "Synology" || makers["gate camera"] != "Hikvision" {
+		t.Fatalf("makers after the round trip = %v (exported %s, %s)", makers, withIP, noIP)
+	}
+
+	// a vendor no one confirmed, and a discovered device's vendor, are not made a person's maker by an import
+	head := "name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version,network_scan,regular_scan,not_confirmed\r\n"
+	c := newEnv(t)
+	r = c.importCSV(head +
+		"guess,192.168.40.6,,unknown,Arista,,,,yes,no,manual,,,2026-12-01T00:00:00Z,,,,,default,follow,vendor: Arista\r\n" +
+		"seen,192.168.40.7,,unknown,Ubiquiti,,,,yes,no,discovered,,,2026-12-01T00:00:00Z,,,,,default,follow,\r\n")
+	if len(r.Errors) != 0 || len(r.IDs) != 2 {
+		t.Fatalf("result = %+v", r)
+	}
+	for _, id := range r.IDs {
+		if v := c.detail(id).Asset.Vendor; v != nil {
+			t.Fatalf("%s: vendor %+v, want none", id, v)
+		}
+	}
 }

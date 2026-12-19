@@ -108715,42 +108715,45 @@ type FindingsGetFindingsDevicesIDFirstMatchOKChecksItem struct {
 	// itself.
 	Cves []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem `json:"cves"`
 	// Failed only: Vedette does not ask again by itself. request_refused and bad_format are asked once
-	// more after the next Vedette update; request_refused also when an administrator changes the AI
-	// settings; any failure when an administrator routes another AI model to the task.
+	// more after the next Vedette update; request_refused also when an administrator saves the AI profile
+	// the Explain findings task runs on or routes the task; any failure when an administrator routes the
+	// task to another AI profile.
 	Final bool `json:"final"`
 	// The line as the device states it ("Grandstream Desk Phone Firmware").
 	Line string `json:"line"`
 	// Linked, compared, already_linked: the NVD name kept (vendor:product as a CPE writes them); null
 	// otherwise.
 	Name NilString `json:"name"`
-	// Waiting or failed: the earliest time Vedette asks again. null when it asks at its next pass, when
-	// wait has no time, or when final.
+	// Waiting or failed: the earliest time Vedette asks again, the later of its own wait after a failure
+	// and wait's end. null when it asks at its next pass, when wait has no time, or when final.
 	NextAt NilDateTime `json:"next_at"`
 	// Not_in_dictionary, already_linked: the name the AI gave; null otherwise.
 	Said NilString `json:"said"`
-	// Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed
-	// = its last call gave nothing Vedette could keep (why says what; next_at, wait and final say when it
-	// is asked again); linked = the AI's NVD product name is in NVD's CPE dictionary and is kept for the
-	// product: every line of it is compared under that name too (only opens findings, labelled as the
-	// AI's, undone by Not this product); compared = the AI named a name Vedette already compared the line
-	// under; unknown = the AI named no product; not_in_dictionary = NVD's CPE dictionary has no product of
-	// the name the AI gave, so nothing was kept; already_linked = the AI linked this version to the name
-	// in said, but an earlier check already linked the product to the name in name, which stays: a later
-	// answer never replaces or closes what the first link opened.
+	// Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); asking
+	// = a call about it runs now; failed = its last call gave nothing Vedette could keep (why says what;
+	// next_at, wait and final say when it is asked again); linked = the AI's NVD product name is in NVD's
+	// CPE dictionary and is kept for the product: every line of it is compared under that name too (only
+	// opens findings, labelled as the AI's, undone by Not this product); compared = the AI named a name
+	// Vedette already compared the line under; unknown = the AI named no product; not_in_dictionary =
+	// NVD's CPE dictionary has no product of the name the AI gave, so nothing was kept; already_linked =
+	// the AI linked this version to the name in said, but an earlier check already linked the product to
+	// the name in name, which stays: a later answer never replaces or closes what the first link opened.
 	State FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState `json:"state"`
 	// Its version.
 	Version string `json:"version"`
-	// Waiting or failed: what holds the next call now. provider_held = the AI provider refused a
-	// background call before it answered, so they wait until next_at; reads_used = today's automatic AI
-	// reads (or the identifications' share of them) are used, back at next_at; budget_paused = this
-	// month's AI budget for background jobs is used (no time). null when nothing holds it but its own wait
-	// after a failure.
+	// Waiting or failed: what holds the next call now, the one that ends last. provider_held = the AI
+	// provider refused a background call before it answered, so they wait until next_at; reads_used =
+	// today's automatic AI reads are all used, back at next_at; share_used = the reads set aside today for
+	// identifying products are used, back at next_at; budget_paused = this month's AI budget holds
+	// background jobs (no time, and it wins over any other wait). null when nothing holds it but its own
+	// wait after a failure.
 	Wait NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait `json:"wait"`
 	// Failed only: what went wrong with the last call. request_refused = the AI provider refused the
 	// request Vedette sent (the AI gave no answer); bad_format = the answer was not in the format Vedette
-	// asked for; answer_unusable = the answer was cut off, over a limit, declined by the model or not
-	// kept; hook_refused = a hook in Settings, AI stopped the question; ai_failed = the provider did not
-	// answer in time or failed. null otherwise.
+	// asked for; answer_unusable = the answer was cut off, over a limit, declined by the model, not kept
+	// or lost; hook_refused = a hook in Settings, AI stopped the question; hooks_late = the hooks did not
+	// finish in time; repeat_limit = Vedette's own repeat limit stopped the call and nothing was sent;
+	// ai_failed = the provider did not answer in time or failed. null otherwise.
 	Why NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy `json:"why"`
 }
 
@@ -108943,19 +108946,20 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) Unmars
 	}
 }
 
-// Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed
-// = its last call gave nothing Vedette could keep (why says what; next_at, wait and final say when it
-// is asked again); linked = the AI's NVD product name is in NVD's CPE dictionary and is kept for the
-// product: every line of it is compared under that name too (only opens findings, labelled as the
-// AI's, undone by Not this product); compared = the AI named a name Vedette already compared the line
-// under; unknown = the AI named no product; not_in_dictionary = NVD's CPE dictionary has no product of
-// the name the AI gave, so nothing was kept; already_linked = the AI linked this version to the name
-// in said, but an earlier check already linked the product to the name in name, which stays: a later
-// answer never replaces or closes what the first link opened.
+// Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); asking
+// = a call about it runs now; failed = its last call gave nothing Vedette could keep (why says what;
+// next_at, wait and final say when it is asked again); linked = the AI's NVD product name is in NVD's
+// CPE dictionary and is kept for the product: every line of it is compared under that name too (only
+// opens findings, labelled as the AI's, undone by Not this product); compared = the AI named a name
+// Vedette already compared the line under; unknown = the AI named no product; not_in_dictionary =
+// NVD's CPE dictionary has no product of the name the AI gave, so nothing was kept; already_linked =
+// the AI linked this version to the name in said, but an earlier check already linked the product to
+// the name in name, which stays: a later answer never replaces or closes what the first link opened.
 type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState string
 
 const (
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting         FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "waiting"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAsking          FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "asking"
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed          FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "failed"
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked          FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "linked"
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared        FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "compared"
@@ -108968,6 +108972,7 @@ const (
 func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) AllValues() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState {
 	return []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState{
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAsking,
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed,
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked,
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared,
@@ -108981,6 +108986,8 @@ func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) AllValues() []Fin
 func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) MarshalText() ([]byte, error) {
 	switch s {
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAsking:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed:
 		return []byte(s), nil
@@ -109004,6 +109011,9 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) UnmarshalText(
 	switch FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState(data) {
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAsking:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAsking
 		return nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed
@@ -109033,6 +109043,7 @@ type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait string
 const (
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitProviderHeld FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait = "provider_held"
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed    FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait = "reads_used"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitShareUsed    FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait = "share_used"
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait = "budget_paused"
 )
 
@@ -109041,6 +109052,7 @@ func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) AllValues() []Find
 	return []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait{
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitProviderHeld,
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitShareUsed,
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused,
 	}
 }
@@ -109051,6 +109063,8 @@ func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) MarshalText() ([
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitProviderHeld:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitShareUsed:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused:
 		return []byte(s), nil
@@ -109068,6 +109082,9 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) UnmarshalText(d
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed
 		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitShareUsed:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitShareUsed
+		return nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused
 		return nil
@@ -109083,6 +109100,8 @@ const (
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyBadFormat      FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "bad_format"
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAnswerUnusable FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "answer_unusable"
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused    FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "hook_refused"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHooksLate      FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "hooks_late"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRepeatLimit    FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "repeat_limit"
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed       FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "ai_failed"
 )
 
@@ -109093,6 +109112,8 @@ func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) AllValues() []Findi
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyBadFormat,
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAnswerUnusable,
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHooksLate,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRepeatLimit,
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed,
 	}
 }
@@ -109107,6 +109128,10 @@ func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) MarshalText() ([]
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAnswerUnusable:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHooksLate:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRepeatLimit:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed:
 		return []byte(s), nil
@@ -109129,6 +109154,12 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) UnmarshalText(da
 		return nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHooksLate:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHooksLate
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRepeatLimit:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRepeatLimit
 		return nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed
@@ -194386,8 +194417,10 @@ type InventoryGetInventoryDevicesIDSourcesOKRowsItem struct {
 	LastAt NilDateTime `json:"last_at"`
 	// When the source reads the device next by itself: the box's own agent row (its hourly read of its
 	// packages and ports, null before the box's first read since it started); the ask row of a printer
-	// read over IPP (a day after its last read, later while a failure backs off; the hour's limit can push
-	// it a little later; null before its first read); null on the other rows.
+	// read over IPP (a day after its last read, later while a failure backs off or the hour's limit of
+	// requests is full; null when no time can be promised: before its first read, when it is due now, when
+	// its address is not on the box's networks, or when no worker is ready to send); null on the other
+	// rows.
 	NextAt NilDateTime `json:"next_at"`
 	// Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since
 	// the box started; null otherwise (and when cert_changed was decided from the silence alone).
@@ -208105,8 +208138,10 @@ type InventoryPostInventoryBoxCheckOKRowsItem struct {
 	LastAt NilDateTime `json:"last_at"`
 	// When the source reads the device next by itself: the box's own agent row (its hourly read of its
 	// packages and ports, null before the box's first read since it started); the ask row of a printer
-	// read over IPP (a day after its last read, later while a failure backs off; the hour's limit can push
-	// it a little later; null before its first read); null on the other rows.
+	// read over IPP (a day after its last read, later while a failure backs off or the hour's limit of
+	// requests is full; null when no time can be promised: before its first read, when it is due now, when
+	// its address is not on the box's networks, or when no worker is ready to send); null on the other
+	// rows.
 	NextAt NilDateTime `json:"next_at"`
 	// Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since
 	// the box started; null otherwise (and when cert_changed was decided from the silence alone).

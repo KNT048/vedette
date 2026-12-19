@@ -60534,6 +60534,8 @@ func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) Validate() erro
 	switch s {
 	case "waiting":
 		return nil
+	case "asking":
+		return nil
 	case "failed":
 		return nil
 	case "linked":
@@ -60557,6 +60559,8 @@ func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) Validate() error
 		return nil
 	case "reads_used":
 		return nil
+	case "share_used":
+		return nil
 	case "budget_paused":
 		return nil
 	default:
@@ -60573,6 +60577,10 @@ func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) Validate() error 
 	case "answer_unusable":
 		return nil
 	case "hook_refused":
+		return nil
+	case "hooks_late":
+		return nil
+	case "repeat_limit":
 		return nil
 	case "ai_failed":
 		return nil

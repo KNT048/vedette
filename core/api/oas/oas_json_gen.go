@@ -202860,6 +202860,8 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) Decode(d *jx.D
 	switch FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState(v) {
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAsking:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAsking
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked:
@@ -202912,6 +202914,8 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) Decode(d *jx.De
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitProviderHeld
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitShareUsed:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitShareUsed
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused
 	default:
@@ -202958,6 +202962,10 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) Decode(d *jx.Dec
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAnswerUnusable
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHooksLate:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHooksLate
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRepeatLimit:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRepeatLimit
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed
 	default:

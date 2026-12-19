@@ -331,6 +331,8 @@ type AutoRead struct {
 	// ResearchUsed is how many of today's calls were the automatic research's; ResearchAllowed how many it may have made by now: the
 	// daily number released in researchSlots equal parts over the day (researchAllowed).
 	ResearchUsed, ResearchAllowed int
+	// NextDay is the start of the next box day: when the day's count starts again from zero.
+	NextDay time.Time
 }
 
 // AutoReadState reads how the automatic reading stands now. Its daily number counts the automatic identification of software too
@@ -338,7 +340,7 @@ type AutoRead struct {
 // answered or failed (its rows carry the call's tag, JobSpec.countTag); a call stopped before it was sent ("Not sent") does not.
 func (s *Service) AutoReadState(ctx context.Context) AutoRead {
 	cfg := s.snap.Load().cfg
-	st := AutoRead{Auto: !cfg.AutoReadOff, Daily: cfg.dailyReads()}
+	st := AutoRead{Auto: !cfg.AutoReadOff, Daily: cfg.dailyReads(), NextDay: s.meter.DayStart().AddDate(0, 0, 1)}
 	start := store.FormatTS(s.meter.DayStart())
 	count := func(job Job, tag string) (int, error) {
 		var n int

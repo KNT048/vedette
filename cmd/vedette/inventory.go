@@ -400,7 +400,7 @@ func (f sourceFacts) ask(ctx context.Context, id string) (inventory.AskFact, err
 	if err != nil {
 		return inventory.AskFact{}, err
 	}
-	return inventory.AskFact{State: a.State, AnsweredAt: a.AnsweredAt, Said: a.Said}, nil
+	return inventory.AskFact{State: a.State, AnsweredAt: a.AnsweredAt, Said: a.Said, NextAt: a.NextAt}, nil
 }
 
 func (f sourceFacts) agent(ctx context.Context, id string) (inventory.AgentFact, error) {

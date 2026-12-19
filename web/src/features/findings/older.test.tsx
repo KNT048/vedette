@@ -28,6 +28,8 @@ describe('Older CVEs in the lists', () => {
     expect(row()).toHaveTextContent('Older CVE')
     expect(row()).not.toHaveTextContent(/possible/i)
     expect(within(list).getByTestId('older-count')).toHaveTextContent(/^1 of these is an older CVE, published before /)
+    // the fix's most urgent CVE is named as such, never a bare "because of" that reads as the reason the CVEs are older
+    expect(within(list).getByTestId('older-count').parentElement!.textContent).not.toMatch(/because of/)
   })
 
   it('a row of a CVE that is not older carries no tag, and its fix no count', async () => {

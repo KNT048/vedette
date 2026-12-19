@@ -65992,7 +65992,7 @@
     "/findings/devices/{id}/first-match": {
       "get": {
         "operationId": "findings_get_findings_devices_id_first_match",
-        "summary": "The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck): what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no such line, and for a line never asked while no AI profile can run the automatic reading (the check is skipped then)",
+        "summary": "The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck): what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no such line, and for a line not checked yet while no AI profile can run the automatic reading or it is off (the check is skipped then)",
         "tags": [
           "findings"
         ],
@@ -66041,6 +66041,7 @@
                             "type": "string",
                             "enum": [
                               "waiting",
+                              "asking",
                               "failed",
                               "linked",
                               "compared",
@@ -66048,7 +66049,7 @@
                               "not_in_dictionary",
                               "already_linked"
                             ],
-                            "description": "waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared under that name too (only opens findings, labelled as the AI's, undone by Not this product); compared = the AI named a name Vedette already compared the line under; unknown = the AI named no product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing was kept; already_linked = the AI linked this version to the name in said, but an earlier check already linked the product to the name in name, which stays: a later answer never replaces or closes what the first link opened"
+                            "description": "waiting = the AI will be asked once (only while an AI profile can run the automatic reading); asking = a call about it runs now; failed = its last call gave nothing Vedette could keep (why says what; next_at, wait and final say when it is asked again); linked = the AI's NVD product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared under that name too (only opens findings, labelled as the AI's, undone by Not this product); compared = the AI named a name Vedette already compared the line under; unknown = the AI named no product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing was kept; already_linked = the AI linked this version to the name in said, but an earlier check already linked the product to the name in name, which stays: a later answer never replaces or closes what the first link opened"
                           },
                           "name": {
                             "anyOf": [
@@ -66114,6 +66115,60 @@
                               }
                             ],
                             "description": "When the AI answered; null while it has not"
+                          },
+                          "why": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "request_refused",
+                                  "bad_format",
+                                  "answer_unusable",
+                                  "hook_refused",
+                                  "hooks_late",
+                                  "repeat_limit",
+                                  "ai_failed"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "failed only: what went wrong with the last call. request_refused = the AI provider refused the request Vedette sent (the AI gave no answer); bad_format = the answer was not in the format Vedette asked for; answer_unusable = the answer was cut off, over a limit, declined by the model, not kept or lost; hook_refused = a hook in Settings, AI stopped the question; hooks_late = the hooks did not finish in time; repeat_limit = Vedette's own repeat limit stopped the call and nothing was sent; ai_failed = the provider did not answer in time or failed. null otherwise"
+                          },
+                          "wait": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "provider_held",
+                                  "reads_used",
+                                  "share_used",
+                                  "budget_paused"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "waiting or failed: what holds the next call now, the one that ends last. provider_held = the AI provider refused a background call before it answered, so they wait until next_at; reads_used = today's automatic AI reads are all used, back at next_at; share_used = the reads set aside today for identifying products are used, back at next_at; budget_paused = this month's AI budget holds background jobs (no time, and it wins over any other wait). null when nothing holds it but its own wait after a failure"
+                          },
+                          "next_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "waiting or failed: the earliest time Vedette asks again, the later of its own wait after a failure and wait's end. null when it asks at its next pass, when wait has no time, or when final"
+                          },
+                          "final": {
+                            "type": "boolean",
+                            "description": "failed only: Vedette does not ask again by itself. request_refused and bad_format are asked once more after the next Vedette update; request_refused also when an administrator saves the AI profile the Explain findings task runs on or routes the task; any failure when an administrator routes the task to another AI profile"
                           }
                         },
                         "required": [
@@ -66123,10 +66178,14 @@
                           "name",
                           "said",
                           "cves",
-                          "at"
+                          "at",
+                          "why",
+                          "wait",
+                          "next_at",
+                          "final"
                         ],
                         "additionalProperties": false,
-                        "description": "The one AI check of a product and version line a device states whose first match found no CVE: asked once per product and version, shared by every device with the same pair, never again for a feed update"
+                        "description": "The one AI check of a product and version line a device states whose first match found no CVE: asked once per product and release line, shared by every device with the same pair (a device that joins a line reads the state of that one question, whichever device it was asked for), never again for a feed update"
                       }
                     }
                   },
@@ -80266,7 +80325,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "When the source reads the device next by itself: the box's own agent row (its hourly read of its packages and ports); null on the other rows and before the box's first read since it started"
+                            "description": "When the source reads the device next by itself: the box's own agent row (its hourly read of its packages and ports, null before the box's first read since it started); the ask row of a printer read over IPP (a day after its last read, later while a failure backs off or the hour's limit of requests is full; null when no time can be promised: before its first read, when it is due now, when its address is not on the box's networks, or when no worker is ready to send); null on the other rows"
                           },
                           "refused": {
                             "anyOf": [
@@ -80557,7 +80616,12 @@
                             "type": "string"
                           },
                           "vendor": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The vendor as the product's match key writes it (NVD's \"ui\" for Ubiquiti); saved with the product"
+                          },
+                          "maker": {
+                            "type": "string",
+                            "description": "The maker as people write it (\"HP\", \"Ubiquiti\"): what the picker shows. The vendor itself when it is already written so"
                           },
                           "product": {
                             "type": "string"
@@ -80673,6 +80737,7 @@
                           "hint",
                           "category",
                           "vendor",
+                          "maker",
                           "product",
                           "kind",
                           "version_hint",
@@ -86585,7 +86650,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "When the source reads the device next by itself: the box's own agent row (its hourly read of its packages and ports); null on the other rows and before the box's first read since it started"
+                            "description": "When the source reads the device next by itself: the box's own agent row (its hourly read of its packages and ports, null before the box's first read since it started); the ask row of a printer read over IPP (a day after its last read, later while a failure backs off or the hour's limit of requests is full; null when no time can be promised: before its first read, when it is due now, when its address is not on the box's networks, or when no worker is ready to send); null on the other rows"
                           },
                           "refused": {
                             "anyOf": [

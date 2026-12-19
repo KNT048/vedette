@@ -22,6 +22,8 @@
     "info": "What tells Vedette about this device. Several can feed it at once: an agent's values come first, then SNMP, then network scans, then listening. Values you enter win over all of them.",
     "lastAt": "last report {{when}}",
     "nextAt": "next report {{when}}",
+    "lastRead": "last read {{when}}",
+    "nextRead": "next read {{when}}",
     "boxChecked": "The box read its packages and open ports again.",
     "name": {
       "snmp": "SNMP",
@@ -189,7 +191,32 @@
     "noneBody": "The card above says how to give it one.",
     "firstMatch": {
       "waiting": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as.",
-      "failed": "No CVE matched {{line}} {{version}}. Vedette could not get a usable answer from your AI about it.",
+      "waitingHeld": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as, after {{when}}: your AI provider turned away its last background request.",
+      "waitingReads": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as, after {{when}}: today's AI reads are used up.",
+      "waitingShare": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as, after {{when}}: the AI reads set aside for identifying products today are used up.",
+      "asking": "No CVE matched {{line}} {{version}}. Vedette is asking your AI now which product NVD lists it as.",
+      "waitingBudget": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as, once this month's AI budget allows.",
+      "failed": "No CVE matched {{line}} {{version}}. {{why}}; {{retry}}.",
+      "why": {
+        "request_refused": "Your AI provider refused the request Vedette sent about this product",
+        "bad_format": "Your AI's answer about this product was not in the format Vedette needs",
+        "answer_unusable": "Your AI's answer about this product was cut off or could not be used",
+        "hook_refused": "A hook in Settings, AI stopped the question about this product",
+        "hooks_late": "The hooks in Settings, AI did not finish in time for the question about this product",
+        "repeat_limit": "Vedette stopped its own question about this product after asking it too often today, and sent nothing",
+        "ai_failed": "Your AI provider did not answer the question about this product in time, or failed"
+      },
+      "retry": {
+        "at": "Vedette asks again after {{when}}",
+        "held": "your AI provider turned away Vedette's last background request, so Vedette asks again after {{when}}",
+        "reads": "today's AI reads are used up, so Vedette asks again after {{when}}",
+        "share": "the AI reads set aside for identifying products today are used up, so Vedette asks again after {{when}}",
+        "budget": "this month's AI budget is used up, so Vedette asks again once it allows",
+        "next": "Vedette asks again at its next check",
+        "update": "Vedette asks again after the next Vedette update, or when an administrator saves the AI profile the Explain findings task runs on or routes that task to another profile",
+        "updateModel": "Vedette asks again after the next Vedette update, or when an administrator routes the Explain findings task to another AI profile",
+        "model": "Vedette asks again only when an administrator routes the Explain findings task to another AI profile in Settings, AI"
+      },
       "linked": "No CVE matched {{line}} {{version}} under its own name. Your AI linked it to NVD's {{name}}, so Vedette checks it under that name too.",
       "compared": "No CVE matched {{line}} {{version}}. Your AI named {{name}}, a name Vedette already checks.",
       "unknown": "No CVE matched {{line}} {{version}}. Your AI doesn't know which product NVD lists it as.",

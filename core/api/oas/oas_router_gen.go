@@ -18010,7 +18010,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = FindingsGetFindingsDevicesIDFirstMatchOperation
-												r.summary = "The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck): what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no such line, and for a line never asked while no AI profile can run the automatic reading (the check is skipped then)"
+												r.summary = "The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck): what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no such line, and for a line not checked yet while no AI profile can run the automatic reading or it is off (the check is skipped then)"
 												r.operationID = "findings_get_findings_devices_id_first_match"
 												r.operationGroup = ""
 												r.pathPattern = "/findings/devices/{id}/first-match"

@@ -43,7 +43,7 @@ func (l *fakeLedger) state(kind string, q AskQuery) AskState {
 	st := AskState{Known: true, Fail: r.fail, Mark: l.mark[kind+"|"+q.Item]}
 	switch {
 	case r.state == "asking":
-		st.Until = l.now().Add(time.Hour)
+		st.Asking, st.Until = true, l.now().Add(time.Hour)
 	case r.state == "kept":
 		st.Kept = true
 		switch {

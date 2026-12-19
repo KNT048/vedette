@@ -66,6 +66,36 @@ describe('Device page: Sources, three rows from the server', () => {
     await waitFor(async () => expect(await row('agent')).toHaveTextContent(/next report in (60 minutes|1 hour)/), T)
   })
 
+  it('the firmware read says when it last read the device and when its next daily read is due', async () => {
+    const grey = { dot: 'grey', last_at: null, switch: null, action: null, agent: null, token: null, next_at: null, refused: null }
+    const last = new Date(Date.now() - 3_600_000).toISOString()
+    const next = new Date(Date.now() + 23 * 3_600_000).toISOString()
+    server.use(http.get('*/api/v1/inventory/devices/a-srvad/sources', () => HttpResponse.json({ only: null, manual_at: null, rows: [
+      { ...grey, source: 'snmp', state: 'not_set_up' }, { ...grey, source: 'agent', state: 'none', agent: 'none' },
+      { ...grey, source: 'ask', state: 'working', dot: 'green', switch: 'on', last_at: last, next_at: next, said: '1.21' },
+    ] })))
+    renderApp('/devices/a-srvad?tab=checks', { role: 'admin' })
+    const list = await sources()
+    const ask = await vi.waitFor(() => { const li = list.querySelector<HTMLElement>('li[data-source="ask"]'); expect(li).not.toBeNull(); return li! }, T)
+    expect(ask).toHaveTextContent(/last read 1 hour ago/)
+    expect(ask).toHaveTextContent(/next read in 23 hours/)
+    expect(ask).not.toHaveTextContent(/report/)
+  })
+
+  it('a firmware read already due shows no next time in the past', async () => {
+    const grey = { dot: 'grey', last_at: null, switch: null, action: null, agent: null, token: null, next_at: null, refused: null }
+    server.use(http.get('*/api/v1/inventory/devices/a-srvad/sources', () => HttpResponse.json({ only: null, manual_at: null, rows: [
+      { ...grey, source: 'snmp', state: 'not_set_up' }, { ...grey, source: 'agent', state: 'none', agent: 'none' },
+      { ...grey, source: 'ask', state: 'working', dot: 'green', switch: 'on', last_at: new Date(Date.now() - 50 * 3_600_000).toISOString(),
+        next_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), said: '1.21' },
+    ] })))
+    renderApp('/devices/a-srvad?tab=checks', { role: 'admin' })
+    const list = await sources()
+    const ask = await vi.waitFor(() => { const li = list.querySelector<HTMLElement>('li[data-source="ask"]'); expect(li).not.toBeNull(); return li! }, T)
+    expect(ask).toHaveTextContent(/last read/)
+    expect(ask).not.toHaveTextContent(/next read/)
+  })
+
   it('an agent installed before the box\'s certificate changed: the row says it cannot connect, since when, and offers the install command again', async () => {
     enableModule('agent-intake', true)
     const user = userEvent.setup()

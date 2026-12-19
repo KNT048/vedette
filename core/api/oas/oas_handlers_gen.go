@@ -26675,8 +26675,8 @@ func (s *Server) handleFindingsGetFindingsDevicesRequest(args [0]string, argsEsc
 //
 // The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck):
 // what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no
-// such line, and for a line never asked while no AI profile can run the automatic reading (the check
-// is skipped then).
+// such line, and for a line not checked yet while no AI profile can run the automatic reading or it is
+// off (the check is skipped then).
 //
 // GET /findings/devices/{id}/first-match
 func (s *Server) handleFindingsGetFindingsDevicesIDFirstMatchRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -26755,7 +26755,7 @@ func (s *Server) handleFindingsGetFindingsDevicesIDFirstMatchRequest(args [1]str
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsGetFindingsDevicesIDFirstMatchOperation,
-			OperationSummary: "The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck): what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no such line, and for a line never asked while no AI profile can run the automatic reading (the check is skipped then)",
+			OperationSummary: "The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck): what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no such line, and for a line not checked yet while no AI profile can run the automatic reading or it is off (the check is skipped then)",
 			OperationID:      "findings_get_findings_devices_id_first_match",
 			Body:             nil,
 			RawBody:          rawBody,

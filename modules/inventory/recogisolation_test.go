@@ -44,7 +44,7 @@ var recogReaders = []string{
 // recogUsers: "path" is every function of the file, "path:Func" one function ("(decl)": the declarations outside functions).
 var recogUsers = []string{
 	"modules/inventory/recog.go", "modules/inventory/says.go", "modules/inventory/upnpdesc.go", "modules/inventory/applied_recog.go",
-	"modules/inventory/upnppolicy.go:UPnPPolicy", // nothing is asked of a device while suggestions are off: nothing would read the answer
+	"modules/inventory/askpolicy.go:AskPolicy", // the UPnP read (UPnPPolicy goes through it) asks nothing while suggestions are off; the IPP read does not read the switch
 	"modules/inventory/appliedai.go:sendable",    // a text goes to the AI only as today's redaction leaves it
 	"modules/inventory/reads.go:Detail",          // the suggestions of the page
 	"modules/inventory/types.go:(decl)",          // Detail.Suggestions

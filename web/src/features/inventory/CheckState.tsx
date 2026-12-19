@@ -184,7 +184,7 @@ export function firstMatchSentence(t: TFunction, c: FirstMatchCheck): string {
   const when = c.next_at ? fmtDateTime(c.next_at) : ''
   if (c.state === 'waiting') {
     if (c.wait === 'budget_paused') return t('check.firstMatch.waitingBudget', base)
-    if (c.wait && when) return t(c.wait === 'provider_held' ? 'check.firstMatch.waitingHeld' : 'check.firstMatch.waitingReads', { ...base, when })
+    if (c.wait && when) return t(c.wait === 'provider_held' ? 'check.firstMatch.waitingHeld' : c.wait === 'share_used' ? 'check.firstMatch.waitingShare' : 'check.firstMatch.waitingReads', { ...base, when })
     return t('check.firstMatch.waiting', base)
   }
   if (c.state !== 'failed') return t(`check.firstMatch.${c.state}`, base)
@@ -192,7 +192,7 @@ export function firstMatchSentence(t: TFunction, c: FirstMatchCheck): string {
   const retry = c.final ? t(why === 'request_refused' ? 'check.firstMatch.retry.update' : why === 'bad_format' ? 'check.firstMatch.retry.updateModel' : 'check.firstMatch.retry.model')
     : c.wait === 'budget_paused' ? t('check.firstMatch.retry.budget')
     : !when ? t('check.firstMatch.retry.next')
-    : t(c.wait === 'provider_held' ? 'check.firstMatch.retry.held' : c.wait === 'reads_used' ? 'check.firstMatch.retry.reads' : 'check.firstMatch.retry.at', { when })
+    : t(c.wait === 'provider_held' ? 'check.firstMatch.retry.held' : c.wait === 'reads_used' ? 'check.firstMatch.retry.reads' : c.wait === 'share_used' ? 'check.firstMatch.retry.share' : 'check.firstMatch.retry.at', { when })
   return t('check.firstMatch.failed', { ...base, why: t(`check.firstMatch.why.${why}`), retry })
 }
 

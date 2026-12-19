@@ -58,9 +58,9 @@ describe('the first-match note', () => {
     const note = await screen.findByTestId('first-match')
     const lines = [...note.querySelectorAll('p')].map((p) => p.textContent ?? '')
     expect(lines[0]).toBe(`No CVE matched TP-Link Archer AX53 1.9.0. Your AI provider refused the request Vedette sent about this product; today's AI reads are used up, so Vedette asks again after ${fmtDateTime(next)}.`)
-    expect(lines[1]).toContain('refused the request Vedette sent about this product; Vedette asks again after the next Vedette update, or when an administrator changes the AI settings.')
+    expect(lines[1]).toContain('refused the request Vedette sent about this product; Vedette asks again after the next Vedette update, or when an administrator saves the AI profile the Explain findings task runs on or routes that task to another profile.')
     expect(lines[2]).toContain(`was not in the format Vedette needs; Vedette asks again after ${fmtDateTime(next)}.`)
-    expect(lines[3]).toContain('did not answer the question about this product; Vedette asks again at its next check.')
+    expect(lines[3]).toContain('did not answer the question about this product in time, or failed; Vedette asks again at its next check.')
     expect(note.textContent).not.toContain('usable answer')
   })
 
@@ -69,10 +69,26 @@ describe('the first-match note', () => {
     show([
       { line: 'Acme Gate', version: '7.0', state: 'waiting', name: null, said: null, at: null, cves: [], wait: 'provider_held', next_at: next },
       { line: 'Acme Panel', version: '2.1', state: 'waiting', name: null, said: null, at: null, cves: [], wait: 'budget_paused' },
+      { line: 'Acme Cam', version: '3.0', state: 'waiting', name: null, said: null, at: null, cves: [], wait: 'share_used', next_at: next },
     ])
     const note = await screen.findByTestId('first-match')
     expect(note.textContent).toContain(`which product NVD lists it as, after ${fmtDateTime(next)}: your AI provider turned away its last background request.`)
     expect(note.textContent).toContain("once this month's AI budget allows.")
+    // only the identification share is spent: never "today's AI reads are used up" while Settings, AI shows reads left
+    expect(note.textContent).toContain('the AI reads set aside for identifying products today are used up.')
+    expect(note.textContent).not.toContain("today's AI reads are used up")
+  })
+
+  it('says a call runs now, and a stop on the box side never blames the provider', async () => {
+    show([
+      { line: 'Acme Gate', version: '7.0', state: 'asking', name: null, said: null, at: null, cves: [] },
+      { line: 'Acme Panel', version: '2.1', state: 'failed', name: null, said: null, at: null, cves: [], why: 'repeat_limit', next_at: '2026-12-21T00:00:00Z' },
+    ])
+    const note = await screen.findByTestId('first-match')
+    const lines = [...note.querySelectorAll('p')].map((p) => p.textContent ?? '')
+    expect(lines[0]).toBe('No CVE matched Acme Gate 7.0. Vedette is asking your AI now which product NVD lists it as.')
+    expect(lines[1]).toContain('Vedette stopped its own question about this product after asking it too often today, and sent nothing;')
+    expect(lines[1]).not.toMatch(/provider/)
   })
 
   it('shows nothing when no line waits for or had the check', async () => {

@@ -209,8 +209,11 @@ func TestAsked_AnAnswerLostTwiceIsNotAskedAThirdTime(t *testing.T) {
 	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err != nil {
 		t.Fatal(err)
 	}
+	if st := askState(t, a, a.svc, q[0]); !st.Asking || st.Due {
+		t.Fatalf("an answer the caller has not kept yet: %+v, want in flight", st) // the device page says it is being asked now
+	}
 	a.clock.Add(3*time.Hour + time.Minute) // never kept: stale
-	if st := askState(t, a, a.svc, q[0]); st.Due || st.Until.IsZero() {
+	if st := askState(t, a, a.svc, q[0]); st.Due || st.Until.IsZero() || st.Asking {
 		t.Fatalf("an answer the caller did not keep: %+v, want a held try", st)
 	}
 	a.clock.Add(2 * time.Hour)

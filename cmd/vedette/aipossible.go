@@ -397,7 +397,7 @@ func askedOf(kind string, qs []findings.AskQuery) []ai.AskQuery {
 }
 
 func stateOf(st ai.AskState) findings.AskState {
-	return findings.AskState{Known: st.Known, Due: st.Due, Kept: st.Kept, Final: st.Final, Alone: st.Alone, Resume: st.Resume, Until: st.Until,
+	return findings.AskState{Known: st.Known, Due: st.Due, Kept: st.Kept, Final: st.Final, Alone: st.Alone, Asking: st.Asking, Resume: st.Resume, Until: st.Until,
 		Fail: st.Fail, Mark: st.Mark}
 }
 
@@ -500,14 +500,18 @@ func (c possibleChecker) Budget(ctx context.Context) findings.ReadBudget {
 	if c.ai == nil {
 		return findings.ReadBudget{}
 	}
-	st := c.ai.AutoReadState(ctx)
-	// the reading of advisories and the research leave the reads the identifications still need (OtherLeft); the identification
-	// of software is held by its own share only
+	return readBudgetOf(c.ai.AutoReadState(ctx), c.ai.ResearchShareUsed(ctx), c.ai.ResearchBoxOnlyBefore(), c.ai.HeldUntil(ctx, ai.JobExplainFinding))
+}
+
+// readBudgetOf is findings' read budget from the ai module's state st: the reading of advisories and the research leave the reads the
+// identifications still need (OtherLeft); the identification of software and the first-match check are held by their own share only,
+// and say when today's reads come back (the next box day, unless this month's budget holds them) and whether all of them, not only
+// the share, are used. held is the end of the provider's hold of their job (explain-finding).
+func readBudgetOf(st ai.AutoRead, researchUsed bool, oldBefore, held time.Time) findings.ReadBudget {
 	b := findings.ReadBudget{Auto: st.Auto, Reached: st.OtherLeft <= 0 || st.Paused, IdentifyReached: st.Left <= 0 || st.IdentifyLeft <= 0 || st.Paused,
-		ResearchReached: c.ai.ResearchShareUsed(ctx), OldBefore: c.ai.ResearchBoxOnlyBefore(),
-		IdentifyHeld: c.ai.HeldUntil(ctx, ai.JobExplainFinding)} // the identifications' calls (software, first match) run as explain-finding
+		ResearchReached: researchUsed, OldBefore: oldBefore, IdentifyHeld: held}
 	if b.IdentifyReached && !st.Paused {
-		b.IdentifyBack = st.NextDay
+		b.IdentifyBack, b.DailyUsed = st.NextDay, st.Left <= 0
 	}
 	return b
 }

@@ -1040,9 +1040,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   its spelling; `not_held`; `other_product`, dropped): the AI never opens a finding itself, the normal match decides and what it cannot
   goes to the research. `GET /findings/devices/{id}/first-match` (viewer) says per silent line: `waiting` (only while an AI can run),
   `failed`, or the outcome with the name and the CVEs. A line with no answer says from the ai ledger and the read budget
-  (`firstPending`, `firstGateNow`) why its last call failed (`why`: the provider refused the request, out of format, unusable, a hook,
-  the provider failed), what holds the next call (`wait`: the provider's hold, today's reads, this month's budget) and when the box asks
-  again (`next_at`, or `final`: after an update or an administrator's change); the state is the question's, shared by every device
+  (`firstPending`, `firstGateOf`) `asking` while a call runs, else why its last call failed (`why`: the provider refused the request,
+  out of format, unusable, a hook, hooks late, the box's repeat limit (nothing sent), the provider failed: `firstWhyOf`,
+  `TestFirstWhyOf_EveryLedgerFailure`), what holds the next call (`wait`: the provider's hold, today's reads, the identifications'
+  share of them, this month's budget; the hold that ends last, and this month's budget, which has no end, over any other) and when the
+  box asks again (`next_at`: the later of the ledger's wait and the hold's end, none under this month's budget; or `final`: after an
+  update or an administrator's change of the task's profile); the state is the question's, shared by every device
   with the product and release line, and the page speaks of the product, never of a call for that device
   (`TestFirstMatch_AFailedLineSaysWhyAndWhenItIsAskedAgain`). No AI, or the automatic reading off: nothing is asked and nothing is
   said of a line with no answer. Tests: `TestFirstMatch_*`.

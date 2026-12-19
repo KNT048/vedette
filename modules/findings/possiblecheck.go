@@ -74,6 +74,8 @@ type ReadBudget struct {
 	// IdentifyBack is, while IdentifyReached by today's reads (not this month's tokens), when they come back: the start of the next box
 	// day; zero otherwise.
 	IdentifyBack time.Time
+	// DailyUsed is, with IdentifyBack, that today's reads are all used, not only the identifications' share of them.
+	DailyUsed bool
 	// IdentifyHeld is until when the identifications' background calls wait because their AI provider refused the last one before it
 	// answered (the ai module's provider hold); zero when none.
 	IdentifyHeld time.Time

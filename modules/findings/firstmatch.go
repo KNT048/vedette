@@ -65,6 +65,8 @@ const (
 	// FirstAlreadyLinked is how the device page shows a linked answer whose name is not the product's: an earlier check of the product
 	// linked it to another name, which stays (readFirstLinks). Never stored.
 	FirstAlreadyLinked = "already_linked"
+	// FirstAsking is how the device page shows a line whose call runs now (the ledger's claim). Never stored.
+	FirstAsking = "asking"
 )
 
 // The states of a CVE the AI named.
@@ -658,7 +660,7 @@ type FirstMatchCheck struct {
 	// Line is the line as the device states it, Version its version.
 	Line    string `json:"line"`
 	Version string `json:"version"`
-	// State: waiting (the AI will be asked once), failed (the last call gave nothing the box could keep, Why says what; the box tries
+	// State: waiting (the AI will be asked once), asking (a call runs now), failed (the last call gave nothing the box could keep, Why says what; the box tries
 	// again only as its AI module allows: NextAt, Wait, Final), or the outcome (FirstLinked, FirstCompared, FirstUnknown, FirstNotInDictionary; FirstAlreadyLinked: the AI linked
 	// it to Said, but an earlier check linked the product to Name, which stays).
 	State string `json:"state"`
@@ -686,16 +688,19 @@ type FirstMatchCheck struct {
 const (
 	FirstWhyRefused   = "request_refused" // the AI provider refused the request the box sent (no answer)
 	FirstWhyBadFormat = "bad_format"      // the answer was not in the format the box asked for
-	FirstWhyUnusable  = "answer_unusable" // the answer was cut off, over a limit, declined by the model, or not kept
+	FirstWhyUnusable  = "answer_unusable" // the answer was cut off, over a limit, declined by the model, not kept or lost
 	FirstWhyHook      = "hook_refused"    // a hook stopped the question's text
-	FirstWhyAIFailed  = "ai_failed"       // the provider did not answer in time or failed, or the call was lost
+	FirstWhyHooksLate = "hooks_late"      // the hooks could not finish in time (the box's side)
+	FirstWhyRepeat    = "repeat_limit"    // the box's repeat limit stopped the call: nothing was sent
+	FirstWhyAIFailed  = "ai_failed"       // the provider did not answer in time, or failed after it began
 )
 
 // What holds the next first-match call now (FirstMatchCheck.Wait).
 const (
 	FirstWaitHeld   = "provider_held" // the provider refused a background call before it answered: the calls wait (until NextAt)
-	FirstWaitReads  = "reads_used"    // today's automatic reads, or the identifications' share of them, are used (until NextAt)
-	FirstWaitBudget = "budget_paused" // this month's budget for background jobs is used (no time)
+	FirstWaitReads  = "reads_used"    // today's automatic reads are used (until NextAt, the next box day)
+	FirstWaitShare  = "share_used"    // the identifications' share of today's reads is used (until NextAt, the next box day)
+	FirstWaitBudget = "budget_paused" // this month's budget for background jobs holds them (no time)
 )
 
 // firstWhyOf is the Why of a ledger failure kind.
@@ -705,47 +710,67 @@ func firstWhyOf(fail string) string {
 		return FirstWhyRefused
 	case "bad_format":
 		return FirstWhyBadFormat
-	case "cut_off", "hook_answer", "run_limit", "model_refused", "not_kept":
+	case "cut_off", "hook_answer", "run_limit", "model_refused", "not_kept", "lost":
 		return FirstWhyUnusable
 	case "hook_question":
 		return FirstWhyHook
+	case "hooks_late":
+		return FirstWhyHooksLate
+	case "repeat_limit":
+		return FirstWhyRepeat
 	}
-	return FirstWhyAIFailed
+	return FirstWhyAIFailed // timeout, provider
 }
 
 // firstGate is whether the automatic first-match check can ask now, and if not, why and until when.
 type firstGate struct {
 	off   bool      // no AI can run it, or the automatic reading is off: a line not checked yet is not shown
 	wait  string    // FirstWait*, "" when the check may ask now
-	until time.Time // until when wait holds (zero: no time known)
+	until time.Time // until when wait holds; zero with a wait: no time can be promised
 }
 
-// firstGateNow reads the first-match check's gate: the same as firstReady, with the provider's hold, and with the reason and the time.
+// firstGateNow reads the first-match check's gate (firstGateOf).
 func (s *Service) firstGateNow(ctx context.Context, now time.Time) firstGate {
 	if s.firstChecker() == nil || s.cfg.Checker == nil || s.cfg.Checker.Ready(ctx) != nil {
 		return firstGate{off: true}
 	}
-	b := s.cfg.Checker.Budget(ctx)
-	switch {
-	case !b.Auto:
-		return firstGate{off: true}
-	case b.IdentifyReached && b.IdentifyBack.After(now):
-		return firstGate{wait: FirstWaitReads, until: b.IdentifyBack}
-	case b.IdentifyReached:
-		return firstGate{wait: FirstWaitBudget}
-	case b.IdentifyHeld.After(now):
-		return firstGate{wait: FirstWaitHeld, until: b.IdentifyHeld}
-	}
-	return firstGate{}
+	return firstGateOf(s.cfg.Checker.Budget(ctx), now)
 }
 
-// firstPending fills c, a line the box holds no answer for, from its ledger state st (known: the ledger has a row for it) and the gate
-// g: failed with why and when it is asked again when its last call failed, else waiting with what holds it. The state is the
-// question's, shared by every device with the line's product and release line (firstKey): a device that joins a line that failed
-// for another device reads the same failure, which is the box's word on the question it would ask for it too. ok false: not shown.
+// firstGateOf is the gate the read budget b sets at now: of every hold, the one that ends last (today's reads or their share until the
+// next box day, the provider's hold until its end), and this month's budget, which has no end to promise, over any of them.
+func firstGateOf(b ReadBudget, now time.Time) firstGate {
+	if !b.Auto {
+		return firstGate{off: true}
+	}
+	if b.IdentifyReached && !b.IdentifyBack.After(now) {
+		return firstGate{wait: FirstWaitBudget}
+	}
+	var g firstGate
+	if b.IdentifyReached {
+		g.wait, g.until = FirstWaitShare, b.IdentifyBack
+		if b.DailyUsed {
+			g.wait = FirstWaitReads
+		}
+	}
+	if b.IdentifyHeld.After(now) && b.IdentifyHeld.After(g.until) {
+		g.wait, g.until = FirstWaitHeld, b.IdentifyHeld
+	}
+	return g
+}
+
+// firstPending fills c, a line the box holds no answer for, from its ledger state st and the gate g: asking while a call runs; failed
+// with why and when it is asked again when its last call failed, else waiting with what holds it. The time is the latest of the
+// ledger's own wait and the gate's, and none when the gate has no end (this month's budget). The state is the question's, shared by
+// every device with the line's product and release line (firstKey): a device that joins a line that failed for another device reads
+// the same failure, which is the box's word on the question it would ask for it too. ok false: not shown.
 func firstPending(c *FirstMatchCheck, st AskState, g firstGate, now time.Time) bool {
 	if g.off {
 		return false // no AI can be asked: the check is skipped, and nothing is said
+	}
+	if st.Asking {
+		c.State = FirstAsking
+		return true
 	}
 	var next time.Time
 	if st.Fail != "" {
@@ -758,7 +783,10 @@ func firstPending(c *FirstMatchCheck, st AskState, g firstGate, now time.Time) b
 			next = st.Until // the ledger's own wait after the failure
 		}
 	}
-	if g.wait != "" && (next.IsZero() || g.until.After(next)) {
+	switch {
+	case g.wait != "" && g.until.IsZero():
+		c.Wait, next = optional(g.wait), time.Time{} // no end to promise
+	case g.wait != "" && (next.IsZero() || g.until.After(next)):
 		c.Wait, next = optional(g.wait), g.until
 	}
 	if !next.IsZero() {

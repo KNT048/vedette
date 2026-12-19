@@ -309,9 +309,29 @@ func TestFirstMatch_AFailedLineSaysWhyAndWhenItIsAskedAgain(t *testing.T) {
 			t.Errorf("%s refused: %+v, want failed request_refused, asked again at the ledger's time", d, c)
 		}
 	}
-	fc.budget = ReadBudget{Auto: true, IdentifyReached: true, IdentifyBack: now.Add(5 * time.Hour)}
+	fc.budget = ReadBudget{Auto: true, IdentifyReached: true, IdentifyBack: now.Add(5 * time.Hour), DailyUsed: true}
 	if c := check("phone-01"); c.State != "failed" || str(c.Why) != FirstWhyRefused || str(c.Wait) != FirstWaitReads || str(c.NextAt) != ts(now.Add(5*time.Hour)) {
 		t.Errorf("refused, reads used: %+v, want asked again when today's reads come back", c)
+	}
+	fc.budget = ReadBudget{Auto: true, IdentifyReached: true, IdentifyBack: now.Add(5 * time.Hour)}
+	if c := check("phone-01"); str(c.Wait) != FirstWaitShare || str(c.NextAt) != ts(now.Add(5*time.Hour)) {
+		t.Errorf("refused, only the identifications' share used: %+v, want share_used until the next day", c)
+	}
+	// the latest hold decides: today's reads come back at midnight, but the provider's hold lasts past it
+	fc.budget = ReadBudget{Auto: true, IdentifyReached: true, IdentifyBack: now.Add(5 * time.Hour), DailyUsed: true, IdentifyHeld: now.Add(20 * time.Hour)}
+	if c := check("phone-01"); str(c.Wait) != FirstWaitHeld || str(c.NextAt) != ts(now.Add(20*time.Hour)) {
+		t.Errorf("refused, reads used and a longer provider hold: %+v, want the hold's end", c)
+	}
+	// this month's budget has no end to promise: it wins over the ledger's own wait
+	setRow(&fakeAsk{state: "failed", fail: "request_refused", tries: 1, until: now.Add(6 * time.Hour)})
+	fc.budget = ReadBudget{Auto: true, IdentifyReached: true, IdentifyHeld: now.Add(time.Hour)}
+	if c := check("phone-01"); c.State != "failed" || str(c.Wait) != FirstWaitBudget || c.NextAt != nil {
+		t.Errorf("refused, month's budget used: %+v, want budget_paused with no time", c)
+	}
+	setRow(&fakeAsk{state: "asking", fail: "request_refused", tries: 1}) // its retry runs now
+	fc.budget = ReadBudget{Auto: true}
+	if c := check("phone-01"); c.State != FirstAsking || c.Why != nil || c.NextAt != nil {
+		t.Errorf("a retry in flight: %+v, want asking, never failed with a time", c)
 	}
 	setRow(&fakeAsk{state: "failed", fail: "bad_format", tries: 1, until: now.Add(-time.Minute)}) // due again
 	fc.budget = ReadBudget{Auto: true}
@@ -326,6 +346,20 @@ func TestFirstMatch_AFailedLineSaysWhyAndWhenItIsAskedAgain(t *testing.T) {
 	fc.ready = errors.New("no AI profile")
 	if got, _ := e.svc.FirstMatchChecks(t.Context(), "phone-01"); len(got) != 0 {
 		t.Errorf("no AI: %+v, want nothing said", got)
+	}
+}
+
+// Every failure kind of the ledger has its own honest reason: a box-side stop (the repeat limit, hooks that did not finish) never
+// blames the provider.
+func TestFirstWhyOf_EveryLedgerFailure(t *testing.T) {
+	t.Parallel()
+	for fail, want := range map[string]string{"request_refused": FirstWhyRefused, "bad_format": FirstWhyBadFormat, "cut_off": FirstWhyUnusable,
+		"hook_answer": FirstWhyUnusable, "run_limit": FirstWhyUnusable, "model_refused": FirstWhyUnusable, "not_kept": FirstWhyUnusable,
+		"lost": FirstWhyUnusable, "hook_question": FirstWhyHook, "hooks_late": FirstWhyHooksLate, "repeat_limit": FirstWhyRepeat,
+		"timeout": FirstWhyAIFailed, "provider": FirstWhyAIFailed} {
+		if got := firstWhyOf(fail); got != want {
+			t.Errorf("%s: %s, want %s", fail, got, want)
+		}
 	}
 }
 

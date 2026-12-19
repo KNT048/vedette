@@ -66,8 +66,12 @@ func TestAutoRead_ResearchLeavesTheIdentificationsTheirPendingReads(t *testing.T
 			t.Fatalf("identification %d after the research stopped: %v", i+1, err)
 		}
 	}
-	if st := a.svc.AutoReadState(a.ctx()); st.Left != 0 || st.IdentifyUsed != 3 {
+	st = a.svc.AutoReadState(a.ctx())
+	if st.Left != 0 || st.IdentifyUsed != 3 {
 		t.Errorf("state %+v: want the day's reads used, 3 by the identifications", st)
+	}
+	if now := a.clock.Now(); !st.NextDay.After(now) || st.NextDay.Sub(now) > 24*time.Hour { // when the device page says they come back
+		t.Errorf("next day %v at %v: want the next box day's start, within a day", st.NextDay, now)
 	}
 }
 

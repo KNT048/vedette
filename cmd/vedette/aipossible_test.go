@@ -474,6 +474,29 @@ func TestPossibleChecker_BudgetLeavesThePendingIdentificationsTheirReads(t *test
 	}
 }
 
+// The first-match check reads from the budget when today's reads come back and whether all of them or only the identifications'
+// share are used; this month's budget gives no time (findings says no time then); the provider's hold of explain-finding is passed on.
+func TestReadBudgetOf_TellsTheFirstMatchCheckWhyAndUntilWhen(t *testing.T) {
+	t.Parallel()
+	day := time.Date(2026, 12, 21, 17, 0, 0, 0, time.UTC)
+	held := day.Add(-time.Hour)
+	for name, c := range map[string]struct {
+		st           ai.AutoRead
+		reached, all bool
+		back         time.Time
+	}{
+		"reads left":              {ai.AutoRead{Auto: true, Left: 5, IdentifyLeft: 2, OtherLeft: 3, NextDay: day}, false, false, time.Time{}},
+		"share used":              {ai.AutoRead{Auto: true, Left: 5, IdentifyLeft: 0, OtherLeft: 5, NextDay: day}, true, false, day},
+		"every read used":         {ai.AutoRead{Auto: true, Left: 0, NextDay: day}, true, true, day},
+		"month's budget, no time": {ai.AutoRead{Auto: true, Left: 0, Paused: true, NextDay: day}, true, false, time.Time{}},
+	} {
+		b := readBudgetOf(c.st, false, time.Time{}, held)
+		if b.IdentifyReached != c.reached || b.DailyUsed != c.all || !b.IdentifyBack.Equal(c.back) || !b.IdentifyHeld.Equal(held) {
+			t.Errorf("%s: %+v, want reached %v, all used %v, back %v, held %v", name, b, c.reached, c.all, c.back, held)
+		}
+	}
+}
+
 // A call refused because today's reads ran out reaches findings as a stop whose names stay pending, and the inventory as
 // ErrReadsUsedUp; the AI switched off is a stop that holds nothing.
 func TestAIDoors_TodaysReadsUsedUpIsTheOnlyStopThatKeepsWorkPending(t *testing.T) {

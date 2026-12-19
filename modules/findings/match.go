@@ -131,6 +131,9 @@ type Software struct {
 	// metaTie: the vendors the row's metadata points at and their products, when it names no single product: the AI is offered them
 	// (unlinkedOf); nil otherwise.
 	metaTie *metaTie
+	// winAs: the row is one reading of a Windows line whose full build is a client and a server release with no CPE naming which
+	// (withWindowsCandidates): the releases it may be, the client first; the row carries one of their CPEs. nil otherwise.
+	winAs []string
 }
 
 // builtBy is the source whose build rules the row follows: the reported row's for a person's correction of it, else its own.
@@ -1340,6 +1343,7 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 		}
 	case outMatch:
 		m.Evidence.Hardware = hardwareNoteOf(a, s, info, v) // the vendor lists the CVE only on other hardware than the stated model
+		m.Evidence.Summary += winAsNote(s, info)             // read as one of the releases its build may be: said so
 		e.matched = append(e.matched, m)
 		// on a tie, a match with version evidence wins (versionBacked): whether the CVE is a
 		// finding never depends on the order of the rows; between two without it, the agent's row wins, so its note and

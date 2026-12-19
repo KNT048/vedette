@@ -92,6 +92,9 @@ type DeviceCounts struct {
 	Findings   [UrgencyUpdate + 1]int
 	Possible   int
 	OlderBuild int // possible CVEs reported only for an older build, not in Possible
+	// VersionWaiting: the device's lines waiting for their version (PossibleItem.VersionWaiting); the device cannot be checked while
+	// one waits (deviceChecks), whatever its other lines
+	VersionWaiting int
 	// Checking: the device's match is still to come; CannotCheck: it was matched and nothing has a version to match, and a person did
 	// not hide that. Set only by the badge of a device a person added (DeviceStatuses).
 	Checking, CannotCheck bool

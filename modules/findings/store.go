@@ -513,8 +513,7 @@ func questionsRaw(ctx context.Context, q querier, assetID string) ([]Question, m
 // own question a person answered leaves a question of several CVEs (older_line; a group that keeps no CVE is not asked). An answered
 // group asks again when a CVE joins it that the person did not answer for, and an answered question asks again when the line moved to
 // another version than the one answered for: it returns those answers as they were (cleared), so a finding one closed opens again,
-// and the questions it added (asked for the first time, with their ids): a match write tells the exploited CVEs among them that no
-// finding tells (exploitedAsked).
+// and the questions it added (asked for the first time, with their ids).
 func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Question, now time.Time) (cleared, added []Question, err error) {
 	old, stored, err := questionsRaw(ctx, tx, assetID)
 	if err != nil {

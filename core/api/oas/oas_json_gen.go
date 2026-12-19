@@ -230812,9 +230812,17 @@ func (s *FindingsGetFindingsOverviewOKPossible) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unchecked")
 		e.Int(s.Unchecked)
 	}
+	{
+		e.FieldStart("version_waiting")
+		e.ArrStart()
+		for _, elem := range s.VersionWaiting {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossible = [11]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossible = [12]string{
 	0:  "causes",
 	1:  "deferred",
 	2:  "distro_pending",
@@ -230826,6 +230834,7 @@ var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossible = [11]string{
 	8:  "researched",
 	9:  "settled",
 	10: "unchecked",
+	11: "version_waiting",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKPossible from json.
@@ -230973,6 +230982,24 @@ func (s *FindingsGetFindingsOverviewOKPossible) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unchecked\"")
 			}
+		case "version_waiting":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				s.VersionWaiting = make([]FindingsGetFindingsOverviewOKPossibleVersionWaitingItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsOverviewOKPossibleVersionWaitingItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.VersionWaiting = append(s.VersionWaiting, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version_waiting\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -230984,7 +231011,7 @@ func (s *FindingsGetFindingsOverviewOKPossible) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -231806,6 +231833,878 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Mar
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("count")
+		e.Int(s.Count)
+	}
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("every_version")
+		e.ArrStart()
+		for _, elem := range s.EveryVersion {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		e.FieldStart("software")
+		s.Software.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItem = [5]string{
+	0: "count",
+	1: "device",
+	2: "every_version",
+	3: "exploited",
+	4: "software",
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItem from json.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "count":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Count = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		case "device":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "every_version":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				s.EveryVersion = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.EveryVersion = append(s.EveryVersion, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"every_version\"")
+			}
+		case "exploited":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "software":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Software.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"software\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("ignored")
+		e.Bool(s.Ignored)
+	}
+	{
+		e.FieldStart("ip")
+		s.IP.Encode(e)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("public")
+		s.Public.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice = [7]string{
+	0: "added",
+	1: "id",
+	2: "ignored",
+	3: "ip",
+	4: "kind",
+	5: "name",
+	6: "public",
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice from json.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "ignored":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Ignored = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ignored\"")
+			}
+		case "ip":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.IP.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ip\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "public":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Public.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"public\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) {
+					name = jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind as json.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind from json.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind(v) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown
+	default:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("parent")
+		s.Parent.Encode(e)
+	}
+	{
+		e.FieldStart("target_id")
+		e.Str(s.TargetID)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic = [3]string{
+	0: "kind",
+	1: "parent",
+	2: "target_id",
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic from json.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "kind":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "parent":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Parent.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"parent\"")
+			}
+		case "target_id":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.TargetID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"target_id\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) {
+					name = jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind as json.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind from json.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind(v) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain
+	default:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware = [3]string{
+	0: "id",
+	1: "name",
+	2: "version",
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware from json.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) {
+					name = jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -232943,9 +233842,17 @@ func (s *FindingsGetFindingsPossibleOKCounts) encodeFields(e *jx.Encoder) {
 		e.FieldStart("unchecked")
 		e.Int(s.Unchecked)
 	}
+	{
+		e.FieldStart("version_waiting")
+		e.ArrStart()
+		for _, elem := range s.VersionWaiting {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsPossibleOKCounts = [11]string{
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCounts = [12]string{
 	0:  "causes",
 	1:  "deferred",
 	2:  "distro_pending",
@@ -232957,6 +233864,7 @@ var jsonFieldsNameOfFindingsGetFindingsPossibleOKCounts = [11]string{
 	8:  "researched",
 	9:  "settled",
 	10: "unchecked",
+	11: "version_waiting",
 }
 
 // Decode decodes FindingsGetFindingsPossibleOKCounts from json.
@@ -233104,6 +234012,24 @@ func (s *FindingsGetFindingsPossibleOKCounts) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"unchecked\"")
 			}
+		case "version_waiting":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				s.VersionWaiting = make([]FindingsGetFindingsPossibleOKCountsVersionWaitingItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsPossibleOKCountsVersionWaitingItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.VersionWaiting = append(s.VersionWaiting, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version_waiting\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -233115,7 +234041,7 @@ func (s *FindingsGetFindingsPossibleOKCounts) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -233937,6 +234863,878 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) Marsh
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("count")
+		e.Int(s.Count)
+	}
+	{
+		e.FieldStart("device")
+		s.Device.Encode(e)
+	}
+	{
+		e.FieldStart("every_version")
+		e.ArrStart()
+		for _, elem := range s.EveryVersion {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		e.FieldStart("software")
+		s.Software.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItem = [5]string{
+	0: "count",
+	1: "device",
+	2: "every_version",
+	3: "exploited",
+	4: "software",
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItem from json.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsVersionWaitingItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "count":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Count = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		case "device":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Device.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device\"")
+			}
+		case "every_version":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				s.EveryVersion = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.EveryVersion = append(s.EveryVersion, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"every_version\"")
+			}
+		case "exploited":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "software":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Software.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"software\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsPossibleOKCountsVersionWaitingItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("added")
+		e.Bool(s.Added)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("ignored")
+		e.Bool(s.Ignored)
+	}
+	{
+		e.FieldStart("ip")
+		s.IP.Encode(e)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("public")
+		s.Public.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice = [7]string{
+	0: "added",
+	1: "id",
+	2: "ignored",
+	3: "ip",
+	4: "kind",
+	5: "name",
+	6: "public",
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice from json.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "added":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Added = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"added\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "ignored":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Ignored = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ignored\"")
+			}
+		case "ip":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.IP.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ip\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "public":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.Public.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"public\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) {
+					name = jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind as json.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind from json.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind(v) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown
+	default:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("parent")
+		s.Parent.Encode(e)
+	}
+	{
+		e.FieldStart("target_id")
+		e.Str(s.TargetID)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic = [3]string{
+	0: "kind",
+	1: "parent",
+	2: "target_id",
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic from json.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "kind":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "parent":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Parent.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"parent\"")
+			}
+		case "target_id":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.TargetID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"target_id\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) {
+					name = jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind as json.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind from json.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind(v) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain
+	default:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware = [3]string{
+	0: "id",
+	1: "name",
+	2: "version",
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware from json.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) {
+					name = jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -372355,6 +374153,94 @@ func (s *NilFindingsGetFindingsOverviewOKIncidents) UnmarshalJSON(data []byte) e
 	return s.Decode(d)
 }
 
+// Encode encodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic as json.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic from json.
+func (o *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware as json.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware from json.
+func (o *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes FindingsGetFindingsPossibleCheckOKLastFailure as json.
 func (o NilFindingsGetFindingsPossibleCheckOKLastFailure) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -372439,6 +374325,94 @@ func (s NilFindingsGetFindingsPossibleCheckOKRun) MarshalJSON() ([]byte, error) 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilFindingsGetFindingsPossibleCheckOKRun) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic as json.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic from json.
+func (o *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware as json.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware from json.
+func (o *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

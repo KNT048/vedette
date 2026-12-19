@@ -480,8 +480,8 @@ describe('findings: the device page\'s Findings tab', () => {
     sessionStore.set({ userId: 'u-admin' })
     renderApp('/devices/a-srvfile?tab=findings')
     await waitFor(() => expect(screen.getByText('No open findings on this device.')).toBeInTheDocument())
-    // only possible findings wait (the version of SQL Server decides 4 CVEs): a quiet line leads to them, the list is not repeated here
-    const link = await screen.findByRole('link', { name: /need review, not counted as open$/ })
+    // only the version of SQL Server waits (one item, whatever the 4 CVEs it decides): a quiet line leads to it, not repeated here
+    const link = await screen.findByRole('link', { name: /^1 needs review, not counted as open$/ })
     expect(screen.queryByRole('region', { name: 'Maybe affected' })).toBeNull()
     await userEvent.click(link)
     const section = await screen.findByRole('region', { name: 'Maybe affected' })

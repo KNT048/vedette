@@ -521,6 +521,9 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 	if err := s.nameDistroDevices(ctx, &o.Possible); err != nil {
 		return nil, err
 	}
+	if o.Possible.VersionWaiting, err = s.versionWaiting(ctx, pi); err != nil {
+		return nil, err
+	}
 	ps, err := s.public(ctx)
 	if err != nil {
 		return nil, err

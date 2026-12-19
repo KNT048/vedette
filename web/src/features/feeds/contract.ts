@@ -166,7 +166,7 @@ export const CveBrief = z.object({
 })
 export const CveDetail = CveBrief.extend({
   matched: z.array(MatchedAsset).nullable().describe('Devices whose product matches the exploited-list entry; null when the inventory is off or the CVE is on no exploited list'),
-  not_affected: z.number().int().min(0).describe('devices that run the product but that the platform rules of the findings prove are not affected; left out of matched'),
+  not_affected: z.number().int().min(0).describe('devices left out of matched because the findings decided them: the platform rules prove them not affected, or a device matched by its vendor only that the findings checked and hold neither a finding nor a question of the CVE for (its own lines decided it)'),
 })
 // S-TIER-1: a CVE that is on no exploited list, from the tier data (feeds epss-all and nvd-recent).
 export const TierCve = z.object({

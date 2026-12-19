@@ -35,12 +35,12 @@ type ownerView struct {
 
 // ownerLook answers for several cards from one read of NetworkManager (one nmcli command per look).
 type ownerLook struct {
-	o        *Ops
-	ctx      context.Context //nolint:containedctx // one look of the SPAN upkeep, bounded by its caller
-	nmRuns   *bool
-	nmRead   bool
-	nm       nmState
-	nmErr    error
+	o      *Ops
+	ctx    context.Context //nolint:containedctx // one look of the SPAN upkeep, bounded by its caller
+	nmRuns *bool
+	nmRead bool
+	nm     nmState
+	nmErr  error
 	// fromMemo: a read of GET net, which runs no program (NET-1); it takes the answer the upkeep last remembered.
 	fromMemo bool
 }

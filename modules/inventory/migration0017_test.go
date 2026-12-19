@@ -73,6 +73,7 @@ func TestMigration0017MarksTheStatementsAndDemotesTheGuesses(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the test holds a database at 0016 and checks what 0017 does to it
 	if err := store.Migrate(ctx, db, "inventory", inventory.Migrations); err != nil {
 		t.Fatal(err)
 	}

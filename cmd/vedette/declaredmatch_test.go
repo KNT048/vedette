@@ -219,7 +219,8 @@ func TestScannedESXi_CorrectionKeepsItsFindings(t *testing.T) {
 	}
 }
 
-// scannedESXi is an ESXi 8.0 Update 3 host as the active sensor reads its API (version "8.0", the update in the CPE, the build in the name).
+// scannedESXi is an ESXi 8.0 Update 3 host as the active sensor reads its API (version "8.0", the update in the CPE, the build in the name,
+// the stated mark: the host's own word).
 func scannedESXi(ctx context.Context, t *testing.T, s *stack) string {
 	t.Helper()
 	d := "VMware ESXi 8.0 Update 3 (build 24022510)"
@@ -229,7 +230,7 @@ func scannedESXi(ctx context.Context, t *testing.T, s *stack) string {
 		t.Fatal(err)
 	}
 	if err := s.d.Inventory.ReplaceSoftware(ctx, observe.AssetHint{IP: netip.MustParseAddr("192.0.2.67")}, observe.Nmap, nil, []observe.Software{{Display: d, Vendor: "vmware", Product: "esxi", Version: "8.0",
-		CPE: "cpe:2.3:o:vmware:esxi:8.0:update_3:*:*:*:*:*:*", Confidence: 0.8}}); err != nil {
+		CPE: "cpe:2.3:o:vmware:esxi:8.0:update_3:*:*:*:*:*:*", Confidence: 0.8, Instance: observe.StatedInstance}}); err != nil { // the host's own statement, as the scan marks it
 		t.Fatal(err)
 	}
 	l, err := s.d.Inventory.Devices(ctx)

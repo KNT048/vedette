@@ -19,11 +19,11 @@ func iloDevice(ver string) Asset {
 		Source: "nmap", SelfStated: true}}}
 }
 
-// nvdRecordVuln reads an NVD CVE API 2.0 record (testdata) as feeds stores it (feeds nvd.go): each vulnerable row of a configuration is an
-// entry, with the hardware the configuration names beside it (not vulnerable) as its hardware list.
-func nvdRecordVuln(t *testing.T, file string) Vuln {
+// nvdRecordVuln reads NVD's record of CVE-2023-28083 (CVE API 2.0, testdata) as feeds stores it (feeds nvd.go): each vulnerable row of a
+// configuration is an entry, with the hardware the configuration names beside it (not vulnerable) as its hardware list.
+func nvdRecordVuln(t *testing.T) Vuln {
 	t.Helper()
-	b, err := os.ReadFile(file)
+	b, err := os.ReadFile("testdata/nvd-cve-2023-28083.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func iloVuln(cve, fix string) Vuln {
 // iloOlderCVEs are the iLO 4 CVEs NVD names under integrated_lights-out_4 with their fixes (NVD, 19 Dec 2026): twelve affect firmware
 // 2.77, CVE-2020-7202 (fixed in 2.76) does not.
 func iloOlderCVEs(t *testing.T) []Vuln {
-	vs := []Vuln{nvdRecordVuln(t, "testdata/nvd-cve-2023-28083.json"), iloVuln("CVE-2022-23704", "2.80"), iloVuln("CVE-2020-7202", "2.76")}
+	vs := []Vuln{nvdRecordVuln(t), iloVuln("CVE-2022-23704", "2.80"), iloVuln("CVE-2020-7202", "2.76")}
 	for _, n := range []string{"29201", "29202", "29204", "29205", "29206", "29207", "29208", "29209", "29210", "29211"} {
 		vs = append(vs, iloVuln("CVE-2021-"+n, "2.78"))
 	}
@@ -107,7 +107,7 @@ func newCVEs(res MatchResult) []string {
 // NVD names. Before, both the name and the trust of the reading failed (the stated text lost its version on the way to the store).
 func TestMatch_TheILO4FirmwareLineMeetsNVDsNameWithoutTheKindWord(t *testing.T) {
 	t.Parallel()
-	v := nvdRecordVuln(t, "testdata/nvd-cve-2023-28083.json")
+	v := nvdRecordVuln(t)
 	res := MatchAsset(iloDevice("2.77"), []Vuln{v}, nil, t0)
 	if len(res.New) != 1 || res.New[0].CVE != "CVE-2023-28083" || res.New[0].Basis != BasisVersion {
 		t.Fatalf("findings %+v, want CVE-2023-28083 on the device's version", res.New)

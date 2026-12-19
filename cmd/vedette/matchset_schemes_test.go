@@ -29,7 +29,7 @@ VALUES (?, 'cna', '', ?, ?, '', ?, '', '', ?, 'vendor:custom', 'unaffected')`, c
 func esxiHostAsset() findings.Asset {
 	d := "VMware ESXi 8.0 Update 2 (build 22380479)"
 	return findings.Asset{ID: "esx", Name: "esx01", OS: d, Software: []findings.Software{{ID: "s-esxi", Display: d, Vendor: "vmware", Product: "esxi", Version: "8.0",
-		CPE: "cpe:2.3:o:vmware:esxi:8.0:update_2:*:*:*:*:*:*", Source: "nmap", KevKeys: []string{"vmware|esxi"}}}}
+		CPE: "cpe:2.3:o:vmware:esxi:8.0:update_2:*:*:*:*:*:*", Source: "nmap", KevKeys: []string{"vmware|esxi"}, SelfStated: true}}} // the host's own statement
 }
 
 // MatchSet gives an exploited-list entry the same data whichever path builds the set: with no other catalogue CVE in reach (the

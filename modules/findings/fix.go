@@ -22,6 +22,8 @@ import (
 //     distribution kernel whose fixed release is installed and not running yet, a restart into the installed kernel (restart, its
 //     package release: installedKernel);
 //   - otherwise the nearest release outside every range of the CVE that applies to the line (update);
+//   - an exploited entry that states its product end of life (Vuln.endOfLife), on a line its key or its own unbounded rows name: no
+//     fix will come, replace the product (end_of_life);
 //   - no range that applies has an end: no fix yet (none_yet);
 //   - anything else (the ranges do not say, the version cannot be read): unknown.
 //
@@ -72,6 +74,11 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 	}
 	if fx, ok := exact(); ok {
 		return fx
+	}
+	// the exploited list states the product end of life, and the line is that product (the entry's key names it, or its own rows do
+	// with no bound): no fix will come (INV-4n)
+	if _, eol := v.endOfLife(); eol && (keyedTo(s, v) || eolUnbounded(in, v, nil)) {
+		return Fix{Kind: FixEndOfLife}
 	}
 	if noEnd(in, v, key) {
 		return Fix{Kind: FixNoneYet}

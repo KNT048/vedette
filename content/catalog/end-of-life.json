@@ -1,0 +1,22 @@
+{
+  "_about": "How an exploited list's entry states that the product it names is end of life (no longer supported by its vendor, so no fix will come), read by findings (endoflife.go): one row per wording, never code per maker. A row matches an entry whose required action (CISA KEV requiredAction; VulnCheck KEV's own action after the box's preface) has a sentence that begins with says (any case, any run of spaces). A sentence that only names end of life for some releases, a condition (\"if the device has since entered its end-of-life\") or a part of the entry (\"For Adobe Flash Player, the impacted product is end-of-life\") is no row: such an entry states no end of life of the product as a whole. hedged marks a wording that says the product may be end of life (the finding quotes it as it is). seen is an entry that carries the wording, for the tests. The CVE Program's unsupported-when-assigned tag on the CVE record is read beside these rows (feeds UnsupportedWhenAssigned). TestEndOfLife_EveryRowMatchesItsExample proves each row.",
+  "statements": [
+    {
+      "says": "The impacted product is end-of-life",
+      "seen": "CVE-2014-0196: The impacted product is end-of-life and should be disconnected if still in use."
+    },
+    {
+      "says": "The impacted products are end-of-life",
+      "seen": "CVE-2016-0034: The impacted products are end-of-life and should be disconnected if still in use."
+    },
+    {
+      "says": "The impacted product could be end-of-life",
+      "hedged": true,
+      "seen": "CVE-2024-40891: The impacted product could be end-of-life (EoL) and/or end-of-service (EoS). Users should discontinue product utilization if a current mitigation is unavailable."
+    },
+    {
+      "says": "All associated hardware revisions have reached their end-of-life",
+      "seen": "CVE-2024-3273: This vulnerability affects legacy D-Link products. All associated hardware revisions have reached their end-of-life (EOL) or end-of-service (EOS) life cycle and should be retired and replaced per vendor instructions."
+    }
+  ]
+}

@@ -50,6 +50,13 @@ var ESXiBuilds []byte
 //go:embed notations.json
 var Notations []byte
 
+// EndOfLife is end-of-life.json: the wordings by which an exploited list's entry states that the product it names is end of life (no
+// fix will come), read by findings (endoflife.go): an exploited CVE whose rows list every version then opens a finding with the
+// replacement as its fix, on a line without a version too.
+//
+//go:embed end-of-life.json
+var EndOfLife []byte
+
 // ModelAliases is model-aliases.json: the short names NVD's CPE dictionary titles give a device's firmware ("iLO 4" for
 // integrated_lights-out_4), made by scripts/modelaliases, read by core/productid (MatchModelOf).
 //

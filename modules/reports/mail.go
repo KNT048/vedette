@@ -143,6 +143,8 @@ func firstLine(f FirstThing) string {
 		fix = ": restart it to run the installed " + *f.Fix.Version
 	case f.Fix.Kind == "none_yet":
 		fix = ": no fix is published yet; follow the vendor advisory"
+	case f.Fix.Kind == "end_of_life":
+		fix = ": the product is at its end of life and no fix will come; replace it"
 	}
 	if fix != "" {
 		fix += ChannelNote(f.Fix.Channel)

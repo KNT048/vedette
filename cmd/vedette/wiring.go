@@ -807,7 +807,7 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 			vendorRows = append(vendorRows, v.CVE)
 		}
 	}
-	facts, err := a.matchFacts(ctx, ids, vendorRows)
+	facts, err := a.matchFacts(ctx, ids, vendorRows, ids)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1353,16 +1353,21 @@ func (a findingsFeeds) distroFresh(ctx context.Context) (map[string]findings.Dis
 // evidence of exploitation (feeds EvidenceAt). Neither depends on the clock: the entries keep them, and a change of a reference, a list
 // entry or a signal names its CVE in feeds' journal (feeds MatchChanges).
 type matchFacts struct {
-	fixRefs  map[string]feeds.FixRef
-	evidence map[string]time.Time
+	fixRefs     map[string]feeds.FixRef
+	evidence    map[string]time.Time
+	unsupported map[string]bool
 }
 
 // matchFacts reads the facts of cves; vendorRows are those of them with a row of a record the product's own vendor assigned, the only
-// ones whose fix references the matcher reads (findings fixKnown).
-func (a findingsFeeds) matchFacts(ctx context.Context, cves, vendorRows []string) (matchFacts, error) {
+// ones whose fix references the matcher reads (findings fixKnown); listed are those of them on an exploited list, the only ones whose
+// record's unsupported-when-assigned tag the matcher reads (findings endOfLife).
+func (a findingsFeeds) matchFacts(ctx context.Context, cves, vendorRows, listed []string) (matchFacts, error) {
 	var f matchFacts
 	var err error
 	if f.fixRefs, err = a.st.FixReferenced(ctx, vendorRows); err != nil {
+		return f, err
+	}
+	if f.unsupported, err = a.st.UnsupportedWhenAssigned(ctx, listed); err != nil {
 		return f, err
 	}
 	f.evidence, err = a.st.EvidenceAt(ctx, cves)
@@ -1372,6 +1377,7 @@ func (a findingsFeeds) matchFacts(ctx context.Context, cves, vendorRows []string
 // set puts f's facts of v's CVE on v.
 func (f matchFacts) set(v *findings.Vuln) {
 	v.FixRefs, v.FixAdvisory, v.EvidenceAt = f.fixRefs[v.CVE] == feeds.FixRefShipped, f.fixRefs[v.CVE] == feeds.FixRefAdvisory, f.evidence[v.CVE]
+	v.Unsupported = f.unsupported[v.CVE]
 }
 
 // distroState is the distributions' state every entry carries, read at one time (feeds' DistroLoading, DistroOn, DistroKept and
@@ -1438,7 +1444,7 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 			vendorRows = append(vendorRows, cve)
 		}
 	}
-	facts, err := a.matchFacts(ctx, cves, vendorRows)
+	facts, err := a.matchFacts(ctx, cves, vendorRows, nil) // no entry here is an exploited list's (endOfLife reads only those)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -232,6 +232,8 @@ func fixKindNote(kind FixKind, version string) string {
 	switch {
 	case kind == FixNoneYet:
 		return "Now: no fix from the vendor yet."
+	case kind == FixEndOfLife:
+		return "Now: the product is at its end of life and no fix will come: replace it."
 	case version == "" || kind == FixUnknown:
 		return "Now: Vedette's data names no fixed release."
 	case kind == FixDistroUpdate:

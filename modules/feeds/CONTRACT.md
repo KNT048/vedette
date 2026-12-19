@@ -867,7 +867,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   fact and dated by it; per fact one explicit `affected` row keyed by its first affected release (`0` from the first release), of two
   from the same first release the wider kept. No row is ever `unaffected`.
   The source lists no catalogue products (line-sources.json `by_name`, only with listed `ranges`, `raise_only` and absent `unknown`):
-  findings reads a statement for every software line it names (findings M-13). Its statements are stored whether or not the catalogue
+  findings reads a statement for every software line it names (findings M-13). The file holds the facts of the kept CVEs: on the CISA
+  KEV catalogue, or with a public proof of concept that passes the quality rule of the PoC-in-GitHub feed (`PoCInGitHubCVEs`, the same
+  reading the box makes of the same index), or named by a page saved by hand. Its statements are stored whether or not the catalogue
   holds the CVE yet (`keepsCVEs`: the by-name sources; any other line source keeps only the catalogue's CVEs), the window keeps their
   CVEs (INV-34) and the NVD and CVE record pulls ask for them by ID, so a box with only the advisory's device gets the CVE's record on
   its next pulls; the catalogue's prune leaves such statements to their own pull. `TestAdvisoryStatements`, `TestAdvisoryLinesPull`,

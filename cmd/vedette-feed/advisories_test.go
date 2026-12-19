@@ -1,10 +1,13 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
 	"compress/gzip"
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -604,5 +607,103 @@ func TestRunAdvisories_FetchedPagesKeepTheKeptCVEsOnly(t *testing.T) {
 	f := readAdvisories(t, run.out)
 	if len(f.Facts) != 4 || slices.ContainsFunc(f.Facts, func(x advisoryfacts.Fact) bool { return x.CVE != "CVE-2022-0778" }) {
 		t.Errorf("a fetched page: %v", factsSet(f.Facts))
+	}
+}
+
+// pocArchiveOf is a PoC-in-GitHub archive with one repository of the given stars per CVE.
+func pocArchiveOf(t *testing.T, stars map[string]int) []byte {
+	t.Helper()
+	var tb bytes.Buffer
+	tw := tar.NewWriter(&tb)
+	for _, cve := range slices.Sorted(maps.Keys(stars)) {
+		body := fmt.Sprintf(`[{"full_name":"someone/%s","owner":{"login":"someone"},"html_url":"https://github.com/someone/%s","fork":false,"created_at":"2022-03-16T00:00:00Z","stargazers_count":%d}]`, cve, cve, stars[cve])
+		if err := tw.WriteHeader(&tar.Header{Name: "PoC-in-GitHub-master/" + cve[4:8] + "/" + cve + ".json", Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	_, _ = zw.Write(tb.Bytes())
+	_ = zw.Close()
+	return gz.Bytes()
+}
+
+// The kept CVEs need no flag: beside the KEV catalogue, the CVEs whose proof of concept passes the box's quality rule in the
+// PoC-in-GitHub index advisories-fetch saved into the directory. CVE-2022-0778 (on no exploited list, iLO 4 below 2.81 in an HPE
+// bulletin the fetch step read) becomes a fact; CVE-2022-99999 (a 3-star repository) does not; without the index, neither.
+func TestRunAdvisories_PublicProofOfConceptKeepsTheCVE(t *testing.T) {
+	t.Parallel()
+	for _, withIndex := range []bool{true, false} {
+		dir, outDir := t.TempDir(), t.TempDir()
+		srcPath := filepath.Join(outDir, "sources.json")
+		srcs := `{"sources":[{"id":"example-bulletins","vendor":"Example","format":"affected-list","page":{"url":"https://support.example.com/doc?docId={id}","date_labels":["Last Updated"]},"terms_url":"https://x.example/t","notice":"n"}]}`
+		sdir := filepath.Join(dir, "example-bulletins")
+		files := map[string]string{srcPath: srcs, filepath.Join(sdir, "exsb0001en_us.html"): bulletinPage,
+			filepath.Join(sdir, fetchIndexFile): `{"docs":{"exsb0001en_us.html":{"url":"https://support.example.com/api/exsb0001en_us","updated":"2026-12-11"}}}`}
+		if withIndex {
+			files[filepath.Join(dir, exploitsFile)] = string(pocArchiveOf(t, map[string]int{"CVE-2022-0778": 120, "CVE-2022-99999": 3}))
+		}
+		for p, body := range files {
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run := advisoriesRun{sources: srcPath, dir: dir, out: filepath.Join(outDir, "advisories.json"), summary: filepath.Join(outDir, "a.md"), kev: kevFile(t)}
+		var stdout, stderr bytes.Buffer
+		if err := runAdvisories(run, time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC), &stdout, &stderr); err != nil {
+			t.Fatalf("%v %s", err, stderr.String())
+		}
+		f := readAdvisories(t, run.out)
+		ilo := slices.ContainsFunc(f.Facts, func(x advisoryfacts.Fact) bool {
+			return x.CVE == "CVE-2022-0778" && x.Product == "example|integrated lights-out 4" && x.Fixed == "2.81"
+		})
+		other := slices.ContainsFunc(f.Facts, func(x advisoryfacts.Fact) bool { return x.CVE == "CVE-2022-99999" })
+		sum := mustRead(t, run.summary)
+		if withIndex && (!ilo || other || !strings.Contains(sum, "1 more with a public proof of concept")) ||
+			!withIndex && (len(f.Facts) != 0 || !strings.Contains(sum, "no PoC-in-GitHub index")) {
+			t.Errorf("index %v: %v\n%s", withIndex, factsSet(f.Facts), sum)
+		}
+	}
+}
+
+// advisories-fetch saves the PoC-in-GitHub index into the directory first; a failed download keeps the copy saved before.
+func TestAdvisoriesFetch_SavesTheExploitIndex(t *testing.T) {
+	arch := pocArchiveOf(t, map[string]int{"CVE-2022-0778": 120})
+	fail := false
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/robots.txt":
+			http.NotFound(w, r)
+		case fail:
+			w.WriteHeader(http.StatusBadGateway)
+		default:
+			_, _ = w.Write(arch)
+		}
+	}))
+	defer srv.Close()
+	old := exploitsURL
+	exploitsURL = srv.URL + "/nomi-sec/PoC-in-GitHub/tar.gz/refs/heads/master"
+	defer func() { exploitsURL = old }()
+	dir := t.TempDir()
+	var out bytes.Buffer
+	f := &advFetch{fetchRun: &fetchRun{client: fetchClient(srv.Client()), now: time.Now, sleep: func(context.Context, time.Duration) error { return nil },
+		gap: time.Second, last: map[string]time.Time{}, dir: dir, out: &out}}
+	f.exploits(t.Context())
+	if got := mustRead(t, filepath.Join(dir, exploitsFile)); got != string(arch) {
+		t.Fatalf("not saved: %s", out.String())
+	}
+	fail = true
+	f.exploits(t.Context())
+	if got := mustRead(t, filepath.Join(dir, exploitsFile)); got != string(arch) || !strings.Contains(out.String(), "the copy saved before is kept") {
+		t.Errorf("a failed download replaced the copy: %s", out.String())
 	}
 }

@@ -5,7 +5,8 @@ package main
 // the documents are listed by its ROLIE feeds of TLP WHITE or CLEAR, or by each directory's changes.csv) or one directory with its
 // changes.csv. Only documents changed on or after the source's since day and not saved yet in that version are fetched, newest
 // first, at most --max-docs a source and run; a document whose file name names CVEs none of which is on the KEV catalogue given
-// (--kev) is not fetched (Microsoft's and Palo Alto's per-CVE documents). Every request is a plain HTTPS GET with the project's
+// (--kev) or has a qualifying public proof of concept (the PoC-in-GitHub index, saved first as exploitsFile) is not fetched
+// (Microsoft's and Palo Alto's per-CVE documents). Every request is a plain HTTPS GET with the project's
 // User-Agent, one a second per host, robots.txt honoured for every address (advisories_web.go), redirects only within the host, size caps on every answer, a document only from the host of
 // the list that names it. Nothing works around a site's bot protection: an answer other than 200 is a note, never retried, and a 429
 // or 403 ends the source's run (the rest waits for the next one). A source
@@ -123,6 +124,18 @@ func runAdvisoriesFetch(ctx context.Context, args []string, stdout, stderr io.Wr
 			f.kev[v.CVE] = true
 		}
 	}
+	if *only == "" {
+		f.exploits(ctx)
+	}
+	if f.kev != nil { // a per-CVE document of a CVE with a qualifying public proof of concept is kept too (as the aggregate step keeps it)
+		if data, err := ojReadFile(filepath.Join(f.dir, exploitsFile), afMaxExploitsBytes); err == nil {
+			if poc, err := feeds.PoCInGitHubCVEs(bytes.NewReader(data)); err == nil {
+				for c := range poc {
+					f.kev[c] = true
+				}
+			}
+		}
+	}
 	found := false
 	for _, s := range srcs {
 		if *only != "" && s.ID != *only || !s.fetched() {
@@ -220,6 +233,39 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 	for _, n := range notes {
 		_, _ = fmt.Fprintf(f.out, "  note: %s\n", n)
 	}
+}
+
+// exploitsURL is the PoC-in-GitHub index as one archive (nomi-sec, CC0): the same file the box's "PoC-in-GitHub" feed reads.
+var exploitsURL = "https://codeload.github.com/nomi-sec/PoC-in-GitHub/tar.gz/refs/heads/master"
+
+// exploitsFile is where advisories-fetch saves it in the directory: the aggregate step keeps the advisory facts of the CVEs whose
+// proof of concept passes the box's quality rule, beside the exploited lists' (exploitsKept).
+const exploitsFile = "poc-in-github.tar.gz"
+
+// afMaxExploitsBytes bounds the archive (the box's cap for the same file).
+const afMaxExploitsBytes = 64 << 20
+
+// exploits saves the PoC-in-GitHub archive, once a run (a whole-run fetch, not one of a single source): one request, robots.txt
+// honoured; a failure is a note and the copy saved before stays.
+func (f *advFetch) exploits(ctx context.Context) {
+	if !f.allowed(ctx, exploitsURL) {
+		_, _ = fmt.Fprintf(f.out, "advisories-fetch exploits: robots.txt disallows %s\n", exploitsURL)
+		return
+	}
+	body, _, status, err := f.get(ctx, exploitsURL, afMaxExploitsBytes)
+	if err != nil || status != 200 {
+		_, _ = fmt.Fprintf(f.out, "advisories-fetch exploits: %d %v (the copy saved before is kept)\n", status, err)
+		return
+	}
+	if err := os.MkdirAll(f.dir, 0o755); err != nil { //nolint:gosec // G301: public data
+		_, _ = fmt.Fprintf(f.out, "advisories-fetch exploits: %v\n", err)
+		return
+	}
+	if err := writeFile(filepath.Join(f.dir, exploitsFile), body); err != nil {
+		_, _ = fmt.Fprintf(f.out, "advisories-fetch exploits: %v\n", err)
+		return
+	}
+	_, _ = fmt.Fprintf(f.out, "advisories-fetch exploits: PoC-in-GitHub index saved (%d bytes)\n", len(body))
 }
 
 func writeIndex(sdir string, idx fetchIndex) error {

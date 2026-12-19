@@ -752,7 +752,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestPlatformOnly_OperatingSystemNamedOnlyAsTheEnvironment`.
 - **P-3 Check identity.** The match pass gives each checkable question (one CVE, a line with a version, no_range_data, older_line, a
   not_comparable no build attribute decides or one whose edition is known and whose release line the rows do not list, `unlisted_line`, NVD answered) `check_key`: the CVE, product, release line, exact version and the CVE record's
-  stamp (`feeds.RecordStamps`). A changed version or record gives a new key. `TestPossibleCheck_KeyFollowsTheEvidence`. A changed
+  stamp (`feeds.RecordStamps`). A changed version or record gives a new key. `TestPossibleCheck_KeyFollowsTheEvidence`. Both writes of
+  the hourly pass (backlog, then recent entries) key every question with its CVE's record stamp, a CVE of the other write's part read
+  from the device's whole list: the question names the record the research keys its reading by, so a line read once is due again
+  only on a new record, and a device's rematch keys it the same (`TestCheckKey_SplitPassKeysEveryQuestionWithItsRecord`,
+  `TestCheckKey_AnsweredLineIsDueOnlyOnANewRecord`). A changed
   record alone never drops a verdict: the last check of the same CVE, product, release line and release (version and stated build) keeps
   applying, either way, until a check of the new key replaces it, and the CVE is checkable again (`checksFor`).
   `TestPossibleCheck_ARecordChangeKeepsTheLastVerdict`. One exception, once: migration 14 drops every `decided_by advisory` check

@@ -512,7 +512,7 @@ type Sources struct {
 	Scan  string `json:"scan_source"`
 	SNMP  string `json:"snmp_source"`
 	Agent string `json:"agent_source"` // the agents' data of the device: on unless a person turned it off
-	Ask   string `json:"ask_source"`   // asking the device about itself (INV-69): on only when an admin turned it on
+	Ask   string `json:"ask_source"`   // asking the device about itself (INV-70): on only when an admin turned it on
 }
 
 // SetSources turns the network scan and the SNMP reads of one device on or off; a nil value is left alone, and at least one is
@@ -531,7 +531,7 @@ type SourcesChange struct{ Scan, SNMP, Agent, Ask *string }
 // (the sinks drop it: ReplaceSoftware, ReplaceServices, Record) and what the agents read stops counting at once: their software readings
 // go (each line is settled again, so a line only an agent read is removed and the history says so) and so do their open ports.
 // Turning it on takes their data again; the agent's next report brings it back, and Config.AskAgent asks an osquery agent for it now.
-// The ask switch (INV-69) is an admin's consent to the box asking the device about itself (a printer's IPP attributes, a fragile
+// The ask switch (INV-70) is an admin's consent to the box asking the device about itself (a printer's IPP attributes, a fragile
 // device's UPnP description): on, off, or default (no printer is asked; the UPnP rule of before). It changes no scan setting.
 func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch SourcesChange) (Sources, error) {
 	scan, snmp, agent, ask := ch.Scan, ch.SNMP, ch.Agent, ch.Ask

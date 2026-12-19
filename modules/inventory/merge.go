@@ -31,7 +31,7 @@ func sourceRank(s string) int {
 
 // rank is the observation's place in the ranking: four times its source's, with three exceptions where what the device states about
 // itself outranks a network scan's guess (INV-44): the device's answer to a question an admin let the box ask it (source ask: a
-// printer's IPP attributes, INV-69) ranks just below its SNMP answer; an OS the device states over LLDP (obs.stated) ranks below that,
+// printer's IPP attributes, INV-70) ranks just below its SNMP answer; an OS the device states over LLDP (obs.stated) ranks below that,
 // above nmap's fingerprint guess; and a network scan's type (scanKind: nmap's fingerprint class, its OS-family and NTLM hints, the
 // port rule) ranks below every passive type, which is the device's own statement (its LLDP capabilities, an mDNS service, an SSDP or
 // WS-Discovery device type, a maker's discovery answer), whatever the confidences. So: manual 20 > agent 16 > snmp 12 > ask 11 >

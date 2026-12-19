@@ -186,7 +186,7 @@ type MatchDevice struct {
 	// LLDP, which any host can send with another device's MAC).
 	SNMPOS string
 	// AskedOS is the firmware the device stated in answer to a question an admin let the box ask it (source ask: a printer's IPP
-	// attributes, INV-70): its own maker's firmware of its record's model, the lowest version within askSpan of the newest answer, with
+	// attributes, INV-71): its own maker's firmware of its record's model, the lowest version within askSpan of the newest answer, with
 	// when it last stated it; nil when none. The device's word, never verified; SNMPOS wins over it.
 	AskedOS []AnnouncedOS
 	// SNMPOSAt is when the device last stated SNMPOS (the observation's seen_at, RFC 3339), "" when none: findings says when the

@@ -200,3 +200,10 @@
 - **sensor-passive**: the LOCATIONs arrive through `RecordLocations` (its INV-14); `UPnPStats` reaches the sensor's card through `Config.UPnPReads` (its INV-15).
 - **core/sensorlink + worker**: job kind `upnp`, `UPnPJob`, `UPnPAnswer`, `UPnPDesc`, the heartbeat's `upnp`, `MaxRunning` (one more slot). A worker that does not say `upnp` never gets the job. The `sa_probe.shape` CHECK has `upnp` (migration 0002, a rebuild of the table).
 - **Schedule**: the job `upnp-round` (`cmd/vedette/sensoractive.go`), every minute, apart from `window-tick`.
+
+## Modifying: printer reads (`ask.go`, `ask_dispatch.go`, `worker/ipp.go`, `core/sensorlink/ipp.go`; INV-48)
+- **Inventory** decides who is asked (`AskCandidates`, `AskPolicy`, INV-70) and what an answer becomes (source `ask`, INV-71): a change to `askObservations` (the fields, the OS text "<maker> <model> firmware <version>") changes what `readAsked` can read (`productid.DeriveStatement`), and so the device's firmware line and its findings.
+- **The wire** (`IPPJob`, `IPPAnswer`, `CleanIPPAnswer`, `MaxIPPSeconds`, the `ipp` heartbeat field, `MaxRunning`) is shared by core and the worker in the scan image; they ship together. `docs/specs/sensor-protocol.md` 6.5 states it.
+- **The probe log** shape `ipp` and `sa_ask`'s outcome column hold `sensorlink.IPPOutcomes` (`TestAskOutcomesFitTheMigration`); the probe log export reads `sa_probe` as before.
+- **The device page** reads `AskOf` (cmd/vedette `sourceFacts.ask`) for the ask row's state and the firmware as the printer wrote it.
+- **PRIVACY.md** and the privacy screen (`web/src/locales/en/core.json`) say what is sent to a printer and when: a change to the request, the port, the rate or the gate changes them.

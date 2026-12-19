@@ -167,7 +167,7 @@ func (s *Service) services(ctx context.Context, hint observe.AssetHint, source o
 	if err != nil {
 		return err
 	}
-	if !observe.ValidSource(source) || source == observe.Manual || source == observe.Ask { // a device's answer states no service (INV-69)
+	if !observe.ValidSource(source) || source == observe.Manual || source == observe.Ask { // a device's answer states no service (INV-70)
 		return invalid("service source %q is not allowed", source)
 	}
 	agent, err := checkAgent(hint, source)

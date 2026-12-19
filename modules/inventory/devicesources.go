@@ -9,7 +9,7 @@ import (
 )
 
 // The sources a device page shows as equal rows (S-INV-1, S-INV-4): the box's network scan, its SNMP reads, an agent, and for a printer
-// the box asking it about itself (INV-69). Each
+// the box asking it about itself (INV-70). Each
 // row says its state, its colour, when it last read the device, its switch and the one button the page offers; all of it is decided
 // here, on the server, from the device, the SNMP of sensor-active and the agent of agent-intake. Passive listening and a person's
 // entries are not rows: when one of them is all that feeds the device, Only names it.
@@ -361,7 +361,7 @@ func (s *Service) certChanged(ctx context.Context, d Device, f AgentFact, r *Sou
 	return true
 }
 
-// askRow is the row of the box asking a printer about itself (INV-69): the admin's switch, and when it is on what came of the
+// askRow is the row of the box asking a printer about itself (INV-70): the admin's switch, and when it is on what came of the
 // questions. It never says a question will go out while it cannot: the network listener's switch governs them (sensor-active INV-48).
 func (s *Service) askRow(ctx context.Context, d Device) (SourceRow, error) {
 	r := SourceRow{Source: RowAsk}

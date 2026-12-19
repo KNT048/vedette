@@ -1400,7 +1400,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   no firmware of the ProLiant server the iLO sits in): a model that changes changes what is compared, never the line, so a finding the earlier
   model opened is held without a proof, never closed (`TestFirmware_AModelThatChangesClosesNothing`). It is the device's own word (`firmwareStated`, `statedRow`) when the statement it was read from is its answer to Vedette's
   SNMP read or an announcement on its maker's card (`Statement.OnCard`, `CardIsMaker`: the card's IEEE organisation and the maker are one maker by string
-  relation); on any other card it is a reading from the network and INV-4g asks. A row names the device (`fwName.applies`) when: its vendor is the line's
+  relation), or its answer to a question an admin let the box ask it (`Asset.AskedOS`, inventory INV-71: a printer's IPP attributes; no
+  card check, the box asked it at its own address and card; the lowest version within 15 days of its newest answer); every one of them is
+  the device's statement (the line is `stated`, its guide source `stated`, below an SNMP reading in `handlers.go`'s trust), never
+  `SNMPOS`, so nothing that trusts the SNMP answer reads it (`TestFirmwareStatedFromAsk`, `TestAskLineIsStatedNotVerified`,
+  `TestAskDatecodeNeverComparesWithDottedBound`); on any other card it is a reading from the network and INV-4g asks. A row names the device (`fwName.applies`) when: its vendor is the line's
   maker (`SameMaker`: equal brands, a short reviewed class such as hp/hpe, never a CVE assigner and never because two vendors share a product name); its
   part is o or a CVE record's (never h, never a); its product is the model itself, as NVD's "<model>_firmware" or a record's "<model>", read through the
   grammar NVD writes (`i\(w\)` is I and IW, `iu\/sl` is IU and SL; `MatchModel`), or the short name NVD's CPE dictionary title gives the

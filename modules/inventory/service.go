@@ -76,7 +76,7 @@ type Config struct {
 	// SNMPOf is what sensor-active says of a device's SNMP (its state and last answer), for the device's source rows. nil: not known
 	// (the row says unavailable); an error is logged and says the same.
 	SNMPOf func(ctx context.Context, id string) (SNMPFact, error)
-	// AskOf is what sensor-active says of the box's questions to a device about itself (INV-69: a printer's IPP read), for its ask row.
+	// AskOf is what sensor-active says of the box's questions to a device about itself (INV-70: a printer's IPP read), for its ask row.
 	// nil: not known (the row says unavailable once the switch is on).
 	AskOf func(ctx context.Context, id string) (AskFact, error)
 	// AgentOf is what agent-intake says of the agent that reads a device, for the device's source rows. nil: not known.

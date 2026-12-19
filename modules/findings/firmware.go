@@ -103,7 +103,7 @@ func firmwareStated(a Asset, s Software) bool {
 			return true
 		}
 	}
-	for _, st := range a.AskedOS { // its answer to the box's question at its own address and card (inventory INV-70): no card check
+	for _, st := range a.AskedOS { // its answer to the box's question at its own address and card (inventory INV-71): no card check
 		if _, ok := reads(st.OS); ok {
 			return true
 		}

@@ -210,7 +210,7 @@ func (s *Service) checkOne(i int, o observe.Observation) (cleanObs, error) {
 	if device != "" && o.Field == observe.MAC { // a read address answers for the device, not for a card of it
 		return cleanObs{}, invalid("observation %d: a device hint carries no MAC", i)
 	}
-	if o.Source == observe.Ask && o.Field != observe.Vendor && o.Field != observe.Model && o.Field != observe.OS { // never a kind (INV-69)
+	if o.Source == observe.Ask && o.Field != observe.Vendor && o.Field != observe.Model && o.Field != observe.OS { // never a kind (INV-70)
 		return cleanObs{}, invalid("observation %d: a device's answer states its maker, model and OS only", i)
 	}
 	if !observe.ValidField(o.Field) {

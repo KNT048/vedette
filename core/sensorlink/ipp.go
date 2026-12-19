@@ -11,7 +11,7 @@ import (
 
 // The printer's own answer to the printing protocol's question (sensor-protocol.md 6.5). Before a computer prints, it asks the printer
 // about itself with one IPP Get-Printer-Attributes request (RFC 8011 4.2.5); the scan worker sends that same request, for four
-// attributes, to a printer an admin allowed (inventory INV-69), and returns only its maker, its model and its firmware version. No port,
+// attributes, to a printer an admin allowed (inventory INV-70), and returns only its maker, its model and its firmware version. No port,
 // path or scheme is on the wire: the worker always asks port 631, path /ipp/print, plain first.
 
 // KindIPP is the job kind that asks printers about themselves (sent only to a worker whose heartbeat says ipp).

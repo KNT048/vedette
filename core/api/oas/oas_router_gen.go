@@ -20471,7 +20471,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = InventoryGetInventoryDevicesIDSourcesOperation
-													r.summary = "The device's sources as three rows (network scan, SNMP, agent): each with its state, colour, last time it read the device, switch and one button, decided on the server. 404 not_found"
+													r.summary = "The device's sources as rows (network scan, SNMP, agent, and for a printer asking it about itself): each with its state, colour, last time it read the device, switch and one button, decided on the server. 404 not_found"
 													r.operationID = "inventory_get_inventory_devices_id_sources"
 													r.operationGroup = ""
 													r.pathPattern = "/inventory/devices/{id}/sources"

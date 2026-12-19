@@ -1,5 +1,5 @@
 -- +goose Up
--- The box asking a printer about itself (INV-48). sa_ask keeps, per device an admin let the box ask (inventory INV-69), what became of
+-- The box asking a printer about itself (INV-48). sa_ask keeps, per device an admin let the box ask (inventory INV-70), what became of
 -- the last question: when it was asked, its outcome (sensorlink's closed list, in Go), the failures in a row and when the next question
 -- may go (a day after a failure, a week after the third), when it last answered and the firmware version as it last stated it (never
 -- verified, at most 64 bytes), and the inventory's last refusal (counted once per change). asset_id is the inventory's device (a deleted

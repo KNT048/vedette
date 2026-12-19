@@ -42,7 +42,7 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	if err != nil {
 		return false, err
 	}
-	asked, err := readAsked(ctx, tx, assetID) // the device's answers to the box's question (INV-70)
+	asked, err := readAsked(ctx, tx, assetID) // the device's answers to the box's question (INV-71)
 	if err != nil {
 		return false, err
 	}
@@ -74,7 +74,7 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 			w := statedReading(st.Product, st.Version, "snmp", snmpAt)
 			w.derived = st.Derived()
 			wants = append(wants, w)
-		} else if len(asked) > 0 { // the device's answer to the box's question: below its SNMP answer, above an announcement (INV-70)
+		} else if len(asked) > 0 { // the device's answer to the box's question: below its SNMP answer, above an announcement (INV-71)
 			for _, a := range asked {
 				w := statedReading(a.st.Product, a.st.Version, "ask", a.seenAt)
 				w.derived = a.st.Derived()

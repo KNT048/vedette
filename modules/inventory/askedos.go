@@ -12,12 +12,12 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// askSpan is how long before a device's newest answer to the box's question (source ask, INV-69) an older one still counts: of the
+// askSpan is how long before a device's newest answer to the box's question (source ask, INV-70) an older one still counts: of the
 // firmware versions the device stated within it, the lowest is the one matching reads. A printer is asked at most once a day and again a
 // week later, so two reads are inside it; a real upgrade counts once the older version has not been stated for askSpan.
 const askSpan = 15 * 24 * time.Hour
 
-// readAsked reads the firmware a device stated in answer to the box's question (INV-70): the "os" observations of source ask, each read
+// readAsked reads the firmware a device stated in answer to the box's question (INV-71): the "os" observations of source ask, each read
 // as the firmware of the device's own maker and model (productid DeriveStatement: never a row of network-os.json, never another model),
 // and for each product the lowest version stated within askSpan of the newest answer. No card check: the box asked the device at its
 // own address, after checking the address is the job's card (sensor-active INV-48); the statement is still the device's own word, never

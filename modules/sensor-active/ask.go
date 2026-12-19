@@ -17,7 +17,7 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// Asking a printer about itself (INV-48). An admin turns asking the device on for a printer (inventory INV-69); the box then asks it the
+// Asking a printer about itself (INV-48). An admin turns asking the device on for a printer (inventory INV-70); the box then asks it the
 // question every computer asks before it prints (one IPP Get-Printer-Attributes, sensor-protocol.md 6.5) and keeps its maker, its model
 // and its firmware version as the device's own word (observations of source ask, never a kind or a service). Like the UPnP description
 // read (INV-47) it is the box asking a device on its own network about itself, not a scan: not bound to the scan window or the

@@ -1,5 +1,5 @@
 -- +goose Up
--- Asking a device about itself (INV-69). inv_asset.ask_source is an admin's switch for one device: 'on' lets the box ask it about
+-- Asking a device about itself (INV-70). inv_asset.ask_source is an admin's switch for one device: 'on' lets the box ask it about
 -- itself (a printer's IPP attributes; a fragile or new device's UPnP description), 'off' never; NULL is the default (no printer is
 -- asked, the UPnP rule of before). What a printer answers is kept as observations of source 'ask' (its maker, its model and the OS
 -- line "<maker> <model> firmware <version>"), so inv_observation's source CHECK gains 'ask' and the table is rebuilt with the same

@@ -13,7 +13,7 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// Asking a device about itself (INV-69). An admin's switch per device (inv_asset.ask_source) lets the box ask the device about itself
+// Asking a device about itself (INV-70). An admin's switch per device (inv_asset.ask_source) lets the box ask the device about itself
 // with the readers of the box's fixed list: ipp (a printer's maker, model and firmware, sensor-active INV-48) and upnp (the description
 // its own announcement names, INV-47). It is no scan and changes no scan policy: a device whose switch is on stays fragile, keeps its
 // scan settings and is never scanned because of it.
@@ -42,7 +42,7 @@ type AskDecision struct {
 	IP      netip.Addr
 }
 
-// AskPolicy decides whether sensor-active may ask a device about itself with reader now (INV-69), in this order: every refusal of the
+// AskPolicy decides whether sensor-active may ask a device about itself with reader now (INV-70), in this order: every refusal of the
 // scope (the box or a decoy, ignored, no or a non-local address, excluded, its network scan turned off, added by hand, its address in
 // doubt, an agent's address); no card; set to never be scanned; the admin's switch off (every reader); the admin's switch on (allowed:
 // the only things it overrides are the fragile mark and the wait of a device of unknown kind; the IPP read still needs a printer); the

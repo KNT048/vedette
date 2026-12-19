@@ -36,7 +36,7 @@ type UPnPDecision struct {
 // read the answer). The LAN ranges, the active-scanning switch and the scan window do not apply: the request follows the device's
 // own announcement on the box's own network (sensor-active INV-3's discovery exception).
 //
-// An admin's ask switch (INV-69) comes first: off refuses, on lets a fragile device or one of unknown kind be asked; the default is the
+// An admin's ask switch (INV-70) comes first: off refuses, on lets a fragile device or one of unknown kind be asked; the default is the
 // rule above (AskPolicy with reader upnp).
 func (s *Service) UPnPPolicy(ctx context.Context, assetID string) (UPnPDecision, error) {
 	d, err := s.AskPolicy(ctx, assetID, ReaderUPnP)

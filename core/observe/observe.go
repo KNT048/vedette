@@ -42,7 +42,7 @@ const (
 	Nmap    Source = "nmap"
 	Scan    Source = "scan"
 	Passive Source = "passive"
-	// Ask is a device's own answer to a question the box asked it about itself because an admin allowed it (inventory INV-69): a
+	// Ask is a device's own answer to a question the box asked it about itself because an admin allowed it (inventory INV-70): a
 	// printer's IPP attributes. It states the device's maker, model and firmware; it is the device's word, never verified, and it never
 	// states a kind or a service.
 	Ask Source = "ask"

@@ -1892,8 +1892,9 @@ type Handler interface {
 	InventoryGetInventoryDevicesIDMergePreview(ctx context.Context, params InventoryGetInventoryDevicesIDMergePreviewParams) (*InventoryGetInventoryDevicesIDMergePreviewOK, error)
 	// InventoryGetInventoryDevicesIDSources implements inventory_get_inventory_devices_id_sources operation.
 	//
-	// The device's sources as three rows (network scan, SNMP, agent): each with its state, colour, last
-	// time it read the device, switch and one button, decided on the server. 404 not_found.
+	// The device's sources as rows (network scan, SNMP, agent, and for a printer asking it about itself):
+	// each with its state, colour, last time it read the device, switch and one button, decided on the
+	// server. 404 not_found.
 	//
 	// GET /inventory/devices/{id}/sources
 	InventoryGetInventoryDevicesIDSources(ctx context.Context, params InventoryGetInventoryDevicesIDSourcesParams) (*InventoryGetInventoryDevicesIDSourcesOK, error)

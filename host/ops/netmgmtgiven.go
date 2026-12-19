@@ -141,7 +141,6 @@ func (o *Ops) writeNMKeep(run, card string) error {
 	return o.storeGiven(&own)
 }
 
-
 func (it givenItem) valid() bool {
 	return it.Tool == givenTool && (it.Kind == toolIfupdown || it.Kind == toolNM) && it.ID != "" && validGivenFile(it.File) &&
 		validIfaceName(it.Card) && (it.ShaBefore == "" || shaRE.MatchString(it.ShaBefore)) && (it.ShaAfter == "" || shaRE.MatchString(it.ShaAfter)) &&

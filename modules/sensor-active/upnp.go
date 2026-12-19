@@ -32,10 +32,10 @@ import (
 //     (nothing else reads the answer);
 //   - the device is known by the card that announced, and the inventory's address of that card is the announced one;
 //   - the inventory's UPnPPolicy allows it: never the box or a decoy, an ignored or excluded device, a device whose network scan a
-//     person turned off or set to never, one added by hand, one whose address is in doubt, and never a fragile device (a person's
-//     mark or a fragile kind); a device of unknown kind only once it has been in the inventory 30 minutes;
+//     person turned off or set to never, one whose address is in doubt, one an admin turned off; a fragile device and one of unknown
+//     kind are read too (reading the firmware is no scan, inventory INV-70);
 //   - at most upnpPerHour GETs an hour for the whole box (counted from the probe log), one a day per device, and a device whose
-//     announcement did not change is asked again only after upnpRefresh; a failed GET waits a day, a third failure in a row a week.
+//     announcement did not change is asked again only after upnpRefresh (a day); a failed GET waits a day, a third failure in a row a week.
 //
 // Every GET writes a probe row (shape upnp, no path) and every batch one audit row; the LOCATION is kept only until it is asked (or
 // 7 days), never logged and never in the API. What the device's document said reaches the inventory as one says row of kind
@@ -44,7 +44,7 @@ import (
 const (
 	upnpPerHour   = 60
 	upnpDayFloor  = 24 * time.Hour
-	upnpRefresh   = 7 * 24 * time.Hour
+	upnpRefresh   = 24 * time.Hour // a device's firmware is read once a day (decision of 19/12), never more
 	upnpPendTTL   = 7 * 24 * time.Hour
 	upnpBackoff   = 24 * time.Hour
 	upnpPause     = 7 * 24 * time.Hour

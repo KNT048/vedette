@@ -299,20 +299,22 @@ func TestAskRateHour(t *testing.T) {
 	}
 }
 
-// A printer is asked at most once a day; after an answer again a week later; a failure waits a day, the third in a row a week.
-func TestAskDayFloorAndWeekRefresh(t *testing.T) {
+// A printer's firmware is read once a day, never more: after an answer again a day later; within the day not at all.
+func TestAskAtMostOnceADay(t *testing.T) {
 	t.Parallel()
 	e := newAskEnv(t, 1)
 	e.round()
-	e.tick(25 * time.Hour)
+	e.tick(time.Minute)
+	e.round()
+	e.tick(23 * time.Hour)
 	e.round()
 	if n := len(e.rd.sent()); n != 1 {
-		t.Fatalf("asked again within a week of an answer: %d", n)
+		t.Fatalf("asked again within a day: %d", n)
 	}
-	e.tick(6 * 24 * time.Hour)
+	e.tick(time.Hour)
 	e.round()
 	if n := len(e.rd.sent()); n != 2 {
-		t.Fatalf("not asked again after a week: %d", n)
+		t.Fatalf("not asked again a day after an answer: %d", n)
 	}
 }
 

@@ -17,8 +17,9 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// Asking a printer about itself (INV-48). An admin turns asking the device on for a printer (inventory INV-70); the box then asks it the
-// question every computer asks before it prints (one IPP Get-Printer-Attributes, sensor-protocol.md 6.5) and keeps its maker, its model
+// Reading a printer's firmware (INV-48). Every printer is read by default, once a day, unless an admin turned it off for the device
+// (inventory INV-70; reading the firmware is no scan, so the fragile rule does not apply to it): the box asks it the question every
+// computer asks before it prints (one IPP Get-Printer-Attributes, sensor-protocol.md 6.5) and keeps its maker, its model
 // and its firmware version as the device's own word (observations of source ask, never a kind or a service). Like the UPnP description
 // read (INV-47) it is the box asking a device on its own network about itself, not a scan: not bound to the scan window or the
 // active-scanning switch (INV-3's exception), and governed by the network listener's switch. Its gate, read every round and again for
@@ -26,16 +27,16 @@ import (
 //
 //   - this module and the network listener are on, an inventory that knows the rules and a worker that said ipp;
 //   - the inventory's AskPolicy allows it: every refusal of the scope (box, ignored, excluded, no or a non-local address, network scan
-//     turned off, by hand, address in doubt), set to never, the switch not on, not a printer;
-//   - at most askPerHour questions an hour for the whole box (counted from the probe log), one a day per device and again a week after
-//     an answer; a failure waits a day, the third in a row a week.
+//     turned off, address in doubt), no card, set to never, the admin's switch off, not a printer;
+//   - at most askPerHour questions an hour for the whole box (counted from the probe log), one a day per device; a failure waits a day,
+//     the third in a row a week.
 //
 // Every question writes a probe row (shape ipp) and every batch one audit row. Nothing of the answer is logged.
 
 const (
 	askPerHour   = 60
 	askDayFloor  = 24 * time.Hour
-	askRefresh   = 7 * 24 * time.Hour
+	askRefresh   = 24 * time.Hour // a device's firmware is read once a day (decision of 19/12), never more
 	askBackoff   = 24 * time.Hour
 	askPause     = 7 * 24 * time.Hour
 	askMaxFails  = 3
@@ -160,7 +161,7 @@ func (s *Service) askDue(ctx context.Context, cands []AskCandidate, now time.Tim
 	if err := errors.Join(q.Err(), q.Close()); err != nil {
 		return nil, fmt.Errorf("sensoractive: read the printer reads: %w", err)
 	}
-	ts, day, week := store.FormatTS(now), store.FormatTS(now.Add(-askDayFloor)), store.FormatTS(now.Add(-askRefresh))
+	ts, day, refresh := store.FormatTS(now), store.FormatTS(now.Add(-askDayFloor)), store.FormatTS(now.Add(-askRefresh))
 	var out []askRow
 	for _, c := range cands {
 		r := state[c.ID]
@@ -171,7 +172,7 @@ func (s *Service) askDue(ctx context.Context, cands []AskCandidate, now time.Tim
 			continue
 		case r.lastAt.String > day:
 			continue
-		case answeredOutcome(r.outcome.String) && r.lastAt.String > week:
+		case answeredOutcome(r.outcome.String) && r.lastAt.String > refresh:
 			continue
 		}
 		out = append(out, r)

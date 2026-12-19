@@ -246,18 +246,19 @@ func TestUPnPNoChangeNoFetchAndTheDailyFloor(t *testing.T) {
 	if e.rd.sent() != 2 {
 		t.Fatalf("%d jobs after a day", e.rd.sent())
 	}
-	e.tick(2 * 24 * time.Hour)
+	e.tick(time.Hour)
 	e.announce(key2)
 	e.announce(key1)
 	e.round()
 	if e.rd.sent() != 2 {
-		t.Fatal("an announcement already read was asked again within the week")
+		t.Fatal("an announcement already read was asked again within the day")
 	}
-	e.tick(8 * 24 * time.Hour)
+	// the firmware is read once a day (decision of 19/12): the same announcement a day later is read again, never sooner
+	e.tick(24 * time.Hour)
 	e.announce(key1)
 	e.round()
 	if e.rd.sent() != 3 {
-		t.Fatal("not asked again after a week")
+		t.Fatal("not asked again after a day")
 	}
 }
 

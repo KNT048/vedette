@@ -148,5 +148,6 @@ export function rematchOs(assetId: string): void {
   if (changed) findingsStore.set(list)
 }
 
-/** The mock box's match pass: running while a person's "Rematch now" (POST /findings/rematch) runs; read by GET /core/status. */
-export const matchPass = { running: false }
+/** The mock box's match pass: running while a person's "Rematch now" (POST /findings/rematch) runs, queued while a request waits
+ *  for it to end; read by GET /core/status. */
+export const matchPass = { running: false, queued: false }

@@ -340,11 +340,12 @@ type FeedState struct {
 
 // ReportCoverage is section 7: what Vedette can and cannot see.
 type ReportCoverage struct {
-	Devices   int         `json:"devices"`
-	WithAgent int         `json:"with_agent"`
-	NotAdded  int         `json:"not_added"`
-	Sources   []SourceOn  `json:"sources"`
-	Feeds     []FeedState `json:"feeds"`
+	Devices     int         `json:"devices"`
+	WithAgent   int         `json:"with_agent"`
+	NotAdded    int         `json:"not_added"`
+	CannotCheck int         `json:"cannot_check,omitempty"` // added devices Vedette can't check yet (Home's count); absent when none
+	Sources     []SourceOn  `json:"sources"`
+	Feeds       []FeedState `json:"feeds"`
 }
 
 // Document is the report as made at GeneratedAt; a section switched off is absent.

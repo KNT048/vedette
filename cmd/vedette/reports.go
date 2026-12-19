@@ -37,7 +37,7 @@ func reportsService(d deps) *reports.Service {
 	if s := reportsServices[d.DB]; s != nil {
 		return s
 	}
-	cfg := reports.Config{DB: d.DB, Audit: d.Audit, Inventory: reportsInventory{d.Inventory}, Findings: reportsFindings{d.Findings},
+	cfg := reports.Config{DB: d.DB, Audit: d.Audit, Inventory: reportsInventory{d.Inventory, d.Findings}, Findings: reportsFindings{d.Findings},
 		Views: reportsViews{d.Findings}, KEV: reportsKEV{&d}, Exposure: reportsExposure{&d}, Detections: reportsDetections{&d}, Feeds: reportsFeeds{&d},
 		AI: reportsAI{d.AI}, OrgName: d.Core.OrgName, Zone: orgZone(&d), Log: d.Log, Clock: d.Clock}
 	if sch := d.Schedules; sch != nil {
@@ -73,13 +73,21 @@ func reportsJobs(d deps) []jobs.Job { return reports.Jobs(reportsService(d)) }
 
 // ---- inventory -> reports ----
 
-type reportsInventory struct{ inv *inventory.Service }
+type reportsInventory struct {
+	inv *inventory.Service
+	fnd *findings.Service // nil: no device is marked as one Vedette can't check
+}
 
-// Devices lists the devices a person did not ignore, as the Devices page counts them (the box included).
+// Devices lists the devices a person did not ignore, as the Devices page counts them (the box included), each marked when Vedette
+// can't check it yet (findings' check state, the one Home counts; a failed read leaves every device unmarked).
 func (a reportsInventory) Devices(ctx context.Context) ([]reports.Device, error) {
 	devs, err := a.inv.AllDevices(ctx)
 	if err != nil {
 		return nil, err
+	}
+	var checks map[string]findings.DeviceCheck
+	if a.fnd != nil {
+		checks, _ = a.fnd.DeviceChecks(ctx)
 	}
 	out := make([]reports.Device, 0, len(devs))
 	for _, d := range devs {
@@ -87,6 +95,9 @@ func (a reportsInventory) Devices(ctx context.Context) ([]reports.Device, error)
 			continue // A device a person ignored is in no count of the Devices page, so in none of a report
 		}
 		r := reports.Device{ID: d.ID, Name: deviceLabel(d), IP: d.IP, Kind: d.Kind, Approved: d.Approved, Fragile: d.Fragile, Box: d.IsBox}
+		if ck, ok := checks[d.ID]; ok && ck.State == findings.CheckCannotCheck && !ck.Muted {
+			r.CannotCheck = true
+		}
 		if d.OS != nil {
 			r.OS = d.OS.Value
 		}

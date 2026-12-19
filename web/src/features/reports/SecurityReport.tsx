@@ -482,7 +482,7 @@ function Coverage({ c, charts }: { c: ReportCoverage; charts: boolean }) {
     <ReportSection k="coverage">
       <div className="grid gap-5">
         <StatGroup label={t('sr.cov.figures')} className="report-block sm:auto-cols-fr sm:grid-flow-col sm:[&>*+*]:border-t-0 sm:[&>*+*]:border-l">
-          <Stat label={t('sr.cov.devices')} value={fmt(c.devices)} />
+          <Stat label={t('sr.cov.devices')} value={fmt(c.devices)} foot={c.cannot_check ? t('sr.cov.cannotCheck', { count: c.cannot_check }) : undefined} />
           <Stat label={t('sr.cov.agents')} value={fmt(c.with_agent)} unit={t('sr.cov.ofDevices', { total: fmt(c.devices) })} foot={noAgent > 0 ? t('sr.cov.noAgent', { count: noAgent }) : undefined}>
             {charts && c.devices ? <Meter value={c.with_agent} max={c.devices} /> : null}
           </Stat>

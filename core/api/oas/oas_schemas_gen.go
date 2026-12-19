@@ -19971,6 +19971,9 @@ func (s *CoreGetCoreStatusOKDisk) SetTotalBytes(val int) {
 type CoreGetCoreStatusOKMatch struct {
 	// When the last match pass ran; null before the first one.
 	LastAt NilDateTime `json:"last_at"`
+	// A person asked to match again while a pass runs: the request waits for that pass and runs right
+	// after it.
+	Queued bool `json:"queued"`
 	// A match pass runs now, or one a person asked for waits to start.
 	Running bool `json:"running"`
 }
@@ -19978,6 +19981,11 @@ type CoreGetCoreStatusOKMatch struct {
 // GetLastAt returns the value of LastAt.
 func (s *CoreGetCoreStatusOKMatch) GetLastAt() NilDateTime {
 	return s.LastAt
+}
+
+// GetQueued returns the value of Queued.
+func (s *CoreGetCoreStatusOKMatch) GetQueued() bool {
+	return s.Queued
 }
 
 // GetRunning returns the value of Running.
@@ -19988,6 +19996,11 @@ func (s *CoreGetCoreStatusOKMatch) GetRunning() bool {
 // SetLastAt sets the value of LastAt.
 func (s *CoreGetCoreStatusOKMatch) SetLastAt(val NilDateTime) {
 	s.LastAt = val
+}
+
+// SetQueued sets the value of Queued.
+func (s *CoreGetCoreStatusOKMatch) SetQueued(val bool) {
+	s.Queued = val
 }
 
 // SetRunning sets the value of Running.
@@ -275912,11 +275925,19 @@ func (s *ReportsGetReportsDocumentOKAiSummaryTokens) SetOutput(val float64) {
 }
 
 type ReportsGetReportsDocumentOKCoverage struct {
-	Devices   int                                              `json:"devices"`
-	Feeds     []ReportsGetReportsDocumentOKCoverageFeedsItem   `json:"feeds"`
-	NotAdded  int                                              `json:"not_added"`
-	Sources   []ReportsGetReportsDocumentOKCoverageSourcesItem `json:"sources"`
-	WithAgent int                                              `json:"with_agent"`
+	// Added devices Vedette can't check yet: matched, and nothing it knows of them has a version to match
+	// (Home's count, a hidden marker left out); absent when none and in reports sent before it existed.
+	CannotCheck OptInt                                           `json:"cannot_check"`
+	Devices     int                                              `json:"devices"`
+	Feeds       []ReportsGetReportsDocumentOKCoverageFeedsItem   `json:"feeds"`
+	NotAdded    int                                              `json:"not_added"`
+	Sources     []ReportsGetReportsDocumentOKCoverageSourcesItem `json:"sources"`
+	WithAgent   int                                              `json:"with_agent"`
+}
+
+// GetCannotCheck returns the value of CannotCheck.
+func (s *ReportsGetReportsDocumentOKCoverage) GetCannotCheck() OptInt {
+	return s.CannotCheck
 }
 
 // GetDevices returns the value of Devices.
@@ -275942,6 +275963,11 @@ func (s *ReportsGetReportsDocumentOKCoverage) GetSources() []ReportsGetReportsDo
 // GetWithAgent returns the value of WithAgent.
 func (s *ReportsGetReportsDocumentOKCoverage) GetWithAgent() int {
 	return s.WithAgent
+}
+
+// SetCannotCheck sets the value of CannotCheck.
+func (s *ReportsGetReportsDocumentOKCoverage) SetCannotCheck(val OptInt) {
+	s.CannotCheck = val
 }
 
 // SetDevices sets the value of Devices.
@@ -282322,11 +282348,19 @@ func (s *ReportsGetReportsHistoryIDOKDocumentAiSummaryTokens) SetOutput(val floa
 }
 
 type ReportsGetReportsHistoryIDOKDocumentCoverage struct {
-	Devices   int                                                       `json:"devices"`
-	Feeds     []ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem   `json:"feeds"`
-	NotAdded  int                                                       `json:"not_added"`
-	Sources   []ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem `json:"sources"`
-	WithAgent int                                                       `json:"with_agent"`
+	// Added devices Vedette can't check yet: matched, and nothing it knows of them has a version to match
+	// (Home's count, a hidden marker left out); absent when none and in reports sent before it existed.
+	CannotCheck OptInt                                                    `json:"cannot_check"`
+	Devices     int                                                       `json:"devices"`
+	Feeds       []ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem   `json:"feeds"`
+	NotAdded    int                                                       `json:"not_added"`
+	Sources     []ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem `json:"sources"`
+	WithAgent   int                                                       `json:"with_agent"`
+}
+
+// GetCannotCheck returns the value of CannotCheck.
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) GetCannotCheck() OptInt {
+	return s.CannotCheck
 }
 
 // GetDevices returns the value of Devices.
@@ -282352,6 +282386,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) GetSources() []ReportsGet
 // GetWithAgent returns the value of WithAgent.
 func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) GetWithAgent() int {
 	return s.WithAgent
+}
+
+// SetCannotCheck sets the value of CannotCheck.
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) SetCannotCheck(val OptInt) {
+	s.CannotCheck = val
 }
 
 // SetDevices sets the value of Devices.

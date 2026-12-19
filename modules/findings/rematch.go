@@ -83,6 +83,13 @@ func (s *Service) MatchRunning() bool {
 	return s.pass.asked || s.pass.running
 }
 
+// MatchQueued says whether a person's request waits for the pass that runs now to end (it runs right after).
+func (s *Service) MatchQueued() bool {
+	s.pass.mu.Lock()
+	defer s.pass.mu.Unlock()
+	return s.pass.asked && s.pass.running
+}
+
 // RematchRequest says what a request to match every device again came to: Queued when a pass runs and the request waits for it to end
 // (it runs right after), with EstimateSeconds, the length of the last pass (0 when none ran since the start); not queued, the pass
 // starts at once.

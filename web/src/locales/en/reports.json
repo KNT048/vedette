@@ -560,6 +560,8 @@
       "feedOk": "Updated {{time}}",
       "feedStale": "Out of date: last update {{time}}",
       "feedNever": "Never updated",
+      "cannotCheck_one": "{{count, number}} can't be checked yet: add its version.",
+      "cannotCheck_other": "{{count, number}} can't be checked yet: add their versions.",
       "noAgent_one": "{{count, number}} device has no agent: Vedette knows its software only from scans.",
       "noAgent_other": "{{count, number}} devices have no agent: Vedette knows their software only from scans.",
       "ofDevices": "of {{total, number}}",

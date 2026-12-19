@@ -123,8 +123,9 @@ func TestAppliersWriteOnlyTheAllowedPaths(t *testing.T) {
 		"/etc/systemd/network/04-vedette-span-unmanaged.network":           true,
 		"/etc/NetworkManager/system-connections/vedette-span.nmconnection": true,
 		"/etc/udev/rules.d/60-vedette-span.rules":                          true,
+		"/etc/NetworkManager/conf.d/91-vedette-span.conf":                  true,
 	}
-	allowedDir := map[string]bool{"": true, "/etc": true, "/etc/systemd": true, "/etc/systemd/network": true, "/etc/NetworkManager": true,
+	allowedDir := map[string]bool{"": true, "/etc": true, "/etc/systemd": true, "/etc/systemd/network": true, "/etc/NetworkManager": true, "/etc/NetworkManager/conf.d": true,
 		"/etc/NetworkManager/system-connections": true, "/etc/udev": true, "/etc/udev/rules.d": true,
 		"/proc": true, "/sys": true}
 	k := newCmdKit(t)
@@ -174,5 +175,34 @@ func TestAppliersWriteOnlyTheAllowedPaths(t *testing.T) {
 		if strings.Contains(p, ".tmp-") {
 			t.Errorf("a temporary file is left: %s", p)
 		}
+	}
+}
+
+// The SPAN card under NetworkManager gets the host's setting keep-configuration=no by its permanent address with its profile (so an
+// initrd's DHCP lease is never kept on it at NetworkManager's start), and loses it with the profile; a person's file of that name
+// is never written or removed.
+func TestApplyNMWritesTheSPANCardsKeepSettingAndRemoveNMTakesItAway(t *testing.T) {
+	t.Parallel()
+	k := newCmdKit(t)
+	ctx := tctx(t)
+	stageNMOK(t, k)
+	keep := filepath.Join(k.root, nmConfDir, nmSpanKeepName)
+	_ = k.o.applyNM(ctx, "eth1", testMAC)
+	if b, err := os.ReadFile(keep); err != nil || string(b) != string(renderNMSpanKeep(testMAC)) || !strings.Contains(string(b), "match-device=mac:"+testMAC+"\nkeep-configuration=no\n") { //nolint:gosec // a test path
+		t.Fatalf("keep %q %v", b, err)
+	}
+	if err := k.o.removeNM(ctx, testMAC); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(keep); !os.IsNotExist(err) {
+		t.Fatalf("the setting stayed: %v", err)
+	}
+	if err := os.WriteFile(keep, []byte("[device]\nkeep-configuration=no\n"), 0o644); err != nil { //nolint:gosec // a test file
+		t.Fatal(err)
+	}
+	_ = k.o.applyNM(ctx, "eth1", testMAC)
+	_ = k.o.removeNM(ctx, testMAC)
+	if b, _ := os.ReadFile(keep); string(b) != "[device]\nkeep-configuration=no\n" { //nolint:gosec // a test path
+		t.Fatalf("a person's file changed: %q", b)
 	}
 }

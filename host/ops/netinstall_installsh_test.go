@@ -155,7 +155,7 @@ func TestInstallSh_OwnSpanFilesAreSeenByPathAndNotThroughALink(t *testing.T) {
 	dir := t.TempDir()
 	env := []string{
 		"SPAN_FILE=" + filepath.Join(dir, "05"), "COMPANION_FILE=" + filepath.Join(dir, "04"),
-		"NM_FILE=" + filepath.Join(dir, "nm"), "UDEV_FILE=" + filepath.Join(dir, "udev"),
+		"NM_FILE=" + filepath.Join(dir, "nm"), "UDEV_FILE=" + filepath.Join(dir, "udev"), "NM_SPAN_KEEP=" + filepath.Join(dir, "keep"),
 	}
 	run := func() string {
 		out, err := runInstallShFns(t, dir, env, []string{"own_span_files"}, `if own_span_files; then echo yes; else echo no; fi`)
@@ -212,11 +212,13 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 	write(filepath.Join(dir, "04-host"), "# vedette-span-companion format=1\n[Match]\n", 0o644)
 	write(filepath.Join(dir, "nm-host"), "# vedette-span format=1 owner=nm\n[connection]\n", 0o600)
 	write(filepath.Join(dir, "udev-host"), hostRule, 0o644)
+	write(filepath.Join(dir, "keep-host"), "# vedette-span-keep format=1\n[device-vedette-span]\nkeep-configuration=no\n", 0o644)
 	// the same names holding a person's files stay
 	other := t.TempDir()
 	write(filepath.Join(other, "04"), "[Match]\nName=eth1\n", 0o644)
 	write(filepath.Join(other, "nm"), "[connection]\nid=mine\n", 0o600)
 	write(filepath.Join(other, "udev"), "# my rule\n", 0o644)
+	write(filepath.Join(other, "keep"), "[device]\nkeep-configuration=no\n", 0o644)
 
 	bin := t.TempDir()
 	calls := filepath.Join(bin, "calls")
@@ -231,8 +233,8 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 			t.Fatalf("%v\n%s", err, out)
 		}
 	}
-	run("COMPANION_FILE="+filepath.Join(other, "04"), "NM_FILE="+filepath.Join(other, "nm"), "UDEV_FILE="+filepath.Join(other, "udev"))
-	for _, f := range []string{"04", "nm", "udev"} {
+	run("COMPANION_FILE="+filepath.Join(other, "04"), "NM_FILE="+filepath.Join(other, "nm"), "UDEV_FILE="+filepath.Join(other, "udev"), "NM_SPAN_KEEP="+filepath.Join(other, "keep"))
+	for _, f := range []string{"04", "nm", "udev", "keep"} {
 		if _, err := os.Stat(filepath.Join(other, f)); err != nil {
 			t.Errorf("a person's file %s was removed", f)
 		}
@@ -240,8 +242,8 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 	if got, _ := os.ReadFile(calls); len(got) != 0 { //nolint:gosec // a test path
 		t.Errorf("a tool was reloaded with nothing removed: %s", got)
 	}
-	run("COMPANION_FILE="+filepath.Join(dir, "04-host"), "NM_FILE="+filepath.Join(dir, "nm-host"), "UDEV_FILE="+filepath.Join(dir, "udev-host"))
-	for _, f := range []string{"04-host", "nm-host", "udev-host"} {
+	run("COMPANION_FILE="+filepath.Join(dir, "04-host"), "NM_FILE="+filepath.Join(dir, "nm-host"), "UDEV_FILE="+filepath.Join(dir, "udev-host"), "NM_SPAN_KEEP="+filepath.Join(dir, "keep-host"))
+	for _, f := range []string{"04-host", "nm-host", "udev-host", "keep-host"} {
 		if _, err := os.Lstat(filepath.Join(dir, f)); !os.IsNotExist(err) {
 			t.Errorf("%s stayed: %v", f, err)
 		}
@@ -274,7 +276,7 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 			t.Errorf("%q ran %d times: %s", c, strings.Count(got, c+"\n"), got)
 		}
 	}
-	run("COMPANION_FILE="+filepath.Join(dir, "04-host"), "NM_FILE="+filepath.Join(dir, "nm-host"), "UDEV_FILE="+filepath.Join(dir, "udev-host")) // a second run changes nothing
+	run("COMPANION_FILE="+filepath.Join(dir, "04-host"), "NM_FILE="+filepath.Join(dir, "nm-host"), "UDEV_FILE="+filepath.Join(dir, "udev-host"), "NM_SPAN_KEEP="+filepath.Join(dir, "keep-host")) // a second run changes nothing
 	if got := read(filepath.Join(root, "interfaces")); got != ifupOriginal {
 		t.Errorf("the second run changed interfaces: %q", got)
 	}

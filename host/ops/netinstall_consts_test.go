@@ -30,6 +30,9 @@ func TestInstallSh_NetworkNamesAreTheHostsNames(t *testing.T) {
 		`own_file_header "$UDEV_FILE" "` + udevHeader + `"`,
 		"COMPANION_FILE=/" + spanNetDir + "/" + companionName + "\n",
 		"NM_FILE=/" + nmDir + "/" + nmFile + "\n",
+		"NM_SPAN_KEEP=/" + nmConfDir + "/" + nmSpanKeepName + "\n",
+		`own_file_header "$NM_SPAN_KEEP" "` + strings.TrimSuffix(nmSpanKeepHeader, "1"),
+		"/etc/NetworkManager/conf.d/90-vedette-mgmt.conf) ;;", // give_back_mgmt: nmKeepFile, the one conf.d path it accepts
 		"UDEV_FILE=/" + udevDir + "/" + udevName + "\n",
 		"SPAN_FILE=/" + spanNetDir + "/" + spanNetName + "\n",
 		`sed 's/^` + ifupTakenPrefix + `//'`,

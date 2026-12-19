@@ -414,13 +414,41 @@ func askObservations(id string, a sensorlink.IPPAnswer) []observe.Observation {
 	return out
 }
 
+// askNext is when a device whose last question was at lastAt (next_at: the back-off's end) is read again: a day after the last
+// question (askDayFloor, askRefresh), the back-off's end when later, and when the hour's limit is full, not before the oldest request
+// of the hour leaves it. Zero when that cannot be promised: never asked, no read can go now (the gate, a worker not ready to send) or
+// the read is already due (it goes at the next round, within a minute): never a time in the past.
+func (s *Service) askNext(ctx context.Context, lastAt, nextAt sql.NullString) time.Time {
+	last, err := time.Parse(time.RFC3339Nano, lastAt.String)
+	if !lastAt.Valid || err != nil || !s.askGate() || !s.ipp.IPPReady() {
+		return time.Time{}
+	}
+	now := s.clock().UTC()
+	next := last.Add(max(askDayFloor, askRefresh)).UTC()
+	if wait, err := time.Parse(time.RFC3339Nano, nextAt.String); nextAt.Valid && err == nil && wait.After(next) {
+		next = wait.UTC()
+	}
+	var used int
+	var oldest sql.NullString
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*), min(time) FROM sa_probe WHERE shape = 'ipp' AND time >= ? AND result NOT LIKE 'not sent%'`,
+		store.FormatTS(now.Add(-time.Hour))).Scan(&used, &oldest); err == nil && used >= askPerHour {
+		if o, err := time.Parse(time.RFC3339Nano, oldest.String); oldest.Valid && err == nil && o.Add(time.Hour).After(next) {
+			next = o.Add(time.Hour).UTC()
+		}
+	}
+	if !next.After(now) {
+		return time.Time{}
+	}
+	return next
+}
+
 // AskFact is what the module says of the questions to one device (the inventory's ask row).
 type AskFact struct {
 	State      string // waiting, working, no_version, not_answering
 	AnsweredAt time.Time
 	Said       string // the firmware as it last stated it
-	// NextAt is when the device is due to be read again: a day after the last question (askDayFloor, askRefresh), later while a
-	// failure backs off (next_at); zero before the first question. The hour's limit can push the read a little later.
+	// NextAt is when the device is read again (askNext): a day after the last question, later while a failure backs off or the hour's
+	// limit is full; zero when no time can be promised (never asked, due now, off the worker's networks, no worker ready to send).
 	NextAt time.Time
 }
 
@@ -443,11 +471,8 @@ func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
 	if answered.Valid {
 		f.AnsweredAt, _ = time.Parse(time.RFC3339Nano, answered.String)
 	}
-	if last, err := time.Parse(time.RFC3339Nano, lastAt.String); lastAt.Valid && err == nil {
-		f.NextAt = last.Add(max(askDayFloor, askRefresh)).UTC()
-		if wait, err := time.Parse(time.RFC3339Nano, nextAt.String); nextAt.Valid && err == nil && wait.After(f.NextAt) {
-			f.NextAt = wait.UTC()
-		}
+	if outcome.String != sensorlink.IPPOffLink { // never sent while its address is off the worker's networks: no time to promise
+		f.NextAt = s.askNext(ctx, lastAt, nextAt)
 	}
 	switch {
 	case outcome.String == sensorlink.IPPOK:

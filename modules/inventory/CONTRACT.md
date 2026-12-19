@@ -386,7 +386,8 @@ detail is in its doc comment.
   `listener_off` before the switch (the network listener's switch governs every read), `off`, `not_asked` with `why` (the policy's
   reason, `scanning_off` included), then for a printer what sensor-active says (`Config.AskOf`: `waiting`, `working` with the
   firmware as the printer wrote it (`said`), `no_version`, `not_on_link`, `not_answering`; with its last read and `next_at`, when the
-  daily read is due again: a day after the last question, later while a failure backs off) and for another device whether its UPnP
+  daily read goes again: a day after the last question, later while a failure backs off or the hour is full; none when no time can be
+  promised) and for another device whether its UPnP
   description was read (`upnp_only`, `upnp_read` with the last time); `TestAskRowSaysWhyItIsNotAsked`,
   `TestFirmwareReadRowForEveryDevice`. The device page's check card says where it stands, links to the switch that stops it (an
   admin's off, the network listener, network discovery) and offers nothing else to click.

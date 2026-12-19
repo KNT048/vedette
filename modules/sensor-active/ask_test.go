@@ -319,6 +319,17 @@ func TestAskRateHour(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM sa_probe WHERE shape = 'ipp'`); n != 60 {
 		t.Fatalf("%d questions in an hour", n)
 	}
+	// a printer due within the hour while the hour is full is read when its oldest request leaves the hour, and the row says so
+	e.nowMu.Lock()
+	now := e.now
+	e.nowMu.Unlock()
+	e.exec(fmt.Sprintf(`UPDATE sa_ask SET last_at = '%s' WHERE asset_id = 'p-00'`, now.Add(-24*time.Hour+time.Minute).Format("2006-01-02T15:04:05.000Z")))
+	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); !f.NextAt.Equal(now.Add(-6 * time.Minute).Add(time.Hour)) {
+		t.Errorf("hour full: next read %v, want when the hour's oldest request leaves it (%v)", f.NextAt, now.Add(-6*time.Minute).Add(time.Hour))
+	}
+	if f, _ := e.svc.AskOf(e.ctx(), "p-65"); !f.NextAt.IsZero() {
+		t.Errorf("never asked: next read %v, want none", f.NextAt)
+	}
 }
 
 // A printer's firmware is read once a day, never more: after an answer again a day later; within the day not at all.
@@ -332,9 +343,18 @@ func TestAskAtMostOnceADay(t *testing.T) {
 	first := e.now
 	e.nowMu.Unlock()
 	e.round()
-	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); !f.NextAt.Equal(first.Add(24*time.Hour).UTC()) { // what the Sources row says
+	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); !f.NextAt.Equal(first.Add(24 * time.Hour).UTC()) { // what the Sources row says
 		t.Fatalf("after a read: next read %v, want a day after it (%v)", f.NextAt, first.Add(24*time.Hour))
 	}
+	e.rd.mu.Lock()
+	e.rd.ready = false
+	e.rd.mu.Unlock()
+	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); !f.NextAt.IsZero() {
+		t.Errorf("no worker ready to send: next read %v, want none", f.NextAt)
+	}
+	e.rd.mu.Lock()
+	e.rd.ready = true
+	e.rd.mu.Unlock()
 	e.tick(time.Minute)
 	e.round()
 	e.tick(23 * time.Hour)
@@ -346,6 +366,10 @@ func TestAskAtMostOnceADay(t *testing.T) {
 	e.round()
 	if n := len(e.rd.sent()); n != 2 {
 		t.Fatalf("not asked again a day after an answer: %d", n)
+	}
+	e.tick(25 * time.Hour) // due, not read yet: no time in the past
+	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); !f.NextAt.IsZero() {
+		t.Errorf("due now: next read %v, want none", f.NextAt)
 	}
 }
 
@@ -467,7 +491,7 @@ func TestAskOffLinkIsNotNotAnswering(t *testing.T) {
 		e.round()
 		e.tick(25 * time.Hour)
 	}
-	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); f.State != "not_on_link" {
+	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); f.State != "not_on_link" || !f.NextAt.IsZero() {
 		t.Fatalf("%+v", f)
 	}
 }

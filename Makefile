@@ -1,7 +1,7 @@
 # Vedette: shared commands. Run `make check` before pushing; CI calls exactly the targets defined here.
 # Node is pinned in web/package.json (devEngines); pnpm downloads the right version itself.
 # Go is pinned in go.mod (go downloads the toolchain itself); Go tools are pinned in tools/go.mod.
-.PHONY: schema images check-min-sequence host-deb host-deb-check sensor-image core-image honeypot-image honeypot-check syslog-ports-check scan-pack scan-base-image scan-image images-check brand dev-sensors dev-sensors-down dev-sensors-smoke help oui recog recog-pen dev dev-api demo-build demo-preview cookbook-shots check check-fast verify node-version-check verify-web verify-web-pr verify-go verify-go-static test test-go test-go-shard test-go-release test-go-shards-check ci-changes ci-revert-guard ci-flaky contract lint lint-go vuln audit generate generate-sql generate-api generate-check openapi-check build web-release webui-dist webui-csp-check e2e e2e-real fixtures clean sbom vuln-scan notices-check
+.PHONY: model-aliases schema images check-min-sequence host-deb host-deb-check sensor-image core-image honeypot-image honeypot-check syslog-ports-check scan-pack scan-base-image scan-image images-check brand dev-sensors dev-sensors-down dev-sensors-smoke help oui recog recog-pen dev dev-api demo-build demo-preview cookbook-shots check check-fast verify node-version-check verify-web verify-web-pr verify-go verify-go-static test test-go test-go-shard test-go-release test-go-shards-check ci-changes ci-revert-guard ci-flaky contract lint lint-go vuln audit generate generate-sql generate-api generate-check openapi-check build web-release webui-dist webui-csp-check e2e e2e-real fixtures clean sbom vuln-scan notices-check
 
 GO_TOOL := go tool -modfile=tools/go.mod
 
@@ -55,6 +55,7 @@ help:
 	@echo "make recog        rebuild content/recog from the pinned commit of rapid7/recog (needs network access to raw.githubusercontent.com)"
 	@echo "make recog-pen    compare IANA's enterprise numbers with the committed snapshot (prints the difference; PEN=write replaces it)"
 	@echo "make oui          rebuild content/oui/oui.tsv.gz from runZero mac-tracker (needs network access to raw.githubusercontent.com)"
+	@echo "make model-aliases rebuild content/catalog/model-aliases.json from NVD's CPE dictionary (needs network access to nvd.nist.gov)"
 	@echo "make fixtures      pull real KEV/EPSS data for the hot board"
 	@echo "make dev-sensors   core + sensor (pcap replay) + scan (fake nmap, fake nuclei) with docker compose, profile dev"
 	@echo "make dev-sensors-smoke   the same, checks that a device appears via the API within a bound, then tears down"
@@ -330,6 +331,9 @@ brand:
 # OUI to vendor table: fetch runZero mac-tracker's macs.json (MIT, built from 5 IEEE CSV files) at the pinned commit, check the SHA-256, keep the newest organisation for each /24 /28 /36 prefix, write a compressed file in a fixed order. The result is committed; the product downloads nothing at run time.
 oui:
 	go run ./scripts/oui
+
+model-aliases:
+	go run ./scripts/modelaliases
 
 recog:
 	go run ./scripts/recog

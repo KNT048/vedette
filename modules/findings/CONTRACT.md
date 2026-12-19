@@ -1403,7 +1403,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   relation); on any other card it is a reading from the network and INV-4g asks. A row names the device (`fwName.applies`) when: its vendor is the line's
   maker (`SameMaker`: equal brands, a short reviewed class such as hp/hpe, never a CVE assigner and never because two vendors share a product name); its
   part is o or a CVE record's (never h, never a); its product is the model itself, as NVD's "<model>_firmware" or a record's "<model>", read through the
-  grammar NVD writes (`i\(w\)` is I and IW, `iu\/sl` is IU and SL; `MatchModel`), and a family or pattern the model may belong to ("DS-2CD Series",
+  grammar NVD writes (`i\(w\)` is I and IW, `iu\/sl` is IU and SL; `MatchModel`), or the short name NVD's CPE dictionary title gives the
+  product, unique to one product of the maker under every spelling of it (hp and hpe; `MatchModelOf`, `ModelAliasMaker`, `content/catalog/model-aliases.json` made by `make model-aliases`: a
+  device stating "iLO 4" meets hp's `integrated_lights-out_4`; `TestFirmware_TheModelsDictionaryAliasReachesTheRow`), and a family or pattern the model may belong to ("DS-2CD Series",
   "DS-2CD2xx3G0") is not the model (no finding), and a model that holds another model's characters is nothing. Where feeds read NVD's hardware list it must hold
   the model, and a range is compared only when the version and each bound are written in one notation (`versionscheme.SameShape`: the same groups of numbers and letters, and a number written alone never against a dotted release or a date or build code of six or more digits against a short number, so an HP date code "20170728" is not compared with "4.11.2.1"; a start of "0" is every notation's first version); else the row says
   nothing to any reader (`entryFor`, `swInfo.owns`: no finding, no question of its own and no proof for the closing gate); a notation the generic comparison does not read is compared by its numbers (`CompareShaped`) only when every group of letters
@@ -1417,7 +1419,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   reaches a row whose product is that name with or without any kind word (NVD writes HPE's iLO 4 firmware `integrated_lights-out_4_firmware`
   until 2019 and `integrated_lights-out_4` from 2020 on; `x_firmware` and `x_software` are one product too), never the name it was made of
   (a CPE's own name keeps its part, `CPE.SameProduct`). The match scope keeps a row under either spelling (`MatchScope.keep`), and
-  `Products` names the rule (`scopeRule`, `rule:kindfold-1`), so every box fills the older CVEs once more under it (feeds INV-34); a
+  `Products` names the rule (`scopeRule`, `rule:names-2-<stamp>`: the kind fold and the dictionary's short model names, the stamp naming the alias data, `productid.ModelAliasesStamp`), so every box fills the older CVEs once more under it (feeds INV-34); a
   change of the rule changes the name. A row only such a name reaches is read where every reader goes (`swInfo.owns`, `entryFor`;
   `foldReach`): a hardware row (part h), and any row of a line whose CPE is h, is not the line's; one vendor's stem may name an app and
   a device's firmware (`amazon:kindle` and `kindle_firmware`), so an installed program (the agent's line, or a CPE of part a) never reads

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/productid"
 )
 
 const iloCPE = "cpe:2.3:o:hp:integrated_lights-out_4:*:*:*:*:*:*:*:*" // NVD's name of HPE iLO 4 firmware from 2020 on
@@ -274,8 +276,8 @@ func TestMatchScope_ProductsNameTheRule(t *testing.T) {
 			t.Errorf("products %v do not name the rule", got)
 		}
 	}
-	if scopeRule != "rule:kindfold-1" {
-		t.Errorf("scopeRule %q: a new rule needs a new name, so every box fills once more", scopeRule)
+	if want := "rule:names-2-" + productid.ModelAliasesStamp(); scopeRule != want {
+		t.Errorf("scopeRule %q, want %q: the rule names its data, so a regenerated alias file fills every box once more", scopeRule, want)
 	}
 }
 

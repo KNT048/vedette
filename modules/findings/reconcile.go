@@ -463,8 +463,8 @@ func detectionOf(x Match, lines map[string]line) Detection {
 		d.Basis, d.RangeOrigin, d.MatchedVersion = DetectPackage, RangeDistro, pkg
 	case src == "manual":
 		d.Basis = DetectStatement
-	case src == "agent" || src == SourceSNMP || ok && l.sw.stated && (ev.Read == nil || ev.Read.Version == l.reading.Version):
-		d.Basis = DetectDeviceVersion // the device's own word: its agent, its SNMP answer, the release it states (statedRow)
+	case ownWordSource(src) || ok && ownWordRow(l.sw) && (ev.Read == nil || ev.Read.Version == l.reading.Version):
+		d.Basis = DetectDeviceVersion // the device's own word, whoever recorded it (ownWordSource, ownWordRow)
 	default:
 		d.Basis = DetectBannerVersion
 	}

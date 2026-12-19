@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -171,6 +172,23 @@ func (f Finding) proofHolds() bool {
 // so the match records it as confirmed by them (VerifiedPerson), never queued for their confirmation.
 func (d Detection) entryConfirms() bool {
 	return (d.Basis == DetectStatement || d.Basis == DetectPackage) && d.SetBy != ""
+}
+
+// ownWordSource says a row's source is the device telling its own version: its agent (osquery, wazuh and the box's own reader included),
+// its SNMP answer, its answer to the box's question (an IPP or other ask), or an announcement it makes about itself (passive). A scan
+// or nmap reading is a banner. One rule for every detection (a match, a check): the basis says where the version came from.
+func ownWordSource(src string) bool {
+	switch src {
+	case "agent", "osquery", "wazuh", "box", SourceSNMP, "ask", "passive":
+		return true
+	}
+	return false
+}
+
+// ownWordRow says a row holds the device's own word whatever source recorded it: the release it states (statedRow), the network OS it
+// states (an os: row), or the firmware it states on its management interface (SelfStated, never a guess).
+func ownWordRow(s Software) bool {
+	return s.stated || strings.HasPrefix(s.ID, "os:") || s.SelfStated && !s.Guess
 }
 
 // DetectionBasis is what a detection rests on (fnd_finding.basis). An open vocabulary.

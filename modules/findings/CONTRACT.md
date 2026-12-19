@@ -928,7 +928,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   such calls in a row, or unusable answers (`ItemRefused.Systemic`: outside the schema, cut off), with no answer between, stop the run,
   also within one CVE; a hook's refusal neither counts nor resets. The run ending its own time stops it (`CheckStop`). The ai module paces
   the automatic calls below the runaway fuse (ai INV-4), so a person's Explain in the same minute is not refused. A held item's row says
-  until when and why (`PossibleRow.held`: `until` and a `reason` of the closed list `HeldReasons`: `hook_refused`, `answer_unusable`,
+  until when and why (`PossibleRow.held`: `until` and a `reason` of the closed list `HeldReasons`: `hook_refused`, `request_refused` (the AI provider refused the request the box sent; the page says so and that it is read again after the wait, or after the next update once the tries are used up; `TestAskHeldOf_ARequestRefusalIsNotAHookRefusal`), `answer_unusable`,
   `ai_failed`; never the provider's words; its cause stays as P-8 names it); `held` is null while the automatic reading cannot run
   (switched off, today's reads used up, no AI profile), so the row never promises a reading that does not come. A person's check reads held and final items at once. The hold is the ai module's
   ledger (ai INV-4c): kept in the database, so a restart asks nothing again; `held.until` is null when the automatic reading does not
@@ -1185,7 +1185,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   records `reader` (3), `fallback` and `fetch` (pages, bytes, excerpt characters); a line read by an older research version is researched
   once again (`toResearch`; `TestResearch_TheBoxCutsExcerptsFromTheFullPages`, `TestResearch_AnOlderResearchIsRedoneOnce`). **The research worker** (`ResearchWorker`, the module's `research` job, runs while the module is
   on): it works through the possible CVEs as soon as they are due, not once an hour: `researchParallel` (2) CVEs at once, each CVE's
-  lines in turn, the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored as soon as it ends,
+  lines in turn, a CVE an exploited list added in the last 7 days first, the newest addition first (`freshFirst`, `TestResearch_AFreshlyExploitedCVEGoesFirst`: the ai module releases the research's reads in four parts of the day, ai INV-6e), then the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored as soon as it ends,
   and its devices matched again when it stored a check or a reading: a look that found every reading still standing (the same page,
   or a new record that still holds the quote) matches no device. A finding's line a match noted due (`noteReadingDue`) leaves that note only once a check read it: a pass
   that leaves it (waiting, past `possibleAutoMax`, stopped before it, a person's check cut or dropped) or could not read it keeps it due

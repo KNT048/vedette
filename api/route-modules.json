@@ -242,6 +242,8 @@
   "POST /core/network/management/restore": "host",
   "POST /core/network/management/revert": "host",
   "POST /core/network/notice/dismiss": "host",
+  "POST /core/network/recorded/keep": "host",
+  "POST /core/network/recorded/restore": "host",
   "POST /core/network/span/reapply": "host",
   "POST /core/network/span/release": "host",
   "POST /core/oidc/test": "auth-oidc",

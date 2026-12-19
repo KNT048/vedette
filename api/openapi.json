@@ -49,6 +49,181 @@
           }
         }
       },
+      "NetworkManaged": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "changeable",
+              "recorded",
+              "left",
+              "none"
+            ],
+            "description": "changeable = Vedette's own network file sets the management card: Box network changes it through the confirmation window; recorded = another setup holds it (reason says which): Vedette keeps a record of the box's network files and leaves them as they are, and changing the address here comes in a later version for that setup; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette manages its network (run install.sh)"
+          },
+          "reason": {
+            "description": "While recorded: the host's reason (netplan_file, networkmanager, ifupdown, several_files, lib_or_run_netplan, no_netplan_config, networkd_files, several_cards, renamed, renderer, other_kinds, has_option, waiting, ipv6_only, card_mismatch, not_wired, card_role, cmdline, cloud_init, no_netplan, not_plain, unreadable); a later release may add one. null otherwise",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "description": "The file, key, section or card the reason names; null when none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The network files the reason is about (full paths)"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "files": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "truncated": {
+                    "type": "boolean",
+                    "description": "Some files were too many or too large to keep a copy of: Restore is not offered"
+                  },
+                  "connection": {
+                    "type": "boolean",
+                    "description": "The record knows the box's connection (Restore needs the box to still run it)"
+                  }
+                },
+                "required": [
+                  "at",
+                  "files",
+                  "truncated",
+                  "connection"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vedette's record of the box's network files; null before it made one"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "description": "Full path of the network file"
+                        },
+                        "change": {
+                          "type": "string",
+                          "enum": [
+                            "edited",
+                            "missing",
+                            "new"
+                          ],
+                          "description": "edited = other bytes than recorded; missing = recorded and gone; new = not in the record"
+                        },
+                        "restore": {
+                          "type": "string",
+                          "enum": [
+                            "write_back",
+                            "remove",
+                            "keep"
+                          ],
+                          "description": "What Restore does with it: write_back = the recorded bytes, mode and owner go back; remove = the new file goes (a copy stays on the box); keep = Restore never writes it (cloud-init settings, a file in /run, a link, a file without a copy)"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "change",
+                        "restore"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "restorable": {
+                    "type": "boolean",
+                    "description": "Restore would pass right now"
+                  },
+                  "why": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "truncated",
+                          "runtime_differs",
+                          "no_connection",
+                          "keep_only",
+                          "left",
+                          "pending",
+                          "state"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Why Restore is not offered; null while restorable"
+                  },
+                  "expected": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "Digest of the recorded set (paths and hashes, never bytes): send it back"
+                  },
+                  "found": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "Digest of the files now: send it back"
+                  }
+                },
+                "required": [
+                  "files",
+                  "restorable",
+                  "why",
+                  "expected",
+                  "found"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The network files that differ from the record; null when none does"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "detail",
+          "files",
+          "record",
+          "changed"
+        ],
+        "additionalProperties": false,
+        "description": "What Vedette does with the box's own connection"
+      },
       "Outcome": {
         "type": "object",
         "properties": {
@@ -12760,6 +12935,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -12770,9 +12956,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -12808,6 +12997,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -13483,6 +13673,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -13493,9 +13694,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -13531,6 +13735,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -14203,6 +14408,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -14213,9 +14429,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -14251,6 +14470,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -14934,6 +15154,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -14944,9 +15175,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -14982,6 +15216,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -15679,6 +15914,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -15689,9 +15935,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -15727,6 +15976,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -16380,6 +16630,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -16390,9 +16651,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -16428,6 +16692,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -17107,6 +17372,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -17117,9 +17393,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -17155,6 +17434,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -17808,6 +18088,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -17818,9 +18109,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -17856,6 +18150,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -18509,6 +18804,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -18519,9 +18825,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -18557,6 +18866,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -19241,6 +19551,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -19251,9 +19572,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -19289,6 +19613,1486 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
+                    "unmanaged"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/network/recorded/keep": {
+      "post": {
+        "operationId": "core_post_core_network_recorded_keep",
+        "summary": "Record the box's network files as they are now (managed.changed goes away). No file of the box is written. 409 change_pending while a change waits; 409 with the box's own code and sentence when the files changed since the page showed them",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-CORE-8"
+        ],
+        "x-min-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "found": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "found"
+                ],
+                "additionalProperties": false,
+                "description": "The files as the page showed them (managed.changed.found)"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "interfaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "management",
+                              "span",
+                              "unused"
+                            ]
+                          },
+                          "link": {
+                            "type": "boolean"
+                          },
+                          "speed": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "mac": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "description": "address/prefix, only on the management interface",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "role",
+                          "link",
+                          "speed",
+                          "mac",
+                          "address",
+                          "span_block"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "management": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "dhcp",
+                            "static"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "prefix": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gateway": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "dns": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "address",
+                        "prefix",
+                        "gateway",
+                        "dns"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "box_address": {
+                      "type": "object",
+                      "properties": {
+                        "address": {
+                          "description": "The host name or IPv4 address an administrator saved; null = the default is used",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "default": {
+                          "description": "The management IPv4 address the box reports; null while it has none",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previous": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Earlier Box addresses the box still answers to (Host and certificate) until an administrator stops it: agents, firewalls and links set up with them keep working"
+                        },
+                        "link_base": {
+                          "description": "How every link of the box starts now, e.g. https://192.168.1.10:8443; null when the box makes no links (no address known)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "self_signed": {
+                          "type": "boolean",
+                          "description": "The box issues its own certificate (it adds the Box address within seconds); false: the owner's certificate, which must include it"
+                        }
+                      },
+                      "required": [
+                        "address",
+                        "default",
+                        "previous",
+                        "link_base",
+                        "self_signed"
+                      ],
+                      "additionalProperties": false,
+                      "description": "the address every link the box makes carries (alert messages, approval links, sign-in mail, block list URL, URL honey tokens, agent install commands); also a name of the box's own certificate"
+                    },
+                    "span": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "extract": {
+                          "type": "object",
+                          "properties": {
+                            "dns": {
+                              "type": "boolean"
+                            },
+                            "tls_sni": {
+                              "type": "boolean"
+                            },
+                            "http_host": {
+                              "type": "boolean"
+                            },
+                            "flows": {
+                              "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
+                            }
+                          },
+                          "required": [
+                            "dns",
+                            "tls_sni",
+                            "http_host",
+                            "flows",
+                            "headers"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What is read from mirrored traffic. Packet contents are never stored."
+                        },
+                        "filters": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "cidr",
+                                  "host",
+                                  "port"
+                                ]
+                              },
+                              "value": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "cpu_percent": {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 50
+                        },
+                        "memory_mb": {
+                          "type": "integer",
+                          "minimum": 128,
+                          "maximum": 2048
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "interface",
+                        "extract",
+                        "filters",
+                        "cpu_percent",
+                        "memory_mb"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "span_status": {
+                      "type": "object",
+                      "properties": {
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ok",
+                            "own_only",
+                            "no_traffic",
+                            "no_link",
+                            "sensor_unreachable"
+                          ],
+                          "description": "sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up, nothing arrives; no_link = no cable signal"
+                        },
+                        "interface": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "packets_per_s": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "other_macs": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Distinct source MAC addresses other than the box's own"
+                        },
+                        "last_packet_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "verdict",
+                        "interface",
+                        "packets_per_s",
+                        "other_macs",
+                        "last_packet_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address",
+                                "released"
+                              ],
+                              "description": "How the box keeps its SPAN port: released = a person chose Stop managing, the box removed its settings for the card and keeps nothing; ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice | owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm | role_container | network_manager | no_networkd (older helper) | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "owner": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "networkd",
+                                    "nm",
+                                    "ifupdown",
+                                    "none"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card",
+                                    "manage_again",
+                                    "use_anyway"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app. manage_again = released: Re-apply; use_anyway = a virtual machine or container network uses the card: Re-apply with anyway, next to Choose another card"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "owner",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ntp": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "default",
+                            "custom"
+                          ]
+                        },
+                        "servers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only for mode custom; empty for the default pool"
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "servers"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "default_ntp": {
+                      "type": "string"
+                    },
+                    "decoy_ips": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "pending": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "previous_address": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "window_s": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Seconds the box waits for the confirmation (the whole window, not what is left)"
+                            },
+                            "reboot_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Set when the box could not go back to the old settings by itself: it restarts at this time, and the saved settings on disk are the old ones"
+                            }
+                          },
+                          "required": [
+                            "expires_at",
+                            "previous_address",
+                            "window_s",
+                            "reboot_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "management_drift": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "missing",
+                                "edited",
+                                "not_plain"
+                              ],
+                              "description": "missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than Vedette last confirmed; not_plain = a link or a folder sits at its name"
+                            },
+                            "restorable": {
+                              "type": "boolean",
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
+                            },
+                            "reason": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "card_gone",
+                                    "card_changed",
+                                    "foreign_file",
+                                    "backend",
+                                    "unreadable_record",
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why it cannot be restored; null while restorable"
+                            },
+                            "expected": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "iface": {
+                                      "type": "string"
+                                    },
+                                    "mode": {
+                                      "type": "string",
+                                      "enum": [
+                                        "dhcp",
+                                        "static"
+                                      ]
+                                    },
+                                    "address": {
+                                      "description": "address/prefix; null with DHCP",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "gateway": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "dns": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "iface",
+                                    "mode",
+                                    "address",
+                                    "gateway",
+                                    "dns"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The settings of the recorded file; null when this release cannot read the record"
+                            },
+                            "expected_sha": {
+                              "type": "string",
+                              "description": "sha256 of the recorded file: send it back to Restore"
+                            },
+                            "found_sha": {
+                              "type": "string",
+                              "description": "sha256 of the file that is there now; empty when it is gone or not a plain file: send it back to Restore"
+                            },
+                            "edited_copy": {
+                              "description": "Where Restore keeps a copy of an edited file on the box",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "foreign": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Other netplan files that stand in the way (full paths)"
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "restorable",
+                            "reason",
+                            "expected",
+                            "expected_sha",
+                            "found_sha",
+                            "edited_copy",
+                            "foreign"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The file the box would come up with after a restart is no longer the one Vedette last confirmed"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box still runs its settings but would come up without them after a restart. null otherwise"
+                    },
+                    "update_notice": {
+                      "type": "boolean",
+                      "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
+                    },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
+                    }
+                  },
+                  "required": [
+                    "interfaces",
+                    "management",
+                    "box_address",
+                    "span",
+                    "span_status",
+                    "span_os",
+                    "ntp",
+                    "default_ntp",
+                    "decoy_ips",
+                    "pending",
+                    "management_drift",
+                    "update_notice",
+                    "managed",
+                    "unmanaged"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/network/recorded/restore": {
+      "post": {
+        "operationId": "core_post_core_network_recorded_restore",
+        "summary": "Write the recorded network files back (managed.changed): each edited or missing file gets its recorded bytes, mode and owner, each new file is removed, and a copy of every file replaced or removed stays on the box. Cloud-init settings and files in /run are never written. Nothing is applied or restarted: the box uses the files from its next restart. 409 change_pending while a change waits; 409 with the box's own code and sentence when it cannot (net_file_changed, net_record_changed, net_restore_runtime_differs, net_backend_unsupported)",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-CORE-8"
+        ],
+        "x-min-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "found": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "expected",
+                  "found"
+                ],
+                "additionalProperties": false,
+                "description": "The record and the files as the page showed them (managed.changed): a second tab cannot restore over newer files"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "interfaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "management",
+                              "span",
+                              "unused"
+                            ]
+                          },
+                          "link": {
+                            "type": "boolean"
+                          },
+                          "speed": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "mac": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "description": "address/prefix, only on the management interface",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "span_block": {
+                            "description": "Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address, the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager runs…); null when it can",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "role",
+                          "link",
+                          "speed",
+                          "mac",
+                          "address",
+                          "span_block"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "management": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "dhcp",
+                            "static"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "prefix": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gateway": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "dns": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "address",
+                        "prefix",
+                        "gateway",
+                        "dns"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "box_address": {
+                      "type": "object",
+                      "properties": {
+                        "address": {
+                          "description": "The host name or IPv4 address an administrator saved; null = the default is used",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "default": {
+                          "description": "The management IPv4 address the box reports; null while it has none",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previous": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Earlier Box addresses the box still answers to (Host and certificate) until an administrator stops it: agents, firewalls and links set up with them keep working"
+                        },
+                        "link_base": {
+                          "description": "How every link of the box starts now, e.g. https://192.168.1.10:8443; null when the box makes no links (no address known)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "self_signed": {
+                          "type": "boolean",
+                          "description": "The box issues its own certificate (it adds the Box address within seconds); false: the owner's certificate, which must include it"
+                        }
+                      },
+                      "required": [
+                        "address",
+                        "default",
+                        "previous",
+                        "link_base",
+                        "self_signed"
+                      ],
+                      "additionalProperties": false,
+                      "description": "the address every link the box makes carries (alert messages, approval links, sign-in mail, block list URL, URL honey tokens, agent install commands); also a name of the box's own certificate"
+                    },
+                    "span": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "interface": {
+                          "description": "The card saved for SPAN (the person's choice). The card the box has set up now is span_status.interface; span_os says why they differ",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "extract": {
+                          "type": "object",
+                          "properties": {
+                            "dns": {
+                              "type": "boolean"
+                            },
+                            "tls_sni": {
+                              "type": "boolean"
+                            },
+                            "http_host": {
+                              "type": "boolean"
+                            },
+                            "flows": {
+                              "type": "boolean"
+                            },
+                            "headers": {
+                              "type": "boolean",
+                              "description": "The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's own network only (of a web request only the kind of system is kept). On by default"
+                            }
+                          },
+                          "required": [
+                            "dns",
+                            "tls_sni",
+                            "http_host",
+                            "flows",
+                            "headers"
+                          ],
+                          "additionalProperties": false,
+                          "description": "What is read from mirrored traffic. Packet contents are never stored."
+                        },
+                        "filters": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "cidr",
+                                  "host",
+                                  "port"
+                                ]
+                              },
+                              "value": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "cpu_percent": {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 50
+                        },
+                        "memory_mb": {
+                          "type": "integer",
+                          "minimum": 128,
+                          "maximum": 2048
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "interface",
+                        "extract",
+                        "filters",
+                        "cpu_percent",
+                        "memory_mb"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "span_status": {
+                      "type": "object",
+                      "properties": {
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ok",
+                            "own_only",
+                            "no_traffic",
+                            "no_link",
+                            "sensor_unreachable"
+                          ],
+                          "description": "sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up, nothing arrives; no_link = no cable signal"
+                        },
+                        "interface": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "packets_per_s": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "other_macs": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Distinct source MAC addresses other than the box's own"
+                        },
+                        "last_packet_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "verdict",
+                        "interface",
+                        "packets_per_s",
+                        "other_macs",
+                        "last_packet_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "span_os": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "healed",
+                                "restoring",
+                                "card_missing",
+                                "blocked",
+                                "contested",
+                                "has_address",
+                                "released"
+                              ],
+                              "description": "How the box keeps its SPAN port: released = a person chose Stop managing, the box removed its settings for the card and keeps nothing; ok = set up as saved; healed = the box put the setting back by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again; card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason says why); contested = something keeps removing the setting and the box stopped putting it back; has_address = the card holds an IP address"
+                            },
+                            "reason": {
+                              "description": "blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice | owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm | role_container | network_manager | no_networkd (older helper) | a span_block code",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "card": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "mac": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "since": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "owner": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "networkd",
+                                    "nm",
+                                    "ifupdown",
+                                    "none"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The tool that configures the card, for which the box writes its setting: systemd-networkd, NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or none (the box's own udev rule keeps it up with no address); null while none or from an older helper"
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "reapply",
+                                    "take_back",
+                                    "choose_card",
+                                    "manage_again",
+                                    "use_anyway"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The one thing a person can do here; null = nothing in the app. manage_again = released: Re-apply; use_anyway = a virtual machine or container network uses the card: Re-apply with anyway, next to Choose another card"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reason",
+                            "card",
+                            "mac",
+                            "since",
+                            "owner",
+                            "action"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when nothing needs saying"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ntp": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "default",
+                            "custom"
+                          ]
+                        },
+                        "servers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Only for mode custom; empty for the default pool"
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "servers"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "default_ntp": {
+                      "type": "string"
+                    },
+                    "decoy_ips": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "pending": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "previous_address": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "window_s": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Seconds the box waits for the confirmation (the whole window, not what is left)"
+                            },
+                            "reboot_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Set when the box could not go back to the old settings by itself: it restarts at this time, and the saved settings on disk are the old ones"
+                            }
+                          },
+                          "required": [
+                            "expires_at",
+                            "previous_address",
+                            "window_s",
+                            "reboot_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "A management address change waiting for confirmation from the new address; the box reverts at expires_at"
+                    },
+                    "management_drift": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "missing",
+                                "edited",
+                                "not_plain"
+                              ],
+                              "description": "missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than Vedette last confirmed; not_plain = a link or a folder sits at its name"
+                            },
+                            "restorable": {
+                              "type": "boolean",
+                              "description": "true: Restore would pass its checks right now (the box runs the recorded settings): it writes the file back (nothing is applied or restarted) and the management form is locked until then; false: the form stays open, because Restore is not the safe fix"
+                            },
+                            "reason": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "card_gone",
+                                    "card_changed",
+                                    "foreign_file",
+                                    "backend",
+                                    "unreadable_record",
+                                    "not_plain",
+                                    "runtime_differs",
+                                    "record_unsettled"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Why it cannot be restored; null while restorable"
+                            },
+                            "expected": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "iface": {
+                                      "type": "string"
+                                    },
+                                    "mode": {
+                                      "type": "string",
+                                      "enum": [
+                                        "dhcp",
+                                        "static"
+                                      ]
+                                    },
+                                    "address": {
+                                      "description": "address/prefix; null with DHCP",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "gateway": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "dns": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "iface",
+                                    "mode",
+                                    "address",
+                                    "gateway",
+                                    "dns"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The settings of the recorded file; null when this release cannot read the record"
+                            },
+                            "expected_sha": {
+                              "type": "string",
+                              "description": "sha256 of the recorded file: send it back to Restore"
+                            },
+                            "found_sha": {
+                              "type": "string",
+                              "description": "sha256 of the file that is there now; empty when it is gone or not a plain file: send it back to Restore"
+                            },
+                            "edited_copy": {
+                              "description": "Where Restore keeps a copy of an edited file on the box",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "foreign": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Other netplan files that stand in the way (full paths)"
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "restorable",
+                            "reason",
+                            "expected",
+                            "expected_sha",
+                            "found_sha",
+                            "edited_copy",
+                            "foreign"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The file the box would come up with after a restart is no longer the one Vedette last confirmed"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box still runs its settings but would come up without them after a restart. null otherwise"
+                    },
+                    "update_notice": {
+                      "type": "boolean",
+                      "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
+                    },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
+                    "unmanaged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "foreign_netplan",
+                                "no_netplan",
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
+                              ],
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The netplan files that set the network, as full paths (at most 16); empty for the other reasons"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "files"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set when the box's network is set outside Vedette (the installer did not hand it over): the management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be chosen among the cards with no span_block (the box brings it up with no address and leaves the management card alone); NTP and the Box address work as ever. null when Vedette manages the network"
+                    }
+                  },
+                  "required": [
+                    "interfaces",
+                    "management",
+                    "box_address",
+                    "span",
+                    "span_status",
+                    "span_os",
+                    "ntp",
+                    "default_ntp",
+                    "decoy_ips",
+                    "pending",
+                    "management_drift",
+                    "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -20037,6 +21841,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -20047,9 +21862,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -20085,6 +21903,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -20755,6 +22574,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -20765,9 +22595,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -20803,6 +22636,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -21456,6 +23290,17 @@
                       "type": "boolean",
                       "description": "The box began to keep its network cards set up by itself with an update, and an administrator has not dismissed the notice yet"
                     },
+                    "managed": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/NetworkManaged"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection; null from a host too old to say"
+                    },
                     "unmanaged": {
                       "anyOf": [
                         {
@@ -21466,9 +23311,12 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager",
+                                "left"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown, NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card, its DNS servers or its network file"
                             },
                             "files": {
                               "type": "array",
@@ -21504,6 +23352,7 @@
                     "pending",
                     "management_drift",
                     "update_notice",
+                    "managed",
                     "unmanaged"
                   ],
                   "additionalProperties": false
@@ -23138,6 +24987,22 @@
                         "null"
                       ]
                     },
+                    "box_network": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "changeable",
+                            "recorded",
+                            "left"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What Vedette does with the box's own connection, for the network step: changeable = Box network can change its address; recorded = Vedette manages it and left it as it was, changing its address from Vedette comes in a later version for this setup; left = a test machine whose connection Vedette leaves as it is. No card or address is named. null when setup is done, on a container-only install, or when the box has not agreed (it was not installed with install.sh)"
+                    },
                     "community_relay": {
                       "type": "string",
                       "description": "The relay address built into this version that the shared research box of the setup form sends to (Privacy flow 17); empty: it ships none, so nothing is sent until an administrator sets one"
@@ -23147,6 +25012,7 @@
                     "modules",
                     "install",
                     "lan",
+                    "box_network",
                     "community_relay"
                   ],
                   "additionalProperties": false
@@ -44735,7 +46601,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "devices that run the product but that the platform rules of the findings prove are not affected; left out of matched"
+                      "description": "devices left out of matched because the findings decided them: the platform rules prove them not affected, or a device matched by its vendor only that the findings checked and hold neither a finding nor a question of the CVE for (its own lines decided it)"
                     }
                   },
                   "required": [
@@ -66280,7 +68146,7 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution and those an update their line needs covers (deferred)"
+                          "description": "Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution, those an update their line needs covers (deferred) and those of a line with no version (version_waiting)"
                         },
                         "older_build": {
                           "type": "integer",
@@ -66299,6 +68165,269 @@
                           "minimum": 0,
                           "maximum": 9007199254740991,
                           "description": "How many of distro_pending are on an exploited list"
+                        },
+                        "version_waiting": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "description": "The name the Devices page shows; never the internal id"
+                                  },
+                                  "ip": {
+                                    "description": "null when the device has no IP address",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "router",
+                                      "switch",
+                                      "modem",
+                                      "sd_wan",
+                                      "load_balancer",
+                                      "network_controller",
+                                      "firewall",
+                                      "vpn_gateway",
+                                      "ids_sensor",
+                                      "proxy",
+                                      "ap",
+                                      "wireless_controller",
+                                      "wifi_extender",
+                                      "mesh_node",
+                                      "server",
+                                      "virtual_machine",
+                                      "hypervisor",
+                                      "bmc",
+                                      "domain_controller",
+                                      "mail_server",
+                                      "database_server",
+                                      "backup_server",
+                                      "pc",
+                                      "laptop",
+                                      "workstation",
+                                      "thin_client",
+                                      "pos_terminal",
+                                      "kiosk",
+                                      "smartphone",
+                                      "tablet",
+                                      "smartwatch",
+                                      "printer",
+                                      "mfp",
+                                      "scanner",
+                                      "label_printer",
+                                      "receipt_printer",
+                                      "plotter",
+                                      "3d_printer",
+                                      "camera",
+                                      "nvr",
+                                      "dvr",
+                                      "video_encoder",
+                                      "doorbell",
+                                      "video_conferencing",
+                                      "ip_phone",
+                                      "pbx",
+                                      "voip_adapter",
+                                      "voip_gateway",
+                                      "conference_phone",
+                                      "intercom",
+                                      "nas",
+                                      "san",
+                                      "backup_appliance",
+                                      "tape_library",
+                                      "iot",
+                                      "smart_tv",
+                                      "media_player",
+                                      "smart_speaker",
+                                      "game_console",
+                                      "smart_plug",
+                                      "smart_light",
+                                      "smart_hub",
+                                      "thermostat",
+                                      "projector",
+                                      "digital_signage",
+                                      "single_board_computer",
+                                      "smart_appliance",
+                                      "robot_vacuum",
+                                      "wireless_bridge",
+                                      "plc",
+                                      "hmi",
+                                      "rtu",
+                                      "scada_server",
+                                      "industrial_switch",
+                                      "ups",
+                                      "pdu",
+                                      "access_control",
+                                      "time_clock",
+                                      "alarm_panel",
+                                      "hvac_controller",
+                                      "building_controller",
+                                      "power_meter",
+                                      "environment_monitor",
+                                      "ev_charger",
+                                      "solar_inverter",
+                                      "medical_device",
+                                      "web",
+                                      "cloud_service",
+                                      "unknown"
+                                    ]
+                                  },
+                                  "added": {
+                                    "type": "boolean",
+                                    "description": "false = \"Not added yet\": nobody added this device; its card offers Add device and Ignore"
+                                  },
+                                  "ignored": {
+                                    "type": "boolean",
+                                    "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                                  },
+                                  "public": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "target_id": {
+                                            "type": "string",
+                                            "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "ip",
+                                              "domain"
+                                            ]
+                                          },
+                                          "parent": {
+                                            "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "target_id",
+                                          "kind",
+                                          "parent"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "ip",
+                                  "kind",
+                                  "added",
+                                  "ignored",
+                                  "public"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "software": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "The software line of the device (inventory)"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "description": "Display name, as on the device page"
+                                      },
+                                      "version": {
+                                        "description": "The version the match compared",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "version"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The line with no version (version null); null for the device's own firmware, whose version is set on the device"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "version",
+                                  "windows_revision"
+                                ],
+                                "description": "What the line waits for: version, it has none; windows_revision, a Windows line whose build a network read gave without its monthly update revision (\"10.0.26100\"): every Windows fix is stated by that revision, so no CVE that reaches the line is decided either way until the agent or a person gives the full build"
+                              },
+                              "build": {
+                                "type": "string",
+                                "description": "windows_revision: the build the line states (\"10.0.26100\"); empty otherwise"
+                              },
+                              "releases": {
+                                "maxItems": 2,
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "windows_revision: the release the build is (\"Windows 11 24H2\"), or its client and its server release when the read cannot tell them apart; empty otherwise or when Vedette knows none"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not in possible, its causes, the device badge or the audit)"
+                              },
+                              "exploited": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many of count are on an exploited list"
+                              },
+                              "every_version": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                },
+                                "description": "Of count, the exploited CVEs whose rows list every version of the product as affected (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "software",
+                              "reason",
+                              "build",
+                              "releases",
+                              "count",
+                              "exploited",
+                              "every_version"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One software line waiting for its version (or a Windows line for its monthly update revision): one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
+                          },
+                          "description": "The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown)"
                         },
                         "distro_waiting": {
                           "type": "array",
@@ -66428,98 +68557,6 @@
                           },
                           "description": "Of distro_pending, those the distribution states it is still triaging (reason distro_triage), one entry per (distribution, release), the most CVEs first; empty when none. A question asked before the distribution was recorded on it waits for the next match to be counted here"
                         },
-                        "windows_patch": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991,
-                          "description": "Possible CVEs that wait for a Windows line's monthly update revision (undecided windows_patch_level): not in possible, its causes or the rows; windows_patch_waiting stands for them"
-                        },
-                        "windows_patch_waiting": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "device": {
-                                "type": "object",
-                                "properties": {
-                                  "id": {
-                                    "type": "string"
-                                  },
-                                  "name": {
-                                    "type": "string",
-                                    "description": "The name the Devices page shows"
-                                  }
-                                },
-                                "required": [
-                                  "id",
-                                  "name"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "build": {
-                                "type": "string",
-                                "description": "The version the Windows line states, a build without its monthly update revision (\"10.0.26100\"); empty for a question asked before it was recorded"
-                              },
-                              "releases": {
-                                "maxItems": 2,
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                },
-                                "description": "The release the build is (\"Windows 11 24H2\"), or its client and its server release when the read cannot tell them apart (\"Windows 11 24H2\", \"Windows Server 2025\"); empty when Vedette knows none"
-                              },
-                              "count": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 9007199254740991,
-                                "description": "The CVEs that wait for the update revision on this device, each once"
-                              },
-                              "exploited_cves": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "cve": {
-                                      "type": "string",
-                                      "pattern": "^CVE-\\d{4}-\\d{4,}$"
-                                    },
-                                    "list": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string",
-                                          "enum": [
-                                            "cisa",
-                                            "vulncheck"
-                                          ]
-                                        },
-                                        {
-                                          "type": "null"
-                                        }
-                                      ],
-                                      "description": "The exploited list that named it when it was asked; null when not recorded"
-                                    }
-                                  },
-                                  "required": [
-                                    "cve",
-                                    "list"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                "description": "The CVEs of count on an exploited list, by name: CISA KEV's first, then VulnCheck KEV's, the newest first in each"
-                              }
-                            },
-                            "required": [
-                              "device",
-                              "build",
-                              "releases",
-                              "count",
-                              "exploited_cves"
-                            ],
-                            "additionalProperties": false,
-                            "description": "One device whose Windows build is known without its monthly update: \"Vedette knows this machine's Windows build (10.0.26100) but not its monthly update, so it cannot check 47 CVEs (12 exploited)\". The agent, or the full build a person types, decides them"
-                          },
-                          "description": "Of windows_patch, one entry per device, the devices with the most exploited CVEs first; empty when none. Needs review, the device badge and Home count each entry as one item to review: Home never says all clear while one exists"
-                        },
                         "deferred": {
                           "type": "integer",
                           "minimum": 0,
@@ -66625,9 +68662,8 @@
                         "older_build",
                         "distro_pending",
                         "distro_pending_exploited",
+                        "version_waiting",
                         "distro_waiting",
-                        "windows_patch",
-                        "windows_patch_waiting",
                         "deferred",
                         "proposals",
                         "researched",
@@ -68304,7 +70340,7 @@
                                   "distro_no_data",
                                   "distro_triage"
                                 ],
-                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
+                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its line's version_waiting entry (reason windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
                               },
                               "ranges": {
                                 "description": "The range rows that were read and did not decide it (\"<cpe> [start, end)\"), at most 20",
@@ -69212,7 +71248,7 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution and those an update their line needs covers (deferred)"
+                          "description": "Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution, those an update their line needs covers (deferred) and those of a line with no version (version_waiting)"
                         },
                         "older_build": {
                           "type": "integer",
@@ -69231,6 +71267,269 @@
                           "minimum": 0,
                           "maximum": 9007199254740991,
                           "description": "How many of distro_pending are on an exploited list"
+                        },
+                        "version_waiting": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "description": "The name the Devices page shows; never the internal id"
+                                  },
+                                  "ip": {
+                                    "description": "null when the device has no IP address",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "router",
+                                      "switch",
+                                      "modem",
+                                      "sd_wan",
+                                      "load_balancer",
+                                      "network_controller",
+                                      "firewall",
+                                      "vpn_gateway",
+                                      "ids_sensor",
+                                      "proxy",
+                                      "ap",
+                                      "wireless_controller",
+                                      "wifi_extender",
+                                      "mesh_node",
+                                      "server",
+                                      "virtual_machine",
+                                      "hypervisor",
+                                      "bmc",
+                                      "domain_controller",
+                                      "mail_server",
+                                      "database_server",
+                                      "backup_server",
+                                      "pc",
+                                      "laptop",
+                                      "workstation",
+                                      "thin_client",
+                                      "pos_terminal",
+                                      "kiosk",
+                                      "smartphone",
+                                      "tablet",
+                                      "smartwatch",
+                                      "printer",
+                                      "mfp",
+                                      "scanner",
+                                      "label_printer",
+                                      "receipt_printer",
+                                      "plotter",
+                                      "3d_printer",
+                                      "camera",
+                                      "nvr",
+                                      "dvr",
+                                      "video_encoder",
+                                      "doorbell",
+                                      "video_conferencing",
+                                      "ip_phone",
+                                      "pbx",
+                                      "voip_adapter",
+                                      "voip_gateway",
+                                      "conference_phone",
+                                      "intercom",
+                                      "nas",
+                                      "san",
+                                      "backup_appliance",
+                                      "tape_library",
+                                      "iot",
+                                      "smart_tv",
+                                      "media_player",
+                                      "smart_speaker",
+                                      "game_console",
+                                      "smart_plug",
+                                      "smart_light",
+                                      "smart_hub",
+                                      "thermostat",
+                                      "projector",
+                                      "digital_signage",
+                                      "single_board_computer",
+                                      "smart_appliance",
+                                      "robot_vacuum",
+                                      "wireless_bridge",
+                                      "plc",
+                                      "hmi",
+                                      "rtu",
+                                      "scada_server",
+                                      "industrial_switch",
+                                      "ups",
+                                      "pdu",
+                                      "access_control",
+                                      "time_clock",
+                                      "alarm_panel",
+                                      "hvac_controller",
+                                      "building_controller",
+                                      "power_meter",
+                                      "environment_monitor",
+                                      "ev_charger",
+                                      "solar_inverter",
+                                      "medical_device",
+                                      "web",
+                                      "cloud_service",
+                                      "unknown"
+                                    ]
+                                  },
+                                  "added": {
+                                    "type": "boolean",
+                                    "description": "false = \"Not added yet\": nobody added this device; its card offers Add device and Ignore"
+                                  },
+                                  "ignored": {
+                                    "type": "boolean",
+                                    "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                                  },
+                                  "public": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "target_id": {
+                                            "type": "string",
+                                            "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "ip",
+                                              "domain"
+                                            ]
+                                          },
+                                          "parent": {
+                                            "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "target_id",
+                                          "kind",
+                                          "parent"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "ip",
+                                  "kind",
+                                  "added",
+                                  "ignored",
+                                  "public"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "software": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "The software line of the device (inventory)"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "description": "Display name, as on the device page"
+                                      },
+                                      "version": {
+                                        "description": "The version the match compared",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "version"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The line with no version (version null); null for the device's own firmware, whose version is set on the device"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "version",
+                                  "windows_revision"
+                                ],
+                                "description": "What the line waits for: version, it has none; windows_revision, a Windows line whose build a network read gave without its monthly update revision (\"10.0.26100\"): every Windows fix is stated by that revision, so no CVE that reaches the line is decided either way until the agent or a person gives the full build"
+                              },
+                              "build": {
+                                "type": "string",
+                                "description": "windows_revision: the build the line states (\"10.0.26100\"); empty otherwise"
+                              },
+                              "releases": {
+                                "maxItems": 2,
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "windows_revision: the release the build is (\"Windows 11 24H2\"), or its client and its server release when the read cannot tell them apart; empty otherwise or when Vedette knows none"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not in possible, its causes, the device badge or the audit)"
+                              },
+                              "exploited": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many of count are on an exploited list"
+                              },
+                              "every_version": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                },
+                                "description": "Of count, the exploited CVEs whose rows list every version of the product as affected (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "software",
+                              "reason",
+                              "build",
+                              "releases",
+                              "count",
+                              "exploited",
+                              "every_version"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One software line waiting for its version (or a Windows line for its monthly update revision): one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
+                          },
+                          "description": "The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown)"
                         },
                         "distro_waiting": {
                           "type": "array",
@@ -69360,98 +71659,6 @@
                           },
                           "description": "Of distro_pending, those the distribution states it is still triaging (reason distro_triage), one entry per (distribution, release), the most CVEs first; empty when none. A question asked before the distribution was recorded on it waits for the next match to be counted here"
                         },
-                        "windows_patch": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991,
-                          "description": "Possible CVEs that wait for a Windows line's monthly update revision (undecided windows_patch_level): not in possible, its causes or the rows; windows_patch_waiting stands for them"
-                        },
-                        "windows_patch_waiting": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "device": {
-                                "type": "object",
-                                "properties": {
-                                  "id": {
-                                    "type": "string"
-                                  },
-                                  "name": {
-                                    "type": "string",
-                                    "description": "The name the Devices page shows"
-                                  }
-                                },
-                                "required": [
-                                  "id",
-                                  "name"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "build": {
-                                "type": "string",
-                                "description": "The version the Windows line states, a build without its monthly update revision (\"10.0.26100\"); empty for a question asked before it was recorded"
-                              },
-                              "releases": {
-                                "maxItems": 2,
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                },
-                                "description": "The release the build is (\"Windows 11 24H2\"), or its client and its server release when the read cannot tell them apart (\"Windows 11 24H2\", \"Windows Server 2025\"); empty when Vedette knows none"
-                              },
-                              "count": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "maximum": 9007199254740991,
-                                "description": "The CVEs that wait for the update revision on this device, each once"
-                              },
-                              "exploited_cves": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "cve": {
-                                      "type": "string",
-                                      "pattern": "^CVE-\\d{4}-\\d{4,}$"
-                                    },
-                                    "list": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string",
-                                          "enum": [
-                                            "cisa",
-                                            "vulncheck"
-                                          ]
-                                        },
-                                        {
-                                          "type": "null"
-                                        }
-                                      ],
-                                      "description": "The exploited list that named it when it was asked; null when not recorded"
-                                    }
-                                  },
-                                  "required": [
-                                    "cve",
-                                    "list"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                "description": "The CVEs of count on an exploited list, by name: CISA KEV's first, then VulnCheck KEV's, the newest first in each"
-                              }
-                            },
-                            "required": [
-                              "device",
-                              "build",
-                              "releases",
-                              "count",
-                              "exploited_cves"
-                            ],
-                            "additionalProperties": false,
-                            "description": "One device whose Windows build is known without its monthly update: \"Vedette knows this machine's Windows build (10.0.26100) but not its monthly update, so it cannot check 47 CVEs (12 exploited)\". The agent, or the full build a person types, decides them"
-                          },
-                          "description": "Of windows_patch, one entry per device, the devices with the most exploited CVEs first; empty when none. Needs review, the device badge and Home count each entry as one item to review: Home never says all clear while one exists"
-                        },
                         "deferred": {
                           "type": "integer",
                           "minimum": 0,
@@ -69557,9 +71764,8 @@
                         "older_build",
                         "distro_pending",
                         "distro_pending_exploited",
+                        "version_waiting",
                         "distro_waiting",
-                        "windows_patch",
-                        "windows_patch_waiting",
                         "deferred",
                         "proposals",
                         "researched",
@@ -69719,7 +71925,7 @@
                               "distro_no_data",
                               "distro_triage"
                             ],
-                            "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
+                            "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its line's version_waiting entry (reason windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
                           },
                           "count": {
                             "type": "integer",
@@ -71545,7 +73751,7 @@
                                   "distro_no_data",
                                   "distro_triage"
                                 ],
-                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
+                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its line's version_waiting entry (reason windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
                               },
                               "ranges": {
                                 "description": "The range rows that were read and did not decide it (\"<cpe> [start, end)\"), at most 20",
@@ -79366,14 +81572,15 @@
                                         "type": "string",
                                         "enum": [
                                           "version_unknown",
-                                          "nothing_known"
+                                          "nothing_known",
+                                          "not_matched"
                                         ]
                                       },
                                       {
                                         "type": "null"
                                       }
                                     ],
-                                    "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)"
+                                    "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)"
                                   }
                                 },
                                 "required": [
@@ -79897,7 +82104,7 @@
                     "type": "string"
                   },
                   "vendor": {
-                    "description": "Entered manually when the product is not found; matched by vendor",
+                    "description": "Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the device is added with that maker and no software line, so nothing is matched and it reads as not checked until what it runs is added; it then needs an ip or a name and no version (400 incomplete_product)",
                     "type": "string",
                     "maxLength": 64
                   },
@@ -81350,14 +83557,15 @@
                                   "type": "string",
                                   "enum": [
                                     "version_unknown",
-                                    "nothing_known"
+                                    "nothing_known",
+                                    "not_matched"
                                   ]
                                 },
                                 {
                                   "type": "null"
                                 }
                               ],
-                              "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)"
+                              "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)"
                             }
                           },
                           "required": [
@@ -83670,7 +85878,7 @@
                     "type": "string"
                   },
                   "vendor": {
-                    "description": "Entered manually when the product is not found; matched by vendor",
+                    "description": "Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the device is added with that maker and no software line, so nothing is matched and it reads as not checked until what it runs is added; it then needs an ip or a name and no version (400 incomplete_product)",
                     "type": "string",
                     "maxLength": 64
                   },

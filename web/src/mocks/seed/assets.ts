@@ -56,6 +56,14 @@ export function seedAssets(): Asset[] {
       software: [sw('s-sw03', 'Junos OS', 'Juniper Networks', 'Junos OS', '12.3R12.4', ['juniper|junos'], 'snmp', 0.9)], services: [svc(22, 'ssh', 'nmap', 0.9)] })]),
     a({ id: 'a-ap01', ip: '192.168.10.4', kind: 'ap', hostname: 'AP-FLOOR1', mac: '74:ac:b9:40:44:04', vendor: o('Ubiquiti', 'passive', 0.9), model: o('U6 Lite', 'passive', 0.7), fragile: true }),
     a({ id: 'a-ap02', ip: '192.168.10.5', kind: 'ap', hostname: 'AP-FLOOR2', mac: '74:ac:b9:40:44:05', vendor: o('Ubiquiti', 'passive', 0.9), model: o('U6 Lite', 'passive', 0.7), fragile: true }),
+    // The preview only (the unit tests count the sample without them): an access point whose firmware the network names with its version
+    // under a name Vedette's data does not use (checkMocks UNNAMED: "Can't match yet", the version filled in for a person to confirm),
+    // and a switch whose check is still running (checkMocks RUNNING: "Checking", as the box shows for the second or so a match takes)
+    ...(import.meta.env.MODE === 'test' ? [] : [
+      a({ id: 'a-ap03', ip: '192.168.10.6', kind: 'ap', hostname: 'AP-LOBBY', mac: '74:ac:b9:40:44:06', vendor: o('Ubiquiti', 'passive', 0.9), model: o('U6-Lite', 'passive', 0.7),
+        os: o('Ubiquiti UniFi AP firmware 6.7.57.15670', 'passive', 0.7), software: [sw('s-ap03', 'Ubiquiti firmware', 'Ubiquiti', 'Ubiquiti firmware', '6.7.57.15670', [], 'passive', 0.9)], services: [svc(22, 'ssh'), svc(443, 'https')] }),
+      a({ id: 'a-sw04', ip: '192.168.10.16', kind: 'switch', hostname: 'SW-LAB', mac: 'f8:7b:20:30:33:16', vendor: o('Cisco', 'passive', 0.9), model: o('CBS250-8T', 'snmp', 0.9),
+        os: o('CBS250 firmware 3.3', 'snmp', 0.8), services: [svc(443, 'https')] })]),
     a({ id: 'a-srvad', ip: '192.168.10.10', kind: 'server', hostname: 'SRV-AD', mac: '00:15:5d:0a:10:10', vendor: o('Dell', 'passive', 0.8), model: o('PowerEdge T140', 'snmp', 0.8), os: o('Windows Server 2016', 'nmap', 0.75),
       software: [sw('s-srvad', 'Windows Server 2016', 'Microsoft', 'Windows', 'Server 2016 (1607)', ['microsoft|windows', 'microsoft|windows server'], 'nmap', 0.75)],
       services: [svc(53, 'domain'), svc(88, 'kerberos'), svc(389, 'ldap'), svc(445, 'microsoft-ds'), svc(3389, 'ms-wbt-server')] }),

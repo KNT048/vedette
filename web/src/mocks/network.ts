@@ -27,9 +27,16 @@ export interface NetStore {
   span_os?: SpanOSMock | null
   /** Set by a test to play the one-time notice that an update made the box keep its network cards (dismissed through POST /core/network/notice/dismiss). */
   update_notice?: boolean
-  unmanaged?: { reason: 'foreign_netplan' | 'no_netplan' | 'unreadable'; files: string[] } | null
+  unmanaged?: { reason: 'foreign_netplan' | 'no_netplan' | 'unreadable' | 'ifupdown' | 'network_manager' | 'left'; files: string[] } | null
+  /** Set by a test to play what Vedette does with the box's own connection (GET /core/network managed); null = a host too old to say. */
+  managed?: ManagedMock | null
   /** Set by a test to play a box whose network file Vedette keeps is missing or edited (core INV-25); Restore clears it when both shas match. */
   management_drift?: ManagementDriftMock | null
+}
+export interface ManagedMock {
+  state: 'changeable' | 'recorded' | 'left' | 'none'; reason: string | null; detail: string | null; files: string[]
+  record: { at: string; files: number; truncated: boolean; connection: boolean } | null
+  changed: { files: { path: string; change: 'edited' | 'missing' | 'new'; restore: 'write_back' | 'remove' | 'keep' }[]; restorable: boolean; why: 'truncated' | 'runtime_differs' | 'no_connection' | 'keep_only' | 'left' | 'pending' | 'state' | null; expected: string; found: string } | null
 }
 export interface ManagementDriftMock {
   state: 'missing' | 'edited' | 'not_plain'; restorable: boolean

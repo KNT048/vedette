@@ -163,7 +163,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		return res, err
 	}
 	qs = append(qs, kept...) // a person's answer to a pair a rule of what the match no longer opens ruled out holds (silence.go)
-	keyQuestions(qs, lines, byCVE)
+	keyQuestions(qs, lines, byCVE, a.winList)
 	dets, qs, said, err := s.checkedDetections(ctx, tx, a, lines, byCVE, qs, stored, existing, now)
 	personSaid := said.person
 	if err != nil {
@@ -293,15 +293,10 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	if err := s.checkMitigations(ctx, tx, a, existing, now, emit); err != nil {
 		return res, err
 	}
-	cleared, added, err := replaceQuestions(ctx, tx, a.ID, qs, now)
+	// a CVE asked about on a line without a version is never told (INV-4f): the line's one "add its version" item names it
+	cleared, _, err := replaceQuestions(ctx, tx, a.ID, qs, now)
 	if err != nil {
 		return res, err
-	}
-	// an exploited CVE asked about on a line without a readable version opens no finding: told once, when it is news (INV-4f)
-	if x, ok, err := exploitedAsked(ctx, tx, a, added, vulns, judged); err != nil {
-		return res, err
-	} else if ok {
-		emit(EventExploitedAsked, x)
 	}
 	// an answer given for a version the line no longer has is asked again: the finding it closed is undecided again, held
 	for _, x := range cleared {

@@ -16348,7 +16348,9 @@ type CoreGetCoreNetworkOK struct {
 	DecoyIps   []string                             `json:"decoy_ips"`
 	DefaultNtp string                               `json:"default_ntp"`
 	Interfaces []CoreGetCoreNetworkOKInterfacesItem `json:"interfaces"`
-	Management CoreGetCoreNetworkOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged              `json:"managed"`
+	Management CoreGetCoreNetworkOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCoreGetCoreNetworkOKManagementDrift `json:"management_drift"`
@@ -16387,6 +16389,11 @@ func (s *CoreGetCoreNetworkOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CoreGetCoreNetworkOK) GetInterfaces() []CoreGetCoreNetworkOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CoreGetCoreNetworkOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -16452,6 +16459,11 @@ func (s *CoreGetCoreNetworkOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CoreGetCoreNetworkOK) SetInterfaces(val []CoreGetCoreNetworkOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CoreGetCoreNetworkOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -17900,8 +17912,12 @@ type CoreGetCoreNetworkOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CoreGetCoreNetworkOKUnmanagedReason `json:"reason"`
 }
 
@@ -17926,14 +17942,21 @@ func (s *CoreGetCoreNetworkOKUnmanaged) SetReason(val CoreGetCoreNetworkOKUnmana
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CoreGetCoreNetworkOKUnmanagedReason string
 
 const (
 	CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan CoreGetCoreNetworkOKUnmanagedReason = "foreign_netplan"
 	CoreGetCoreNetworkOKUnmanagedReasonNoNetplan      CoreGetCoreNetworkOKUnmanagedReason = "no_netplan"
 	CoreGetCoreNetworkOKUnmanagedReasonUnreadable     CoreGetCoreNetworkOKUnmanagedReason = "unreadable"
+	CoreGetCoreNetworkOKUnmanagedReasonIfupdown       CoreGetCoreNetworkOKUnmanagedReason = "ifupdown"
+	CoreGetCoreNetworkOKUnmanagedReasonNetworkManager CoreGetCoreNetworkOKUnmanagedReason = "network_manager"
+	CoreGetCoreNetworkOKUnmanagedReasonLeft           CoreGetCoreNetworkOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CoreGetCoreNetworkOKUnmanagedReason values.
@@ -17942,6 +17965,9 @@ func (CoreGetCoreNetworkOKUnmanagedReason) AllValues() []CoreGetCoreNetworkOKUnm
 		CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan,
 		CoreGetCoreNetworkOKUnmanagedReasonNoNetplan,
 		CoreGetCoreNetworkOKUnmanagedReasonUnreadable,
+		CoreGetCoreNetworkOKUnmanagedReasonIfupdown,
+		CoreGetCoreNetworkOKUnmanagedReasonNetworkManager,
+		CoreGetCoreNetworkOKUnmanagedReasonLeft,
 	}
 }
 
@@ -17953,6 +17979,12 @@ func (s CoreGetCoreNetworkOKUnmanagedReason) MarshalText() ([]byte, error) {
 	case CoreGetCoreNetworkOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CoreGetCoreNetworkOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -17970,6 +18002,15 @@ func (s *CoreGetCoreNetworkOKUnmanagedReason) UnmarshalText(data []byte) error {
 		return nil
 	case CoreGetCoreNetworkOKUnmanagedReasonUnreadable:
 		*s = CoreGetCoreNetworkOKUnmanagedReasonUnreadable
+		return nil
+	case CoreGetCoreNetworkOKUnmanagedReasonIfupdown:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonIfupdown
+		return nil
+	case CoreGetCoreNetworkOKUnmanagedReasonNetworkManager:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonNetworkManager
+		return nil
+	case CoreGetCoreNetworkOKUnmanagedReasonLeft:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonLeft
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -19184,6 +19225,12 @@ func (s *CoreGetCorePrivacyOKTelemetryPayload) init() CoreGetCorePrivacyOKTeleme
 }
 
 type CoreGetCoreSetupModulesOK struct {
+	// What Vedette does with the box's own connection, for the network step: changeable = Box network can
+	// change its address; recorded = Vedette manages it and left it as it was, changing its address from
+	// Vedette comes in a later version for this setup; left = a test machine whose connection Vedette
+	// leaves as it is. No card or address is named. null when setup is done, on a container-only install,
+	// or when the box has not agreed (it was not installed with install.sh).
+	BoxNetwork NilCoreGetCoreSetupModulesOKBoxNetwork `json:"box_network"`
 	// The relay address built into this version that the shared research box of the setup form sends to
 	// (Privacy flow 17); empty: it ships none, so nothing is sent until an administrator sets one.
 	CommunityRelay string `json:"community_relay"`
@@ -19195,6 +19242,11 @@ type CoreGetCoreSetupModulesOK struct {
 	// private IPv4 address.
 	Lan     NilString                              `json:"lan"`
 	Modules []CoreGetCoreSetupModulesOKModulesItem `json:"modules"`
+}
+
+// GetBoxNetwork returns the value of BoxNetwork.
+func (s *CoreGetCoreSetupModulesOK) GetBoxNetwork() NilCoreGetCoreSetupModulesOKBoxNetwork {
+	return s.BoxNetwork
 }
 
 // GetCommunityRelay returns the value of CommunityRelay.
@@ -19217,6 +19269,11 @@ func (s *CoreGetCoreSetupModulesOK) GetModules() []CoreGetCoreSetupModulesOKModu
 	return s.Modules
 }
 
+// SetBoxNetwork sets the value of BoxNetwork.
+func (s *CoreGetCoreSetupModulesOK) SetBoxNetwork(val NilCoreGetCoreSetupModulesOKBoxNetwork) {
+	s.BoxNetwork = val
+}
+
 // SetCommunityRelay sets the value of CommunityRelay.
 func (s *CoreGetCoreSetupModulesOK) SetCommunityRelay(val string) {
 	s.CommunityRelay = val
@@ -19235,6 +19292,54 @@ func (s *CoreGetCoreSetupModulesOK) SetLan(val NilString) {
 // SetModules sets the value of Modules.
 func (s *CoreGetCoreSetupModulesOK) SetModules(val []CoreGetCoreSetupModulesOKModulesItem) {
 	s.Modules = val
+}
+
+type CoreGetCoreSetupModulesOKBoxNetwork string
+
+const (
+	CoreGetCoreSetupModulesOKBoxNetworkChangeable CoreGetCoreSetupModulesOKBoxNetwork = "changeable"
+	CoreGetCoreSetupModulesOKBoxNetworkRecorded   CoreGetCoreSetupModulesOKBoxNetwork = "recorded"
+	CoreGetCoreSetupModulesOKBoxNetworkLeft       CoreGetCoreSetupModulesOKBoxNetwork = "left"
+)
+
+// AllValues returns all CoreGetCoreSetupModulesOKBoxNetwork values.
+func (CoreGetCoreSetupModulesOKBoxNetwork) AllValues() []CoreGetCoreSetupModulesOKBoxNetwork {
+	return []CoreGetCoreSetupModulesOKBoxNetwork{
+		CoreGetCoreSetupModulesOKBoxNetworkChangeable,
+		CoreGetCoreSetupModulesOKBoxNetworkRecorded,
+		CoreGetCoreSetupModulesOKBoxNetworkLeft,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreSetupModulesOKBoxNetwork) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreSetupModulesOKBoxNetworkChangeable:
+		return []byte(s), nil
+	case CoreGetCoreSetupModulesOKBoxNetworkRecorded:
+		return []byte(s), nil
+	case CoreGetCoreSetupModulesOKBoxNetworkLeft:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreSetupModulesOKBoxNetwork) UnmarshalText(data []byte) error {
+	switch CoreGetCoreSetupModulesOKBoxNetwork(data) {
+	case CoreGetCoreSetupModulesOKBoxNetworkChangeable:
+		*s = CoreGetCoreSetupModulesOKBoxNetworkChangeable
+		return nil
+	case CoreGetCoreSetupModulesOKBoxNetworkRecorded:
+		*s = CoreGetCoreSetupModulesOKBoxNetworkRecorded
+		return nil
+	case CoreGetCoreSetupModulesOKBoxNetworkLeft:
+		*s = CoreGetCoreSetupModulesOKBoxNetworkLeft
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Appliance: installed by install.sh, with the system helper vedette-host; container: container-only
@@ -31139,7 +31244,9 @@ type CorePostCoreNetworkBoxAddressForgetOK struct {
 	DecoyIps   []string                                              `json:"decoy_ips"`
 	DefaultNtp string                                                `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkBoxAddressForgetOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkBoxAddressForgetOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                               `json:"managed"`
+	Management CorePostCoreNetworkBoxAddressForgetOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkBoxAddressForgetOKManagementDrift `json:"management_drift"`
@@ -31178,6 +31285,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkBoxAddressForgetOK) GetInterfaces() []CorePostCoreNetworkBoxAddressForgetOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkBoxAddressForgetOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -31243,6 +31355,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkBoxAddressForgetOK) SetInterfaces(val []CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkBoxAddressForgetOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -32691,8 +32808,12 @@ type CorePostCoreNetworkBoxAddressForgetOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason `json:"reason"`
 }
 
@@ -32717,14 +32838,21 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanaged) SetReason(val CorePostC
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan      CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable     CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown       CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonLeft           CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason values.
@@ -32733,6 +32861,9 @@ func (CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) AllValues() []CorePo
 		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonLeft,
 	}
 }
 
@@ -32744,6 +32875,12 @@ func (s CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) MarshalText() ([]b
 	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -32761,6 +32898,15 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) UnmarshalText(dat
 		return nil
 	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonLeft
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -32788,7 +32934,9 @@ type CorePostCoreNetworkManagementConfirmOK struct {
 	DecoyIps   []string                                               `json:"decoy_ips"`
 	DefaultNtp string                                                 `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkManagementConfirmOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkManagementConfirmOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                                `json:"managed"`
+	Management CorePostCoreNetworkManagementConfirmOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkManagementConfirmOKManagementDrift `json:"management_drift"`
@@ -32827,6 +32975,11 @@ func (s *CorePostCoreNetworkManagementConfirmOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkManagementConfirmOK) GetInterfaces() []CorePostCoreNetworkManagementConfirmOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkManagementConfirmOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -32892,6 +33045,11 @@ func (s *CorePostCoreNetworkManagementConfirmOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkManagementConfirmOK) SetInterfaces(val []CorePostCoreNetworkManagementConfirmOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkManagementConfirmOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -34340,8 +34498,12 @@ type CorePostCoreNetworkManagementConfirmOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePostCoreNetworkManagementConfirmOKUnmanagedReason `json:"reason"`
 }
 
@@ -34366,14 +34528,21 @@ func (s *CorePostCoreNetworkManagementConfirmOKUnmanaged) SetReason(val CorePost
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePostCoreNetworkManagementConfirmOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown       CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonLeft           CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementConfirmOKUnmanagedReason values.
@@ -34382,6 +34551,9 @@ func (CorePostCoreNetworkManagementConfirmOKUnmanagedReason) AllValues() []CoreP
 		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonLeft,
 	}
 }
 
@@ -34393,6 +34565,12 @@ func (s CorePostCoreNetworkManagementConfirmOKUnmanagedReason) MarshalText() ([]
 	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -34411,6 +34589,15 @@ func (s *CorePostCoreNetworkManagementConfirmOKUnmanagedReason) UnmarshalText(da
 	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable
 		return nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonLeft
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -34423,7 +34610,9 @@ type CorePostCoreNetworkManagementRestoreOK struct {
 	DecoyIps   []string                                               `json:"decoy_ips"`
 	DefaultNtp string                                                 `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkManagementRestoreOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkManagementRestoreOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                                `json:"managed"`
+	Management CorePostCoreNetworkManagementRestoreOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkManagementRestoreOKManagementDrift `json:"management_drift"`
@@ -34462,6 +34651,11 @@ func (s *CorePostCoreNetworkManagementRestoreOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkManagementRestoreOK) GetInterfaces() []CorePostCoreNetworkManagementRestoreOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkManagementRestoreOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -34527,6 +34721,11 @@ func (s *CorePostCoreNetworkManagementRestoreOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkManagementRestoreOK) SetInterfaces(val []CorePostCoreNetworkManagementRestoreOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkManagementRestoreOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -35975,8 +36174,12 @@ type CorePostCoreNetworkManagementRestoreOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePostCoreNetworkManagementRestoreOKUnmanagedReason `json:"reason"`
 }
 
@@ -36001,14 +36204,21 @@ func (s *CorePostCoreNetworkManagementRestoreOKUnmanaged) SetReason(val CorePost
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePostCoreNetworkManagementRestoreOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown       CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonLeft           CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementRestoreOKUnmanagedReason values.
@@ -36017,6 +36227,9 @@ func (CorePostCoreNetworkManagementRestoreOKUnmanagedReason) AllValues() []CoreP
 		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonLeft,
 	}
 }
 
@@ -36028,6 +36241,12 @@ func (s CorePostCoreNetworkManagementRestoreOKUnmanagedReason) MarshalText() ([]
 	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -36045,6 +36264,15 @@ func (s *CorePostCoreNetworkManagementRestoreOKUnmanagedReason) UnmarshalText(da
 		return nil
 	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonLeft
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -36084,7 +36312,9 @@ type CorePostCoreNetworkManagementRevertOK struct {
 	DecoyIps   []string                                              `json:"decoy_ips"`
 	DefaultNtp string                                                `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkManagementRevertOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkManagementRevertOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                               `json:"managed"`
+	Management CorePostCoreNetworkManagementRevertOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkManagementRevertOKManagementDrift `json:"management_drift"`
@@ -36123,6 +36353,11 @@ func (s *CorePostCoreNetworkManagementRevertOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkManagementRevertOK) GetInterfaces() []CorePostCoreNetworkManagementRevertOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkManagementRevertOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -36188,6 +36423,11 @@ func (s *CorePostCoreNetworkManagementRevertOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkManagementRevertOK) SetInterfaces(val []CorePostCoreNetworkManagementRevertOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkManagementRevertOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -37636,8 +37876,12 @@ type CorePostCoreNetworkManagementRevertOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePostCoreNetworkManagementRevertOKUnmanagedReason `json:"reason"`
 }
 
@@ -37662,14 +37906,21 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanaged) SetReason(val CorePostC
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePostCoreNetworkManagementRevertOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementRevertOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementRevertOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementRevertOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown       CorePostCoreNetworkManagementRevertOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager CorePostCoreNetworkManagementRevertOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkManagementRevertOKUnmanagedReasonLeft           CorePostCoreNetworkManagementRevertOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementRevertOKUnmanagedReason values.
@@ -37678,6 +37929,9 @@ func (CorePostCoreNetworkManagementRevertOKUnmanagedReason) AllValues() []CorePo
 		CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkManagementRevertOKUnmanagedReasonLeft,
 	}
 }
 
@@ -37689,6 +37943,12 @@ func (s CorePostCoreNetworkManagementRevertOKUnmanagedReason) MarshalText() ([]b
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -37707,6 +37967,15 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanagedReason) UnmarshalText(dat
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable
 		return nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonLeft
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -37719,7 +37988,9 @@ type CorePostCoreNetworkNoticeDismissOK struct {
 	DecoyIps   []string                                           `json:"decoy_ips"`
 	DefaultNtp string                                             `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkNoticeDismissOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkNoticeDismissOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                            `json:"managed"`
+	Management CorePostCoreNetworkNoticeDismissOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkNoticeDismissOKManagementDrift `json:"management_drift"`
@@ -37758,6 +38029,11 @@ func (s *CorePostCoreNetworkNoticeDismissOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkNoticeDismissOK) GetInterfaces() []CorePostCoreNetworkNoticeDismissOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkNoticeDismissOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -37823,6 +38099,11 @@ func (s *CorePostCoreNetworkNoticeDismissOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkNoticeDismissOK) SetInterfaces(val []CorePostCoreNetworkNoticeDismissOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkNoticeDismissOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -39271,8 +39552,12 @@ type CorePostCoreNetworkNoticeDismissOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePostCoreNetworkNoticeDismissOKUnmanagedReason `json:"reason"`
 }
 
@@ -39297,14 +39582,21 @@ func (s *CorePostCoreNetworkNoticeDismissOKUnmanaged) SetReason(val CorePostCore
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePostCoreNetworkNoticeDismissOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonForeignNetplan CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan      CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable     CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown       CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonLeft           CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePostCoreNetworkNoticeDismissOKUnmanagedReason values.
@@ -39313,6 +39605,9 @@ func (CorePostCoreNetworkNoticeDismissOKUnmanagedReason) AllValues() []CorePostC
 		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonLeft,
 	}
 }
 
@@ -39324,6 +39619,12 @@ func (s CorePostCoreNetworkNoticeDismissOKUnmanagedReason) MarshalText() ([]byte
 	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -39342,9 +39643,3412 @@ func (s *CorePostCoreNetworkNoticeDismissOKUnmanagedReason) UnmarshalText(data [
 	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable
 		return nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonLeft
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type CorePostCoreNetworkRecordedKeepOK struct {
+	// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
+	// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
+	BoxAddress CorePostCoreNetworkRecordedKeepOKBoxAddress       `json:"box_address"`
+	DecoyIps   []string                                          `json:"decoy_ips"`
+	DefaultNtp string                                            `json:"default_ntp"`
+	Interfaces []CorePostCoreNetworkRecordedKeepOKInterfacesItem `json:"interfaces"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                           `json:"managed"`
+	Management CorePostCoreNetworkRecordedKeepOKManagement `json:"management"`
+	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
+	// still runs its settings but would come up without them after a restart. null otherwise.
+	ManagementDrift NilCorePostCoreNetworkRecordedKeepOKManagementDrift `json:"management_drift"`
+	Ntp             CorePostCoreNetworkRecordedKeepOKNtp                `json:"ntp"`
+	// A management address change waiting for confirmation from the new address; the box reverts at
+	// expires_at.
+	Pending    NilCorePostCoreNetworkRecordedKeepOKPending `json:"pending"`
+	Span       CorePostCoreNetworkRecordedKeepOKSpan       `json:"span"`
+	SpanOs     NilCorePostCoreNetworkRecordedKeepOKSpanOs  `json:"span_os"`
+	SpanStatus CorePostCoreNetworkRecordedKeepOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
+	Unmanaged NilCorePostCoreNetworkRecordedKeepOKUnmanaged `json:"unmanaged"`
+	// The box began to keep its network cards set up by itself with an update, and an administrator has
+	// not dismissed the notice yet.
+	UpdateNotice bool `json:"update_notice"`
+}
+
+// GetBoxAddress returns the value of BoxAddress.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetBoxAddress() CorePostCoreNetworkRecordedKeepOKBoxAddress {
+	return s.BoxAddress
+}
+
+// GetDecoyIps returns the value of DecoyIps.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetDecoyIps() []string {
+	return s.DecoyIps
+}
+
+// GetDefaultNtp returns the value of DefaultNtp.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetDefaultNtp() string {
+	return s.DefaultNtp
+}
+
+// GetInterfaces returns the value of Interfaces.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetInterfaces() []CorePostCoreNetworkRecordedKeepOKInterfacesItem {
+	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetManaged() NilNetworkManaged {
+	return s.Managed
+}
+
+// GetManagement returns the value of Management.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetManagement() CorePostCoreNetworkRecordedKeepOKManagement {
+	return s.Management
+}
+
+// GetManagementDrift returns the value of ManagementDrift.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetManagementDrift() NilCorePostCoreNetworkRecordedKeepOKManagementDrift {
+	return s.ManagementDrift
+}
+
+// GetNtp returns the value of Ntp.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetNtp() CorePostCoreNetworkRecordedKeepOKNtp {
+	return s.Ntp
+}
+
+// GetPending returns the value of Pending.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetPending() NilCorePostCoreNetworkRecordedKeepOKPending {
+	return s.Pending
+}
+
+// GetSpan returns the value of Span.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetSpan() CorePostCoreNetworkRecordedKeepOKSpan {
+	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetSpanOs() NilCorePostCoreNetworkRecordedKeepOKSpanOs {
+	return s.SpanOs
+}
+
+// GetSpanStatus returns the value of SpanStatus.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetSpanStatus() CorePostCoreNetworkRecordedKeepOKSpanStatus {
+	return s.SpanStatus
+}
+
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetUnmanaged() NilCorePostCoreNetworkRecordedKeepOKUnmanaged {
+	return s.Unmanaged
+}
+
+// GetUpdateNotice returns the value of UpdateNotice.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetUpdateNotice() bool {
+	return s.UpdateNotice
+}
+
+// SetBoxAddress sets the value of BoxAddress.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetBoxAddress(val CorePostCoreNetworkRecordedKeepOKBoxAddress) {
+	s.BoxAddress = val
+}
+
+// SetDecoyIps sets the value of DecoyIps.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetDecoyIps(val []string) {
+	s.DecoyIps = val
+}
+
+// SetDefaultNtp sets the value of DefaultNtp.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetDefaultNtp(val string) {
+	s.DefaultNtp = val
+}
+
+// SetInterfaces sets the value of Interfaces.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetInterfaces(val []CorePostCoreNetworkRecordedKeepOKInterfacesItem) {
+	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
+}
+
+// SetManagement sets the value of Management.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetManagement(val CorePostCoreNetworkRecordedKeepOKManagement) {
+	s.Management = val
+}
+
+// SetManagementDrift sets the value of ManagementDrift.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetManagementDrift(val NilCorePostCoreNetworkRecordedKeepOKManagementDrift) {
+	s.ManagementDrift = val
+}
+
+// SetNtp sets the value of Ntp.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetNtp(val CorePostCoreNetworkRecordedKeepOKNtp) {
+	s.Ntp = val
+}
+
+// SetPending sets the value of Pending.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetPending(val NilCorePostCoreNetworkRecordedKeepOKPending) {
+	s.Pending = val
+}
+
+// SetSpan sets the value of Span.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetSpan(val CorePostCoreNetworkRecordedKeepOKSpan) {
+	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetSpanOs(val NilCorePostCoreNetworkRecordedKeepOKSpanOs) {
+	s.SpanOs = val
+}
+
+// SetSpanStatus sets the value of SpanStatus.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetSpanStatus(val CorePostCoreNetworkRecordedKeepOKSpanStatus) {
+	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetUnmanaged(val NilCorePostCoreNetworkRecordedKeepOKUnmanaged) {
+	s.Unmanaged = val
+}
+
+// SetUpdateNotice sets the value of UpdateNotice.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetUpdateNotice(val bool) {
+	s.UpdateNotice = val
+}
+
+// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
+// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
+type CorePostCoreNetworkRecordedKeepOKBoxAddress struct {
+	// The host name or IPv4 address an administrator saved; null = the default is used.
+	Address NilString `json:"address"`
+	// The management IPv4 address the box reports; null while it has none.
+	Default NilString `json:"default"`
+	// How every link of the box starts now, e.g. https://192.168.1.10:8443; null when the box makes no
+	// links (no address known).
+	LinkBase NilString `json:"link_base"`
+	// Earlier Box addresses the box still answers to (Host and certificate) until an administrator stops
+	// it: agents, firewalls and links set up with them keep working.
+	Previous []string `json:"previous"`
+	// The box issues its own certificate (it adds the Box address within seconds); false: the owner's
+	// certificate, which must include it.
+	SelfSigned bool `json:"self_signed"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDefault returns the value of Default.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) GetDefault() NilString {
+	return s.Default
+}
+
+// GetLinkBase returns the value of LinkBase.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) GetLinkBase() NilString {
+	return s.LinkBase
+}
+
+// GetPrevious returns the value of Previous.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) GetPrevious() []string {
+	return s.Previous
+}
+
+// GetSelfSigned returns the value of SelfSigned.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) GetSelfSigned() bool {
+	return s.SelfSigned
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDefault sets the value of Default.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) SetDefault(val NilString) {
+	s.Default = val
+}
+
+// SetLinkBase sets the value of LinkBase.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) SetLinkBase(val NilString) {
+	s.LinkBase = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) SetPrevious(val []string) {
+	s.Previous = val
+}
+
+// SetSelfSigned sets the value of SelfSigned.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) SetSelfSigned(val bool) {
+	s.SelfSigned = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKInterfacesItem struct {
+	// Address/prefix, only on the management interface.
+	Address NilString                                           `json:"address"`
+	Link    bool                                                `json:"link"`
+	MAC     string                                              `json:"mac"`
+	Name    string                                              `json:"name"`
+	Role    CorePostCoreNetworkRecordedKeepOKInterfacesItemRole `json:"role"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetAddress() NilString {
+	return s.Address
+}
+
+// GetLink returns the value of Link.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetLink() bool {
+	return s.Link
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetMAC() string {
+	return s.MAC
+}
+
+// GetName returns the value of Name.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetName() string {
+	return s.Name
+}
+
+// GetRole returns the value of Role.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetRole() CorePostCoreNetworkRecordedKeepOKInterfacesItemRole {
+	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
+}
+
+// GetSpeed returns the value of Speed.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetSpeed() NilString {
+	return s.Speed
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetLink sets the value of Link.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetLink(val bool) {
+	s.Link = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetMAC(val string) {
+	s.MAC = val
+}
+
+// SetName sets the value of Name.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetRole sets the value of Role.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetRole(val CorePostCoreNetworkRecordedKeepOKInterfacesItemRole) {
+	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
+}
+
+// SetSpeed sets the value of Speed.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetSpeed(val NilString) {
+	s.Speed = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKInterfacesItemRole string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleManagement CorePostCoreNetworkRecordedKeepOKInterfacesItemRole = "management"
+	CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleSpan       CorePostCoreNetworkRecordedKeepOKInterfacesItemRole = "span"
+	CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleUnused     CorePostCoreNetworkRecordedKeepOKInterfacesItemRole = "unused"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKInterfacesItemRole values.
+func (CorePostCoreNetworkRecordedKeepOKInterfacesItemRole) AllValues() []CorePostCoreNetworkRecordedKeepOKInterfacesItemRole {
+	return []CorePostCoreNetworkRecordedKeepOKInterfacesItemRole{
+		CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleManagement,
+		CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleSpan,
+		CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleUnused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKInterfacesItemRole) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleManagement:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleSpan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleUnused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItemRole) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKInterfacesItemRole(data) {
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleManagement:
+		*s = CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleManagement
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleSpan:
+		*s = CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleSpan
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleUnused:
+		*s = CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleUnused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKManagement struct {
+	Address NilString                                       `json:"address"`
+	DNS     []string                                        `json:"dns"`
+	Gateway NilString                                       `json:"gateway"`
+	Mode    CorePostCoreNetworkRecordedKeepOKManagementMode `json:"mode"`
+	Prefix  NilInt                                          `json:"prefix"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) GetDNS() []string {
+	return s.DNS
+}
+
+// GetGateway returns the value of Gateway.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) GetGateway() NilString {
+	return s.Gateway
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) GetMode() CorePostCoreNetworkRecordedKeepOKManagementMode {
+	return s.Mode
+}
+
+// GetPrefix returns the value of Prefix.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) GetPrefix() NilInt {
+	return s.Prefix
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) SetDNS(val []string) {
+	s.DNS = val
+}
+
+// SetGateway sets the value of Gateway.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) SetGateway(val NilString) {
+	s.Gateway = val
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) SetMode(val CorePostCoreNetworkRecordedKeepOKManagementMode) {
+	s.Mode = val
+}
+
+// SetPrefix sets the value of Prefix.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) SetPrefix(val NilInt) {
+	s.Prefix = val
+}
+
+// The file the box would come up with after a restart is no longer the one Vedette last confirmed.
+type CorePostCoreNetworkRecordedKeepOKManagementDrift struct {
+	// Where Restore keeps a copy of an edited file on the box.
+	EditedCopy NilString `json:"edited_copy"`
+	// The settings of the recorded file; null when this release cannot read the record.
+	Expected NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected `json:"expected"`
+	// Sha256 of the recorded file: send it back to Restore.
+	ExpectedSha string `json:"expected_sha"`
+	// Other netplan files that stand in the way (full paths).
+	Foreign []string `json:"foreign"`
+	// Sha256 of the file that is there now; empty when it is gone or not a plain file: send it back to
+	// Restore.
+	FoundSha string `json:"found_sha"`
+	// Why it cannot be restored; null while restorable.
+	Reason NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason `json:"reason"`
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
+	Restorable bool `json:"restorable"`
+	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
+	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
+	State CorePostCoreNetworkRecordedKeepOKManagementDriftState `json:"state"`
+}
+
+// GetEditedCopy returns the value of EditedCopy.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetEditedCopy() NilString {
+	return s.EditedCopy
+}
+
+// GetExpected returns the value of Expected.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetExpected() NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected {
+	return s.Expected
+}
+
+// GetExpectedSha returns the value of ExpectedSha.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetExpectedSha() string {
+	return s.ExpectedSha
+}
+
+// GetForeign returns the value of Foreign.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetForeign() []string {
+	return s.Foreign
+}
+
+// GetFoundSha returns the value of FoundSha.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetFoundSha() string {
+	return s.FoundSha
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetReason() NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason {
+	return s.Reason
+}
+
+// GetRestorable returns the value of Restorable.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetRestorable() bool {
+	return s.Restorable
+}
+
+// GetState returns the value of State.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetState() CorePostCoreNetworkRecordedKeepOKManagementDriftState {
+	return s.State
+}
+
+// SetEditedCopy sets the value of EditedCopy.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetEditedCopy(val NilString) {
+	s.EditedCopy = val
+}
+
+// SetExpected sets the value of Expected.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetExpected(val NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) {
+	s.Expected = val
+}
+
+// SetExpectedSha sets the value of ExpectedSha.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetExpectedSha(val string) {
+	s.ExpectedSha = val
+}
+
+// SetForeign sets the value of Foreign.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetForeign(val []string) {
+	s.Foreign = val
+}
+
+// SetFoundSha sets the value of FoundSha.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetFoundSha(val string) {
+	s.FoundSha = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetReason(val NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) {
+	s.Reason = val
+}
+
+// SetRestorable sets the value of Restorable.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetRestorable(val bool) {
+	s.Restorable = val
+}
+
+// SetState sets the value of State.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetState(val CorePostCoreNetworkRecordedKeepOKManagementDriftState) {
+	s.State = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKManagementDriftExpected struct {
+	// Address/prefix; null with DHCP.
+	Address NilString                                                    `json:"address"`
+	DNS     []string                                                     `json:"dns"`
+	Gateway NilString                                                    `json:"gateway"`
+	Iface   string                                                       `json:"iface"`
+	Mode    CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode `json:"mode"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) GetDNS() []string {
+	return s.DNS
+}
+
+// GetGateway returns the value of Gateway.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) GetGateway() NilString {
+	return s.Gateway
+}
+
+// GetIface returns the value of Iface.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) GetIface() string {
+	return s.Iface
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) GetMode() CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode {
+	return s.Mode
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetDNS(val []string) {
+	s.DNS = val
+}
+
+// SetGateway sets the value of Gateway.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetGateway(val NilString) {
+	s.Gateway = val
+}
+
+// SetIface sets the value of Iface.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetIface(val string) {
+	s.Iface = val
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetMode(val CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode) {
+	s.Mode = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeDhcp   CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode = "dhcp"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeStatic CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode = "static"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode values.
+func (CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode) AllValues() []CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode {
+	return []CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode{
+		CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeDhcp,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeStatic,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeDhcp:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeStatic:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode(data) {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeDhcp:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeDhcp
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeStatic:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeStatic
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKManagementDriftReason string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardGone         CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "card_gone"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardChanged      CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "card_changed"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonForeignFile      CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "foreign_file"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonBackend          CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "backend"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "unreadable_record"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonNotPlain         CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "record_unsettled"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKManagementDriftReason values.
+func (CorePostCoreNetworkRecordedKeepOKManagementDriftReason) AllValues() []CorePostCoreNetworkRecordedKeepOKManagementDriftReason {
+	return []CorePostCoreNetworkRecordedKeepOKManagementDriftReason{
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardGone,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardChanged,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonForeignFile,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonBackend,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonUnreadableRecord,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRecordUnsettled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKManagementDriftReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardGone:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardChanged:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonForeignFile:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonBackend:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonUnreadableRecord:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRecordUnsettled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKManagementDriftReason(data) {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardGone:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardGone
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardChanged:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardChanged
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonForeignFile:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonForeignFile
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonBackend:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonBackend
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonUnreadableRecord:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonUnreadableRecord
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonNotPlain:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRecordUnsettled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
+// Vedette last confirmed; not_plain = a link or a folder sits at its name.
+type CorePostCoreNetworkRecordedKeepOKManagementDriftState string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKManagementDriftStateMissing  CorePostCoreNetworkRecordedKeepOKManagementDriftState = "missing"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftStateEdited   CorePostCoreNetworkRecordedKeepOKManagementDriftState = "edited"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftStateNotPlain CorePostCoreNetworkRecordedKeepOKManagementDriftState = "not_plain"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKManagementDriftState values.
+func (CorePostCoreNetworkRecordedKeepOKManagementDriftState) AllValues() []CorePostCoreNetworkRecordedKeepOKManagementDriftState {
+	return []CorePostCoreNetworkRecordedKeepOKManagementDriftState{
+		CorePostCoreNetworkRecordedKeepOKManagementDriftStateMissing,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftStateEdited,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftStateNotPlain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKManagementDriftState) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateEdited:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateNotPlain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftState) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKManagementDriftState(data) {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateMissing:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftStateMissing
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateEdited:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftStateEdited
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateNotPlain:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftStateNotPlain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKManagementMode string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKManagementModeDhcp   CorePostCoreNetworkRecordedKeepOKManagementMode = "dhcp"
+	CorePostCoreNetworkRecordedKeepOKManagementModeStatic CorePostCoreNetworkRecordedKeepOKManagementMode = "static"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKManagementMode values.
+func (CorePostCoreNetworkRecordedKeepOKManagementMode) AllValues() []CorePostCoreNetworkRecordedKeepOKManagementMode {
+	return []CorePostCoreNetworkRecordedKeepOKManagementMode{
+		CorePostCoreNetworkRecordedKeepOKManagementModeDhcp,
+		CorePostCoreNetworkRecordedKeepOKManagementModeStatic,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKManagementMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKManagementModeDhcp:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementModeStatic:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKManagementMode(data) {
+	case CorePostCoreNetworkRecordedKeepOKManagementModeDhcp:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementModeDhcp
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementModeStatic:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementModeStatic
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKNtp struct {
+	Mode CorePostCoreNetworkRecordedKeepOKNtpMode `json:"mode"`
+	// Only for mode custom; empty for the default pool.
+	Servers []string `json:"servers"`
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKNtp) GetMode() CorePostCoreNetworkRecordedKeepOKNtpMode {
+	return s.Mode
+}
+
+// GetServers returns the value of Servers.
+func (s *CorePostCoreNetworkRecordedKeepOKNtp) GetServers() []string {
+	return s.Servers
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKNtp) SetMode(val CorePostCoreNetworkRecordedKeepOKNtpMode) {
+	s.Mode = val
+}
+
+// SetServers sets the value of Servers.
+func (s *CorePostCoreNetworkRecordedKeepOKNtp) SetServers(val []string) {
+	s.Servers = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKNtpMode string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKNtpModeDefault CorePostCoreNetworkRecordedKeepOKNtpMode = "default"
+	CorePostCoreNetworkRecordedKeepOKNtpModeCustom  CorePostCoreNetworkRecordedKeepOKNtpMode = "custom"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKNtpMode values.
+func (CorePostCoreNetworkRecordedKeepOKNtpMode) AllValues() []CorePostCoreNetworkRecordedKeepOKNtpMode {
+	return []CorePostCoreNetworkRecordedKeepOKNtpMode{
+		CorePostCoreNetworkRecordedKeepOKNtpModeDefault,
+		CorePostCoreNetworkRecordedKeepOKNtpModeCustom,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKNtpMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKNtpModeDefault:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKNtpModeCustom:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKNtpMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKNtpMode(data) {
+	case CorePostCoreNetworkRecordedKeepOKNtpModeDefault:
+		*s = CorePostCoreNetworkRecordedKeepOKNtpModeDefault
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKNtpModeCustom:
+		*s = CorePostCoreNetworkRecordedKeepOKNtpModeCustom
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKPending struct {
+	ExpiresAt       time.Time `json:"expires_at"`
+	PreviousAddress NilString `json:"previous_address"`
+	// Set when the box could not go back to the old settings by itself: it restarts at this time, and the
+	// saved settings on disk are the old ones.
+	RebootAt NilDateTime `json:"reboot_at"`
+	// Seconds the box waits for the confirmation (the whole window, not what is left).
+	WindowS int `json:"window_s"`
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetPreviousAddress returns the value of PreviousAddress.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) GetPreviousAddress() NilString {
+	return s.PreviousAddress
+}
+
+// GetRebootAt returns the value of RebootAt.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) GetRebootAt() NilDateTime {
+	return s.RebootAt
+}
+
+// GetWindowS returns the value of WindowS.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) GetWindowS() int {
+	return s.WindowS
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetPreviousAddress sets the value of PreviousAddress.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) SetPreviousAddress(val NilString) {
+	s.PreviousAddress = val
+}
+
+// SetRebootAt sets the value of RebootAt.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) SetRebootAt(val NilDateTime) {
+	s.RebootAt = val
+}
+
+// SetWindowS sets the value of WindowS.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) SetWindowS(val int) {
+	s.WindowS = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpan struct {
+	CPUPercent int  `json:"cpu_percent"`
+	Enabled    bool `json:"enabled"`
+	// What is read from mirrored traffic. Packet contents are never stored.
+	Extract CorePostCoreNetworkRecordedKeepOKSpanExtract       `json:"extract"`
+	Filters []CorePostCoreNetworkRecordedKeepOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
+}
+
+// GetCPUPercent returns the value of CPUPercent.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetCPUPercent() int {
+	return s.CPUPercent
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetExtract returns the value of Extract.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetExtract() CorePostCoreNetworkRecordedKeepOKSpanExtract {
+	return s.Extract
+}
+
+// GetFilters returns the value of Filters.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetFilters() []CorePostCoreNetworkRecordedKeepOKSpanFiltersItem {
+	return s.Filters
+}
+
+// GetInterface returns the value of Interface.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetInterface() NilString {
+	return s.Interface
+}
+
+// GetMemoryMB returns the value of MemoryMB.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetMemoryMB() int {
+	return s.MemoryMB
+}
+
+// SetCPUPercent sets the value of CPUPercent.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetCPUPercent(val int) {
+	s.CPUPercent = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetExtract sets the value of Extract.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetExtract(val CorePostCoreNetworkRecordedKeepOKSpanExtract) {
+	s.Extract = val
+}
+
+// SetFilters sets the value of Filters.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetFilters(val []CorePostCoreNetworkRecordedKeepOKSpanFiltersItem) {
+	s.Filters = val
+}
+
+// SetInterface sets the value of Interface.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetInterface(val NilString) {
+	s.Interface = val
+}
+
+// SetMemoryMB sets the value of MemoryMB.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetMemoryMB(val int) {
+	s.MemoryMB = val
+}
+
+// What is read from mirrored traffic. Packet contents are never stored.
+type CorePostCoreNetworkRecordedKeepOKSpanExtract struct {
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
+	HTTPHost bool `json:"http_host"`
+	TLSSni   bool `json:"tls_sni"`
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) GetDNS() bool {
+	return s.DNS
+}
+
+// GetFlows returns the value of Flows.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) GetFlows() bool {
+	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) GetHeaders() bool {
+	return s.Headers
+}
+
+// GetHTTPHost returns the value of HTTPHost.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) GetHTTPHost() bool {
+	return s.HTTPHost
+}
+
+// GetTLSSni returns the value of TLSSni.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) GetTLSSni() bool {
+	return s.TLSSni
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) SetDNS(val bool) {
+	s.DNS = val
+}
+
+// SetFlows sets the value of Flows.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) SetFlows(val bool) {
+	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
+}
+
+// SetHTTPHost sets the value of HTTPHost.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) SetHTTPHost(val bool) {
+	s.HTTPHost = val
+}
+
+// SetTLSSni sets the value of TLSSni.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) SetTLSSni(val bool) {
+	s.TLSSni = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpanFiltersItem struct {
+	Type  CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType `json:"type"`
+	Value string                                               `json:"value"`
+}
+
+// GetType returns the value of Type.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanFiltersItem) GetType() CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType {
+	return s.Type
+}
+
+// GetValue returns the value of Value.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanFiltersItem) GetValue() string {
+	return s.Value
+}
+
+// SetType sets the value of Type.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanFiltersItem) SetType(val CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType) {
+	s.Type = val
+}
+
+// SetValue sets the value of Value.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanFiltersItem) SetValue(val string) {
+	s.Value = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeCidr CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType = "cidr"
+	CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeHost CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType = "host"
+	CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypePort CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType = "port"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType values.
+func (CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType) AllValues() []CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType {
+	return []CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType{
+		CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeCidr,
+		CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeHost,
+		CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypePort,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeCidr:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeHost:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypePort:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType(data) {
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeCidr:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeCidr
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeHost:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeHost
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypePort:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePostCoreNetworkRecordedKeepOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app. manage_again = released: Re-apply;
+	// use_anyway = a virtual machine or container network uses the card: Re-apply with anyway, next to
+	// Choose another card.
+	Action NilCorePostCoreNetworkRecordedKeepOKSpanOsAction `json:"action"`
+	Card   NilString                                        `json:"card"`
+	MAC    NilString                                        `json:"mac"`
+	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
+	Owner NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner `json:"owner"`
+	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
+	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
+	// role_container | network_manager | no_networkd (older helper) | a span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: released = a person chose Stop managing, the box removed its
+	// settings for the card and keeps nothing; ok = set up as saved; healed = the box put the setting back
+	// by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePostCoreNetworkRecordedKeepOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetAction() NilCorePostCoreNetworkRecordedKeepOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetOwner returns the value of Owner.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetOwner() NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner {
+	return s.Owner
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetStatus() CorePostCoreNetworkRecordedKeepOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetAction(val NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetOwner sets the value of Owner.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetOwner(val NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) {
+	s.Owner = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetStatus(val CorePostCoreNetworkRecordedKeepOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpanOsAction string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKSpanOsActionReapply     CorePostCoreNetworkRecordedKeepOKSpanOsAction = "reapply"
+	CorePostCoreNetworkRecordedKeepOKSpanOsActionTakeBack    CorePostCoreNetworkRecordedKeepOKSpanOsAction = "take_back"
+	CorePostCoreNetworkRecordedKeepOKSpanOsActionChooseCard  CorePostCoreNetworkRecordedKeepOKSpanOsAction = "choose_card"
+	CorePostCoreNetworkRecordedKeepOKSpanOsActionManageAgain CorePostCoreNetworkRecordedKeepOKSpanOsAction = "manage_again"
+	CorePostCoreNetworkRecordedKeepOKSpanOsActionUseAnyway   CorePostCoreNetworkRecordedKeepOKSpanOsAction = "use_anyway"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKSpanOsAction values.
+func (CorePostCoreNetworkRecordedKeepOKSpanOsAction) AllValues() []CorePostCoreNetworkRecordedKeepOKSpanOsAction {
+	return []CorePostCoreNetworkRecordedKeepOKSpanOsAction{
+		CorePostCoreNetworkRecordedKeepOKSpanOsActionReapply,
+		CorePostCoreNetworkRecordedKeepOKSpanOsActionTakeBack,
+		CorePostCoreNetworkRecordedKeepOKSpanOsActionChooseCard,
+		CorePostCoreNetworkRecordedKeepOKSpanOsActionManageAgain,
+		CorePostCoreNetworkRecordedKeepOKSpanOsActionUseAnyway,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionManageAgain:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionUseAnyway:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKSpanOsAction(data) {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionReapply:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsActionReapply
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionTakeBack:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsActionTakeBack
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionChooseCard:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsActionChooseCard
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionManageAgain:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsActionManageAgain
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionUseAnyway:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsActionUseAnyway
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpanOsOwner string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNetworkd CorePostCoreNetworkRecordedKeepOKSpanOsOwner = "networkd"
+	CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNm       CorePostCoreNetworkRecordedKeepOKSpanOsOwner = "nm"
+	CorePostCoreNetworkRecordedKeepOKSpanOsOwnerIfupdown CorePostCoreNetworkRecordedKeepOKSpanOsOwner = "ifupdown"
+	CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNone     CorePostCoreNetworkRecordedKeepOKSpanOsOwner = "none"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKSpanOsOwner values.
+func (CorePostCoreNetworkRecordedKeepOKSpanOsOwner) AllValues() []CorePostCoreNetworkRecordedKeepOKSpanOsOwner {
+	return []CorePostCoreNetworkRecordedKeepOKSpanOsOwner{
+		CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNetworkd,
+		CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNm,
+		CorePostCoreNetworkRecordedKeepOKSpanOsOwnerIfupdown,
+		CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKSpanOsOwner) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNetworkd:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOsOwner) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKSpanOsOwner(data) {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNetworkd:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNetworkd
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNm:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsOwnerIfupdown
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNone:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: released = a person chose Stop managing, the box removed its
+// settings for the card and keeps nothing; ok = set up as saved; healed = the box put the setting back
+// by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePostCoreNetworkRecordedKeepOKSpanOsStatus string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusOk          CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "ok"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusHealed      CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "healed"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusRestoring   CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "restoring"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusCardMissing CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "card_missing"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusBlocked     CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "blocked"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusContested   CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "contested"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusHasAddress  CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "has_address"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusReleased    CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "released"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKSpanOsStatus values.
+func (CorePostCoreNetworkRecordedKeepOKSpanOsStatus) AllValues() []CorePostCoreNetworkRecordedKeepOKSpanOsStatus {
+	return []CorePostCoreNetworkRecordedKeepOKSpanOsStatus{
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusOk,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusHealed,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusRestoring,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusCardMissing,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusBlocked,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusContested,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusHasAddress,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusReleased,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusReleased:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKSpanOsStatus(data) {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusOk:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusOk
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusHealed:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusHealed
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusRestoring:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusRestoring
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusCardMissing:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusCardMissing
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusBlocked:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusBlocked
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusContested:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusContested
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusHasAddress:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusHasAddress
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusReleased:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusReleased
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpanStatus struct {
+	Interface    NilString   `json:"interface"`
+	LastPacketAt NilDateTime `json:"last_packet_at"`
+	// Distinct source MAC addresses other than the box's own.
+	OtherMacs   int `json:"other_macs"`
+	PacketsPerS int `json:"packets_per_s"`
+	// Sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is
+	// retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up,
+	// nothing arrives; no_link = no cable signal.
+	Verdict CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict `json:"verdict"`
+}
+
+// GetInterface returns the value of Interface.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) GetInterface() NilString {
+	return s.Interface
+}
+
+// GetLastPacketAt returns the value of LastPacketAt.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) GetLastPacketAt() NilDateTime {
+	return s.LastPacketAt
+}
+
+// GetOtherMacs returns the value of OtherMacs.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) GetOtherMacs() int {
+	return s.OtherMacs
+}
+
+// GetPacketsPerS returns the value of PacketsPerS.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) GetPacketsPerS() int {
+	return s.PacketsPerS
+}
+
+// GetVerdict returns the value of Verdict.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) GetVerdict() CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict {
+	return s.Verdict
+}
+
+// SetInterface sets the value of Interface.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) SetInterface(val NilString) {
+	s.Interface = val
+}
+
+// SetLastPacketAt sets the value of LastPacketAt.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) SetLastPacketAt(val NilDateTime) {
+	s.LastPacketAt = val
+}
+
+// SetOtherMacs sets the value of OtherMacs.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) SetOtherMacs(val int) {
+	s.OtherMacs = val
+}
+
+// SetPacketsPerS sets the value of PacketsPerS.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) SetPacketsPerS(val int) {
+	s.PacketsPerS = val
+}
+
+// SetVerdict sets the value of Verdict.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) SetVerdict(val CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict) {
+	s.Verdict = val
+}
+
+// Sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is
+// retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up,
+// nothing arrives; no_link = no cable signal.
+type CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOff               CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "off"
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOk                CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "ok"
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOwnOnly           CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "own_only"
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoTraffic         CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "no_traffic"
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoLink            CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "no_link"
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictSensorUnreachable CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "sensor_unreachable"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict values.
+func (CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict) AllValues() []CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict {
+	return []CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict{
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOff,
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOk,
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOwnOnly,
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoTraffic,
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoLink,
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictSensorUnreachable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOff:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOwnOnly:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoTraffic:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoLink:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictSensorUnreachable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict(data) {
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOff:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOff
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOk:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOk
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOwnOnly:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOwnOnly
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoTraffic:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoTraffic
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoLink:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoLink
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictSensorUnreachable:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictSensorUnreachable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
+	Reason CorePostCoreNetworkRecordedKeepOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePostCoreNetworkRecordedKeepOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKUnmanaged) GetReason() CorePostCoreNetworkRecordedKeepOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePostCoreNetworkRecordedKeepOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKUnmanaged) SetReason(val CorePostCoreNetworkRecordedKeepOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
+type CorePostCoreNetworkRecordedKeepOKUnmanagedReason string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonForeignNetplan CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "foreign_netplan"
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNoNetplan      CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "no_netplan"
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonUnreadable     CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonIfupdown       CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNetworkManager CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonLeft           CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "left"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKUnmanagedReason values.
+func (CorePostCoreNetworkRecordedKeepOKUnmanagedReason) AllValues() []CorePostCoreNetworkRecordedKeepOKUnmanagedReason {
+	return []CorePostCoreNetworkRecordedKeepOKUnmanagedReason{
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonForeignNetplan,
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNoNetplan,
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonLeft,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonLeft:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKUnmanagedReason(data) {
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonForeignNetplan:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNoNetplan:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonUnreadable:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonLeft
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The files as the page showed them (managed.changed.found).
+type CorePostCoreNetworkRecordedKeepReq struct {
+	Found string `json:"found"`
+}
+
+// GetFound returns the value of Found.
+func (s *CorePostCoreNetworkRecordedKeepReq) GetFound() string {
+	return s.Found
+}
+
+// SetFound sets the value of Found.
+func (s *CorePostCoreNetworkRecordedKeepReq) SetFound(val string) {
+	s.Found = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOK struct {
+	// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
+	// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
+	BoxAddress CorePostCoreNetworkRecordedRestoreOKBoxAddress       `json:"box_address"`
+	DecoyIps   []string                                             `json:"decoy_ips"`
+	DefaultNtp string                                               `json:"default_ntp"`
+	Interfaces []CorePostCoreNetworkRecordedRestoreOKInterfacesItem `json:"interfaces"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                              `json:"managed"`
+	Management CorePostCoreNetworkRecordedRestoreOKManagement `json:"management"`
+	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
+	// still runs its settings but would come up without them after a restart. null otherwise.
+	ManagementDrift NilCorePostCoreNetworkRecordedRestoreOKManagementDrift `json:"management_drift"`
+	Ntp             CorePostCoreNetworkRecordedRestoreOKNtp                `json:"ntp"`
+	// A management address change waiting for confirmation from the new address; the box reverts at
+	// expires_at.
+	Pending    NilCorePostCoreNetworkRecordedRestoreOKPending `json:"pending"`
+	Span       CorePostCoreNetworkRecordedRestoreOKSpan       `json:"span"`
+	SpanOs     NilCorePostCoreNetworkRecordedRestoreOKSpanOs  `json:"span_os"`
+	SpanStatus CorePostCoreNetworkRecordedRestoreOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
+	Unmanaged NilCorePostCoreNetworkRecordedRestoreOKUnmanaged `json:"unmanaged"`
+	// The box began to keep its network cards set up by itself with an update, and an administrator has
+	// not dismissed the notice yet.
+	UpdateNotice bool `json:"update_notice"`
+}
+
+// GetBoxAddress returns the value of BoxAddress.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetBoxAddress() CorePostCoreNetworkRecordedRestoreOKBoxAddress {
+	return s.BoxAddress
+}
+
+// GetDecoyIps returns the value of DecoyIps.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetDecoyIps() []string {
+	return s.DecoyIps
+}
+
+// GetDefaultNtp returns the value of DefaultNtp.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetDefaultNtp() string {
+	return s.DefaultNtp
+}
+
+// GetInterfaces returns the value of Interfaces.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetInterfaces() []CorePostCoreNetworkRecordedRestoreOKInterfacesItem {
+	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetManaged() NilNetworkManaged {
+	return s.Managed
+}
+
+// GetManagement returns the value of Management.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetManagement() CorePostCoreNetworkRecordedRestoreOKManagement {
+	return s.Management
+}
+
+// GetManagementDrift returns the value of ManagementDrift.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetManagementDrift() NilCorePostCoreNetworkRecordedRestoreOKManagementDrift {
+	return s.ManagementDrift
+}
+
+// GetNtp returns the value of Ntp.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetNtp() CorePostCoreNetworkRecordedRestoreOKNtp {
+	return s.Ntp
+}
+
+// GetPending returns the value of Pending.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetPending() NilCorePostCoreNetworkRecordedRestoreOKPending {
+	return s.Pending
+}
+
+// GetSpan returns the value of Span.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetSpan() CorePostCoreNetworkRecordedRestoreOKSpan {
+	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetSpanOs() NilCorePostCoreNetworkRecordedRestoreOKSpanOs {
+	return s.SpanOs
+}
+
+// GetSpanStatus returns the value of SpanStatus.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetSpanStatus() CorePostCoreNetworkRecordedRestoreOKSpanStatus {
+	return s.SpanStatus
+}
+
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetUnmanaged() NilCorePostCoreNetworkRecordedRestoreOKUnmanaged {
+	return s.Unmanaged
+}
+
+// GetUpdateNotice returns the value of UpdateNotice.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetUpdateNotice() bool {
+	return s.UpdateNotice
+}
+
+// SetBoxAddress sets the value of BoxAddress.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetBoxAddress(val CorePostCoreNetworkRecordedRestoreOKBoxAddress) {
+	s.BoxAddress = val
+}
+
+// SetDecoyIps sets the value of DecoyIps.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetDecoyIps(val []string) {
+	s.DecoyIps = val
+}
+
+// SetDefaultNtp sets the value of DefaultNtp.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetDefaultNtp(val string) {
+	s.DefaultNtp = val
+}
+
+// SetInterfaces sets the value of Interfaces.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetInterfaces(val []CorePostCoreNetworkRecordedRestoreOKInterfacesItem) {
+	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
+}
+
+// SetManagement sets the value of Management.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetManagement(val CorePostCoreNetworkRecordedRestoreOKManagement) {
+	s.Management = val
+}
+
+// SetManagementDrift sets the value of ManagementDrift.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetManagementDrift(val NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) {
+	s.ManagementDrift = val
+}
+
+// SetNtp sets the value of Ntp.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetNtp(val CorePostCoreNetworkRecordedRestoreOKNtp) {
+	s.Ntp = val
+}
+
+// SetPending sets the value of Pending.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetPending(val NilCorePostCoreNetworkRecordedRestoreOKPending) {
+	s.Pending = val
+}
+
+// SetSpan sets the value of Span.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetSpan(val CorePostCoreNetworkRecordedRestoreOKSpan) {
+	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetSpanOs(val NilCorePostCoreNetworkRecordedRestoreOKSpanOs) {
+	s.SpanOs = val
+}
+
+// SetSpanStatus sets the value of SpanStatus.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetSpanStatus(val CorePostCoreNetworkRecordedRestoreOKSpanStatus) {
+	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetUnmanaged(val NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) {
+	s.Unmanaged = val
+}
+
+// SetUpdateNotice sets the value of UpdateNotice.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetUpdateNotice(val bool) {
+	s.UpdateNotice = val
+}
+
+// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
+// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
+type CorePostCoreNetworkRecordedRestoreOKBoxAddress struct {
+	// The host name or IPv4 address an administrator saved; null = the default is used.
+	Address NilString `json:"address"`
+	// The management IPv4 address the box reports; null while it has none.
+	Default NilString `json:"default"`
+	// How every link of the box starts now, e.g. https://192.168.1.10:8443; null when the box makes no
+	// links (no address known).
+	LinkBase NilString `json:"link_base"`
+	// Earlier Box addresses the box still answers to (Host and certificate) until an administrator stops
+	// it: agents, firewalls and links set up with them keep working.
+	Previous []string `json:"previous"`
+	// The box issues its own certificate (it adds the Box address within seconds); false: the owner's
+	// certificate, which must include it.
+	SelfSigned bool `json:"self_signed"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDefault returns the value of Default.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) GetDefault() NilString {
+	return s.Default
+}
+
+// GetLinkBase returns the value of LinkBase.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) GetLinkBase() NilString {
+	return s.LinkBase
+}
+
+// GetPrevious returns the value of Previous.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) GetPrevious() []string {
+	return s.Previous
+}
+
+// GetSelfSigned returns the value of SelfSigned.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) GetSelfSigned() bool {
+	return s.SelfSigned
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDefault sets the value of Default.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) SetDefault(val NilString) {
+	s.Default = val
+}
+
+// SetLinkBase sets the value of LinkBase.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) SetLinkBase(val NilString) {
+	s.LinkBase = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) SetPrevious(val []string) {
+	s.Previous = val
+}
+
+// SetSelfSigned sets the value of SelfSigned.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) SetSelfSigned(val bool) {
+	s.SelfSigned = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKInterfacesItem struct {
+	// Address/prefix, only on the management interface.
+	Address NilString                                              `json:"address"`
+	Link    bool                                                   `json:"link"`
+	MAC     string                                                 `json:"mac"`
+	Name    string                                                 `json:"name"`
+	Role    CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole `json:"role"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetAddress() NilString {
+	return s.Address
+}
+
+// GetLink returns the value of Link.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetLink() bool {
+	return s.Link
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetMAC() string {
+	return s.MAC
+}
+
+// GetName returns the value of Name.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetName() string {
+	return s.Name
+}
+
+// GetRole returns the value of Role.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetRole() CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole {
+	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
+}
+
+// GetSpeed returns the value of Speed.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetSpeed() NilString {
+	return s.Speed
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetLink sets the value of Link.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetLink(val bool) {
+	s.Link = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetMAC(val string) {
+	s.MAC = val
+}
+
+// SetName sets the value of Name.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetRole sets the value of Role.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetRole(val CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole) {
+	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
+}
+
+// SetSpeed sets the value of Speed.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetSpeed(val NilString) {
+	s.Speed = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleManagement CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole = "management"
+	CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleSpan       CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole = "span"
+	CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleUnused     CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole = "unused"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole values.
+func (CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole) AllValues() []CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole {
+	return []CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole{
+		CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleManagement,
+		CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleSpan,
+		CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleUnused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleManagement:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleSpan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleUnused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole(data) {
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleManagement:
+		*s = CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleManagement
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleSpan:
+		*s = CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleSpan
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleUnused:
+		*s = CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleUnused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKManagement struct {
+	Address NilString                                          `json:"address"`
+	DNS     []string                                           `json:"dns"`
+	Gateway NilString                                          `json:"gateway"`
+	Mode    CorePostCoreNetworkRecordedRestoreOKManagementMode `json:"mode"`
+	Prefix  NilInt                                             `json:"prefix"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) GetDNS() []string {
+	return s.DNS
+}
+
+// GetGateway returns the value of Gateway.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) GetGateway() NilString {
+	return s.Gateway
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) GetMode() CorePostCoreNetworkRecordedRestoreOKManagementMode {
+	return s.Mode
+}
+
+// GetPrefix returns the value of Prefix.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) GetPrefix() NilInt {
+	return s.Prefix
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) SetDNS(val []string) {
+	s.DNS = val
+}
+
+// SetGateway sets the value of Gateway.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) SetGateway(val NilString) {
+	s.Gateway = val
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) SetMode(val CorePostCoreNetworkRecordedRestoreOKManagementMode) {
+	s.Mode = val
+}
+
+// SetPrefix sets the value of Prefix.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) SetPrefix(val NilInt) {
+	s.Prefix = val
+}
+
+// The file the box would come up with after a restart is no longer the one Vedette last confirmed.
+type CorePostCoreNetworkRecordedRestoreOKManagementDrift struct {
+	// Where Restore keeps a copy of an edited file on the box.
+	EditedCopy NilString `json:"edited_copy"`
+	// The settings of the recorded file; null when this release cannot read the record.
+	Expected NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected `json:"expected"`
+	// Sha256 of the recorded file: send it back to Restore.
+	ExpectedSha string `json:"expected_sha"`
+	// Other netplan files that stand in the way (full paths).
+	Foreign []string `json:"foreign"`
+	// Sha256 of the file that is there now; empty when it is gone or not a plain file: send it back to
+	// Restore.
+	FoundSha string `json:"found_sha"`
+	// Why it cannot be restored; null while restorable.
+	Reason NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason `json:"reason"`
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
+	Restorable bool `json:"restorable"`
+	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
+	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
+	State CorePostCoreNetworkRecordedRestoreOKManagementDriftState `json:"state"`
+}
+
+// GetEditedCopy returns the value of EditedCopy.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetEditedCopy() NilString {
+	return s.EditedCopy
+}
+
+// GetExpected returns the value of Expected.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetExpected() NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected {
+	return s.Expected
+}
+
+// GetExpectedSha returns the value of ExpectedSha.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetExpectedSha() string {
+	return s.ExpectedSha
+}
+
+// GetForeign returns the value of Foreign.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetForeign() []string {
+	return s.Foreign
+}
+
+// GetFoundSha returns the value of FoundSha.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetFoundSha() string {
+	return s.FoundSha
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetReason() NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason {
+	return s.Reason
+}
+
+// GetRestorable returns the value of Restorable.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetRestorable() bool {
+	return s.Restorable
+}
+
+// GetState returns the value of State.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetState() CorePostCoreNetworkRecordedRestoreOKManagementDriftState {
+	return s.State
+}
+
+// SetEditedCopy sets the value of EditedCopy.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetEditedCopy(val NilString) {
+	s.EditedCopy = val
+}
+
+// SetExpected sets the value of Expected.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetExpected(val NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) {
+	s.Expected = val
+}
+
+// SetExpectedSha sets the value of ExpectedSha.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetExpectedSha(val string) {
+	s.ExpectedSha = val
+}
+
+// SetForeign sets the value of Foreign.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetForeign(val []string) {
+	s.Foreign = val
+}
+
+// SetFoundSha sets the value of FoundSha.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetFoundSha(val string) {
+	s.FoundSha = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetReason(val NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) {
+	s.Reason = val
+}
+
+// SetRestorable sets the value of Restorable.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetRestorable(val bool) {
+	s.Restorable = val
+}
+
+// SetState sets the value of State.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetState(val CorePostCoreNetworkRecordedRestoreOKManagementDriftState) {
+	s.State = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected struct {
+	// Address/prefix; null with DHCP.
+	Address NilString                                                       `json:"address"`
+	DNS     []string                                                        `json:"dns"`
+	Gateway NilString                                                       `json:"gateway"`
+	Iface   string                                                          `json:"iface"`
+	Mode    CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode `json:"mode"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) GetDNS() []string {
+	return s.DNS
+}
+
+// GetGateway returns the value of Gateway.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) GetGateway() NilString {
+	return s.Gateway
+}
+
+// GetIface returns the value of Iface.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) GetIface() string {
+	return s.Iface
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) GetMode() CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode {
+	return s.Mode
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetDNS(val []string) {
+	s.DNS = val
+}
+
+// SetGateway sets the value of Gateway.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetGateway(val NilString) {
+	s.Gateway = val
+}
+
+// SetIface sets the value of Iface.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetIface(val string) {
+	s.Iface = val
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetMode(val CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode) {
+	s.Mode = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeDhcp   CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode = "dhcp"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeStatic CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode = "static"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode values.
+func (CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode) AllValues() []CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode {
+	return []CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode{
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeDhcp,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeStatic,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeDhcp:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeStatic:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode(data) {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeDhcp:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeDhcp
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeStatic:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeStatic
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKManagementDriftReason string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardGone         CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "card_gone"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardChanged      CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "card_changed"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonForeignFile      CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "foreign_file"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonBackend          CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "backend"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "unreadable_record"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonNotPlain         CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "record_unsettled"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKManagementDriftReason values.
+func (CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) AllValues() []CorePostCoreNetworkRecordedRestoreOKManagementDriftReason {
+	return []CorePostCoreNetworkRecordedRestoreOKManagementDriftReason{
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardGone,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardChanged,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonForeignFile,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonBackend,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonUnreadableRecord,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRecordUnsettled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardGone:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardChanged:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonForeignFile:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonBackend:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonUnreadableRecord:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRecordUnsettled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKManagementDriftReason(data) {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardGone:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardGone
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardChanged:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardChanged
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonForeignFile:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonForeignFile
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonBackend:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonBackend
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonUnreadableRecord:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonUnreadableRecord
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonNotPlain:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRecordUnsettled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
+// Vedette last confirmed; not_plain = a link or a folder sits at its name.
+type CorePostCoreNetworkRecordedRestoreOKManagementDriftState string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftStateMissing  CorePostCoreNetworkRecordedRestoreOKManagementDriftState = "missing"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftStateEdited   CorePostCoreNetworkRecordedRestoreOKManagementDriftState = "edited"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftStateNotPlain CorePostCoreNetworkRecordedRestoreOKManagementDriftState = "not_plain"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKManagementDriftState values.
+func (CorePostCoreNetworkRecordedRestoreOKManagementDriftState) AllValues() []CorePostCoreNetworkRecordedRestoreOKManagementDriftState {
+	return []CorePostCoreNetworkRecordedRestoreOKManagementDriftState{
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftStateMissing,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftStateEdited,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftStateNotPlain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKManagementDriftState) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateEdited:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateNotPlain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftState) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKManagementDriftState(data) {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateMissing:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftStateMissing
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateEdited:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftStateEdited
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateNotPlain:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftStateNotPlain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKManagementMode string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKManagementModeDhcp   CorePostCoreNetworkRecordedRestoreOKManagementMode = "dhcp"
+	CorePostCoreNetworkRecordedRestoreOKManagementModeStatic CorePostCoreNetworkRecordedRestoreOKManagementMode = "static"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKManagementMode values.
+func (CorePostCoreNetworkRecordedRestoreOKManagementMode) AllValues() []CorePostCoreNetworkRecordedRestoreOKManagementMode {
+	return []CorePostCoreNetworkRecordedRestoreOKManagementMode{
+		CorePostCoreNetworkRecordedRestoreOKManagementModeDhcp,
+		CorePostCoreNetworkRecordedRestoreOKManagementModeStatic,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKManagementMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKManagementModeDhcp:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementModeStatic:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKManagementMode(data) {
+	case CorePostCoreNetworkRecordedRestoreOKManagementModeDhcp:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementModeDhcp
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementModeStatic:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementModeStatic
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKNtp struct {
+	Mode CorePostCoreNetworkRecordedRestoreOKNtpMode `json:"mode"`
+	// Only for mode custom; empty for the default pool.
+	Servers []string `json:"servers"`
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKNtp) GetMode() CorePostCoreNetworkRecordedRestoreOKNtpMode {
+	return s.Mode
+}
+
+// GetServers returns the value of Servers.
+func (s *CorePostCoreNetworkRecordedRestoreOKNtp) GetServers() []string {
+	return s.Servers
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKNtp) SetMode(val CorePostCoreNetworkRecordedRestoreOKNtpMode) {
+	s.Mode = val
+}
+
+// SetServers sets the value of Servers.
+func (s *CorePostCoreNetworkRecordedRestoreOKNtp) SetServers(val []string) {
+	s.Servers = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKNtpMode string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKNtpModeDefault CorePostCoreNetworkRecordedRestoreOKNtpMode = "default"
+	CorePostCoreNetworkRecordedRestoreOKNtpModeCustom  CorePostCoreNetworkRecordedRestoreOKNtpMode = "custom"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKNtpMode values.
+func (CorePostCoreNetworkRecordedRestoreOKNtpMode) AllValues() []CorePostCoreNetworkRecordedRestoreOKNtpMode {
+	return []CorePostCoreNetworkRecordedRestoreOKNtpMode{
+		CorePostCoreNetworkRecordedRestoreOKNtpModeDefault,
+		CorePostCoreNetworkRecordedRestoreOKNtpModeCustom,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKNtpMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKNtpModeDefault:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKNtpModeCustom:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKNtpMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKNtpMode(data) {
+	case CorePostCoreNetworkRecordedRestoreOKNtpModeDefault:
+		*s = CorePostCoreNetworkRecordedRestoreOKNtpModeDefault
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKNtpModeCustom:
+		*s = CorePostCoreNetworkRecordedRestoreOKNtpModeCustom
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKPending struct {
+	ExpiresAt       time.Time `json:"expires_at"`
+	PreviousAddress NilString `json:"previous_address"`
+	// Set when the box could not go back to the old settings by itself: it restarts at this time, and the
+	// saved settings on disk are the old ones.
+	RebootAt NilDateTime `json:"reboot_at"`
+	// Seconds the box waits for the confirmation (the whole window, not what is left).
+	WindowS int `json:"window_s"`
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetPreviousAddress returns the value of PreviousAddress.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) GetPreviousAddress() NilString {
+	return s.PreviousAddress
+}
+
+// GetRebootAt returns the value of RebootAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) GetRebootAt() NilDateTime {
+	return s.RebootAt
+}
+
+// GetWindowS returns the value of WindowS.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) GetWindowS() int {
+	return s.WindowS
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetPreviousAddress sets the value of PreviousAddress.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) SetPreviousAddress(val NilString) {
+	s.PreviousAddress = val
+}
+
+// SetRebootAt sets the value of RebootAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) SetRebootAt(val NilDateTime) {
+	s.RebootAt = val
+}
+
+// SetWindowS sets the value of WindowS.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) SetWindowS(val int) {
+	s.WindowS = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpan struct {
+	CPUPercent int  `json:"cpu_percent"`
+	Enabled    bool `json:"enabled"`
+	// What is read from mirrored traffic. Packet contents are never stored.
+	Extract CorePostCoreNetworkRecordedRestoreOKSpanExtract       `json:"extract"`
+	Filters []CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
+}
+
+// GetCPUPercent returns the value of CPUPercent.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetCPUPercent() int {
+	return s.CPUPercent
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetExtract returns the value of Extract.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetExtract() CorePostCoreNetworkRecordedRestoreOKSpanExtract {
+	return s.Extract
+}
+
+// GetFilters returns the value of Filters.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetFilters() []CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem {
+	return s.Filters
+}
+
+// GetInterface returns the value of Interface.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetInterface() NilString {
+	return s.Interface
+}
+
+// GetMemoryMB returns the value of MemoryMB.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetMemoryMB() int {
+	return s.MemoryMB
+}
+
+// SetCPUPercent sets the value of CPUPercent.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetCPUPercent(val int) {
+	s.CPUPercent = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetExtract sets the value of Extract.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetExtract(val CorePostCoreNetworkRecordedRestoreOKSpanExtract) {
+	s.Extract = val
+}
+
+// SetFilters sets the value of Filters.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetFilters(val []CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem) {
+	s.Filters = val
+}
+
+// SetInterface sets the value of Interface.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetInterface(val NilString) {
+	s.Interface = val
+}
+
+// SetMemoryMB sets the value of MemoryMB.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetMemoryMB(val int) {
+	s.MemoryMB = val
+}
+
+// What is read from mirrored traffic. Packet contents are never stored.
+type CorePostCoreNetworkRecordedRestoreOKSpanExtract struct {
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
+	HTTPHost bool `json:"http_host"`
+	TLSSni   bool `json:"tls_sni"`
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) GetDNS() bool {
+	return s.DNS
+}
+
+// GetFlows returns the value of Flows.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) GetFlows() bool {
+	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) GetHeaders() bool {
+	return s.Headers
+}
+
+// GetHTTPHost returns the value of HTTPHost.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) GetHTTPHost() bool {
+	return s.HTTPHost
+}
+
+// GetTLSSni returns the value of TLSSni.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) GetTLSSni() bool {
+	return s.TLSSni
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) SetDNS(val bool) {
+	s.DNS = val
+}
+
+// SetFlows sets the value of Flows.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) SetFlows(val bool) {
+	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
+}
+
+// SetHTTPHost sets the value of HTTPHost.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) SetHTTPHost(val bool) {
+	s.HTTPHost = val
+}
+
+// SetTLSSni sets the value of TLSSni.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) SetTLSSni(val bool) {
+	s.TLSSni = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem struct {
+	Type  CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType `json:"type"`
+	Value string                                                  `json:"value"`
+}
+
+// GetType returns the value of Type.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem) GetType() CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType {
+	return s.Type
+}
+
+// GetValue returns the value of Value.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem) GetValue() string {
+	return s.Value
+}
+
+// SetType sets the value of Type.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem) SetType(val CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType) {
+	s.Type = val
+}
+
+// SetValue sets the value of Value.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem) SetValue(val string) {
+	s.Value = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeCidr CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType = "cidr"
+	CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeHost CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType = "host"
+	CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypePort CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType = "port"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType values.
+func (CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType) AllValues() []CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType {
+	return []CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType{
+		CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeCidr,
+		CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeHost,
+		CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypePort,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeCidr:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeHost:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypePort:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType(data) {
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeCidr:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeCidr
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeHost:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeHost
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypePort:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePostCoreNetworkRecordedRestoreOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app. manage_again = released: Re-apply;
+	// use_anyway = a virtual machine or container network uses the card: Re-apply with anyway, next to
+	// Choose another card.
+	Action NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction `json:"action"`
+	Card   NilString                                           `json:"card"`
+	MAC    NilString                                           `json:"mac"`
+	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
+	Owner NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner `json:"owner"`
+	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
+	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
+	// role_container | network_manager | no_networkd (older helper) | a span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: released = a person chose Stop managing, the box removed its
+	// settings for the card and keeps nothing; ok = set up as saved; healed = the box put the setting back
+	// by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePostCoreNetworkRecordedRestoreOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetAction() NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetOwner returns the value of Owner.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetOwner() NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner {
+	return s.Owner
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetStatus() CorePostCoreNetworkRecordedRestoreOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetAction(val NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetOwner sets the value of Owner.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetOwner(val NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) {
+	s.Owner = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetStatus(val CorePostCoreNetworkRecordedRestoreOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpanOsAction string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKSpanOsActionReapply     CorePostCoreNetworkRecordedRestoreOKSpanOsAction = "reapply"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsActionTakeBack    CorePostCoreNetworkRecordedRestoreOKSpanOsAction = "take_back"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsActionChooseCard  CorePostCoreNetworkRecordedRestoreOKSpanOsAction = "choose_card"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsActionManageAgain CorePostCoreNetworkRecordedRestoreOKSpanOsAction = "manage_again"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsActionUseAnyway   CorePostCoreNetworkRecordedRestoreOKSpanOsAction = "use_anyway"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKSpanOsAction values.
+func (CorePostCoreNetworkRecordedRestoreOKSpanOsAction) AllValues() []CorePostCoreNetworkRecordedRestoreOKSpanOsAction {
+	return []CorePostCoreNetworkRecordedRestoreOKSpanOsAction{
+		CorePostCoreNetworkRecordedRestoreOKSpanOsActionReapply,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsActionTakeBack,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsActionChooseCard,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsActionManageAgain,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsActionUseAnyway,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionManageAgain:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionUseAnyway:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKSpanOsAction(data) {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionReapply:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsActionReapply
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionTakeBack:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsActionTakeBack
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionChooseCard:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsActionChooseCard
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionManageAgain:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsActionManageAgain
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionUseAnyway:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsActionUseAnyway
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpanOsOwner string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNetworkd CorePostCoreNetworkRecordedRestoreOKSpanOsOwner = "networkd"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNm       CorePostCoreNetworkRecordedRestoreOKSpanOsOwner = "nm"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerIfupdown CorePostCoreNetworkRecordedRestoreOKSpanOsOwner = "ifupdown"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNone     CorePostCoreNetworkRecordedRestoreOKSpanOsOwner = "none"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKSpanOsOwner values.
+func (CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) AllValues() []CorePostCoreNetworkRecordedRestoreOKSpanOsOwner {
+	return []CorePostCoreNetworkRecordedRestoreOKSpanOsOwner{
+		CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNetworkd,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNm,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerIfupdown,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNetworkd:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKSpanOsOwner(data) {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNetworkd:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNetworkd
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNm:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerIfupdown
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNone:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: released = a person chose Stop managing, the box removed its
+// settings for the card and keeps nothing; ok = set up as saved; healed = the box put the setting back
+// by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePostCoreNetworkRecordedRestoreOKSpanOsStatus string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusOk          CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "ok"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHealed      CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "healed"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusRestoring   CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "restoring"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusCardMissing CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "card_missing"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusBlocked     CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "blocked"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusContested   CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "contested"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHasAddress  CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "has_address"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusReleased    CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "released"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKSpanOsStatus values.
+func (CorePostCoreNetworkRecordedRestoreOKSpanOsStatus) AllValues() []CorePostCoreNetworkRecordedRestoreOKSpanOsStatus {
+	return []CorePostCoreNetworkRecordedRestoreOKSpanOsStatus{
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusOk,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHealed,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusRestoring,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusCardMissing,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusBlocked,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusContested,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHasAddress,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusReleased,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusReleased:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKSpanOsStatus(data) {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusOk:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusOk
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHealed:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHealed
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusRestoring:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusRestoring
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusCardMissing:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusCardMissing
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusBlocked:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusBlocked
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusContested:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusContested
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHasAddress:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHasAddress
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusReleased:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusReleased
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpanStatus struct {
+	Interface    NilString   `json:"interface"`
+	LastPacketAt NilDateTime `json:"last_packet_at"`
+	// Distinct source MAC addresses other than the box's own.
+	OtherMacs   int `json:"other_macs"`
+	PacketsPerS int `json:"packets_per_s"`
+	// Sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is
+	// retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up,
+	// nothing arrives; no_link = no cable signal.
+	Verdict CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict `json:"verdict"`
+}
+
+// GetInterface returns the value of Interface.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) GetInterface() NilString {
+	return s.Interface
+}
+
+// GetLastPacketAt returns the value of LastPacketAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) GetLastPacketAt() NilDateTime {
+	return s.LastPacketAt
+}
+
+// GetOtherMacs returns the value of OtherMacs.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) GetOtherMacs() int {
+	return s.OtherMacs
+}
+
+// GetPacketsPerS returns the value of PacketsPerS.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) GetPacketsPerS() int {
+	return s.PacketsPerS
+}
+
+// GetVerdict returns the value of Verdict.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) GetVerdict() CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict {
+	return s.Verdict
+}
+
+// SetInterface sets the value of Interface.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) SetInterface(val NilString) {
+	s.Interface = val
+}
+
+// SetLastPacketAt sets the value of LastPacketAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) SetLastPacketAt(val NilDateTime) {
+	s.LastPacketAt = val
+}
+
+// SetOtherMacs sets the value of OtherMacs.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) SetOtherMacs(val int) {
+	s.OtherMacs = val
+}
+
+// SetPacketsPerS sets the value of PacketsPerS.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) SetPacketsPerS(val int) {
+	s.PacketsPerS = val
+}
+
+// SetVerdict sets the value of Verdict.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) SetVerdict(val CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict) {
+	s.Verdict = val
+}
+
+// Sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is
+// retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up,
+// nothing arrives; no_link = no cable signal.
+type CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOff               CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "off"
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOk                CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "ok"
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOwnOnly           CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "own_only"
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoTraffic         CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "no_traffic"
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoLink            CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "no_link"
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictSensorUnreachable CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "sensor_unreachable"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict values.
+func (CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict) AllValues() []CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict {
+	return []CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict{
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOff,
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOk,
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOwnOnly,
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoTraffic,
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoLink,
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictSensorUnreachable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOff:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOwnOnly:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoTraffic:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoLink:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictSensorUnreachable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict(data) {
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOff:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOff
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOk:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOk
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOwnOnly:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOwnOnly
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoTraffic:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoTraffic
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoLink:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoLink
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictSensorUnreachable:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictSensorUnreachable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
+	Reason CorePostCoreNetworkRecordedRestoreOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePostCoreNetworkRecordedRestoreOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKUnmanaged) GetReason() CorePostCoreNetworkRecordedRestoreOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePostCoreNetworkRecordedRestoreOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKUnmanaged) SetReason(val CorePostCoreNetworkRecordedRestoreOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
+type CorePostCoreNetworkRecordedRestoreOKUnmanagedReason string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonForeignNetplan CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "foreign_netplan"
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNoNetplan      CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "no_netplan"
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonUnreadable     CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonIfupdown       CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNetworkManager CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonLeft           CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "left"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKUnmanagedReason values.
+func (CorePostCoreNetworkRecordedRestoreOKUnmanagedReason) AllValues() []CorePostCoreNetworkRecordedRestoreOKUnmanagedReason {
+	return []CorePostCoreNetworkRecordedRestoreOKUnmanagedReason{
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonForeignNetplan,
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNoNetplan,
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonLeft,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonLeft:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKUnmanagedReason(data) {
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonForeignNetplan:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNoNetplan:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonUnreadable:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonLeft
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The record and the files as the page showed them (managed.changed): a second tab cannot restore over
+// newer files.
+type CorePostCoreNetworkRecordedRestoreReq struct {
+	Expected string `json:"expected"`
+	Found    string `json:"found"`
+}
+
+// GetExpected returns the value of Expected.
+func (s *CorePostCoreNetworkRecordedRestoreReq) GetExpected() string {
+	return s.Expected
+}
+
+// GetFound returns the value of Found.
+func (s *CorePostCoreNetworkRecordedRestoreReq) GetFound() string {
+	return s.Found
+}
+
+// SetExpected sets the value of Expected.
+func (s *CorePostCoreNetworkRecordedRestoreReq) SetExpected(val string) {
+	s.Expected = val
+}
+
+// SetFound sets the value of Found.
+func (s *CorePostCoreNetworkRecordedRestoreReq) SetFound(val string) {
+	s.Found = val
 }
 
 type CorePostCoreNetworkSpanReapplyOK struct {
@@ -39354,7 +43058,9 @@ type CorePostCoreNetworkSpanReapplyOK struct {
 	DecoyIps   []string                                         `json:"decoy_ips"`
 	DefaultNtp string                                           `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkSpanReapplyOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkSpanReapplyOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                          `json:"managed"`
+	Management CorePostCoreNetworkSpanReapplyOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkSpanReapplyOKManagementDrift `json:"management_drift"`
@@ -39393,6 +43099,11 @@ func (s *CorePostCoreNetworkSpanReapplyOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkSpanReapplyOK) GetInterfaces() []CorePostCoreNetworkSpanReapplyOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -39458,6 +43169,11 @@ func (s *CorePostCoreNetworkSpanReapplyOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkSpanReapplyOK) SetInterfaces(val []CorePostCoreNetworkSpanReapplyOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -40906,8 +44622,12 @@ type CorePostCoreNetworkSpanReapplyOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePostCoreNetworkSpanReapplyOKUnmanagedReason `json:"reason"`
 }
 
@@ -40932,14 +44652,21 @@ func (s *CorePostCoreNetworkSpanReapplyOKUnmanaged) SetReason(val CorePostCoreNe
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePostCoreNetworkSpanReapplyOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan      CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable     CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown       CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonLeft           CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePostCoreNetworkSpanReapplyOKUnmanagedReason values.
@@ -40948,6 +44675,9 @@ func (CorePostCoreNetworkSpanReapplyOKUnmanagedReason) AllValues() []CorePostCor
 		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonLeft,
 	}
 }
 
@@ -40959,6 +44689,12 @@ func (s CorePostCoreNetworkSpanReapplyOKUnmanagedReason) MarshalText() ([]byte, 
 	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -40976,6 +44712,15 @@ func (s *CorePostCoreNetworkSpanReapplyOKUnmanagedReason) UnmarshalText(data []b
 		return nil
 	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonLeft
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -41004,7 +44749,9 @@ type CorePostCoreNetworkSpanReleaseOK struct {
 	DecoyIps   []string                                         `json:"decoy_ips"`
 	DefaultNtp string                                           `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkSpanReleaseOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkSpanReleaseOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                          `json:"managed"`
+	Management CorePostCoreNetworkSpanReleaseOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkSpanReleaseOKManagementDrift `json:"management_drift"`
@@ -41043,6 +44790,11 @@ func (s *CorePostCoreNetworkSpanReleaseOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkSpanReleaseOK) GetInterfaces() []CorePostCoreNetworkSpanReleaseOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkSpanReleaseOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -41108,6 +44860,11 @@ func (s *CorePostCoreNetworkSpanReleaseOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkSpanReleaseOK) SetInterfaces(val []CorePostCoreNetworkSpanReleaseOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkSpanReleaseOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -42556,8 +46313,12 @@ type CorePostCoreNetworkSpanReleaseOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePostCoreNetworkSpanReleaseOKUnmanagedReason `json:"reason"`
 }
 
@@ -42582,14 +46343,21 @@ func (s *CorePostCoreNetworkSpanReleaseOKUnmanaged) SetReason(val CorePostCoreNe
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePostCoreNetworkSpanReleaseOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonForeignNetplan CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan      CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable     CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown       CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonLeft           CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePostCoreNetworkSpanReleaseOKUnmanagedReason values.
@@ -42598,6 +46366,9 @@ func (CorePostCoreNetworkSpanReleaseOKUnmanagedReason) AllValues() []CorePostCor
 		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonLeft,
 	}
 }
 
@@ -42609,6 +46380,12 @@ func (s CorePostCoreNetworkSpanReleaseOKUnmanagedReason) MarshalText() ([]byte, 
 	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -42626,6 +46403,15 @@ func (s *CorePostCoreNetworkSpanReleaseOKUnmanagedReason) UnmarshalText(data []b
 		return nil
 	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonLeft
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -52972,7 +56758,9 @@ type CorePutCoreNetworkBoxAddressOK struct {
 	DecoyIps   []string                                       `json:"decoy_ips"`
 	DefaultNtp string                                         `json:"default_ntp"`
 	Interfaces []CorePutCoreNetworkBoxAddressOKInterfacesItem `json:"interfaces"`
-	Management CorePutCoreNetworkBoxAddressOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                        `json:"managed"`
+	Management CorePutCoreNetworkBoxAddressOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePutCoreNetworkBoxAddressOKManagementDrift `json:"management_drift"`
@@ -53011,6 +56799,11 @@ func (s *CorePutCoreNetworkBoxAddressOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePutCoreNetworkBoxAddressOK) GetInterfaces() []CorePutCoreNetworkBoxAddressOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePutCoreNetworkBoxAddressOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -53076,6 +56869,11 @@ func (s *CorePutCoreNetworkBoxAddressOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePutCoreNetworkBoxAddressOK) SetInterfaces(val []CorePutCoreNetworkBoxAddressOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePutCoreNetworkBoxAddressOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -54524,8 +58322,12 @@ type CorePutCoreNetworkBoxAddressOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePutCoreNetworkBoxAddressOKUnmanagedReason `json:"reason"`
 }
 
@@ -54550,14 +58352,21 @@ func (s *CorePutCoreNetworkBoxAddressOKUnmanaged) SetReason(val CorePutCoreNetwo
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePutCoreNetworkBoxAddressOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan CorePutCoreNetworkBoxAddressOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan      CorePutCoreNetworkBoxAddressOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable     CorePutCoreNetworkBoxAddressOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown       CorePutCoreNetworkBoxAddressOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager CorePutCoreNetworkBoxAddressOKUnmanagedReason = "network_manager"
+	CorePutCoreNetworkBoxAddressOKUnmanagedReasonLeft           CorePutCoreNetworkBoxAddressOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePutCoreNetworkBoxAddressOKUnmanagedReason values.
@@ -54566,6 +58375,9 @@ func (CorePutCoreNetworkBoxAddressOKUnmanagedReason) AllValues() []CorePutCoreNe
 		CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager,
+		CorePutCoreNetworkBoxAddressOKUnmanagedReasonLeft,
 	}
 }
 
@@ -54577,6 +58389,12 @@ func (s CorePutCoreNetworkBoxAddressOKUnmanagedReason) MarshalText() ([]byte, er
 	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -54594,6 +58412,15 @@ func (s *CorePutCoreNetworkBoxAddressOKUnmanagedReason) UnmarshalText(data []byt
 		return nil
 	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonLeft:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonLeft
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -54623,7 +58450,9 @@ type CorePutCoreNetworkInterfacesOK struct {
 	DecoyIps   []string                                       `json:"decoy_ips"`
 	DefaultNtp string                                         `json:"default_ntp"`
 	Interfaces []CorePutCoreNetworkInterfacesOKInterfacesItem `json:"interfaces"`
-	Management CorePutCoreNetworkInterfacesOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                        `json:"managed"`
+	Management CorePutCoreNetworkInterfacesOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePutCoreNetworkInterfacesOKManagementDrift `json:"management_drift"`
@@ -54662,6 +58491,11 @@ func (s *CorePutCoreNetworkInterfacesOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePutCoreNetworkInterfacesOK) GetInterfaces() []CorePutCoreNetworkInterfacesOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePutCoreNetworkInterfacesOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -54727,6 +58561,11 @@ func (s *CorePutCoreNetworkInterfacesOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePutCoreNetworkInterfacesOK) SetInterfaces(val []CorePutCoreNetworkInterfacesOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePutCoreNetworkInterfacesOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -56175,8 +60014,12 @@ type CorePutCoreNetworkInterfacesOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePutCoreNetworkInterfacesOKUnmanagedReason `json:"reason"`
 }
 
@@ -56201,14 +60044,21 @@ func (s *CorePutCoreNetworkInterfacesOKUnmanaged) SetReason(val CorePutCoreNetwo
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePutCoreNetworkInterfacesOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan CorePutCoreNetworkInterfacesOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan      CorePutCoreNetworkInterfacesOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable     CorePutCoreNetworkInterfacesOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown       CorePutCoreNetworkInterfacesOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager CorePutCoreNetworkInterfacesOKUnmanagedReason = "network_manager"
+	CorePutCoreNetworkInterfacesOKUnmanagedReasonLeft           CorePutCoreNetworkInterfacesOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePutCoreNetworkInterfacesOKUnmanagedReason values.
@@ -56217,6 +60067,9 @@ func (CorePutCoreNetworkInterfacesOKUnmanagedReason) AllValues() []CorePutCoreNe
 		CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager,
+		CorePutCoreNetworkInterfacesOKUnmanagedReasonLeft,
 	}
 }
 
@@ -56228,6 +60081,12 @@ func (s CorePutCoreNetworkInterfacesOKUnmanagedReason) MarshalText() ([]byte, er
 	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -56245,6 +60104,15 @@ func (s *CorePutCoreNetworkInterfacesOKUnmanagedReason) UnmarshalText(data []byt
 		return nil
 	case CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonLeft:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonLeft
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -56331,7 +60199,9 @@ type CorePutCoreNetworkManagementOK struct {
 	DecoyIps   []string                                       `json:"decoy_ips"`
 	DefaultNtp string                                         `json:"default_ntp"`
 	Interfaces []CorePutCoreNetworkManagementOKInterfacesItem `json:"interfaces"`
-	Management CorePutCoreNetworkManagementOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                        `json:"managed"`
+	Management CorePutCoreNetworkManagementOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePutCoreNetworkManagementOKManagementDrift `json:"management_drift"`
@@ -56370,6 +60240,11 @@ func (s *CorePutCoreNetworkManagementOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePutCoreNetworkManagementOK) GetInterfaces() []CorePutCoreNetworkManagementOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePutCoreNetworkManagementOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -56435,6 +60310,11 @@ func (s *CorePutCoreNetworkManagementOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePutCoreNetworkManagementOK) SetInterfaces(val []CorePutCoreNetworkManagementOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePutCoreNetworkManagementOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -57883,8 +61763,12 @@ type CorePutCoreNetworkManagementOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePutCoreNetworkManagementOKUnmanagedReason `json:"reason"`
 }
 
@@ -57909,14 +61793,21 @@ func (s *CorePutCoreNetworkManagementOKUnmanaged) SetReason(val CorePutCoreNetwo
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePutCoreNetworkManagementOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan CorePutCoreNetworkManagementOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan      CorePutCoreNetworkManagementOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable     CorePutCoreNetworkManagementOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown       CorePutCoreNetworkManagementOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager CorePutCoreNetworkManagementOKUnmanagedReason = "network_manager"
+	CorePutCoreNetworkManagementOKUnmanagedReasonLeft           CorePutCoreNetworkManagementOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePutCoreNetworkManagementOKUnmanagedReason values.
@@ -57925,6 +61816,9 @@ func (CorePutCoreNetworkManagementOKUnmanagedReason) AllValues() []CorePutCoreNe
 		CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager,
+		CorePutCoreNetworkManagementOKUnmanagedReasonLeft,
 	}
 }
 
@@ -57936,6 +61830,12 @@ func (s CorePutCoreNetworkManagementOKUnmanagedReason) MarshalText() ([]byte, er
 	case CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -57953,6 +61853,15 @@ func (s *CorePutCoreNetworkManagementOKUnmanagedReason) UnmarshalText(data []byt
 		return nil
 	case CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonLeft:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonLeft
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -58079,7 +61988,9 @@ type CorePutCoreNetworkNtpOK struct {
 	DecoyIps   []string                                `json:"decoy_ips"`
 	DefaultNtp string                                  `json:"default_ntp"`
 	Interfaces []CorePutCoreNetworkNtpOKInterfacesItem `json:"interfaces"`
-	Management CorePutCoreNetworkNtpOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                 `json:"managed"`
+	Management CorePutCoreNetworkNtpOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePutCoreNetworkNtpOKManagementDrift `json:"management_drift"`
@@ -58118,6 +62029,11 @@ func (s *CorePutCoreNetworkNtpOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePutCoreNetworkNtpOK) GetInterfaces() []CorePutCoreNetworkNtpOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePutCoreNetworkNtpOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -58183,6 +62099,11 @@ func (s *CorePutCoreNetworkNtpOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePutCoreNetworkNtpOK) SetInterfaces(val []CorePutCoreNetworkNtpOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePutCoreNetworkNtpOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -59631,8 +63552,12 @@ type CorePutCoreNetworkNtpOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePutCoreNetworkNtpOKUnmanagedReason `json:"reason"`
 }
 
@@ -59657,14 +63582,21 @@ func (s *CorePutCoreNetworkNtpOKUnmanaged) SetReason(val CorePutCoreNetworkNtpOK
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePutCoreNetworkNtpOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan CorePutCoreNetworkNtpOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan      CorePutCoreNetworkNtpOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable     CorePutCoreNetworkNtpOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown       CorePutCoreNetworkNtpOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager CorePutCoreNetworkNtpOKUnmanagedReason = "network_manager"
+	CorePutCoreNetworkNtpOKUnmanagedReasonLeft           CorePutCoreNetworkNtpOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePutCoreNetworkNtpOKUnmanagedReason values.
@@ -59673,6 +63605,9 @@ func (CorePutCoreNetworkNtpOKUnmanagedReason) AllValues() []CorePutCoreNetworkNt
 		CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager,
+		CorePutCoreNetworkNtpOKUnmanagedReasonLeft,
 	}
 }
 
@@ -59684,6 +63619,12 @@ func (s CorePutCoreNetworkNtpOKUnmanagedReason) MarshalText() ([]byte, error) {
 	case CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -59701,6 +63642,15 @@ func (s *CorePutCoreNetworkNtpOKUnmanagedReason) UnmarshalText(data []byte) erro
 		return nil
 	case CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonLeft:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonLeft
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -59781,7 +63731,9 @@ type CorePutCoreNetworkSpanOK struct {
 	DecoyIps   []string                                 `json:"decoy_ips"`
 	DefaultNtp string                                   `json:"default_ntp"`
 	Interfaces []CorePutCoreNetworkSpanOKInterfacesItem `json:"interfaces"`
-	Management CorePutCoreNetworkSpanOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                  `json:"managed"`
+	Management CorePutCoreNetworkSpanOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePutCoreNetworkSpanOKManagementDrift `json:"management_drift"`
@@ -59820,6 +63772,11 @@ func (s *CorePutCoreNetworkSpanOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePutCoreNetworkSpanOK) GetInterfaces() []CorePutCoreNetworkSpanOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePutCoreNetworkSpanOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -59885,6 +63842,11 @@ func (s *CorePutCoreNetworkSpanOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePutCoreNetworkSpanOK) SetInterfaces(val []CorePutCoreNetworkSpanOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePutCoreNetworkSpanOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -61333,8 +65295,12 @@ type CorePutCoreNetworkSpanOKUnmanaged struct {
 	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
 	Reason CorePutCoreNetworkSpanOKUnmanagedReason `json:"reason"`
 }
 
@@ -61359,14 +65325,21 @@ func (s *CorePutCoreNetworkSpanOKUnmanaged) SetReason(val CorePutCoreNetworkSpan
 }
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
-// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
 type CorePutCoreNetworkSpanOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan CorePutCoreNetworkSpanOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan      CorePutCoreNetworkSpanOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable     CorePutCoreNetworkSpanOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown       CorePutCoreNetworkSpanOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager CorePutCoreNetworkSpanOKUnmanagedReason = "network_manager"
+	CorePutCoreNetworkSpanOKUnmanagedReasonLeft           CorePutCoreNetworkSpanOKUnmanagedReason = "left"
 )
 
 // AllValues returns all CorePutCoreNetworkSpanOKUnmanagedReason values.
@@ -61375,6 +65348,9 @@ func (CorePutCoreNetworkSpanOKUnmanagedReason) AllValues() []CorePutCoreNetworkS
 		CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager,
+		CorePutCoreNetworkSpanOKUnmanagedReasonLeft,
 	}
 }
 
@@ -61386,6 +65362,12 @@ func (s CorePutCoreNetworkSpanOKUnmanagedReason) MarshalText() ([]byte, error) {
 	case CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonLeft:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -61403,6 +65385,15 @@ func (s *CorePutCoreNetworkSpanOKUnmanagedReason) UnmarshalText(data []byte) err
 		return nil
 	case CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonLeft:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonLeft
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -90171,8 +94162,9 @@ type FeedsGetFeedsCveIDOK struct {
 	// on no exploited list.
 	Matched  []FeedsGetFeedsCveIDOKMatchedItem `json:"matched"`
 	Modified NilString                         `json:"modified"`
-	// Devices that run the product but that the platform rules of the findings prove are not affected;
-	// left out of matched.
+	// Devices left out of matched because the findings decided them: the platform rules prove them not
+	// affected, or a device matched by its vendor only that the findings checked and hold neither a
+	// finding nor a question of the CVE for (its own lines decided it).
 	NotAffected  int         `json:"not_affected"`
 	NvdCheckedAt NilDateTime `json:"nvd_checked_at"`
 	// NVD's vulnStatus ("Analyzed", "Deferred" …); null until NVD answered.
@@ -129174,8 +133166,8 @@ type FindingsGetFindingsOverviewOKPossible struct {
 	// possible.
 	OlderBuild int `json:"older_build"`
 	// Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an
-	// older build, those waiting for the distribution and those an update their line needs covers
-	// (deferred).
+	// older build, those waiting for the distribution, those an update their line needs covers (deferred)
+	// and those of a line with no version (version_waiting).
 	Possible int `json:"possible"`
 	// AI proposals waiting for a person.
 	Proposals int `json:"proposals"`
@@ -129189,13 +133181,9 @@ type FindingsGetFindingsOverviewOKPossible struct {
 	// deferred ones not (a check leaves a line every device's row of which is deferred): what the "Check
 	// possible with AI" button counts.
 	Unchecked int `json:"unchecked"`
-	// Possible CVEs that wait for a Windows line's monthly update revision (undecided
-	// windows_patch_level): not in possible, its causes or the rows; windows_patch_waiting stands for them.
-	WindowsPatch int `json:"windows_patch"`
-	// Of windows_patch, one entry per device, the devices with the most exploited CVEs first; empty when
-	// none. Needs review, the device badge and Home count each entry as one item to review: Home never
-	// says all clear while one exists.
-	WindowsPatchWaiting []FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem `json:"windows_patch_waiting"`
+	// The lines with no version, one entry each, the most exploited first: their CVEs are in none of the
+	// counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown).
+	VersionWaiting []FindingsGetFindingsOverviewOKPossibleVersionWaitingItem `json:"version_waiting"`
 }
 
 // GetCauses returns the value of Causes.
@@ -129253,14 +133241,9 @@ func (s *FindingsGetFindingsOverviewOKPossible) GetUnchecked() int {
 	return s.Unchecked
 }
 
-// GetWindowsPatch returns the value of WindowsPatch.
-func (s *FindingsGetFindingsOverviewOKPossible) GetWindowsPatch() int {
-	return s.WindowsPatch
-}
-
-// GetWindowsPatchWaiting returns the value of WindowsPatchWaiting.
-func (s *FindingsGetFindingsOverviewOKPossible) GetWindowsPatchWaiting() []FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem {
-	return s.WindowsPatchWaiting
+// GetVersionWaiting returns the value of VersionWaiting.
+func (s *FindingsGetFindingsOverviewOKPossible) GetVersionWaiting() []FindingsGetFindingsOverviewOKPossibleVersionWaitingItem {
+	return s.VersionWaiting
 }
 
 // SetCauses sets the value of Causes.
@@ -129318,14 +133301,9 @@ func (s *FindingsGetFindingsOverviewOKPossible) SetUnchecked(val int) {
 	s.Unchecked = val
 }
 
-// SetWindowsPatch sets the value of WindowsPatch.
-func (s *FindingsGetFindingsOverviewOKPossible) SetWindowsPatch(val int) {
-	s.WindowsPatch = val
-}
-
-// SetWindowsPatchWaiting sets the value of WindowsPatchWaiting.
-func (s *FindingsGetFindingsOverviewOKPossible) SetWindowsPatchWaiting(val []FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) {
-	s.WindowsPatchWaiting = val
+// SetVersionWaiting sets the value of VersionWaiting.
+func (s *FindingsGetFindingsOverviewOKPossible) SetVersionWaiting(val []FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) {
+	s.VersionWaiting = val
 }
 
 // The possible CVEs of possible by cause; every cause of the list is present.
@@ -129648,147 +133626,573 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Set
 	s.Name = val
 }
 
-// One device whose Windows build is known without its monthly update: "Vedette knows this machine's
-// Windows build (10.0.26100) but not its monthly update, so it cannot check 47 CVEs (12 exploited)".
-// The agent, or the full build a person types, decides them.
-type FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem struct {
-	// The version the Windows line states, a build without its monthly update revision ("10.0.26100");
-	// empty for a question asked before it was recorded.
+// One software line waiting for its version (or a Windows line for its monthly update revision): one
+// item ("add its version"), never one possible CVE per CVE its version would decide. Derived when
+// read, nothing stored.
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItem struct {
+	// Windows_revision: the build the line states ("10.0.26100"); empty otherwise.
 	Build string `json:"build"`
-	// The CVEs that wait for the update revision on this device, each once.
-	Count  int                                                                `json:"count"`
-	Device FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice `json:"device"`
-	// The CVEs of count on an exploited list, by name: CISA KEV's first, then VulnCheck KEV's, the newest
-	// first in each.
-	ExploitedCves []FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem `json:"exploited_cves"`
-	// The release the build is ("Windows 11 24H2"), or its client and its server release when the read
-	// cannot tell them apart ("Windows 11 24H2", "Windows Server 2025"); empty when Vedette knows none.
+	// The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not
+	// in possible, its causes, the device badge or the audit).
+	Count  int                                                           `json:"count"`
+	Device FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice `json:"device"`
+	// Of count, the exploited CVEs whose rows list every version of the product as affected
+	// (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then
+	// VulnCheck KEV's, each by id; empty when none.
+	EveryVersion []string `json:"every_version"`
+	// How many of count are on an exploited list.
+	Exploited int `json:"exploited"`
+	// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+	// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+	// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+	// gives the full build.
+	Reason FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason `json:"reason"`
+	// Windows_revision: the release the build is ("Windows 11 24H2"), or its client and its server release
+	// when the read cannot tell them apart; empty otherwise or when Vedette knows none.
 	Releases []string `json:"releases"`
+	// The line with no version (version null); null for the device's own firmware, whose version is set on
+	// the device.
+	Software NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware `json:"software"`
 }
 
 // GetBuild returns the value of Build.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) GetBuild() string {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetBuild() string {
 	return s.Build
 }
 
 // GetCount returns the value of Count.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) GetCount() int {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetCount() int {
 	return s.Count
 }
 
 // GetDevice returns the value of Device.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) GetDevice() FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetDevice() FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice {
 	return s.Device
 }
 
-// GetExploitedCves returns the value of ExploitedCves.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) GetExploitedCves() []FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem {
-	return s.ExploitedCves
+// GetEveryVersion returns the value of EveryVersion.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetEveryVersion() []string {
+	return s.EveryVersion
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetReason returns the value of Reason.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetReason() FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason {
+	return s.Reason
 }
 
 // GetReleases returns the value of Releases.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) GetReleases() []string {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetReleases() []string {
 	return s.Releases
 }
 
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetSoftware() NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware {
+	return s.Software
+}
+
 // SetBuild sets the value of Build.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) SetBuild(val string) {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetBuild(val string) {
 	s.Build = val
 }
 
 // SetCount sets the value of Count.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) SetCount(val int) {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetCount(val int) {
 	s.Count = val
 }
 
 // SetDevice sets the value of Device.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) SetDevice(val FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetDevice(val FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) {
 	s.Device = val
 }
 
-// SetExploitedCves sets the value of ExploitedCves.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) SetExploitedCves(val []FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) {
-	s.ExploitedCves = val
+// SetEveryVersion sets the value of EveryVersion.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetEveryVersion(val []string) {
+	s.EveryVersion = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetReason sets the value of Reason.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetReason(val FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) {
+	s.Reason = val
 }
 
 // SetReleases sets the value of Releases.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItem) SetReleases(val []string) {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetReleases(val []string) {
 	s.Releases = val
 }
 
-type FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice struct {
-	ID string `json:"id"`
-	// The name the Devices page shows.
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetSoftware(val NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) {
+	s.Software = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice struct {
+	// False = "Not added yet": nobody added this device; its card offers Add device and Ignore.
+	Added bool   `json:"added"`
+	ID    string `json:"id"`
+	// A person ignored the device: its findings are left out of every list and count except the Ignored
+	// devices tab.
+	Ignored bool `json:"ignored"`
+	// Null when the device has no IP address.
+	IP   NilString                                                         `json:"ip"`
+	Kind FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind `json:"kind"`
+	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic `json:"public"`
+}
+
+// GetAdded returns the value of Added.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetAdded() bool {
+	return s.Added
 }
 
 // GetID returns the value of ID.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) GetID() string {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetID() string {
 	return s.ID
 }
 
+// GetIgnored returns the value of Ignored.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetIgnored() bool {
+	return s.Ignored
+}
+
+// GetIP returns the value of IP.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetIP() NilString {
+	return s.IP
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetKind() FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind {
+	return s.Kind
+}
+
 // GetName returns the value of Name.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) GetName() string {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetPublic() NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic {
+	return s.Public
+}
+
+// SetAdded sets the value of Added.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
 // SetID sets the value of ID.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) SetID(val string) {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetID(val string) {
 	s.ID = val
 }
 
+// SetIgnored sets the value of Ignored.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetIgnored(val bool) {
+	s.Ignored = val
+}
+
+// SetIP sets the value of IP.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetIP(val NilString) {
+	s.IP = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetKind(val FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) {
+	s.Kind = val
+}
+
 // SetName sets the value of Name.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemDevice) SetName(val string) {
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetName(val string) {
 	s.Name = val
 }
 
-type FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem struct {
-	Cve string `json:"cve"`
-	// The exploited list that named it when it was asked; null when not recorded.
-	List NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList `json:"list"`
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetPublic(val NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) {
+	s.Public = val
 }
 
-// GetCve returns the value of Cve.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) GetCve() string {
-	return s.Cve
-}
-
-// GetList returns the value of List.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) GetList() NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList {
-	return s.List
-}
-
-// SetCve sets the value of Cve.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) SetCve(val string) {
-	s.Cve = val
-}
-
-// SetList sets the value of List.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItem) SetList(val NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) {
-	s.List = val
-}
-
-type FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList string
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind string
 
 const (
-	FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListCisa      FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList = "cisa"
-	FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListVulncheck FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList = "vulncheck"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "router"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "switch"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem               FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "modem"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan               FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "sd_wan"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "load_balancer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController   FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "network_controller"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall            FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "firewall"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "vpn_gateway"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "ids_sensor"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy               FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "proxy"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp                  FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "ap"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController  FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "wireless_controller"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "wifi_extender"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode            FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "mesh_node"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "server"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "virtual_machine"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "hypervisor"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "bmc"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController    FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "domain_controller"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "mail_server"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "database_server"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "backup_server"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc                  FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "pc"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "laptop"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "workstation"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "thin_client"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "pos_terminal"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk               FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "kiosk"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smartphone"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "tablet"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smartwatch"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "printer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "mfp"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "scanner"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "label_printer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "receipt_printer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "plotter"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "3d_printer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "camera"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "nvr"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "dvr"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "video_encoder"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell            FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "doorbell"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing   FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "video_conferencing"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "ip_phone"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "pbx"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "voip_adapter"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "voip_gateway"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone     FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "conference_phone"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom            FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "intercom"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "nas"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "san"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance     FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "backup_appliance"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "tape_library"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "iot"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_tv"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "media_player"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_speaker"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "game_console"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_plug"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_light"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub            FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_hub"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "thermostat"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "projector"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "digital_signage"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "single_board_computer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_appliance"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "robot_vacuum"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "wireless_bridge"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "plc"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "hmi"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "rtu"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "scada_server"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch    FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "industrial_switch"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "ups"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "pdu"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl       FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "access_control"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "time_clock"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "alarm_panel"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "hvac_controller"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController  FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "building_controller"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "power_meter"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor  FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "environment_monitor"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "ev_charger"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter       FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "solar_inverter"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice       FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "medical_device"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "web"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "cloud_service"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "unknown"
 )
 
-// AllValues returns all FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList values.
-func (FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) AllValues() []FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList {
-	return []FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList{
-		FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListCisa,
-		FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListVulncheck,
+// AllValues returns all FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind values.
+func (FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) AllValues() []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind {
+	return []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind{
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) MarshalText() ([]byte, error) {
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListCisa:
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter:
 		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListVulncheck:
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -129796,17 +134200,441 @@ func (s FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCve
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList(data) {
-	case FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListCisa:
-		*s = FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListCisa
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind(data) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter
 		return nil
-	case FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListVulncheck:
-		*s = FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemListVulncheck
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic struct {
+	Kind FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) GetKind() FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) SetKind(val FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP     FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind = "ip"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind values.
+func (FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) AllValues() []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind {
+	return []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind{
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind(data) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+// gives the full build.
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason string
+
+const (
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason = "version"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason = "windows_revision"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason values.
+func (FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) AllValues() []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason {
+	return []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason{
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason(data) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware struct {
+	// The software line of the device (inventory).
+	ID string `json:"id"`
+	// Display name, as on the device page.
+	Name string `json:"name"`
+	// The version the match compared.
+	Version NilString `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) GetVersion() NilString {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) SetVersion(val NilString) {
+	s.Version = val
 }
 
 type FindingsGetFindingsPossibleAuditOK struct {
@@ -129833,11 +134661,11 @@ type FindingsGetFindingsPossibleAuditOKGroupsItem struct {
 	// version typed on the line decides it). version_from_network: only a version read from the network,
 	// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
 	// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
-	// stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry
-	// instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges
-	// only under other CVEs, none in what it says of this one. The distribution's silence on its own
-	// package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the
-	// distribution states it is still triaging the CVE for this package and release),
+	// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+	// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+	// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+	// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+	// distro_triage (the distribution states it is still triaging the CVE for this package and release),
 	// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
 	// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
 	// distribution).
@@ -129880,11 +134708,11 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItem) SetReason(val FindingsGet
 // version typed on the line decides it). version_from_network: only a version read from the network,
 // which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
 // the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
-// stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry
-// instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges
-// only under other CVEs, none in what it says of this one. The distribution's silence on its own
-// package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the
-// distribution states it is still triaging the CVE for this package and release),
+// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+// distro_triage (the distribution states it is still triaging the CVE for this package and release),
 // distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
 // only), distro_other_build (its row is about another build), distro_no_data (no security data of that
 // distribution).
@@ -130448,8 +135276,8 @@ type FindingsGetFindingsPossibleOKCounts struct {
 	// possible.
 	OlderBuild int `json:"older_build"`
 	// Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an
-	// older build, those waiting for the distribution and those an update their line needs covers
-	// (deferred).
+	// older build, those waiting for the distribution, those an update their line needs covers (deferred)
+	// and those of a line with no version (version_waiting).
 	Possible int `json:"possible"`
 	// AI proposals waiting for a person.
 	Proposals int `json:"proposals"`
@@ -130463,13 +135291,9 @@ type FindingsGetFindingsPossibleOKCounts struct {
 	// deferred ones not (a check leaves a line every device's row of which is deferred): what the "Check
 	// possible with AI" button counts.
 	Unchecked int `json:"unchecked"`
-	// Possible CVEs that wait for a Windows line's monthly update revision (undecided
-	// windows_patch_level): not in possible, its causes or the rows; windows_patch_waiting stands for them.
-	WindowsPatch int `json:"windows_patch"`
-	// Of windows_patch, one entry per device, the devices with the most exploited CVEs first; empty when
-	// none. Needs review, the device badge and Home count each entry as one item to review: Home never
-	// says all clear while one exists.
-	WindowsPatchWaiting []FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem `json:"windows_patch_waiting"`
+	// The lines with no version, one entry each, the most exploited first: their CVEs are in none of the
+	// counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown).
+	VersionWaiting []FindingsGetFindingsPossibleOKCountsVersionWaitingItem `json:"version_waiting"`
 }
 
 // GetCauses returns the value of Causes.
@@ -130527,14 +135351,9 @@ func (s *FindingsGetFindingsPossibleOKCounts) GetUnchecked() int {
 	return s.Unchecked
 }
 
-// GetWindowsPatch returns the value of WindowsPatch.
-func (s *FindingsGetFindingsPossibleOKCounts) GetWindowsPatch() int {
-	return s.WindowsPatch
-}
-
-// GetWindowsPatchWaiting returns the value of WindowsPatchWaiting.
-func (s *FindingsGetFindingsPossibleOKCounts) GetWindowsPatchWaiting() []FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem {
-	return s.WindowsPatchWaiting
+// GetVersionWaiting returns the value of VersionWaiting.
+func (s *FindingsGetFindingsPossibleOKCounts) GetVersionWaiting() []FindingsGetFindingsPossibleOKCountsVersionWaitingItem {
+	return s.VersionWaiting
 }
 
 // SetCauses sets the value of Causes.
@@ -130592,14 +135411,9 @@ func (s *FindingsGetFindingsPossibleOKCounts) SetUnchecked(val int) {
 	s.Unchecked = val
 }
 
-// SetWindowsPatch sets the value of WindowsPatch.
-func (s *FindingsGetFindingsPossibleOKCounts) SetWindowsPatch(val int) {
-	s.WindowsPatch = val
-}
-
-// SetWindowsPatchWaiting sets the value of WindowsPatchWaiting.
-func (s *FindingsGetFindingsPossibleOKCounts) SetWindowsPatchWaiting(val []FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) {
-	s.WindowsPatchWaiting = val
+// SetVersionWaiting sets the value of VersionWaiting.
+func (s *FindingsGetFindingsPossibleOKCounts) SetVersionWaiting(val []FindingsGetFindingsPossibleOKCountsVersionWaitingItem) {
+	s.VersionWaiting = val
 }
 
 // The possible CVEs of possible by cause; every cause of the list is present.
@@ -130922,147 +135736,573 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetNa
 	s.Name = val
 }
 
-// One device whose Windows build is known without its monthly update: "Vedette knows this machine's
-// Windows build (10.0.26100) but not its monthly update, so it cannot check 47 CVEs (12 exploited)".
-// The agent, or the full build a person types, decides them.
-type FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem struct {
-	// The version the Windows line states, a build without its monthly update revision ("10.0.26100");
-	// empty for a question asked before it was recorded.
+// One software line waiting for its version (or a Windows line for its monthly update revision): one
+// item ("add its version"), never one possible CVE per CVE its version would decide. Derived when
+// read, nothing stored.
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItem struct {
+	// Windows_revision: the build the line states ("10.0.26100"); empty otherwise.
 	Build string `json:"build"`
-	// The CVEs that wait for the update revision on this device, each once.
-	Count  int                                                              `json:"count"`
-	Device FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice `json:"device"`
-	// The CVEs of count on an exploited list, by name: CISA KEV's first, then VulnCheck KEV's, the newest
-	// first in each.
-	ExploitedCves []FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem `json:"exploited_cves"`
-	// The release the build is ("Windows 11 24H2"), or its client and its server release when the read
-	// cannot tell them apart ("Windows 11 24H2", "Windows Server 2025"); empty when Vedette knows none.
+	// The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not
+	// in possible, its causes, the device badge or the audit).
+	Count  int                                                         `json:"count"`
+	Device FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice `json:"device"`
+	// Of count, the exploited CVEs whose rows list every version of the product as affected
+	// (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then
+	// VulnCheck KEV's, each by id; empty when none.
+	EveryVersion []string `json:"every_version"`
+	// How many of count are on an exploited list.
+	Exploited int `json:"exploited"`
+	// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+	// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+	// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+	// gives the full build.
+	Reason FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason `json:"reason"`
+	// Windows_revision: the release the build is ("Windows 11 24H2"), or its client and its server release
+	// when the read cannot tell them apart; empty otherwise or when Vedette knows none.
 	Releases []string `json:"releases"`
+	// The line with no version (version null); null for the device's own firmware, whose version is set on
+	// the device.
+	Software NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware `json:"software"`
 }
 
 // GetBuild returns the value of Build.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) GetBuild() string {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetBuild() string {
 	return s.Build
 }
 
 // GetCount returns the value of Count.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) GetCount() int {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetCount() int {
 	return s.Count
 }
 
 // GetDevice returns the value of Device.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) GetDevice() FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetDevice() FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice {
 	return s.Device
 }
 
-// GetExploitedCves returns the value of ExploitedCves.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) GetExploitedCves() []FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem {
-	return s.ExploitedCves
+// GetEveryVersion returns the value of EveryVersion.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetEveryVersion() []string {
+	return s.EveryVersion
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetReason returns the value of Reason.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetReason() FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason {
+	return s.Reason
 }
 
 // GetReleases returns the value of Releases.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) GetReleases() []string {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetReleases() []string {
 	return s.Releases
 }
 
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetSoftware() NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware {
+	return s.Software
+}
+
 // SetBuild sets the value of Build.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) SetBuild(val string) {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetBuild(val string) {
 	s.Build = val
 }
 
 // SetCount sets the value of Count.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) SetCount(val int) {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetCount(val int) {
 	s.Count = val
 }
 
 // SetDevice sets the value of Device.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) SetDevice(val FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetDevice(val FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) {
 	s.Device = val
 }
 
-// SetExploitedCves sets the value of ExploitedCves.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) SetExploitedCves(val []FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) {
-	s.ExploitedCves = val
+// SetEveryVersion sets the value of EveryVersion.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetEveryVersion(val []string) {
+	s.EveryVersion = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetReason sets the value of Reason.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetReason(val FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) {
+	s.Reason = val
 }
 
 // SetReleases sets the value of Releases.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItem) SetReleases(val []string) {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetReleases(val []string) {
 	s.Releases = val
 }
 
-type FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice struct {
-	ID string `json:"id"`
-	// The name the Devices page shows.
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetSoftware(val NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) {
+	s.Software = val
+}
+
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice struct {
+	// False = "Not added yet": nobody added this device; its card offers Add device and Ignore.
+	Added bool   `json:"added"`
+	ID    string `json:"id"`
+	// A person ignored the device: its findings are left out of every list and count except the Ignored
+	// devices tab.
+	Ignored bool `json:"ignored"`
+	// Null when the device has no IP address.
+	IP   NilString                                                       `json:"ip"`
+	Kind FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind `json:"kind"`
+	// The name the Devices page shows; never the internal id.
 	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic `json:"public"`
+}
+
+// GetAdded returns the value of Added.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetAdded() bool {
+	return s.Added
 }
 
 // GetID returns the value of ID.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) GetID() string {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetID() string {
 	return s.ID
 }
 
+// GetIgnored returns the value of Ignored.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetIgnored() bool {
+	return s.Ignored
+}
+
+// GetIP returns the value of IP.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetIP() NilString {
+	return s.IP
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetKind() FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind {
+	return s.Kind
+}
+
 // GetName returns the value of Name.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) GetName() string {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetName() string {
 	return s.Name
 }
 
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetPublic() NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic {
+	return s.Public
+}
+
+// SetAdded sets the value of Added.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
 // SetID sets the value of ID.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) SetID(val string) {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetID(val string) {
 	s.ID = val
 }
 
+// SetIgnored sets the value of Ignored.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetIgnored(val bool) {
+	s.Ignored = val
+}
+
+// SetIP sets the value of IP.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetIP(val NilString) {
+	s.IP = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetKind(val FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) {
+	s.Kind = val
+}
+
 // SetName sets the value of Name.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemDevice) SetName(val string) {
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetName(val string) {
 	s.Name = val
 }
 
-type FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem struct {
-	Cve string `json:"cve"`
-	// The exploited list that named it when it was asked; null when not recorded.
-	List NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList `json:"list"`
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetPublic(val NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) {
+	s.Public = val
 }
 
-// GetCve returns the value of Cve.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) GetCve() string {
-	return s.Cve
-}
-
-// GetList returns the value of List.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) GetList() NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList {
-	return s.List
-}
-
-// SetCve sets the value of Cve.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) SetCve(val string) {
-	s.Cve = val
-}
-
-// SetList sets the value of List.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItem) SetList(val NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) {
-	s.List = val
-}
-
-type FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList string
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind string
 
 const (
-	FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListCisa      FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList = "cisa"
-	FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListVulncheck FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList = "vulncheck"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "router"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "switch"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem               FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "modem"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan               FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "sd_wan"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "load_balancer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController   FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "network_controller"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall            FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "firewall"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "vpn_gateway"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "ids_sensor"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy               FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "proxy"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp                  FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "ap"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController  FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "wireless_controller"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "wifi_extender"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode            FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "mesh_node"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "server"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "virtual_machine"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "hypervisor"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "bmc"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController    FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "domain_controller"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "mail_server"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "database_server"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "backup_server"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc                  FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "pc"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "laptop"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "workstation"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "thin_client"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "pos_terminal"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk               FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "kiosk"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smartphone"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "tablet"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smartwatch"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "printer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "mfp"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "scanner"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "label_printer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "receipt_printer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "plotter"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "3d_printer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "camera"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "nvr"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "dvr"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "video_encoder"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell            FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "doorbell"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing   FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "video_conferencing"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "ip_phone"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "pbx"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "voip_adapter"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "voip_gateway"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone     FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "conference_phone"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom            FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "intercom"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "nas"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "san"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance     FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "backup_appliance"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "tape_library"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "iot"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_tv"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "media_player"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_speaker"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "game_console"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_plug"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_light"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub            FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_hub"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "thermostat"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "projector"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "digital_signage"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "single_board_computer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_appliance"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "robot_vacuum"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "wireless_bridge"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "plc"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "hmi"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "rtu"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "scada_server"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch    FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "industrial_switch"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "ups"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "pdu"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl       FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "access_control"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "time_clock"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "alarm_panel"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "hvac_controller"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController  FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "building_controller"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "power_meter"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor  FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "environment_monitor"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "ev_charger"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter       FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "solar_inverter"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice       FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "medical_device"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "web"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "cloud_service"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "unknown"
 )
 
-// AllValues returns all FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList values.
-func (FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) AllValues() []FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList {
-	return []FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList{
-		FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListCisa,
-		FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListVulncheck,
+// AllValues returns all FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind values.
+func (FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) AllValues() []FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind {
+	return []FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind{
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) MarshalText() ([]byte, error) {
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListCisa:
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter:
 		return []byte(s), nil
-	case FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListVulncheck:
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -131070,17 +136310,441 @@ func (s FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesI
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) UnmarshalText(data []byte) error {
-	switch FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList(data) {
-	case FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListCisa:
-		*s = FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListCisa
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind(data) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter
 		return nil
-	case FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListVulncheck:
-		*s = FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemListVulncheck
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic struct {
+	Kind FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) GetKind() FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) SetKind(val FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP     FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind = "ip"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind values.
+func (FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) AllValues() []FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind {
+	return []FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind{
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind(data) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+// gives the full build.
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason string
+
+const (
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion         FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason = "version"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason = "windows_revision"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason values.
+func (FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) AllValues() []FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason {
+	return []FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason{
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason(data) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware struct {
+	// The software line of the device (inventory).
+	ID string `json:"id"`
+	// Display name, as on the device page.
+	Name string `json:"name"`
+	// The version the match compared.
+	Version NilString `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) GetVersion() NilString {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) SetVersion(val NilString) {
+	s.Version = val
 }
 
 // One possible CVE of one software line of one device.
@@ -134751,11 +140415,11 @@ type FindingsGetFindingsPossibleOKItemsItemUndecided struct {
 	// version typed on the line decides it). version_from_network: only a version read from the network,
 	// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
 	// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
-	// stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry
-	// instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges
-	// only under other CVEs, none in what it says of this one. The distribution's silence on its own
-	// package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the
-	// distribution states it is still triaging the CVE for this package and release),
+	// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+	// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+	// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+	// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+	// distro_triage (the distribution states it is still triaging the CVE for this package and release),
 	// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
 	// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
 	// distribution).
@@ -134812,11 +140476,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecided) SetURL(val OptString) 
 // version typed on the line decides it). version_from_network: only a version read from the network,
 // which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
 // the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
-// stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry
-// instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges
-// only under other CVEs, none in what it says of this one. The distribution's silence on its own
-// package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the
-// distribution states it is still triaging the CVE for this package and release),
+// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+// distro_triage (the distribution states it is still triaging the CVE for this package and release),
 // distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
 // only), distro_other_build (its row is about another build), distro_no_data (no security data of that
 // distribution).
@@ -140351,11 +146015,11 @@ type FindingsGetFindingsReviewOKItemsItemUndecided struct {
 	// version typed on the line decides it). version_from_network: only a version read from the network,
 	// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
 	// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
-	// stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry
-	// instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges
-	// only under other CVEs, none in what it says of this one. The distribution's silence on its own
-	// package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the
-	// distribution states it is still triaging the CVE for this package and release),
+	// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+	// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+	// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+	// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+	// distro_triage (the distribution states it is still triaging the CVE for this package and release),
 	// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
 	// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
 	// distribution).
@@ -140412,11 +146076,11 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecided) SetURL(val OptString) {
 // version typed on the line decides it). version_from_network: only a version read from the network,
 // which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
 // the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
-// stated without: never a finding or a proof, counted in its device's windows_patch_waiting entry
-// instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges
-// only under other CVEs, none in what it says of this one. The distribution's silence on its own
-// package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the
-// distribution states it is still triaging the CVE for this package and release),
+// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+// distro_triage (the distribution states it is still triaging the CVE for this package and release),
 // distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
 // only), distro_other_build (its row is about another build), distro_no_data (no security data of that
 // distribution).
@@ -185901,7 +191565,9 @@ type InventoryGetInventoryDevicesIDOKCheck struct {
 	// software line arrives.
 	Muted bool `json:"muted"`
 	// Cannot_check only: version_unknown = maker and model or a product is known, only the version is
-	// missing (amber); nothing_known = nothing is known about what runs on it (grey).
+	// missing (amber); not_matched = a version is known (every software line has one, or with no line the
+	// OS the device or a person states), but no entry of the vulnerability data names that product
+	// (amber); nothing_known = nothing is known about what runs on it (grey).
 	Reason NilInventoryGetInventoryDevicesIDOKCheckReason `json:"reason"`
 	// Checking = its match has not finished (an event waits, or it has never been checked); checked =
 	// matched, with or without findings; cannot_check = matched and nothing has a version to match;
@@ -185965,6 +191631,7 @@ type InventoryGetInventoryDevicesIDOKCheckReason string
 const (
 	InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown InventoryGetInventoryDevicesIDOKCheckReason = "version_unknown"
 	InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown   InventoryGetInventoryDevicesIDOKCheckReason = "nothing_known"
+	InventoryGetInventoryDevicesIDOKCheckReasonNotMatched     InventoryGetInventoryDevicesIDOKCheckReason = "not_matched"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKCheckReason values.
@@ -185972,6 +191639,7 @@ func (InventoryGetInventoryDevicesIDOKCheckReason) AllValues() []InventoryGetInv
 	return []InventoryGetInventoryDevicesIDOKCheckReason{
 		InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown,
 		InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown,
+		InventoryGetInventoryDevicesIDOKCheckReasonNotMatched,
 	}
 }
 
@@ -185981,6 +191649,8 @@ func (s InventoryGetInventoryDevicesIDOKCheckReason) MarshalText() ([]byte, erro
 	case InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKCheckReasonNotMatched:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -185995,6 +191665,9 @@ func (s *InventoryGetInventoryDevicesIDOKCheckReason) UnmarshalText(data []byte)
 		return nil
 	case InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown:
 		*s = InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown
+		return nil
+	case InventoryGetInventoryDevicesIDOKCheckReasonNotMatched:
+		*s = InventoryGetInventoryDevicesIDOKCheckReasonNotMatched
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -190560,7 +196233,9 @@ type InventoryGetInventoryDevicesOKItemsItemCheck struct {
 	// software line arrives.
 	Muted bool `json:"muted"`
 	// Cannot_check only: version_unknown = maker and model or a product is known, only the version is
-	// missing (amber); nothing_known = nothing is known about what runs on it (grey).
+	// missing (amber); not_matched = a version is known (every software line has one, or with no line the
+	// OS the device or a person states), but no entry of the vulnerability data names that product
+	// (amber); nothing_known = nothing is known about what runs on it (grey).
 	Reason NilInventoryGetInventoryDevicesOKItemsItemCheckReason `json:"reason"`
 	// Checking = its match has not finished (an event waits, or it has never been checked); checked =
 	// matched, with or without findings; cannot_check = matched and nothing has a version to match;
@@ -190624,6 +196299,7 @@ type InventoryGetInventoryDevicesOKItemsItemCheckReason string
 const (
 	InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown InventoryGetInventoryDevicesOKItemsItemCheckReason = "version_unknown"
 	InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown   InventoryGetInventoryDevicesOKItemsItemCheckReason = "nothing_known"
+	InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched     InventoryGetInventoryDevicesOKItemsItemCheckReason = "not_matched"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemCheckReason values.
@@ -190631,6 +196307,7 @@ func (InventoryGetInventoryDevicesOKItemsItemCheckReason) AllValues() []Inventor
 	return []InventoryGetInventoryDevicesOKItemsItemCheckReason{
 		InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown,
 		InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown,
+		InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched,
 	}
 }
 
@@ -190640,6 +196317,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemCheckReason) MarshalText() ([]byt
 	case InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -190654,6 +196333,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheckReason) UnmarshalText(data 
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown:
 		*s = InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched:
+		*s = InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -203726,7 +209408,10 @@ type InventoryPostInventoryDevicesIDSoftwareReq struct {
 	// Product from the catalog; leave blank when entering vendor + product manually.
 	CatalogID OptString `json:"catalog_id"`
 	Product   OptString `json:"product"`
-	// Entered manually when the product is not found; matched by vendor.
+	// Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the
+	// device is added with that maker and no software line, so nothing is matched and it reads as not
+	// checked until what it runs is added; it then needs an ip or a name and no version (400
+	// incomplete_product).
 	Vendor OptString `json:"vendor"`
 	// Letters, digits, . - + ( ) and spaces.
 	Version OptString `json:"version"`
@@ -204001,7 +209686,10 @@ type InventoryPostInventoryDevicesReq struct {
 	// false: the default. The device's first check is not started here: the page asks for it (POST
 	// /scanning/engines/nmap-discovery/run); otherwise the next scan window gives it.
 	Scan OptBool `json:"scan"`
-	// Entered manually when the product is not found; matched by vendor.
+	// Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the
+	// device is added with that maker and no software line, so nothing is matched and it reads as not
+	// checked until what it runs is added; it then needs an ip or a name and no version (400
+	// incomplete_product).
 	Vendor OptString `json:"vendor"`
 	// Letters, digits, . - + ( ) and spaces.
 	Version OptString `json:"version"`
@@ -214171,6 +219859,480 @@ func (s *LogsPutLogsStorageLimitReq) SetMaxBytes(val NilInt) {
 	s.MaxBytes = val
 }
 
+// What Vedette does with the box's own connection.
+// Ref: #/components/schemas/NetworkManaged
+type NetworkManaged struct {
+	// The network files that differ from the record; null when none does.
+	Changed NilNetworkManagedChanged `json:"changed"`
+	// The file, key, section or card the reason names; null when none.
+	Detail NilString `json:"detail"`
+	// The network files the reason is about (full paths).
+	Files []string `json:"files"`
+	// While recorded: the host's reason (netplan_file, networkmanager, ifupdown, several_files,
+	// lib_or_run_netplan, no_netplan_config, networkd_files, several_cards, renamed, renderer,
+	// other_kinds, has_option, waiting, ipv6_only, card_mismatch, not_wired, card_role, cmdline,
+	// cloud_init, no_netplan, not_plain, unreadable); a later release may add one. null otherwise.
+	Reason NilString `json:"reason"`
+	// Vedette's record of the box's network files; null before it made one.
+	Record NilNetworkManagedRecord `json:"record"`
+	// Changeable = Vedette's own network file sets the management card: Box network changes it through the
+	// confirmation window; recorded = another setup holds it (reason says which): Vedette keeps a record
+	// of the box's network files and leaves them as they are, and changing the address here comes in a
+	// later version for that setup; left = the machine carries /etc/vedette-leave-network (a test
+	// machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette
+	// manages its network (run install.sh).
+	State NetworkManagedState `json:"state"`
+}
+
+// GetChanged returns the value of Changed.
+func (s *NetworkManaged) GetChanged() NilNetworkManagedChanged {
+	return s.Changed
+}
+
+// GetDetail returns the value of Detail.
+func (s *NetworkManaged) GetDetail() NilString {
+	return s.Detail
+}
+
+// GetFiles returns the value of Files.
+func (s *NetworkManaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *NetworkManaged) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRecord returns the value of Record.
+func (s *NetworkManaged) GetRecord() NilNetworkManagedRecord {
+	return s.Record
+}
+
+// GetState returns the value of State.
+func (s *NetworkManaged) GetState() NetworkManagedState {
+	return s.State
+}
+
+// SetChanged sets the value of Changed.
+func (s *NetworkManaged) SetChanged(val NilNetworkManagedChanged) {
+	s.Changed = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *NetworkManaged) SetDetail(val NilString) {
+	s.Detail = val
+}
+
+// SetFiles sets the value of Files.
+func (s *NetworkManaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *NetworkManaged) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRecord sets the value of Record.
+func (s *NetworkManaged) SetRecord(val NilNetworkManagedRecord) {
+	s.Record = val
+}
+
+// SetState sets the value of State.
+func (s *NetworkManaged) SetState(val NetworkManagedState) {
+	s.State = val
+}
+
+type NetworkManagedChanged struct {
+	// Digest of the recorded set (paths and hashes, never bytes): send it back.
+	Expected string                           `json:"expected"`
+	Files    []NetworkManagedChangedFilesItem `json:"files"`
+	// Digest of the files now: send it back.
+	Found string `json:"found"`
+	// Restore would pass right now.
+	Restorable bool `json:"restorable"`
+	// Why Restore is not offered; null while restorable.
+	Why NilNetworkManagedChangedWhy `json:"why"`
+}
+
+// GetExpected returns the value of Expected.
+func (s *NetworkManagedChanged) GetExpected() string {
+	return s.Expected
+}
+
+// GetFiles returns the value of Files.
+func (s *NetworkManagedChanged) GetFiles() []NetworkManagedChangedFilesItem {
+	return s.Files
+}
+
+// GetFound returns the value of Found.
+func (s *NetworkManagedChanged) GetFound() string {
+	return s.Found
+}
+
+// GetRestorable returns the value of Restorable.
+func (s *NetworkManagedChanged) GetRestorable() bool {
+	return s.Restorable
+}
+
+// GetWhy returns the value of Why.
+func (s *NetworkManagedChanged) GetWhy() NilNetworkManagedChangedWhy {
+	return s.Why
+}
+
+// SetExpected sets the value of Expected.
+func (s *NetworkManagedChanged) SetExpected(val string) {
+	s.Expected = val
+}
+
+// SetFiles sets the value of Files.
+func (s *NetworkManagedChanged) SetFiles(val []NetworkManagedChangedFilesItem) {
+	s.Files = val
+}
+
+// SetFound sets the value of Found.
+func (s *NetworkManagedChanged) SetFound(val string) {
+	s.Found = val
+}
+
+// SetRestorable sets the value of Restorable.
+func (s *NetworkManagedChanged) SetRestorable(val bool) {
+	s.Restorable = val
+}
+
+// SetWhy sets the value of Why.
+func (s *NetworkManagedChanged) SetWhy(val NilNetworkManagedChangedWhy) {
+	s.Why = val
+}
+
+type NetworkManagedChangedFilesItem struct {
+	// Edited = other bytes than recorded; missing = recorded and gone; new = not in the record.
+	Change NetworkManagedChangedFilesItemChange `json:"change"`
+	// Full path of the network file.
+	Path string `json:"path"`
+	// What Restore does with it: write_back = the recorded bytes, mode and owner go back; remove = the new
+	// file goes (a copy stays on the box); keep = Restore never writes it (cloud-init settings, a file in
+	// /run, a link, a file without a copy).
+	Restore NetworkManagedChangedFilesItemRestore `json:"restore"`
+}
+
+// GetChange returns the value of Change.
+func (s *NetworkManagedChangedFilesItem) GetChange() NetworkManagedChangedFilesItemChange {
+	return s.Change
+}
+
+// GetPath returns the value of Path.
+func (s *NetworkManagedChangedFilesItem) GetPath() string {
+	return s.Path
+}
+
+// GetRestore returns the value of Restore.
+func (s *NetworkManagedChangedFilesItem) GetRestore() NetworkManagedChangedFilesItemRestore {
+	return s.Restore
+}
+
+// SetChange sets the value of Change.
+func (s *NetworkManagedChangedFilesItem) SetChange(val NetworkManagedChangedFilesItemChange) {
+	s.Change = val
+}
+
+// SetPath sets the value of Path.
+func (s *NetworkManagedChangedFilesItem) SetPath(val string) {
+	s.Path = val
+}
+
+// SetRestore sets the value of Restore.
+func (s *NetworkManagedChangedFilesItem) SetRestore(val NetworkManagedChangedFilesItemRestore) {
+	s.Restore = val
+}
+
+// Edited = other bytes than recorded; missing = recorded and gone; new = not in the record.
+type NetworkManagedChangedFilesItemChange string
+
+const (
+	NetworkManagedChangedFilesItemChangeEdited  NetworkManagedChangedFilesItemChange = "edited"
+	NetworkManagedChangedFilesItemChangeMissing NetworkManagedChangedFilesItemChange = "missing"
+	NetworkManagedChangedFilesItemChangeNew     NetworkManagedChangedFilesItemChange = "new"
+)
+
+// AllValues returns all NetworkManagedChangedFilesItemChange values.
+func (NetworkManagedChangedFilesItemChange) AllValues() []NetworkManagedChangedFilesItemChange {
+	return []NetworkManagedChangedFilesItemChange{
+		NetworkManagedChangedFilesItemChangeEdited,
+		NetworkManagedChangedFilesItemChangeMissing,
+		NetworkManagedChangedFilesItemChangeNew,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NetworkManagedChangedFilesItemChange) MarshalText() ([]byte, error) {
+	switch s {
+	case NetworkManagedChangedFilesItemChangeEdited:
+		return []byte(s), nil
+	case NetworkManagedChangedFilesItemChangeMissing:
+		return []byte(s), nil
+	case NetworkManagedChangedFilesItemChangeNew:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NetworkManagedChangedFilesItemChange) UnmarshalText(data []byte) error {
+	switch NetworkManagedChangedFilesItemChange(data) {
+	case NetworkManagedChangedFilesItemChangeEdited:
+		*s = NetworkManagedChangedFilesItemChangeEdited
+		return nil
+	case NetworkManagedChangedFilesItemChangeMissing:
+		*s = NetworkManagedChangedFilesItemChangeMissing
+		return nil
+	case NetworkManagedChangedFilesItemChangeNew:
+		*s = NetworkManagedChangedFilesItemChangeNew
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What Restore does with it: write_back = the recorded bytes, mode and owner go back; remove = the new
+// file goes (a copy stays on the box); keep = Restore never writes it (cloud-init settings, a file in
+// /run, a link, a file without a copy).
+type NetworkManagedChangedFilesItemRestore string
+
+const (
+	NetworkManagedChangedFilesItemRestoreWriteBack NetworkManagedChangedFilesItemRestore = "write_back"
+	NetworkManagedChangedFilesItemRestoreRemove    NetworkManagedChangedFilesItemRestore = "remove"
+	NetworkManagedChangedFilesItemRestoreKeep      NetworkManagedChangedFilesItemRestore = "keep"
+)
+
+// AllValues returns all NetworkManagedChangedFilesItemRestore values.
+func (NetworkManagedChangedFilesItemRestore) AllValues() []NetworkManagedChangedFilesItemRestore {
+	return []NetworkManagedChangedFilesItemRestore{
+		NetworkManagedChangedFilesItemRestoreWriteBack,
+		NetworkManagedChangedFilesItemRestoreRemove,
+		NetworkManagedChangedFilesItemRestoreKeep,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NetworkManagedChangedFilesItemRestore) MarshalText() ([]byte, error) {
+	switch s {
+	case NetworkManagedChangedFilesItemRestoreWriteBack:
+		return []byte(s), nil
+	case NetworkManagedChangedFilesItemRestoreRemove:
+		return []byte(s), nil
+	case NetworkManagedChangedFilesItemRestoreKeep:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NetworkManagedChangedFilesItemRestore) UnmarshalText(data []byte) error {
+	switch NetworkManagedChangedFilesItemRestore(data) {
+	case NetworkManagedChangedFilesItemRestoreWriteBack:
+		*s = NetworkManagedChangedFilesItemRestoreWriteBack
+		return nil
+	case NetworkManagedChangedFilesItemRestoreRemove:
+		*s = NetworkManagedChangedFilesItemRestoreRemove
+		return nil
+	case NetworkManagedChangedFilesItemRestoreKeep:
+		*s = NetworkManagedChangedFilesItemRestoreKeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NetworkManagedChangedWhy string
+
+const (
+	NetworkManagedChangedWhyTruncated      NetworkManagedChangedWhy = "truncated"
+	NetworkManagedChangedWhyRuntimeDiffers NetworkManagedChangedWhy = "runtime_differs"
+	NetworkManagedChangedWhyNoConnection   NetworkManagedChangedWhy = "no_connection"
+	NetworkManagedChangedWhyKeepOnly       NetworkManagedChangedWhy = "keep_only"
+	NetworkManagedChangedWhyLeft           NetworkManagedChangedWhy = "left"
+	NetworkManagedChangedWhyPending        NetworkManagedChangedWhy = "pending"
+	NetworkManagedChangedWhyState          NetworkManagedChangedWhy = "state"
+)
+
+// AllValues returns all NetworkManagedChangedWhy values.
+func (NetworkManagedChangedWhy) AllValues() []NetworkManagedChangedWhy {
+	return []NetworkManagedChangedWhy{
+		NetworkManagedChangedWhyTruncated,
+		NetworkManagedChangedWhyRuntimeDiffers,
+		NetworkManagedChangedWhyNoConnection,
+		NetworkManagedChangedWhyKeepOnly,
+		NetworkManagedChangedWhyLeft,
+		NetworkManagedChangedWhyPending,
+		NetworkManagedChangedWhyState,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NetworkManagedChangedWhy) MarshalText() ([]byte, error) {
+	switch s {
+	case NetworkManagedChangedWhyTruncated:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyRuntimeDiffers:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyNoConnection:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyKeepOnly:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyLeft:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyPending:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyState:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NetworkManagedChangedWhy) UnmarshalText(data []byte) error {
+	switch NetworkManagedChangedWhy(data) {
+	case NetworkManagedChangedWhyTruncated:
+		*s = NetworkManagedChangedWhyTruncated
+		return nil
+	case NetworkManagedChangedWhyRuntimeDiffers:
+		*s = NetworkManagedChangedWhyRuntimeDiffers
+		return nil
+	case NetworkManagedChangedWhyNoConnection:
+		*s = NetworkManagedChangedWhyNoConnection
+		return nil
+	case NetworkManagedChangedWhyKeepOnly:
+		*s = NetworkManagedChangedWhyKeepOnly
+		return nil
+	case NetworkManagedChangedWhyLeft:
+		*s = NetworkManagedChangedWhyLeft
+		return nil
+	case NetworkManagedChangedWhyPending:
+		*s = NetworkManagedChangedWhyPending
+		return nil
+	case NetworkManagedChangedWhyState:
+		*s = NetworkManagedChangedWhyState
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NetworkManagedRecord struct {
+	At time.Time `json:"at"`
+	// The record knows the box's connection (Restore needs the box to still run it).
+	Connection bool `json:"connection"`
+	Files      int  `json:"files"`
+	// Some files were too many or too large to keep a copy of: Restore is not offered.
+	Truncated bool `json:"truncated"`
+}
+
+// GetAt returns the value of At.
+func (s *NetworkManagedRecord) GetAt() time.Time {
+	return s.At
+}
+
+// GetConnection returns the value of Connection.
+func (s *NetworkManagedRecord) GetConnection() bool {
+	return s.Connection
+}
+
+// GetFiles returns the value of Files.
+func (s *NetworkManagedRecord) GetFiles() int {
+	return s.Files
+}
+
+// GetTruncated returns the value of Truncated.
+func (s *NetworkManagedRecord) GetTruncated() bool {
+	return s.Truncated
+}
+
+// SetAt sets the value of At.
+func (s *NetworkManagedRecord) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetConnection sets the value of Connection.
+func (s *NetworkManagedRecord) SetConnection(val bool) {
+	s.Connection = val
+}
+
+// SetFiles sets the value of Files.
+func (s *NetworkManagedRecord) SetFiles(val int) {
+	s.Files = val
+}
+
+// SetTruncated sets the value of Truncated.
+func (s *NetworkManagedRecord) SetTruncated(val bool) {
+	s.Truncated = val
+}
+
+// Changeable = Vedette's own network file sets the management card: Box network changes it through the
+// confirmation window; recorded = another setup holds it (reason says which): Vedette keeps a record
+// of the box's network files and leaves them as they are, and changing the address here comes in a
+// later version for that setup; left = the machine carries /etc/vedette-leave-network (a test
+// machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette
+// manages its network (run install.sh).
+type NetworkManagedState string
+
+const (
+	NetworkManagedStateChangeable NetworkManagedState = "changeable"
+	NetworkManagedStateRecorded   NetworkManagedState = "recorded"
+	NetworkManagedStateLeft       NetworkManagedState = "left"
+	NetworkManagedStateNone       NetworkManagedState = "none"
+)
+
+// AllValues returns all NetworkManagedState values.
+func (NetworkManagedState) AllValues() []NetworkManagedState {
+	return []NetworkManagedState{
+		NetworkManagedStateChangeable,
+		NetworkManagedStateRecorded,
+		NetworkManagedStateLeft,
+		NetworkManagedStateNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NetworkManagedState) MarshalText() ([]byte, error) {
+	switch s {
+	case NetworkManagedStateChangeable:
+		return []byte(s), nil
+	case NetworkManagedStateRecorded:
+		return []byte(s), nil
+	case NetworkManagedStateLeft:
+		return []byte(s), nil
+	case NetworkManagedStateNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NetworkManagedState) UnmarshalText(data []byte) error {
+	switch NetworkManagedState(data) {
+	case NetworkManagedStateChangeable:
+		*s = NetworkManagedStateChangeable
+		return nil
+	case NetworkManagedStateRecorded:
+		*s = NetworkManagedStateRecorded
+		return nil
+	case NetworkManagedStateLeft:
+		*s = NetworkManagedStateLeft
+		return nil
+	case NetworkManagedStateNone:
+		*s = NetworkManagedStateNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // NewNilAiGetAiConfigOKPaused returns new NilAiGetAiConfigOKPaused with value set to v.
 func NewNilAiGetAiConfigOKPaused(v AiGetAiConfigOKPaused) NilAiGetAiConfigOKPaused {
 	return NilAiGetAiConfigOKPaused{
@@ -215875,6 +222037,51 @@ func (o NilCoreGetCorePrivacyOKCommunityLastSubmission) Get() (v CoreGetCorePriv
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCoreGetCorePrivacyOKCommunityLastSubmission) Or(d CoreGetCorePrivacyOKCommunityLastSubmission) CoreGetCorePrivacyOKCommunityLastSubmission {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCoreGetCoreSetupModulesOKBoxNetwork returns new NilCoreGetCoreSetupModulesOKBoxNetwork with value set to v.
+func NewNilCoreGetCoreSetupModulesOKBoxNetwork(v CoreGetCoreSetupModulesOKBoxNetwork) NilCoreGetCoreSetupModulesOKBoxNetwork {
+	return NilCoreGetCoreSetupModulesOKBoxNetwork{
+		Value: v,
+	}
+}
+
+// NilCoreGetCoreSetupModulesOKBoxNetwork is nullable CoreGetCoreSetupModulesOKBoxNetwork.
+type NilCoreGetCoreSetupModulesOKBoxNetwork struct {
+	Value CoreGetCoreSetupModulesOKBoxNetwork
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCoreSetupModulesOKBoxNetwork) SetTo(v CoreGetCoreSetupModulesOKBoxNetwork) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCoreSetupModulesOKBoxNetwork) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCoreSetupModulesOKBoxNetwork) SetToNull() {
+	o.Null = true
+	var v CoreGetCoreSetupModulesOKBoxNetwork
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCoreSetupModulesOKBoxNetwork) Get() (v CoreGetCoreSetupModulesOKBoxNetwork, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCoreSetupModulesOKBoxNetwork) Or(d CoreGetCoreSetupModulesOKBoxNetwork) CoreGetCoreSetupModulesOKBoxNetwork {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -218894,6 +225101,726 @@ func (o NilCorePostCoreNetworkNoticeDismissOKUnmanaged) Get() (v CorePostCoreNet
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePostCoreNetworkNoticeDismissOKUnmanaged) Or(d CorePostCoreNetworkNoticeDismissOKUnmanaged) CorePostCoreNetworkNoticeDismissOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKManagementDrift returns new NilCorePostCoreNetworkRecordedKeepOKManagementDrift with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKManagementDrift(v CorePostCoreNetworkRecordedKeepOKManagementDrift) NilCorePostCoreNetworkRecordedKeepOKManagementDrift {
+	return NilCorePostCoreNetworkRecordedKeepOKManagementDrift{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKManagementDrift is nullable CorePostCoreNetworkRecordedKeepOKManagementDrift.
+type NilCorePostCoreNetworkRecordedKeepOKManagementDrift struct {
+	Value CorePostCoreNetworkRecordedKeepOKManagementDrift
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDrift) SetTo(v CorePostCoreNetworkRecordedKeepOKManagementDrift) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDrift) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDrift) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKManagementDrift
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDrift) Get() (v CorePostCoreNetworkRecordedKeepOKManagementDrift, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDrift) Or(d CorePostCoreNetworkRecordedKeepOKManagementDrift) CorePostCoreNetworkRecordedKeepOKManagementDrift {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected returns new NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected(v CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected {
+	return NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected is nullable CorePostCoreNetworkRecordedKeepOKManagementDriftExpected.
+type NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected struct {
+	Value CorePostCoreNetworkRecordedKeepOKManagementDriftExpected
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetTo(v CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKManagementDriftExpected
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) Get() (v CorePostCoreNetworkRecordedKeepOKManagementDriftExpected, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) Or(d CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) CorePostCoreNetworkRecordedKeepOKManagementDriftExpected {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKManagementDriftReason returns new NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKManagementDriftReason(v CorePostCoreNetworkRecordedKeepOKManagementDriftReason) NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason {
+	return NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason is nullable CorePostCoreNetworkRecordedKeepOKManagementDriftReason.
+type NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason struct {
+	Value CorePostCoreNetworkRecordedKeepOKManagementDriftReason
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) SetTo(v CorePostCoreNetworkRecordedKeepOKManagementDriftReason) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKManagementDriftReason
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) Get() (v CorePostCoreNetworkRecordedKeepOKManagementDriftReason, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) Or(d CorePostCoreNetworkRecordedKeepOKManagementDriftReason) CorePostCoreNetworkRecordedKeepOKManagementDriftReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKPending returns new NilCorePostCoreNetworkRecordedKeepOKPending with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKPending(v CorePostCoreNetworkRecordedKeepOKPending) NilCorePostCoreNetworkRecordedKeepOKPending {
+	return NilCorePostCoreNetworkRecordedKeepOKPending{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKPending is nullable CorePostCoreNetworkRecordedKeepOKPending.
+type NilCorePostCoreNetworkRecordedKeepOKPending struct {
+	Value CorePostCoreNetworkRecordedKeepOKPending
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKPending) SetTo(v CorePostCoreNetworkRecordedKeepOKPending) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKPending) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKPending) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKPending
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKPending) Get() (v CorePostCoreNetworkRecordedKeepOKPending, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKPending) Or(d CorePostCoreNetworkRecordedKeepOKPending) CorePostCoreNetworkRecordedKeepOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKSpanOs returns new NilCorePostCoreNetworkRecordedKeepOKSpanOs with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKSpanOs(v CorePostCoreNetworkRecordedKeepOKSpanOs) NilCorePostCoreNetworkRecordedKeepOKSpanOs {
+	return NilCorePostCoreNetworkRecordedKeepOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKSpanOs is nullable CorePostCoreNetworkRecordedKeepOKSpanOs.
+type NilCorePostCoreNetworkRecordedKeepOKSpanOs struct {
+	Value CorePostCoreNetworkRecordedKeepOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOs) SetTo(v CorePostCoreNetworkRecordedKeepOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOs) Get() (v CorePostCoreNetworkRecordedKeepOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOs) Or(d CorePostCoreNetworkRecordedKeepOKSpanOs) CorePostCoreNetworkRecordedKeepOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKSpanOsAction returns new NilCorePostCoreNetworkRecordedKeepOKSpanOsAction with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKSpanOsAction(v CorePostCoreNetworkRecordedKeepOKSpanOsAction) NilCorePostCoreNetworkRecordedKeepOKSpanOsAction {
+	return NilCorePostCoreNetworkRecordedKeepOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKSpanOsAction is nullable CorePostCoreNetworkRecordedKeepOKSpanOsAction.
+type NilCorePostCoreNetworkRecordedKeepOKSpanOsAction struct {
+	Value CorePostCoreNetworkRecordedKeepOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) SetTo(v CorePostCoreNetworkRecordedKeepOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) Get() (v CorePostCoreNetworkRecordedKeepOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) Or(d CorePostCoreNetworkRecordedKeepOKSpanOsAction) CorePostCoreNetworkRecordedKeepOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKSpanOsOwner returns new NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKSpanOsOwner(v CorePostCoreNetworkRecordedKeepOKSpanOsOwner) NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner {
+	return NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner is nullable CorePostCoreNetworkRecordedKeepOKSpanOsOwner.
+type NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner struct {
+	Value CorePostCoreNetworkRecordedKeepOKSpanOsOwner
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) SetTo(v CorePostCoreNetworkRecordedKeepOKSpanOsOwner) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKSpanOsOwner
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) Get() (v CorePostCoreNetworkRecordedKeepOKSpanOsOwner, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) Or(d CorePostCoreNetworkRecordedKeepOKSpanOsOwner) CorePostCoreNetworkRecordedKeepOKSpanOsOwner {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKUnmanaged returns new NilCorePostCoreNetworkRecordedKeepOKUnmanaged with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKUnmanaged(v CorePostCoreNetworkRecordedKeepOKUnmanaged) NilCorePostCoreNetworkRecordedKeepOKUnmanaged {
+	return NilCorePostCoreNetworkRecordedKeepOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKUnmanaged is nullable CorePostCoreNetworkRecordedKeepOKUnmanaged.
+type NilCorePostCoreNetworkRecordedKeepOKUnmanaged struct {
+	Value CorePostCoreNetworkRecordedKeepOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKUnmanaged) SetTo(v CorePostCoreNetworkRecordedKeepOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKUnmanaged) Get() (v CorePostCoreNetworkRecordedKeepOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKUnmanaged) Or(d CorePostCoreNetworkRecordedKeepOKUnmanaged) CorePostCoreNetworkRecordedKeepOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKManagementDrift returns new NilCorePostCoreNetworkRecordedRestoreOKManagementDrift with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKManagementDrift(v CorePostCoreNetworkRecordedRestoreOKManagementDrift) NilCorePostCoreNetworkRecordedRestoreOKManagementDrift {
+	return NilCorePostCoreNetworkRecordedRestoreOKManagementDrift{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKManagementDrift is nullable CorePostCoreNetworkRecordedRestoreOKManagementDrift.
+type NilCorePostCoreNetworkRecordedRestoreOKManagementDrift struct {
+	Value CorePostCoreNetworkRecordedRestoreOKManagementDrift
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) SetTo(v CorePostCoreNetworkRecordedRestoreOKManagementDrift) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKManagementDrift
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) Get() (v CorePostCoreNetworkRecordedRestoreOKManagementDrift, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) Or(d CorePostCoreNetworkRecordedRestoreOKManagementDrift) CorePostCoreNetworkRecordedRestoreOKManagementDrift {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected returns new NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected(v CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected {
+	return NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected is nullable CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected.
+type NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected struct {
+	Value CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetTo(v CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) Get() (v CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) Or(d CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason returns new NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason(v CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason {
+	return NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason is nullable CorePostCoreNetworkRecordedRestoreOKManagementDriftReason.
+type NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason struct {
+	Value CorePostCoreNetworkRecordedRestoreOKManagementDriftReason
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) SetTo(v CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKManagementDriftReason
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) Get() (v CorePostCoreNetworkRecordedRestoreOKManagementDriftReason, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) Or(d CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) CorePostCoreNetworkRecordedRestoreOKManagementDriftReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKPending returns new NilCorePostCoreNetworkRecordedRestoreOKPending with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKPending(v CorePostCoreNetworkRecordedRestoreOKPending) NilCorePostCoreNetworkRecordedRestoreOKPending {
+	return NilCorePostCoreNetworkRecordedRestoreOKPending{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKPending is nullable CorePostCoreNetworkRecordedRestoreOKPending.
+type NilCorePostCoreNetworkRecordedRestoreOKPending struct {
+	Value CorePostCoreNetworkRecordedRestoreOKPending
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKPending) SetTo(v CorePostCoreNetworkRecordedRestoreOKPending) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKPending) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKPending) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKPending
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKPending) Get() (v CorePostCoreNetworkRecordedRestoreOKPending, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKPending) Or(d CorePostCoreNetworkRecordedRestoreOKPending) CorePostCoreNetworkRecordedRestoreOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKSpanOs returns new NilCorePostCoreNetworkRecordedRestoreOKSpanOs with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKSpanOs(v CorePostCoreNetworkRecordedRestoreOKSpanOs) NilCorePostCoreNetworkRecordedRestoreOKSpanOs {
+	return NilCorePostCoreNetworkRecordedRestoreOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKSpanOs is nullable CorePostCoreNetworkRecordedRestoreOKSpanOs.
+type NilCorePostCoreNetworkRecordedRestoreOKSpanOs struct {
+	Value CorePostCoreNetworkRecordedRestoreOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOs) SetTo(v CorePostCoreNetworkRecordedRestoreOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOs) Get() (v CorePostCoreNetworkRecordedRestoreOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOs) Or(d CorePostCoreNetworkRecordedRestoreOKSpanOs) CorePostCoreNetworkRecordedRestoreOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKSpanOsAction returns new NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKSpanOsAction(v CorePostCoreNetworkRecordedRestoreOKSpanOsAction) NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction {
+	return NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction is nullable CorePostCoreNetworkRecordedRestoreOKSpanOsAction.
+type NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction struct {
+	Value CorePostCoreNetworkRecordedRestoreOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) SetTo(v CorePostCoreNetworkRecordedRestoreOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) Get() (v CorePostCoreNetworkRecordedRestoreOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) Or(d CorePostCoreNetworkRecordedRestoreOKSpanOsAction) CorePostCoreNetworkRecordedRestoreOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner returns new NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner(v CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner {
+	return NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner is nullable CorePostCoreNetworkRecordedRestoreOKSpanOsOwner.
+type NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner struct {
+	Value CorePostCoreNetworkRecordedRestoreOKSpanOsOwner
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) SetTo(v CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKSpanOsOwner
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) Get() (v CorePostCoreNetworkRecordedRestoreOKSpanOsOwner, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) Or(d CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) CorePostCoreNetworkRecordedRestoreOKSpanOsOwner {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKUnmanaged returns new NilCorePostCoreNetworkRecordedRestoreOKUnmanaged with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKUnmanaged(v CorePostCoreNetworkRecordedRestoreOKUnmanaged) NilCorePostCoreNetworkRecordedRestoreOKUnmanaged {
+	return NilCorePostCoreNetworkRecordedRestoreOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKUnmanaged is nullable CorePostCoreNetworkRecordedRestoreOKUnmanaged.
+type NilCorePostCoreNetworkRecordedRestoreOKUnmanaged struct {
+	Value CorePostCoreNetworkRecordedRestoreOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) SetTo(v CorePostCoreNetworkRecordedRestoreOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) Get() (v CorePostCoreNetworkRecordedRestoreOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) Or(d CorePostCoreNetworkRecordedRestoreOKUnmanaged) CorePostCoreNetworkRecordedRestoreOKUnmanaged {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -234171,39 +241098,39 @@ func (o NilFindingsGetFindingsOverviewOKIncidents) Or(d FindingsGetFindingsOverv
 	return d
 }
 
-// NewNilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList returns new NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList with value set to v.
-func NewNilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList(v FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList {
-	return NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList{
+// NewNilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic returns new NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic(v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic {
+	return NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic{
 		Value: v,
 	}
 }
 
-// NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList is nullable FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList.
-type NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList struct {
-	Value FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList
+// NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic is nullable FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic.
+type NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic struct {
+	Value FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic
 	Null  bool
 }
 
 // SetTo sets value to v.
-func (o *NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) SetTo(v FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) {
+func (o *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) SetTo(v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) {
 	o.Null = false
 	o.Value = v
 }
 
 // IsNull returns true if value is Null.
-func (o NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) IsNull() bool {
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) IsNull() bool {
 	return o.Null
 }
 
 // SetToNull sets value to null.
-func (o *NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) SetToNull() {
+func (o *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) SetToNull() {
 	o.Null = true
-	var v FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList
+	var v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) Get() (v FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList, ok bool) {
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) Get() (v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic, ok bool) {
 	if o.Null {
 		return v, false
 	}
@@ -234211,7 +241138,54 @@ func (o NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploited
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o NilFindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) Or(d FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList) FindingsGetFindingsOverviewOKPossibleWindowsPatchWaitingItemExploitedCvesItemList {
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) Or(d FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware returns new NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware with value set to v.
+func NewNilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware(v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware {
+	return NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware is nullable FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware.
+type NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware struct {
+	Value FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) SetTo(v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) Get() (v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) Or(d FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -234308,39 +241282,39 @@ func (o NilFindingsGetFindingsPossibleCheckOKRun) Or(d FindingsGetFindingsPossib
 	return d
 }
 
-// NewNilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList returns new NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList with value set to v.
-func NewNilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList(v FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList {
-	return NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList{
+// NewNilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic returns new NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic(v FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic {
+	return NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic{
 		Value: v,
 	}
 }
 
-// NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList is nullable FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList.
-type NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList struct {
-	Value FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList
+// NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic is nullable FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic.
+type NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic struct {
+	Value FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic
 	Null  bool
 }
 
 // SetTo sets value to v.
-func (o *NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) SetTo(v FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) {
+func (o *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) SetTo(v FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) {
 	o.Null = false
 	o.Value = v
 }
 
 // IsNull returns true if value is Null.
-func (o NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) IsNull() bool {
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) IsNull() bool {
 	return o.Null
 }
 
 // SetToNull sets value to null.
-func (o *NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) SetToNull() {
+func (o *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) SetToNull() {
 	o.Null = true
-	var v FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList
+	var v FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) Get() (v FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList, ok bool) {
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) Get() (v FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic, ok bool) {
 	if o.Null {
 		return v, false
 	}
@@ -234348,7 +241322,54 @@ func (o NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCv
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o NilFindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) Or(d FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList) FindingsGetFindingsPossibleOKCountsWindowsPatchWaitingItemExploitedCvesItemList {
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) Or(d FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware returns new NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware with value set to v.
+func NewNilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware(v FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware {
+	return NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware is nullable FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware.
+type NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware struct {
+	Value FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) SetTo(v FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) Get() (v FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) Or(d FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -243308,6 +250329,186 @@ func (o NilLogsPutLogsSourcesIDOKAssetVia) Get() (v LogsPutLogsSourcesIDOKAssetV
 
 // Or returns value if set, or given parameter if does not.
 func (o NilLogsPutLogsSourcesIDOKAssetVia) Or(d LogsPutLogsSourcesIDOKAssetVia) LogsPutLogsSourcesIDOKAssetVia {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNetworkManaged returns new NilNetworkManaged with value set to v.
+func NewNilNetworkManaged(v NetworkManaged) NilNetworkManaged {
+	return NilNetworkManaged{
+		Value: v,
+	}
+}
+
+// NilNetworkManaged is nullable NetworkManaged.
+type NilNetworkManaged struct {
+	Value NetworkManaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNetworkManaged) SetTo(v NetworkManaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNetworkManaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNetworkManaged) SetToNull() {
+	o.Null = true
+	var v NetworkManaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNetworkManaged) Get() (v NetworkManaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNetworkManaged) Or(d NetworkManaged) NetworkManaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNetworkManagedChanged returns new NilNetworkManagedChanged with value set to v.
+func NewNilNetworkManagedChanged(v NetworkManagedChanged) NilNetworkManagedChanged {
+	return NilNetworkManagedChanged{
+		Value: v,
+	}
+}
+
+// NilNetworkManagedChanged is nullable NetworkManagedChanged.
+type NilNetworkManagedChanged struct {
+	Value NetworkManagedChanged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNetworkManagedChanged) SetTo(v NetworkManagedChanged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNetworkManagedChanged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNetworkManagedChanged) SetToNull() {
+	o.Null = true
+	var v NetworkManagedChanged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNetworkManagedChanged) Get() (v NetworkManagedChanged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNetworkManagedChanged) Or(d NetworkManagedChanged) NetworkManagedChanged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNetworkManagedChangedWhy returns new NilNetworkManagedChangedWhy with value set to v.
+func NewNilNetworkManagedChangedWhy(v NetworkManagedChangedWhy) NilNetworkManagedChangedWhy {
+	return NilNetworkManagedChangedWhy{
+		Value: v,
+	}
+}
+
+// NilNetworkManagedChangedWhy is nullable NetworkManagedChangedWhy.
+type NilNetworkManagedChangedWhy struct {
+	Value NetworkManagedChangedWhy
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNetworkManagedChangedWhy) SetTo(v NetworkManagedChangedWhy) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNetworkManagedChangedWhy) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNetworkManagedChangedWhy) SetToNull() {
+	o.Null = true
+	var v NetworkManagedChangedWhy
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNetworkManagedChangedWhy) Get() (v NetworkManagedChangedWhy, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNetworkManagedChangedWhy) Or(d NetworkManagedChangedWhy) NetworkManagedChangedWhy {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNetworkManagedRecord returns new NilNetworkManagedRecord with value set to v.
+func NewNilNetworkManagedRecord(v NetworkManagedRecord) NilNetworkManagedRecord {
+	return NilNetworkManagedRecord{
+		Value: v,
+	}
+}
+
+// NilNetworkManagedRecord is nullable NetworkManagedRecord.
+type NilNetworkManagedRecord struct {
+	Value NetworkManagedRecord
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNetworkManagedRecord) SetTo(v NetworkManagedRecord) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNetworkManagedRecord) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNetworkManagedRecord) SetToNull() {
+	o.Null = true
+	var v NetworkManagedRecord
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNetworkManagedRecord) Get() (v NetworkManagedRecord, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNetworkManagedRecord) Or(d NetworkManagedRecord) NetworkManagedRecord {
 	if v, ok := o.Get(); ok {
 		return v
 	}

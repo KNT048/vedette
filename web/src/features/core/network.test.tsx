@@ -507,19 +507,130 @@ describe('box network: what the host can refuse', () => {
     expect(sp.json!.span.interface).toBe('eth2')
   })
 
+  const recorded = (reason: string, detail: string | null = null) => ({ state: 'recorded' as const, reason, detail, files: [], record: { at: '2026-12-19T08:00:00Z', files: 3, truncated: false, connection: true }, changed: null })
+
+  it.each([
+    ['ifupdown', 'ifupdown', 'it is set in /etc/network/interfaces', 'by ifupdown (/etc/network/interfaces)'],
+    ['network_manager', 'networkmanager', 'NetworkManager sets it', 'by NetworkManager'],
+  ] as const)('a box whose cards %s configures: managed by Vedette, the page says why changing the address comes later, and a management save is refused', async (reason, shape, why, where) => {
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: { reason, files: [] }, managed: recorded(shape) }))
+    await open()
+    const note = screen.getByTestId('network-managed')
+    expect(note).toHaveTextContent('Managed by Vedette')
+    expect(note).toHaveTextContent(`Changing the address here comes in a later version for this setup (${why}); until then use the server's own tools.`)
+    const r = await call('PUT', '/management', { mode: 'dhcp', confirm: true })
+    expect(r.status).toBe(409)
+    expect(r.json!.error.message).toContain(where)
+  })
+
+  it('a reason a later host adds still reads as a sentence', async () => {
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: { reason: 'foreign_netplan', files: [] }, managed: recorded('something_new') }))
+    await open()
+    expect(screen.getByTestId('network-managed')).toHaveTextContent('(it is set outside Vedette)')
+  })
+
+  it('a test machine (the leave marker): the page says Vedette changes nothing of its management card, and a management save is refused', async () => {
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: { reason: 'left', files: [] }, managed: { ...recorded(''), state: 'left', reason: null } }))
+    await open()
+    const note = screen.getByTestId('network-managed')
+    expect(note).toHaveTextContent('Test machine')
+    expect(note).toHaveTextContent('This machine is marked as a test machine (/etc/vedette-leave-network)')
+    expect(note).toHaveTextContent('That includes the mirror (SPAN) port when Vedette\'s own network file sets it')
+    const r = await call('PUT', '/management', { mode: 'dhcp', confirm: true })
+    expect(r.status).toBe(409)
+    expect(r.json!.error.message).toContain('marked as a test machine')
+  })
+
+  it('a box Vedette\'s own file sets: one line, the form below changes it', async () => {
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: null, managed: { ...recorded(''), state: 'changeable', reason: null } }))
+    await open()
+    expect(screen.getByTestId('network-managed')).toHaveTextContent("Managed by VedetteVedette's own network file sets this box's connection: change it below.")
+    expect(screen.queryByTestId('network-changed')).toBeNull()
+  })
+
+  it('a box that never agreed (not installed with install.sh) says how to let Vedette manage it', async () => {
+    asAdmin()
+    networkStore.update((s) => ({ ...s, managed: { ...recorded(''), state: 'none', reason: null } }))
+    await open()
+    expect(screen.getByTestId('network-managed')).toHaveTextContent('Run install.sh to let Vedette manage it.')
+  })
+
+  const sha = (c: string) => c.repeat(64)
+  const changed = (restorable: boolean, why: 'runtime_differs' | 'keep_only' | null = null) => ({
+    files: [
+      { path: '/etc/netplan/50-cloud-init.yaml', change: 'edited' as const, restore: 'write_back' as const },
+      { path: '/etc/netplan/60-vlan.yaml', change: 'new' as const, restore: 'remove' as const },
+      { path: '/etc/cloud/cloud.cfg.d/90-installer-network.cfg', change: 'edited' as const, restore: 'keep' as const },
+    ], restorable, why, expected: sha('a'), found: sha('b'),
+  })
+
+  it('the person changed the network files: Keep is first and records them as they are', async () => {
+    const u = user()
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: { reason: 'foreign_netplan', files: [] }, managed: { ...recorded('netplan_file', '50-cloud-init.yaml'), changed: changed(true) } }))
+    await open()
+    const n = screen.getByTestId('network-changed')
+    expect(n).toHaveTextContent("You changed this box's network settings")
+    expect(n).toHaveTextContent('/etc/netplan/50-cloud-init.yaml, /etc/netplan/60-vlan.yaml, /etc/cloud/cloud.cfg.d/90-installer-network.cfg differ from what Vedette recorded.')
+    const buttons = within(n).getAllByRole('button')
+    expect(buttons.map((b) => b.textContent)).toEqual(['Keep these settings', 'Restore'])
+    await expectNoA11yViolations()
+    await u.click(within(n).getByRole('button', { name: 'Keep these settings' }))
+    await waitFor(() => expect(screen.queryByTestId('network-changed')).toBeNull(), T)
+    expect((await get()).managed.changed).toBeNull()
+  })
+
+  it('Restore says what happens to each file before it writes them back', async () => {
+    const u = user()
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: { reason: 'foreign_netplan', files: [] }, managed: { ...recorded('netplan_file', '50-cloud-init.yaml'), changed: changed(true) } }))
+    await open()
+    await u.click(within(screen.getByTestId('network-changed')).getByRole('button', { name: 'Restore' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Vedette writes back the recorded files and keeps a copy of the current ones on the box.')
+    expect(dialog).toHaveTextContent('Nothing restarts now; the box uses them from the next restart.')
+    const items = within(within(dialog).getByRole('list', { name: 'What happens to each file' })).getAllByRole('listitem').map((l) => l.textContent)
+    expect(items).toEqual([
+      '/etc/netplan/50-cloud-init.yaml: written back',
+      '/etc/netplan/60-vlan.yaml: removed (new since recorded; a copy stays on the box)',
+      '/etc/cloud/cloud.cfg.d/90-installer-network.cfg: left as it is (Vedette never writes it back)',
+    ])
+    await u.click(within(dialog).getByRole('button', { name: 'Restore' }))
+    // Only cloud-init's file still differs: Keep only, with the reason.
+    await waitFor(() => expect(screen.getByTestId('network-changed')).toHaveTextContent('Only files Vedette never writes back changed'), T)
+    expect(within(screen.getByTestId('network-changed')).queryByRole('button', { name: 'Restore' })).toBeNull()
+  })
+
+  it('Restore is not offered while the box runs the changed settings, and a test machine gets neither button', async () => {
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: { reason: 'foreign_netplan', files: [] }, managed: { ...recorded('netplan_file', '50-cloud-init.yaml'), changed: changed(false, 'runtime_differs') } }))
+    await open()
+    const n = screen.getByTestId('network-changed')
+    expect(n).toHaveTextContent('The box already runs the changed settings, so Vedette will not write the old ones back.')
+    expect(within(n).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep these settings'])
+    cleanup()
+    networkStore.update((s) => ({ ...s, unmanaged: { reason: 'left', files: [] }, managed: { ...recorded(''), state: 'left', reason: null, changed: { ...changed(false), why: 'left' as const } } }))
+    await open()
+    expect(within(screen.getByTestId('network-changed')).queryAllByRole('button')).toHaveLength(0)
+  })
+
   it('persona: "I installed with a fixed address": the page says where the address is set, greys out the management address, and Time and the SPAN port still save', async () => {
     const u = user()
     asAdmin()
     networkStore.update((s) => ({
-      ...s, unmanaged: { reason: 'foreign_netplan', files: ['/etc/netplan/00-installer-config.yaml'] },
+      ...s, unmanaged: { reason: 'foreign_netplan', files: ['/etc/netplan/00-installer-config.yaml'] }, managed: recorded('netplan_file', '00-installer-config.yaml'),
       ifaces: s.ifaces.map((i) => (i.role === 'span' ? { ...i, role: 'unused' as const } : i)), span: { ...s.span, enabled: false, interface: null },
     }))
     await open()
-    const note = screen.getByTestId('network-unmanaged')
-    expect(note).toHaveTextContent("Vedette does not change this box's network")
-    expect(note).toHaveTextContent("The server's own settings give it its address: /etc/netplan/00-installer-config.yaml.")
-    expect(note).toHaveTextContent('The time servers, the Box address and the mirror (SPAN) port are still set here.')
-    expect(screen.getAllByTestId('network-unmanaged')).toHaveLength(1)
+    const note = screen.getByTestId('network-managed')
+    expect(note).toHaveTextContent('Managed by Vedette')
+    expect(note).toHaveTextContent('Vedette keeps a record of these settings. Changing the address here comes in a later version for this setup (it is set in the netplan file 00-installer-config.yaml)')
+    expect(note).toHaveTextContent('The time servers, the Box address and the mirror (SPAN) port are set here.')
+    expect(screen.getAllByTestId('network-managed')).toHaveLength(1)
     // Interfaces: a spare card can still become the SPAN port; the management card is offered disabled with the reason.
     for (const n of ['eth1', 'eth2']) expect(screen.getByRole('combobox', { name: `Role of ${n}` })).toBeEnabled()
     const sec = within(spanSection())
@@ -873,7 +984,7 @@ describe('box network: owners', () => {
     play(null, { update_notice: true })
     await open()
     const n = await screen.findByTestId('network-update-notice', undefined, T)
-    expect(n).toHaveTextContent('Vedette now keeps the network cards it uses, such as the SPAN card, set up by itself and puts its settings back if something removes them. To stop, open Box network and choose Stop managing.')
+    expect(n).toHaveTextContent('Vedette now manages this box\'s networkThis update made Vedette responsible for this box\'s network. Nothing in it was changed. Box network shows what Vedette can change on this box. Uninstalling Vedette gives back the network files it changes on its own.')
     await user().click(within(n).getByRole('button', { name: 'Got it' }))
     await waitFor(() => expect(screen.queryByTestId('network-update-notice')).toBeNull(), T)
     expect((await get()).update_notice).toBe(false)

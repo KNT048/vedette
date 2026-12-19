@@ -333,20 +333,26 @@ func newNetOps(t *testing.T) (*Ops, string) {
 
 func put(t *testing.T, root, rel, content string) {
 	t.Helper()
-	p := filepath.Join(root, rel)
-	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+	r, err := os.OpenRoot(root)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+	defer func() { _ = r.Close() }()
+	if err := r.MkdirAll(filepath.Dir(rel), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.WriteFile(rel, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestCheckBackend(t *testing.T) {
 	t.Parallel()
+	// good is a box the installer handed over (its marker): the host may write unless something below stands in the way.
 	good := func(t *testing.T) (*Ops, string) {
 		o, root := newNetOps(t)
 		put(t, root, "usr/sbin/netplan", "#!/bin/sh\n")
+		put(t, root, netplanHandoverMarker, "")
 		return o, root
 	}
 	want := func(t *testing.T, o *Ops, wantRefused bool) {
@@ -364,6 +370,42 @@ func TestCheckBackend(t *testing.T) {
 		}
 	}
 	t.Run("nothing else", func(t *testing.T) { o, _ := good(t); want(t, o, false) })
+	t.Run("never handed over, empty netplan folders", func(t *testing.T) {
+		o, root := newNetOps(t)
+		put(t, root, "usr/sbin/netplan", "#!/bin/sh\n")
+		want(t, o, true)
+		if u, _ := o.netBackend(); u.Reason != api.NetUnmanagedNoNetplan {
+			t.Fatalf("reason %q", u.Reason)
+		}
+	})
+	t.Run("the host's own file without the installer's marker", func(t *testing.T) {
+		o, root := newNetOps(t)
+		put(t, root, "usr/sbin/netplan", "#!/bin/sh\n")
+		put(t, root, "etc/netplan/90-vedette.yaml", "x")
+		want(t, o, false)
+	})
+	for _, kind := range []string{"file", "dir", "link"} {
+		t.Run("the leave marker as a "+kind, func(t *testing.T) {
+			o, root := good(t)
+			put(t, root, "etc/netplan/90-vedette.yaml", "x")
+			switch kind {
+			case "file":
+				put(t, root, leaveMarker, "")
+			case "dir":
+				if err := os.MkdirAll(filepath.Join(root, leaveMarker), 0o750); err != nil {
+					t.Fatal(err)
+				}
+			case "link":
+				if err := os.Symlink("/nowhere", filepath.Join(root, leaveMarker)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want(t, o, true)
+			if u, msg := o.netBackend(); u.Reason != api.NetUnmanagedLeft || !strings.Contains(msg, "/etc/vedette-leave-network") {
+				t.Fatalf("netBackend = %+v %q", u, msg)
+			}
+		})
+	}
 	t.Run("only ours in /etc and /run", func(t *testing.T) {
 		o, root := good(t)
 		put(t, root, "etc/netplan/90-vedette.yaml", "x")
@@ -439,6 +481,102 @@ func TestCheckBackend(t *testing.T) {
 			t.Fatal(err)
 		}
 		want(t, o, true) // would fail with a permission error, not a refusal, if it were opened
+	})
+}
+
+// Another tool that configures the box's cards (ifupdown on a Debian box, NetworkManager) stops net.apply as a foreign netplan file
+// does: the host's netplan file next to it would give a card two configurations. GET /v1/state/net says which tool. The SPAN card
+// keeps its own path: a stanza the host took over (commented out with its marker) is not another tool's, and span_via does not move.
+func TestCheckBackendRefusesWhereAnotherToolConfiguresTheCards(t *testing.T) {
+	t.Parallel()
+	const (
+		loOnly    = "auto lo\niface lo inet loopback\n"
+		mgmtDHCP  = loOnly + "\nallow-hotplug eth0\niface eth0 inet dhcp\n"
+		spanTaken = loOnly + "\n#vedette-taken# allow-hotplug eth1\n#vedette-taken# iface eth1 inet manual\n"
+	)
+	cards := []HostIface{{Name: "lo", Index: 1, Loopback: true}, {Name: "eth0", Index: 2}, {Name: "eth1", Index: 3}, {Name: "podman0", Index: 4}, {Name: "veth1a2b3c4d", Index: 5}}
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		want  string // never "": the box was never handed over, so no_netplan is the answer when no other tool is in the way
+	}{
+		{"no other tool, empty netplan folders", nil, api.NetUnmanagedNoNetplan},
+		{"ifupdown sets the management card", map[string]string{"usr/sbin/ifup": "", "etc/network/interfaces": mgmtDHCP}, api.NetUnmanagedIfupdown},
+		{"ifup in /sbin only", map[string]string{"sbin/ifup": "", "etc/network/interfaces": mgmtDHCP}, api.NetUnmanagedIfupdown},
+		{"a static stanza of the card", map[string]string{"usr/sbin/ifup": "", "etc/network/interfaces": loOnly + "auto eth0\niface eth0 inet static\n  address 10.0.0.5/24\n  gateway 10.0.0.1\n"}, api.NetUnmanagedIfupdown},
+		{"the stanza is in interfaces.d", map[string]string{"usr/sbin/ifup": "", "etc/network/interfaces": loOnly + "source /etc/network/interfaces.d/*\n", "etc/network/interfaces.d/eth0": "auto eth0\niface eth0 inet dhcp\n"}, api.NetUnmanagedIfupdown},
+		{"a stanza of another card of the box", map[string]string{"usr/sbin/ifup": "", "etc/network/interfaces": loOnly + "iface eth1 inet dhcp\n"}, api.NetUnmanagedIfupdown},
+		{"a file the scan cannot read with certainty", map[string]string{"usr/sbin/ifup": "", "etc/network/interfaces": loOnly + "mapping eth*\n  script /usr/local/bin/map\n"}, api.NetUnmanagedIfupdown},
+		{"ifupdown2", map[string]string{"usr/sbin/ifup": "", "usr/share/ifupdown2/x": "", "etc/network/interfaces": loOnly}, api.NetUnmanagedIfupdown},
+		{"ifupdown lists only loopback", map[string]string{"usr/sbin/ifup": "", "etc/network/interfaces": loOnly}, api.NetUnmanagedNoNetplan},
+		{"a stanza of a card the box does not have", map[string]string{"usr/sbin/ifup": "", "etc/network/interfaces": loOnly + "iface wlan7 inet dhcp\n"}, api.NetUnmanagedNoNetplan},
+		{"the SPAN stanza the host took over", map[string]string{"usr/sbin/ifup": "", "etc/network/interfaces": spanTaken}, api.NetUnmanagedNoNetplan},
+		{"a stanza but ifupdown is not installed", map[string]string{"etc/network/interfaces": mgmtDHCP}, api.NetUnmanagedNoNetplan},
+		{"NetworkManager runs", map[string]string{"proc/731/comm": "NetworkManager\n", "proc/1/comm": "systemd\n"}, api.NetUnmanagedNetworkManager},
+		{"NetworkManager is enabled", map[string]string{"etc/systemd/system/multi-user.target.wants/NetworkManager.service": ""}, api.NetUnmanagedNetworkManager},
+		{"another process runs", map[string]string{"proc/731/comm": "systemd-network\n"}, api.NetUnmanagedNoNetplan},
+		{"NetworkManager installed, neither enabled nor running", map[string]string{"usr/sbin/NetworkManager": "", "usr/lib/systemd/system/NetworkManager.service": "", "proc/731/comm": "systemd\n"}, api.NetUnmanagedNoNetplan},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			o, root := newNetOps(t)
+			o.d.Interfaces = func() ([]HostIface, error) { return cards, nil }
+			put(t, root, "usr/sbin/netplan", "#!/bin/sh\n")
+			for rel, text := range c.files {
+				put(t, root, rel, text)
+			}
+			r := o.CheckBackend()
+			u, msg := o.netBackend()
+			switch {
+			case c.want == "" && (r != nil || u != nil):
+				t.Fatalf("refused: %v %+v", r, u)
+			case c.want != "" && (r == nil || r.Status != 412 || r.Code != "net_backend_unsupported" || u == nil || u.Reason != c.want || len(u.Files) != 0 || msg != r.Message):
+				t.Fatalf("CheckBackend = %v, netBackend = %+v %q, want reason %s", r, u, msg, c.want)
+			}
+			// The SPAN card's path is netplan's decision alone: no hand-over here, so it is net.span with or without the other tool.
+			if o.spanByNetplan() {
+				t.Fatal("spanByNetplan on a box that was never handed over")
+			}
+		})
+	}
+	// A box handed over (the host's file, or only the installer's marker) that later gets NetworkManager stays the host's: its netplan
+	// file renders the cards for networkd and netplan tells NetworkManager to leave them. An ifupdown stanza of a card is still refused.
+	for _, handed := range []string{"etc/netplan/90-vedette.yaml", netplanHandoverMarker} {
+		t.Run("handed over by "+handed, func(t *testing.T) {
+			t.Parallel()
+			for _, c := range []struct {
+				name  string
+				files map[string]string
+				want  string
+			}{
+				{"NetworkManager runs and is enabled", map[string]string{"proc/731/comm": "NetworkManager\n", nmEnabledLink: ""}, ""},
+				{"ifupdown lists the management card", map[string]string{"usr/sbin/ifup": "", "etc/network/interfaces": mgmtDHCP}, api.NetUnmanagedIfupdown},
+			} {
+				o, root := newNetOps(t)
+				o.d.Interfaces = func() ([]HostIface, error) { return cards, nil }
+				put(t, root, "usr/sbin/netplan", "#!/bin/sh\n")
+				put(t, root, handed, "x")
+				for rel, text := range c.files {
+					put(t, root, rel, text)
+				}
+				if u, _ := o.netBackend(); (c.want == "" && u != nil) || (c.want != "" && (u == nil || u.Reason != c.want)) {
+					t.Fatalf("%s: netBackend = %+v, want %q", c.name, u, c.want)
+				}
+				if !o.spanByNetplan() {
+					t.Fatalf("%s: the SPAN card left net.apply", c.name)
+				}
+			}
+		})
+	}
+	t.Run("the cards cannot be listed", func(t *testing.T) {
+		t.Parallel()
+		o, root := newNetOps(t)
+		o.d.Interfaces = func() ([]HostIface, error) { return nil, errors.New("netlink") }
+		put(t, root, "usr/sbin/netplan", "#!/bin/sh\n")
+		put(t, root, "usr/sbin/ifup", "")
+		if u, _ := o.netBackend(); u == nil || u.Reason != api.NetUnmanagedIfupdown {
+			t.Fatalf("netBackend = %+v", u)
+		}
 	})
 }
 

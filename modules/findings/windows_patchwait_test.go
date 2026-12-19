@@ -6,12 +6,12 @@ import (
 )
 
 // Devices whose Windows line the network read gave with its build alone: every CVE that reaches the line waits for the update
-// revision, and the lists show one entry per device instead of a row per CVE: the device, the release (both candidates for an
-// ambiguous build), the build, how many CVEs, and the exploited ones by name, CISA KEV's before VulnCheck KEV's. Its questions are not
-// rows of the possible list or Needs your input, not counted in possible; the device badge counts the entry as one item (never clean),
-// Home's counts carry it (never all clear while it exists), and a device whose only versioned line is one cannot be checked. A
-// device whose agent reads the full build beside it has no entry.
-func TestWindowsPatchWaiting_OneEntryPerDevice(t *testing.T) {
+// revision, and the lists show the line as one waiting entry (reason windows_revision) instead of a row per CVE: the device, the
+// build, the release (both candidates for an ambiguous build), how many CVEs, and the exploited ones by name, CISA KEV's before
+// VulnCheck KEV's. Its questions are not rows of the possible list or Needs your input, not counted in possible; the device cannot be
+// checked while it waits (badge and Home: never clean, never all clear). A device whose agent reads the full build beside it has
+// no entry and is checked.
+func TestWindowsPatchWaiting_OneEntryPerLine(t *testing.T) {
 	t.Parallel()
 	h := newHTTPEnv(t)
 	e := h.env
@@ -59,22 +59,21 @@ func TestWindowsPatchWaiting_OneEntryPerDevice(t *testing.T) {
 		}
 	}
 	c := list.Counts
-	if c.WindowsPatch != 8 || c.Possible != 0 || c.Causes[CauseVersionNeeded] != 0 {
-		t.Errorf("counts: windows_patch %d, possible %d, causes %v; want 8 (4 CVEs on each of two devices), 0, none", c.WindowsPatch, c.Possible, c.Causes)
+	if c.Possible != 0 || c.Causes[CauseVersionNeeded] != 0 {
+		t.Errorf("counts: possible %d, causes %v; want none: the lines' entries stand for them", c.Possible, c.Causes)
 	}
-	kev, vc := WindowsListCISA, WindowsListVulnCheck
-	exploited := []WindowsPatchCVE{{CVE: newer.CVE, List: &kev}, {CVE: older.CVE, List: &kev}, {CVE: byVulnCheck.CVE, List: &vc}}
-	want := map[string]WindowsPatchWaiting{
-		"w-1": {Device: DistroWaitingDevice{ID: "w-1", Name: "pc-01"}, Build: "10.0.26100", Releases: []string{"Windows 11 24H2"}, Count: 4, ExploitedCVEs: exploited},
-		"w-2": {Device: DistroWaitingDevice{ID: "w-2", Name: "pc-02"}, Build: "10.0.26100", Releases: []string{"Windows 11 24H2", "Windows Server 2025"}, Count: 4, ExploitedCVEs: exploited},
+	exploited := []string{older.CVE, newer.CVE, byVulnCheck.CVE} // CISA KEV's first, then VulnCheck KEV's
+	want := map[string]VersionWaitingJS{
+		"w-1": {Reason: WaitingWindowsRevision, Build: "10.0.26100", Releases: []string{"Windows 11 24H2"}, Count: 4, Exploited: 3, EveryVersion: exploited},
+		"w-2": {Reason: WaitingWindowsRevision, Build: "10.0.26100", Releases: []string{"Windows 11 24H2", "Windows Server 2025"}, Count: 4, Exploited: 3, EveryVersion: exploited},
 	}
-	if len(c.WindowsPatchWaiting) != len(want) {
-		t.Fatalf("%d entries, want one per device with a build-only line: %+v", len(c.WindowsPatchWaiting), c.WindowsPatchWaiting)
+	if len(c.VersionWaiting) != len(want) {
+		t.Fatalf("%d entries, want one per build-only line: %+v", len(c.VersionWaiting), c.VersionWaiting)
 	}
-	for _, got := range c.WindowsPatchWaiting {
+	for _, got := range c.VersionWaiting {
 		w := want[got.Device.ID]
-		if got.Device.ID != w.Device.ID || got.Device.Name == "" || got.Build != w.Build || !slices.Equal(got.Releases, w.Releases) || got.Count != w.Count ||
-			!slices.EqualFunc(got.ExploitedCVEs, w.ExploitedCVEs, func(a, b WindowsPatchCVE) bool { return a.CVE == b.CVE && deref(a.List) == deref(b.List) }) {
+		if got.Device.Name == "" || got.Software == nil || got.Reason != w.Reason || got.Build != w.Build || !slices.Equal(got.Releases, w.Releases) ||
+			got.Count != w.Count || got.Exploited != w.Exploited || !slices.Equal(got.EveryVersion, w.EveryVersion) {
 			t.Errorf("entry %+v, want %+v", got, w)
 		}
 	}
@@ -84,8 +83,8 @@ func TestWindowsPatchWaiting_OneEntryPerDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"w-1", "w-2"} {
-		if b, ok := badges[id]; !ok || b.Code != CodePossible || b.Count != 1 {
-			t.Errorf("%s badge %+v (%v), want possible 1: the entry, never clean", id, b, ok)
+		if b := badges[id]; b.Code != CodeCannotCheck {
+			t.Errorf("%s badge %+v, want cannot_check: never clean while the line waits", id, b)
 		}
 		if ck := checks[id]; ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
 			t.Errorf("%s check %+v, want cannot_check, version_unknown", id, ck)
@@ -103,54 +102,44 @@ func TestWindowsPatchWaiting_OneEntryPerDevice(t *testing.T) {
 		t.Errorf("Needs your input asks %+v, want none of the line's questions", items[i])
 	}
 
-	if o := overviewJSON(t, h).Possible; len(o.WindowsPatchWaiting) != 2 || o.WindowsPatch != 8 {
-		t.Errorf("Home's counts: %d entries, %d items; want 2 and 8", len(o.WindowsPatchWaiting), o.WindowsPatch)
+	o := overviewJSON(t, h)
+	if len(o.Possible.VersionWaiting) != 2 || o.Devices.Check.CannotCheck != 2 {
+		t.Errorf("Home: %d waiting entries, %d devices cannot be checked; want 2 and 2", len(o.Possible.VersionWaiting), o.Devices.Check.CannotCheck)
 	}
 }
 
-// The group's own rules on items: only an open, unanswered windows_patch_level question is in it; a device's lines are one entry
-// whose CVEs count once, its build the line with the most of them; the badge counts the entry once beside the device's other possible
-// CVEs, and none of it is possible or deferrable.
+// The group's own rules on items: only an open, unanswered windows_patch_level question waits; a line's CVEs count once; the device
+// counts one waiting line per line, beside its other possible CVEs; none of it is possible or deferrable.
 func TestWindowsPatchWaiting_Items(t *testing.T) {
 	t.Parallel()
-	kev, vc := WindowsListCISA, WindowsListVulnCheck
-	item := func(asset, sw, cve, reason, list string, exploited bool) PossibleItem {
+	item := func(asset, sw, cve, reason string, exploited bool) PossibleItem {
 		q := Question{AssetID: asset, SoftwareID: sw, CVE: cve, Kind: QuestionNotComparable, Detail: QuestionDetail{Version: "10.0.26100",
-			Undecided: &Undecided{Reason: reason}, Windows: &WindowsPatchWait{Build: "10.0." + sw[2:], Releases: []string{"R" + sw[2:]}, List: list}}}
-		return PossibleItem{Question: q, CVE: cve, State: PossibleOpen, Exploited: exploited}
+			Undecided: &Undecided{Reason: reason}, Windows: &WindowsPatchWait{Build: "10.0." + sw[2:], Releases: []string{"R" + sw[2:]}}}}
+		return PossibleItem{Question: q, CVE: cve, State: PossibleOpen, Exploited: exploited, VersionWaiting: versionWaitingQuestion(q)}
 	}
-	answered := item("d-1", "s-26100", "CVE-2026-1", UndecidedWindowsPatch, kev, true)
+	answered := item("d-1", "s-26100", "CVE-2026-1", UndecidedWindowsPatch, true)
 	answered.Question.Answer = AnswerAffected
+	answered.VersionWaiting = versionWaitingQuestion(answered.Question)
 	items := []PossibleItem{
-		item("d-1", "s-26100", "CVE-2025-9999", UndecidedWindowsPatch, vc, true),
-		item("d-1", "s-26100", "CVE-2025-10000", UndecidedWindowsPatch, vc, true),
-		item("d-1", "s-26100", "CVE-2024-1", UndecidedWindowsPatch, kev, true),
-		item("d-1", "s-26100", "CVE-2026-2", UndecidedWindowsPatch, "", false),
-		item("d-1", "s-22631", "CVE-2026-2", UndecidedWindowsPatch, "", false), // the same CVE on a second line counts once
-		item("d-1", "s-other", "CVE-2026-3", UndecidedExactOnly, "", false),
+		item("d-1", "s-26100", "CVE-2025-9999", UndecidedWindowsPatch, true),
+		item("d-1", "s-26100", "CVE-2026-2", UndecidedWindowsPatch, false),
+		item("d-1", "s-26100", "CVE-2026-2", UndecidedWindowsPatch, false), // twice on one line counts once
+		item("d-1", "s-22631", "CVE-2026-2", UndecidedWindowsPatch, false),
+		item("d-1", "s-other", "CVE-2026-3", UndecidedExactOnly, false),
 		answered,
 	}
-	ws := windowsPatchWaiting(items)
-	if len(ws) != 1 {
-		t.Fatalf("%d entries, want one for the device: %+v", len(ws), ws)
-	}
-	w := ws[0]
-	var names []string
-	for _, x := range w.ExploitedCVEs {
-		names = append(names, x.CVE+":"+deref(x.List))
-	}
-	if w.Count != 4 || w.Build != "10.0.26100" || !slices.Equal(names, []string{"CVE-2024-1:cisa", "CVE-2025-10000:vulncheck", "CVE-2025-9999:vulncheck"}) {
-		t.Errorf("entry %+v (%v), want 4 CVEs on build 26100, CISA's first, then VulnCheck's newest first", w, names)
+	if answered.VersionWaiting || !items[0].VersionWaiting || items[4].VersionWaiting {
+		t.Fatal("only an unanswered windows_patch_level question waits")
 	}
 	c := countPossible(items, ReadState{})
-	if c.WindowsPatch != 5 || c.Possible != 2 {
-		t.Errorf("counts %+v, want 5 waiting for the revision, and possible the other line's CVE and the answered one (it left the group)", c)
+	if c.Possible != 2 {
+		t.Errorf("possible %d, want the other line's CVE and the answered one (it left the wait)", c.Possible)
 	}
-	main, _ := possibleByDevice(items)
-	if main["d-1"] != 3 {
-		t.Errorf("badge count %d, want 3: the other line's CVE, the answered one and the entry", main["d-1"])
+	main, _, waiting := possibleByDevice(items)
+	if main["d-1"] != 2 || waiting["d-1"] != 2 {
+		t.Errorf("device counts main %d waiting %d, want 2 possible and 2 waiting lines", main["d-1"], waiting["d-1"])
 	}
-	if answered.WindowsPatch() || deferrable(items[3]) {
-		t.Error("an answered question is not in the group, and none of the group is deferred")
+	if deferrable(items[1]) {
+		t.Error("a waiting Windows question is never deferred")
 	}
 }

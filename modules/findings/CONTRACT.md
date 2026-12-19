@@ -737,11 +737,21 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 
 ## Possible findings and the check of their advisories
 
-- **P-1 Possible.** A CVE Vedette cannot decide for a line of a device is a possible finding: an open `fnd_question` about that CVE (each
-  CVE of a `version_needed` question; `older_line` is one question per CVE), never a `fnd_finding` row, so never in the open totals, an
-  alert, a report or Home's trend. It is counted apart (`GET /findings/possible` counts, `Overview.possible`) and a finding of the same
-  (device, CVE, line) always wins (`possibleItems`). The device badge `possible` counts a device's possible CVEs when nothing open is more
-  urgent; a device with nothing to check gets no badge.
+- **P-1 Possible.** A CVE Vedette cannot decide for a line of a device is a possible finding: an open `fnd_question` about that CVE
+  (`older_line` is one question per CVE), never a `fnd_finding` row, so never in the open totals, an alert, a report or Home's trend. It
+  is counted apart (`GET /findings/possible` counts, `Overview.possible`) and a finding of the same (device, CVE, line) always wins
+  (`possibleItems`). The device badge `possible` counts a device's possible CVEs when nothing open is more urgent; a device with nothing
+  to check gets no badge. **A line with no version is one item, never one possible CVE per CVE its version decides**: the CVEs of its
+  `version_needed` question, the every-version CVEs asked about on it (INV-4f) and the CVEs asked about on it only for want of its version
+  (undecided `no_version`: a CVE that reaches the line through NVD's rows, not through an exploited list's key) are marked when read (`PossibleItem.VersionWaiting`,
+  `versionWaitingQuestion`, nothing stored), left out of the possible rows, every count, the badge and the audit, and listed once per line
+  in `counts.version_waiting` (device, line, how many CVEs its version decides, the exploited every-version CVEs named, CISA KEV first).
+  While a line waits for its version its device is `cannot_check` (`version_unknown`, INV-64), never checked and clean, whatever its other
+  lines (`TestVersionWaiting_OneItemPerLineNeverAPossibleCVE`, `TestVersionWaiting_ADeviceWithAWaitingLineIsNeverClean`,
+  `TestVersionWaiting_ACatalogueCVEThatWaitsForTheVersionJoinsTheItem`). A CVE whose ranges of the line's product the vendor states only
+  in its own notation (`Vuln.Schemed`, read in the product's version scheme: Synology's DSM builds) waits for the version the same way
+  (`schemeDecides`), exploited or only in the catalogue (`TestVersionWaiting_RangesInTheProductsNotationWaitForTheVersion`). The decision
+  coverage still counts each of its pairs, under cause `version_needed` (a pair count, not a list of maybes).
 - **P-2 Why undecided.** Every possible CVE carries a machine-readable `detail.undecided` (`UndecidedReasons`: the reason, the range rows
   read, the advisory text that blocked a decision with its address), also in the export (`fnd_question.detail`,
   `fnd_possible_check.detail`) and grouped by `GET /findings/possible/audit`. `TestPossible_Count_EveryPossibleCVEHasAReason`.
@@ -752,7 +762,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestPlatformOnly_OperatingSystemNamedOnlyAsTheEnvironment`.
 - **P-3 Check identity.** The match pass gives each checkable question (one CVE, a line with a version, no_range_data, older_line, a
   not_comparable no build attribute decides or one whose edition is known and whose release line the rows do not list, `unlisted_line`, NVD answered) `check_key`: the CVE, product, release line, exact version and the CVE record's
-  stamp (`feeds.RecordStamps`). A changed version or record gives a new key. `TestPossibleCheck_KeyFollowsTheEvidence`. A changed
+  stamp (`feeds.RecordStamps`). A changed version or record gives a new key. `TestPossibleCheck_KeyFollowsTheEvidence`. Both writes of
+  the hourly pass (backlog, then recent entries) key every question with its CVE's record stamp, a CVE of the other write's part read
+  from the device's whole list: the question names the record the research keys its reading by, so a line read once is due again
+  only on a new record, and a device's rematch keys it the same (`TestCheckKey_SplitPassKeysEveryQuestionWithItsRecord`,
+  `TestCheckKey_AnsweredLineIsDueOnlyOnANewRecord`). A changed
   record alone never drops a verdict: the last check of the same CVE, product, release line and release (version and stated build) keeps
   applying, either way, until a check of the new key replaces it, and the CVE is checkable again (`checksFor`).
   `TestPossibleCheck_ARecordChangeKeepsTheLastVerdict`. One exception, once: migration 14 drops every `decided_by advisory` check
@@ -1307,30 +1321,30 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-4e** `Reachability` sorts every exploited-list entry into the first class that explains whether it can reach a device; the
   result of each run is kept in `fnd_reach_run`.
 - **INV-4f** A finding needs version evidence on every path; a product-name-only match is a question. On a line without a version
-  Vedette can read (none given, or one it cannot read), rows that list every version of the product as affected (NVD's row with no
-  range, a CVE record's "every version is affected") are no version evidence either (`versionBacked`, `Match.every`): only whether the
-  product runs there is missing. Such a CVE opens no finding, whatever its age, and is never dropped: it is asked about on each such
-  line as its own question (`everyAsked`, `Unchecked.every`, undecided `every_version`, so a possible CVE with its exploited flag, in the
-  line's Needs your input item beside its "add the version" item), not read by a check of advisories (`checkable`). A person's
-  "affected" answer (it runs on this device) makes the finding, confirmed by them, which the next match keeps; a version typed on the
-  line decides it as any version does (inside every version: a version finding). A product the AI or a package's metadata chose for
-  the line (no person confirmed it) is asked about the same way, never dropped, the question naming the choice
-  (`QuestionDetail.Identity`, `aiGuard`; `TestEveryVersion_AnAIChosenProductIsAskedWithItsLabel`). No finding notice tells such a CVE, so the match write
-  that first asks it publishes `findings.question.exploited_asked {asset_id, device, items: [{cve, software}], more}` (`exploitedAsked`,
-  at most `MaxAskedItems` CVEs, the device's and software's names at most 200 characters): one event per device per write, only for CVEs
-  on an exploited list that are news as a finding of them would be. A write under the Backlog mark lists only the CVEs it does not
-  judge (the pass's recent entries, whose questions the backlog write stores first: each write stores the whole match's questions), so
-  an old entry and a first catalogue load are never told; a question already asked is not told again. A CVE the device has a finding
-  of after the write (open, or mitigated or accepted) is left out: an earlier build's finding held open, another line's version
-  finding, the finding "I have this" makes (`TestExploitedAsked_ListsTheNewsOnly`, `TestExploitedAsked_OncePerDeviceAndNeverForTheBacklog`,
-  `TestExploitedAsked_NotForACVEWithAFinding`, `TestExploitedAsked_NeverUnderAFirstLoad`). Exceptions that carry a version or a person's scope
-  stay: "I have this" (INV-11), a CPE's literal version, a firmware line's stated version (INV-4k), and a CVE a safe check reads
-  (`HasTemplate`: the scan plans its checks from the findings). `TestEveryVersion_ALineWithoutAReadableVersionOpensNoFinding`,
-  `TestEveryVersion_AnEarlierFindingIsNameOnlyNow`, `TestEveryVersion_TypingAVersionMakesTheFinding`,
-  `TestEveryVersion_AnOldCVEIsStillAsked`, `TestEveryVersion_EachLineIsAskedAbout`, `TestEveryVersion_ConfirmingItRunsHereMakesTheFinding`.
+  Vedette can read (none given, or one it cannot read), rows that list every version of the product as affected are no version
+  evidence either (`versionBacked`, `Match.every`): only whether the product runs there is missing. Such rows are what the record
+  states (`statedEvery`): NVD's own row with no range (never set aside by its bounded rows beside it), or a CVE record row with no version
+  and defaultStatus affected (CVE JSON 5: every version) while no row about the line (`entryFor`) states a bound; a record row with no
+  version beside a bounded row of the line is no such statement, so the version decides the CVE and it is one of the line's "add its
+  version" CVEs (`TestStatedEvery_*`). decide's own answer, which a line with a version reads (`Match.everyRow`, `sureOld`), is not
+  narrowed. Such a CVE opens no finding, whatever its age, and is never dropped: it is asked about on each such line as its own question
+  (`everyAsked`, `Unchecked.every`, undecided `every_version`), not read by a check of advisories (`checkable`). On a line with no version
+  at all it is no possible CVE of its own: the line is one item (`version_waiting`, P-1) that names the exploited every-version CVEs
+  (CISA KEV first). A person's "affected" answer (it runs on this device) makes the finding, confirmed by them, which the next match
+  keeps; a version typed on the line decides it as any version does (inside every version: a version finding). A product the AI or a
+  package's metadata chose for the line (no person confirmed it) is asked about the same way, never dropped, the question naming the
+  choice (`QuestionDetail.Identity`, `aiGuard`; `TestEveryVersion_AnAIChosenProductIsAskedWithItsLabel`). **Nothing about a line without
+  a version is told** (no event, no Telegram or email): a notice resting on a product whose version is unknown would be a guess; the
+  line's one "add its version" item names the exploited every-version CVEs instead (`TestVersionWaiting_AVersionlessLineIsNeverTold`).
+  Exceptions that carry a version or a person's scope stay: "I have this" (INV-11), a CPE's literal version, a firmware line's stated
+  version (INV-4k), and a CVE a safe check reads (`HasTemplate`: the scan plans its checks from the findings).
+  `TestEveryVersion_ALineWithoutAReadableVersionOpensNoFinding`, `TestEveryVersion_AnEarlierFindingIsNameOnlyNow`,
+  `TestEveryVersion_TypingAVersionMakesTheFinding`, `TestEveryVersion_AnOldCVEIsStillAsked`, `TestEveryVersion_EachLineIsAskedAbout`,
+  `TestEveryVersion_ConfirmingItRunsHereMakesTheFinding`.
 - **INV-4g** A question is asked only when an answer can change the verdict. A CVE on no exploited list is compared only with a
   version the device or a person gives (its agent, its SNMP answer, the network OS release it states over SNMP or LLDP, also when
-  another source recorded that very release, the firmware it states on its management interface, a person's entry); against a
+  another source recorded that very release, the firmware it states on its management interface (the reading's stated mark,
+  `Software.SelfStated`, for every maker, never a guess; `TestTrust_SelfStatedIsTheDevicesWord`), a person's entry); against a
   version read from the network (a banner, the passive sensor) it is never compared: the pair asks for the version the device or a
   person states (undecided `version_from_network`, cause `version_needed`), as a line NVD names that has no version at all does
   (`no_version`; `askRow`, `TestQuestions_BannerAndACVEOnNoList`). Each line is its own pair: a finding or an "add the version" item
@@ -1389,15 +1403,53 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   relation); on any other card it is a reading from the network and INV-4g asks. A row names the device (`fwName.applies`) when: its vendor is the line's
   maker (`SameMaker`: equal brands, a short reviewed class such as hp/hpe, never a CVE assigner and never because two vendors share a product name); its
   part is o or a CVE record's (never h, never a); its product is the model itself, as NVD's "<model>_firmware" or a record's "<model>", read through the
-  grammar NVD writes (`i\(w\)` is I and IW, `iu\/sl` is IU and SL; `MatchModel`), and a family or pattern the model may belong to ("DS-2CD Series",
+  grammar NVD writes (`i\(w\)` is I and IW, `iu\/sl` is IU and SL; `MatchModel`), or the short name NVD's CPE dictionary title gives the
+  product, unique to one product of the maker under every spelling of it (hp and hpe; `MatchModelOf`, `ModelAliasMaker`, `content/catalog/model-aliases.json` made by `make model-aliases`: a
+  device stating "iLO 4" meets hp's `integrated_lights-out_4`; `TestFirmware_TheModelsDictionaryAliasReachesTheRow`), and a family or pattern the model may belong to ("DS-2CD Series",
   "DS-2CD2xx3G0") is not the model (no finding), and a model that holds another model's characters is nothing. Where feeds read NVD's hardware list it must hold
-  the model, and a range is compared only when the version and each bound are written in one notation (`versionscheme.SameShape`); else the row says
+  the model, and a range is compared only when the version and each bound are written in one notation (`versionscheme.SameShape`: the same groups of numbers and letters, and a number written alone never against a dotted release or a date or build code of six or more digits against a short number, so an HP date code "20170728" is not compared with "4.11.2.1"; a start of "0" is every notation's first version); else the row says
   nothing to any reader (`entryFor`, `swInfo.owns`: no finding, no question of its own and no proof for the closing gate); a notation the generic comparison does not read is compared by its numbers (`CompareShaped`) only when every group of letters
   (a train, region or branch code) is equal in both, since a code is a name. A row of every version (NVD's with no range, a CVE record's from 0 with no end) opens nothing unless the CVE is on an exploited list.
   One firmware is one line (inventory `withoutRepeated`), so one CVE of one firmware is one finding. The scope keeps the rows of the model whatever
   grammar they are written in (`MatchScope.Keep`; one verdict per maker and catalogue vendor, each model once, so a site of many devices costs per
   maker and model), the candidates follow the maker's spellings (`withMakerCandidates`, `matchSet.vendorsOf`), and the
   device's stamp hashes the entries it reads, so a pull that adds a row for the model matches the device again. `TestFirmware_*`.
+- **INV-4l** A kind word does not split one product, for every maker by one rule. A line is also known by each of its names (its own,
+  the catalogue's NVD names of its product and its CPE's) without a trailing "firmware", "hardware" or "software" (`productid.WithoutKind`, `identity.fold`, `withFold`); such a name
+  reaches a row whose product is that name with or without any kind word (NVD writes HPE's iLO 4 firmware `integrated_lights-out_4_firmware`
+  until 2019 and `integrated_lights-out_4` from 2020 on; `x_firmware` and `x_software` are one product too), never the name it was made of
+  (a CPE's own name keeps its part, `CPE.SameProduct`). The match scope keeps a row under either spelling (`MatchScope.keep`), and
+  `Products` names the rule (`scopeRule`, `rule:names-2-<stamp>`: the kind fold and the dictionary's short model names, the stamp naming the alias data, `productid.ModelAliasesStamp`), so every box fills the older CVEs once more under it (feeds INV-34); a
+  change of the rule changes the name. A row only such a name reaches is read where every reader goes (`swInfo.owns`, `entryFor`;
+  `foldReach`): a hardware row (part h), and any row of a line whose CPE is h, is not the line's; one vendor's stem may name an app and
+  a device's firmware (`amazon:kindle` and `kindle_firmware`), so an installed program (the agent's line, or a CPE of part a) never reads
+  a firmware or hardware row, and a firmware line (a CPE of part o, or a name ending in "firmware") never reads an application row built
+  for a platform (`target_sw` one system or "-"); a row with no bound and no exact
+  version (or only a start of 0) says nothing; a row whose bounds are in another notation than the line's version (`otherNotation`, a
+  start of 0 aside) is unread: no finding, no proof, and the closing gate proves nothing beside it (`rangeProofs`, cause `row_unread`).
+  Every other such row opens and proves like a row of the line's own name, so a finding it opened closes when the version leaves the
+  range. The finding says how NVD writes the product (`foldNote`). CISA's keys are names, not folded (`keyedTo`).
+  `TestMatch_TheILO4FirmwareLineMeetsNVDsNameWithoutTheKindWord`, `TestMatch_TheFoldThatOpenedClosesOnUpdate`,
+  `TestMatch_AKindFoldNeverReachesAHardwareRow`, `TestMatch_AKindFoldNeedsOneNotation`, `TestMatch_AFoldedEveryVersionRowSaysNothing`,
+  `TestGate_AFoldRowInAnotherNotationBlocksProof`, `TestMatchScope_KeepsTheOtherSpelling`, `TestMatchScope_ProductsNameTheRule`,
+  `TestMatch_AKindFoldNeverMakesAnAppADevicesFirmware`, `TestMatch_TheCataloguesNamesFoldToo`.
+- **INV-4m** A maker's version notation is data, ordered by one comparator for every reader. `content/catalog/notations.json` holds one
+  row per notation the generic comparison reads wrongly or not at all (D-Link's and TRENDnet's build "1.14B06", which it read as a beta of
+  1.14; Check Point's "R81.20 Take 54"; SonicWall's "10.2.1.2-24sv"; Tenda's region "15.03.05.20_multi"), each with the maker's page and
+  test rows that load only when they hold (core/versionscheme `NotationFor`, a scheme `notation:<id>` each, never one of the catalogue's
+  `Names`). A row claims a pair when the row's maker (its CPE vendor, company words dropped) names the product and the line's version or
+  one of the row's versions is written in the notation; a claimed pair is ordered only in it: by the release, inside one release by the
+  build; two variants (regions) never; a version without its build never against a build of its release (unknown, never "not affected"),
+  except as a range's included start (the release's first build) or included end (its last build). A text the notation does not read (a
+  device's "1.14 B06", a bound "9.0.0") keeps the generic comparison's Yes, never its No. A fix proof ends at the next line's start; a
+  next line written as bare numbers ("10.3") is that line's start, before every build of it in every variant, and a next line the notation
+  cannot read at all gives no fix proof, never an open-ended one. The file is read strictly: an unknown key fails the load. The matcher (`evalAffected` through `notedEval`; `firmwareRow` leaves
+  such a row to it; `decide` takes a No read in the notation as a proof), the closing gate (`rangeProofs` states the row's versions and
+  the line's in the notation's scheme, which `compareIn` reads) and the fix it names (`fixedin` `boundOrder`, `notedBounds`) read it so;
+  `listedNoFix` and a record row's start (`notedRowOrder`) too. Plain versions of the same makers stay with the generic comparison.
+  `TestNotations_*` (core/versionscheme), `TestMatch_DLinkBuildIsNotABeta`, `TestMatch_CheckPointTakeOrdersInsideItsRelease`,
+  `TestFixedIn_TheNotationOrdersTheFixChoice`, `TestGate_ANotationRowsProofUsesTheNotation`, `TestGate_AFixInANotationEndsAtTheNextLine`,
+  `TestMatch_AnIncludedEndWithoutItsBuildIsTheReleasesLastBuild`, `TestMatch_ATextOffTheNotationKeepsTheGenericMatch`.
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
   states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person
   set: `nothingToCheck`) has one `nothing_to_check` question. A passive family hint (a DHCP or browse "Microsoft Windows", an mDNS
@@ -2143,11 +2195,28 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   starts a device that has a finding or a question as checked at its last change, so an upgraded box shows none as checking. The
   state is `waiting_data` (never matched, before the first load of the exploited list: `Config.DataReady`), `checking` (an event of
   the `findings.match` reader still asks a match, `Config.WaitingSince`, its last match failed, or it was never matched; late after
-  two passes that matched something: `CheckLateAfter`), `cannot_check` (matched, nothing readable: reason `version_unknown` when a model, software or
-  OS is known, else `nothing_known`) or `checked`. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
+  two passes that matched something: `CheckLateAfter`), `cannot_check` (matched, nothing readable: reason `not_matched` when a version was read, every software
+  line having one or, with no line, an OS the device, its agent, SNMP or a person states with one, but it reached no entry of the data
+  (`fnd_device_check.known` 2, read at the match; `TestDeviceCheck_CheckedNeedsAVersionedLineThatReachedTheCatalogue`); `version_unknown`
+  when a model, software or OS is known without a version; else `nothing_known`) or `checked`. A device a line of which waits
+  for its version (P-1) is `cannot_check`, `version_unknown`, even when another line was checked; its marker can be hidden as any, and
+  the next match keeps it hidden while a line still waits. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
   or stuck: `check.state` says checking beside them), checking, possible, cannot_check; the two new codes are API output only and no stored column holds them. A person can hide the `cannot_check` marker (`MuteCheck`, light:
   matching is untouched, never ignore); the next match clears it when a version or another software line is there. Only devices a
-  person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`.
+  person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`. The CVE page reads the same facts for
+  one CVE (`CVEWords`, through cmd's `feedsInventoryWord`, feeds INV-11): `finding` (open, or handled as still affected), `question`
+  (unanswered, a version-waiting one included) or `clear`: neither of the others, no line waiting for its version, and the matcher run
+  now on the device for this CVE's entry alone compared a line's version with the ranges the entry states for that line's own product
+  and proved it outside every one (`outNotAffected`), or a person answered that the line runs on another system than the rows name
+  (`outSaid`, `TestCVEWords_APersonsAnotherSystemAnswerIsClear`), leaving nothing open (`DecidesClear`). A line ruled out because the entry's rows
+  name other products or models only (a "Multiple Products" entry beside FortiClient; a camera model NVD does not list: "check the
+  vendor advisory") is no such proof: the device has no word and stays a maybe (`TestCVEWords_AVendorLineTheRowsDoNotNameIsNeverClear`).
+  A device-wide "checked" is never enough (a camera tied to a CVE by its maker, whose only versioned line is another product, has no word), nor is
+  an entry whose evidence aged (INV-14z: silenced, not proved). No word otherwise, also for a CVE the catalogue does not have, for a
+  device with no line that has a version (answered before the matcher runs), and past the first `CVEWordDecideMax` (50) devices of one
+  read, which stay a maybe so a page view's work is bounded (`TestCVEWords_WhatTheFindingsDecidedForEachDevice`,
+  `TestCVEWords_AMakerOnlyDeviceWithAnUnrelatedLineHasNoWord`, `TestCVEWords_AnAgedEntryOrAnUnversionedDeviceIsNeverClear`,
+  `TestCVEWords_TheMatcherRunsOnABoundedNumberOfDevices`).
 - **INV-65** **A request to match every device again never fails because a pass runs**: it is queued and the job runs it right after
   (`RequestRematch`, `Jobs`); one waits at most, a second is the first. After a start, the first pass and the first event matches
   wait for the catalogue job's identification of the stored lines (`Config.StartGate`, bounded by cmd's gate), only when the catalogue
@@ -2236,12 +2305,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 | `findings.urgency.first_run` | notify (one summary per first load) |
 | `findings.finding.status_changed` (older read model) | notify, response, logs (SIEM export) |
 | `findings.finding.mitigation_check` (a mitigation not seen, or due for review: M-3c) | notify |
-| `findings.question.exploited_asked` (exploited every-version CVEs asked about on a line without a readable version: INV-4f) | notify (one alert per event) |
 
 Findings listens to `inventory.match.changed`, `inventory.software.changed` and `inventory.asset.discovered` / `updated` with
 `match=true` (match the device: the durable reader `findings.match` of `cmd/vedette` matches each device once for the events of a page
 of the log, under the old-news mark of its events), and to stored intrusion alerts (rate urgency, a hint the `urgency` job reconciles).
-The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`, `MitigationCheckEvent`, `ExploitedAskedEvent`) are JSON; their field names are the contract.
+The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`, `MitigationCheckEvent`) are JSON; their field names are the contract.
 Every match of a device runs under the device's own lock (`matchLedger`, `outcome.go`; the hourly pass takes it per device too, and
 records no mark, its input being read before the lock): a person's match, the reader's and the pass's never run side by side on one
 device, and of a person's and the reader's the second skips its match when the first read past its change. The reader (`MatchForEvents`) skips a

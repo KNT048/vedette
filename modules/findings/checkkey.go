@@ -3,6 +3,7 @@ package findings
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"maps"
 	"regexp"
 	"slices"
 
@@ -38,8 +39,12 @@ func checkable(q Question) bool {
 
 // keyQuestions sets the check identity of each checkable question of device a (Question.CheckKey, Detail.Check): the CVE, the line's
 // product, its release line, the exact version and the CVE record's stamp (Vuln.Stamp). A new version or a changed record gives a new
-// key, so a check made before no longer applies.
-func keyQuestions(qs []Question, lines map[string]line, byCVE map[string]Vuln) {
+// key, so a check made before no longer applies. byCVE is the entries the write compares; whole, the device's whole list
+// (Asset.winList), gives the stamp of a question about a CVE of the pass's other write: a pass writes the device in two parts, each
+// storing the questions of the whole match, and a question keyed with no stamp would name no record, so the research's reading (keyed
+// by the record it read) would never match it and the line would be due on every pass.
+func keyQuestions(qs []Question, lines map[string]line, byCVE map[string]Vuln, whole []Vuln) {
+	byCVE = withQuestionEntries(qs, byCVE, whole)
 	for i := range qs {
 		q := &qs[i]
 		l, ok := lines[q.SoftwareID]
@@ -56,6 +61,31 @@ func keyQuestions(qs []Question, lines map[string]line, byCVE map[string]Vuln) {
 			Record:   recordHash(byCVE[q.CVE].Stamp)}
 		q.Detail.Check, q.CheckKey = &id, checkKey(q.CVE, id)
 	}
+}
+
+// withQuestionEntries is byCVE with, for each question's CVE it lacks, the first entry of whole of that CVE (as the matcher reads it);
+// byCVE itself when it lacks none.
+func withQuestionEntries(qs []Question, byCVE map[string]Vuln, whole []Vuln) map[string]Vuln {
+	var missing map[string]bool
+	for _, q := range qs {
+		if _, ok := byCVE[q.CVE]; !ok && q.CVE != "" {
+			if missing == nil {
+				missing = map[string]bool{}
+			}
+			missing[q.CVE] = true
+		}
+	}
+	if len(missing) == 0 {
+		return byCVE
+	}
+	out := maps.Clone(byCVE)
+	for _, v := range whole {
+		if missing[v.CVE] {
+			out[v.CVE] = v
+			delete(missing, v.CVE)
+		}
+	}
+	return out
 }
 
 // checkKey is the identity of one check: sha256 hex of the CVE and its CheckID.

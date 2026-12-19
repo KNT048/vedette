@@ -83,6 +83,7 @@ type APIHandlers struct {
 
 	scope  SetupScope                                 // the inventory for first-run setup; nil = the ranges stay only in setup.scope
 	boxLAN func(context.Context) (netip.Prefix, bool) // HandlersConfig.BoxLAN
+	boxNet func(context.Context) (string, bool)       // HandlersConfig.BoxNetwork
 }
 
 // HandlersConfig wires APIHandlers; every field but Clock and Facts is required.
@@ -139,6 +140,9 @@ type HandlersConfig struct {
 	// BoxLAN is the network of the box's management address (the Box network's management card), offered by GET
 	// /core/setup/modules as the first range of the network step while setup is open. nil or ok=false: none (container-only).
 	BoxLAN func(context.Context) (netip.Prefix, bool)
+	// BoxNetwork is what Vedette does with the box's own connection (changeable, recorded or left), offered by GET /core/setup/modules
+	// to the network step while setup is open. nil or ok=false: none (container-only, or a box that has not agreed).
+	BoxNetwork func(context.Context) (string, bool)
 }
 
 // SetupScope is the inventory port of POST /core/setup (INV-15). SetupScope writes inside the setup's transaction tx (its event too) and
@@ -179,7 +183,7 @@ func NewAPIHandlers(c HandlersConfig) (*APIHandlers, error) {
 		}
 		alsoKept = append(alsoKept, oas.CorePostCoreDataPurgeOKKeptItem(k))
 	}
-	h := &APIHandlers{scope: c.Scope, boxLAN: c.BoxLAN, freezes: c.AlsoFreeze, gate: c.Gate, alsoKept: alsoKept, keepRows: c.KeepRows, dataDir: c.DataDir, dataFiles: c.DataFiles, schema: c.Schema, restart: c.Restart, keyPath: c.KeyPath, purgeHost: c.Host, osBusy: c.OSBusy, beforeWipe: c.BeforeWipe, logsDir: c.SpoolDir, db: c.DB, auth: c.Auth, reg: c.Reg, audit: c.Audit, secrets: c.Secrets, log: c.Log, now: c.Clock, facts: c.Facts, names: c.Names, conns: c.Conns, logs: c.Logs}
+	h := &APIHandlers{scope: c.Scope, boxLAN: c.BoxLAN, boxNet: c.BoxNetwork, freezes: c.AlsoFreeze, gate: c.Gate, alsoKept: alsoKept, keepRows: c.KeepRows, dataDir: c.DataDir, dataFiles: c.DataFiles, schema: c.Schema, restart: c.Restart, keyPath: c.KeyPath, purgeHost: c.Host, osBusy: c.OSBusy, beforeWipe: c.BeforeWipe, logsDir: c.SpoolDir, db: c.DB, auth: c.Auth, reg: c.Reg, audit: c.Audit, secrets: c.Secrets, log: c.Log, now: c.Clock, facts: c.Facts, names: c.Names, conns: c.Conns, logs: c.Logs}
 	c.Logs.Register("audit", h.exportAudit)
 	return h, nil
 }

@@ -18,7 +18,8 @@ import (
 // each CVE that reaches the line a windows_patch_level question, before any comparison, NVD's or CVE.org's ranges, the Windows rules,
 // the exploited list's key, a scan template or an advisory check could read it. It opens no finding, proves nothing, names no fix
 // (windowsFixedIn, FixOf), is no reached line of the device's check (MatchResult.Reached), and beside a row of the full build the
-// line is not read at all (withoutCoveredWindows). The lists show its questions as one entry per device (WindowsPatchWaiting).
+// line is not read at all (withoutCoveredWindows). The lists show its questions as the line's one waiting entry (PossibleCounts.VersionWaiting,
+// reason windows_revision): the device cannot be checked while it waits.
 
 // winBuildOnlyRE is a Windows 10.0 version with a build and no update revision.
 var winBuildOnlyRE = regexp.MustCompile(`^10\.0\.([1-9][0-9]{4})$`)
@@ -132,28 +133,16 @@ func (r *rowReader) buildOnlyRow(e *entryRead, i int, keyed bool) {
 		return
 	}
 	u := uncheckedOf(s, v, UncheckedWindowsPatch)
-	u.windows = winPatchWaitOf(in, v)
+	u.windows = winPatchWaitOf(in)
 	u.at = i + 1
 	e.unchecked = append(e.unchecked, u)
 }
 
-// winPatchWaitOf is what a build-only line's question waits for: the build, the releases it may be, and the exploited list naming v.
-func winPatchWaitOf(in swInfo, v Vuln) *WindowsPatchWait {
+// winPatchWaitOf is what a build-only line's question waits for: the build and the releases it may be.
+func winPatchWaitOf(in swInfo) *WindowsPatchWait {
 	w := &WindowsPatchWait{Build: "10.0." + strconv.Itoa(in.winOnly), Releases: []string{}}
 	for _, r := range winBuildReleases(in) {
 		w.Releases = append(w.Releases, r.Display)
 	}
-	switch {
-	case v.listed() && v.Source == SourceVulnCheck:
-		w.List = WindowsListVulnCheck
-	case v.listed():
-		w.List = WindowsListCISA
-	}
 	return w
 }
-
-// The exploited lists a WindowsPatchWait names (WindowsPatchWait.List).
-const (
-	WindowsListCISA      = "cisa"
-	WindowsListVulnCheck = "vulncheck"
-)

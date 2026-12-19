@@ -11,6 +11,9 @@
 // The scheme of a product is declared in the product catalogue (content/catalog/products, field "scheme"; core/productid). The
 // registry is here so that every reader (the CVE brief, the matcher) uses the same rules. Nothing here guesses: a version the scheme
 // cannot place (an unknown build, another notation) is not comparable.
+//
+// A maker's notation that is not one product's scheme (D-Link's build "1.14B06", Check Point's Take) is a row of
+// content/catalog/notations.json (notations.go): it claims a pair of its maker's versions written in it (NotationFor).
 package versionscheme
 
 import (
@@ -33,6 +36,9 @@ type Version struct {
 	Rank int
 	// Build is the place inside the train: ESXi [24585383], NetScaler [73 37], Linux [149].
 	Build []int
+	// Partial: a version of a notation with builds (notations.go) written without its build ("1.14" beside D-Link's "1.14B06"): never
+	// ordered against a build of the same release.
+	Partial bool
 	// Patch is a build of the release the vendor numbers apart from its place, 0 when the version states none: Java's b33 in Oracle's
 	// bundled patch release 8u511b33 (1.8.0_511-b33). Compare never reads it; ComparePatch does, only where the bound states one.
 	Patch int
@@ -152,6 +158,8 @@ type Scheme struct {
 	stated func(version, display string) (string, string, bool)
 	// cpe reads one release NVD names by a CPE's version and update fields (CPERelease); nil: the scheme reads no CPE release.
 	cpe func(version, update string) (Version, bool)
+	// compare orders two versions of the scheme (Order); nil: ComparePatch. A notation's own order (notations.go).
+	compare func(a, b Version) (int, bool)
 }
 
 // CPERelease reads the one release an NVD CPE names by its version and update fields, in the scheme: Java's "1.8.0" with update

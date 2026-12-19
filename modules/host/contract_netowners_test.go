@@ -134,10 +134,6 @@ func TestContract_NetOwners_NoForeignWriteWithoutTheRules(t *testing.T) {
 		reason string
 	}{
 		{"no consent", func(h *healEnv) { _ = os.Remove(h.m.CoreDBPath()); h.putIntent(t, intentText(eth1Intent)) }, api.NetSpanReasonConsent},
-		{"consent of an older version", func(h *healEnv) {
-			h.putOwn(t, strings.Replace(ownText(), `"v":1,"at"`, `"v":0,"at"`, 1))
-			h.putIntent(t, intentText(eth1Intent))
-		}, api.NetSpanReasonConsent},
 		{"a restore core proposed, not a person's choice", func(h *healEnv) { h.putIntent(t, byProposal) }, api.NetSpanReasonNeedsChoice},
 		{"an adopted card", func(h *healEnv) { h.putIntent(t, byAdopted) }, api.NetSpanReasonNeedsChoice},
 		{"the card carried the box's connection once", func(h *healEnv) {
@@ -371,7 +367,7 @@ func TestContract_NetOwners_GetNetShowsTheOwnerTheConsentAndTheRoles(t *testing.
 		h.putIntent(t, intentText(eth1Intent))
 	})
 	st := spanState(t, h.sysEnv)
-	if st.Consent == nil || st.Consent.Via != api.NetConsentUpdate || st.Consent.V != 1 {
+	if st.Consent == nil || st.Consent.Via != api.NetConsentUpdate || st.Consent.V != 2 {
 		t.Fatalf("consent %+v", st.Consent)
 	}
 	if b, _ := blockOf(st, "eth2"); b != api.SpanBlockConfigured && b != api.SpanBlockRoleContainer {

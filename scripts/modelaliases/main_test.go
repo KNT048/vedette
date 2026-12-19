@@ -1,0 +1,54 @@
+package main
+
+import (
+	"maps"
+	"slices"
+	"testing"
+)
+
+// iLO 4's two NVD names (integrated_lights-out_4 and its _firmware, both titled "(iLO 4)") and its hardware are one stem: the alias stays.
+// A title's firmware code, part number or word is no alias, nor is a token that is not the product's initials.
+func TestModelAliases_IlO4SurvivesItsOwnSpellings(t *testing.T) {
+	t.Parallel()
+	got, dropped := build([]name{
+		{part: "o", vendor: "hp", product: "integrated_lights-out_4", titles: []string{"HP Integrated Lights-Out 4 (iLO 4)"}},
+		{part: "o", vendor: "hp", product: "integrated_lights-out_4_firmware", titles: []string{"HP Integrated Lights-Out 4 (iLO 4) Firmware 2.77"}},
+		{part: "h", vendor: "hp", product: "integrated_lights-out_4", titles: []string{"HP Integrated Lights-Out 4 (iLO 4)"}},
+		{part: "o", vendor: "zyxel", product: "ex5510-b0_firmware", titles: []string{"Zyxel EX5510-B0 Firmware (ABQX10)"}},
+		{part: "h", vendor: "hpe", product: "aruba_cx_4100i_24_port_jl818a", titles: []string{"HPE Aruba CX 4100i 24-port (JL818A)"}},
+		{part: "o", vendor: "canon", product: "eos_d60_firmware", titles: []string{"Canon EOS D60 Firmware (Initial Release)"}},
+		{part: "o", vendor: "acme", product: "gate_7_firmware", titles: []string{"Acme Gate 7 Firmware (v2.1)"}},
+	})
+	if want := map[string]string{"hp|ilo4": "integratedlightsout4"}; !maps.Equal(got, want) || dropped != 0 {
+		t.Errorf("aliases %v (dropped %d), want %v", got, dropped, want)
+	}
+}
+
+// A token that names two products of one maker (two stems, also under two spellings of the maker: hp and hpe) names neither: it is
+// dropped.
+func TestModelAliases_AnAliasOnTwoStemsIsDropped(t *testing.T) {
+	t.Parallel()
+	got, dropped := build([]name{
+		{part: "o", vendor: "acme", product: "secure_access_700_firmware", titles: []string{"Acme Secure Access 700 (SA700) Firmware"}},
+		{part: "o", vendor: "acme", product: "storage_array_700_firmware", titles: []string{"Acme Storage Array 700 (SA700) Firmware"}},
+		{part: "o", vendor: "acme", product: "secure_access_2000_firmware", titles: []string{"Acme Secure Access 2000 (SA2000) Firmware"}},
+		{part: "o", vendor: "hp", product: "integrated_lights-out_9_firmware", titles: []string{"HP Integrated Lights-Out 9 (iLO 9) Firmware"}},
+		{part: "o", vendor: "hpe", product: "insight_lights-out_9_firmware", titles: []string{"HPE Insight Lights-Out 9 (iLO 9) Firmware"}},
+	})
+	if keys := slices.Sorted(maps.Keys(got)); !slices.Equal(keys, []string{"acme|sa2000"}) || dropped != 2 {
+		t.Errorf("aliases %v (dropped %d), want only acme|sa2000 and two dropped", got, dropped)
+	}
+}
+
+// Only device names are read: hardware and a device's firmware, never an operating system.
+func TestModelAliases_OnlyDevices(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		part, product string
+		want          bool
+	}{{"h", "integrated_lights-out_4", true}, {"o", "x_firmware", true}, {"o", "windows_server_2008", false}, {"a", "x_firmware", false}} {
+		if got := device(c.part, c.product); got != c.want {
+			t.Errorf("device(%s, %s) = %v", c.part, c.product, got)
+		}
+	}
+}

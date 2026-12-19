@@ -142,6 +142,8 @@ var Operations = map[string]Operation{
 	"core_post_core_network_management_restore":                        {Method: "POST", Path: "/core/network/management/restore", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_management_revert":                         {Method: "POST", Path: "/core/network/management/revert", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_notice_dismiss":                            {Method: "POST", Path: "/core/network/notice/dismiss", MinRole: Admin, Tag: "core"},
+	"core_post_core_network_recorded_keep":                             {Method: "POST", Path: "/core/network/recorded/keep", MinRole: Admin, Tag: "core"},
+	"core_post_core_network_recorded_restore":                          {Method: "POST", Path: "/core/network/recorded/restore", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_span_reapply":                              {Method: "POST", Path: "/core/network/span/reapply", MinRole: Admin, Tag: "core"},
 	"core_post_core_network_span_release":                              {Method: "POST", Path: "/core/network/span/release", MinRole: Admin, Tag: "core"},
 	"core_post_core_oidc_test":                                         {Method: "POST", Path: "/core/oidc/test", MinRole: Admin, Tag: "core"},

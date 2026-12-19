@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -125,6 +125,16 @@ function coverageOf(o: Overview) {
   return { ...c, total, partial: c.checking + c.cannot_check + c.muted > 0 }
 }
 
+/** A part of the coverage line: a check state and its count. */
+type CoverPart = 'checked' | 'checking' | 'cannotCheck' | 'muted'
+/** The parts the Calm headline states, in Calm's own order (loading, then the CISA list's notice, then the coverage: the can't-check
+ *  count, else the checking count, else the checked and the not-asked counts), so the Devices tile leaves exactly those out. */
+function calmParts(o: Overview, loading: boolean | undefined, kevNotice: ReactNode): CoverPart[] {
+  const cov = coverageOf(o)
+  if (loading || kevNotice || !cov.partial) return []
+  return cov.cannot_check ? ['cannotCheck'] : cov.checking ? ['checking'] : ['checked', 'muted']
+}
+
 /** The headline when nothing is first to fix: all clear, or why Vedette cannot say so yet. "All clear" only when every device was
  *  checked: with devices that can't be checked yet, still checking, or that a person chose not to be asked about, the clean claim
  *  names its scope. */
@@ -184,7 +194,7 @@ function Trend({ o }: { o: Overview }) {
 }
 
 /** The posture in one surface: open findings (trend, urgency), their severity, the devices they are on. Each count once. */
-function Posture({ o, signals }: { o: Overview; signals: boolean }) {
+function Posture({ o, signals, said = [] }: { o: Overview; signals: boolean; said?: CoverPart[] }) {
   const { t } = useTranslation('feeds')
   const navigate = useNavigate()
   const closed = useClosedThisWeek(signals)
@@ -214,22 +224,34 @@ function Posture({ o, signals }: { o: Overview; signals: boolean }) {
       </Stat>
       <Stat label={t('home.stat.devices')} value={fmtNumber(affected)}
         unit={o.devices.total > 0 ? <Link to="/devices" className="no-underline hover:text-muted hover:underline">{t('home.stat.ofDevices', { count: o.devices.total, formatted: fmtNumber(o.devices.total) })}</Link> : t('home.stat.ofDevices', { count: 0, formatted: '0' })}
-        foot={o.fixes || coverageOf(o).total ? <Coverage o={o} fixes={o.fixes ? t('home.stat.fixes', { count: o.fixes.total, formatted: fmtNumber(o.fixes.total), exploited: fmtNumber(o.fixes.exploited) }) : null} /> : null}>
+        foot={o.fixes || coverageOf(o).total ? <Coverage o={o} said={said} fixes={o.fixes ? t('home.stat.fixes', { count: o.fixes.total, formatted: fmtNumber(o.fixes.total), exploited: fmtNumber(o.fixes.exploited) }) : null} /> : null}>
         <Meter value={affected} max={o.devices.total} />
       </Stat>
     </StatGroup>
   )
 }
 
-/** The Devices tile's foot: what the fixes clear, and how many of the added devices were checked ("6 of 43 devices checked"), a link
- *  to the ones Vedette can't check yet when there are some (Tenable's "assets with no scan result", Defender's "Not onboarded"). */
-function Coverage({ o, fixes }: { o: Overview; fixes: string | null }) {
+/** The Devices tile's foot: what the fixes clear, and where the added devices' checks stand, one part per state that has devices
+ *  ("8 checked · 20 can't check yet"), the can't-check part a link to them (Tenable's "assets with no scan result", Defender's "Not
+ *  onboarded"). No "of M": the tile's "of 29 devices" counts the Vedette box too (it reads its own software and has no check state),
+ *  so a second total would disagree with it; the hover says why the box is not in these parts. */
+/** `said`: the parts the headline already states (calmParts): left out here, so each count is said once on the page. */
+function Coverage({ o, fixes, said }: { o: Overview; fixes: string | null; said: CoverPart[] }) {
   const { t } = useTranslation('feeds')
   const cov = coverageOf(o)
-  const words = t('home.coverage.line', { count: cov.total, checked: fmtNumber(cov.checked), formatted: fmtNumber(cov.total) })
-  const line = !cov.total ? null : cov.cannot_check
-    ? <Link to={CANNOT_CHECK_LINK} className="link font-medium" title={t('home.coverage.lineTitle')} data-testid="home-coverage">{words}</Link>
-    : <span className="font-medium text-muted" title={t('home.coverage.lineTitle')} data-testid="home-coverage">{words}</span>
+  const part = (key: CoverPart, n: number) => t(`home.coverage.part.${key}`, { count: n, formatted: fmtNumber(n) })
+  const free = (key: CoverPart) => !said.includes(key)
+  const parts: ReactNode[] = [
+    free('checked') ? part('checked', cov.checked) : null, // "0 checked" too: it says nothing was
+    cov.checking && free('checking') ? part('checking', cov.checking) : null,
+    cov.cannot_check && free('cannotCheck') ? <Link key="cannot" to={CANNOT_CHECK_LINK} className="link" data-testid="home-cannot-check-line">{part('cannotCheck', cov.cannot_check)}</Link> : null,
+    cov.muted && free('muted') ? part('muted', cov.muted) : null,
+  ].filter((p) => p !== null)
+  const line = !cov.total || !parts.length ? null : (
+    <span className="font-medium text-muted" title={t('home.coverage.lineTitle')} data-testid="home-coverage">
+      {parts.map((p, i) => <Fragment key={i}>{i ? ' · ' : ''}{p}</Fragment>)}
+    </span>
+  )
   if (!fixes && !line) return null
   return <>{fixes}{fixes && line ? <br /> : null}{line}</>
 }
@@ -538,6 +560,7 @@ function Dashboard({ s, kevNotice, notices, prompts }: { s: Overview; kevNotice:
   const { t } = useTranslation('feeds')
   const firstRun = isFirstRun(s)
   const card = useOnboarding(s, firstRun)
+  const loading = useStillLoading()
   if (firstRun) {
     return (
       <>
@@ -549,6 +572,8 @@ function Dashboard({ s, kevNotice, notices, prompts }: { s: Overview; kevNotice:
     )
   }
   const lead = s.first[0]
+  // the counts the Calm headline already states: the Devices tile leaves those parts out (each fact once per page)
+  const said = lead ? [] : calmParts(s, loading, kevNotice)
   return (
     <>
       {lead ? <NextAction item={lead} /> : <Calm o={s} kevNotice={kevNotice} />}
@@ -566,7 +591,7 @@ function Dashboard({ s, kevNotice, notices, prompts }: { s: Overview; kevNotice:
           </span>
         </p>
       ) : null}
-      <Posture o={s} signals={s.open.findings > 0} />
+      <Posture o={s} signals={s.open.findings > 0} said={said} />
       {lead ? (
         <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
           <div className="min-w-0">

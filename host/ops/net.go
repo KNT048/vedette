@@ -234,16 +234,18 @@ func (o *Ops) runNetApply(ctx context.Context, rc *server.RunContext, a api.NetA
 	if err != nil {
 		return nil, invalidFromField(err)
 	}
-	text, err := renderNetplan(want)
-	if err != nil {
-		return nil, err
-	}
 	cur, curOK := o.readNetplanConfig()
 	curText := []byte(nil)
 	if curOK {
 		if curText, err = renderNetplan(cur); err != nil {
 			return nil, err
 		}
+		// The search domains are not part of the request (the screen does not edit them): every change keeps the ones the file has.
+		want.Mgmt.Search = slices.Clone(cur.Mgmt.Search)
+	}
+	text, err := renderNetplan(want)
+	if err != nil {
+		return nil, err
 	}
 	dropped, err := o.dropStaleSpan(ctx, rc)
 	if err != nil {
@@ -412,10 +414,10 @@ func (o *Ops) applyWithConfirm(ctx context.Context, rc *server.RunContext, want 
 		return nil, fail(api.CodeNetplanApplyFailed, ntpNote("The host could not record the pending change, so the network was not changed.", ntpChanged))
 	}
 	rc.Log("Writing the new configuration to the temporary overlay (the saved one stays as it is).")
-	if err := o.writeIn(netplanRunDir, netplanName, text, 0o600); err != nil {
+	if err := o.writeIn(netplanRunDir, overlayName(p), text, 0o600); err != nil {
 		o.log.ErrorContext(ctx, "could not write the netplan overlay", "error", err.Error())
 		_ = o.deletePending()
-		_ = o.removeIn(netplanRunDir, netplanName)
+		_ = o.removeIn(netplanRunDir, overlayName(p))
 		g.undone.Store(true)
 		return nil, fail(api.CodeNetplanApplyFailed, ntpNote("The new network configuration could not be written.", ntpChanged))
 	}
@@ -464,10 +466,10 @@ func (o *Ops) revertNow(ctx context.Context, rc *server.RunContext, g *overlayGu
 // the next start; when netplan cannot be applied at all the host reboots the box in a minute (the
 // file on disk is the old one). rc may be nil (the timer and Start have no run to log to).
 func (o *Ops) undoOverlay(ctx context.Context, rc *server.RunContext) error {
-	_, ov := o.readNoFollowIn(netplanRunDir, netplanName, maxNetplan)
 	p, ps := o.loadPending()
+	_, ov := o.readNoFollowIn(netplanRunDir, overlayName(p), maxNetplan)
 	o.checkOldSHA(ctx, p, ps)
-	if err := o.removeIn(netplanRunDir, netplanName); err != nil {
+	if err := o.removeIn(netplanRunDir, overlayName(p)); err != nil {
 		o.rebootAfterFailedRevert(ctx, ov != fileAbsent || ps == pendOK)
 		return err
 	}
@@ -706,7 +708,7 @@ func (o *Ops) runNetConfirm(ctx context.Context, rc *server.RunContext, a api.Ne
 	if st != pendOK || p.RunID != a.RunID {
 		return revert(api.CodePendingInvalid, "The note about the pending change could not be trusted, so the previous network configuration was restored instead.")
 	}
-	text, fs := o.readNoFollowIn(netplanRunDir, netplanName, maxNetplan)
+	text, fs := o.readNoFollowIn(netplanRunDir, overlayName(p), maxNetplan)
 	if cfg, perr := parseNetplan(text); fs != fileOK || perr != nil || shaHex(text) != p.NewSHA || cfg.Mgmt.Iface == "" {
 		return revert(api.CodePendingInvalid, "The running configuration is not the one that was recorded, so the previous network configuration was restored instead.")
 	}
@@ -724,7 +726,7 @@ func (o *Ops) runNetConfirm(ctx context.Context, rc *server.RunContext, a api.Ne
 		// /etc holds the confirmed file and the record still lists it as next: the start after this finds the same bytes.
 		o.log.ErrorContext(ctx, "confirm: could not update the network record", "error", err.Error())
 	}
-	if err := o.removeIn(netplanRunDir, netplanName); err != nil {
+	if err := o.removeIn(netplanRunDir, overlayName(p)); err != nil {
 		// /etc now holds the new file and the overlay is the same bytes: the box runs the right
 		// configuration. The note stays so the next start finishes the clean-up.
 		o.log.ErrorContext(ctx, "confirm: could not remove the overlay", "error", err.Error())

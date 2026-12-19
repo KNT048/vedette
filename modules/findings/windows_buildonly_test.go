@@ -114,7 +114,7 @@ func TestWindowsBuildOnly_EveryPathIsOneQuestion(t *testing.T) {
 			t.Errorf("%s: no windows_patch_level question: %+v", tc.name, res.Unchecked)
 			continue
 		}
-		if w := q.Detail.Windows; w == nil || w.Build != "10.0."+strconv.Itoa(winOnlyBuild(tc.a)) || len(w.Releases) == 0 || w.List != WindowsListCISA {
+		if w := q.Detail.Windows; w == nil || w.Build != "10.0."+strconv.Itoa(winOnlyBuild(tc.a)) || len(w.Releases) == 0 {
 			t.Errorf("%s: the question's Windows detail %+v", tc.name, q.Detail.Windows)
 		}
 		if tc.have {
@@ -149,7 +149,7 @@ func TestWindowsBuildOnly_NoAdvisoryCheck(t *testing.T) {
 		t.Fatalf("%d questions, want one per CVE: %+v", len(qs), qs)
 	}
 	sw := winOneRelease.Software[0]
-	keyQuestions(qs, map[string]line{sw.ID: {sw: sw}}, map[string]Vuln{cve62215.CVE: cve62215, cve33073.CVE: cve33073})
+	keyQuestions(qs, map[string]line{sw.ID: {sw: sw}}, map[string]Vuln{cve62215.CVE: cve62215, cve33073.CVE: cve33073}, nil)
 	for _, q := range qs {
 		if checkable(q) || q.CheckKey != "" || q.Detail.Check != nil {
 			t.Errorf("%s: checkable %v, key %q", q.CVE, checkable(q), q.CheckKey)
@@ -184,7 +184,7 @@ func TestWindowsBuildOnly_NoFixStep(t *testing.T) {
 }
 
 // A build-only line is no reached line: a device whose only versioned line is one cannot be checked, its version unknown; a device with
-// another line the catalogue reached is checked.
+// another line the catalogue reached still waits for the Windows line's revision, so it is not checked either.
 func TestWindowsBuildOnly_NotReached(t *testing.T) {
 	t.Parallel()
 	res := MatchAsset(winOneRelease, []Vuln{cve62215, cve33073}, nil, winNow)
@@ -192,7 +192,7 @@ func TestWindowsBuildOnly_NotReached(t *testing.T) {
 		t.Errorf("reached %v, want none", res.Reached)
 	}
 	readable, known := checkReading(winOneRelease, res)
-	c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, winNow)
+	c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, false, winNow)
 	if c.State != CheckCannotCheck || c.Reason == nil || *c.Reason != ReasonVersionUnknown {
 		t.Errorf("check %+v, want cannot_check, version_unknown", c)
 	}
@@ -204,6 +204,14 @@ func TestWindowsBuildOnly_NotReached(t *testing.T) {
 	res = MatchAsset(withIIS, []Vuln{cve62215, iis}, nil, winNow)
 	if !slices.Equal(res.Reached, []string{"s-iis"}) {
 		t.Errorf("reached %v, want the IIS line alone", res.Reached)
+	}
+	// the IIS line was checked, but the Windows line still waits for its revision: the device is never checked and clean
+	if !waitsForVersion(res) {
+		t.Error("the match does not say a line waits")
+	}
+	readable, known = checkReading(withIIS, res)
+	if c := checkOf(&checkRow{at: winNow, readable: readable, known: known}, time.Time{}, 3, true, true, winNow); c.State != CheckCannotCheck {
+		t.Errorf("check beside a checked line %+v, want cannot_check", c)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,6 +35,18 @@ const (
 const (
 	ReasonVersionUnknown = "version_unknown" // a model, software or OS is known and only its version is missing
 	ReasonNothingKnown   = "nothing_known"
+	// ReasonNotMatched: a version is known (every software line has one, or with no line the OS the device or a person states), but no
+	// entry of the vulnerability data names what it is of, so nothing could be compared: the product is missing, not the version.
+	ReasonNotMatched = "not_matched"
+)
+
+// What a match read of a device (fnd_device_check.known): nothing names what it runs, something does but no version, or a version
+// that reached no entry of the data. Kept in the integer column known as it was (0 and 1 before), so no migration: a row written before
+// reads as knownSome until the device's next match, which every device gets in the first pass after a start.
+const (
+	knownNothing = iota
+	knownSome
+	knownVersioned
 )
 
 // CheckLateAfter is how long a device may wait for its match before its state says the check is late: two passes.
@@ -49,12 +62,27 @@ type DeviceCheck struct {
 }
 
 // checkReading is what a match could read of a device: readable says a software line with a version reached the catalogue (the match's
-// Reached: something could be compared), known that something at all names what it runs or is.
-func checkReading(a Asset, m MatchResult) (readable, known bool) {
+// Reached: something could be compared); known says whether something names what it runs or is (knownSome), and whether a version
+// was read of it (knownVersioned): every software line has one, or, with no line, an OS the device, its agent, SNMP or a person states
+// has one (never a fingerprint's guess, which a.OS may be).
+func checkReading(a Asset, m MatchResult) (readable bool, known int) {
 	readable = len(m.Reached) > 0
-	known = len(a.Software) > 0 || strings.TrimSpace(a.OS) != "" || strings.TrimSpace(a.AgentOS) != "" || strings.TrimSpace(a.SNMPOS) != "" ||
-		strings.TrimSpace(a.ManualOS) != "" || len(a.StatedOS) > 0 || strings.TrimSpace(a.Model) != "" || strings.TrimSpace(a.SNMPModel) != ""
-	return readable, known
+	if len(a.Software) == 0 && strings.TrimSpace(a.OS) == "" && strings.TrimSpace(a.AgentOS) == "" && strings.TrimSpace(a.SNMPOS) == "" &&
+		strings.TrimSpace(a.ManualOS) == "" && len(a.StatedOS) == 0 && strings.TrimSpace(a.Model) == "" && strings.TrimSpace(a.SNMPModel) == "" {
+		return readable, knownNothing
+	}
+	versioned := func(v string) bool { return strings.ContainsAny(v, "0123456789") }
+	if len(a.Software) > 0 {
+		// a Windows build without its update revision is a version still missing (winBuildOnly)
+		if !slices.ContainsFunc(a.Software, func(s Software) bool { return !versioned(s.Version) || winBuildOnlyRow(s) }) {
+			return readable, knownVersioned
+		}
+		return readable, knownSome
+	}
+	if versioned(a.AgentOS) || versioned(a.SNMPOS) || versioned(a.ManualOS) || slices.ContainsFunc(a.StatedOS, func(x Announcement) bool { return versioned(x.OS) }) {
+		return readable, knownVersioned
+	}
+	return readable, knownSome
 }
 
 func b2i(b bool) int {
@@ -66,31 +94,41 @@ func b2i(b bool) int {
 
 // noteChecked records that the device was matched now, in the match's own transaction (every path that matches a device writes
 // through it), with what the match read of it. A person's hiding of the "can't check" marker ends here when the device now has a
-// version or another software line.
+// version and no line waits for one, or another software line.
 func noteChecked(ctx context.Context, tx *sql.Tx, a Asset, m MatchResult, now time.Time) error {
 	readable, known := checkReading(a, m)
+	waits := waitsForVersion(m)
 	_, err := tx.ExecContext(ctx, `INSERT INTO fnd_device_check (device_id, checked_at, readable, known, lines) VALUES (?1, ?2, ?3, ?4, ?5)
 		ON CONFLICT (device_id) DO UPDATE SET checked_at = excluded.checked_at, readable = excluded.readable, known = excluded.known,
 		lines = excluded.lines, failed_at = NULL,
-		muted_lines = CASE WHEN excluded.readable = 1 OR excluded.lines > ifnull(muted_lines, excluded.lines) THEN NULL ELSE muted_lines END`,
-		a.ID, store.FormatTS(now), b2i(readable), b2i(known), len(a.Software))
+		muted_lines = CASE WHEN excluded.readable = 1 AND ?6 = 0 OR excluded.lines > ifnull(muted_lines, excluded.lines) THEN NULL ELSE muted_lines END`,
+		a.ID, store.FormatTS(now), b2i(readable), known, len(a.Software), b2i(waits))
 	if err != nil {
 		return fmt.Errorf("findings: recording when a device was checked: %w", err)
 	}
 	return nil
 }
 
+// waitsForVersion says a line of the match has no version and waits for one (versionWaitingQuestion): the questions the match asks.
+func waitsForVersion(m MatchResult) bool {
+	return len(m.NeedVersion) > 0 || slices.ContainsFunc(m.Unchecked, func(u Unchecked) bool {
+		return u.every && strings.TrimSpace(u.Version) == "" || u.Reason == UncheckedWindowsPatch // a Windows build waits for its revision
+	})
+}
+
 // checkRow is one fnd_device_check row.
 type checkRow struct {
-	at              time.Time
-	readable, known bool
-	muted           bool
-	failed          bool // the last match of the device failed, after its last good one
+	at       time.Time
+	readable bool
+	known    int // knownNothing, knownSome or knownVersioned
+	muted    bool
+	failed   bool // the last match of the device failed, after its last good one
 }
 
 // checkOf is the one rule of a device's check state. row is nil for a device never matched; waiting is when the oldest match still
-// asked of it was queued (zero when none is); passes is how many passes ended since the service started.
-func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, now time.Time) DeviceCheck {
+// asked of it was queued (zero when none is); passes is how many passes ended since the service started; versionWaits says a line of
+// the device waits for its version (PossibleItem.VersionWaiting): the device is then never checked, whatever its other lines.
+func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, versionWaits bool, now time.Time) DeviceCheck {
 	c := DeviceCheck{State: CheckChecked}
 	if row != nil {
 		at := store.FormatTS(row.at)
@@ -111,9 +149,17 @@ func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, now t
 	case !row.readable:
 		c.State = CheckCannotCheck
 		r := ReasonNothingKnown
-		if row.known {
+		switch row.known {
+		case knownSome:
 			r = ReasonVersionUnknown
+		case knownVersioned:
+			r = ReasonNotMatched
 		}
+		c.Reason = &r
+		c.Muted = row.muted
+	case versionWaits: // a line waits for its version: an open item, never checked and clean
+		c.State = CheckCannotCheck
+		r := ReasonVersionUnknown
 		c.Reason = &r
 		c.Muted = row.muted
 	}
@@ -123,11 +169,31 @@ func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, now t
 // DeviceChecks is the check state of every device a person added and did not ignore (the Vedette box and the public targets have
 // none): the one rule the Devices list, the device page and Home read.
 func (s *Service) DeviceChecks(ctx context.Context) (map[string]DeviceCheck, error) {
-	return s.deviceChecks(ctx, nil)
+	waits, err := s.versionWaits(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	return s.deviceChecks(ctx, nil, waits)
 }
 
-// deviceChecks is DeviceChecks of the devices in only (every one when nil): the device page reads its own device alone.
-func (s *Service) deviceChecks(ctx context.Context, only []string) (map[string]DeviceCheck, error) {
+// versionWaits is the devices (one device when device is set) with a line waiting for its version (PossibleItem.VersionWaiting).
+func (s *Service) versionWaits(ctx context.Context, device string) (map[string]bool, error) {
+	items, err := s.possibleItems(ctx, device)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, it := range items {
+		if it.VersionWaiting {
+			out[it.Question.AssetID] = true
+		}
+	}
+	return out, nil
+}
+
+// deviceChecks is DeviceChecks of the devices in only (every one when nil): the device page reads its own device alone. versionWaits
+// are the devices with a line waiting for its version.
+func (s *Service) deviceChecks(ctx context.Context, only []string, versionWaits map[string]bool) (map[string]DeviceCheck, error) {
 	ids := only
 	var err error
 	if only == nil {
@@ -180,7 +246,7 @@ func (s *Service) deviceChecks(ctx context.Context, only []string) (map[string]D
 	now, passes := s.now(), int(s.passes.Load())
 	out := make(map[string]DeviceCheck, len(mine))
 	for _, id := range mine {
-		out[id] = checkOf(have[id], waiting[id], passes, dataReady, now)
+		out[id] = checkOf(have[id], waiting[id], passes, dataReady, versionWaits[id], now)
 	}
 	return out, nil
 }
@@ -191,6 +257,10 @@ func (s *Service) MuteCheck(ctx context.Context, actor, deviceID string, muted b
 	if err := ValidUser(actor); err != nil {
 		return err
 	}
+	waits, err := s.versionWaits(ctx, deviceID) // a device a line of which waits for its version cannot be checked either
+	if err != nil {
+		return err
+	}
 	return s.write(ctx, func(tx *sql.Tx, _ time.Time, _ func(string, any)) error {
 		var readable int
 		if err := tx.QueryRowContext(ctx, `SELECT readable FROM fnd_device_check WHERE device_id = ?`, deviceID).Scan(&readable); err != nil {
@@ -199,7 +269,7 @@ func (s *Service) MuteCheck(ctx context.Context, actor, deviceID string, muted b
 			}
 			return fmt.Errorf("findings: reading when a device was checked: %w", err)
 		}
-		if readable == 1 {
+		if readable == 1 && !waits[deviceID] {
 			return ErrCheckNotMutable
 		}
 		set, action := `muted_lines = NULL`, "findings.check_unmuted"

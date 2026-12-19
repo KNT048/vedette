@@ -312,6 +312,7 @@ type faultHost struct {
 	stateCalls    atomic.Int32
 	hidePending   atomic.Bool  // state/net says nothing waits although the run does
 	hideUnmanaged atomic.Bool  // state/net says the host may write although a foreign netplan file appeared
+	recordedOnly  atomic.Bool  // state/net says unmanaged null but the management state recorded (a host that disagrees with itself)
 	stateErr      atomic.Value // error
 	confirmErr    atomic.Value // error
 	getRunErr     atomic.Value // error
@@ -395,6 +396,11 @@ func (f *faultHost) StateNet(ctx context.Context) (api.NetState, error) {
 	}
 	if f.hideUnmanaged.Load() {
 		st.Unmanaged = nil
+		st.Management = &api.NetManagement{State: api.NetManagementOwnFile, Files: []string{}}
+	}
+	if f.recordedOnly.Load() {
+		st.Unmanaged = nil
+		st.Management = &api.NetManagement{State: api.NetManagementRecorded, Reason: api.NetShapeNetplanFile, Files: []string{}}
 	}
 	if v := f.spanVia.Load(); v != nil {
 		st.SpanVia = *v
@@ -453,9 +459,11 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 		t.Fatal(err)
 	}
 	e.m.WriteRoot("proc/net/route", "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n")
+	// The installer handed the network over (its marker), so the host may write its own netplan file.
+	e.m.WriteRoot(driftMarker, "")
 	// The box agreed at install (as an install with the consent text leaves it), so the host writes no "turned on by an update"
 	// audit row at its first start; the tests of that notice set the consent themselves.
-	if err := os.WriteFile(filepath.Join(e.m.State, "net-own.json"), []byte(`{"v":1,"first_start":"2026-11-09T12:00:00Z","consent":{"v":1,"at":"2026-11-09T12:00:00Z","via":"install"}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(e.m.State, "net-own.json"), []byte(`{"v":1,"first_start":"2026-11-09T12:00:00Z","consent":{"v":2,"at":"2026-11-09T12:00:00Z","via":"install"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	e.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0.0,0.0,0.0\n^,+,ntp1.example.com,2,6,377,12,0.0,0.0,0.0\n", 0, "", "")
@@ -557,7 +565,9 @@ func (e *netEnv) actions() []string {
 		if err := rows.Scan(&a); err != nil {
 			e.t.Fatal(err)
 		}
-		if strings.HasPrefix(a, "network.") {
+		// The row of files changed outside Vedette has its own test (TestNetworkFilesChangedOutsideVedette): the tests that play a box
+		// set outside Vedette write its netplan file after the host recorded the files, which that row reports.
+		if strings.HasPrefix(a, "network.") && a != "network.changed_outside" {
 			out = append(out, a)
 		}
 	}
@@ -677,6 +687,8 @@ func TestNetworkRolesAreEnforced(t *testing.T) {
 		{"POST", "/core/network/management/confirm", nil},
 		{"POST", "/core/network/management/revert", nil},
 		{"POST", "/core/network/management/restore", map[string]any{"expected_sha": strings.Repeat("a", 64), "found_sha": ""}},
+		{"POST", "/core/network/recorded/restore", map[string]any{"expected": strings.Repeat("a", 64), "found": strings.Repeat("b", 64)}},
+		{"POST", "/core/network/recorded/keep", map[string]any{"found": strings.Repeat("b", 64)}},
 		{"PUT", "/core/network/span", spanBody(nil)},
 		{"PUT", "/core/network/ntp", map[string]any{"mode": "default", "servers": []any{}}},
 		{"PUT", "/core/network/box-address", map[string]any{"address": "vedette.office.lan"}},
@@ -1114,8 +1126,92 @@ func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
 	}
 	r = e.admin.put("/core/network/management", nwBody(map[string]any{"confirm": true}))
 	wantStatus(t, r, 409, "net_backend_unsupported")
-	if !strings.Contains(jstr(r, "error", "message"), "by the server's own network tools (it has no netplan)") {
+	if !strings.Contains(jstr(r, "error", "message"), "by the server's own network tools") {
 		t.Errorf("message = %q", jstr(r, "error", "message"))
+	}
+}
+
+// A test machine (the leave marker) whose network Vedette's own file sets: the page says so, a change of the management card or of a
+// SPAN card in that file is refused before the host is asked, and the time servers go to chrony alone (net.ntp, no netplan apply).
+func TestNetworkOnATestMachineWithTheLeaveMarker(t *testing.T) {
+	t.Parallel()
+	e := newNetEnv(t, netOpts{})
+	e.configured()
+	applies := len(e.m.Calls("netplan"))
+	e.m.WriteRoot("etc/vedette-leave-network", "")
+	e.clock.Advance(7 * time.Second) // past core's cache of the host's state
+	r := e.admin.get("/core/network")
+	wantOK(t, r, 200)
+	if jstr(r, "unmanaged", "reason") != "left" {
+		t.Fatalf("unmanaged = %v", r.JSON["unmanaged"])
+	}
+	for _, c := range []struct {
+		p string
+		b any
+	}{
+		{"/core/network/management", nwBody(map[string]any{"address": "192.168.1.61", "confirm": true})},
+		{"/core/network/management", nwBody(map[string]any{"dns": []any{"9.9.9.9"}})},
+		{"/core/network/span", spanBody(nil)},
+	} {
+		r := e.admin.put(c.p, c.b)
+		wantStatus(t, r, 409, "net_backend_unsupported")
+		if !strings.Contains(jstr(r, "error", "message"), "marked as a test machine (/etc/vedette-leave-network)") {
+			t.Errorf("%s message = %q", c.p, jstr(r, "error", "message"))
+		}
+	}
+	wantOK(t, e.admin.put("/core/network/ntp", map[string]any{"mode": "custom", "servers": []any{"ntp1.example.com"}}), 200)
+	if len(e.m.Calls("netplan")) != applies {
+		t.Errorf("netplan ran on a test machine: %v", e.m.Calls("netplan")[applies:])
+	}
+}
+
+// Core decides by the host's management state, not only by unmanaged: a state other than own_file refuses a management change before
+// the host is asked.
+func TestNetworkManagementChangeFollowsTheManagementState(t *testing.T) {
+	t.Parallel()
+	e := newNetEnv(t, netOpts{})
+	e.configured()
+	applies := len(e.m.Calls("netplan"))
+	e.fault.recordedOnly.Store(true)
+	wantStatus(t, e.admin.put("/core/network/management", nwBody(map[string]any{"address": "192.168.1.61", "confirm": true})), 409, "net_backend_unsupported")
+	if len(e.m.Calls("netplan")) != applies {
+		t.Errorf("the host was asked: %v", e.m.Calls("netplan")[applies:])
+	}
+}
+
+// A Debian box whose cards ifupdown configures, and one NetworkManager runs: netplan is installed (the package needs it) and its
+// folders are empty, yet the page says which tool sets the network and a management change is refused before the host is asked.
+func TestNetworkOnABoxWhereAnotherToolConfiguresTheCards(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		reason, where string
+		box           func(e *netEnv)
+	}{
+		{"ifupdown", "by ifupdown (/etc/network/interfaces)", func(e *netEnv) {
+			e.m.WriteRoot("usr/sbin/ifup", "")
+			e.m.WriteRoot("etc/network/interfaces", "auto lo\niface lo inet loopback\n\nallow-hotplug eth0\niface eth0 inet dhcp\n")
+		}},
+		{"network_manager", "by NetworkManager", func(e *netEnv) { e.m.WriteRoot("proc/731/comm", "NetworkManager\n") }},
+	} {
+		t.Run(c.reason, func(t *testing.T) {
+			t.Parallel()
+			e := newNetEnv(t, netOpts{})
+			e.m.RemoveRoot(driftMarker) // never handed over
+			c.box(e)
+			r := e.admin.get("/core/network")
+			wantOK(t, r, 200)
+			if jstr(r, "unmanaged", "reason") != c.reason || len(getArr(r, "unmanaged", "files")) != 0 {
+				t.Fatalf("unmanaged = %v", r.JSON["unmanaged"])
+			}
+			r = e.admin.put("/core/network/management", map[string]any{"mode": "dhcp", "confirm": true})
+			wantStatus(t, r, 409, "net_backend_unsupported")
+			if want := "This box's network is set " + c.where + ", not by Vedette"; !strings.Contains(jstr(r, "error", "message"), want) {
+				t.Errorf("message = %q", jstr(r, "error", "message"))
+			}
+			if len(e.actions()) != 0 || len(e.m.Calls("netplan")) != 0 {
+				t.Errorf("a refused change reached the host: audit %v, netplan %v", e.actions(), e.m.Calls("netplan"))
+			}
+		})
 	}
 }
 
@@ -1318,6 +1414,9 @@ func TestNetworkAnswersHaveTheShapeOfTheOpenAPIContract(t *testing.T) {
 		t.Helper()
 		var walk func(path string, s map[string]any, v any)
 		walk = func(path string, s map[string]any, v any) {
+			if ref, ok := s["$ref"].(string); ok { // a shared schema (components.schemas)
+				s = doc["components"].(map[string]any)["schemas"].(map[string]any)[strings.TrimPrefix(ref, "#/components/schemas/")].(map[string]any)
+			}
 			if alts, ok := s["anyOf"].([]any); ok {
 				for _, a := range alts {
 					if m := a.(map[string]any); m["type"] != "null" {

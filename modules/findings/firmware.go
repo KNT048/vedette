@@ -149,7 +149,8 @@ func (f *fwName) applies(c CPE) (match, known bool) {
 	if v, ok := c.Vendor.Literal(); !ok || !f.vendorIs(v) {
 		return false, true
 	}
-	switch productid.MatchModel(f.model, c.Product.Value) {
+	v, _ := c.Vendor.Literal()
+	switch productid.MatchModelOf(v, f.model, c.Product.Value) { // the model's grammar, or the short name NVD's dictionary gives it
 	case productid.ModelExact:
 		return true, true
 	case productid.ModelSeries:
@@ -184,13 +185,14 @@ func (in swInfo) firmwareRow(c CPE, af Affected, ver string, sib *siblings) (Tri
 	}
 	r := af.Range
 	// a row of every version: NVD's (no range, any version) or a CVE record's (from 0, no end)
-	if (r.IsZero() && c.Version.Kind == Any || r.fromZero()) && (sib == nil || sib.v == nil || !sib.v.listed()) {
+	everyFrom0 := r.StartExcl == "" && r.EndIncl == "" && r.EndExcl == "" && zeroStart(r.StartIncl) // "0", "0.0": every version
+	if (r.IsZero() && c.Version.Kind == Any || everyFrom0) && (sib == nil || sib.v == nil || !sib.v.listed()) {
 		return Unknown, true
 	}
 	if r.IsZero() {
 		return No, false
 	}
-	if readable(ver, r) { // the generic comparison reads every bound: it decides
+	if _, noted := notedScheme(c, r, ver); noted || readable(ver, r) { // the maker's notation (notation.go) or the generic comparison decides
 		return No, false
 	}
 	return in.shapedRange(ver, r) // a notation the generic comparison does not read, in one shape: its numbers, with equal codes
@@ -203,17 +205,50 @@ func (f *fwName) unread(c CPE, af Affected, ver string) bool {
 	if af.HardwareRead && len(af.Hardware) > 0 && !slices.ContainsFunc(af.Hardware, f.hardwareHolds) {
 		return true
 	}
+	return otherNotation(c, af, ver)
+}
+
+// otherNotation says a bound of row af (parsed c), or the one version it names, is written in another notation than ver
+// (versionscheme.SameShape): the row cannot be read against the line, though it may be about it.
+func otherNotation(c CPE, af Affected, ver string) bool {
 	r := af.Range
 	if r.IsZero() {
 		lit, ok := c.Version.Literal()
 		return c.Version.Kind == Value && ok && !versionscheme.SameShape(ver, lit)
 	}
-	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+	for i, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+		if i < 2 && zeroStart(b) {
+			continue // a start of 0: the CVE format's first version of every notation, no bound written in one
+		}
 		if b != "" && !versionscheme.SameShape(ver, b) {
 			return true
 		}
 	}
 	return false
+}
+
+// fwNotationUnread says row af (parsed c) names the line's derived firmware, NVD's hardware list (when read) holds its model, and the row
+// is written in another notation than the line (otherNotation): a row that may be about the device and cannot be read, so the closing
+// gate takes no proof from the other rows beside it. A row whose hardware list leaves the model out is about other hardware, not this.
+func (in swInfo) fwNotationUnread(c CPE, af Affected) bool {
+	f := fwOf(in.ids)
+	if f == nil {
+		return false
+	}
+	if own, _ := f.applies(c); !own {
+		return false
+	}
+	if af.HardwareRead && len(af.Hardware) > 0 && !slices.ContainsFunc(af.Hardware, f.hardwareHolds) {
+		return false
+	}
+	return otherNotation(c, af, in.ver)
+}
+
+// zeroStart says start bound b is 0 written in any number of groups ("0", "0.0", "0.0.0"): the CVE format's "from the first version",
+// which is a bound of no notation, so the line's own notation needs no agreeing with it.
+func zeroStart(b string) bool {
+	b = strings.TrimSpace(b)
+	return strings.Contains(b, "0") && strings.Trim(b, "0.") == "" && !strings.HasPrefix(b, ".") && !strings.HasSuffix(b, ".")
 }
 
 // fwUnread says row af (parsed c) names the line's derived firmware (fwName.applies) and cannot be read against its version
@@ -230,13 +265,13 @@ func (in swInfo) fwUnread(c CPE, af Affected) bool {
 	return f.unread(c, af, in.ver)
 }
 
-// owns is appliesTo of row af (parsed c) for the line's own names, except a row of its derived firmware it cannot be read against
-// (fwUnread): that row is not known to be about it or not.
+// owns is appliesTo of row af (parsed c) for the line's own names, a row only a kind fold names as foldReach reads it (ownsNamed), except a
+// row of its derived firmware it cannot be read against (fwUnread): that row is not known to be about it or not.
 func (in swInfo) owns(c CPE, af Affected) (own, known bool) {
 	if in.fwUnread(c, af) {
 		return false, false
 	}
-	return appliesTo(c, in.cpe, in.hasCPE, in.ids)
+	return in.ownsNamed(c, af)
 }
 
 // readable says the generic version comparison reads the version and every bound of r.
@@ -253,14 +288,14 @@ func readable(ver string, r VersionRange) bool {
 // when a bound is of another train or code. Only a row the generic comparison does not read reaches it.
 func (in swInfo) shapedRange(ver string, r VersionRange) (Tri, bool) {
 	inside := true
-	for _, b := range []struct {
+	for i, b := range []struct {
 		v  string
 		ok func(int) bool
 	}{
 		{r.StartIncl, func(c int) bool { return c >= 0 }}, {r.StartExcl, func(c int) bool { return c > 0 }},
 		{r.EndIncl, func(c int) bool { return c <= 0 }}, {r.EndExcl, func(c int) bool { return c < 0 }},
 	} {
-		if b.v == "" {
+		if b.v == "" || i < 2 && zeroStart(b.v) { // a start of 0 is the first version of every notation
 			continue
 		}
 		c, ok := versionscheme.CompareShaped(ver, b.v)
@@ -281,7 +316,7 @@ func (f *fwName) hardwareHolds(entry string) bool {
 		return true
 	}
 	v, p, ok := strings.Cut(entry, ":")
-	return ok && f.vendorIs(v) && productid.MatchModel(f.model, p) == productid.ModelExact
+	return ok && f.vendorIs(v) && productid.MatchModelOf(v, f.model, p) == productid.ModelExact
 }
 
 // scopeNames is the firmware lines of a scope (MatchScope.fw) by maker: which catalogue products the devices' firmware may be. A site
@@ -322,7 +357,7 @@ func (sn scopeNames) keeps(vendor, product string) bool {
 			continue
 		}
 		for _, model := range m.models {
-			if productid.MatchModel(model, product) != productid.ModelNone {
+			if productid.MatchModelOf(vendor, model, product) != productid.ModelNone {
 				return true
 			}
 		}

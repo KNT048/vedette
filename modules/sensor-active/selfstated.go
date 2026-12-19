@@ -103,11 +103,16 @@ func cutLast(s string) (before, after string, ok bool) {
 	return s[:i], s[i+1:], true
 }
 
-// statedSoftware is the software rows of what the host stated about itself (statedFirmware).
+// statedSoftware is the software rows of what the host stated about itself (statedFirmware) that are no guess, each with the stated
+// mark (statedInstance) the matcher trusts as the device's word. A guess (an ESXi build the table does not list) is left out: a gentle
+// look with titles records nothing of it, and a full scan records it as nmap's guess (softwareOf).
 func statedSoftware(h host) []observe.Software {
 	var out []observe.Software
 	for _, f := range h.statedFirmware() {
-		out = append(out, f.sw)
+		if !f.sw.Guess {
+			f.sw.Instance = statedInstance
+			out = append(out, f.sw)
+		}
 	}
 	return out
 }

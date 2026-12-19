@@ -124,6 +124,8 @@ const (
 	CorePostCoreNetworkManagementRestoreOperation                    OperationName = "CorePostCoreNetworkManagementRestore"
 	CorePostCoreNetworkManagementRevertOperation                     OperationName = "CorePostCoreNetworkManagementRevert"
 	CorePostCoreNetworkNoticeDismissOperation                        OperationName = "CorePostCoreNetworkNoticeDismiss"
+	CorePostCoreNetworkRecordedKeepOperation                         OperationName = "CorePostCoreNetworkRecordedKeep"
+	CorePostCoreNetworkRecordedRestoreOperation                      OperationName = "CorePostCoreNetworkRecordedRestore"
 	CorePostCoreNetworkSpanReapplyOperation                          OperationName = "CorePostCoreNetworkSpanReapply"
 	CorePostCoreNetworkSpanReleaseOperation                          OperationName = "CorePostCoreNetworkSpanRelease"
 	CorePostCoreOidcTestOperation                                    OperationName = "CorePostCoreOidcTest"

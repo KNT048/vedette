@@ -106,9 +106,11 @@ describe('Needs review: the public targets whose version is not confirmed', () =
     expect(cve).toHaveTextContent('Product name only: may be a false alarm')
     expect(within(group).queryByRole('button', { name: /Confirm|Not affected|Check with AI|Answer/ })).toBeNull()
     const tab = screen.getByRole('tab', { name: /^Needs review/ })
-    // the tab counts the rows it lists: the possible CVEs (the AI suggestions among them), those waiting for data, and this public one
+    // the tab counts the rows it lists: the possible CVEs (the AI suggestions among them), those waiting for data, each line with no
+    // version once (its CVEs are none of the possible ones), and this public one
     const c = possible.counts
-    await waitFor(() => expect(Number(/(\d+)/.exec(tab.textContent ?? '')?.[1])).toBe(c.possible + c.older_build + c.distro_pending + c.deferred + 1), T)
+    expect(c.version_waiting.length).toBeGreaterThan(0)
+    await waitFor(() => expect(Number(/(\d+)/.exec(tab.textContent ?? '')?.[1])).toBe(c.possible + c.older_build + c.distro_pending + c.deferred + c.version_waiting.length + 1), T)
     await userEvent.click(cve)
     const drawer = await screen.findByRole('dialog', { name: /^CVE-2021-22205/ }, T)
     expect(await within(drawer).findByText(/does not prove the flaw/, {}, T)).toBeInTheDocument()

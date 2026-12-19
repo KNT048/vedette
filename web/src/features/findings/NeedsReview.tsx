@@ -25,6 +25,7 @@ import { fmtDate, fmtDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { kindLabel } from '@/lib/deviceTypes'
 import { kindIcon } from '@/features/inventory/kinds'
+import { VersionDialog } from '@/features/inventory/VersionDialog'
 import { useAiConfig } from '@/features/ai/api'
 import { useAllPossible, usePossibleCheck, usePublicReview, useRejectProposal, useReview } from './api'
 import { CheckWithAiButton } from './CheckWithAi'
@@ -56,8 +57,14 @@ type DistroGroup = PossibleCounts['distro_waiting'][number]
 /** A CVE the distribution is still triaging: the count line of its group stands for it, unless it is exploited (that one keeps its row). */
 const onCountLine = (r: PossibleRow, groups: DistroGroup[]) => r.distro_pending && r.undecided?.reason === 'distro_triage' && !r.exploited && !!r.distro
   && groups.some((g) => g.distribution === r.distro!.distribution && g.release === r.distro!.release)
-/** The chips' counts: the rows of each state, and the waiting state's count lines (one row each), so they add up to the tab's badge. */
-const withLines = (counts: Record<ReviewState, number>, groups: DistroGroup[]): Record<ReviewState, number> => ({ ...counts, waiting: counts.waiting + groups.filter((g) => g.rows > 0).length })
+type WaitingLine = PossibleCounts['version_waiting'][number]
+/** The chips' counts: the rows of each state, the waiting state's count lines (one row each) and the lines with no version (one item
+ *  each, under Needs you), so they add up to the tab's badge. */
+const withLines = (counts: Record<ReviewState, number>, groups: DistroGroup[], lines: WaitingLine[]): Record<ReviewState, number> =>
+  ({ ...counts, you: counts.you + lines.length, waiting: counts.waiting + groups.filter((g) => g.rows > 0).length })
+const EMPTY_WAITING: WaitingLine[] = []
+/** The lines with no version a search matches: by device, software or an every-version CVE. */
+const waitingMatches = (lines: WaitingLine[], needle: string) => (needle ? lines.filter((w) => [w.device.name, w.device.ip ?? '', w.software?.name ?? '', ...w.every_version].join(' ').toLowerCase().includes(needle)) : lines)
 
 /** A CVE with its state: one row of the tab. */
 type Item = { r: PossibleRow; state: ReviewState }
@@ -217,6 +224,60 @@ function RowDrawer({ it, onClose, onConfirm }: { it: Item | null; onClose: () =>
   )
 }
 
+/** One item per software line with no version: what to add, how many CVEs Vedette cannot check without it and the exploited ones that
+ *  affect every version, never its CVEs one by one. Its one action sets the version (the device's own firmware: on the device's page).
+ *  `devices`: name the device (across devices), else the item speaks of this device. */
+function VersionWaitingLines({ lines, devices }: { lines: WaitingLine[]; devices: boolean }) {
+  const { t } = useTranslation('findings')
+  const roles = useRoles()
+  const [editing, setEditing] = useState<WaitingLine | null>(null)
+  return (
+    <div className="grid gap-1" data-testid="version-waiting">
+      {lines.map((w) => {
+        const sw = w.software?.name ?? t('nr.version.firmware')
+        if (w.reason === 'windows_revision') return <WindowsRevisionLine key={`${w.device.id}|${w.software?.id ?? ''}`} w={w} devices={devices} onType={() => setEditing(w)} />
+        return (
+          <div key={`${w.device.id}|${w.software?.id ?? ''}`} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-md border border-rule px-3 py-2 text-sm" data-testid="version-waiting-line">
+            <span className="min-w-0 py-1">
+              <span className="font-medium">{devices ? t('nr.version.lineOn', { software: sw, device: w.device.name }) : t('nr.version.line', { software: sw })}</span>{' '}
+              {w.every_version.length ? <>{t('nr.version.cvesEvery', { count: w.count, n: fmt(w.count) })}{' '}
+                {w.every_version.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Link to={`/cve/${encodeURIComponent(c)}`} className="link">{c}</Link></Fragment>)}.</>
+                : t('nr.version.cves', { count: w.count, n: fmt(w.count) })}
+            </span>
+            {w.software ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} aria-label={t('nr.version.addOf', { software: sw, device: w.device.name })} onClick={() => setEditing(w)}>{t('nr.version.add')}</Button>
+              : <TextLink to={`/devices/${encodeURIComponent(w.device.id)}`} className="text-sm">{t('nr.version.openDevice')}</TextLink>}
+          </div>
+        )
+      })}
+      {editing?.software ? <VersionDialog sw={{ id: editing.software.id, display: editing.software.name, version: null }} assetId={editing.device.id} deviceName={editing.device.name} onClose={() => setEditing(null)} /> : null}
+    </div>
+  )
+}
+
+/** A Windows line whose build a network read gave without its monthly update revision: which build, the releases it may be when the
+ *  read cannot tell client from server, how many CVEs wait for the revision and the exploited ones by name. Two ways out: the agent
+ *  (it reads the full build) or the full build a person types (winver shows it). */
+function WindowsRevisionLine({ w, devices, onType }: { w: WaitingLine; devices: boolean; onType: () => void }) {
+  const { t } = useTranslation('findings')
+  const roles = useRoles()
+  const sw = w.software?.name ?? 'Windows'
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-md border border-rule px-3 py-2 text-sm" data-testid="version-waiting-line">
+      <span className="min-w-0 py-1">
+        <span className="font-medium">{devices ? t('nr.windows.lineOn', { software: sw, device: w.device.name, build: w.build }) : t('nr.windows.line', { software: sw, build: w.build })}</span>{' '}
+        {w.releases.length > 1 ? <>{t('nr.windows.either', { client: w.releases[0], server: w.releases[1] })}{' '}</> : null}
+        {w.every_version.length ? <>{t('nr.windows.cvesExploited', { count: w.count, n: fmt(w.count) })}{' '}
+          {w.every_version.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Link to={`/cve/${encodeURIComponent(c)}`} className="link">{c}</Link></Fragment>)}.</>
+          : t('nr.windows.cves', { count: w.count, n: fmt(w.count) })}
+      </span>
+      <span className="flex flex-wrap items-center gap-3">
+        <TextLink to="/devices/setup?tab=agents" className="text-sm">{t('nr.windows.agent')}</TextLink>
+        {w.software ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator ?? t('nr.windows.typeHint')} aria-label={t('nr.windows.typeOf', { device: w.device.name })} onClick={onType}>{t('nr.windows.type')}</Button> : null}
+      </span>
+    </div>
+  )
+}
+
 /** One count line per (distribution, release): the CVEs the distribution has not assessed yet, no severity, no answers. One click
  *  opens the packages they are in, by count. `devices`: say on how many devices (across devices), else the line speaks of this device. */
 function DistroCountLines({ groups, devices }: { groups: DistroGroup[]; devices: boolean }) {
@@ -344,15 +405,17 @@ export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFin
   const [confirming, setConfirming] = useState<PossibleRow[] | null>(null)
   const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   const groups = q.data?.counts.distro_waiting ?? EMPTY_GROUPS
+  const lines = q.data?.counts.version_waiting ?? EMPTY_WAITING
   const all = useMemo<Item[]>(() => {
     const rows = (q.data?.items ?? []).filter((r) => !inReview(r) && !onCountLine(r, groups)).map((r) => ({ r, state: stateOf(r) }))
     const answers = (review.data?.items ?? []).filter((r) => r.check && (!device || r.device.id === device)).map((r) => ({ r, state: 'confirm' as const }))
     return [...answers, ...rows]
   }, [q.data, review.data, device, groups])
   const counts = Object.fromEntries(REVIEW_STATES.map((s) => [s, all.filter((i) => i.state === s).length])) as Record<ReviewState, number>
-  const picked: ReviewState = REVIEW_STATES.includes(show as ReviewState) ? show as ReviewState : (counts.you ? 'you' : REVIEW_STATES.find((s) => counts[s]) ?? 'you')
-  const chips = withLines(counts, groups)
+  const chips = withLines(counts, groups, lines)
+  const picked: ReviewState = REVIEW_STATES.includes(show as ReviewState) ? show as ReviewState : (chips.you ? 'you' : REVIEW_STATES.find((s) => counts[s]) ?? 'you')
   const needle = search.trim().toLowerCase()
+  const shownLines = picked === 'you' ? waitingMatches(lines, needle) : EMPTY_WAITING
   const devices = useMemo<Device[]>(() => {
     const byDevice = new Map<string, Device>()
     for (const it of all) {
@@ -381,6 +444,7 @@ export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFin
               <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => onShow(v as ReviewState)}
                 options={REVIEW_STATES.map((s) => ({ value: s, label: t(`nr.state.${s}`), count: s === 'confirm' && review.isPending ? undefined : chips[s], title: t(`nr.stateHint.${s}`) }))} />
             </ListToolbar>
+            {shownLines.length ? <VersionWaitingLines lines={shownLines} devices={!device} /> : null}
             {picked === 'confirm' && review.isPending ? <ListSkeleton /> : devices.length ? (
               <ListTable label={t(`nr.state.${picked}`)} devices={false}>
                 <ListHead first={t('open.colDevice')} devices="" count={t('open.colCount')} />
@@ -393,10 +457,12 @@ export function NeedsReview({ show, onShow, device = '', finding = '', onOpenFin
                     onShow('confirm')
                   }} />)}
               </ListTable>
-            ) : needle ? <EmptyState icon={Search} title={t('open.noMatch')} action={<Button size="sm" onClick={() => setSearch('')}>{t('open.clear')}</Button>} />
+            ) : shownLines.length ? null
+              : needle ? <EmptyState icon={Search} title={t('open.noMatch')} action={<Button size="sm" onClick={() => setSearch('')}>{t('open.clear')}</Button>} />
               : picked === 'waiting' && groups.length ? null
-              // nothing of the box's own to review, but public CVEs below: "nothing to review" would say otherwise; the waiting groups are the box's own
-              : all.length || groups.length || !publicRows ? <EmptyState icon={Inbox} title={t(all.length || groups.length ? `nr.empty.${picked}` : 'nr.empty.all')} /> : null}
+              // nothing of the box's own to review, but public CVEs below: "nothing to review" would say otherwise; the waiting groups and
+              // the lines with no version are the box's own
+              : all.length || groups.length || lines.length || !publicRows ? <EmptyState icon={Inbox} title={t(all.length || groups.length || lines.length ? `nr.empty.${picked}` : 'nr.empty.all')} /> : null}
             {/* under the exploited rows of the group; with nothing else to review, under "Nothing needs you" */}
             {!needle && groups.length && (picked === 'waiting' || !all.length) ? <DistroCountLines groups={groups} devices={!device} /> : null}
           </>
@@ -430,15 +496,17 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
   useScrollHere(!!q.data)
   const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   const groups = q.data?.counts.distro_waiting ?? EMPTY_GROUPS
+  const waiting = q.data?.counts.version_waiting ?? EMPTY_WAITING
   const all = useMemo<Item[]>(() => {
     const rows = (q.data?.items ?? []).filter((r) => !inReview(r) && !onCountLine(r, groups)).map((r) => ({ r, state: stateOf(r) }))
     const answers = (review.data?.items ?? []).filter((r) => r.check && r.device.id === assetId).map((r) => ({ r, state: 'confirm' as const }))
     return [...answers, ...rows]
   }, [q.data, review.data, assetId, groups])
   const counts = Object.fromEntries(REVIEW_STATES.map((s) => [s, all.filter((i) => i.state === s).length])) as Record<ReviewState, number>
-  const picked: ReviewState = show ?? (counts.you ? 'you' : REVIEW_STATES.find((s) => counts[s]) ?? 'you')
-  const chips = withLines(counts, groups)
+  const chips = withLines(counts, groups, waiting)
+  const picked: ReviewState = show ?? (chips.you ? 'you' : REVIEW_STATES.find((s) => counts[s]) ?? 'you')
   const needle = search.trim().toLowerCase()
+  const shownLines = picked === 'you' ? waitingMatches(waiting, needle) : EMPTY_WAITING
   const lines = useMemo<Line[]>(() => {
     const items = all.filter((i) => i.state === picked && (!needle || textOf(i.r, t).includes(needle)))
     const state = new Map(items.map((i) => [rowKey(i.r), i]))
@@ -450,25 +518,26 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
   return (
     <PlatformAskHost rows={q.data?.items ?? []}>
     <section id="possible" aria-label={t('possible.title')} className="grid gap-3">
-      {all.length || groups.length ? (
+      {all.length || groups.length || waiting.length ? (
         <>
           {/* the page's tab names the list (as Findings' Needs review tab does): no heading of its own */}
           <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
             <CheckProgressNow />
           </div>
           <CheckRunLine />
-          {all.length ? <>
+          {all.length || waiting.length ? <>
           <ListToolbar label={t('nr.filters')} searchEnd search={{ value: search, onChange: setSearch, label: t('nr.search'), placeholder: t('nr.search') }}
             actions={picked === 'confirm' && counts.confirm > 1 ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => setConfirming(all.filter((i) => i.state === 'confirm').map((i) => i.r))}>{t('nr.confirmAll', { count: counts.confirm })}</Button> : undefined}>
             <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => setShow(v as ReviewState)}
               options={REVIEW_STATES.filter((s) => chips[s] || s === picked).map((s) => ({ value: s, label: t(`nr.state.${s}`), count: chips[s], title: t(`nr.stateHint.${s}`) }))} />
           </ListToolbar>
+          {shownLines.length ? <VersionWaitingLines lines={shownLines} devices={false} /> : null}
           {lines.length ? (
             <ListTable label={t(`nr.state.${picked}`)} devices={false}>
               <ListHead first={t('possible.colProduct')} devices="" count={t('open.colCount')} />
               {lines.map((l) => <LineGroup key={l.key} l={l} open={open.has(l.key)} onToggle={() => toggle(l.key)} openId={detail ? rowKey(detail.r) : ''} onOpen={setDetail} onConfirm={(r) => setConfirming([r])} />)}
             </ListTable>
-          ) : picked === 'waiting' && groups.length && !needle ? null
+          ) : shownLines.length || picked === 'waiting' && groups.length && !needle ? null
             : <EmptyState icon={Search} title={t('open.noMatch')} action={<Button size="sm" onClick={() => setSearch('')}>{t('open.clear')}</Button>} />}
           </> : <p className="text-sm text-muted">{t('nr.empty.you')}</p>}
           {!needle && groups.length && (picked === 'waiting' || !all.length) ? <DistroCountLines groups={groups} devices={false} /> : null}

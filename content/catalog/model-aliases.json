@@ -1,0 +1,24 @@
+{
+  "_about": "Model aliases of device firmware read from NVD's CPE dictionary titles (scripts/modelaliases, `make model-aliases`): maker|token -> the product's stem (normalised, without a trailing firmware, hardware or software word). Read by core/productid (MatchModelOf). NVD data is public domain; this product uses NVD data but is not endorsed or certified by the NVD.",
+  "source": "local copy of https://nvd.nist.gov/feeds/json/cpe/2.0/nvdcpe-2.0.tar.gz",
+  "source_sha256": "74ad415a8c9c70b39d750eddb6f5df459fd3812cf8e73b837f1583600b702077",
+  "source_timestamp": "2026-12-18T23:52:48.4755352",
+  "dropped": 0,
+  "aliases": {
+    "cisco|rsp2": "asr900routeswitchprocessor2rsp2",
+    "cisco|rsp3": "asr900routeswitchprocessor3rsp3",
+    "dell|idrac8": "integrateddellremoteaccesscontroller8",
+    "dell|idrac9": "integrateddellremoteaccesscontroller9",
+    "hp|ilo2": "integratedlightsout2",
+    "hp|ilo3": "integratedlightsout3",
+    "hp|ilo4": "integratedlightsout4",
+    "juniper|sa2000": "secureaccess2000",
+    "juniper|sa2500": "secureaccess2500",
+    "juniper|sa4000": "secureaccess4000",
+    "juniper|sa4500": "secureaccess4500",
+    "juniper|sa6000": "secureaccess6000",
+    "juniper|sa6500": "secureaccess6500",
+    "juniper|sa700": "secureaccess700",
+    "ubiquiti|udr7": "unifidreamrouter7"
+  }
+}

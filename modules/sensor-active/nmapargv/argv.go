@@ -266,7 +266,7 @@ const (
 )
 
 // Scripts is the exact NSE script list of the normal and versions shapes. Two scripts that send an NTLM NEGOTIATE (type 1)
-// with no credentials and read the CHALLENGE (type 2) the device answers with: its own Windows version and build, and its names.
+// with no credentials and read the CHALLENGE (type 2) the device answers with: its own Windows version and build (its names are not kept).
 // Neither ever sends an AUTHENTICATE (type 3), so nothing logs in. rdp-ntlm-info runs only on an open RDP port, http-ntlm-info only
 // on an open HTTP port, with a GET of "/" (nmap's http library follows a few redirects, only on the same host, port and scheme,
 // never with credentials). http-title (the same GET of "/", read for its <title>) and ssl-cert (one TLS handshake on a port

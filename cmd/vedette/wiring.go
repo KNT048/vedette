@@ -95,6 +95,61 @@ func (a feedsInventory) NotAffected(ctx context.Context, cve, vendor, product st
 	return out, nil
 }
 
+// feedsInventoryWord is feedsInventory with the findings' word on the devices the CVE page matched by a vendor's name
+// (feeds.FindingsWord), read from the findings' own tables while the findings module is on (on), so the page agrees with the device
+// page. "Not affected" is the matcher's own answer for this CVE, run now on the device as findings reads it (MatchInput) against the
+// CVE's entry as findings reads it (catalogue: findingsFeeds.MatchSet), never a device-wide "checked".
+type feedsInventoryWord struct {
+	feedsInventory
+	db        *store.DB
+	on        func() bool
+	catalogue func(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error) // nil: no entry, nothing decided
+}
+
+// FindingsWord implements feeds.FindingsWord: findings.CVEWords; no word while the findings module is off.
+func (a feedsInventoryWord) FindingsWord(ctx context.Context, cve string, ids []string) (map[string]feeds.Word, error) {
+	out := map[string]feeds.Word{}
+	if a.on != nil && !a.on() {
+		return out, nil
+	}
+	var entry *findings.Vuln
+	if a.catalogue != nil && findings.ValidCVE(cve) {
+		vs, err := a.catalogue(ctx, findings.NewMatchScope(nil, []string{cve})) // the pinned CVE's entry alone
+		if err != nil {
+			return nil, err
+		}
+		if i := slices.IndexFunc(vs, func(v findings.Vuln) bool { return v.CVE == cve }); i >= 0 {
+			entry = &vs[i]
+		}
+	}
+	now := time.Now()
+	decides := func(ctx context.Context, id string) (bool, error) {
+		if entry == nil { // a CVE the catalogue does not have: no device was checked for it
+			return false, nil
+		}
+		d, ok, err := findingsInventory(a.feedsInventory).MatchInput(ctx, id)
+		if err != nil || !ok {
+			return false, err
+		}
+		return findings.DecidesClear(d, *entry, now), nil
+	}
+	got, err := findings.CVEWords(ctx, a.db, cve, ids, decides)
+	if err != nil {
+		return nil, err
+	}
+	for id, w := range got {
+		switch w {
+		case findings.CVEWordFinding:
+			out[id] = feeds.WordFinding
+		case findings.CVEWordQuestion:
+			out[id] = feeds.WordQuestion
+		case findings.CVEWordClear:
+			out[id] = feeds.WordClear
+		}
+	}
+	return out, nil
+}
+
 // AddManualDevice declares the "I have this" device and returns its id, so feeds records it on the answer and the
 // "I have this" scope of findings (INV-11) covers that one device.
 func (a feedsInventory) AddManualDevice(ctx context.Context, tx *sql.Tx, actor string, d feeds.ManualDevice) (string, error) {
@@ -371,7 +426,7 @@ func declaredOS(d inventory.MatchDevice, candidates []string) (id, version strin
 func findingsSoftware(s inventory.MatchSoftware) findings.Software {
 	out := findings.Software{ID: s.ID, Display: s.Display, Vendor: s.Vendor, Product: s.Product, Version: s.Version, KevKeys: s.KevKeys, CPE: s.CPE,
 		Source: s.Source, Packaged: s.Packaged, PkgVersion: s.PkgVersion, PkgSource: s.PkgSource, ReportedSource: s.ReportedSource, Correction: s.Correction, Superseded: s.Superseded,
-		Key: s.Key, ReadName: s.ReadName, MarkedBy: s.MarkedBy, Guess: s.Guess, SetBy: s.SetBy, PkgOrigin: s.PkgOrigin, Meta: s.Meta, Ports: s.Ports}
+		Key: s.Key, ReadName: s.ReadName, MarkedBy: s.MarkedBy, Guess: s.Guess, SelfStated: s.SelfStated, SetBy: s.SetBy, PkgOrigin: s.PkgOrigin, Meta: s.Meta, Ports: s.Ports}
 	if p := s.Platform; p != nil { // a person's answer about the line's system (inventory INV-60), while its evidence holds
 		out.Platform = findings.PlatformSaid{Is: p.Is, Not: p.Not, By: p.By, On: p.Day}
 	}
@@ -1651,7 +1706,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Inventory != nil {
 		scope = d.Inventory
 	}
-	if d.Core, err = core.NewAPIHandlers(core.HandlersConfig{Scope: scope, BoxLAN: func(ctx context.Context) (netip.Prefix, bool) { return d.Network.ManagementLAN(ctx) }, Logs: d.Logs, SpoolDir: logSpoolDir(d.DataDir), DB: d.DB, Auth: d.Auth, Reg: d.Reg, Audit: d.Audit, Secrets: d.Secrets, Log: d.Log, Clock: d.Clock, Facts: privacyFacts{conns: d.Conn, d: d}, Names: auditNamer{d: d}, Conns: d.Conn,
+	if d.Core, err = core.NewAPIHandlers(core.HandlersConfig{Scope: scope, BoxLAN: func(ctx context.Context) (netip.Prefix, bool) { return d.Network.ManagementLAN(ctx) }, BoxNetwork: func(ctx context.Context) (string, bool) { return d.Network.BoxNetwork(ctx) }, Logs: d.Logs, SpoolDir: logSpoolDir(d.DataDir), DB: d.DB, Auth: d.Auth, Reg: d.Reg, Audit: d.Audit, Secrets: d.Secrets, Log: d.Log, Clock: d.Clock, Facts: privacyFacts{conns: d.Conn, d: d}, Names: auditNamer{d: d}, Conns: d.Conn,
 		DataDir: d.DataDir, DataFiles: moduleDataFiles, Schema: schemaSets(wiredModules()), Restart: d.Restart, KeyPath: d.KeyPath,
 		Host: purgeHost(d), OSBusy: func(ctx context.Context) bool { return d.OS != nil && d.OS.Busy(ctx) }, BeforeWipe: purgeBeforeWipe(d), Gate: d.PurgeGate, AlsoKept: purgeAlsoKept(d), KeepRows: purgeKeptRows(d), AlsoFreeze: purgeFreezes(d)}); err != nil {
 		return fmt.Errorf("core: %w", err)

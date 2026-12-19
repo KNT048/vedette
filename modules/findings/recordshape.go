@@ -147,7 +147,7 @@ func pastRecordFix(in swInfo, v Vuln, key []identity) bool {
 		}
 		start := cmp.Or(r.StartIncl, r.StartExcl)
 		if start != "" && !isPlaceholder(start) {
-			o, ok := compareBound(in.ver, start)
+			o, ok := notedRowOrder(c, in.ver, start)
 			if !ok {
 				return false
 			}

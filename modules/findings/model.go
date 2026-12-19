@@ -531,15 +531,14 @@ type QuestionDetail struct {
 	// every version (Unchecked.identity): the question rests on that choice. nil otherwise.
 	Identity *IdentityNote `json:"identity,omitempty"`
 	// Windows: windows_patch_level, the Windows build the line states without its update revision and the releases it may be
-	// (winBuildOnly): the possible counts group such questions by device (PossibleCounts.WindowsPatchWaiting). nil otherwise.
+	// (winBuildOnly): the line's one waiting entry names them (PossibleCounts.VersionWaiting, reason windows_revision). nil otherwise.
 	Windows *WindowsPatchWait `json:"windows,omitempty"`
 }
 
 // WindowsPatchWait is the Windows build a question waits for the update revision of (QuestionDetail.Windows).
 type WindowsPatchWait struct {
-	Build    string   `json:"build"`          // the version the line states, "10.0.26100"
-	Releases []string `json:"releases"`       // the release it is ("Windows 11 24H2"), or the client and the server release of the build
-	List     string   `json:"list,omitempty"` // the exploited list naming the CVE when it was asked: "cisa", "vulncheck"; "" when none
+	Build    string   `json:"build"`    // the version the line states, "10.0.26100"
+	Releases []string `json:"releases"` // the release it is ("Windows 11 24H2"), or the client and the server release of the build
 }
 
 // DistroWait is the distribution's build a question waits for the distribution's word on (QuestionDetail.Distro).

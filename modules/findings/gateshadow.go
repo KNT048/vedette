@@ -288,10 +288,10 @@ func packageBuild(o Origin, ver string) Origin {
 	return o
 }
 
-// ownProduct is the first name the line is identified by (never one an AI chose); zero when none.
+// ownProduct is the first name the line is identified by (never one an AI chose, nor a kind fold of one); zero when none.
 func ownProduct(in swInfo) ProductRef {
 	for _, id := range in.ids {
-		if !id.weak {
+		if !id.weak && !id.fold {
 			return ProductRef{Vendor: id.vendor, Product: id.product}
 		}
 	}
@@ -649,6 +649,12 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
+		if in.fwNotationUnread(c, af) || in.foldRow(c, af) == foldUnread { // a row of the device's own firmware, or one only a kind fold of
+			// the line's names reaches, in a notation the line cannot be read against: it may be about the device, so the other rows prove
+			// nothing beside it (versionscheme.SameShape)
+			g.blockers = append(g.blockers, Blocker{CVE: v.CVE, Cause: CauseRowUnread, Producer: prodRanges})
+			continue
+		}
 		own, byKey, _ := entryFor(c, af, in, key)
 		if !own && !byKey {
 			continue
@@ -734,12 +740,17 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		r, ref, src := x.af.Range, x.ref, x.src
 		base := Scope{Product: ref, Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}
 		aff := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysAffected, Producer: prodRanges, Scope: base}
+		c, _ := x.af.cpe()
+		scheme := SchemeGeneric
+		if sc, ok := notedScheme(c, r, in.ver); ok { // the row's maker's notation (notation.go): its versions, and the line's, are read only in it
+			scheme = sc.Name
+			g.scheme, g.ver = sc.Name, in.ver
+		}
 		var span *Span
 		switch {
 		case r.IsZero():
-			c, _ := x.af.cpe()
 			if ver, ok := c.Version.Literal(); ok && ver != "" && ver != "*" && ver != "-" {
-				aff.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Exact: []string{ver}}
+				aff.Scope.Versions = VersionSet{Scheme: scheme, Exact: []string{ver}}
 			} else {
 				aff.Scope.Versions = VersionSet{Every: true}
 			}
@@ -749,7 +760,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 				sp.From = ""
 			}
 			span = &sp
-			aff.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{sp}}
+			aff.Scope.Versions = VersionSet{Scheme: scheme, Ranges: []Span{sp}}
 		}
 		if !x.aside {
 			g.proofs = append(g.proofs, aff)
@@ -759,7 +770,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 				everyListed[ref] = true
 			}
 			if listed[ref] == nil {
-				listed[ref] = &VersionSet{Scheme: SchemeGeneric, AllExceptListed: true}
+				listed[ref] = &VersionSet{Scheme: scheme, AllExceptListed: true}
 				listedBy[ref] = ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), DefaultUnaffected: true}
 			}
 			if x.src.OwnCNA { // the product's own CNA's list (VendorLists)
@@ -772,7 +783,17 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			continue
 		}
 		fix := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysNotAffected, Producer: prodRanges, Scope: base}
-		fix.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: fixEnd(span.To, starts[ref], branched[ref], majors[ref])}}}
+		to := fixEnd(span.To, starts[ref], branched[ref], majors[ref])
+		if scheme != SchemeGeneric && to != "" {
+			sc, ok := versionscheme.NotationScheme(scheme)
+			if ok {
+				_, ok = sc.Bound(to)
+			}
+			if !ok {
+				continue // a next line the notation does not read: no fix proof, never one open past that line
+			}
+		}
+		fix.Scope.Versions = VersionSet{Scheme: scheme, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: to}}}
 		g.proofs = append(g.proofs, fix)
 	}
 	for ref, l := range listed {
@@ -867,7 +888,11 @@ func nearRowsApart(in swInfo, v Vuln, key []identity, products []ProductRef) (os
 	for _, p := range products {
 		names = append(names, identity{vendor: productid.Norm(p.Vendor), product: productid.Norm(p.Product)})
 	}
-	names = append(names, in.ids...)
+	for _, id := range in.ids {
+		if !id.fold { // a kind fold's rows are the line's own when they are read (entryFor)
+			names = append(names, id)
+		}
+	}
 	if in.hasCPE {
 		if cv, okV := in.cpe.Vendor.Literal(); okV {
 			if cp, okP := in.cpe.Product.Literal(); okP {
@@ -1401,7 +1426,7 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 	out := Installation{Device: a.ID, Line: line, InstallKey: line, Origin: in.build(), Channel: in.channel,
 		Version: VersionValue{Scheme: SchemeGeneric, Raw: strings.TrimSpace(in.ver)}}
 	for _, id := range in.ids {
-		if !id.weak {
+		if !id.weak && !id.fold { // a row a kind fold reaches names its own product through rangeProofs (gateShadow.products)
 			out.Product = append(out.Product, ProductRef{Vendor: id.vendor, Product: id.product})
 		}
 	}

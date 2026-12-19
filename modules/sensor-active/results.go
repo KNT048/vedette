@@ -1,7 +1,6 @@
 package sensoractive
 
 import (
-	"cmp"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -246,7 +245,7 @@ func deviceObservations(h host, shape nmapargv.Kind) []observe.Observation {
 			out = append(out, observe.Observation{AssetHint: hint, Field: f, Value: v, Source: observe.Nmap, Confidence: c})
 		}
 	}
-	add(observe.Hostname, cmp.Or(h.hostname, h.ntlm.name()), 0.6)
+	add(observe.Hostname, h.hostname, 0.6) // never a name from the NTLM answer (INV-14)
 	add(observe.Vendor, h.vendor, 0.6)
 	kind := ""
 	// what the device states about its firmware without a login: its own words, ranked above nmap's guess (INV-25)
@@ -314,6 +313,9 @@ func softwareOf(h host) []observe.Software {
 	}
 	stated := map[string]bool{} // vendor|product the device itself stated a version of: a service's OS CPE of the same product adds no second row
 	for _, f := range h.statedFirmware() {
+		if !f.sw.Guess { // the device's own word carries the stated mark (statedInstance); a guess stays nmap's guess
+			f.sw.Instance = statedInstance
+		}
 		add(f.sw)
 		stated[productid.Key(f.sw.Vendor, f.sw.Product)] = true
 	}

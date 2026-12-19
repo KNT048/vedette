@@ -23,10 +23,14 @@ const (
 	browseLocalMasterAnnouncement = 0x0f
 )
 
-// Server type bits (MS-RAP 5.1.1): a Windows NT machine sets svTypeNT; Samba on Unix sets svTypeServerUnix as well.
+// Server type bits (MS-RAP 5.1.1): a Windows NT machine sets svTypeNT; Samba on Unix sets svTypeServerUnix as well. A Windows
+// server sets svTypeServerNT, a domain controller svTypeDomainCtrl, a backup domain controller svTypeDomainBakCtrl.
 const (
-	svTypeNT         = 0x00001000
-	svTypeServerUnix = 0x00000800
+	svTypeDomainCtrl    = 0x00000008
+	svTypeDomainBakCtrl = 0x00000010
+	svTypeServerUnix    = 0x00000800
+	svTypeNT            = 0x00001000
+	svTypeServerNT      = 0x00008000
 )
 
 var browseMailslot = []byte(`\MAILSLOT\BROWSE`)
@@ -42,6 +46,18 @@ type browseAnnouncement struct {
 // windows reports whether the announcement is from Windows: an NT machine that is not Samba, with an NT version (5.0 and later).
 func (a browseAnnouncement) windows() bool {
 	return a.serverType&svTypeNT != 0 && a.serverType&svTypeServerUnix == 0 && a.osMajor >= 5 && a.osMajor <= 10
+}
+
+// windowsKind is the type a Windows announcement says (windows): "server" when it sets the NT Server, domain controller or backup
+// domain controller bit, else "pc"; "" when it is not Windows. A hint below every other type (ConfWindowsKind, inventory INV-69).
+func (a browseAnnouncement) windowsKind() string {
+	switch {
+	case !a.windows():
+		return ""
+	case a.serverType&(svTypeServerNT|svTypeDomainCtrl|svTypeDomainBakCtrl) != 0:
+		return "server"
+	}
+	return "pc"
 }
 
 // parseBrowse reads a host announcement or a local master announcement from a NetBIOS datagram. Any other datagram is errIgnore;

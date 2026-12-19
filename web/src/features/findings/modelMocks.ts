@@ -20,7 +20,7 @@ import { displayName } from '@/features/inventory/nameOf'
 import { BOX_ID, isQuiet, metaStore, stateOf } from '@/features/inventory/mocks'
 import { openIncidents, sentSince } from '@/features/notify/mocks'
 import { dayAfter, untilOk } from './accept'
-import { checkOfQuestion, possibleCounts } from './possibleMocks'
+import { checkOfQuestion, possibleCounts, versionWaiting } from './possibleMocks'
 import { deviceCheck } from './checkMocks'
 import { OPEN_FINDING_STATUSES as OPEN_STATUSES, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
 import { FIRST_TOP, MAX_HANDLE, MITIGATION_REVIEW_DAYS, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
@@ -271,6 +271,8 @@ export function deviceBadge(assetId: string): DeviceStatus {
   const c = deviceCheck(assetsStore.get().find((a) => a.id === assetId))
   if (c && (c.state === 'checking' || c.state === 'waiting_data')) return { code: 'checking', count: 0 }
   if (s) return s
+  // a line waiting for its version: never checked and clean (the server's deviceChecks)
+  if (c?.state === 'checked' && versionWaiting(assetId).length) return { code: 'cannot_check', count: 0 }
   return c?.state === 'cannot_check' && !c.muted ? { code: 'cannot_check', count: 0 } : null
 }
 
@@ -544,7 +546,7 @@ export const modelHandlers = [
   http.get(`${API}/findings/overview`, () => read(overview)),
   http.get(`${API}/findings/public-review`, () => read(publicReview)),
   // possible findings: the sample box has none yet, and no AI model to check them with
-  http.get(`${API}/findings/possible`, () => read(() => ({ items: [], total: 0, counts: { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, distro_waiting: [], windows_patch: 0, windows_patch_waiting: [], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: { vendor_silent: 0, page_unreadable: 0, needs_reading: 0, ai_unsure: 0, ai_budget: 0, identity_unproven: 0, version_needed: 0, pending_nvd: 0, needs_person: 0, distro_silent: 0 } } }) satisfies PossibleList)),
+  http.get(`${API}/findings/possible`, () => read(() => ({ items: [], total: 0, counts: { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, version_waiting: [], distro_waiting: [], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: { vendor_silent: 0, page_unreadable: 0, needs_reading: 0, ai_unsure: 0, ai_budget: 0, identity_unproven: 0, version_needed: 0, pending_nvd: 0, needs_person: 0, distro_silent: 0 } } }) satisfies PossibleList)),
   http.get(`${API}/findings/possible/audit`, () => read(() => ({ groups: [] }))),
   // Settings → Diagnostics: the coverage of the sample box's last match pass (illustrative counts)
   http.get(`${API}/findings/coverage`, () => guard('admin') ?? HttpResponse.json({

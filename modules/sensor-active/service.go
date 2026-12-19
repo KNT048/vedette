@@ -1273,8 +1273,9 @@ func (s *Service) recordDevice(ctx context.Context, jobID, assetID string, ip ne
 	return nil
 }
 
-// statedInstance names the readings of what a device states about its firmware in a gentle look with titles (statedSoftware).
-const statedInstance = "stated"
+// statedInstance names the readings of what a device states about its firmware (statedSoftware), in a full scan and in a gentle look
+// with titles alike.
+const statedInstance = observe.StatedInstance
 
 // recordHost stores the result of h on the device (recordDevice). keep are the ports open at the previous check that sent nothing
 // back this time (DeviceFound.NoAnswer): the check is incomplete for them, so their services stay out of the replace scope and the
@@ -1310,11 +1311,11 @@ func (s *Service) recordHost(ctx context.Context, assetID string, ip netip.Addr,
 	case kind == nmapargv.GentleTitles:
 		// a gentle look with titles reads no product, but the scripts of nmapargv.TitleScripts may read what the device states about
 		// its firmware (INV-25): that is recorded, the one thing such a scan says about software
-		if sw := statedSoftware(h); len(sw) > 0 {
-			for i := range sw { // only what such a look reads is replaced: the banners of the last normal scan stay
-				sw[i].Instance = statedInstance
-			}
-			if err := s.sw.ReplaceSoftware(ctx, hint, observe.Nmap, []string{statedInstance}, sw); err != nil {
+		// (only what such a look reads is replaced: the banners of the last normal scan stay); a build the table does not list is a
+		// guess, which only a full scan records (as nmap's guess): the stated mark is never on a guess, and a statement of a guess alone
+		// replaces the stated reading of an earlier build with none
+		if len(h.statedFirmware()) > 0 {
+			if err := s.sw.ReplaceSoftware(ctx, hint, observe.Nmap, []string{statedInstance}, statedSoftware(h)); err != nil {
 				return fmt.Errorf("sensoractive: recording software: %w", err)
 			}
 		}

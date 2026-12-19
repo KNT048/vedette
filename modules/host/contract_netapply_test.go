@@ -148,6 +148,9 @@ func startNet(t *testing.T) *netEnv {
 	e := startSys(t, netMut(box, probe))
 	box.m = e.m
 	physicalCards(e.m)
+	// The installer handed the network over (its marker): the host may write its own netplan file, which it does at the first
+	// net.apply. A box that was never handed over is refused (TestContract_NetManaged_*).
+	e.m.WriteRoot(handoverMarker, "")
 	e.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0.0,0.0,0.0\n^,+,ntp1.example.com,2,6,377,12,0.0,0.0,0.0\n", 0, "", "")
 	e.o.Start(context.Background(), e.h.Server)
 	t.Cleanup(e.o.Close)
@@ -1263,6 +1266,40 @@ func TestContract_NetNTP_WorksOnABoxWhoseNetworkWasNotHandedOver(t *testing.T) {
 	n.final(t, "net.ntp", api.NetNTPArgs{}, api.StatusSucceeded, "")
 	if src, _ := n.file(sourcesRel); !strings.Contains(src, "pool pool.ntp.org iburst\n") {
 		t.Fatalf("sources after the default: %q", src)
+	}
+}
+
+// A Debian box whose cards ifupdown configures (netplan installed by the package, its folders empty), and a box NetworkManager runs:
+// the state says which tool, and net.apply is refused before anything is written or run, so the card never gets a second
+// configuration next to the other tool's.
+func TestContract_NetApply_IsRefusedWhereAnotherToolConfiguresTheCards(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, reason string
+		box          func(n *netEnv)
+	}{
+		{"ifupdown", api.NetUnmanagedIfupdown, func(n *netEnv) {
+			n.m.WriteRoot("usr/sbin/ifup", "")
+			n.m.WriteRoot("etc/network/interfaces", "auto lo\niface lo inet loopback\n\nallow-hotplug eth0\niface eth0 inet dhcp\n")
+		}},
+		{"NetworkManager", api.NetUnmanagedNetworkManager, func(n *netEnv) { n.m.WriteRoot("proc/731/comm", "NetworkManager\n") }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			n := startNet(t)
+			n.m.RemoveRoot(handoverMarker) // never handed over
+			c.box(n)
+			if st := n.state(t); st.Unmanaged == nil || st.Unmanaged.Reason != c.reason || len(st.Unmanaged.Files) != 0 || st.SpanVia != api.NetSpanViaSpan {
+				t.Fatalf("state/net unmanaged %+v span_via %q", st.Unmanaged, st.SpanVia)
+			}
+			n.refused(t, "net.apply", staticArgs("10.0.0.5/24", "10.0.0.1"), http.StatusPreconditionFailed, api.CodeNetBackendUnsupported)
+			n.refused(t, "net.apply", api.NetApplyArgs{Mgmt: api.NetApplyMgmt{Iface: "eth0", Mode: api.NetModeDHCP}}, http.StatusPreconditionFailed, api.CodeNetBackendUnsupported)
+			n.gone(t, etcNetplan)
+			n.gone(t, runNetplan)
+			if n.applies() != 0 {
+				t.Fatal("a refused net.apply ran netplan")
+			}
+		})
 	}
 }
 

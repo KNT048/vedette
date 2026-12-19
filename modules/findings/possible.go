@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -45,6 +44,9 @@ type PossibleItem struct {
 	// Deferred says an update its line already needs covers it (markDeferred): grouped under that fix, counted apart and left out of
 	// the automatic research; nil otherwise.
 	Deferred *Deferred
+	// VersionWaiting says the CVE waits for the version of a line that has none (versionWaitingQuestion): the line is one item
+	// (PossibleCounts.VersionWaiting), never a possible CVE of its own, counted nowhere as one.
+	VersionWaiting bool
 }
 
 // DistroPending says the item waits for the distribution's word on its own package (cause distro_silent): it is listed and counted
@@ -58,19 +60,6 @@ func (it PossibleItem) DistroPending() bool {
 func distroPendingQuestion(q Question) bool {
 	u := q.Detail.Undecided
 	return q.Answer == "" && u != nil && slices.Contains(distroSilentReasons, u.Reason)
-}
-
-// WindowsPatch says the item waits for the update revision of a Windows line read with its build alone (undecided windows_patch_level,
-// winBuildOnly): its device's one entry of PossibleCounts.WindowsPatchWaiting stands for it, so it is not listed one by one, not
-// counted in Possible or its causes, not asked in Needs your input, never checked (checkable) and never researched.
-func (it PossibleItem) WindowsPatch() bool {
-	return it.State == PossibleOpen && windowsPatchQuestion(it.Question)
-}
-
-// windowsPatchQuestion says an unanswered question waits for a Windows line's update revision: the one definition of the group.
-func windowsPatchQuestion(q Question) bool {
-	u := q.Detail.Undecided
-	return q.Answer == "" && u != nil && u.Reason == UndecidedWindowsPatch
 }
 
 // Checkable says the item can be checked now: its evidence has a check identity and no check of that evidence is stored (none, or
@@ -99,7 +88,7 @@ func (it PossibleItem) Bulk() bool {
 }
 
 // possibleItems reads the possible CVEs of devices nobody ignored (of one device when device is set): every unanswered question about a
-// CVE (each CVE of a version_needed question of a line), less those a finding of the same (device, CVE, line) has.
+// CVE (each CVE of a version_needed question of a line, marked VersionWaiting), less those a finding of the same (device, CVE, line) has.
 func (s *Service) possibleItems(ctx context.Context, device string) ([]PossibleItem, error) {
 	return s.possibleItemsOf(ctx, device, false)
 }
@@ -133,7 +122,9 @@ func (s *Service) possibleItemsOf(ctx context.Context, device string, review boo
 		if cve == "" || had[lineKey(cve, q.SoftwareID)] && (!review || !q.Detail.Review) {
 			return
 		}
-		out = append(out, possibleItemOf(q, cve, in))
+		it := possibleItemOf(q, cve, in)
+		it.VersionWaiting = versionWaitingQuestion(q)
+		out = append(out, it)
 	}
 	for _, q := range qs {
 		switch {
@@ -305,142 +296,11 @@ type PossibleCounts struct {
 	Unchecked  int            `json:"unchecked"`
 	Settled    int            `json:"settled"`
 	Causes     map[string]int `json:"causes"` // the possible CVEs of Possible by cause (PossibleCause), every cause of the list present
+	// VersionWaiting are the lines with no version, one entry each (versionWaiting): their CVEs are in no count above
+	VersionWaiting []VersionWaitingJS `json:"version_waiting"`
 	// DistroWaiting is what the distributions have not assessed yet: of DistroPending, the questions whose distribution states that it is
 	// still triaging the CVE for the package (distro_triage), one entry per (distribution, release), the most CVEs first (P-11)
 	DistroWaiting []DistroWaiting `json:"distro_waiting"`
-	// WindowsPatch: the items waiting for a Windows line's update revision (PossibleItem.WindowsPatch), not in Possible or its causes;
-	// WindowsPatchWaiting stands for them, one entry per device, the devices with the most exploited CVEs first. Home and the device
-	// badge count each entry as one item that needs review.
-	WindowsPatch        int                   `json:"windows_patch"`
-	WindowsPatchWaiting []WindowsPatchWaiting `json:"windows_patch_waiting"`
-}
-
-// WindowsPatchWaiting is contract.ts WindowsPatchWaiting: the CVEs of one device that wait for its Windows line's update revision,
-// which the network read gave without (winBuildOnly).
-type WindowsPatchWaiting struct {
-	Device   DistroWaitingDevice `json:"device"`
-	deviceID string
-	Build    string   `json:"build"`    // the version the line states, "10.0.26100"
-	Releases []string `json:"releases"` // the release it is, or the client and the server release of the build; empty when not known
-	Count    int      `json:"count"`    // the CVEs, each once
-	// ExploitedCVEs are the CVEs of Count on an exploited list, by name: CISA's first, then VulnCheck's, the newest first in each.
-	ExploitedCVEs []WindowsPatchCVE `json:"exploited_cves"`
-}
-
-// WindowsPatchCVE is one exploited CVE of a WindowsPatchWaiting and the list that names it (nil when the question did not record it).
-type WindowsPatchCVE struct {
-	CVE  string  `json:"cve"`
-	List *string `json:"list"`
-}
-
-// windowsPatchWaiting groups the items waiting for a Windows line's update revision (WindowsPatch) by device: one entry each, with the
-// build and releases of the device's line with the most of them.
-func windowsPatchWaiting(items []PossibleItem) []WindowsPatchWaiting {
-	type group struct {
-		cves      map[string]bool
-		exploited map[string]string // CVE -> its list
-		lines     map[string]int    // software id -> its CVEs
-		wait      map[string]*WindowsPatchWait
-	}
-	groups := map[string]*group{}
-	for _, it := range items {
-		if !it.WindowsPatch() {
-			continue
-		}
-		q := it.Question
-		g := groups[q.AssetID]
-		if g == nil {
-			g = &group{cves: map[string]bool{}, exploited: map[string]string{}, lines: map[string]int{}, wait: map[string]*WindowsPatchWait{}}
-			groups[q.AssetID] = g
-		}
-		g.cves[it.CVE] = true
-		g.lines[q.SoftwareID]++
-		w := q.Detail.Windows
-		if w != nil && g.wait[q.SoftwareID] == nil {
-			g.wait[q.SoftwareID] = w
-		}
-		if it.Exploited {
-			list := ""
-			if w != nil {
-				list = w.List
-			}
-			if prev, ok := g.exploited[it.CVE]; !ok || listRank(list) < listRank(prev) {
-				g.exploited[it.CVE] = list
-			}
-		}
-	}
-	out := []WindowsPatchWaiting{}
-	for id, g := range groups {
-		e := WindowsPatchWaiting{deviceID: id, Device: DistroWaitingDevice{ID: id}, Count: len(g.cves), Releases: []string{}, ExploitedCVEs: []WindowsPatchCVE{}}
-		line := ""
-		for sw, n := range g.lines {
-			if line == "" || n > g.lines[line] || n == g.lines[line] && sw < line {
-				line = sw
-			}
-		}
-		if w := g.wait[line]; w != nil {
-			e.Build, e.Releases = w.Build, append(e.Releases, w.Releases...)
-		}
-		for c, list := range g.exploited {
-			x := WindowsPatchCVE{CVE: c}
-			if list != "" {
-				x.List = &list
-			}
-			e.ExploitedCVEs = append(e.ExploitedCVEs, x)
-		}
-		slices.SortFunc(e.ExploitedCVEs, func(a, b WindowsPatchCVE) int {
-			return cmp.Or(cmp.Compare(listRank(deref(a.List)), listRank(deref(b.List))), cveNewerFirst(a.CVE, b.CVE))
-		})
-		out = append(out, e)
-	}
-	slices.SortFunc(out, func(a, b WindowsPatchWaiting) int {
-		return cmp.Or(cmp.Compare(len(b.ExploitedCVEs), len(a.ExploitedCVEs)), cmp.Compare(b.Count, a.Count), strings.Compare(a.deviceID, b.deviceID))
-	})
-	return out
-}
-
-// listRank orders the exploited lists a WindowsPatchWaiting names: CISA's, VulnCheck's, then one not recorded.
-func listRank(list string) int {
-	switch list {
-	case WindowsListCISA:
-		return 0
-	case WindowsListVulnCheck:
-		return 1
-	}
-	return 2
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
-// cveNewerFirst orders CVE ids by year, then number, the newest first; an id that does not read comes last, by text.
-func cveNewerFirst(a, b string) int {
-	ya, na, oka := cveNumbers(a)
-	yb, nb, okb := cveNumbers(b)
-	switch {
-	case oka && okb:
-		return cmp.Or(cmp.Compare(yb, ya), cmp.Compare(nb, na))
-	case oka != okb:
-		return -cmpBool(oka, okb)
-	}
-	return strings.Compare(a, b)
-}
-
-// cveNumbers is the year and the number of a CVE id ("CVE-2025-62215": 2025, 62215).
-func cveNumbers(id string) (year, n int, ok bool) {
-	rest, found := strings.CutPrefix(id, "CVE-")
-	y, num, found2 := strings.Cut(rest, "-")
-	if !found || !found2 {
-		return 0, 0, false
-	}
-	var err1, err2 error
-	year, err1 = strconv.Atoi(y)
-	n, err2 = strconv.Atoi(num)
-	return year, n, err1 == nil && err2 == nil
 }
 
 // DistroWaiting is contract.ts DistroWaiting: the CVEs one distribution has not assessed yet for its packages of one release, as the
@@ -474,15 +334,11 @@ type DistroWaitingDevice struct {
 // distroWaitingDevices is how many devices a DistroWaiting names.
 const distroWaitingDevices = 10
 
-// nameDistroDevices names the devices of every waiting group of c as the lists name them: by name, at most distroWaitingDevices of a
-// distribution's group, the rest counted; the device of each Windows entry.
+// nameDistroDevices names the devices of every group of c as the lists name them: by name, at most distroWaitingDevices, the rest counted.
 func (s *Service) nameDistroDevices(ctx context.Context, c *PossibleCounts) error {
 	var ids []string
 	for _, g := range c.DistroWaiting {
 		ids = append(ids, g.deviceIDs...)
-	}
-	for _, w := range c.WindowsPatchWaiting {
-		ids = append(ids, w.deviceID)
 	}
 	if len(ids) == 0 {
 		return nil
@@ -490,10 +346,6 @@ func (s *Service) nameDistroDevices(ctx context.Context, c *PossibleCounts) erro
 	ref, err := s.refs(ctx, uniqueIDs(ids), nil, nil)
 	if err != nil {
 		return err
-	}
-	for i := range c.WindowsPatchWaiting {
-		w := &c.WindowsPatchWaiting[i]
-		w.Device.Name = ref.device(w.deviceID).Name
 	}
 	for i := range c.DistroWaiting {
 		g := &c.DistroWaiting[i]
@@ -603,11 +455,14 @@ func distroWaiting(items []PossibleItem) []DistroWaiting {
 }
 
 func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
-	c := PossibleCounts{Causes: make(map[string]int, len(PossibleCauses)), DistroWaiting: distroWaiting(items), WindowsPatchWaiting: windowsPatchWaiting(items)}
+	c := PossibleCounts{Causes: make(map[string]int, len(PossibleCauses)), DistroWaiting: distroWaiting(items), VersionWaiting: []VersionWaitingJS{}}
 	for _, k := range PossibleCauses {
 		c.Causes[k] = 0
 	}
 	for _, it := range items {
+		if it.VersionWaiting { // one item per line, apart (versionWaiting)
+			continue
+		}
 		switch it.State {
 		case PossibleSettled:
 			c.Settled++
@@ -620,10 +475,6 @@ func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
 		}
 		if it.Checkable() && it.Deferred == nil { // a check leaves a deferred CVE (checkUnits)
 			c.Unchecked++
-		}
-		if it.WindowsPatch() { // its device's entry stands for it
-			c.WindowsPatch++
-			continue
 		}
 		if it.DistroPending() {
 			c.DistroPending++
@@ -648,20 +499,18 @@ func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
 
 // possibleByDevice is how many possible CVEs (not settled) each device has, those reported only for an older build apart: the device
 // badge's counts when nothing open is more urgent. Those waiting for the distribution are not counted (the badge leaves them out), nor
-// those an update their line needs covers (the device has that open finding, which the badge shows). Those waiting for a Windows
-// line's update revision count as one, their device's entry (WindowsPatchWaiting): never a clean badge while it waits.
-func possibleByDevice(items []PossibleItem) (main, older map[string]int) {
-	main, older = map[string]int{}, map[string]int{}
-	windows := map[string]bool{}
-	defer func() {
-		for id := range windows {
-			main[id]++
-		}
-	}()
+// those an update their line needs covers (the device has that open finding, which the badge shows), nor those waiting for their line's
+// version: waiting counts those lines instead (the device cannot be checked while one waits).
+func possibleByDevice(items []PossibleItem) (main, older, waiting map[string]int) {
+	main, older, waiting = map[string]int{}, map[string]int{}, map[string]int{}
+	lines := map[[2]string]bool{}
 	for _, it := range items {
 		switch {
-		case it.WindowsPatch():
-			windows[it.Question.AssetID] = true
+		case it.VersionWaiting:
+			if k := [2]string{it.Question.AssetID, it.Question.SoftwareID}; !lines[k] {
+				lines[k] = true
+				waiting[it.Question.AssetID]++
+			}
 		case it.State == PossibleSettled, it.DistroPending(), it.Deferred != nil:
 		case it.OlderBuild != nil:
 			older[it.Question.AssetID]++
@@ -669,7 +518,7 @@ func possibleByDevice(items []PossibleItem) (main, older map[string]int) {
 			main[it.Question.AssetID]++
 		}
 	}
-	return main, older
+	return main, older, waiting
 }
 
 // PossibleFilter selects the rows of GET /findings/possible.
@@ -840,6 +689,9 @@ func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (Possi
 		if err := s.nameDistroDevices(ctx, &out.Counts); err != nil {
 			return err
 		}
+		if out.Counts.VersionWaiting, err = s.versionWaiting(ctx, items); err != nil {
+			return err
+		}
 		var assets, lines, cves []string
 		for _, it := range items {
 			assets, lines, cves = append(assets, it.Question.AssetID), append(lines, it.Question.SoftwareID), append(cves, it.CVE)
@@ -851,8 +703,8 @@ func (s *Service) Possible(ctx context.Context, f PossibleFilter, p Page) (Possi
 		q := strings.ToLower(strings.TrimSpace(f.Q))
 		var rows []PossibleRowJS
 		for _, it := range items {
-			if f.State == "" && it.State == PossibleSettled || f.State != "" && it.State != f.State || it.WindowsPatch() {
-				continue // its device's entry of the counts stands for a Windows line's question (WindowsPatchWaiting)
+			if it.VersionWaiting || f.State == "" && it.State == PossibleSettled || f.State != "" && it.State != f.State {
+				continue
 			}
 			r := possibleRow(it, ref, rs)
 			if q != "" && !possibleMatches(r, q) {
@@ -936,7 +788,7 @@ func (s *Service) PossibleAudit(ctx context.Context) ([]UndecidedAudit, error) {
 		}
 		by := map[string]*UndecidedAudit{}
 		for _, it := range items {
-			if it.State == PossibleSettled {
+			if it.State == PossibleSettled || it.VersionWaiting { // a line waiting for its version is one item, not its CVEs
 				continue
 			}
 			u := it.Question.Detail.Undecided

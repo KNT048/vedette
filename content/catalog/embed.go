@@ -43,6 +43,19 @@ var NetworkOS []byte
 //go:embed esxi-builds.json
 var ESXiBuilds []byte
 
+// Notations is notations.json: the version notations of makers whose releases the generic comparison reads wrongly or not at all
+// (D-Link's build "1.14B06", Check Point's Take, SonicWall's "-24sv", Tenda's region), one row each with the maker's page and test rows,
+// read by core/versionscheme (notations.go).
+//
+//go:embed notations.json
+var Notations []byte
+
+// ModelAliases is model-aliases.json: the short names NVD's CPE dictionary titles give a device's firmware ("iLO 4" for
+// integrated_lights-out_4), made by scripts/modelaliases, read by core/productid (MatchModelOf).
+//
+//go:embed model-aliases.json
+var ModelAliases []byte
+
 // ExploitAuthors is exploit-authors.json: the GitHub accounts whose proof-of-concept repositories pass the public-exploit quality rule
 // on their own, read by feeds (the PoC-in-GitHub feed).
 //

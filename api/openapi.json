@@ -66040,9 +66040,10 @@
                               "linked",
                               "compared",
                               "unknown",
-                              "not_in_dictionary"
+                              "not_in_dictionary",
+                              "already_linked"
                             ],
-                            "description": "waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared under that name too (only opens findings, labelled as the AI's, undone by Not this product); compared = the AI named a name Vedette already compared the line under; unknown = the AI named no product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing was kept"
+                            "description": "waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared under that name too (only opens findings, labelled as the AI's, undone by Not this product); compared = the AI named a name Vedette already compared the line under; unknown = the AI named no product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing was kept; already_linked = the AI linked this version to the name in said, but an earlier check already linked the product to the name in name, which stays: a later answer never replaces or closes what the first link opened"
                           },
                           "name": {
                             "anyOf": [
@@ -66054,7 +66055,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "linked, compared: the NVD name kept (vendor:product as a CPE writes them); null otherwise"
+                            "description": "linked, compared, already_linked: the NVD name kept (vendor:product as a CPE writes them); null otherwise"
                           },
                           "said": {
                             "anyOf": [
@@ -66066,7 +66067,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "not_in_dictionary: the name the AI gave; null otherwise"
+                            "description": "not_in_dictionary, already_linked: the name the AI gave; null otherwise"
                           },
                           "cves": {
                             "maxItems": 20,

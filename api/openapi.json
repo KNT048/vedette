@@ -44761,7 +44761,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "devices that run the product but that the platform rules of the findings prove are not affected; left out of matched"
+                      "description": "devices left out of matched because the findings decided them: the platform rules prove them not affected, or a device matched by its vendor only that the findings checked and hold neither a finding nor a question of the CVE for (its own lines decided it)"
                     }
                   },
                   "required": [
@@ -66306,7 +66306,7 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution and those an update their line needs covers (deferred)"
+                          "description": "Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution, those an update their line needs covers (deferred) and those of a line with no version (version_waiting)"
                         },
                         "older_build": {
                           "type": "integer",
@@ -66325,6 +66325,246 @@
                           "minimum": 0,
                           "maximum": 9007199254740991,
                           "description": "How many of distro_pending are on an exploited list"
+                        },
+                        "version_waiting": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "description": "The name the Devices page shows; never the internal id"
+                                  },
+                                  "ip": {
+                                    "description": "null when the device has no IP address",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "router",
+                                      "switch",
+                                      "modem",
+                                      "sd_wan",
+                                      "load_balancer",
+                                      "network_controller",
+                                      "firewall",
+                                      "vpn_gateway",
+                                      "ids_sensor",
+                                      "proxy",
+                                      "ap",
+                                      "wireless_controller",
+                                      "wifi_extender",
+                                      "mesh_node",
+                                      "server",
+                                      "virtual_machine",
+                                      "hypervisor",
+                                      "bmc",
+                                      "domain_controller",
+                                      "mail_server",
+                                      "database_server",
+                                      "backup_server",
+                                      "pc",
+                                      "laptop",
+                                      "workstation",
+                                      "thin_client",
+                                      "pos_terminal",
+                                      "kiosk",
+                                      "smartphone",
+                                      "tablet",
+                                      "smartwatch",
+                                      "printer",
+                                      "mfp",
+                                      "scanner",
+                                      "label_printer",
+                                      "receipt_printer",
+                                      "plotter",
+                                      "3d_printer",
+                                      "camera",
+                                      "nvr",
+                                      "dvr",
+                                      "video_encoder",
+                                      "doorbell",
+                                      "video_conferencing",
+                                      "ip_phone",
+                                      "pbx",
+                                      "voip_adapter",
+                                      "voip_gateway",
+                                      "conference_phone",
+                                      "intercom",
+                                      "nas",
+                                      "san",
+                                      "backup_appliance",
+                                      "tape_library",
+                                      "iot",
+                                      "smart_tv",
+                                      "media_player",
+                                      "smart_speaker",
+                                      "game_console",
+                                      "smart_plug",
+                                      "smart_light",
+                                      "smart_hub",
+                                      "thermostat",
+                                      "projector",
+                                      "digital_signage",
+                                      "single_board_computer",
+                                      "smart_appliance",
+                                      "robot_vacuum",
+                                      "wireless_bridge",
+                                      "plc",
+                                      "hmi",
+                                      "rtu",
+                                      "scada_server",
+                                      "industrial_switch",
+                                      "ups",
+                                      "pdu",
+                                      "access_control",
+                                      "time_clock",
+                                      "alarm_panel",
+                                      "hvac_controller",
+                                      "building_controller",
+                                      "power_meter",
+                                      "environment_monitor",
+                                      "ev_charger",
+                                      "solar_inverter",
+                                      "medical_device",
+                                      "web",
+                                      "cloud_service",
+                                      "unknown"
+                                    ]
+                                  },
+                                  "added": {
+                                    "type": "boolean",
+                                    "description": "false = \"Not added yet\": nobody added this device; its card offers Add device and Ignore"
+                                  },
+                                  "ignored": {
+                                    "type": "boolean",
+                                    "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                                  },
+                                  "public": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "target_id": {
+                                            "type": "string",
+                                            "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "ip",
+                                              "domain"
+                                            ]
+                                          },
+                                          "parent": {
+                                            "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "target_id",
+                                          "kind",
+                                          "parent"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "ip",
+                                  "kind",
+                                  "added",
+                                  "ignored",
+                                  "public"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "software": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "The software line of the device (inventory)"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "description": "Display name, as on the device page"
+                                      },
+                                      "version": {
+                                        "description": "The version the match compared",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "version"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The line with no version (version null); null for the device's own firmware, whose version is set on the device"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not in possible, its causes, the device badge or the audit)"
+                              },
+                              "exploited": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many of count are on an exploited list"
+                              },
+                              "every_version": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                },
+                                "description": "Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "software",
+                              "count",
+                              "exploited",
+                              "every_version"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One software line with no version: one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
+                          },
+                          "description": "The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown)"
                         },
                         "distro_waiting": {
                           "type": "array",
@@ -66559,6 +66799,7 @@
                         "older_build",
                         "distro_pending",
                         "distro_pending_exploited",
+                        "version_waiting",
                         "distro_waiting",
                         "deferred",
                         "proposals",
@@ -69143,7 +69384,7 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution and those an update their line needs covers (deferred)"
+                          "description": "Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution, those an update their line needs covers (deferred) and those of a line with no version (version_waiting)"
                         },
                         "older_build": {
                           "type": "integer",
@@ -69162,6 +69403,246 @@
                           "minimum": 0,
                           "maximum": 9007199254740991,
                           "description": "How many of distro_pending are on an exploited list"
+                        },
+                        "version_waiting": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "description": "The name the Devices page shows; never the internal id"
+                                  },
+                                  "ip": {
+                                    "description": "null when the device has no IP address",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "router",
+                                      "switch",
+                                      "modem",
+                                      "sd_wan",
+                                      "load_balancer",
+                                      "network_controller",
+                                      "firewall",
+                                      "vpn_gateway",
+                                      "ids_sensor",
+                                      "proxy",
+                                      "ap",
+                                      "wireless_controller",
+                                      "wifi_extender",
+                                      "mesh_node",
+                                      "server",
+                                      "virtual_machine",
+                                      "hypervisor",
+                                      "bmc",
+                                      "domain_controller",
+                                      "mail_server",
+                                      "database_server",
+                                      "backup_server",
+                                      "pc",
+                                      "laptop",
+                                      "workstation",
+                                      "thin_client",
+                                      "pos_terminal",
+                                      "kiosk",
+                                      "smartphone",
+                                      "tablet",
+                                      "smartwatch",
+                                      "printer",
+                                      "mfp",
+                                      "scanner",
+                                      "label_printer",
+                                      "receipt_printer",
+                                      "plotter",
+                                      "3d_printer",
+                                      "camera",
+                                      "nvr",
+                                      "dvr",
+                                      "video_encoder",
+                                      "doorbell",
+                                      "video_conferencing",
+                                      "ip_phone",
+                                      "pbx",
+                                      "voip_adapter",
+                                      "voip_gateway",
+                                      "conference_phone",
+                                      "intercom",
+                                      "nas",
+                                      "san",
+                                      "backup_appliance",
+                                      "tape_library",
+                                      "iot",
+                                      "smart_tv",
+                                      "media_player",
+                                      "smart_speaker",
+                                      "game_console",
+                                      "smart_plug",
+                                      "smart_light",
+                                      "smart_hub",
+                                      "thermostat",
+                                      "projector",
+                                      "digital_signage",
+                                      "single_board_computer",
+                                      "smart_appliance",
+                                      "robot_vacuum",
+                                      "wireless_bridge",
+                                      "plc",
+                                      "hmi",
+                                      "rtu",
+                                      "scada_server",
+                                      "industrial_switch",
+                                      "ups",
+                                      "pdu",
+                                      "access_control",
+                                      "time_clock",
+                                      "alarm_panel",
+                                      "hvac_controller",
+                                      "building_controller",
+                                      "power_meter",
+                                      "environment_monitor",
+                                      "ev_charger",
+                                      "solar_inverter",
+                                      "medical_device",
+                                      "web",
+                                      "cloud_service",
+                                      "unknown"
+                                    ]
+                                  },
+                                  "added": {
+                                    "type": "boolean",
+                                    "description": "false = \"Not added yet\": nobody added this device; its card offers Add device and Ignore"
+                                  },
+                                  "ignored": {
+                                    "type": "boolean",
+                                    "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                                  },
+                                  "public": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "target_id": {
+                                            "type": "string",
+                                            "description": "The External exposure target (its page: /exposure/<target_id>)"
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "ip",
+                                              "domain"
+                                            ]
+                                          },
+                                          "parent": {
+                                            "description": "The domain a discovered name sits under (\"under example.com\"); null for a target a person added",
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "target_id",
+                                          "kind",
+                                          "parent"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "A public target of External exposure (its id is ext:<target_id>), one device of the lists: its findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box. null for a device of the inventory"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "ip",
+                                  "kind",
+                                  "added",
+                                  "ignored",
+                                  "public"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "software": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "The software line of the device (inventory)"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "description": "Display name, as on the device page"
+                                      },
+                                      "version": {
+                                        "description": "The version the match compared",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "version"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The line with no version (version null); null for the device's own firmware, whose version is set on the device"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not in possible, its causes, the device badge or the audit)"
+                              },
+                              "exploited": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many of count are on an exploited list"
+                              },
+                              "every_version": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                },
+                                "description": "Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "software",
+                              "count",
+                              "exploited",
+                              "every_version"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One software line with no version: one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
+                          },
+                          "description": "The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown)"
                         },
                         "distro_waiting": {
                           "type": "array",
@@ -69396,6 +69877,7 @@
                         "older_build",
                         "distro_pending",
                         "distro_pending_exploited",
+                        "version_waiting",
                         "distro_waiting",
                         "deferred",
                         "proposals",
@@ -79201,14 +79683,15 @@
                                         "type": "string",
                                         "enum": [
                                           "version_unknown",
-                                          "nothing_known"
+                                          "nothing_known",
+                                          "not_matched"
                                         ]
                                       },
                                       {
                                         "type": "null"
                                       }
                                     ],
-                                    "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)"
+                                    "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)"
                                   }
                                 },
                                 "required": [
@@ -79732,7 +80215,7 @@
                     "type": "string"
                   },
                   "vendor": {
-                    "description": "Entered manually when the product is not found; matched by vendor",
+                    "description": "Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the device is added with that maker and no software line, so nothing is matched and it reads as not checked until what it runs is added; it then needs an ip or a name and no version (400 incomplete_product)",
                     "type": "string",
                     "maxLength": 64
                   },
@@ -81185,14 +81668,15 @@
                                   "type": "string",
                                   "enum": [
                                     "version_unknown",
-                                    "nothing_known"
+                                    "nothing_known",
+                                    "not_matched"
                                   ]
                                 },
                                 {
                                   "type": "null"
                                 }
                               ],
-                              "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)"
+                              "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)"
                             }
                           },
                           "required": [
@@ -83505,7 +83989,7 @@
                     "type": "string"
                   },
                   "vendor": {
-                    "description": "Entered manually when the product is not found; matched by vendor",
+                    "description": "Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the device is added with that maker and no software line, so nothing is matched and it reads as not checked until what it runs is added; it then needs an ip or a name and no version (400 incomplete_product)",
                     "type": "string",
                     "maxLength": 64
                   },

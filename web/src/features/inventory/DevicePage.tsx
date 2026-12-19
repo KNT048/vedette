@@ -37,7 +37,7 @@ import { useOutcomeWords } from '@/components/common/ActionResult'
 import { EditButton, Identity, KindDialog, OsDialog, OsValue, ResultLine } from './IdentityEdit'
 import { focusResult, useIdentityOutcome, type IdentityOutcome } from './identityOutcome'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
-import { CheckCard, CheckedWhen, NoFindings, pageBadge, useCheckEnded } from './CheckState'
+import { CheckCard, CheckedWhen, NoFindings, pageBadge, useCheckEnded, type AddWith } from './CheckState'
 import { useScanning } from '@/features/scanning/api'
 import { factsOf, scanRefusal } from '@/features/scanning/canScan'
 import { DeviceScanning } from './DeviceScanning'
@@ -49,6 +49,7 @@ import { FindingDrawer } from '@/features/findings/FindingDrawer'
 import { DevicePossible, usePossibleCheckWatch } from '@/features/findings/Possible'
 import { reviewRows, useDeviceCards, useHandledList, usePossibleCounts } from '@/features/findings/api'
 import { useFixTitle } from '@/features/findings/parts'
+import { clearsOf, useStepWords } from '@/features/findings/rest'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { CheckWithAiButton } from '@/features/findings/CheckWithAi'
 import { DeleteDialog, seenAtOf } from './DeleteDialog'
@@ -616,14 +617,20 @@ function FindingsTab({ id, summary, review, onOpen, activeId, check }: { id: str
   )
 }
 
-/** The fix that comes first on this device, and the finding of its cause (the drawer opens on it). */
+/** The fix that comes first on this device, and the finding of its cause (the drawer opens on it). `rest`: when its release does not
+ *  clear every one of its findings, the By-fix card's own sentence ("This update clears 12 of 13. Not fixed by it: …"), so the header
+ *  never says it clears a CVE it leaves to another fix. */
 function useFirstFix(id: string, on: boolean) {
   const title = useFixTitle()
+  const words = useStepWords()
   const card = useDeviceCards({ device: id }, ONE, on).data?.items.find((c) => c.device.id === id)
   const block = card?.blocks[0]
   if (!block) return null
   const cause = block.findings.find((f) => f.cve === block.cause) ?? block.findings[0]
-  return cause ? { title: title(block.fix, null), finding: cause.id, count: block.findings.length } : null
+  const { cleared, total } = clearsOf(block.findings.length, block.rest)
+  const rest = cleared < total ? words.line(block.fix, block.rest, total) : ''
+  // without the card's sentence (no rest listed), the count is still only what the release clears
+  return cause ? { title: title(block.fix, null), finding: cause.id, count: cleared, rest } : null
 }
 
 function Body() {
@@ -636,8 +643,7 @@ function Body() {
   const act = useDeviceAction(id)
   const words = useOutcomeWords()
   const [adding, setAdding] = useState(false)
-  const [addSeed, setAddSeed] = useState<string | undefined>() // the check card's "Add its firmware": the search typed in
-  const [addFirmware, setAddFirmware] = useState(false) // and whether the dialog asks for firmware (the version is what is missing)
+  const [addWith, setAddWith] = useState<AddWith | undefined>() // the check card's add action: the search, the version read, the words
   const [del, setDel] = useState(false)
   const [ign, setIgn] = useState(false)
   const [merging, setMerging] = useState(false)
@@ -695,6 +701,8 @@ function Body() {
   const tabCount = (n: number, label: string) => ({ count: n, label, tone: 'off' as const })
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const badge = pageBadge(summary?.badge, d.risk, d.check)
+  // the box's check (findings DeviceCheck): one reason for the list, this page and Home (a version no data names is not_matched)
+  const check = d.check
   // after a merge from this page: when another device was kept, this one is gone, so the page moves to the one kept
   const onMerged = (kept: string) => { if (kept !== a.id) void navigate(`/devices/${encodeURIComponent(kept)}`, { replace: true }) }
   const ip = a.ip && a.ip !== '—' ? a.ip : null
@@ -717,7 +725,7 @@ function Body() {
   // checks (slot device.panels: Last checks, trap hits).
   const tabs = [
     ...(findingsOn ? [{ id: 'findings', label: t('findings:device.tab'), badge: summary?.open ? tabCount(summary.open, t('findings:device.tabCount')) : undefined,
-      panel: <FindingsTab id={a.id} summary={summary} review={review} activeId={finding} onOpen={openFinding} check={d.check} /> }] : []),
+      panel: <FindingsTab id={a.id} summary={summary} review={review} activeId={finding} onOpen={openFinding} check={check} /> }] : []),
     ...(findingsOn ? [{ id: 'possible', label: t('findings:tabs.review'), badge: tabCount(review, t('findings:tabs.reviewBadge')),
       panel: <DevicePossible assetId={a.id} /> }] : []),
     { id: 'software', label: t('detail.tabs.software'), badge: tabCount(a.software.length, t('detail.tabs.softwareCount')), panel: (
@@ -753,9 +761,9 @@ function Body() {
         titleAction={<RenameDevice d={d} />}
         lead={badge || a.is_box || d.risk_unavailable || first ? <>
           {a.is_box ? <Tag tone="accent">{t('box.badge')}</Tag> : null}
-          <DeviceBadge id={a.id} badge={badge} check={d.check} label={!summary && d.risk ? `${riskWord(t, d.risk, d.check)}: ${riskDescription(t, d.risk)}` : undefined} />
+          <DeviceBadge id={a.id} badge={badge} check={check} label={!summary && d.risk ? `${riskWord(t, d.risk, check)}: ${riskDescription(t, d.risk)}` : undefined} />
           {d.risk_unavailable ? <span>{t('risk.unavailableOne')}</span> : null}
-          {first ? <span className="text-ink">{t('detail.firstFix', { fix: first.title, count: first.count })}</span> : null}
+          {first ? <span className="text-ink">{first.rest ? `${t('detail.firstFixOnly', { fix: first.title })} · ${first.rest}` : t('detail.firstFix', { fix: first.title, count: first.count })}</span> : null}
         </> : undefined}
         summary={<span className="flex flex-wrap items-center gap-x-2">
           <span>{headerKind}</span>
@@ -778,7 +786,7 @@ function Body() {
       {a.ignored_at ? <IgnoredNotice d={d} /> : !a.approved ? <Approval d={d} /> : null}
       {declaredSoftwareOnly(a) ? <Notice tone="accent" title={t('declared.title')}>{t('declared.body')}</Notice> : null}
       {/* where its check stands when that needs a word or a step: can't check yet (with what to do), hidden, late */}
-      <CheckCard d={d} name={name} onAdd={(seed, firmware) => { setAddSeed(seed); setAddFirmware(firmware); setAdding(true) }} />
+      <CheckCard d={d} name={name} onAdd={(w) => { setAddWith(w); setAdding(true) }} />
       <DeviceIncidents id={a.id} />
       <div className="grid items-start gap-x-8 gap-y-8 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0"><PageTabs label={t('detail.tabs.label')} tabs={tabs} /></div>
@@ -788,7 +796,7 @@ function Body() {
         </aside>
       </div>
       {findingsOn ? <FindingDrawer id={finding} onClose={() => openFinding(null)} /> : null}
-      <AddDeviceDialog open={adding} onOpenChange={(o) => { setAdding(o); if (!o) { setAddSeed(undefined); setAddFirmware(false) } }} deviceId={a.id} seed={addSeed} firmware={addFirmware} />
+      <AddDeviceDialog open={adding} onOpenChange={(o) => { setAdding(o); if (!o) setAddWith(undefined) }} deviceId={a.id} with={addWith} />
       {merging && admin && !a.is_box ? (
         <MergeFlow start={{ pickFor: { id: a.id, label: name, name: a.name, hostname: a.hostname, vendor: a.vendor, model: a.model, macs: (d.addresses ?? []).map((x) => x.mac).filter((x): x is string => !!x) },
           suggested: (d.possible_same ?? []).map((p) => ({ id: p.id, reason: p.reason, why: p.why })) }} onClose={() => setMerging(false)} onMerged={onMerged} />

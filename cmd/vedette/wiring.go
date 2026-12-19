@@ -95,6 +95,61 @@ func (a feedsInventory) NotAffected(ctx context.Context, cve, vendor, product st
 	return out, nil
 }
 
+// feedsInventoryWord is feedsInventory with the findings' word on the devices the CVE page matched by a vendor's name
+// (feeds.FindingsWord), read from the findings' own tables while the findings module is on (on), so the page agrees with the device
+// page. "Not affected" is the matcher's own answer for this CVE, run now on the device as findings reads it (MatchInput) against the
+// CVE's entry as findings reads it (catalogue: findingsFeeds.MatchSet), never a device-wide "checked".
+type feedsInventoryWord struct {
+	feedsInventory
+	db        *store.DB
+	on        func() bool
+	catalogue func(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error) // nil: no entry, nothing decided
+}
+
+// FindingsWord implements feeds.FindingsWord: findings.CVEWords; no word while the findings module is off.
+func (a feedsInventoryWord) FindingsWord(ctx context.Context, cve string, ids []string) (map[string]feeds.Word, error) {
+	out := map[string]feeds.Word{}
+	if a.on != nil && !a.on() {
+		return out, nil
+	}
+	var entry *findings.Vuln
+	if a.catalogue != nil && findings.ValidCVE(cve) {
+		vs, err := a.catalogue(ctx, findings.NewMatchScope(nil, []string{cve})) // the pinned CVE's entry alone
+		if err != nil {
+			return nil, err
+		}
+		if i := slices.IndexFunc(vs, func(v findings.Vuln) bool { return v.CVE == cve }); i >= 0 {
+			entry = &vs[i]
+		}
+	}
+	now := time.Now()
+	decides := func(ctx context.Context, id string) (bool, error) {
+		if entry == nil { // a CVE the catalogue does not have: no device was checked for it
+			return false, nil
+		}
+		d, ok, err := findingsInventory(a.feedsInventory).MatchInput(ctx, id)
+		if err != nil || !ok {
+			return false, err
+		}
+		return findings.DecidesClear(d, *entry, now), nil
+	}
+	got, err := findings.CVEWords(ctx, a.db, cve, ids, decides)
+	if err != nil {
+		return nil, err
+	}
+	for id, w := range got {
+		switch w {
+		case findings.CVEWordFinding:
+			out[id] = feeds.WordFinding
+		case findings.CVEWordQuestion:
+			out[id] = feeds.WordQuestion
+		case findings.CVEWordClear:
+			out[id] = feeds.WordClear
+		}
+	}
+	return out, nil
+}
+
 // AddManualDevice declares the "I have this" device and returns its id, so feeds records it on the answer and the
 // "I have this" scope of findings (INV-11) covers that one device.
 func (a feedsInventory) AddManualDevice(ctx context.Context, tx *sql.Tx, actor string, d feeds.ManualDevice) (string, error) {

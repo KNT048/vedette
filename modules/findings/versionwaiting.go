@@ -1,0 +1,110 @@
+package findings
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"strings"
+)
+
+// A software line with no version is one item, never one possible CVE per CVE its version would decide (INV-4f, P-1): its version_needed
+// question and the every_version questions asked on it are read as waiting for the version (PossibleItem.VersionWaiting). They are
+// counted nowhere as possible CVEs (the device badge, Home, Needs review, the audit), and the line is listed once in
+// PossibleCounts.VersionWaiting: the CVEs its version would decide, and the exploited ones whose rows list every version. Derived when
+// read, nothing stored.
+
+// versionWaitingQuestion says an unanswered question waits for the version of a line that has none: the line's version_needed question,
+// or an every-version CVE asked about on it.
+func versionWaitingQuestion(q Question) bool {
+	if q.Answer != "" || strings.TrimSpace(q.Detail.Version) != "" {
+		return false
+	}
+	u := q.Detail.Undecided
+	return q.Kind == QuestionVersionNeeded || u != nil && u.Reason == UndecidedEveryVersion
+}
+
+// VersionWaitingJS is contract.ts VersionWaiting: one line of one device that waits for its version.
+type VersionWaitingJS struct {
+	Device   deviceRefJS    `json:"device"`
+	Software *softwareRefJS `json:"software"` // null for a line of the device's own firmware, which its version is set on the device
+	// Count is how many CVEs the version would decide on the line (each once); Exploited how many of them are on an exploited list
+	Count     int `json:"count"`
+	Exploited int `json:"exploited"`
+	// EveryVersion are the exploited CVEs whose rows list every version of the product as affected: CISA KEV's first, then VulnCheck
+	// KEV's, each by id
+	EveryVersion []string `json:"every_version"`
+}
+
+// versionWaiting groups the items waiting for their line's version by device and line, the most exploited first.
+func (s *Service) versionWaiting(ctx context.Context, items []PossibleItem) ([]VersionWaitingJS, error) {
+	type line struct {
+		asset, sw, name string
+		cves, exploited map[string]bool
+		every           []string
+	}
+	var order []*line
+	lines := map[[2]string]*line{}
+	var everyCVEs []string
+	for _, it := range items {
+		if !it.VersionWaiting {
+			continue
+		}
+		q := it.Question
+		k := [2]string{q.AssetID, q.SoftwareID}
+		l := lines[k]
+		if l == nil {
+			l = &line{asset: q.AssetID, sw: q.SoftwareID, name: q.Detail.Software, cves: map[string]bool{}, exploited: map[string]bool{}}
+			lines[k] = l
+			order = append(order, l)
+		}
+		l.cves[it.CVE] = true
+		if it.Exploited {
+			l.exploited[it.CVE] = true
+			if u := q.Detail.Undecided; q.CVE != "" && u != nil && u.Reason == UndecidedEveryVersion && !slices.Contains(l.every, it.CVE) {
+				l.every = append(l.every, it.CVE)
+				everyCVEs = append(everyCVEs, it.CVE)
+			}
+		}
+	}
+	out := []VersionWaitingJS{}
+	if len(order) == 0 {
+		return out, nil
+	}
+	var assets, sws []string
+	for _, l := range order {
+		assets, sws = append(assets, l.asset), append(sws, l.sw)
+	}
+	ref, err := s.refs(ctx, uniqueIDs(assets), uniqueIDs(nonEmpty(sws)), nil)
+	if err != nil {
+		return nil, err
+	}
+	vulnCheck := map[string]bool{}
+	if len(everyCVEs) > 0 {
+		info, err := s.cfg.Feeds.KevInfo(ctx, uniqueIDs(everyCVEs))
+		if err != nil {
+			return nil, err
+		}
+		for cve, k := range info {
+			vulnCheck[cve] = k.Source == SourceVulnCheck
+		}
+	}
+	for _, l := range order {
+		w := VersionWaitingJS{Device: deviceRef(ref.device(l.asset)), Count: len(l.cves), Exploited: len(l.exploited), EveryVersion: l.every}
+		if w.EveryVersion == nil {
+			w.EveryVersion = []string{}
+		}
+		slices.SortFunc(w.EveryVersion, func(a, b string) int { return cmp.Or(cmpBool(vulnCheck[a], vulnCheck[b]), strings.Compare(a, b)) })
+		if l.sw != "" {
+			name := l.name
+			if ln, ok := ref.lines[l.sw]; ok {
+				name = cmp.Or(name, ln.Display)
+			}
+			w.Software = &softwareRefJS{ID: l.sw, Name: name}
+		}
+		out = append(out, w)
+	}
+	slices.SortStableFunc(out, func(a, b VersionWaitingJS) int {
+		return cmp.Or(cmp.Compare(b.Exploited, a.Exploited), cmp.Compare(b.Count, a.Count), strings.Compare(a.Device.Name, b.Device.Name))
+	})
+	return out, nil
+}

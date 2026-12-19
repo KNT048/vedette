@@ -65,7 +65,9 @@ describe('Possible findings under Needs review', () => {
       if (offset + 100 >= page.total) break
     }
     const rows = chips.reduce((a, b) => a + b, 0)
-    expect(rows).toBe(listed.size + reviewCount())
+    // a line with no version is one item of Needs you, never its CVEs one by one: none of them is a listed row
+    expect(c.version_waiting.length).toBeGreaterThan(0)
+    expect(rows).toBe(listed.size + reviewCount() + c.version_waiting.length)
     // the tab's count is the rows it lists: the four states together and the public targets' CVEs not proved, never fewer
     const unproved = records.get().filter((r) => r.state === 'open' && isWeak(r.id)).length
     expect(await screen.findByRole('tab', { name: new RegExp(`^Needs review ${rows + unproved}`) }, T)).toBeInTheDocument()
@@ -165,10 +167,11 @@ describe('Possible findings under Needs review', () => {
     expect(d).toHaveTextContent('The distribution lists this CVE for curl in other releases only, not the one this device runs.')
   })
 
-  it('the device page: a line asks only the input that decides it, the version, in one field; its CVEs have no answer of their own', async () => {
+  it('the device page: a line with no version is one item that asks only the version, in one field; its CVEs are no rows of their own', async () => {
     renderApp('/devices/a-srvfile?tab=possible')
     const s = await section()
-    await onState(s, /^Needs you/)
+    expect(await within(s).findByTestId('version-waiting-line', {}, T)).toHaveTextContent('Microsoft SQL Server: add its version. Vedette cannot check 4 CVEs without it.')
+    expect(cveRows(s)).toHaveLength(0)
     await userEvent.click(await within(s).findByRole('button', { name: 'Add the version of Microsoft SQL Server on SRV-FILE' }, T))
     const dlg = await screen.findByRole('dialog', {}, T)
     expect(within(dlg).getAllByRole('textbox')).toHaveLength(1)

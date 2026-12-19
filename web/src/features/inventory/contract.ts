@@ -379,7 +379,7 @@ export const CatalogResponse = z.object({ items: z.array(CatalogItem), total: z.
 
 export const AddDeviceInput = z.object({
   catalog_id: z.string().optional().describe('Product from the catalog; leave blank when entering vendor + product manually'),
-  vendor: z.string().max(64).optional().describe('Entered manually when the product is not found; matched by vendor'), product: z.string().max(64).optional(),
+  vendor: z.string().max(64).optional().describe('Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the device is added with that maker and no software line, so nothing is matched and it reads as not checked until what it runs is added; it then needs an ip or a name and no version (400 incomplete_product)'), product: z.string().max(64).optional(),
   version: z.string().max(40).optional().describe('Letters, digits, . - + ( ) and spaces'),
   name: z.string().max(64).optional().describe('Must not contain < >'), ip: z.string().optional().describe('IPv4; 409 if the IP already exists'),
   scan: z.boolean().optional().describe('Include the device in the automatic scans (its network scan turned on, audited as PUT /inventory/devices/{id}/sources), in the same transaction as the add. Administrators only: true from another role is 403 forbidden and nothing is added. A device with no address, or one that is not local, is added with its network scan at the default (off for a device added by hand). Left out or false: the default. The device\'s first check is not started here: the page asks for it (POST /scanning/engines/nmap-discovery/run); otherwise the next scan window gives it'),

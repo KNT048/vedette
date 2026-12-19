@@ -1,4 +1,4 @@
-// A device's badge, wherever a device is named: its most urgent open status with a count ("2 exploited", "No known exploit"),
+// A device's badge, wherever a device is named: its most urgent open status with a count ("2 exploited", "3 to update · none exploited"),
 // else "Checking", else "Needs your input", else "Version unknown" / "Not checked" (it cannot be checked yet), else nothing (like
 // Defender's device exposure level, Tenable's asset exposure and runZero's risk column). Words and an icon, not colour only. The badge
 // is a link: to the device's Findings tab filtered to that status, to its questions, or to the device itself for a check state.
@@ -62,7 +62,7 @@ function RecheckDot({ late }: { late: boolean }) {
 /** A small mark beside another badge: the device cannot be checked yet (amber: its version is unknown; grey: nothing known). */
 function CannotCheckDot({ detail }: { detail: CheckDetail | null }) {
   const { t } = useTranslation()
-  const words = t(`deviceStatus.detail.${detail === 'nothing_known' ? 'nothing_known' : 'version_unknown'}`)
+  const words = t(`deviceStatus.detail.${detail === 'nothing_known' || detail === 'not_matched' ? detail : 'version_unknown'}`)
   const Icon = detail === 'nothing_known' ? CircleDashed : CircleAlert
   return (
     <span className={cn('inline-flex items-center', detail === 'nothing_known' ? 'text-faint' : 'text-warn')} title={words} data-testid="cannot-check-mark">
@@ -130,11 +130,11 @@ function QuietCheck({ check, className }: { check: NonNullable<DeviceCheckValue>
 }
 
 type T = ReturnType<typeof useTranslation>['t']
-/** The marker's short text: "2 exploited", "No known exploit", "Version unknown"; '' when clean (for a <select> option: append it). */
+/** The marker's short text: "2 exploited", "3 to update · none exploited", "Version unknown"; '' when clean (for a <select> option: append it). */
 export const riskWord = (t: T, risk: DeviceRisk | null | undefined, check?: DeviceCheckValue) => {
   if (!risk) return ''
   const detail = risk.code === 'checking' || risk.code === 'cannot_check' ? checkDetail(check) : null
-  const usable = detail && (risk.code === 'checking' ? detail === 'waiting_data' || detail === 'late' : detail === 'version_unknown' || detail === 'nothing_known')
+  const usable = detail && (risk.code === 'checking' ? detail === 'waiting_data' || detail === 'late' : detail === 'version_unknown' || detail === 'nothing_known' || detail === 'not_matched')
   return usable ? t(`common:deviceStatus.detail.${detail}`) : t(`common:deviceStatus.${risk.code}`, { count: risk.count })
 }
 /** What the marker says to a screen reader and on hover, and where it leads. */

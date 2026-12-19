@@ -3,6 +3,7 @@ package findings
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -67,7 +68,7 @@ func TestDeviceCheck_DeletedWithTheDevice(t *testing.T) {
 
 func TestDeviceCheck_State(t *testing.T) {
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
-	row := func(readable, known, muted bool) *checkRow {
+	row := func(readable bool, known int, muted bool) *checkRow {
 		return &checkRow{at: now.Add(-time.Minute), readable: readable, known: known, muted: muted}
 	}
 	for _, c := range []struct {
@@ -82,14 +83,15 @@ func TestDeviceCheck_State(t *testing.T) {
 	}{
 		{name: "never matched, pass not yet run", state: CheckChecking},
 		{name: "never matched after two passes is late", passes: 2, state: CheckChecking, late: true},
-		{name: "event waiting", row: row(true, true, false), waiting: now.Add(-time.Minute), state: CheckChecking},
-		{name: "event waiting past two passes is late", row: row(true, true, false), waiting: now.Add(-CheckLateAfter - time.Minute), state: CheckChecking, late: true},
-		{name: "checked", row: row(true, true, false), state: CheckChecked},
-		{name: "version unknown", row: row(false, true, false), state: CheckCannotCheck, reason: ReasonVersionUnknown},
-		{name: "nothing known", row: row(false, false, false), state: CheckCannotCheck, reason: ReasonNothingKnown},
-		{name: "muted", row: row(false, true, true), state: CheckCannotCheck, reason: ReasonVersionUnknown, muted: true},
+		{name: "event waiting", row: row(true, knownSome, false), waiting: now.Add(-time.Minute), state: CheckChecking},
+		{name: "event waiting past two passes is late", row: row(true, knownSome, false), waiting: now.Add(-CheckLateAfter - time.Minute), state: CheckChecking, late: true},
+		{name: "checked", row: row(true, knownSome, false), state: CheckChecked},
+		{name: "version unknown", row: row(false, knownSome, false), state: CheckCannotCheck, reason: ReasonVersionUnknown},
+		{name: "a version no data names", row: row(false, knownVersioned, false), state: CheckCannotCheck, reason: ReasonNotMatched},
+		{name: "nothing known", row: row(false, knownNothing, false), state: CheckCannotCheck, reason: ReasonNothingKnown},
+		{name: "muted", row: row(false, knownSome, true), state: CheckCannotCheck, reason: ReasonVersionUnknown, muted: true},
 	} {
-		got := checkOf(c.row, c.waiting, c.passes, true, now)
+		got := checkOf(c.row, c.waiting, c.passes, true, false, now)
 		reason := ""
 		if got.Reason != nil {
 			reason = *got.Reason
@@ -465,8 +467,21 @@ func TestDeviceCheck_CheckedNeedsAVersionedLineThatReachedTheCatalogue(t *testin
 		return e.checks()[id]
 	}
 	unknown := Asset{Software: []Software{{ID: "s-zork", Display: "Zork Pro", Vendor: "zorkco", Product: "zork pro", Version: "3.1"}}}
-	if ck := state("a-unknown", unknown); ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
-		t.Fatalf("a versioned line of a product no catalogue names: %+v, want cannot_check, version_unknown", ck)
+	// its version is known: what is missing is a product the data names, never "the version" (the list, the page and Home read this)
+	if ck := state("a-unknown", unknown); ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonNotMatched {
+		t.Fatalf("a versioned line of a product no catalogue names: %+v, want cannot_check, not_matched", ck)
+	}
+	// one line without a version: the version is what is missing
+	half := Asset{Software: append(slices.Clone(unknown.Software), Software{ID: "s-gizmo", Display: "Gizmo", Vendor: "zorkco", Product: "gizmo"})}
+	if ck := state("a-half", half); ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
+		t.Fatalf("a line with no version beside a versioned one: %+v, want version_unknown", ck)
+	}
+	// no line: an OS the device states with its version counts; a fingerprint's guess (Asset.OS alone) does not
+	if ck := state("a-stated", Asset{StatedOS: []Announcement{{OS: "UniFi AP firmware 6.7.57.15670"}}}); ck.Reason == nil || *ck.Reason != ReasonNotMatched {
+		t.Fatalf("a stated firmware with its version: %+v, want not_matched", ck)
+	}
+	if ck := state("a-guess", Asset{OS: "Linux 4.15"}); ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
+		t.Fatalf("a fingerprint guess: %+v, want version_unknown", ck)
 	}
 	if ck := state("a-known", nas("6.1.1")); ck.State != CheckChecked {
 		t.Fatalf("a line of a catalogue product: %+v, want checked", ck)

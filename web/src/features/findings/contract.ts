@@ -369,7 +369,7 @@ export const DeviceCheck = z.object({
   checked_at: z.iso.datetime().nullable().describe('When the device was last matched; null = never'),
   late: z.boolean().describe('Checking for longer than two passes: "Check is late"'),
   muted: z.boolean().describe('cannot_check only: a person hid the marker and the Home count; clears itself when a version or software line arrives'),
-  reason: z.enum(['version_unknown', 'nothing_known']).nullable().describe('cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)'),
+  reason: z.enum(['version_unknown', 'nothing_known', 'not_matched']).nullable().describe('cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)'),
 }).describe('Where one device stands: derived when read from the last check time and the match queue, not stored as an outcome. The Devices list, the device page and Home read the same value')
 export const DeviceStatus = z.object({
   code: DeviceStatusCode,
@@ -736,11 +736,19 @@ export const DistroWaiting = z.object({
     .max(10).describe('The software with the most of them, at most 10, the most first'),
   packages_total: z.number().int().min(1).describe('How many software names have one of them'),
 }).describe('What one distribution has not assessed yet for one release: "Ubuntu has not assessed 603 CVEs for 26.04 yet"')
+export const VersionWaiting = z.object({
+  device: DeviceRef,
+  software: SoftwareRef.nullable().describe('The line with no version (version null); null for the device\'s own firmware, whose version is set on the device'),
+  count: z.number().int().min(1).describe('The CVEs the line\'s version would decide, each once: none of them is a possible CVE of its own (not in possible, its causes, the device badge or the audit)'),
+  exploited: z.number().int().min(0).describe('How many of count are on an exploited list'),
+  every_version: z.array(cve).describe('Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV\'s first, then VulnCheck KEV\'s, each by id; empty when none'),
+}).describe('One software line with no version: one item ("add its version"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored')
 export const PossibleCounts = z.object({
-  possible: z.number().int().min(0).describe('Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution and those an update their line needs covers (deferred)'),
+  possible: z.number().int().min(0).describe('Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution, those an update their line needs covers (deferred) and those of a line with no version (version_waiting)'),
   older_build: z.number().int().min(0).describe('Possible CVEs reported only for an older build (PossibleRow.older_build), counted apart from possible'),
   distro_pending: z.number().int().min(0).describe('Possible CVEs waiting for the distribution\'s word on its own package (PossibleRow.cause distro_silent), counted apart from possible and its causes and left out of the device badge'),
   distro_pending_exploited: z.number().int().min(0).describe('How many of distro_pending are on an exploited list'),
+  version_waiting: z.array(VersionWaiting).describe('The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown)'),
   distro_waiting: z.array(DistroWaiting).describe('Of distro_pending, those the distribution states it is still triaging (reason distro_triage), one entry per (distribution, release), the most CVEs first; empty when none. A question asked before the distribution was recorded on it waits for the next match to be counted here'),
   deferred: z.number().int().min(0).describe('Possible CVEs an update their line already needs covers (PossibleRow.deferred), counted apart from possible and its causes: Home\'s "still unknown" leaves them out. Never exploited'),
   proposals: z.number().int().min(0).describe('AI proposals waiting for a person'),

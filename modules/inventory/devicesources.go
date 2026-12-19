@@ -56,15 +56,15 @@ const (
 
 // Buttons of a source row.
 const (
-	ActionTurnOnModule = "turn_on_module" // turn the module on (Settings › Modules, in place)
-	ActionScanNow      = "scan_now"       // check the device now instead of waiting for the window
-	ActionApprove      = "approve"        // approve the device (SNMP reads approved devices only)
-	ActionSetUp        = "set_up"         // set up SNMP for this device
-	ActionCheckNow     = "check_now"      // SNMP Check now (POST /inventory/snmp/devices/{id}/check)
-	ActionCreateToken  = "create_token"   // no agent and no token made for this device: create an agent token for it
-	ActionShowSetup    = "show_setup"     // a token made for this device and no agent yet, or enrolled but never reported: the token and the install command again
-	ActionCheck        = "check"          // the agent reported at least once: the troubleshooting steps
-	ActionBoxCheck     = "box_check"      // the box's own agent: read its packages and ports now (POST /inventory/box/check)
+	ActionTurnOnModule = "turn_on_module"   // turn the module on (Settings › Modules, in place)
+	ActionScanNow      = "scan_now"         // check the device now instead of waiting for the window
+	ActionApprove      = "approve"          // approve the device (SNMP reads approved devices only)
+	ActionSetUp        = "set_up"           // set up SNMP for this device
+	ActionCheckNow     = "check_now"        // SNMP Check now (POST /inventory/snmp/devices/{id}/check)
+	ActionCreateToken  = "create_token"     // no agent and no token made for this device: create an agent token for it
+	ActionShowSetup    = "show_setup"       // a token made for this device and no agent yet, or enrolled but never reported: the token and the install command again
+	ActionCheck        = "check"            // the agent reported at least once: the troubleshooting steps
+	ActionBoxCheck     = "box_check"        // the box's own agent: read its packages and ports now (POST /inventory/box/check)
 	ActionListenerOn   = "turn_on_listener" // ask: turn the network listener on (the sensor-passive module)
 )
 

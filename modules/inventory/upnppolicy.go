@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/netip"
 	"time"
-
 )
 
 // The policy of the UPnP description reads (sensor-active INV-47): which device the box may ask for the description its root device

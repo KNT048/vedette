@@ -111,7 +111,9 @@ func decideAsk(f scanFacts, st Settings, box []netip.Addr, mac, firstSeen string
 }
 
 // actsAsPrinter says a device's kind acts as a printer (content/devicetypes: a multi-function printer is one).
-func actsAsPrinter(kind string) bool { return slices.Contains(devicetypes.ActingAs([]string{"printer"}), kind) }
+func actsAsPrinter(kind string) bool {
+	return slices.Contains(devicetypes.ActingAs([]string{"printer"}), kind)
+}
 
 // AskCandidate is a device an admin allowed the box to ask (AskCandidates).
 type AskCandidate struct {

@@ -2,6 +2,7 @@ package findings
 
 import (
 	"encoding/json"
+	"github.com/knt048/vedette/core/productid"
 	"os"
 	"slices"
 	"strings"
@@ -274,8 +275,8 @@ func TestMatchScope_ProductsNameTheRule(t *testing.T) {
 			t.Errorf("products %v do not name the rule", got)
 		}
 	}
-	if scopeRule != "rule:names-2" {
-		t.Errorf("scopeRule %q: a new rule needs a new name, so every box fills once more", scopeRule)
+	if want := "rule:names-2-" + productid.ModelAliasesStamp(); scopeRule != want {
+		t.Errorf("scopeRule %q, want %q: the rule names its data, so a regenerated alias file fills every box once more", scopeRule, want)
 	}
 }
 

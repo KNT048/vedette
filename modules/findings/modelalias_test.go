@@ -24,6 +24,12 @@ func TestFirmware_TheModelsDictionaryAliasReachesTheRow(t *testing.T) {
 	if got, _ := fwCVEs(t, other, v); len(got) != 0 {
 		t.Errorf("a model the dictionary gives no short name: findings %v", got)
 	}
+	for _, cpe := range []string{"cpe:2.3:o:hpe:integrated_lights-out_4:*:*:*:*:*:*:*:*", "cpe:2.3:o:hpe:integrated_lights-out_4_firmware:*:*:*:*:*:*:*:*"} {
+		hpe := fwVuln("CVE-2026-0441", Affected{CPE: cpe, Range: VersionRange{EndExcl: "2.82"}})
+		if got, _ := fwCVEs(t, a, hpe); !slices.Equal(got, []string{"CVE-2026-0441"}) {
+			t.Errorf("the same product under the maker's other spelling (%s): findings %v", cpe, got)
+		}
+	}
 	ilo5 := fwVuln("CVE-2026-0440", Affected{CPE: "cpe:2.3:o:hp:integrated_lights-out_5:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.82"}})
 	if got, _ := fwCVEs(t, a, ilo5); len(got) != 0 {
 		t.Errorf("iLO 4 against iLO 5's row: findings %v", got)

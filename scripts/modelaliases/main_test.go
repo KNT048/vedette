@@ -24,16 +24,19 @@ func TestModelAliases_IlO4SurvivesItsOwnSpellings(t *testing.T) {
 	}
 }
 
-// A token that names two products of one vendor (two stems) names neither: it is dropped.
+// A token that names two products of one maker (two stems, also under two spellings of the maker: hp and hpe) names neither: it is
+// dropped.
 func TestModelAliases_AnAliasOnTwoStemsIsDropped(t *testing.T) {
 	t.Parallel()
 	got, dropped := build([]name{
 		{part: "o", vendor: "acme", product: "secure_access_700_firmware", titles: []string{"Acme Secure Access 700 (SA700) Firmware"}},
 		{part: "o", vendor: "acme", product: "storage_array_700_firmware", titles: []string{"Acme Storage Array 700 (SA700) Firmware"}},
 		{part: "o", vendor: "acme", product: "secure_access_2000_firmware", titles: []string{"Acme Secure Access 2000 (SA2000) Firmware"}},
+		{part: "o", vendor: "hp", product: "integrated_lights-out_9_firmware", titles: []string{"HP Integrated Lights-Out 9 (iLO 9) Firmware"}},
+		{part: "o", vendor: "hpe", product: "insight_lights-out_9_firmware", titles: []string{"HPE Insight Lights-Out 9 (iLO 9) Firmware"}},
 	})
-	if keys := slices.Sorted(maps.Keys(got)); !slices.Equal(keys, []string{"acme|sa2000"}) || dropped != 1 {
-		t.Errorf("aliases %v (dropped %d), want only acme|sa2000 and one dropped", got, dropped)
+	if keys := slices.Sorted(maps.Keys(got)); !slices.Equal(keys, []string{"acme|sa2000"}) || dropped != 2 {
+		t.Errorf("aliases %v (dropped %d), want only acme|sa2000 and two dropped", got, dropped)
 	}
 }
 

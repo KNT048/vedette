@@ -4,8 +4,8 @@
 // (part h, or part o whose product ends in _firmware: never an operating system), and takes from each English title a parenthesised
 // token that is a model: four or more letters and digits, two or more letters, one or more digits, not a version, and the initials of a
 // run of the product's own words, a number word whole ("ilo4": integrated lights out 4). A firmware code or a part number in a title
-// ("(ABQX10)", "(JL818A)") is not such a token. A token that names two products of one vendor (two stems once a trailing firmware,
-// hardware or software word is dropped, the part ignored) is dropped. Run it with `make model-aliases`; the result is committed and
+// ("(ABQX10)", "(JL818A)") is not such a token. A token that names two products of one maker (any spelling of it: hp and hpe; two
+// stems once a trailing firmware, hardware or software word is dropped, the part ignored) is dropped. Run it with `make model-aliases`; the result is committed and
 // reviewed, the product never downloads the dictionary. Network, for a maintainer only: nvd.nist.gov, 10 minutes limit.
 package main
 
@@ -71,7 +71,7 @@ func run(in, out string) error {
 	sum := sha256.Sum256(raw)
 	f := file{
 		About: "Model aliases of device firmware read from NVD's CPE dictionary titles (scripts/modelaliases, `make model-aliases`): " +
-			"vendor|token -> the product's stem (normalised, without a trailing firmware, hardware or software word). Read by " +
+			"maker|token -> the product's stem (normalised, without a trailing firmware, hardware or software word). Read by " +
 			"core/productid (MatchModelOf). NVD data is public domain; this product uses NVD data but is not endorsed or certified by the NVD.",
 		Source: source, SourceSHA256: hex.EncodeToString(sum[:]), SourceTimestamp: stamp, Dropped: dropped, Aliases: aliases,
 	}
@@ -210,7 +210,7 @@ func build(names []name) (map[string]string, int) {
 			if tok == productid.Norm(base) || tok == productid.Norm(n.product) || !abbreviates(tok, words) {
 				continue
 			}
-			k, stem := productid.Norm(n.vendor)+"|"+tok, productid.WithoutKind(productid.Norm(n.product))
+			k, stem := productid.ModelAliasMaker(n.vendor)+"|"+tok, productid.WithoutKind(productid.Norm(n.product)) // one maker, whatever its spelling
 			if !slices.Contains(stems[k], stem) {
 				stems[k] = append(stems[k], stem)
 			}

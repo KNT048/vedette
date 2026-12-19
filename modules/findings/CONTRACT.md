@@ -2370,6 +2370,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   judges as for any change of data (`TestSharedIdentity_NoFeedSinceStartWithdrawsNothing`); the box's own AI answering for the name
   (none, unsure or another product) is a change of data the closing gate judges, never this exit
   (`TestSharedIdentity_TheBoxsOwnAnswerWins`).
+- **INV-63g** Before core applies a new shared feed it asks what it would close (`community_closing.go`): `CommunityClosing` counts the
+  CVEs with an open finding whose stored, not withdrawn, shared reading the new claims no longer carry, of those with such a reading;
+  `IdentityClosing` the names the applied identity feed gives a product that the new one drops or changes, on a device with an open
+  finding, of all such names. Both are upper bounds and change nothing. `TestCommunity_ClosingCountsWhatANewFeedTakesAway`.
 
 ## Preconditions and postconditions
 

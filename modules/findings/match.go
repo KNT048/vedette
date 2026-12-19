@@ -101,6 +101,10 @@ type Software struct {
 	// Guess: a sensor only guessed the row (inventory's os_guess reading: an OS fingerprint, an ESXi build the build table does not
 	// list); it is never matched until a person gives the software with its version.
 	Guess bool
+	// SelfStated: the reading is what the device states about its own firmware on its management interface, as the scan that read it
+	// marked it (inventory MatchSoftware.SelfStated: an iLO's page, an ESXi host's API); never a guess. Its version is the device's word
+	// (trustedReading).
+	SelfStated bool `json:",omitempty"`
 	// stated: the row holds the very release of the network OS the device states about itself (statedRow, set by deviceSoftware):
 	// whoever recorded it, its version is the device's own word.
 	stated bool
@@ -1876,15 +1880,16 @@ func keyedBy(keys []string, k entryKey) bool {
 
 // trustedReading says whether a row's version may make a finding of a CVE on no exploited list: the device's agent, a person, the
 // device's own SNMP answer, the network OS the device states (deviceSoftware's OS row, or a recorded row that holds the very release
-// it states: Software.stated), or the firmware a device states through its management interface with its build (selfStated: an ESXi
-// host's API). Never a version read from a banner (nmap, a scan, the passive sensor) or a row of unknown origin: for CVEs nobody is
-// known to exploit, a guess is noise (a distribution's backported package answers with the upstream version in its banner).
+// it states: Software.stated), or the firmware a device states about itself through its management interface (SelfStated: an ESXi
+// host's API, an iLO's page), never a guess. Never a version read from a banner (nmap, a scan, the passive sensor) or a row of unknown
+// origin: for CVEs nobody is known to exploit, a guess is noise (a distribution's backported package answers with the upstream version
+// in its banner).
 func trustedReading(s Software) bool {
 	switch s.Source {
 	case "agent", "manual", "snmp":
 		return true
 	}
-	return s.stated || strings.HasPrefix(s.ID, "os:") || selfStated(s)
+	return s.stated || strings.HasPrefix(s.ID, "os:") || s.SelfStated && !s.Guess
 }
 
 // offListReading says whether a row may be compared with a CVE on no exploited list: a trusted reading (never a version guessed
@@ -2512,6 +2517,9 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		if lr.clash != "" && !lined.decides() { // a line source's "not affected" the record's ranges contradict: held (precedence.go)
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " " + lr.clash)
 		}
+		if n := foldNote(in, v); n != "" { // only a kind fold of the line's names reaches NVD's rows: how NVD writes the product
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " " + n)
+		}
 	case every && (!in.given || !versionKnown(in.ver)): // no version read (#939: also one Vedette cannot read), every version listed:
 		// the name alone, never a finding (versionBacked); the line is asked whether the product runs there (everyAsked)
 		m.every = true
@@ -2812,6 +2820,12 @@ func newSWInfo(s Software, osName string) swInfo {
 		if r := recordIdentity(s.Vendor, s.Product); r.ok() {
 			in.ids = append(in.ids, r)
 		}
+		in.ids = withFold(in.ids, n.vendor, n.product)
+	}
+	if in.hasCPE {
+		if v, p, ok := in.cpe.normNames(); ok {
+			in.ids = withFold(in.ids, v, p)
+		}
 	}
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one
@@ -3110,7 +3124,7 @@ func entryFor(c CPE, af Affected, in swInfo, key []identity) (own, byKey, known 
 	if in.fwUnread(c, af) { // a row of the device's own firmware the line cannot be read against: about the device or not, unknown
 		return false, false, false
 	}
-	own, known = appliesTo(c, in.cpe, in.hasCPE, in.ids)
+	own, known = in.ownsNamed(c, af)
 	byKey, _ = appliesTo(c, CPE{}, false, key)
 	return own, byKey, known
 }
@@ -3395,6 +3409,12 @@ type identity struct {
 	// fw: the device's own firmware (firmware.go): any row naming its model, as the maker's spellings, the model's grammar and the row's part
 	// allow; vendor and product are empty.
 	fw *fwName
+	// fold: one of the line's names without a trailing kind word (productid.WithoutKind: "integratedlightsout4firmware" is
+	// "integratedlightsout4"), which names a row whose product is that name with or without any kind word (NVD writes one product as
+	// "integrated_lights-out_4" and "integrated_lights-out_4_firmware"), other than the name it was made of (from), which the name
+	// itself, or the line's CPE with its part, already reads. A row only such a name reaches is read as kindfold.go says.
+	fold bool
+	from string
 }
 
 // recordIdentity is a software's own names as a CVE record's product key is written (feeds' RecordProductKey: "Palo Alto Networks",
@@ -3411,6 +3431,9 @@ func (i identity) matches(vendor, product string) bool {
 	}
 	if i.prefix {
 		return strings.HasPrefix(product, i.product)
+	}
+	if i.fold {
+		return product != i.from && productid.WithoutKind(product) == i.product
 	}
 	return i.product == product
 }
@@ -3436,7 +3459,7 @@ func appliesTo(c, sw CPE, hasSW bool, ids []identity) (match, known bool) {
 			unsure = unsure || !k
 			continue
 		}
-		if i.record && c.Part.Kind != Any {
+		if i.record && c.Part.Kind != Any || i.fold { // a kind fold names a row only as foldRead allows (swInfo.owns)
 			continue
 		}
 		if i.matches(cv, cp) {
@@ -3729,7 +3752,7 @@ func (d *devMatch) speakIndex() *speakIndex {
 				always = true
 				continue
 			}
-			add(id.vendor+"\x00"+id.product, i)
+			add(id.vendor+"\x00"+id.product, i) // a kind fold under the name without the kind word: speakRows looks a row up both ways
 		}
 		if always {
 			x.always = append(x.always, i)
@@ -3786,6 +3809,9 @@ func (d *devMatch) speakRows(v Vuln) bool {
 			return true
 		}
 		mark(x.byKey[cv+"\x00"+cp])
+		if wk := productid.WithoutKind(cp); wk != cp { // the row's product without its kind word: a line's kind fold (identity.fold)
+			mark(x.byKey[cv+"\x00"+wk])
+		}
 		if !winNamed && winNamesWindows(c) {
 			winNamed = true
 			mark(x.win)
@@ -3801,6 +3827,9 @@ func (d *devMatch) speakRows(v Vuln) bool {
 			return true
 		}
 		mark(x.byKey[cv+"\x00"+cp])
+		if wk := productid.WithoutKind(cp); wk != cp {
+			mark(x.byKey[cv+"\x00"+wk])
+		}
 	}
 	for _, f := range v.Distro {
 		mark(x.byPkg[f.Distro+"|"+f.Package])

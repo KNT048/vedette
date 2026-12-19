@@ -505,6 +505,14 @@ detail is in its doc comment.
   `inventory.entry_cleaned` per entry, the device matched again. `TestEdit_ClaimsAreCheckedAgainstTheLine`,
   `TestCleanStoredClaims_DropsStrayPackageReleasesAndNamesLostAuthors`, `cmd/vedette/versionentry_matrix_test.go`.
 - **INV-42** nmap's OS guess is stored and shown but never matched, and is used only when nothing better names the OS.
+- **INV-42a** A scan's reading of what a device states about its own firmware carries the stated mark (instance `stated`,
+  `observe.StatedInstance`, sensor-active INV-25); `MatchInput` gives it as `MatchSoftware.SelfStated`, which findings trusts as the
+  device's word (findings INV-4g), for every maker and whatever the stored name reads like. A guess never carries it: an item that is a
+  guess is stored as nmap's guess (`os_guess`) even when its writer gives it the mark (`readingsOfList`). Migration 0017 brought the
+  stored readings to this rule: an earlier scan's unmarked statement (an iLO's or an ESXi host's, with its CPE) got the mark, the older of
+  an unmarked and a marked reading of one line and address went, and a marked ESXi statement without a CPE (a build the table did not
+  list) became nmap's guess; the source's own instance (`item_instance`) moved with each. `TestMatchInput_AGuessIsNeverSelfStated`,
+  `TestMigration0017MarksTheStatementsAndDemotesTheGuesses`.
 - **INV-44** What a device states about itself ranks above a network scan's guess, field by field, whatever the confidences. Type:
   a person > agent > SNMP > the device's own statement (every passive type: LLDP capabilities, an mDNS service, an SSDP/UPnP or
   WS-Discovery device type, a maker's discovery answer, and lowest a Windows DHCP client or browse announcement, INV-69) > a network

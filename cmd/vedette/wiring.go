@@ -371,7 +371,7 @@ func declaredOS(d inventory.MatchDevice, candidates []string) (id, version strin
 func findingsSoftware(s inventory.MatchSoftware) findings.Software {
 	out := findings.Software{ID: s.ID, Display: s.Display, Vendor: s.Vendor, Product: s.Product, Version: s.Version, KevKeys: s.KevKeys, CPE: s.CPE,
 		Source: s.Source, Packaged: s.Packaged, PkgVersion: s.PkgVersion, PkgSource: s.PkgSource, ReportedSource: s.ReportedSource, Correction: s.Correction, Superseded: s.Superseded,
-		Key: s.Key, ReadName: s.ReadName, MarkedBy: s.MarkedBy, Guess: s.Guess, SetBy: s.SetBy, PkgOrigin: s.PkgOrigin, Meta: s.Meta, Ports: s.Ports}
+		Key: s.Key, ReadName: s.ReadName, MarkedBy: s.MarkedBy, Guess: s.Guess, SelfStated: s.SelfStated, SetBy: s.SetBy, PkgOrigin: s.PkgOrigin, Meta: s.Meta, Ports: s.Ports}
 	if p := s.Platform; p != nil { // a person's answer about the line's system (inventory INV-60), while its evidence holds
 		out.Platform = findings.PlatformSaid{Is: p.Is, Not: p.Not, By: p.By, On: p.Day}
 	}

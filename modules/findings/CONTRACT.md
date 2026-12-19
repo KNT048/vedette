@@ -1330,7 +1330,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestEveryVersion_AnOldCVEIsStillAsked`, `TestEveryVersion_EachLineIsAskedAbout`, `TestEveryVersion_ConfirmingItRunsHereMakesTheFinding`.
 - **INV-4g** A question is asked only when an answer can change the verdict. A CVE on no exploited list is compared only with a
   version the device or a person gives (its agent, its SNMP answer, the network OS release it states over SNMP or LLDP, also when
-  another source recorded that very release, the firmware it states on its management interface, a person's entry); against a
+  another source recorded that very release, the firmware it states on its management interface (the reading's stated mark,
+  `Software.SelfStated`, for every maker, never a guess; `TestTrust_SelfStatedIsTheDevicesWord`), a person's entry); against a
   version read from the network (a banner, the passive sensor) it is never compared: the pair asks for the version the device or a
   person states (undecided `version_from_network`, cause `version_needed`), as a line NVD names that has no version at all does
   (`no_version`; `askRow`, `TestQuestions_BannerAndACVEOnNoList`). Each line is its own pair: a finding or an "add the version" item
@@ -1398,6 +1399,21 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   grammar they are written in (`MatchScope.Keep`; one verdict per maker and catalogue vendor, each model once, so a site of many devices costs per
   maker and model), the candidates follow the maker's spellings (`withMakerCandidates`, `matchSet.vendorsOf`), and the
   device's stamp hashes the entries it reads, so a pull that adds a row for the model matches the device again. `TestFirmware_*`.
+- **INV-4l** A kind word does not split one product, for every maker by one rule. A line is also known by each of its names (its own and
+  its CPE's) without a trailing "firmware", "hardware" or "software" (`productid.WithoutKind`, `identity.fold`, `withFold`); such a name
+  reaches a row whose product is that name with or without any kind word (NVD writes HPE's iLO 4 firmware `integrated_lights-out_4_firmware`
+  until 2019 and `integrated_lights-out_4` from 2020 on; `x_firmware` and `x_software` are one product too), never the name it was made of
+  (a CPE's own name keeps its part, `CPE.SameProduct`). The match scope keeps a row under either spelling (`MatchScope.keep`), and
+  `Products` names the rule (`scopeRule`, `rule:kindfold-1`), so every box fills the older CVEs once more under it (feeds INV-34); a
+  change of the rule changes the name. A row only such a name reaches is read where every reader goes (`swInfo.owns`, `entryFor`;
+  `foldReach`): a hardware row (part h), and any row of a line whose CPE is h, is not the line's; a row with no bound and no exact
+  version (or only a start of 0) says nothing; a row whose bounds are in another notation than the line's version (`otherNotation`, a
+  start of 0 aside) is unread: no finding, no proof, and the closing gate proves nothing beside it (`rangeProofs`, cause `row_unread`).
+  Every other such row opens and proves like a row of the line's own name, so a finding it opened closes when the version leaves the
+  range. The finding says how NVD writes the product (`foldNote`). CISA's keys are names, not folded (`keyedTo`).
+  `TestMatch_TheILO4FirmwareLineMeetsNVDsNameWithoutTheKindWord`, `TestMatch_TheFoldThatOpenedClosesOnUpdate`,
+  `TestMatch_AKindFoldNeverReachesAHardwareRow`, `TestMatch_AKindFoldNeedsOneNotation`, `TestMatch_AFoldedEveryVersionRowSaysNothing`,
+  `TestGate_AFoldRowInAnotherNotationBlocksProof`, `TestMatchScope_KeepsTheOtherSpelling`, `TestMatchScope_ProductsNameTheRule`.
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
   states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person
   set: `nothingToCheck`) has one `nothing_to_check` question. A passive family hint (a DHCP or browse "Microsoft Windows", an mDNS

@@ -165,7 +165,7 @@ func readingsOfList(ident identifier, items []SoftwareItem, source, seenAt strin
 		}
 		pv, ps := pkgOf(it, source)
 		inst := it.Instance
-		if it.Guess && inst == "" {
+		if it.Guess && (inst == "" || inst == observe.StatedInstance) { // a guess is nmap's guess, never the device's stated word
 			inst = instanceOSGuess
 		}
 		ev := evidenceOf(it, inst)

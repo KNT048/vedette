@@ -649,8 +649,9 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		if in.fwNotationUnread(c, af) { // a row of the device's own firmware in a notation the line cannot be read against: it may be
-			// about the device, so the other rows prove nothing beside it (versionscheme.SameShape)
+		if in.fwNotationUnread(c, af) || in.foldRow(c, af) == foldUnread { // a row of the device's own firmware, or one only a kind fold of
+			// the line's names reaches, in a notation the line cannot be read against: it may be about the device, so the other rows prove
+			// nothing beside it (versionscheme.SameShape)
 			g.blockers = append(g.blockers, Blocker{CVE: v.CVE, Cause: CauseRowUnread, Producer: prodRanges})
 			continue
 		}

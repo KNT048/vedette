@@ -83,6 +83,42 @@ func TestStatedFirmwareOfDevices(t *testing.T) {
 	}
 }
 
+// The device's own statement carries the stated mark in every scan that records it (the full scan's softwareOf, the gentle look with
+// titles' statedSoftware), and a guess never does: an ESXi build the build table does not list stays nmap's guess in a full scan
+// (inventory stores it as os_guess, never matched) and is left out of a gentle look's list, which then replaces an earlier stated
+// reading with none.
+func TestSoftwareOf_AnUnlistedESXiBuildStaysAGuess(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		fixture string
+		stated  bool
+	}{{"ilo.xml", true}, {"esxi.xml", true}, {"esxi_unlisted_build.xml", false}} {
+		h := hostOf(t, c.fixture)
+		if len(h.statedFirmware()) != 1 {
+			t.Fatalf("%s: statements %+v", c.fixture, h.statedFirmware())
+		}
+		want := h.statedFirmware()[0].sw.Display
+		i := slices.IndexFunc(softwareOf(h), func(s observe.Software) bool { return s.Display == want })
+		if i < 0 {
+			t.Fatalf("%s: the full scan records no row %q", c.fixture, want)
+		}
+		full := softwareOf(h)[i]
+		gentle := statedSoftware(h)
+		if c.stated {
+			if full.Instance != statedInstance || full.Guess || len(gentle) != 1 || gentle[0].Instance != statedInstance {
+				t.Errorf("%s: full scan %+v, gentle look %+v; want both with the stated mark", c.fixture, full, gentle)
+			}
+			continue
+		}
+		if full.Instance != "" || !full.Guess || len(gentle) != 0 {
+			t.Errorf("%s: full scan %+v, gentle look %+v; want a guess without the mark, and nothing in the gentle look", c.fixture, full, gentle)
+		}
+	}
+	if statedInstance != observe.StatedInstance {
+		t.Errorf("statedInstance %q is not the mark inventory reads (%q)", statedInstance, observe.StatedInstance)
+	}
+}
+
 // A gentle look with titles records the statement (it is the only thing such a scan says about software); the plain gentle shape
 // runs no script, so a fragile device is never asked.
 func TestGentleShapeRunsNoFirmwareScript(t *testing.T) {

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/versionscheme"
 )
@@ -667,12 +666,6 @@ func releaseName(v versionscheme.Version) string {
 		return v.Display
 	}
 	return v.Label
-}
-
-// selfStated says the row is a device's own statement of its firmware through its management interface (an ESXi host's API, an
-// iLO's page): the device's word with its exact build, not a version guessed from a banner (core/observe.SelfStatedBasis).
-func selfStated(s Software) bool {
-	return s.Source == "nmap" && !s.Guess && observe.SelfStatedBasis(strings.TrimSpace(s.readName())) != ""
 }
 
 // schemeAffectedNote is the evidence of a finding the vendor's rows decide: the release the device runs and the vendor's fixed release

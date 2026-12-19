@@ -69,6 +69,9 @@ type Config struct {
 	// reads a description (INV-47).
 	UPnP         UPnPReader
 	LANDiscovery func() bool
+	// IPP sends the printer reads (nil: the Prober when it is one, the Dispatcher, else none). An Inventory that is no AskInventory never
+	// asks a device about itself (INV-48); the network listener's switch (LANDiscovery) governs them as it governs the UPnP reads.
+	IPP IPPReader
 	// Runs is the box's run manager (core/run): every sweep, device check, SNMP read and scan of every port is a run of it. The kinds
 	// are registered by New, before the manager starts. Nil (tests): the service builds and starts its own over DB.
 	Runs *run.Manager
@@ -113,6 +116,7 @@ type Service struct {
 	audit   *audit.Log
 	snmp    SNMPReader
 	upnpState
+	askState
 
 	ver atomic.Uint64 // bumped by every SettingsChanged; a run that sees it move before nmap starts stops
 	// stops is bumped by every Stop (the module turned off): a picked run that sees it move between two tries stops instead of
@@ -296,6 +300,13 @@ func New(cfg Config) (*Service, error) {
 	}
 	if ui, ok := cfg.Inventory.(UPnPInventory); ok {
 		s.upnpInv = ui
+	}
+	s.ipp = cfg.IPP
+	if r, ok := s.prober.(IPPReader); ok && s.ipp == nil {
+		s.ipp = r
+	}
+	if ai, ok := cfg.Inventory.(AskInventory); ok {
+		s.askInv = ai
 	}
 	s.runs = cfg.Runs
 	if s.runs == nil {

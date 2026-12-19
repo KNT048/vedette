@@ -29,19 +29,23 @@ func sourceRank(s string) int {
 	return 0
 }
 
-// rank is the observation's place in the ranking: its source's, with two exceptions where what the device states about itself
-// outranks a network scan's guess (INV-44): an OS the device states over LLDP (obs.stated) ranks between SNMP and nmap, above nmap's
-// fingerprint guess and below the device's own SNMP answer; and a network scan's type (scanKind: nmap's fingerprint class, its
-// OS-family and NTLM hints, the port rule) ranks below every passive type, which is the device's own statement (its LLDP
-// capabilities, an mDNS service, an SSDP or WS-Discovery device type, a maker's discovery answer), whatever the confidences.
+// rank is the observation's place in the ranking: four times its source's, with three exceptions where what the device states about
+// itself outranks a network scan's guess (INV-44): the device's answer to a question an admin let the box ask it (source ask: a
+// printer's IPP attributes, INV-70) ranks just below its SNMP answer; an OS the device states over LLDP (obs.stated) ranks below that,
+// above nmap's fingerprint guess; and a network scan's type (scanKind: nmap's fingerprint class, its OS-family and NTLM hints, the
+// port rule) ranks below every passive type, which is the device's own statement (its LLDP capabilities, an mDNS service, an SSDP or
+// WS-Discovery device type, a maker's discovery answer), whatever the confidences. So: manual 20 > agent 16 > snmp 12 > ask 11 >
+// stated 10 > nmap, scan 8 > passive 4 > scan type 3.
 func (o obs) rank() int {
 	switch {
+	case o.source == "ask":
+		return 4*sourceRank("snmp") - 1
 	case o.stated:
-		return 2*sourceRank("snmp") - 1
+		return 4*sourceRank("snmp") - 2
 	case scanKind(o):
-		return 2*sourceRank("passive") - 1
+		return 4*sourceRank("passive") - 1
 	}
-	return 2 * sourceRank(o.source)
+	return 4 * sourceRank(o.source)
 }
 
 // scanKind says the observation is a network scan's type: a guess from the scan's fingerprint, OS family, NTLM answer or ports.

@@ -189,6 +189,8 @@ func sensorActiveJobs(d deps) []jobs.Job {
 		{Module: "sensor-active", Name: "window-tick", Every: time.Minute, Run: svc.Tick},
 		// the UPnP description reads: any time of day, bounded by their own rate (INV-47), apart from the window's tick, which may run for hours
 		{Module: "sensor-active", Name: "upnp-round", Every: time.Minute, Run: svc.UPnPRound},
+		// the printer reads an admin allowed (INV-48): any time of day, bounded by their own rate, under the network listener's switch
+		{Module: "sensor-active", Name: "ask-round", Every: time.Minute, Run: svc.AskRound},
 		{Module: "sensor-active", Name: "prune-probes", Every: 24 * time.Hour, Housekeeping: true, Run: func(ctx context.Context) error {
 			_, err := svc.Prune(ctx)
 			return err
@@ -240,6 +242,31 @@ func (a sensorInventory) DeviceOfCard(ctx context.Context, mac string) (string, 
 // UPnPPolicy implements sensoractive.UPnPInventory.
 func (a sensorInventory) UPnPPolicy(ctx context.Context, assetID string) (sensoractive.UPnPDecision, error) {
 	dec, err := a.inv.UPnPPolicy(ctx, assetID)
+	if errors.Is(err, inventory.ErrNotFound) {
+		return sensoractive.UPnPDecision{Reason: "gone"}, nil
+	}
+	if err != nil {
+		return sensoractive.UPnPDecision{}, err
+	}
+	return sensoractive.UPnPDecision{Allowed: dec.Allowed, Reason: dec.Reason, MAC: dec.MAC, IP: dec.IP}, nil
+}
+
+// AskCandidates implements sensoractive.AskInventory.
+func (a sensorInventory) AskCandidates(ctx context.Context, reader string) ([]sensoractive.AskCandidate, error) {
+	list, err := a.inv.AskCandidates(ctx, reader)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sensoractive.AskCandidate, len(list))
+	for i, c := range list {
+		out[i] = sensoractive.AskCandidate{ID: c.ID, MAC: c.MAC, IP: c.IP}
+	}
+	return out, nil
+}
+
+// AskPolicy implements sensoractive.AskInventory.
+func (a sensorInventory) AskPolicy(ctx context.Context, assetID, reader string) (sensoractive.UPnPDecision, error) {
+	dec, err := a.inv.AskPolicy(ctx, assetID, reader)
 	if errors.Is(err, inventory.ErrNotFound) {
 		return sensoractive.UPnPDecision{Reason: "gone"}, nil
 	}

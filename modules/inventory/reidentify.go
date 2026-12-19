@@ -386,7 +386,7 @@ func (s *Service) reidentifyDevice(ctx context.Context, id string, st passState,
 }
 
 // statedSources are the sources of an "os" observation syncStatedOS reads (osFromAt, readAnnounced, manualOS).
-const statedSources = `('snmp', 'passive', 'manual')`
+const statedSources = `('snmp', 'ask', 'passive', 'manual')`
 
 // statesOS says whether the device has an "os" observation syncStatedOS reads.
 func statesOS(ctx context.Context, q querier, id string) (bool, error) {

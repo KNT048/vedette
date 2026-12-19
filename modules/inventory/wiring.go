@@ -185,6 +185,10 @@ type MatchDevice struct {
 	// SNMPOS is the newest OS the device stated to Vedette's own SNMP read of its address (source snmp), "" when none (unlike
 	// LLDP, which any host can send with another device's MAC).
 	SNMPOS string
+	// AskedOS is the firmware the device stated in answer to a question an admin let the box ask it (source ask: a printer's IPP
+	// attributes, INV-71): its own maker's firmware of its record's model, the lowest version within askSpan of the newest answer, with
+	// when it last stated it; nil when none. The device's word, never verified; SNMPOS wins over it.
+	AskedOS []AnnouncedOS
 	// SNMPOSAt is when the device last stated SNMPOS (the observation's seen_at, RFC 3339), "" when none: findings says when the
 	// device gave the version of its network OS.
 	SNMPOSAt string
@@ -252,6 +256,9 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 	if d.SNMPOS, d.SNMPOSAt, err = osFromAt(ctx, q, id, "snmp"); err != nil {
 		return MatchDevice{}, false, err
 	}
+	if d.AskedOS, err = askedOS(ctx, q, id); err != nil {
+		return MatchDevice{}, false, err
+	}
 	if d.SNMPModel, d.SNMPModelAt, err = observedAt(ctx, q, id, "model", "snmp"); err != nil {
 		return MatchDevice{}, false, err
 	}
@@ -270,6 +277,9 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 		}
 		if len(d.StatedOS) > 0 { // one reading the person's OS stands for
 			d.StatedOS = []AnnouncedOS{{OS: v, At: d.StatedOS[0].At}}
+		}
+		if len(d.AskedOS) > 0 {
+			d.AskedOS = []AnnouncedOS{{OS: v, At: d.AskedOS[0].At}}
 		}
 	}
 	if d.Software, d.NotInstalled, err = matchSoftware(ctx, q, id, loc, dev); err != nil {
@@ -404,7 +414,7 @@ func observedAt(ctx context.Context, q querier, id, field, source string) (v, at
 // agent's and SNMP's OS, the OS a person set, and the card confirmed at its address (ip_mac). A write that changes any of it matches the device again
 // (TestDeviceViewCoversTheMatchInput keeps it in step with MatchDevice).
 type deviceView struct {
-	os, model, stated, agent, snmp, snmpModel, manual, mac string
+	os, model, stated, asked, agent, snmp, snmpModel, manual, mac string
 }
 
 // matchView reads the device's deviceView; the zero view when the device does not exist.
@@ -414,6 +424,10 @@ func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 		return deviceView{}, fmt.Errorf("inventory: read device OS: %w", err)
 	}
 	announced, err := announcedOS(ctx, q, id, mac.String)
+	if err != nil {
+		return deviceView{}, err
+	}
+	asked, err := askedOS(ctx, q, id)
 	if err != nil {
 		return deviceView{}, err
 	}
@@ -430,7 +444,7 @@ func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 		return deviceView{}, err
 	}
 	manual, _, _, _, err := manualOS(ctx, q, id) // a newer reading lapses it (INV-52), even one that leaves the shown OS as it was
-	return deviceView{os: osName.String, model: model.String, stated: announcedText(announced), agent: agent, snmp: snmp, snmpModel: snmpModel, manual: manual, mac: mac.String}, err
+	return deviceView{os: osName.String, model: model.String, stated: announcedText(announced), asked: announcedText(asked), agent: agent, snmp: snmp, snmpModel: snmpModel, manual: manual, mac: mac.String}, err
 }
 
 // HasDevice reports whether the inventory has a device of one of these kinds whose vendor (the device's own

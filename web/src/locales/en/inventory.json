@@ -25,11 +25,13 @@
     "boxChecked": "The box read its packages and open ports again.",
     "name": {
       "snmp": "SNMP",
-      "agent": "Agent"
+      "agent": "Agent",
+      "ask": "Ask the device"
     },
     "what": {
       "snmp": "Read-only questions to the device, with the community or v3 user set up on it here: maker, model and firmware version, as the device states them. For switches, routers, printers and firewalls.",
-      "agent": "osquery on the machine (or Wazuh) sends its installed software with exact versions. For PCs and servers; on network gear SNMP reads the firmware version. When the machine gets a new address, its reports stay on this device."
+      "agent": "osquery on the machine (or Wazuh) sends its installed software with exact versions. For PCs and servers; on network gear SNMP reads the firmware version. When the machine gets a new address, its reports stay on this device.",
+      "ask": "Before a computer prints, it asks the printer about itself in the printing protocol (IPP). With this on, the box asks this printer the same question, once a day at most, and reads only its maker, model and firmware version. Nothing is changed on the printer and it stays fragile: it is never scanned because of this. On also lets the box read the description a fragile device announces over UPnP; off stops that too."
     },
     "agentKind": {
       "osquery": "osquery",
@@ -42,7 +44,8 @@
       "off": "Off",
       "waiting": {
         "snmp": "No read yet",
-        "agent": "Agent not enrolled"
+        "agent": "Agent not enrolled",
+        "ask": "Not asked yet"
       },
       "working": "Working",
       "not_approved": "Not added",
@@ -61,9 +64,14 @@
       "box": "This box",
       "boxRow": {
         "snmp": "Not needed",
-        "agent": "This box"
+        "agent": "This box",
+        "ask": "Not needed"
       },
       "ignored": "Device ignored",
+      "listener_off": "Network listener off",
+      "not_on": "Off (default)",
+      "no_version": "Answers, no version",
+      "answered": "Answers: firmware {{version}}",
       "certChangedHint": "Can't connect: the box's certificate changed (a reinstall or a data purge) and this agent still trusts the old one. Install it again."
     },
     "only": {
@@ -72,7 +80,9 @@
     },
     "moduleOff": {
       "snmp": "Network scanning is off.",
-      "agent": "The Agents module is off."
+      "agent": "The Agents module is off.",
+      "ask": "Network scanning is off.",
+      "listener": "Asking a device about itself follows the network listener, which is off."
     },
     "action": {
       "approve": "Add device",
@@ -88,7 +98,8 @@
     },
     "toggle": {
       "snmp": "SNMP reads of this device",
-      "agent": "Agent data of this device"
+      "agent": "Agent data of this device",
+      "ask": "Ask this device about itself"
     },
     "meaning": {
       "snmp": {
@@ -98,6 +109,10 @@
       "agent": {
         "on": "On: the agent's data of this device counts. Turning it off refuses its data and its readings stop counting.",
         "off": "Off: the agent's data of this device is refused and its readings do not count. Turning it on takes them again."
+      },
+      "ask": {
+        "on": "On: the box asks this printer for its maker, model and firmware version (IPP, port 631) while the network listener is on, at most once a day. It stays fragile and is not scanned.",
+        "off": "Off: the box does not ask this printer about itself."
       }
     },
     "saved": {
@@ -108,6 +123,10 @@
       "agent": {
         "on": "Agent data on for {{name}}: the agent is asked to send its software now.",
         "off": "Agent data off for {{name}}: its readings no longer count."
+      },
+      "ask": {
+        "on": "The box asks {{name}} for its firmware version within a minute.",
+        "off": "The box no longer asks {{name}} about itself."
       }
     }
   },
@@ -202,7 +221,17 @@
     "unmutedDone": "The marker shows again",
     "mutedNotice": "Not checked: you chose not to be asked",
     "mutedNoticeBody": "Vedette still checks it as soon as a version or software arrives.",
-    "unmute": "Show again"
+    "unmute": "Show again",
+    "ask": {
+      "allow": "Allow a read of its firmware version",
+      "allowInfo": "The box sends this printer the standard question every computer asks before printing (IPP) and reads its maker, model and firmware version. Nothing else is read or changed, and it stays marked fragile: no scan.",
+      "allowed": "The box asks {{name}} for its firmware version within a minute.",
+      "listenerOff": "Reading its firmware needs the network listener, which is off.",
+      "listenerOffLink": "Turn it on",
+      "waiting": "The box asks this printer for its firmware version within a minute.",
+      "notAnswering": "The printer did not answer the box's question.",
+      "noVersion": "The printer answered, but stated no firmware version Vedette can read."
+    }
   },
   "tabs": {
     "label": "Device lists",

@@ -256,8 +256,9 @@ kept 90 days after its last event, at most 50,000 alerts.
    repeats `(asset_id, field, source, value)` only moves `seen_at` and keeps the higher confidence. A trigger refuses any other
    update.
 2. **The current value** of each field is the observation that wins, in this order: source rank `manual` = `declared` > `agent` >
-   `snmp` > `nmap` = `scan` > `passive` (an OS a device states over LLDP, vouched for by its own network card, ranks between
-   `snmp` and `nmap`; a type from `nmap` or `scan`, a network scan's guess, ranks below every `passive` type, which the device
+   `snmp` > `nmap` = `scan` > `passive` (the device's answer to a question an admin let the box ask it, `ask`, ranks just below
+   `snmp`, inventory INV-71; an OS a device states over LLDP, vouched for by its own network card, ranks below that and above
+   `nmap`; a type from `nmap` or `scan`, a network scan's guess, ranks below every `passive` type, which the device
    states about itself); of two nmap OS readings the newer scan; higher confidence; newer `seen_at`; smaller id. Two exceptions
    come first unless a person typed the value: a readable host name beats a UUID-like one, and the MAC seen last wins.
    Code: `modules/inventory/merge.go`.

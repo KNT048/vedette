@@ -405,6 +405,13 @@ func findingsAsset(d inventory.MatchDevice) findings.Asset {
 		}
 		out.StatedOS = append(out.StatedOS, st)
 	}
+	for _, a := range d.AskedOS { // the firmware the device stated in answer to the box's question (inventory askedOS)
+		st := findings.Announcement{OS: a.OS}
+		if t, err := time.Parse(time.RFC3339Nano, a.At); err == nil {
+			st.At = t
+		}
+		out.AskedOS = append(out.AskedOS, st)
+	}
 	if t, err := time.Parse(time.RFC3339Nano, d.SNMPOSAt); err == nil {
 		out.SNMPOSAt = t
 	}

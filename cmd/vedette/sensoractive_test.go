@@ -360,11 +360,11 @@ func TestSensorActiveIsWired(t *testing.T) {
 		}
 		names = append(names, j.Name)
 	}
-	if !slices.Equal(names, []string{"window-tick", "upnp-round", "prune-probes"}) {
+	if !slices.Equal(names, []string{"window-tick", "upnp-round", "ask-round", "prune-probes"}) {
 		t.Fatalf("jobs = %v", names)
 	}
-	if js[0].Every != time.Minute || js[1].Every != time.Minute || js[2].Every != 24*time.Hour {
-		t.Fatalf("cadence = %v, %v, %v", js[0].Every, js[1].Every, js[2].Every)
+	if js[0].Every != time.Minute || js[1].Every != time.Minute || js[2].Every != time.Minute || js[3].Every != 24*time.Hour {
+		t.Fatalf("cadence = %v, %v, %v, %v", js[0].Every, js[1].Every, js[2].Every, js[3].Every)
 	}
 	var _ sensoractive.Inventory = sensorInventory{}
 	var _ sensoractive.UPnPInventory = sensorInventory{}

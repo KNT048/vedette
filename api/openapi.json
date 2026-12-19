@@ -50589,7 +50589,7 @@
                                 "scan",
                                 "manual"
                               ],
-                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on the network (LLDP), a network scan, or a person on the Devices page"
+                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the Devices page"
                             },
                             "seen_at": {
                               "anyOf": [
@@ -52489,7 +52489,7 @@
                                 "scan",
                                 "manual"
                               ],
-                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on the network (LLDP), a network scan, or a person on the Devices page"
+                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the Devices page"
                             },
                             "seen_at": {
                               "anyOf": [
@@ -54391,7 +54391,7 @@
                                 "scan",
                                 "manual"
                               ],
-                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on the network (LLDP), a network scan, or a person on the Devices page"
+                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the Devices page"
                             },
                             "seen_at": {
                               "anyOf": [
@@ -80135,7 +80135,8 @@
                             "enum": [
                               "scan",
                               "snmp",
-                              "agent"
+                              "agent",
+                              "ask"
                             ]
                           },
                           "state": {
@@ -80157,9 +80158,12 @@
                               "cert_changed",
                               "unavailable",
                               "box",
-                              "ignored"
+                              "ignored",
+                              "listener_off",
+                              "not_on",
+                              "no_version"
                             ],
-                            "description": "module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
+                            "description": "Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the default, nothing asked until an admin turns it on; off = an admin turned it off; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a minute); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer. module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
                           },
                           "dot": {
                             "type": "string",
@@ -80212,9 +80216,10 @@
                                   "create_token",
                                   "show_setup",
                                   "check",
-                                  "box_check"
+                                  "box_check",
+                                  "turn_on_listener"
                                 ],
-                                "description": "The one button of the row. box_check: the box's own agent reads its packages and ports now (POST /inventory/box/check). turn_on_module: the module is off. scan_now: check the device now instead of at the next window. approve: approve the device (SNMP reads approved devices only). set_up: set up SNMP for this device (PUT /inventory/snmp/devices/{id}). check_now: SNMP Check now (POST /inventory/snmp/devices/{id}/check). create_token: no agent reads the device and no token was made for it: create an agent token for it (POST /inventory/agents/tokens with device_id). show_setup: a token was made for this device and no agent reads it yet, or its agent enrolled and never reported: show the token (the row's token) and the install command again. check: the agent reported at least once: the troubleshooting steps"
+                                "description": "The one button of the row. turn_on_listener: the ask row while the network listener is off (turn the sensor-passive module on). box_check: the box's own agent reads its packages and ports now (POST /inventory/box/check). turn_on_module: the module is off. scan_now: check the device now instead of at the next window. approve: approve the device (SNMP reads approved devices only). set_up: set up SNMP for this device (PUT /inventory/snmp/devices/{id}). check_now: SNMP Check now (POST /inventory/snmp/devices/{id}/check). create_token: no agent reads the device and no token was made for it: create an agent token for it (POST /inventory/agents/tokens with device_id). show_setup: a token was made for this device and no agent reads it yet, or its agent enrolled and never reported: show the token (the row's token) and the install command again. check: the agent reported at least once: the troubleshooting steps"
                               },
                               {
                                 "type": "null"
@@ -80288,6 +80293,18 @@
                               }
                             ],
                             "description": "Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since the box started; null otherwise (and when cert_changed was decided from the silence alone)"
+                          },
+                          "said": {
+                            "description": "Ask row: the firmware version as the printer last stated it (\"1.23:7FC5\"), never verified; null or absent otherwise",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "token": {
                             "anyOf": [
@@ -80394,7 +80411,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Always three rows: scan, snmp, agent, in this order"
+                      "description": "scan, snmp, agent, in this order, and a fourth, ask, for a device whose type acts as a printer (asking it about itself, INV-70)"
                     },
                     "only": {
                       "anyOf": [
@@ -86356,7 +86373,7 @@
     "/inventory/devices/{id}/sources": {
       "get": {
         "operationId": "inventory_get_inventory_devices_id_sources",
-        "summary": "The device's sources as three rows (network scan, SNMP, agent): each with its state, colour, last time it read the device, switch and one button, decided on the server. 404 not_found",
+        "summary": "The device's sources as rows (network scan, SNMP, agent, and for a printer asking it about itself): each with its state, colour, last time it read the device, switch and one button, decided on the server. 404 not_found",
         "tags": [
           "inventory"
         ],
@@ -86393,7 +86410,8 @@
                             "enum": [
                               "scan",
                               "snmp",
-                              "agent"
+                              "agent",
+                              "ask"
                             ]
                           },
                           "state": {
@@ -86415,9 +86433,12 @@
                               "cert_changed",
                               "unavailable",
                               "box",
-                              "ignored"
+                              "ignored",
+                              "listener_off",
+                              "not_on",
+                              "no_version"
                             ],
-                            "description": "module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
+                            "description": "Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the default, nothing asked until an admin turns it on; off = an admin turned it off; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a minute); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer. module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
                           },
                           "dot": {
                             "type": "string",
@@ -86470,9 +86491,10 @@
                                   "create_token",
                                   "show_setup",
                                   "check",
-                                  "box_check"
+                                  "box_check",
+                                  "turn_on_listener"
                                 ],
-                                "description": "The one button of the row. box_check: the box's own agent reads its packages and ports now (POST /inventory/box/check). turn_on_module: the module is off. scan_now: check the device now instead of at the next window. approve: approve the device (SNMP reads approved devices only). set_up: set up SNMP for this device (PUT /inventory/snmp/devices/{id}). check_now: SNMP Check now (POST /inventory/snmp/devices/{id}/check). create_token: no agent reads the device and no token was made for it: create an agent token for it (POST /inventory/agents/tokens with device_id). show_setup: a token was made for this device and no agent reads it yet, or its agent enrolled and never reported: show the token (the row's token) and the install command again. check: the agent reported at least once: the troubleshooting steps"
+                                "description": "The one button of the row. turn_on_listener: the ask row while the network listener is off (turn the sensor-passive module on). box_check: the box's own agent reads its packages and ports now (POST /inventory/box/check). turn_on_module: the module is off. scan_now: check the device now instead of at the next window. approve: approve the device (SNMP reads approved devices only). set_up: set up SNMP for this device (PUT /inventory/snmp/devices/{id}). check_now: SNMP Check now (POST /inventory/snmp/devices/{id}/check). create_token: no agent reads the device and no token was made for it: create an agent token for it (POST /inventory/agents/tokens with device_id). show_setup: a token was made for this device and no agent reads it yet, or its agent enrolled and never reported: show the token (the row's token) and the install command again. check: the agent reported at least once: the troubleshooting steps"
                               },
                               {
                                 "type": "null"
@@ -86546,6 +86568,18 @@
                               }
                             ],
                             "description": "Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since the box started; null otherwise (and when cert_changed was decided from the silence alone)"
+                          },
+                          "said": {
+                            "description": "Ask row: the firmware version as the printer last stated it (\"1.23:7FC5\"), never verified; null or absent otherwise",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "token": {
                             "anyOf": [
@@ -86652,7 +86686,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Always three rows: scan, snmp, agent, in this order"
+                      "description": "scan, snmp, agent, in this order, and a fourth, ask, for a device whose type acts as a printer (asking it about itself, INV-70)"
                     },
                     "only": {
                       "anyOf": [
@@ -86707,7 +86741,7 @@
       },
       "put": {
         "operationId": "inventory_put_inventory_devices_id_sources",
-        "summary": "Turn the network scan, the SNMP reads or the agents' data of one device on or off. On is the person's consent to that traffic: network scan on includes the device in the automatic scope, at whatever address it has now, inside or outside the networks, inside every other safety rule (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the device for the next window. Off stops the automatic scans of it for any device, even inside a network (the run on it stops); what the source found stays and manual values still win. Agent off: every agent's data for the device is refused and what the agents read stops counting (their software readings and open ports go); on: taken again, and an osquery agent is asked to send its software now. Default (scan, snmp) clears the stored choice: the device leaves the devices included one by one and is back to its default. One audit row per source changed (\"network scan: default\"). 400 bad_source: neither, or not on/off (or default for scan and snmp). 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a source on, or back to its default, for an ignored device",
+        "summary": "Turn the network scan, the SNMP reads, the agents' data or asking the device about itself (ask: a printer's IPP attributes) of one device on or off. On is the person's consent to that traffic: network scan on includes the device in the automatic scope, at whatever address it has now, inside or outside the networks, inside every other safety rule (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the device for the next window. Off stops the automatic scans of it for any device, even inside a network (the run on it stops); what the source found stays and manual values still win. Agent off: every agent's data for the device is refused and what the agents read stops counting (their software readings and open ports go); on: taken again, and an osquery agent is asked to send its software now. Default (scan, snmp, ask) clears the stored choice: the device leaves the devices included one by one and is back to its default. One audit row per source changed (\"network scan: default\"). 400 bad_source: neither, or not on/off (or default for scan and snmp). 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a source on, or back to its default, for an ignored device",
         "tags": [
           "inventory"
         ],
@@ -86758,6 +86792,15 @@
                       "on",
                       "off"
                     ]
+                  },
+                  "ask": {
+                    "description": "Asking the device about itself (inventory INV-70): on lets the box ask a printer for its maker, model and firmware version in the printing protocol (IPP: one request to port 631, while the network listener is on), and read the UPnP description of a fragile device or one of unknown type; it stays fragile and is never scanned because of it. off: never asked, not even for its UPnP description. default: no printer is asked; the UPnP description of a device that is not fragile is read as before",
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "default"
+                    ]
                   }
                 },
                 "additionalProperties": false,
@@ -86796,6 +86839,14 @@
                       ],
                       "description": "Default on"
                     },
+                    "ask_source": {
+                      "type": "string",
+                      "enum": [
+                        "on",
+                        "off"
+                      ],
+                      "description": "on only when an admin turned it on"
+                    },
                     "outcome": {
                       "description": "What came of the write for the findings of the devices it changed",
                       "$ref": "#/components/schemas/Outcome"
@@ -86804,7 +86855,8 @@
                   "required": [
                     "scan_source",
                     "snmp_source",
-                    "agent_source"
+                    "agent_source",
+                    "ask_source"
                   ],
                   "additionalProperties": false
                 }

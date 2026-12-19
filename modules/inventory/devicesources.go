@@ -8,7 +8,8 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// The three sources a device page shows as equal rows (S-INV-1, S-INV-4): the box's network scan, its SNMP reads and an agent. Each
+// The sources a device page shows as equal rows (S-INV-1, S-INV-4): the box's network scan, its SNMP reads, an agent, and for a printer
+// the box asking it about itself (INV-70). Each
 // row says its state, its colour, when it last read the device, its switch and the one button the page offers; all of it is decided
 // here, on the server, from the device, the SNMP of sensor-active and the agent of agent-intake. Passive listening and a person's
 // entries are not rows: when one of them is all that feeds the device, Only names it.
@@ -18,6 +19,7 @@ const (
 	RowScan  = "scan"
 	RowSNMP  = "snmp"
 	RowAgent = "agent"
+	RowAsk   = "ask"
 )
 
 // States of a source row. A row says one of them; the page words it.
@@ -39,6 +41,9 @@ const (
 	StateUnavailable   = "unavailable"    // the module could not say just now (logged)
 	StateBox           = "box"            // the Vedette box itself: it reads its own packages and ports; it is not scanned or read over SNMP
 	StateIgnored       = "ignored"        // a person ignored the device: the box does not scan or read it until they stop ignoring it
+	StateListenerOff   = "listener_off"   // ask: on, but the network listener is off, so nothing is sent
+	StateNotOn         = "not_on"         // ask: the default, nothing asked until an admin turns it on
+	StateNoVersion     = "no_version"     // ask: it answered without a firmware version the box can read
 )
 
 // Dots of a source row: what the state means at a glance.
@@ -60,6 +65,7 @@ const (
 	ActionShowSetup    = "show_setup"     // a token made for this device and no agent yet, or enrolled but never reported: the token and the install command again
 	ActionCheck        = "check"          // the agent reported at least once: the troubleshooting steps
 	ActionBoxCheck     = "box_check"      // the box's own agent: read its packages and ports now (POST /inventory/box/check)
+	ActionListenerOn   = "turn_on_listener" // ask: turn the network listener on (the sensor-passive module)
 )
 
 // Agents an agent row names.
@@ -86,6 +92,8 @@ type SourceRow struct {
 	// Refused is the agent row of state cert_changed when the box heard the device's agent refuse its certificate: since when, the
 	// last time and how often (since the box's start); nil otherwise.
 	Refused *Refused `json:"refused"`
+	// Said is the ask row's firmware version as the printer last stated it ("1.23:7FC5"), never verified; nil otherwise.
+	Said *string `json:"said,omitempty"`
 }
 
 // Refused is how an agent refused the box's certificate (contract.ts AgentRefused).
@@ -132,6 +140,13 @@ type DeviceSourcesView struct {
 	ManualAt *string `json:"manual_at"` // when a person last entered or changed something on the device (Detail.ManualAt)
 }
 
+// AskFact is what sensor-active says of the box's questions to a device about itself (Config.AskOf).
+type AskFact struct {
+	State      string    // waiting (not asked yet), working (a firmware version), no_version (answered without one), not_answering
+	AnsweredAt time.Time // zero when it never answered
+	Said       string    // the firmware version as the device last stated it, "" when none
+}
+
 // SNMPFact is what sensor-active says of a device's SNMP (Config.SNMPOf).
 type SNMPFact struct {
 	State        string    // working, not_answering, waiting, not_set_up
@@ -168,6 +183,13 @@ func (s *Service) DeviceSources(ctx context.Context, id string) (DeviceSourcesVi
 		times[sourceManual] = max(times[sourceManual], *at)
 	}
 	out := DeviceSourcesView{ManualAt: at, Rows: []SourceRow{s.scanRow(d, times), s.snmpRow(ctx, d), s.agentRow(ctx, d, times)}}
+	if actsAsPrinter(d.Kind) {
+		r, err := s.askRow(ctx, d)
+		if err != nil {
+			return DeviceSourcesView{}, err
+		}
+		out.Rows = append(out.Rows, r)
+	}
 	if times[RowScan] == "" && times[RowSNMP] == "" && times[RowAgent] == "" {
 		switch {
 		case times["passive"] != "":
@@ -337,6 +359,51 @@ func (s *Service) certChanged(ctx context.Context, d Device, f AgentFact, r *Sou
 		r.Refused = &Refused{Since: store.FormatTS(ref.First), Last: store.FormatTS(ref.Last), Count: ref.Count}
 	}
 	return true
+}
+
+// askRow is the row of the box asking a printer about itself (INV-70): the admin's switch, and when it is on what came of the
+// questions. It never says a question will go out while it cannot: the network listener's switch governs them (sensor-active INV-48).
+func (s *Service) askRow(ctx context.Context, d Device) (SourceRow, error) {
+	r := SourceRow{Source: RowAsk}
+	var stored string
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT coalesce(ask_source, '') FROM inv_asset WHERE id = ?`, d.ID).Scan(&stored); err != nil {
+		return SourceRow{}, err
+	}
+	switch {
+	case d.IsBox:
+		r.State = StateBox
+	case d.IgnoredAt != nil:
+		r.State = StateIgnored
+	case !s.enabled("sensor-active"):
+		r.State, r.Action = StateModuleOff, ptrTo(ActionTurnOnModule)
+	case !hasAddress(d.IP):
+		r.State = StateNoAddress
+	case !s.enabled("sensor-passive"): // before the switch: the page never offers a question that cannot go out
+		r.State, r.Switch, r.Action = StateListenerOff, ptrTo(askState(stored)), ptrTo(ActionListenerOn)
+	case stored == SourceOff:
+		r.State, r.Switch = StateOff, ptrTo(SourceOff)
+	case stored != SourceOn:
+		r.State, r.Switch = StateNotOn, ptrTo(SourceOff)
+	case s.askOf == nil:
+		r.State, r.Switch = StateUnavailable, ptrTo(SourceOn)
+	default:
+		r.Switch = ptrTo(SourceOn)
+		f, err := s.askOf(ctx, d.ID)
+		if err != nil {
+			s.log.WarnContext(ctx, "inventory: the questions to a device could not be read; its source row says so", "device", d.ID, "error", err.Error())
+			r.State = StateUnavailable
+			break
+		}
+		r.State = cmpOr(f.State, StateWaiting)
+		if !f.AnsweredAt.IsZero() {
+			r.LastAt = ptrTo(store.FormatTS(f.AnsweredAt))
+		}
+		if f.Said != "" {
+			r.Said = ptrTo(f.Said)
+		}
+	}
+	r.Dot = dotOf(r.State)
+	return r, nil
 }
 
 // agentSwitch is the device's agent switch, the default resolved (agentState).

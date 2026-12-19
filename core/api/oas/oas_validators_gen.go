@@ -106265,6 +106265,36 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Said.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "said",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Source.Validate(); err != nil {
 			return err
 		}
@@ -106348,6 +106378,8 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemAction) Validate() error 
 		return nil
 	case "box_check":
 		return nil
+	case "turn_on_listener":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -106424,6 +106456,8 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemSource) Validate() error 
 		return nil
 	case "agent":
 		return nil
+	case "ask":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -106464,6 +106498,12 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemState) Validate() error {
 	case "box":
 		return nil
 	case "ignored":
+		return nil
+	case "listener_off":
+		return nil
+	case "not_on":
+		return nil
+	case "no_version":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -114384,6 +114424,36 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Said.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "said",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Source.Validate(); err != nil {
 			return err
 		}
@@ -114467,6 +114537,8 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemAction) Validate() error {
 		return nil
 	case "box_check":
 		return nil
+	case "turn_on_listener":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -114543,6 +114615,8 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemSource) Validate() error {
 		return nil
 	case "agent":
 		return nil
+	case "ask":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -114583,6 +114657,12 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemState) Validate() error {
 	case "box":
 		return nil
 	case "ignored":
+		return nil
+	case "listener_off":
+		return nil
+	case "not_on":
+		return nil
+	case "no_version":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -116963,6 +117043,17 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.AskSource.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ask_source",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Outcome.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -117009,6 +117100,17 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) Validate() error {
 }
 
 func (s InventoryPutInventoryDevicesIDSourcesOKAgentSource) Validate() error {
+	switch s {
+	case "on":
+		return nil
+	case "off":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryPutInventoryDevicesIDSourcesOKAskSource) Validate() error {
 	switch s {
 	case "on":
 		return nil
@@ -117066,6 +117168,24 @@ func (s *InventoryPutInventoryDevicesIDSourcesReq) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Ask.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ask",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Scan.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -117112,6 +117232,19 @@ func (s InventoryPutInventoryDevicesIDSourcesReqAgent) Validate() error {
 	case "on":
 		return nil
 	case "off":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryPutInventoryDevicesIDSourcesReqAsk) Validate() error {
+	switch s {
+	case "on":
+		return nil
+	case "off":
+		return nil
+	case "default":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

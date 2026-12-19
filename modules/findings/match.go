@@ -159,6 +159,11 @@ type Asset struct {
 	// source's value won OS; nil when none (deviceSoftware reads them, never nmap's guess). Each is the device's word as much as the
 	// others: a forged one adds what is checked, it never replaces another.
 	StatedOS []Announcement
+	// AskedOS is the firmware the device stated in answer to a question an admin let the box ask it (inventory INV-71: a printer's IPP
+	// attributes): its own maker's firmware, the lowest version within 15 days of its newest answer; nil when none. The box asked it at
+	// its own address and card, so no card check applies, but it is the device's word, never verified: its line is stated
+	// (firmwareStated), never a trusted reading. SNMPOS wins over it.
+	AskedOS []Announcement
 	// AgentOS is the OS the device's own agent reports (osquery, Wazuh, the box's own reading), even when another source's value
 	// won OS (a person's); "" when no agent reported one. Only it is evidence of the platform of an agent row (#790:
 	// the folded OS of a Wazuh-only device can be nmap's or DHCP's guess).

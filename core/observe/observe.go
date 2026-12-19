@@ -42,6 +42,10 @@ const (
 	Nmap    Source = "nmap"
 	Scan    Source = "scan"
 	Passive Source = "passive"
+	// Ask is a device's own answer to a question the box asked it about itself because an admin allowed it (inventory INV-70): a
+	// printer's IPP attributes. It states the device's maker, model and firmware; it is the device's word, never verified, and it never
+	// states a kind or a service.
+	Ask Source = "ask"
 )
 
 // Field is the property of a device an observation is about.
@@ -109,7 +113,7 @@ func ClassOf(s Source) Source {
 // ValidSource reports whether s is one of the sources.
 func ValidSource(s Source) bool {
 	switch s {
-	case Manual, Agent, SNMP, Nmap, Scan, Passive:
+	case Manual, Agent, SNMP, Nmap, Scan, Passive, Ask:
 		return true
 	}
 	return false

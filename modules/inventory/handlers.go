@@ -238,6 +238,9 @@ func (h *Handlers) InventoryPutInventoryDevicesIDSources(ctx context.Context, re
 	if v, ok := req.Agent.Get(); ok {
 		ch.Agent = ptrTo(string(v))
 	}
+	if v, ok := req.Ask.Get(); ok {
+		ch.Ask = ptrTo(string(v))
+	}
 	var r Sources
 	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
 		var err error

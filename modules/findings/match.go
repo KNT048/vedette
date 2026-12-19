@@ -3546,6 +3546,12 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 		}
 		return t, jr
 	}
+	if t, nr, ok := notedEval(c, r, ver); ok { // a maker's notation (notation.go): "1.14B06" is a build of 1.14, not a beta
+		if t = pinnedAttrs(c, sw, hasSW, t); t == No {
+			return No, r
+		}
+		return t, nr
+	}
 	exact := false
 	if r.IsZero() {
 		switch c.Version.Kind {

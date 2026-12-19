@@ -740,12 +740,16 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		r, ref, src := x.af.Range, x.ref, x.src
 		base := Scope{Product: ref, Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}
 		aff := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysAffected, Producer: prodRanges, Scope: base}
+		c, _ := x.af.cpe()
+		scheme := SchemeGeneric
+		if sc, ok := notedScheme(c, r, in.ver); ok { // the row's maker's notation (notation.go): its versions are read only in it
+			scheme = sc.Name
+		}
 		var span *Span
 		switch {
 		case r.IsZero():
-			c, _ := x.af.cpe()
 			if ver, ok := c.Version.Literal(); ok && ver != "" && ver != "*" && ver != "-" {
-				aff.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Exact: []string{ver}}
+				aff.Scope.Versions = VersionSet{Scheme: scheme, Exact: []string{ver}}
 			} else {
 				aff.Scope.Versions = VersionSet{Every: true}
 			}
@@ -755,7 +759,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 				sp.From = ""
 			}
 			span = &sp
-			aff.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{sp}}
+			aff.Scope.Versions = VersionSet{Scheme: scheme, Ranges: []Span{sp}}
 		}
 		if !x.aside {
 			g.proofs = append(g.proofs, aff)
@@ -765,7 +769,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 				everyListed[ref] = true
 			}
 			if listed[ref] == nil {
-				listed[ref] = &VersionSet{Scheme: SchemeGeneric, AllExceptListed: true}
+				listed[ref] = &VersionSet{Scheme: scheme, AllExceptListed: true}
 				listedBy[ref] = ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), DefaultUnaffected: true}
 			}
 			if x.src.OwnCNA { // the product's own CNA's list (VendorLists)
@@ -778,7 +782,13 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			continue
 		}
 		fix := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysNotAffected, Producer: prodRanges, Scope: base}
-		fix.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: fixEnd(span.To, starts[ref], branched[ref], majors[ref])}}}
+		to := fixEnd(span.To, starts[ref], branched[ref], majors[ref])
+		if scheme != SchemeGeneric && to != "" {
+			if _, ok := compareIn(scheme, to, to); !ok {
+				to = "" // a next line the notation does not read: the fix proves up to the next row's start no more than generically
+			}
+		}
+		fix.Scope.Versions = VersionSet{Scheme: scheme, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: to}}}
 		g.proofs = append(g.proofs, fix)
 	}
 	for ref, l := range listed {

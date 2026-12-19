@@ -489,13 +489,17 @@ func (r Span) contains(scheme, v string) Tri {
 // Display) reads b as the bound: a line's start only there, a patch build only where b states one (versionscheme.ComparePatch); two
 // variants never compare.
 func compareIn(scheme, a, b string) (int, bool) {
-	if sc, ok := versionscheme.Lookup(scheme); ok { // a vendor's notation (core/versionscheme): "java", "juniper-junos"
+	sc, ok := versionscheme.Lookup(scheme) // a vendor's notation (core/versionscheme): "java", "juniper-junos"
+	if !ok {
+		sc, ok = versionscheme.NotationScheme(scheme) // a maker's notation (notation.go): "notation:dlink-build"
+	}
+	if ok {
 		va, okA := vendorRelease(sc, a)
 		vb, okB := vendorRelease(sc, b)
 		if !okA || !okB || va.LineStart { // a line's start is a bound, never a version compared with one
 			return 0, false
 		}
-		return versionscheme.ComparePatch(va, vb)
+		return sc.Order(va, vb)
 	}
 	switch scheme {
 	case SchemeGeneric:

@@ -288,10 +288,10 @@ func packageBuild(o Origin, ver string) Origin {
 	return o
 }
 
-// ownProduct is the first name the line is identified by (never one an AI chose); zero when none.
+// ownProduct is the first name the line is identified by (never one an AI chose, nor a kind fold of one); zero when none.
 func ownProduct(in swInfo) ProductRef {
 	for _, id := range in.ids {
-		if !id.weak {
+		if !id.weak && !id.fold {
 			return ProductRef{Vendor: id.vendor, Product: id.product}
 		}
 	}
@@ -873,7 +873,11 @@ func nearRowsApart(in swInfo, v Vuln, key []identity, products []ProductRef) (os
 	for _, p := range products {
 		names = append(names, identity{vendor: productid.Norm(p.Vendor), product: productid.Norm(p.Product)})
 	}
-	names = append(names, in.ids...)
+	for _, id := range in.ids {
+		if !id.fold { // a kind fold's rows are the line's own when they are read (entryFor)
+			names = append(names, id)
+		}
+	}
 	if in.hasCPE {
 		if cv, okV := in.cpe.Vendor.Literal(); okV {
 			if cp, okP := in.cpe.Product.Literal(); okP {
@@ -1407,7 +1411,7 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 	out := Installation{Device: a.ID, Line: line, InstallKey: line, Origin: in.build(), Channel: in.channel,
 		Version: VersionValue{Scheme: SchemeGeneric, Raw: strings.TrimSpace(in.ver)}}
 	for _, id := range in.ids {
-		if !id.weak {
+		if !id.weak && !id.fold { // a row a kind fold reaches names its own product through rangeProofs (gateShadow.products)
 			out.Product = append(out.Product, ProductRef{Vendor: id.vendor, Product: id.product})
 		}
 	}

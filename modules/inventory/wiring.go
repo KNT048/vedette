@@ -142,6 +142,10 @@ type MatchSoftware struct {
 	// Guess: the reading is a sensor's guess (observe.Software.Guess, stored as nmap's os_guess instance: an OS fingerprint, an ESXi
 	// build the build table does not list), never matched.
 	Guess bool
+	// SelfStated: the reading is what the device states about its own firmware on its management interface (a scan's reading with the
+	// stated mark, observe.StatedInstance: an iLO's page, an ESXi host's API), never a guess (selfStated). Findings trusts its version as
+	// the device's word.
+	SelfStated bool
 	// SetBy is the person who entered the version or last changed it (a person's entry, Source "manual"); "" for a reading of an
 	// agent, a scan or a sensor. Findings names this person when the version they set closes or reopens a finding.
 	SetBy string
@@ -344,7 +348,7 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 			}
 			return MatchSoftware{ID: l.id, Display: r.Display, Vendor: l.vendor, Product: l.product, Version: r.Version, CPE: r.CPE, KevKeys: slices.Clone(keys),
 				Source: sourceClass(r.Source), Packaged: r.Packaged, PkgVersion: r.PkgVersion, PkgSource: r.PkgSource, Key: l.id, SeenAt: r.SeenAt,
-				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgMeta.Origin, Meta: meta, Ports: readingPorts(r, svcs), Platform: said,
+				Guess: r.guess(), SelfStated: r.selfStated(), SetBy: r.SetBy, PkgOrigin: r.pkgMeta.Origin, Meta: meta, Ports: readingPorts(r, svcs), Platform: said,
 				LinePorts: slices.Clone(linePorts), LineReadAt: lineReadAt}
 		}
 		entry, det := entryOf(l.readings), detectedOf(l.readings)

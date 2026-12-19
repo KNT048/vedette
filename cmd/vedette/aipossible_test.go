@@ -488,14 +488,16 @@ func TestAIDoors_TodaysReadsUsedUpIsTheOnlyStopThatKeepsWorkPending(t *testing.T
 		t.Fatal(err)
 	}
 	ident := softwareIdentifier{ai: svc}
+	// the automatic paths name their questions (findings identify, inventory askTexts): the test's calls do as they do
 	req := findings.IdentifyRequest{Items: []findings.IdentifyItem{{Index: 1, Publisher: "Acme", Name: "Widget Studio", Version: "3.2.1",
-		Candidates: []findings.IdentifyCandidate{{ID: "c1", Title: "acme widget studio", Product: "acme:widget_studio", CVEs: 1}}}}}
+		Candidates: []findings.IdentifyCandidate{{ID: "c1", Title: "acme widget studio", Product: "acme:widget_studio", CVEs: 1}},
+		Ask:        &findings.AskQuery{Item: "acme\x1fwidget studio", Print: "if1", Have: true}}}}
 	_, _ = ident.Identify(ctx, findings.SystemUser, req) // the one read of the day, answered or not
 	var stop *findings.CheckStop
 	if _, err := ident.Identify(ctx, findings.SystemUser, req); !errors.As(err, &stop) || !stop.DailyReads {
 		t.Errorf("past today's reads: %#v, want a stop that keeps the names pending", err)
 	}
-	items := []inventory.TextAsk{{Index: 1, Kind: "mdns", Text: "ty=Brother DCP-T720DW"}}
+	items := []inventory.TextAsk{{Index: 1, Kind: "mdns", Text: "ty=Brother DCP-T720DW", Ask: &inventory.AskQuery{Item: "text-1", Print: "dt1", Have: true}}}
 	if _, err := (deviceReader{ai: svc}).Read(ctx, items); !errors.Is(err, inventory.ErrReadsUsedUp) {
 		t.Errorf("past today's reads: %v, want the inventory's ErrReadsUsedUp", err)
 	}

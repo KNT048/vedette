@@ -486,7 +486,7 @@ func identityPrint(rejected map[string]bool, r identityRow, stored bool, cands [
 
 // identityTag is how a stored answer names the print it was made for (fnd_identity.candidates): another print's answer is not this
 // one's.
-func identityTag(print string) string { return "p1:" + print[:32] }
+func identityTag(input string) string { return "p1:" + input[:32] }
 
 // identify asks the AI about the names of asks that are due (identityAsks), the names whose candidates include an exploited-list product
 // first, then the most CVEs; stores what the box verified, and matches again the devices (devices: by name) whose lines got a product.

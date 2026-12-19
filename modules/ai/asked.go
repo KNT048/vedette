@@ -123,7 +123,7 @@ const (
 	failRepeat     = "repeat_limit"
 )
 
-// AskFailDeterministic, AskFailTransient and AskFailFree sort the failure kinds for callers that show them.
+// AskFailDeterministic says a failure kind is a deterministic one: the same input fails the same way, so it is not asked again soon.
 func AskFailDeterministic(f string) bool {
 	return slices.Contains([]string{failCutOff, failBadFormat, failHookAnswer, failRunLimit, failRefused, failNotKept}, f)
 }
@@ -418,7 +418,7 @@ func (s *Service) AskMark(ctx context.Context, kind AskKind, items []string, mar
 	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		for _, it := range items {
 			if _, err := tx.ExecContext(ctx, `UPDATE ai_asked SET mark = ? WHERE kind = ? AND item = ? AND last_at = (SELECT max(last_at) FROM ai_asked
-				WHERE kind = ? AND item = ?)`, clipStr(mark, 64), string(kind), Asked{Kind: kind, Item: it}.item(), string(kind), Asked{Kind: kind, Item: it}.item()); err != nil {
+				WHERE kind = ? AND item = ?)`, clip64(mark), string(kind), Asked{Kind: kind, Item: it}.item(), string(kind), Asked{Kind: kind, Item: it}.item()); err != nil {
 				return fmt.Errorf("ai: mark a question: %w", err)
 			}
 		}
@@ -445,11 +445,12 @@ func forgetAsk(ctx context.Context, tx *sql.Tx, kind AskKind, items []string) er
 	return nil
 }
 
-func clipStr(s string, n int) string {
-	if len(s) <= n {
+// clip64 is s cut to the 64 bytes a mark or a profile id may take in ai_asked.
+func clip64(s string) string {
+	if len(s) <= 64 {
 		return s
 	}
-	return s[:n]
+	return s[:64]
 }
 
 func pruneAsk(ctx context.Context, tx *sql.Tx, kind AskKind, item string) error {
@@ -597,7 +598,7 @@ func (s *Service) claim(ctx context.Context, job Job, qs []AskQuery, person bool
 				first_at, last_at, activity_id) VALUES (?, ?, ?, 'asking', ?, ?, ?, ?, NULL, ?, ?, ?, NULL, ?, ?, NULL)
 				ON CONFLICT (kind, item, print) DO UPDATE SET state = 'asking', fail = excluded.fail, tries = excluded.tries, lost = excluded.lost,
 				resume = excluded.resume, next_at = NULL, profile = excluded.profile, asked_by = excluded.asked_by, answered_at = NULL, last_at = excluded.last_at`,
-				string(kind), q.item(), q.print(), fail, tries, lost, resume, mark, clipStr(profile, 64), who, first, store.FormatTS(now)); err != nil {
+				string(kind), q.item(), q.print(), fail, tries, lost, resume, mark, clip64(profile), who, first, store.FormatTS(now)); err != nil {
 				return fmt.Errorf("ai: claim a question: %w", err)
 			}
 			if prev == nil {
@@ -736,7 +737,7 @@ func (s *Service) settle(ctx context.Context, tx *sql.Tx, cl *askClaim, job Job,
 				}
 			case askAnswered:
 				_, err = tx.ExecContext(ctx, `UPDATE ai_asked SET answered_at = ?, activity_id = nullif(?, ''), profile = ?, resume = ?, fail = '', next_at = NULL, last_at = ?
-					WHERE kind = ? AND item = ? AND print = ?`, append([]any{store.FormatTS(now), o.activity, clipStr(o.profile, 64), o.resume, store.FormatTS(now)}, key...)...)
+					WHERE kind = ? AND item = ? AND print = ?`, append([]any{store.FormatTS(now), o.activity, clip64(o.profile), o.resume, store.FormatTS(now)}, key...)...)
 			default:
 				var tries int
 				if err := tx.QueryRowContext(ctx, `SELECT tries FROM ai_asked WHERE kind = ? AND item = ? AND print = ?`, key...).Scan(&tries); err != nil {
@@ -762,7 +763,7 @@ func (s *Service) settle(ctx context.Context, tx *sql.Tx, cl *askClaim, job Job,
 				}
 				_, err = tx.ExecContext(ctx, `UPDATE ai_asked SET state = 'failed', fail = ?, tries = ?, next_at = ?, resume = '', profile = CASE WHEN ? = '' THEN profile ELSE ? END,
 					activity_id = coalesce(nullif(?, ''), activity_id), last_at = ? WHERE kind = ? AND item = ? AND print = ?`,
-					append([]any{o.fail, tries, tsOrNil(next), o.profile, clipStr(o.profile, 64), o.activity, store.FormatTS(now)}, key...)...)
+					append([]any{o.fail, tries, tsOrNil(next), o.profile, clip64(o.profile), o.activity, store.FormatTS(now)}, key...)...)
 			}
 			if err != nil {
 				return fmt.Errorf("ai: settle a question: %w", err)

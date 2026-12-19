@@ -17,11 +17,11 @@ func unsureWorld(t *testing.T) (*env, *fakeChecker) {
 	return e, fc
 }
 
-// restampCVE gives the CVE's record a new stamp in the catalogue (a new NVD change time, status or reference tag) and runs a pass.
-func restampCVE(t *testing.T, e *env, cve, stamp string) {
+// restampCVE gives the asked CVE's record a new stamp in the catalogue (a new NVD change time, status or reference tag) and runs a pass.
+func restampCVE(t *testing.T, e *env, stamp string) {
 	t.Helper()
 	for i := range e.feeds.vulns {
-		if e.feeds.vulns[i].CVE == cve {
+		if e.feeds.vulns[i].CVE == askedCVE {
 			e.feeds.vulns[i].Stamp = stamp
 		}
 	}
@@ -66,18 +66,18 @@ func TestResearch_ARecordStampAloneAsksNothingAndARealChangeAsksOnce(t *testing.
 	if sentFor(fc, askedCVE) != 1 {
 		t.Fatalf("%d calls, want 1", sentFor(fc, askedCVE))
 	}
-	restampCVE(t, e, askedCVE, "nvd-status-edit")
+	restampCVE(t, e, "nvd-status-edit")
 	autoReadIfDue(t, e)
 	if n := sentFor(fc, askedCVE); n != 1 {
 		t.Fatalf("%d calls: a stamp-only change of the record asked again", n)
 	}
 	fc.records = map[string]CVERecordText{askedCVE: {Description: "A flaw in the photo service of Synology DiskStation Manager 7.2.1 before 7.2.1-69057-6."}}
-	restampCVE(t, e, askedCVE, "new-description")
+	restampCVE(t, e, "new-description")
 	autoReadIfDue(t, e)
 	if n := sentFor(fc, askedCVE); n != 2 {
 		t.Fatalf("%d calls: a new description is a new input, asked once", n)
 	}
-	restampCVE(t, e, askedCVE, "another-status-edit")
+	restampCVE(t, e, "another-status-edit")
 	autoReadIfDue(t, e)
 	if n := sentFor(fc, askedCVE); n != 2 {
 		t.Errorf("%d calls after another stamp-only change", n)
@@ -144,7 +144,7 @@ func TestResearchWorker_AFinalLineIsNotTakenAgainAfterAStampOnlyEdit(t *testing.
 	e, fc := unsureWorld(t)
 	fc.refuse = map[string]error{askedCVE: &ItemRefused{Reason: "The AI answered, but not in the format Vedette needs.", Systemic: true}}
 	autoReadToEnd(t, e)
-	restampCVE(t, e, askedCVE, "status-edit")
+	restampCVE(t, e, "status-edit")
 	reads := func() int {
 		fc.mu.Lock()
 		defer fc.mu.Unlock()
@@ -221,7 +221,7 @@ func TestCheckCVE_AReadingFromBeforeTheLedgerIsAdoptedOrResearchedOnce(t *testin
 	t.Parallel()
 	e, fc := unsureWorld(t)
 	fc.records = map[string]CVERecordText{askedCVE: {Description: "A flaw in Synology DiskStation Manager.", Stamp: "s0"}}
-	restampCVE(t, e, askedCVE, "s0") // the match and the catalogue hold the same record
+	restampCVE(t, e, "s0") // the match and the catalogue hold the same record
 	ledger := fc.asks
 	fc.asks = nil // the box before the upgrade: no ledger
 	autoReadToEnd(t, e)
@@ -240,7 +240,7 @@ func TestCheckCVE_AReadingFromBeforeTheLedgerIsAdoptedOrResearchedOnce(t *testin
 	upgrade(t, e, fc, ledger)
 	autoReadIfDue(t, e)                                                                                       // the first start on the release: the answer that stands for its record is adopted
 	fc.records[askedCVE] = CVERecordText{Description: "A flaw in Synology DiskStation Manager.", Stamp: "s1"} // a new stamp, the same words
-	restampCVE(t, e, askedCVE, "s1")
+	restampCVE(t, e, "s1")
 	autoReadIfDue(t, e)
 	if n := sentFor(fc, askedCVE); n != 1 {
 		t.Errorf("%d calls: a stamp-only change after the upgrade asked again", n)
@@ -271,7 +271,7 @@ func TestCheckCVE_ARealRecordChangeAfterTheUpgradeIsResearchedOnce(t *testing.T)
 	t.Parallel()
 	e, fc := unsureWorld(t)
 	fc.records = map[string]CVERecordText{askedCVE: {Description: "A flaw in Synology DiskStation Manager.", Stamp: "s0"}}
-	restampCVE(t, e, askedCVE, "s0") // the match and the catalogue hold the same record
+	restampCVE(t, e, "s0") // the match and the catalogue hold the same record
 	ledger := fc.asks
 	fc.asks = nil
 	autoReadToEnd(t, e)
@@ -279,7 +279,7 @@ func TestCheckCVE_ARealRecordChangeAfterTheUpgradeIsResearchedOnce(t *testing.T)
 	autoReadIfDue(t, e) // the first start on the release: the answer that stands for its record is adopted
 	fc.records[askedCVE] = CVERecordText{Description: "A flaw in Synology DiskStation Manager.", Stamp: "s1",
 		Refs: []RefLink{{URL: "https://www.synology.com/security/advisory/Synology_SA_26_01", Tags: []string{"vendor-advisory"}}}}
-	restampCVE(t, e, askedCVE, "s1")
+	restampCVE(t, e, "s1")
 	autoReadIfDue(t, e)
 	if n := sentFor(fc, askedCVE); n != 2 {
 		t.Fatalf("%d calls after a real change of the record after the upgrade, want 2", n)

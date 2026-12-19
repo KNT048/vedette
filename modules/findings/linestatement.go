@@ -784,7 +784,7 @@ func (r lineReading) due(id CheckID, now time.Time) bool {
 	own := func(st *LineStatement) bool {
 		return st != nil && st != last && !st.IsCommunity() && st.Research != nil
 	}
-	if last.Line == id.Line && (last.toResearch() && !(last.IsCommunity() && (own(r.rejected) || own(r.held))) || last.webBeforeOldRule()) {
+	if last.Line == id.Line && (last.toResearch() && (!last.IsCommunity() || !own(r.rejected) && !own(r.held)) || last.webBeforeOldRule()) {
 		return true
 	}
 	if last.Line == id.Line && last.RejectedBy == "" && !last.IsCommunity() && last.Research != nil && last.Research.Detail.Partial != "" {

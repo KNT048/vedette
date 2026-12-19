@@ -13,8 +13,8 @@ import (
 )
 
 // planAsk is one question of the tests: item and print as given.
-func planAsk(item, print string, have bool) []ai.AskQuery {
-	return []ai.AskQuery{{Asked: ai.Asked{Kind: ai.AskSoftware, Item: item, Print: print}, Have: have}}
+func planAsk(item, input string, have bool) []ai.AskQuery {
+	return []ai.AskQuery{{Asked: ai.Asked{Kind: ai.AskSoftware, Item: item, Print: input}, Have: have}}
 }
 
 func askedPlanSpec(ask []ai.AskQuery) ai.JobSpec {

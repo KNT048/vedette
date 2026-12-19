@@ -449,7 +449,7 @@ func textPrint(holders []string, rejected map[string]map[[2]string]bool) string 
 }
 
 // textTag is how a kept reading names the print it was read for (KeptReading.Set).
-func textTag(print string) string { return "p1:" + print[:32] }
+func textTag(input string) string { return "p1:" + input[:32] }
 
 // readCalls is the calls n texts due need, readTextsPerCall a call, at most one pass's (readCallsPerRun): a larger backlog is reported
 // again by every pass, so the reads held for it never exceed what the next pass can use.

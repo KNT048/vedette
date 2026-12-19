@@ -175,8 +175,12 @@ func (o *openAI) encode(r Request) (map[string]any, error) {
 		body["tools"] = ts
 	}
 	if r.Schema != nil {
+		schema, err := outputSchema(r.Schema.JSON)
+		if err != nil {
+			return nil, err
+		}
 		body["response_format"] = map[string]any{"type": "json_schema", "json_schema": map[string]any{
-			"name": r.Schema.Name, "schema": r.Schema.JSON, "strict": true}}
+			"name": r.Schema.Name, "schema": schema, "strict": true}}
 	}
 	return body, nil
 }

@@ -128,7 +128,11 @@ func (a *anthropic) encode(r Request) (map[string]any, error) {
 	if r.Schema != nil || r.Effort != "" {
 		oc := map[string]any{}
 		if r.Schema != nil {
-			oc["format"] = map[string]any{"type": "json_schema", "schema": r.Schema.JSON}
+			schema, err := outputSchema(r.Schema.JSON)
+			if err != nil {
+				return nil, err
+			}
+			oc["format"] = map[string]any{"type": "json_schema", "schema": schema}
 		}
 		if r.Effort != "" {
 			oc["effort"] = r.Effort

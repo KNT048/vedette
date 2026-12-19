@@ -1,6 +1,7 @@
 package ai_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -62,6 +63,7 @@ func TestCheckFirstMatch_RefusesAnAnswerOutsideTheRules(t *testing.T) {
 		`{"items":[{"index":1,"cpe_vendor":"hp","cpe_product":"ilo<script>","cves":[],"reason":"x"}]}`,
 		`{"items":[{"index":1,"cpe_vendor":"","cpe_product":"","cves":["GHSA-xxxx-yyyy"],"reason":"x"}]}`,
 		`{"items":[{"index":2,"cpe_vendor":"","cpe_product":"","cves":[],"reason":"x"}]}`,
+		`{"items":[{"index":1,"cpe_vendor":"` + strings.Repeat("h", 101) + `","cpe_product":"ilo","cves":[],"reason":"x"}]}`,
 	} {
 		a := newAPI(t)
 		a.withProfile()
@@ -70,5 +72,25 @@ func TestCheckFirstMatch_RefusesAnAnswerOutsideTheRules(t *testing.T) {
 		if _, err := a.svc.CheckFirstMatch(a.ctx(), "system", firstMatchItems()); err == nil {
 			t.Errorf("answer %s was accepted", answer)
 		}
+	}
+}
+
+// The answer schema bounds nothing (no provider's structured output takes the bounds), so the check keeps the first 20 distinct CVE
+// IDs of a longer list instead of refusing the answer.
+func TestCheckFirstMatch_KeepsTheFirstTwentyCVEs(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":10}`, 200, "")
+	var ids []string
+	for i := range 25 {
+		ids = append(ids, fmt.Sprintf(`"CVE-2024-%04d"`, 1000+i))
+	}
+	a.fake.setAnswer(`{"items":[{"index":1,"cpe_vendor":"hp","cpe_product":"ilo","cves":["CVE-2024-1000",` + strings.Join(ids, ",") + `],"reason":"x"}]}`)
+	ans, err := a.svc.CheckFirstMatch(a.ctx(), "system", firstMatchItems())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ans.Readings[0].CVEs; len(got) != 20 || got[0] != "CVE-2024-1000" || got[19] != "CVE-2024-1019" {
+		t.Errorf("CVEs %v, want the first 20 distinct", got)
 	}
 }

@@ -855,9 +855,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   none (findings M-13). `TestBulletinStatements`, `TestBulletinStatements_WhatIsLeftOut`, `TestBulletinLinesPull`.
 - **INV-64** Device makers' advisories (`vendor-advisories`, on by default, every 6 hours, rank `vendor`, listed `ranges`, absent
   `unknown`, `raise_only`, `by_name`; `lines_advisories.go`) are never read from the makers' sites by a box: the project's feed tool
-  reads makers' CSAF 2.0 documents (one reader for every provider: Siemens, Trend Micro, CISA's industrial and IT advisories; Schneider
-  Electric, ABB, SICK and Palo Alto Networks read but held until their terms are confirmed, advisory-sources.json `hold`) and bulletin
-  pages that list affected products with their fix (HPE's, saved by hand, held likewise)
+  reads makers' CSAF 2.0 documents (one reader for every provider: Siemens, Schneider Electric, ABB, SICK, Palo Alto Networks, Trend
+  Micro, CISA's industrial and IT advisories) and bulletin pages that list affected products with their fix (HPE's, read from the pages
+  its sitemap lists, robots.txt honoured, or saved by hand); a source on hold (advisory-sources.json `hold`) is read but not published
   into `advisories.json` (`core/advisoryfacts`: per fact a CVE, the product as the maker names it in `brand|product` form, the affected
   versions from `introduced` up to `fixed` or `last_affected`, the advisory's day and address), which the release key signs
   (statement header `vedette advisory facts v1`) and the feed repository's latest GitHub release carries. The box fetches it with
@@ -867,7 +867,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   fact and dated by it; per fact one explicit `affected` row keyed by its first affected release (`0` from the first release), of two
   from the same first release the wider kept. No row is ever `unaffected`.
   The source lists no catalogue products (line-sources.json `by_name`, only with listed `ranges`, `raise_only` and absent `unknown`):
-  findings reads a statement for every software line it names (findings M-13). Its statements are stored whether or not the catalogue
+  findings reads a statement for every software line it names (findings M-13). The file holds the facts of the kept CVEs: on the CISA
+  KEV catalogue, or with a public proof of concept that passes the quality rule of the PoC-in-GitHub feed (`PoCInGitHubCVEs`, the same
+  reading the box makes of the same index), or named by a page saved by hand. Its statements are stored whether or not the catalogue
   holds the CVE yet (`keepsCVEs`: the by-name sources; any other line source keeps only the catalogue's CVEs), the window keeps their
   CVEs (INV-34) and the NVD and CVE record pulls ask for them by ID, so a box with only the advisory's device gets the CVE's record on
   its next pulls; the catalogue's prune leaves such statements to their own pull. `TestAdvisoryStatements`, `TestAdvisoryLinesPull`,

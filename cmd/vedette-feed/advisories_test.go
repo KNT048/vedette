@@ -1,14 +1,19 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -174,6 +179,7 @@ const bulletinPage = `<html><head><title>X</title><script>var t = "Prior to v9.9
 <li>Example ConvergedSystem 700 - Varies, based on server platform</li>
 <li>Example ProLiant DL580 Gen10 Server -Prior to iLO 5 v2.72</li>
 <li>Example Switch 2930 - 16.10.0003 and earlier</li>
+<li>Example Apollo 2000 System ROM firmware prior to v1.26</li>
 </ul></td></tr></table></body></html>`
 
 func TestListFacts_ReadsTheAffectedList(t *testing.T) {
@@ -191,10 +197,13 @@ func TestListFacts_ReadsTheAffectedList(t *testing.T) {
 		"CVE-2022-0778 example|integrated lights-out 4 < 2.81",
 		"CVE-2022-0778 example|integrated lights-out 5 < 2.72", // named for its servers: the product is the iLO
 		"CVE-2022-0778 example|switch 2930 <= 16.10.0003",
-		"CVE-2022-99999 example|integrated lights-out 4 < 2.81", // every CVE the page names
+		"CVE-2022-0778 example|apollo 2000 system rom firmware < 1.26", // no dash before "prior to"
+		"CVE-2022-99999 example|integrated lights-out 4 < 2.81",        // every CVE the page names
 		"CVE-2022-99999 example|integrated lights-out 5 < 2.72",
 		"CVE-2022-99999 example|switch 2930 <= 16.10.0003",
+		"CVE-2022-99999 example|apollo 2000 system rom firmware < 1.26",
 	}
+	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("facts\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
@@ -222,10 +231,23 @@ func TestAdvisorySources_BuiltIn(t *testing.T) {
 	for _, s := range srcs {
 		byID[s.ID] = s
 	}
-	if h := byID["hpe-bulletins"]; h.Format != formatAffectedList || h.fetched() || h.Hold == "" {
-		t.Errorf("HPE's bulletins are saved by hand and held until a person reads HPE's terms: %+v", h)
+	if h := byID["hpe-bulletins"]; h.Format != formatAffectedList || !h.fetched() || h.Fetch.Sitemap != "https://support.hpe.com/sitemap-index.xml" {
+		t.Errorf("HPE's bulletins are read from the pages its sitemap lists: %+v", h)
 	}
-	if s := byID["siemens-csaf"]; s.TermsURL != "https://www.siemens.com/productcert/terms-of-use" || s.Hold != "" {
+	if m := regexp.MustCompile(byID["hpe-bulletins"].Fetch.PageID).FindStringSubmatch("https://support.hpe.com/hpesc/public/docDisplay?docId=hpesbhf04366en_us&docLocale=en_US"); m == nil || m[1] != "hpesbhf04366en_us" {
+		t.Errorf("HPE's page id: %v", m)
+	}
+	// every maker the project reads is published (the owner's decision of 2026-12-19: facts and the link, never the text)
+	want := []string{"siemens-csaf", "cisa-csaf-ot", "cisa-csaf-it", "schneider-csaf", "abb-csaf", "sick-csaf", "paloalto-csaf", "trendmicro-csaf", "hpe-bulletins"}
+	if len(srcs) != len(want) {
+		t.Errorf("%d sources, want %d", len(srcs), len(want))
+	}
+	for _, id := range want {
+		if s, ok := byID[id]; !ok || s.Hold != "" || !strings.Contains(s.Notice, "facts only") || !strings.Contains(s.Notice, "never the document's text") {
+			t.Errorf("%s: missing, held, or its notice does not say facts and link only: %+v", id, s)
+		}
+	}
+	if s := byID["siemens-csaf"]; s.TermsURL != "https://www.siemens.com/productcert/terms-of-use" {
 		t.Errorf("Siemens' terms: %+v", s)
 	}
 	for _, s := range srcs {
@@ -286,11 +308,11 @@ func TestRunAdvisories_WritesFactsAndReview(t *testing.T) {
 		t.Fatalf("%v %s", err, stderr.String())
 	}
 	f := readAdvisories(t, run.out)
-	if f.Version != "2026.12.19.1" || len(f.Facts) != 11 { // 5 of the CSAF document, 6 of the page (it is read for every CVE it names)
+	if f.Version != "2026.12.19.1" || len(f.Facts) != 13 { // 5 of the CSAF document, 8 of the page (it is read for every CVE it names)
 		t.Fatalf("version %s, %d facts: %v", f.Version, len(f.Facts), factsSet(f.Facts))
 	}
 	sum := mustRead(t, run.summary)
-	if !strings.Contains(sum, "| example-csaf | 1 | 1 | 1 | 5 | 1 |") || !strings.Contains(sum, "broken.json: not a JSON document") || !strings.Contains(sum, "## New (11)") {
+	if !strings.Contains(sum, "| example-csaf | 1 | 1 | 1 | 5 | 1 |") || !strings.Contains(sum, "broken.json: not a JSON document") || !strings.Contains(sum, "## New (13)") {
 		t.Errorf("summary:\n%s", sum)
 	}
 	stdout.Reset()
@@ -303,7 +325,7 @@ func TestRunAdvisories_WritesFactsAndReview(t *testing.T) {
 	if err := runAdvisories(run, now.Add(2*time.Hour), &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if f := readAdvisories(t, run.out); f.Version != "2026.12.19.2" || len(f.Facts) != 5 || !strings.Contains(mustRead(t, run.summary), "## Withdrawn (6)") {
+	if f := readAdvisories(t, run.out); f.Version != "2026.12.19.2" || len(f.Facts) != 5 || !strings.Contains(mustRead(t, run.summary), "## Withdrawn (8)") {
 		t.Errorf("after the page went: %s %d", f.Version, len(f.Facts))
 	}
 	bad := run
@@ -399,6 +421,10 @@ func TestAdvisoriesFetch_StopsWhenAskedToSlowDown(t *testing.T) {
 	var srv *httptest.Server
 	asked := 0
 	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			http.NotFound(w, r) // no robots.txt: everything is allowed
+			return
+		}
 		if r.URL.Path == "/csaf/changes.csv" {
 			_, _ = w.Write([]byte("\"a.json\",\"2026-11-11T00:00:00Z\"\n\"b.json\",\"2026-11-10T00:00:00Z\"\n\"c.json\",\"2026-11-09T00:00:00Z\"\n"))
 			return
@@ -472,7 +498,212 @@ func TestRunAdvisories_HeldSourcePublishesNothing(t *testing.T) {
 	if f := readAdvisories(t, run.out); len(f.Facts) != 0 {
 		t.Errorf("a held source's facts were published: %v", factsSet(f.Facts))
 	}
-	if sum := mustRead(t, run.summary); !strings.Contains(sum, "| 6 (terms not read yet) |") {
+	if sum := mustRead(t, run.summary); !strings.Contains(sum, "| 8 (terms not read yet) |") {
 		t.Errorf("summary:\n%s", sum)
+	}
+}
+
+// HPE's way: a sitemap index of gzipped and plain sitemaps lists the pages; only the addresses the page_id expression reads become
+// pages, read from the document address; robots.txt is honoured for every address (a disallowed page is never asked), and a page is
+// fetched again only when its lastmod moves.
+func TestAdvisoriesFetch_SitemapAndRobots(t *testing.T) {
+	t.Parallel()
+	var srv *httptest.Server
+	asked := map[string]int{}
+	gz := func(s string) []byte {
+		var b bytes.Buffer
+		w := gzip.NewWriter(&b)
+		_, _ = w.Write([]byte(s))
+		_ = w.Close()
+		return b.Bytes()
+	}
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked[r.URL.Path]++
+		b := srv.URL
+		switch r.URL.Path {
+		case "/robots.txt":
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /api/document/*/translangs*\nDisallow: /api/document/exsbhf0002*\n"))
+		case "/sitemap-index.xml":
+			_, _ = w.Write([]byte(`<sitemapindex><sitemap><loc>` + b + `/sitemap-1.xml.gz</loc></sitemap><sitemap><loc>` + b + `/sitemap-2.xml</loc></sitemap>
+<sitemap><loc>https://elsewhere.example/sitemap-3.xml</loc></sitemap></sitemapindex>`))
+		case "/sitemap-1.xml.gz":
+			_, _ = w.Write(gz(`<urlset><url><loc>` + b + `/doc?docId=exsbhf0001en_us&amp;docLocale=en_US</loc><lastmod>2026-12-11</lastmod></url>
+<url><loc>` + b + `/doc?docId=a00012345en_us</loc><lastmod>2026-12-11</lastmod></url></urlset>`))
+		case "/sitemap-2.xml":
+			_, _ = w.Write([]byte(`<urlset><url><loc>` + b + `/doc?docId=exsbhf0002en_us</loc><lastmod>2026-12-12</lastmod></url>
+<url><loc>` + b + `/doc?docId=exsbhf0001en_us</loc><lastmod>2026-12-14</lastmod></url></urlset>`))
+		case "/api/document/exsbhf0001en_us":
+			_, _ = w.Write([]byte(bulletinPage))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	var out bytes.Buffer
+	f := &advFetch{fetchRun: &fetchRun{client: fetchClient(srv.Client()), now: time.Now, sleep: func(context.Context, time.Duration) error { return nil },
+		gap: time.Second, last: map[string]time.Time{}, dir: dir, out: &out}, maxDocs: 10}
+	s := advisorySource{ID: "example-bulletins", Vendor: "Example", Format: formatAffectedList}
+	s.Fetch.Sitemap, s.Fetch.PageID, s.Fetch.Document = srv.URL+"/sitemap-index.xml", `docId=(exsb[a-z]{2}[0-9]{4}en_us)(?:&|$)`, srv.URL+"/api/document/{id}"
+	f.source(t.Context(), s)
+	if !fileExists(filepath.Join(dir, "example-bulletins", "exsbhf0001en_us.html")) {
+		t.Fatalf("not saved: %s", out.String())
+	}
+	if asked["/api/document/exsbhf0002en_us"] != 0 || !strings.Contains(out.String(), "robots.txt disallows it") || asked["/robots.txt"] != 1 {
+		t.Errorf("robots.txt not honoured: %v %s", asked, out.String())
+	}
+	idx, _ := readFetchIndex(filepath.Join(dir, "example-bulletins"))
+	if idx.Docs["exsbhf0001en_us.html"].Updated != "2026-12-14" {
+		t.Errorf("index %+v", idx)
+	}
+	f.source(t.Context(), s)
+	if asked["/api/document/exsbhf0001en_us"] != 1 {
+		t.Errorf("fetched again with the same lastmod: %v", asked)
+	}
+}
+
+func TestParseRobots(t *testing.T) {
+	t.Parallel()
+	r := parseRobots([]byte("User-agent: other\nDisallow: /\n\nUser-agent: *\nDisallow: /private\nAllow: /private/open\nDisallow: /*.pdf$\n"), "vedette")
+	for path, want := range map[string]bool{"/": true, "/private/x": false, "/private/open/x": true, "/a.pdf": false, "/a.pdf?x": true} {
+		if got := r.allows(path); got != want {
+			t.Errorf("%s: %v", path, got)
+		}
+	}
+	if !parseRobots([]byte("User-agent: Vedette\nAllow: /\nUser-agent: *\nDisallow: /\n"), "vedette").allows("/x") {
+		t.Error("the group naming the tool wins")
+	}
+	if (&robotsRules{all: true}).allows("/") {
+		t.Error("a server fault allows nothing")
+	}
+}
+
+// A bulletin page the fetch step saved keeps the kept CVEs only (KEV, the keep list), as a CSAF document does; the same page saved by
+// hand keeps every CVE it names.
+func TestRunAdvisories_FetchedPagesKeepTheKeptCVEsOnly(t *testing.T) {
+	t.Parallel()
+	dir, outDir := t.TempDir(), t.TempDir()
+	srcPath := filepath.Join(outDir, "sources.json")
+	srcs := `{"sources":[{"id":"example-bulletins","vendor":"Example","format":"affected-list","page":{"url":"https://support.example.com/doc?docId={id}","date_labels":["Last Updated"]},"terms_url":"https://x.example/t","notice":"n"}]}`
+	sdir := filepath.Join(dir, "example-bulletins")
+	for p, body := range map[string]string{srcPath: srcs, filepath.Join(sdir, "exsb0001en_us.html"): bulletinPage,
+		filepath.Join(sdir, fetchIndexFile): `{"docs":{"exsb0001en_us.html":{"url":"https://support.example.com/api/exsb0001en_us","updated":"2026-12-11"}}}`} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep := filepath.Join(outDir, "keep.txt")
+	if err := os.WriteFile(keep, []byte("# public exploits\nCVE-2022-0778\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run := advisoriesRun{sources: srcPath, dir: dir, out: filepath.Join(outDir, "advisories.json"), summary: filepath.Join(outDir, "a.md"), kev: kevFile(t), keep: keep}
+	var stdout, stderr bytes.Buffer
+	if err := runAdvisories(run, time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC), &stdout, &stderr); err != nil {
+		t.Fatalf("%v %s", err, stderr.String())
+	}
+	f := readAdvisories(t, run.out)
+	if len(f.Facts) != 4 || slices.ContainsFunc(f.Facts, func(x advisoryfacts.Fact) bool { return x.CVE != "CVE-2022-0778" }) {
+		t.Errorf("a fetched page: %v", factsSet(f.Facts))
+	}
+}
+
+// pocArchiveOf is a PoC-in-GitHub archive with one repository of the given stars per CVE.
+func pocArchiveOf(t *testing.T, stars map[string]int) []byte {
+	t.Helper()
+	var tb bytes.Buffer
+	tw := tar.NewWriter(&tb)
+	for _, cve := range slices.Sorted(maps.Keys(stars)) {
+		body := fmt.Sprintf(`[{"full_name":"someone/%s","owner":{"login":"someone"},"html_url":"https://github.com/someone/%s","fork":false,"created_at":"2022-03-16T00:00:00Z","stargazers_count":%d}]`, cve, cve, stars[cve])
+		if err := tw.WriteHeader(&tar.Header{Name: "PoC-in-GitHub-master/" + cve[4:8] + "/" + cve + ".json", Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	_, _ = zw.Write(tb.Bytes())
+	_ = zw.Close()
+	return gz.Bytes()
+}
+
+// The kept CVEs need no flag: beside the KEV catalogue, the CVEs whose proof of concept passes the box's quality rule in the
+// PoC-in-GitHub index advisories-fetch saved into the directory. CVE-2022-0778 (on no exploited list, iLO 4 below 2.81 in an HPE
+// bulletin the fetch step read) becomes a fact; CVE-2022-99999 (a 3-star repository) does not; without the index, neither.
+func TestRunAdvisories_PublicProofOfConceptKeepsTheCVE(t *testing.T) {
+	t.Parallel()
+	for _, withIndex := range []bool{true, false} {
+		dir, outDir := t.TempDir(), t.TempDir()
+		srcPath := filepath.Join(outDir, "sources.json")
+		srcs := `{"sources":[{"id":"example-bulletins","vendor":"Example","format":"affected-list","page":{"url":"https://support.example.com/doc?docId={id}","date_labels":["Last Updated"]},"terms_url":"https://x.example/t","notice":"n"}]}`
+		sdir := filepath.Join(dir, "example-bulletins")
+		files := map[string]string{srcPath: srcs, filepath.Join(sdir, "exsb0001en_us.html"): bulletinPage,
+			filepath.Join(sdir, fetchIndexFile): `{"docs":{"exsb0001en_us.html":{"url":"https://support.example.com/api/exsb0001en_us","updated":"2026-12-11"}}}`}
+		if withIndex {
+			files[filepath.Join(dir, exploitsFile)] = string(pocArchiveOf(t, map[string]int{"CVE-2022-0778": 120, "CVE-2022-99999": 3}))
+		}
+		for p, body := range files {
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run := advisoriesRun{sources: srcPath, dir: dir, out: filepath.Join(outDir, "advisories.json"), summary: filepath.Join(outDir, "a.md"), kev: kevFile(t)}
+		var stdout, stderr bytes.Buffer
+		if err := runAdvisories(run, time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC), &stdout, &stderr); err != nil {
+			t.Fatalf("%v %s", err, stderr.String())
+		}
+		f := readAdvisories(t, run.out)
+		ilo := slices.ContainsFunc(f.Facts, func(x advisoryfacts.Fact) bool {
+			return x.CVE == "CVE-2022-0778" && x.Product == "example|integrated lights-out 4" && x.Fixed == "2.81"
+		})
+		other := slices.ContainsFunc(f.Facts, func(x advisoryfacts.Fact) bool { return x.CVE == "CVE-2022-99999" })
+		sum := mustRead(t, run.summary)
+		if withIndex && (!ilo || other || !strings.Contains(sum, "1 more with a public proof of concept")) ||
+			!withIndex && (len(f.Facts) != 0 || !strings.Contains(sum, "no PoC-in-GitHub index")) {
+			t.Errorf("index %v: %v\n%s", withIndex, factsSet(f.Facts), sum)
+		}
+	}
+}
+
+// advisories-fetch saves the PoC-in-GitHub index into the directory first; a failed download keeps the copy saved before.
+func TestAdvisoriesFetch_SavesTheExploitIndex(t *testing.T) {
+	arch := pocArchiveOf(t, map[string]int{"CVE-2022-0778": 120})
+	fail := false
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/robots.txt":
+			http.NotFound(w, r)
+		case fail:
+			w.WriteHeader(http.StatusBadGateway)
+		default:
+			_, _ = w.Write(arch)
+		}
+	}))
+	defer srv.Close()
+	old := exploitsURL
+	exploitsURL = srv.URL + "/nomi-sec/PoC-in-GitHub/tar.gz/refs/heads/master"
+	defer func() { exploitsURL = old }()
+	dir := t.TempDir()
+	var out bytes.Buffer
+	f := &advFetch{fetchRun: &fetchRun{client: fetchClient(srv.Client()), now: time.Now, sleep: func(context.Context, time.Duration) error { return nil },
+		gap: time.Second, last: map[string]time.Time{}, dir: dir, out: &out}}
+	f.exploits(t.Context())
+	if got := mustRead(t, filepath.Join(dir, exploitsFile)); got != string(arch) {
+		t.Fatalf("not saved: %s", out.String())
+	}
+	fail = true
+	f.exploits(t.Context())
+	if got := mustRead(t, filepath.Join(dir, exploitsFile)); got != string(arch) || !strings.Contains(out.String(), "the copy saved before is kept") {
+		t.Errorf("a failed download replaced the copy: %s", out.String())
 	}
 }

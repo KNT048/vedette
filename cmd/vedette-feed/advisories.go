@@ -9,9 +9,11 @@ package main
 //   - affected-list (advisories_list.go): a bulletin page that lists each affected product with the release that fixes it
 //     ("HPE Integrated Lights-Out 4 (iLO 4) - Prior to v2.81"), saved by a person where the maker's terms allow no automated reading.
 //
-// Of a CSAF document only the CVEs on the KEV catalogue given (--kev) or the list of CVEs to keep (--advisories-keep: one id a line,
-// the CVEs with a public exploit a box also holds) become facts: a maker's CSAF lists every CVE of every component it ships, and the
-// file serves the CVEs a box matches. A bulletin page a person saved is read for every CVE it names: it was saved for them. Facts only: the CVE,
+// Of a CSAF document only the kept CVEs become facts: those on the KEV catalogue given (--kev), those whose proof of concept passes the
+// box's quality rule in the PoC-in-GitHub index advisories-fetch saves into the directory (exploitsFile; the box reads the same index),
+// and the list of CVEs to keep (--advisories-keep: one id a line, an addition): a maker's CSAF lists every CVE of every component it ships, and the
+// file serves the CVEs a box matches. So is a bulletin page the fetch step saved (HPE's bulletins list hundreds of products per
+// component CVE). A bulletin page a person saved is read for every CVE it names: it was saved for them. Facts only: the CVE,
 // the product as the maker names it, release numbers, the advisory's date and address; no text of an advisory is kept. A source
 // whose terms allow no automated reading at all is fetched by nobody: its documents are saved by hand (advisory-sources.json "fetch"
 // empty). Any file that does not read (the sources, the KEV catalogue, the current facts file) writes no facts file: every error is
@@ -25,6 +27,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -71,9 +74,14 @@ type advisorySource struct {
 	Format string `json:"format"`
 	// Fetch is where advisories-fetch reads the documents (csaf only): the maker's provider-metadata.json, or one directory of
 	// documents with its changes.csv. Neither: the documents are saved by hand.
+	// For an affected-list source, Sitemap is the site's sitemap index (its sitemaps, gzipped or not, list the pages), PageID the
+	// expression whose one group is a page's id in a listed address, and Document the address with {id} its page is read from.
 	Fetch struct {
 		ProviderMetadata string `json:"provider_metadata"`
 		Directory        string `json:"directory"`
+		Sitemap          string `json:"sitemap"`
+		PageID           string `json:"page_id"`
+		Document         string `json:"document"`
 	} `json:"fetch"`
 	Since string `json:"since"` // the first day (YYYY-MM-DD) of the documents fetched
 	// Page (affected-list only) is how a saved page is addressed and dated: url with {id} the saved file's name, the labels of its
@@ -108,7 +116,11 @@ func (s advisorySource) check() error {
 	case f.ProviderMetadata != "" && !httpsURL(f.ProviderMetadata) || f.Directory != "" && (!httpsURL(f.Directory) || !strings.HasSuffix(f.Directory, "/")):
 		return errors.New("fetch is not an https address (a directory ends in /)")
 	case s.Format != formatCSAF && (f.ProviderMetadata != "" || f.Directory != ""):
-		return errors.New("only CSAF documents are fetched")
+		return errors.New("provider_metadata and directory are for CSAF")
+	case s.Format != formatAffectedList && (f.Sitemap != "" || f.PageID != "" || f.Document != ""):
+		return errors.New("sitemap, page_id and document are for an affected-list source")
+	case (f.Sitemap != "" || f.PageID != "" || f.Document != "") && !sitemapFetchValid(f.Sitemap, f.PageID, f.Document):
+		return errors.New("a sitemap fetch needs an https sitemap, a page_id expression with one group and a document address with {id} on the sitemap's host")
 	case s.Since != "" && !validDayText(s.Since):
 		return errors.New("since")
 	case s.Format == formatAffectedList && (!httpsURL(strings.Replace(s.Page.URL, "{id}", "x", 1)) || strings.Count(s.Page.URL, "{id}") != 1 || len(s.Page.DateLabels) == 0):
@@ -127,7 +139,19 @@ func (s advisorySource) check() error {
 }
 
 func (s advisorySource) fetched() bool {
-	return s.Fetch.ProviderMetadata != "" || s.Fetch.Directory != ""
+	return s.Fetch.ProviderMetadata != "" || s.Fetch.Directory != "" || s.Fetch.Sitemap != ""
+}
+
+// sitemapFetchValid says an affected-list source's fetch reads: an https sitemap index, an id expression with exactly one group, and
+// a document address on the same host with {id} once.
+func sitemapFetchValid(sitemap, pageID, document string) bool {
+	re, err := regexp.Compile(pageID)
+	if err != nil || re.NumSubexp() != 1 || !httpsURL(sitemap) || strings.Count(document, "{id}") != 1 || !httpsURL(strings.Replace(document, "{id}", "x", 1)) {
+		return false
+	}
+	a, errA := url.Parse(sitemap)
+	b, errB := url.Parse(strings.Replace(document, "{id}", "x", 1))
+	return errA == nil && errB == nil && a.Host == b.Host
 }
 
 func validDayText(s string) bool {
@@ -185,6 +209,8 @@ type aStat struct {
 
 type aReport struct {
 	stats               map[string]*aStat
+	exploitKept         int    // CVEs kept for a qualifying public proof of concept, beside the exploited lists'
+	exploitNote         string // why none were
 	facts               []advisoryfacts.Fact
 	added, withdrawn    []advisoryfacts.Fact
 	version, oldVersion string
@@ -206,6 +232,24 @@ func runAdvisories(run advisoriesRun, now time.Time, stdout, stderr io.Writer) e
 	} else {
 		for _, v := range cat.Vulns {
 			kev[v.CVE] = true
+		}
+	}
+	switch data, err := ojReadFile(filepath.Join(run.dir, exploitsFile), afMaxExploitsBytes); {
+	case errors.Is(err, fs.ErrNotExist):
+		rep.exploitNote = "no PoC-in-GitHub index in the directory (advisories-fetch saves it): the exploited lists' CVEs only"
+	case err != nil:
+		rep.errs = append(rep.errs, "the PoC-in-GitHub index: "+err.Error())
+	default:
+		poc, err := feeds.PoCInGitHubCVEs(bytes.NewReader(data))
+		if err != nil {
+			rep.errs = append(rep.errs, "the PoC-in-GitHub index does not read: "+err.Error())
+			break
+		}
+		for c := range poc {
+			if !kev[c] {
+				kev[c] = true
+				rep.exploitKept++
+			}
 		}
 	}
 	if run.keep != "" {
@@ -363,7 +407,11 @@ func readSource(dir string, s advisorySource, kev map[string]bool, st *aStat) []
 		case formatCSAF:
 			facts, kevSeen, err = csafFacts(data, s, idx.Docs[name].URL, kev, st)
 		case formatAffectedList:
-			facts, kevSeen, err = listFacts(data, s, strings.TrimSuffix(name, ext), nil, st)
+			only := kev // a page the fetch step saved: the kept CVEs only, as for a CSAF document
+			if _, fetched := idx.Docs[name]; !fetched {
+				only = nil // a page a person saved: every CVE it names, it was saved for them
+			}
+			facts, kevSeen, err = listFacts(data, s, strings.TrimSuffix(name, ext), only, st)
 		}
 		if err != nil {
 			st.unread++
@@ -389,7 +437,12 @@ func advisoriesSummary(rep *aReport, srcs []advisorySource) string {
 	} else if rep.oldVersion != "" {
 		fmt.Fprintf(&b, "Replaces %s: %d new facts, %d withdrawn.\n\n", rep.oldVersion, len(rep.added), len(rep.withdrawn))
 	}
-	fmt.Fprintf(&b, "%d facts of %d exploited CVEs.\n\n", len(rep.facts), countCVEs(rep.facts))
+	fmt.Fprintf(&b, "%d facts of %d CVEs.\n\n", len(rep.facts), countCVEs(rep.facts))
+	if rep.exploitNote != "" {
+		fmt.Fprintf(&b, "Kept CVEs: the exploited lists'; %s.\n\n", rep.exploitNote)
+	} else {
+		fmt.Fprintf(&b, "Kept CVEs: the exploited lists' and %d more with a public proof of concept that passes the quality rule (PoC-in-GitHub).\n\n", rep.exploitKept)
+	}
 	b.WriteString("| Source | Advisories read | Not read | With an exploited CVE | Facts | Every version, no fix | Version unread | Held, not published |\n|---|---|---|---|---|---|---|---|\n")
 	for _, s := range srcs {
 		st := rep.stats[s.ID]

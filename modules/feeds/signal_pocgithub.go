@@ -233,3 +233,20 @@ func heldPoC(ctx context.Context, tx *sql.Tx) (string, error) {
 	}
 	return fmt.Sprintf("%s of %s pass the quality rule (%d stars, a known author or %d authors).", grouped(kept), cves(all, "claimed"), pocStars, pocAuthors), nil
 }
+
+// PoCInGitHubCVEs reads a PoC-in-GitHub archive (the tar.gz this feed downloads) and gives the CVEs whose claim passes the quality
+// rule now (parsePoCInGitHub, publicSignal.Qualifies): the publicly exploitable CVEs, as a box reads them. The project's feed tool
+// keeps the makers' advisory facts of these CVEs beside the exploited lists' (cmd/vedette-feed, advisories.go).
+func PoCInGitHubCVEs(r io.Reader) (map[string]bool, error) {
+	ix, err := parsePoCInGitHub(r)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(ix.Signals))
+	for _, g := range ix.Signals {
+		if g.Qualifies {
+			out[g.CVE] = true
+		}
+	}
+	return out, nil
+}

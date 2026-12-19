@@ -8,8 +8,8 @@ import (
 )
 
 // Device makers' advisories (vendor-advisories): the versions of a product a maker's security advisory states affected by an
-// exploited CVE, read by the project from the makers' CSAF documents (Siemens, Trend Micro, CISA's advisories of every industrial
-// maker; other makers once their terms are confirmed) and from bulletin pages that list affected products, into a facts
+// exploited CVE, read by the project from the makers' CSAF documents (Siemens, Schneider Electric, ABB, SICK, Palo Alto Networks,
+// Trend Micro, CISA's advisories of every industrial maker) and from bulletin pages that list affected products (HPE's), into a facts
 // file (core/advisoryfacts, written by cmd/vedette-feed) published signed with the release key in the GitHub releases of the feed
 // repository, next to the bulletin facts. A box never reads the makers' sites: it downloads the file and its signature, checks the
 // signature with the release keys pinned in its build before it reads the file as anything but bytes, and refuses a version older
@@ -29,10 +29,10 @@ const (
 
 	// advisoriesURL is the facts file of the latest release of the feed repository; its signature is advisoriesURL + ".minisig".
 	advisoriesURL    = "https://github.com/KNT048/vedette-feed/releases/latest/download/" + advisoryfacts.File
-	advisoriesNotice = "Facts from device makers' security advisories (CSAF documents of Siemens, Trend Micro and CISA's industrial and IT " +
-		"advisories; other makers once their terms are confirmed), read by the Vedette project and published signed in its " +
-		"feed releases on GitHub; the box never reads the makers' sites. Facts only: CVE ids, product names, affected versions and the " +
-		"advisory's address; no text is kept."
+	advisoriesNotice = "Facts from device makers' security advisories (CSAF documents of Siemens, Schneider Electric, ABB, SICK, Palo Alto " +
+		"Networks, Trend Micro and CISA's industrial and IT advisories; HPE's security bulletins), read by the Vedette project and published signed in its " +
+		"feed releases on GitHub; the box never reads the makers' sites. Facts only: CVE ids, product names, affected and fixed versions " +
+		"and the link to the original advisory; never the advisory's text."
 
 	// advisoriesUnpublished is the Feeds page note of a pull that found no facts in the latest feed release before any were applied.
 	advisoriesUnpublished = "The Vedette project has not published the device makers' advisory facts yet; Vedette checks again at the next pull."

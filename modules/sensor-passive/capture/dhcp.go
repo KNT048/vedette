@@ -120,6 +120,20 @@ func dhcpOS(vc string) string {
 	return ""
 }
 
+// msftVendorClass is the vendor class (option 60) Windows' own DHCP client sends, byte for byte, on every Windows since 2000,
+// client and server alike.
+const msftVendorClass = "MSFT 5.0"
+
+// dhcpWindowsKind is the type a DHCP client's vendor class says (vc as sent, never cleaned): "pc" for exactly the vendor class of
+// Windows' own DHCP client, "" for anything else ("MSFT 5.0 XBOX", "MSFT 98", any other spelling). A Windows server on DHCP sends the
+// same class, so this is a hint the inventory ranks below every other type (ConfWindowsKind, inventory INV-69).
+func dhcpWindowsKind(vc string) string {
+	if vc == msftVendorClass {
+		return "pc"
+	}
+	return ""
+}
+
 // trimNUL drops the trailing NULs some clients add to option 12.
 func trimNUL(s string) string {
 	for len(s) > 0 && s[len(s)-1] == 0 {

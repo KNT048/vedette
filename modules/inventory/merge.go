@@ -4,6 +4,9 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/knt048/vedette/content/devicetypes"
+	"github.com/knt048/vedette/core/observe"
 )
 
 // sourceRank orders the sources (DATA_MODEL 5.1 (2)): manual = declared > agent > snmp > nmap = scan > passive. A declared OS (the
@@ -141,7 +144,37 @@ func winners(list []obs) map[string]obs {
 			best[o.field] = o
 		}
 	}
+	keepGateway(list, best)
 	return best
+}
+
+// keepGateway (INV-69): when the Windows hint wins the type (windowsHint), a type of any source that acts as a router or a firewall wins
+// instead, the best of them: a gateway that passes a Windows frame on under its own MAC is never typed pc or server by it.
+func keepGateway(list []obs, best map[string]obs) {
+	k, ok := best["kind"]
+	if !ok || !windowsHint(k) {
+		return
+	}
+	for _, o := range list {
+		if o.field != "kind" || !gatewayKind(o.value) {
+			continue
+		}
+		if g := best["kind"]; windowsHint(g) || better(o, g) {
+			best["kind"] = o
+		}
+	}
+}
+
+// windowsHint says the observation is the type a passive sensor reads from a Windows DHCP client or browse announcement
+// (observe.WindowsHintConfidence, sensor-passive INV-16): pc or server at that confidence or below.
+func windowsHint(o obs) bool {
+	return o.field == "kind" && o.source == "passive" && (o.value == "pc" || o.value == "server") && o.confidence <= observe.WindowsHintConfidence
+}
+
+// gatewayKind says the type acts as a router or a firewall (a modem, a VPN gateway too).
+func gatewayKind(kind string) bool {
+	a := devicetypes.ActsAs(kind)
+	return a == "router" || a == "firewall"
 }
 
 // fold lower-cases, strips accents (Vietnamese included) and turns every other character into one space:

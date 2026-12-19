@@ -308,11 +308,11 @@ func mgmtFromEth(name string, e netplanEth) (NetplanMgmt, error) {
 // and only the file 90-vedette.yaml in them.
 var netplanDirs = []string{"etc/netplan", "run/netplan", "lib/netplan"}
 
-// CheckBackend is the backend half of the Check of net.apply: 412 net_backend_unsupported
-// when netplan is missing, when any netplan file other than the host's own exists, or when
-// another network tool (ifupdown, NetworkManager) configures the box's cards. The host never
-// reads the other netplan files; it only lists the directories. Its own file must be a regular
-// file: a symlink at that name is refused too. It only reads.
+// CheckBackend is the backend half of the Check of net.apply and net.restore: 412 net_backend_unsupported unless the box's
+// management state is own_file (netManagement): the leave marker, netplan missing, any netplan file other than the host's own,
+// another network tool (ifupdown, NetworkManager) that configures the box's cards, or a box the host never took over (no own
+// 90-vedette.yaml, no installer marker) each refuse. The host never reads the other netplan files here; it only lists the
+// directories. Its own file must be a regular file: a symlink at that name is refused too. It only reads.
 func (o *Ops) CheckBackend() *server.Refusal {
 	if u, msg := o.netBackend(); u != nil {
 		return refuse412("net_backend_unsupported", msg)
@@ -320,15 +320,40 @@ func (o *Ops) CheckBackend() *server.Refusal {
 	return nil
 }
 
-// netBackend is what CheckBackend decides, for GET /v1/state/net too: nil when the host may change the network, otherwise why
-// not and the sentence of the refusal. netplan must accept the host (netplanBackend), and no other tool may configure a card: a
-// netplan file of the host's next to an ifupdown stanza or NetworkManager gives the card two configurations (two addresses, two
-// default routes). It only reads.
+// leaveMarker is the file an administrator puts on a test machine whose network the host must never change (a machine reached over
+// SSH whose connection nobody may cut). The host and the installer never write or remove it.
+const leaveMarker = "etc/vedette-leave-network"
+
+// leaveMarked says whether the leave marker is there. Anything at the name counts, a link or a folder too: the marker only ever
+// takes rights away.
+func (o *Ops) leaveMarked() bool {
+	_, err := os.Lstat(o.path(leaveMarker))
+	return err == nil
+}
+
+// netBackend is what CheckBackend decides, for GET /v1/state/net too: nil when the host may change the network (the management
+// state own_file), otherwise why not and the sentence of the refusal. The leave marker comes first; then netplan must accept the
+// host (netplanBackend), no other tool may configure a card (a netplan file of the host's next to an ifupdown stanza or
+// NetworkManager gives the card two configurations: two addresses, two default routes), and the host must have taken the network
+// over (handedOver): on a box with empty netplan folders the card is set by something the host does not write for (a file in
+// /etc/systemd/network, cloud-init, the boot command line), and a 90-vedette.yaml next to it would configure the card twice. It
+// only reads.
 func (o *Ops) netBackend() (*api.NetUnmanaged, string) {
+	if o.leaveMarked() {
+		return &api.NetUnmanaged{Reason: api.NetUnmanagedLeft, Files: []string{}},
+			"This machine carries /" + leaveMarker + " (a test machine): Vedette does not change its management card, its DNS servers or its network file."
+	}
 	if u, msg := o.netplanBackend(); u != nil {
 		return u, msg
 	}
-	return o.otherNetTool()
+	if u, msg := o.otherNetTool(); u != nil {
+		return u, msg
+	}
+	if !o.handedOver() {
+		return &api.NetUnmanaged{Reason: api.NetUnmanagedNoNetplan, Files: []string{}},
+			"netplan holds no network file on this machine, so something else sets its network. The host changes the management address only where its own netplan file sets it."
+	}
+	return nil, ""
 }
 
 // nmEnabledLink is the link systemctl enable leaves for NetworkManager (Ubuntu and Debian install the unit WantedBy=multi-user.target).
@@ -345,19 +370,11 @@ const nmEnabledLink = "etc/systemd/system/multi-user.target.wants/NetworkManager
 //     there the SPAN card and Restore go through net.apply's netplan and must keep working.
 func (o *Ops) otherNetTool() (*api.NetUnmanaged, string) {
 	because := func(reason string) *api.NetUnmanaged { return &api.NetUnmanaged{Reason: reason, Files: []string{}} }
-	if o.ifupInstalled() {
-		ifaces, err := o.d.Interfaces()
-		if err != nil {
+	if card, listed := o.ifupdownListsCard(nil); listed {
+		if card == "" {
 			return because(api.NetUnmanagedIfupdown), "ifupdown is installed and the host cannot list the network cards to rule out that it configures them."
 		}
-		for _, h := range ifaces {
-			if h.Loopback || !validIfaceName(h.Name) {
-				continue
-			}
-			if lst, err := o.scanIfupdown(h.Name); err == nil && lst.Listed {
-				return because(api.NetUnmanagedIfupdown), "ifupdown configures the network card " + h.Name + " (/etc/network/interfaces). The host changes the management address only where netplan alone sets the network."
-			}
-		}
+		return because(api.NetUnmanagedIfupdown), "ifupdown configures the network card " + card + " (/etc/network/interfaces). The host changes the management address only where netplan alone sets the network."
 	}
 	if o.handedOver() {
 		return nil, ""

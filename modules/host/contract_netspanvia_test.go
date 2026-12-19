@@ -31,8 +31,10 @@ func TestContract_NetSpanVia_AnEmptyNetplanBoxIsSetThroughTheCardsOwner(t *testi
 	t.Parallel()
 	e := startSpan(t)
 	emptyNetplan(e)
-	if st := spanState(t, e); st.Unmanaged != nil || st.SpanVia != api.NetSpanViaSpan {
-		t.Fatalf("unmanaged %+v span_via %q", st.Unmanaged, st.SpanVia)
+	// net.apply is refused there (never handed over: something else sets the card); the SPAN card goes through its owner.
+	if st := spanState(t, e); st.Unmanaged == nil || st.Unmanaged.Reason != api.NetUnmanagedNoNetplan || st.SpanVia != api.NetSpanViaSpan ||
+		st.Management == nil || st.Management.State != api.NetManagementRecorded {
+		t.Fatalf("unmanaged %+v span_via %q management %+v", st.Unmanaged, st.SpanVia, st.Management)
 	}
 	e.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
 	if got, err := e.m.ReadRoot(spanFile); err != nil || got != spanFileEth1 {

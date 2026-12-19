@@ -471,7 +471,7 @@ func TestInstallSh_UninstallSavesTheCopiesOfRestoredFiles(t *testing.T) {
 		t.Fatalf("not saved:\n%s", out)
 	}
 	dest := filepath.Dir(filepath.Dir(saved[0]))
-	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(saved[0]), strings.Repeat("a", 64))); string(b) != "network: {}\n" { //nolint:gosec // a test path
+	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(saved[0]), strings.Repeat("a", 64))); string(b) != "network: {}\n" {
 		t.Fatalf("the copy %q", b)
 	}
 	if st, _ := os.Stat(dest); st.Mode().Perm() != 0o700 {

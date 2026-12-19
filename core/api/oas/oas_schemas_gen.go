@@ -17902,7 +17902,8 @@ type CoreGetCoreNetworkOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CoreGetCoreNetworkOKUnmanagedReason `json:"reason"`
 }
 
@@ -17929,7 +17930,8 @@ func (s *CoreGetCoreNetworkOKUnmanaged) SetReason(val CoreGetCoreNetworkOKUnmana
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CoreGetCoreNetworkOKUnmanagedReason string
 
 const (
@@ -32709,7 +32711,8 @@ type CorePostCoreNetworkBoxAddressForgetOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason `json:"reason"`
 }
 
@@ -32736,7 +32739,8 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanaged) SetReason(val CorePostC
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason string
 
 const (
@@ -34374,7 +34378,8 @@ type CorePostCoreNetworkManagementConfirmOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkManagementConfirmOKUnmanagedReason `json:"reason"`
 }
 
@@ -34401,7 +34406,8 @@ func (s *CorePostCoreNetworkManagementConfirmOKUnmanaged) SetReason(val CorePost
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkManagementConfirmOKUnmanagedReason string
 
 const (
@@ -36025,7 +36031,8 @@ type CorePostCoreNetworkManagementRestoreOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkManagementRestoreOKUnmanagedReason `json:"reason"`
 }
 
@@ -36052,7 +36059,8 @@ func (s *CorePostCoreNetworkManagementRestoreOKUnmanaged) SetReason(val CorePost
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkManagementRestoreOKUnmanagedReason string
 
 const (
@@ -37702,7 +37710,8 @@ type CorePostCoreNetworkManagementRevertOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkManagementRevertOKUnmanagedReason `json:"reason"`
 }
 
@@ -37729,7 +37738,8 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanaged) SetReason(val CorePostC
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkManagementRevertOKUnmanagedReason string
 
 const (
@@ -39353,7 +39363,8 @@ type CorePostCoreNetworkNoticeDismissOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkNoticeDismissOKUnmanagedReason `json:"reason"`
 }
 
@@ -39380,7 +39391,8 @@ func (s *CorePostCoreNetworkNoticeDismissOKUnmanaged) SetReason(val CorePostCore
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkNoticeDismissOKUnmanagedReason string
 
 const (
@@ -41004,7 +41016,8 @@ type CorePostCoreNetworkSpanReapplyOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkSpanReapplyOKUnmanagedReason `json:"reason"`
 }
 
@@ -41031,7 +41044,8 @@ func (s *CorePostCoreNetworkSpanReapplyOKUnmanaged) SetReason(val CorePostCoreNe
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkSpanReapplyOKUnmanagedReason string
 
 const (
@@ -42670,7 +42684,8 @@ type CorePostCoreNetworkSpanReleaseOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkSpanReleaseOKUnmanagedReason `json:"reason"`
 }
 
@@ -42697,7 +42712,8 @@ func (s *CorePostCoreNetworkSpanReleaseOKUnmanaged) SetReason(val CorePostCoreNe
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkSpanReleaseOKUnmanagedReason string
 
 const (
@@ -54654,7 +54670,8 @@ type CorePutCoreNetworkBoxAddressOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkBoxAddressOKUnmanagedReason `json:"reason"`
 }
 
@@ -54681,7 +54698,8 @@ func (s *CorePutCoreNetworkBoxAddressOKUnmanaged) SetReason(val CorePutCoreNetwo
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkBoxAddressOKUnmanagedReason string
 
 const (
@@ -56321,7 +56339,8 @@ type CorePutCoreNetworkInterfacesOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkInterfacesOKUnmanagedReason `json:"reason"`
 }
 
@@ -56348,7 +56367,8 @@ func (s *CorePutCoreNetworkInterfacesOKUnmanaged) SetReason(val CorePutCoreNetwo
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkInterfacesOKUnmanagedReason string
 
 const (
@@ -58045,7 +58065,8 @@ type CorePutCoreNetworkManagementOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkManagementOKUnmanagedReason `json:"reason"`
 }
 
@@ -58072,7 +58093,8 @@ func (s *CorePutCoreNetworkManagementOKUnmanaged) SetReason(val CorePutCoreNetwo
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkManagementOKUnmanagedReason string
 
 const (
@@ -59809,7 +59831,8 @@ type CorePutCoreNetworkNtpOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkNtpOKUnmanagedReason `json:"reason"`
 }
 
@@ -59836,7 +59859,8 @@ func (s *CorePutCoreNetworkNtpOKUnmanaged) SetReason(val CorePutCoreNetworkNtpOK
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkNtpOKUnmanagedReason string
 
 const (
@@ -61527,7 +61551,8 @@ type CorePutCoreNetworkSpanOKUnmanaged struct {
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-	// card of the box; network_manager = NetworkManager runs or is enabled.
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkSpanOKUnmanagedReason `json:"reason"`
 }
 
@@ -61554,7 +61579,8 @@ func (s *CorePutCoreNetworkSpanOKUnmanaged) SetReason(val CorePutCoreNetworkSpan
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
 // Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
-// card of the box; network_manager = NetworkManager runs or is enabled.
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkSpanOKUnmanagedReason string
 
 const (

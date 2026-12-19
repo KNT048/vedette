@@ -452,7 +452,7 @@ func TestCheckBackendRefusesWhereAnotherToolConfiguresTheCards(t *testing.T) {
 		mgmtDHCP  = loOnly + "\nallow-hotplug eth0\niface eth0 inet dhcp\n"
 		spanTaken = loOnly + "\n#vedette-taken# allow-hotplug eth1\n#vedette-taken# iface eth1 inet manual\n"
 	)
-	cards := []HostIface{{Name: "lo", Index: 1, Loopback: true}, {Name: "eth0", Index: 2}, {Name: "eth1", Index: 3}}
+	cards := []HostIface{{Name: "lo", Index: 1, Loopback: true}, {Name: "eth0", Index: 2}, {Name: "eth1", Index: 3}, {Name: "podman0", Index: 4}, {Name: "veth1a2b3c4d", Index: 5}}
 	for _, c := range []struct {
 		name  string
 		files map[string]string
@@ -473,6 +473,7 @@ func TestCheckBackendRefusesWhereAnotherToolConfiguresTheCards(t *testing.T) {
 		{"NetworkManager runs", map[string]string{"proc/731/comm": "NetworkManager\n", "proc/1/comm": "systemd\n"}, api.NetUnmanagedNetworkManager},
 		{"NetworkManager is enabled", map[string]string{"etc/systemd/system/multi-user.target.wants/NetworkManager.service": ""}, api.NetUnmanagedNetworkManager},
 		{"another process runs", map[string]string{"proc/731/comm": "systemd-network\n"}, ""},
+		{"NetworkManager installed, neither enabled nor running", map[string]string{"usr/sbin/NetworkManager": "", "usr/lib/systemd/system/NetworkManager.service": "", "proc/731/comm": "systemd\n"}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -496,20 +497,35 @@ func TestCheckBackendRefusesWhereAnotherToolConfiguresTheCards(t *testing.T) {
 			}
 		})
 	}
-	t.Run("a box handed over keeps its SPAN path when another tool appears", func(t *testing.T) {
-		t.Parallel()
-		o, root := newNetOps(t)
-		o.d.Interfaces = func() ([]HostIface, error) { return cards, nil }
-		put(t, root, "usr/sbin/netplan", "#!/bin/sh\n")
-		put(t, root, "etc/netplan/90-vedette.yaml", "x")
-		put(t, root, "proc/731/comm", "NetworkManager\n")
-		if u, _ := o.netBackend(); u == nil || u.Reason != api.NetUnmanagedNetworkManager {
-			t.Fatalf("netBackend = %+v", u)
-		}
-		if !o.spanByNetplan() {
-			t.Fatal("the SPAN card left net.apply because NetworkManager runs")
-		}
-	})
+	// A box handed over (the host's file, or only the installer's marker) that later gets NetworkManager stays the host's: its netplan
+	// file renders the cards for networkd and netplan tells NetworkManager to leave them. An ifupdown stanza of a card is still refused.
+	for _, handed := range []string{"etc/netplan/90-vedette.yaml", netplanHandoverMarker} {
+		t.Run("handed over by "+handed, func(t *testing.T) {
+			t.Parallel()
+			for _, c := range []struct {
+				name  string
+				files map[string]string
+				want  string
+			}{
+				{"NetworkManager runs and is enabled", map[string]string{"proc/731/comm": "NetworkManager\n", nmEnabledLink: ""}, ""},
+				{"ifupdown lists the management card", map[string]string{"usr/sbin/ifup": "", "etc/network/interfaces": mgmtDHCP}, api.NetUnmanagedIfupdown},
+			} {
+				o, root := newNetOps(t)
+				o.d.Interfaces = func() ([]HostIface, error) { return cards, nil }
+				put(t, root, "usr/sbin/netplan", "#!/bin/sh\n")
+				put(t, root, handed, "x")
+				for rel, text := range c.files {
+					put(t, root, rel, text)
+				}
+				if u, _ := o.netBackend(); (c.want == "" && u != nil) || (c.want != "" && (u == nil || u.Reason != c.want)) {
+					t.Fatalf("%s: netBackend = %+v, want %q", c.name, u, c.want)
+				}
+				if !o.spanByNetplan() {
+					t.Fatalf("%s: the SPAN card left net.apply", c.name)
+				}
+			}
+		})
+	}
 	t.Run("the cards cannot be listed", func(t *testing.T) {
 		t.Parallel()
 		o, root := newNetOps(t)

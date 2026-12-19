@@ -557,6 +557,48 @@ func TestContract_NetRestore_AMissingFileComesBackByteForByteWithNothingApplied(
 	}
 }
 
+// A box handed over to the host that later gets NetworkManager (an admin tool pulls it in): the host's netplan file renders the
+// cards for networkd, so the box stays the host's. Restore and a SPAN change still go through, and the state does not call it unmanaged.
+// An ifupdown stanza of a card next to the host's file is two configurations of that card: Restore is refused, naming ifupdown.
+func TestContract_NetRestore_OnAHandedOverBoxNetworkManagerDoesNotStandInTheWayButIfupdownDoes(t *testing.T) {
+	t.Parallel()
+	t.Run("NetworkManager runs and is enabled", func(t *testing.T) {
+		t.Parallel()
+		n := startHanded(t)
+		n.m.WriteRoot("proc/731/comm", "NetworkManager\n")
+		n.m.WriteRoot("etc/systemd/system/multi-user.target.wants/NetworkManager.service", "")
+		rec := n.record(t)
+		n.removeEtc(t)
+		if st := n.state(t); st.Unmanaged != nil || st.SpanVia != api.NetSpanViaApply || st.NetDrift == nil || !st.NetDrift.Restorable {
+			t.Fatalf("state/net unmanaged %+v span_via %q drift %+v", st.Unmanaged, st.SpanVia, st.NetDrift)
+		}
+		n.final(t, "net.restore", n.restoreArgs(t), api.StatusSucceeded, "")
+		if n.etc() != rec.Text {
+			t.Fatalf("the file after Restore: %q", n.etc())
+		}
+		n.applyFinal(t, staticArgs("10.0.0.5/24", "10.0.0.1", span("eth1")), api.StatusSucceeded, "")
+		if etc := n.etc(); !strings.Contains(etc, "eth1:") {
+			t.Fatalf("/etc after a SPAN change: %q", etc)
+		}
+	})
+	t.Run("ifupdown lists the management card", func(t *testing.T) {
+		t.Parallel()
+		n := startHanded(t)
+		n.m.WriteRoot("usr/sbin/ifup", "")
+		n.m.WriteRoot("etc/network/interfaces", "auto lo\niface lo inet loopback\n\nallow-hotplug eth0\niface eth0 inet dhcp\n")
+		n.removeEtc(t)
+		d := n.drift(t)
+		if d == nil || d.Restorable || d.Reason != api.NetDriftBackend {
+			t.Fatalf("drift %+v", d)
+		}
+		ce := n.refusedWith(t, "net.restore", n.restoreArgs(t), http.StatusPreconditionFailed, api.CodeNetBackendUnsupported)
+		if !strings.Contains(ce.Message, "ifupdown configures the network card eth0") || strings.Contains(ce.Message, "Another network file") {
+			t.Fatalf("message %q", ce.Message)
+		}
+		n.gone(t, etcNetplan)
+	})
+}
+
 func TestContract_NetRestore_AnEditedFileIsKeptAsACopyAndTheCopiesAreCappedAtThree(t *testing.T) {
 	t.Parallel()
 	n := startHanded(t)

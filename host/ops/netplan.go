@@ -338,8 +338,11 @@ const nmEnabledLink = "etc/systemd/system/multi-user.target.wants/NetworkManager
 //   - ifupdown, when it is installed (/usr/sbin/ifup; a stanza without it configures nothing) and its files list a card of the box
 //     other than loopback. The scan is netscan.go's, fail-closed: ifupdown2, a mapping, an include it cannot follow or a file it cannot
 //     read count as "listed". The stanzas the host took over for the SPAN card are commented out with its marker and do not count.
-//   - NetworkManager, when it runs or is enabled: it takes any card no file of its own leaves unmanaged, and on a box without netplan
-//     files nothing tells it to leave the management card to networkd. The installer refuses the hand-over for the same reason.
+//   - NetworkManager, when it runs or is enabled on a box that was never handed over: it takes any card no file of its own leaves
+//     unmanaged, and on a box without netplan files nothing tells it to leave the management card to networkd. The installer refuses the
+//     hand-over for the same reason. On a box handed over (handedOver) the host's netplan file renders the card for networkd and
+//     netplan tells NetworkManager to leave it alone, so NetworkManager installed later (Cockpit pulls it in) does not stop the host:
+//     there the SPAN card and Restore go through net.apply's netplan and must keep working.
 func (o *Ops) otherNetTool() (*api.NetUnmanaged, string) {
 	because := func(reason string) *api.NetUnmanaged { return &api.NetUnmanaged{Reason: reason, Files: []string{}} }
 	if o.ifupInstalled() {
@@ -355,6 +358,9 @@ func (o *Ops) otherNetTool() (*api.NetUnmanaged, string) {
 				return because(api.NetUnmanagedIfupdown), "ifupdown configures the network card " + h.Name + " (/etc/network/interfaces). The host changes the management address only where netplan alone sets the network."
 			}
 		}
+	}
+	if o.handedOver() {
+		return nil, ""
 	}
 	if _, err := os.Lstat(o.path(nmEnabledLink)); err == nil || o.processRuns("NetworkManager") {
 		return because(api.NetUnmanagedNetworkManager), "NetworkManager runs on this machine. The host changes the management address only where netplan alone sets the network."
@@ -434,6 +440,12 @@ func (o *Ops) spanByNetplan() bool {
 	if u, _ := o.netplanBackend(); u != nil {
 		return false
 	}
+	return o.handedOver()
+}
+
+// handedOver says whether the host has taken the network over: its own 90-vedette.yaml as a regular file or the installer's
+// hand-over marker. It does not ask whether netplan accepts the host (netplanBackend).
+func (o *Ops) handedOver() bool {
 	for _, p := range []string{netplanDirs[0] + "/" + netplanName, netplanHandoverMarker} {
 		if st, err := os.Lstat(o.path(p)); err == nil && st.Mode().IsRegular() {
 			return true

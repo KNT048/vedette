@@ -85,6 +85,15 @@ func (s *Service) SetAssignments(ctx context.Context, who string, in Assignments
 				return fmt.Errorf("ai: save assignment: %w", err)
 			}
 		}
+		var changed []Job // a job routed to another profile: its provider's refusals may end
+		for _, j := range Jobs() {
+			if asg.Jobs[j] != cur.assign.Jobs[j] {
+				changed = append(changed, j)
+			}
+		}
+		if err := adminRearm(ctx, tx, changed, now); err != nil {
+			return err
+		}
 		if err := upsertSetting(ctx, tx, "assign", struct {
 			InternalOnly bool `json:"internal_only"`
 		}{asg.InternalOnly}, now, who); err != nil {

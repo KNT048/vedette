@@ -392,8 +392,9 @@ func (s *Service) AutoFirstMatch(ctx context.Context) bool {
 
 // firstDue is one line to ask about, with its question.
 type firstDue struct {
-	ask firstAsk
-	q   AskQuery
+	ask   firstAsk
+	q     AskQuery
+	alone bool // a call of its own: the ledger asks for it (a batch it was in was refused in a way one line may cause)
 }
 
 // firstMatch asks the AI about the lines of asks the ledger lets it ask (once per key), stores what the box verified, and matches again
@@ -436,8 +437,7 @@ func (s *Service) firstMatch(ctx context.Context, asks []firstAsk, devices map[f
 	scrub := newScrubber(private, nil)
 	linked, streak := 0, 0
 	touched := map[string]bool{}
-	for start := 0; start < len(due); start += firstMatchBatch {
-		batch := due[start:min(start+firstMatchBatch, len(due))]
+	for _, batch := range firstBatches(due) {
 		req := FirstMatchRequest{}
 		for k, d := range batch {
 			req.Items = append(req.Items, FirstMatchItem{Index: k + 1, Maker: scrub.clean(d.ask.maker), Product: scrub.clean(cmpNonEmpty(d.ask.display, d.ask.product)),
@@ -499,7 +499,29 @@ func (s *Service) firstAsks(ctx context.Context, due []firstDue) ([]firstDue, er
 	if err != nil {
 		return nil, err
 	}
+	for i := range due {
+		due[i].alone = states[due[i].q.Item].Alone
+	}
 	return slices.DeleteFunc(due, func(d firstDue) bool { return !states[d.q.Item].Due }), nil
+}
+
+// firstBatches cuts due into calls of firstMatchBatch lines, a line the ledger asks alone in a call of its own.
+func firstBatches(due []firstDue) [][]firstDue {
+	var out [][]firstDue
+	var cur []firstDue
+	for _, d := range due {
+		if d.alone {
+			out = append(out, []firstDue{d})
+			continue
+		}
+		if cur = append(cur, d); len(cur) == firstMatchBatch {
+			out, cur = append(out, cur), nil
+		}
+	}
+	if len(cur) > 0 {
+		out = append(out, cur)
+	}
+	return out
 }
 
 // verifyFirst is the rows the box keeps of the AI's answer for a batch: the name only when NVD's CPE dictionary has it, each CVE with

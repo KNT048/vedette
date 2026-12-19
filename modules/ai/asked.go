@@ -133,6 +133,41 @@ func AskFailDeterministic(f string) bool {
 	return slices.Contains([]string{failCutOff, failBadFormat, failHookAnswer, failRunLimit, failRefused, failNotKept}, f)
 }
 
+// adminRearm runs in the write of an administrator's change to the jobs' providers (a profile saved: its key, model or address; the
+// routing of a job): the change is what can end a provider's refusal of the request or of the account. For each of jobs it makes due
+// once the failed questions the provider refused (request_refused, final ones too; their tries stay, so one more refusal is final
+// again) and lifts the job's provider hold (askHoldSteps).
+func adminRearm(ctx context.Context, tx *sql.Tx, jobs []Job, now time.Time) error {
+	var kinds []any
+	for _, k := range askKinds {
+		if slices.Contains(jobs, k.job()) {
+			kinds = append(kinds, string(k))
+		}
+	}
+	ts := store.FormatTS(now.UTC())
+	if len(kinds) > 0 {
+		if _, err := tx.ExecContext(ctx, `UPDATE ai_asked SET next_at = ? WHERE state = 'failed' AND fail = ? AND (next_at IS NULL OR next_at > ?) AND kind IN (?`+
+			strings.Repeat(", ?", len(kinds)-1)+`)`, append([]any{ts, failRequest, ts}, kinds...)...); err != nil {
+			return fmt.Errorf("ai: mark the refused questions of the changed jobs: %w", err)
+		}
+	}
+	holds, err := readHolds(ctx, tx)
+	if err != nil {
+		return err
+	}
+	lifted := false
+	for _, j := range jobs {
+		if _, ok := holds[string(j)]; ok {
+			delete(holds, string(j))
+			lifted = true
+		}
+	}
+	if !lifted {
+		return nil
+	}
+	return upsertSetting(ctx, tx, askHoldKey, holds, now, "system")
+}
+
 // askBuildKey keeps, in ai_setting, the build that last started (askNewBuild).
 const askBuildKey = "ask_build"
 
@@ -296,9 +331,11 @@ func decide(r *askRow, have bool, now time.Time, profile string) AskState {
 			st.Due = true
 		}
 		// a batch that failed in a way one item may cause is asked again item by item: a deterministic failure once, a hook's refusal
-		// of the item's own text each time, so one item never holds the others back. A provider's refusal of the request is the
-		// request's (its schema or parameters), the same for every item: the batch waits together.
-		st.Alone = AskFailDeterministic(x.fail) && x.nextAt != nil || x.fail == failHookAsk
+		// of the item's own text each time, so one item never holds the others back. A provider's refusal of the request is most often
+		// the request's (its schema or parameters), the same for every item: the batch waits together, and only its last try is item by
+		// item, so an item whose content the provider refuses (a content filter, a prompt over a limit) goes final alone.
+		st.Alone = AskFailDeterministic(x.fail) && x.nextAt != nil || x.fail == failHookAsk ||
+			x.fail == failRequest && x.nextAt != nil && x.tries == askMaxTries-1
 	}
 	return st
 }
@@ -671,7 +708,26 @@ type askOutcome struct {
 // providerRefusal says an attempt's error is a provider's refusal before any answer: nothing was produced, so nothing was paid.
 func providerRefusal(err error) bool {
 	return errors.Is(err, provider.ErrAuth) || errors.Is(err, provider.ErrRateLimited) || errors.Is(err, provider.ErrServer) ||
-		errors.Is(err, provider.ErrNetwork) || errors.Is(err, provider.ErrNoWorkspace)
+		errors.Is(err, provider.ErrNetwork) || errors.Is(err, provider.ErrNoWorkspace) || accountState(err)
+}
+
+// accountWords are the words of a provider's 4xx about the account or the key rather than the request: Anthropic's "Your credit balance
+// is too low", Gemini's "API key not valid" (API_KEY_INVALID), OpenAI's insufficient_quota, a gateway's billing message.
+var accountWords = []string{"credit balance", "credits", "billing", "quota", "payment", "api key", "api_key", "apikey"}
+
+// accountState says a request refusal (a 4xx the client calls ErrRequest) is the state of the provider's account or model, not of the
+// request: 402 Payment Required, 404 (the model was retired or renamed), or a message about credits, billing, quota or the API key. It
+// holds the job as a key or rate problem does (askHold) and counts no try of the questions: an administrator fixes it on the profile.
+func accountState(err error) bool {
+	var pe *provider.Error
+	if !errors.As(err, &pe) || !errors.Is(err, provider.ErrRequest) || provider.Started(err) {
+		return false
+	}
+	if pe.Status == http.StatusPaymentRequired || pe.Status == http.StatusNotFound {
+		return true
+	}
+	m := strings.ToLower(pe.Message)
+	return slices.ContainsFunc(accountWords, func(w string) bool { return strings.Contains(m, w) })
 }
 
 // callOutcome sorts a call that failed with err after the router returned res: whether a request reached the provider and could have
@@ -685,7 +741,7 @@ func callOutcome(err error, res CallResult) askOutcome {
 		}
 		sent = true
 		switch {
-		case errors.Is(a.Err, provider.ErrRequest) && !provider.Started(a.Err):
+		case errors.Is(a.Err, provider.ErrRequest) && !provider.Started(a.Err) && !accountState(a.Err):
 			request = true
 		case a.Err == nil || !providerRefusal(a.Err) || provider.Started(a.Err):
 			// an answer, a timeout, a response that could not be read, the model's refusal, an answer cut mid-stream (a refusal's kind

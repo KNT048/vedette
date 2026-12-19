@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -16,5 +17,20 @@ func TestAskHeldOf_ARequestRefusalIsNotAHookRefusal(t *testing.T) {
 		if h, ok := askHeldOf(AskState{Fail: fail, Final: true}, now); !ok || h.Reason != want || !h.Until.IsZero() {
 			t.Errorf("%s final: %+v %v, want %s with no time", fail, h, ok, want)
 		}
+	}
+}
+
+// A line the ledger asks alone goes in a call of its own; the others still go five to a call.
+func TestFirstBatches_ALineAskedAloneHasACallOfItsOwn(t *testing.T) {
+	var due []firstDue
+	for i := range 7 {
+		due = append(due, firstDue{q: AskQuery{Item: string(rune('a' + i))}, alone: i == 2})
+	}
+	var sizes []int
+	for _, b := range firstBatches(due) {
+		sizes = append(sizes, len(b))
+	}
+	if !slices.Equal(sizes, []int{1, 5, 1}) {
+		t.Errorf("calls of %v lines, want [1 5 1]: the alone line by itself, five, then the rest", sizes)
 	}
 }

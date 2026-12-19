@@ -3,6 +3,7 @@ package ai_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -408,5 +409,141 @@ func TestAsked_ARequestTheProviderRefusedIsNotSentAgainOnEveryPass(t *testing.T)
 	a.fake.setAnswer(`{"items":[{"index":1,"cpe_vendor":"hp","cpe_product":"ilo","cves":[],"reason":"x"},{"index":2,"cpe_vendor":"","cpe_product":"","cves":[],"reason":"x"}]}`)
 	if err := check(); err != nil || a.fake.total() != 4 {
 		t.Fatalf("the new build's try: %v, %d calls", err, a.fake.total())
+	}
+}
+
+// A provider's 4xx about the account or the model (credits run out, a key the provider no longer takes, a retired model, a payment
+// required) is the provider's state, not the request's: it holds the job like a key or rate problem and counts no try of the question,
+// so the question is asked again once the hold ends, never left final by an empty account.
+func TestAsked_AnAccountRefusalHoldsTheJobAndCountsNoTry(t *testing.T) {
+	for _, e := range []*provider.Error{
+		{Kind: provider.ErrRequest, Status: 400, Message: "Your credit balance is too low to access the API. Please go to Plans & Billing to upgrade or purchase credits."},
+		{Kind: provider.ErrRequest, Status: 400, Message: "API key not valid. Please pass a valid API key."},
+		{Kind: provider.ErrRequest, Status: 402, Message: "Insufficient credits"},
+		{Kind: provider.ErrRequest, Status: 404, Message: "model: claude-old-1"},
+	} {
+		a := newAPI(t)
+		a.withProfile()
+		a.fake.failWith("Claude", e)
+		q := planAsk("account-"+e.Message, "A", true)
+		if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+			t.Fatalf("%d %q: the provider refused", e.Status, e.Message)
+		}
+		if st := askState(t, a, a.svc, q[0]); st.Known || !st.Due {
+			t.Errorf("%d %q: %+v, want the question given back with no try", e.Status, e.Message, st)
+		}
+		n := a.fake.total()
+		_, err := a.svc.RunJob(a.ctx(), askedPlanSpec(planAsk("other-"+e.Message, "A", true)))
+		if !errors.Is(err, ai.ErrAskHeld) || a.fake.total() != n {
+			t.Errorf("%d %q: the next background call: %v, want the job held and nothing sent", e.Status, e.Message, err)
+		}
+	}
+}
+
+// An administrator who saves the profile a job runs on, or routes the job, may have ended a refusal of the request (a model the
+// provider took back, a key, an address): the job's refused questions, final ones too, are asked once more. Another job's are not.
+func TestAsked_AProfileSaveOrARoutingAsksTheRefusedQuestionsOnceMore(t *testing.T) {
+	a := newAPI(t)
+	id := a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrRequest, Status: 400, Message: "max_tokens: 64000 > 32000"})
+	q := planAsk("refused-final", "A", true)
+	for range 3 {
+		_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+		a.clock.Add(7 * time.Hour)
+	}
+	if st := askState(t, a, a.svc, q[0]); !st.Final || st.Fail != "request_refused" {
+		t.Fatalf("three refusals: %+v, want final", st)
+	}
+	a.want("PUT", "/ai/profiles/"+id, "admin", noKey(cloudBody("Claude", keyA)), 200, "")
+	if st := askState(t, a, a.svc, q[0]); !st.Due {
+		t.Fatalf("after the profile was saved: %+v, want due once", st)
+	}
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	if st := askState(t, a, a.svc, q[0]); !st.Final {
+		t.Fatalf("refused once more: %+v, want final again", st)
+	}
+	other := a.addProfile(cloudBody("Other", keyB))["id"].(string)
+	a.want("PUT", "/ai/assignments", "admin", `{"internal_only":false,"jobs":{"explain-finding":{"primary":"`+id+`","fallback":null},"cve-news":{"primary":"`+other+`","fallback":null}}}`, 200, "")
+	if st := askState(t, a, a.svc, q[0]); st.Due {
+		t.Fatalf("another job was routed: %+v, want this job's question still final", st)
+	}
+	a.want("PUT", "/ai/assignments", "admin", `{"internal_only":false,"jobs":{"explain-finding":{"primary":"`+id+`","fallback":"`+other+`"},"cve-news":{"primary":"`+other+`","fallback":null}}}`, 200, "")
+	if st := askState(t, a, a.svc, q[0]); !st.Due {
+		t.Errorf("after the job was routed: %+v, want due once", st)
+	}
+}
+
+// A batch the provider refuses for one item's content waits together twice; its last try is item by item, so the four other items are
+// answered and only the item the provider refuses goes final.
+func TestAsked_ABatchRefusedForOneItemIsolatesItOnTheLastTry(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":100}`, 200, "")
+	var items []ai.FirstMatchItem
+	for i := 1; i <= 5; i++ {
+		p := fmt.Sprintf("Router %d", i)
+		if i == 3 {
+			p = "Router FILTERED"
+		}
+		items = append(items, ai.FirstMatchItem{Index: i, Maker: "Acme", Product: p, Version: "1.0", Kind: "router", Ask: freshAsk(ai.AskFirstMatch)})
+	}
+	a.fake.answerFor = func(req provider.Request) (provider.Response, error) {
+		text := req.System
+		for _, m := range req.Messages {
+			text += m.Text
+		}
+		if strings.Contains(text, "FILTERED") {
+			return provider.Response{}, &provider.Error{Kind: provider.ErrRequest, Status: 400, Message: "The response was filtered due to the prompt triggering content management policy"}
+		}
+		var rs []string
+		for i := 1; i <= 5; i++ {
+			if strings.Contains(text, fmt.Sprintf("Router %d", i)) {
+				rs = append(rs, fmt.Sprintf(`{"index":%d,"cpe_vendor":"","cpe_product":"","cves":[],"reason":"x"}`, i))
+			}
+		}
+		return provider.Response{Text: `{"items":[` + strings.Join(rs, ",") + `]}`, Usage: provider.Usage{InputTokens: 10, OutputTokens: 5}, Stop: provider.StopEnd}, nil
+	}
+	pass := func() { // a scheduler's pass: what the ledger lets it ask, a batch, or each item alone when the ledger says so
+		var due, alone []ai.FirstMatchItem
+		for _, it := range items {
+			if st := askState(t, a, a.svc, *it.Ask); st.Due && st.Alone {
+				alone = append(alone, it)
+			} else if st.Due {
+				due = append(due, it)
+			}
+		}
+		calls := [][]ai.FirstMatchItem{}
+		if len(due) > 0 {
+			calls = append(calls, due)
+		}
+		for _, it := range alone {
+			calls = append(calls, []ai.FirstMatchItem{it})
+		}
+		for _, c := range calls {
+			if _, err := a.svc.CheckFirstMatch(a.ctx(), "system", c); err == nil {
+				var as []ai.Asked
+				for _, it := range c {
+					as = append(as, it.Ask.Asked)
+				}
+				_ = a.svc.AskDone(a.ctx(), as)
+			}
+		}
+	}
+	pass()
+	a.clock.Add(time.Hour + time.Minute)
+	pass()
+	if n := a.fake.total(); n != 2 {
+		t.Fatalf("%d calls after two passes, want the batch twice", n)
+	}
+	a.clock.Add(6*time.Hour + time.Minute)
+	pass()
+	if n := a.fake.total(); n != 7 {
+		t.Fatalf("%d calls after the last try, want 2 + 5 alone", n)
+	}
+	for _, it := range items {
+		st := askState(t, a, a.svc, *it.Ask)
+		if it.Index == 3 && !st.Final || it.Index != 3 && !st.Kept {
+			t.Errorf("item %d: %+v, want only the filtered one final and the others kept", it.Index, st)
+		}
 	}
 }

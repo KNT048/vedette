@@ -424,7 +424,7 @@ func (o *Ops) nmSnapshot(keep bool) (map[string]snapFile, error) {
 				if st != fileOK {
 					return fmt.Errorf("ops: /%s/%s is not a plain readable file", rel, n)
 				}
-				if rel == netplanEtcDir && o.isMovedSpanProfile(n, b) {
+				if (rel == netplanEtcDir && o.isMovedSpanProfile(n, b)) || (rel == nmEtcProfiles && o.isVedetteNMProfile(b)) {
 					continue
 				}
 				mode, uid, gid, err := fileOwner(r, n)

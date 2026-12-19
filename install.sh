@@ -935,6 +935,18 @@ netplan_needed() {
 	return 0
 }
 
+# unrecorded90_note: a 90-vedette.yaml of the host's that no hand-over recorded (an earlier release wrote it without the installer's
+# marker) is not removed by the uninstall, which cannot tell whether it is the only setting of its card: one line says so, and why.
+unrecorded90_note() {
+	ours="$NETPLAN_DIR/90-vedette.yaml"
+	own_file_header "$ours" "$HOST_HEADER" || return 0
+	# shellcheck disable=SC2046 # two words: the card and its address
+	set -- $(vedette_card "$ours")
+	msg="network: $ours stays: Vedette wrote it, but no record of a hand-over says what it replaced, so removing it could leave ${1:-the management card} without an address after the next restart. Remove it yourself once something else sets the card."
+	if have netplan; then msg="$msg netplan.io stays installed: it reads that file at every start."; fi
+	say "$msg"
+}
+
 # netplan_message says what restore_netplan did.
 netplan_message() {
 	if [ -n "$restored" ]; then
@@ -1935,6 +1947,8 @@ do_uninstall() {
 		if netplan_changed; then
 			restore_netplan
 			netplan_message
+		else
+			unrecorded90_note
 		fi
 		rm -f "$CLOUD_FILE"
 	else

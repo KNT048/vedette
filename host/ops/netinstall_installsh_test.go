@@ -629,3 +629,36 @@ func TestInstallSh_RevertTrialUndoesAChangeThatWaitsForConfirmation(t *testing.T
 		t.Fatalf("trials stayed: %v", left)
 	}
 }
+
+// A 90-vedette.yaml of the host's that no hand-over recorded (an earlier release wrote it without the installer's marker): the full
+// uninstall keeps it, and says so in one line with the card and why; a box without such a file hears nothing.
+func TestInstallSh_AnUnrecordedVedetteNetplanFileIsKeptWithOneLine(t *testing.T) {
+	dir, bin := t.TempDir(), t.TempDir()
+	fakeProgram(t, bin, "netplan", "exit 0\n")
+	run := func() string {
+		t.Helper()
+		out, err := runInstallShFns(t, bin, []string{"NETPLAN_DIR=" + dir, "HOST_HEADER=# Written by vedette-host. Do not edit: the host rewrites this file."},
+			[]string{"unrecorded90_note", "own_file_header", "vedette_card"}, "unrecorded90_note")
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return out
+	}
+	if out := run(); out != "" {
+		t.Fatalf("no file, yet: %q", out)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "90-vedette.yaml"), []byte(hostNetplanDHCP), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := run()
+	if !strings.Contains(out, "network: "+dir+"/90-vedette.yaml stays: Vedette wrote it, but no record of a hand-over says what it replaced, so removing it could leave eth0 without an address") ||
+		!strings.Contains(out, "netplan.io stays installed") || strings.Count(out, "\n") != 1 {
+		t.Fatalf("%q", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "90-vedette.yaml")); err != nil {
+		t.Fatal("the file went")
+	}
+	if !strings.Contains(installShFunc(t, "do_uninstall"), "\t\telse\n\t\t\tunrecorded90_note\n") {
+		t.Fatal("the full uninstall does not say it")
+	}
+}

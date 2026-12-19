@@ -141,7 +141,8 @@
       "late": "Last matched {{ago}}",
       "running": "Matching…",
       "rematch": "Rematch now",
-      "busy": "Already matching",
+      "queued": "Rematch queued: runs right after this pass",
+      "queuedEta": "Rematch queued: runs right after this pass (about {{n}} min)",
       "notStarted": "Matching cannot start now",
       "failed": "Could not start matching"
     },

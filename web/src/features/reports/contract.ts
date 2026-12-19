@@ -221,6 +221,7 @@ export const ReportDetections = z.object({
 })
 export const ReportCoverage = z.object({
   devices: z.number().int(), with_agent: z.number().int(), not_added: z.number().int(),
+  cannot_check: z.number().int().min(1).optional().describe("Added devices Vedette can't check yet: matched, and nothing it knows of them has a version to match (Home's count, a hidden marker left out); absent when none and in reports sent before it existed"),
   sources: z.array(z.object({ id: slug.describe('The module that sees it: sensor-passive, sensor-active, agent-intake, honeypot, logs, exposure, ids'), on: z.boolean() })),
   feeds: z.array(z.object({ id: slug.describe('The feed id: cisa-kev, vulncheck-kev, nvd, or a custom feed id'), name: z.string().max(80), last_ok_at: iso.nullable(), stale: z.boolean() })),
 })

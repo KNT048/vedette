@@ -424,6 +424,10 @@ func reportCoverageSection(c *reports.ReportCoverage, loc *time.Location) channe
 		sec.Paragraphs = append(sec.Paragraphs, reportPlural(no, "device has no agent: Vedette knows its software only from scans.",
 			"devices have no agent: Vedette knows their software only from scans."))
 	}
+	if c.CannotCheck > 0 {
+		sec.Paragraphs = append(sec.Paragraphs, reportPlural(c.CannotCheck, "device can't be checked yet: add its version on the Devices page.",
+			"devices can't be checked yet: add their versions on the Devices page."))
+	}
 	src := channel.DocTable{Caption: "What Vedette watches", Head: []string{"Source", "State"}}
 	for _, s := range c.Sources {
 		state := "Off"

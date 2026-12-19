@@ -426,9 +426,17 @@ export const handlers = [
   http.post(`${API}/findings/rematch`, () => {
     const denied = guard('admin')
     if (denied) return denied
-    if (matchPass.running) return HttpResponse.json({ running: true, queued: true, estimate_seconds: 3 })
-    matchPass.running = true
-    setTimeout(() => { matchPass.running = false }, 2500)
+    if (matchPass.running) {
+      matchPass.queued = true // one request waits at most; it runs right after the pass that runs
+      return HttpResponse.json({ running: true, queued: true, estimate_seconds: 150 })
+    }
+    const pass = () => {
+      matchPass.running = true
+      setTimeout(() => {
+        if (matchPass.queued) { matchPass.queued = false; pass() } else matchPass.running = false
+      }, 2500)
+    }
+    pass()
     return HttpResponse.json({ running: true, queued: false, estimate_seconds: 0 })
   }),
   http.post(`${API}/findings/devices/:id/check-mute`, async ({ request, params }) => {

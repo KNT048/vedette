@@ -184,7 +184,7 @@ export function buildDocument(def: ReportDefinition, at = Date.now()): ReportDoc
   if (s.coverage) {
     const devices = clean ? 1 : o.include_not_added ? 8 : 7
     doc.coverage = {
-      devices, with_agent: clean ? 0 : 3, not_added: clean || !o.include_not_added ? 0 : 1,
+      devices, with_agent: clean ? 0 : 3, not_added: clean || !o.include_not_added ? 0 : 1, ...(clean ? {} : { cannot_check: 2 }),
       sources: [{ id: 'sensor-passive', on: true }, { id: 'sensor-active', on: true }, { id: 'agent-intake', on: true }, { id: 'honeypot', on: !clean }, { id: 'logs', on: false }, { id: 'exposure', on: true }, { id: 'ids', on: true }],
       feeds: [
         { id: 'cisa-kev', name: 'CISA KEV', last_ok_at: new Date(at - 3600e3).toISOString(), stale: false },

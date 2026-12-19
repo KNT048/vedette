@@ -31,6 +31,9 @@ func TestRematch_OneRequestWaitsAtMost(t *testing.T) {
 	if !e.svc.MatchRunning() {
 		t.Error("a running pass is not reported")
 	}
+	if e.svc.MatchQueued() {
+		t.Error("a request the running pass satisfied is reported queued")
+	}
 	e.svc.lastPass.Store(int64(90 * time.Second))
 	r, err = e.svc.RequestRematch(t.Context(), by)
 	if err != nil || !r.Queued || r.EstimateSeconds != 90 {
@@ -42,9 +45,15 @@ func TestRematch_OneRequestWaitsAtMost(t *testing.T) {
 	if wakes != 1 {
 		t.Errorf("%d wakes, want 1 (a queued request is run by the job when the pass ends)", wakes)
 	}
+	if !e.svc.MatchQueued() {
+		t.Error("the request waiting for the running pass is not reported queued")
+	}
 	end()
 	if !e.svc.rematchQueued() {
 		t.Error("the request made while the pass ran was lost")
+	}
+	if e.svc.MatchQueued() || !e.svc.MatchRunning() {
+		t.Errorf("after the pass ended: queued %v, running %v; want the request starting (running), no longer queued", e.svc.MatchQueued(), e.svc.MatchRunning())
 	}
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'findings.rematch_requested'`); n != 2 {
 		t.Errorf("%d audit rows, want 2 (one for each request that was queued, none for a repeat)", n)

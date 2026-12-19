@@ -752,7 +752,7 @@ func TestValueThatFitsToNothingIsDroppedAndCounted(t *testing.T) {
 // The empty value is dropped before the book is asked: only the frame's MAC row counts as a sighting of the device.
 func TestValueEmptyDoesNotCountAsASighting(t *testing.T) {
 	t.Parallel()
-	e, _ := newEngine(engineConfig{OwnMACs: own.OwnMACs, Devices: newDeviceBook(defaultLimits)})
+	e, _ := newEngine(engineConfig{OwnMACs: own.OwnMACs, Devices: newDeviceBook(strictLimits)})
 	e.Handle(Packet{At: pktgen.T0, Data: pktgen.LLDP(pktgen.Switch, pktgen.LLDPInfo{Chassis: pktgen.Switch, Port: "1", SysName: strings.Repeat("-", 230)})})
 	if c := e.Counters(); c["new_macs_unconfirmed"] != 1 || c["value_empty"] != 1 {
 		t.Errorf("counters %v", c)

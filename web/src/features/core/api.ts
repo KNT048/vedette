@@ -62,11 +62,12 @@ export const useGeneral = () => useQuery({ queryKey: ['core', 'general'], queryF
 export const useBoxStatus = (enabled = true) => useQuery({ queryKey: ['core', 'status'], queryFn: () => api.get<BoxStatus>('/core/status'), enabled, staleTime: 60_000, retry: false,
   // while a match pass runs the answer is read again until it ends (the app does not refetch on focus)
   refetchInterval: (q) => (q.state.data?.match?.running ? 3_000 : false) })
-/** "Rematch now": the normal match pass, started at once (admin). 409 busy while one runs; the status row follows it. */
+/** "Rematch now": the normal match pass, started at once (admin); while a pass runs the request is queued and runs right after it
+ *  (estimate_seconds: the last pass's length). The status row follows it. */
 export function useRematch() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => api.post<{ running: boolean }>('/findings/rematch'),
+    mutationFn: () => api.post<{ running: boolean; queued: boolean; estimate_seconds: number }>('/findings/rematch'),
     onSettled: () => qc.invalidateQueries({ queryKey: ['core', 'status'] }),
   })
 }

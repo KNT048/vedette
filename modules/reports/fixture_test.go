@@ -75,6 +75,7 @@ func fixture() fixtureData {
 			{ID: "a-web", Name: "web-01", IP: "10.0.0.10", Kind: "server", Approved: true},
 			{ID: "a-lap", Name: "laptop-sales-12", IP: "10.0.0.42", Kind: "laptop", Approved: false, Agent: true},
 			{ID: "a-box", Name: "vedette", IP: "10.0.0.2", Kind: "server", Approved: true, Box: true, Agent: true},
+			{ID: "a-cam", Name: "cam-lobby", IP: "10.0.0.31", Kind: "camera", Approved: true, CannotCheck: true},
 		},
 		views: []FindingView{
 			{ID: "f-winrar-1", CVE: "CVE-2023-38831", Device: devWS, Product: "WinRAR", Version: "6.24", Status: "patched", Urgency: 2, Severity: sev("high", 7.8),

@@ -608,6 +608,9 @@ func coverageOf(in docInput, o Options) *ReportCoverage {
 		if !d.Approved {
 			out.NotAdded++
 		}
+		if d.CannotCheck && d.Approved {
+			out.CannotCheck++
+		}
 	}
 	for _, f := range in.feeds {
 		st := FeedState{ID: f.ID, Name: clip(f.Name, 80), Stale: f.Stale}

@@ -258,7 +258,7 @@ func TestPdplFlow(t *testing.T) {
 	}
 	rep, err := e.svc.GeneratePdpl(e.ctx(), "op@acme.example")
 	mustNoErr(t, err)
-	if rep.Inventory.Total != 3 || rep.GeneratedAt != ts(t0) || rep.Org.Name != "Acme Ltd" {
+	if rep.Inventory.Total != 4 || rep.GeneratedAt != ts(t0) || rep.Org.Name != "Acme Ltd" {
 		t.Fatalf("report = %+v", rep)
 	}
 	sum, err := e.svc.PdplAI(e.ctx(), "op@acme.example")

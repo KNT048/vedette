@@ -36,6 +36,7 @@ type (
 	boxMatch struct {
 		LastAt  *string `json:"last_at"`
 		Running bool    `json:"running"`
+		Queued  bool    `json:"queued"`
 	}
 	boxStatus struct {
 		Disk   *boxDisk   `json:"disk"`
@@ -99,7 +100,8 @@ func (h *statusHandlers) backup(ctx context.Context) *boxBackup {
 	return newest
 }
 
-// match is when the last match pass ran (findings' coverage of it); and whether one runs now; null while the findings module is off, or no pass has run and none runs.
+// match is when the last match pass ran (findings' coverage of it); whether one runs now, and whether a person's request waits for
+// it to end; null while the findings module is off, or no pass has run and none runs.
 func (h *statusHandlers) match(ctx context.Context) *boxMatch {
 	if h.d.Findings == nil || h.d.Reg != nil && !h.d.Reg.Enabled("findings") {
 		return nil
@@ -113,7 +115,7 @@ func (h *statusHandlers) match(ctx context.Context) *boxMatch {
 	if (!ok || c.At.IsZero()) && !running {
 		return nil
 	}
-	m := &boxMatch{Running: running}
+	m := &boxMatch{Running: running, Queued: running && h.d.Findings.MatchQueued()}
 	if ok && !c.At.IsZero() {
 		at := store.FormatTS(c.At)
 		m.LastAt = &at

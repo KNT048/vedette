@@ -80,6 +80,7 @@ export const BoxStatus = z.object({
   match: z.object({
     last_at: ts.nullable().describe('When the last match pass ran; null before the first one'),
     running: z.boolean().describe('A match pass runs now, or one a person asked for waits to start'),
+    queued: z.boolean().describe('A person asked to match again while a pass runs: the request waits for that pass and runs right after it'),
   }).nullable().optional().describe('The last pass that matched the devices\' software against the vulnerability catalogue; null when the findings module is off, or no pass has run and none runs'),
 }).describe('Health basics of the box that every role may read: times, a yes/no and byte counts only')
 export const AuthOptions = z.object({ oidc: z.boolean() })

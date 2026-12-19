@@ -25414,11 +25414,16 @@
                             "running": {
                               "type": "boolean",
                               "description": "A match pass runs now, or one a person asked for waits to start"
+                            },
+                            "queued": {
+                              "type": "boolean",
+                              "description": "A person asked to match again while a pass runs: the request waits for that pass and runs right after it"
                             }
                           },
                           "required": [
                             "last_at",
-                            "running"
+                            "running",
+                            "queued"
                           ],
                           "additionalProperties": false
                         },
@@ -100192,6 +100197,12 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "cannot_check": {
+                          "description": "Added devices Vedette can't check yet: matched, and nothing it knows of them has a version to match (Home's count, a hidden marker left out); absent when none and in reports sent before it existed",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
                         "sources": {
                           "type": "array",
                           "items": {
@@ -102765,6 +102776,12 @@
                             "not_added": {
                               "type": "integer",
                               "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "cannot_check": {
+                              "description": "Added devices Vedette can't check yet: matched, and nothing it knows of them has a version to match (Home's count, a hidden marker left out); absent when none and in reports sent before it existed",
+                              "type": "integer",
+                              "minimum": 1,
                               "maximum": 9007199254740991
                             },
                             "sources": {

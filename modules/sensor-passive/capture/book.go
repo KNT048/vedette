@@ -15,7 +15,9 @@ import (
 const (
 	maxNewMACsPerMinute = 60              // a burst of new devices one minute may add
 	maxNewMACsPerHour   = 200             // all that an hour may add; after it new MACs are only counted
-	confirmAfter        = 2 * time.Second // a MAC is new only after two frames this far apart: a one-frame random MAC creates nothing
+	confirmAfter        = 2 * time.Second // on a loud link a MAC is new only after two frames this far apart: a one-frame random MAC creates nothing
+	quietFirsts         = 30              // first sightings in a minute up to which the link is quiet: one frame makes a device
+	loudHold            = time.Hour       // after a minute with more first sightings, how long a second frame is asked for again
 	firstSightingTTL    = 2 * time.Hour   // a first sighting older than this is forgotten
 	maxKnown            = 50000           // devices remembered as reported (LRU)
 	maxFirstSightings   = 20000           // slots of the ring of first sightings (FIFO)
@@ -28,13 +30,19 @@ const (
 )
 
 // bookLimits are the thresholds of a deviceBook. The zero value of ConfirmAfter means a MAC is accepted at its
-// first frame (the unit tests of the engine use it; Service always uses defaultLimits).
+// first frame (the unit tests of the engine use it; Service always uses defaultLimits). Quiet is how many first sightings a
+// minute may hold while one frame still makes a device (0: a second frame is always asked for, strictLimits).
 type bookLimits struct {
 	PerMinute, PerHour int
 	ConfirmAfter       time.Duration
+	Quiet              int
 }
 
-var defaultLimits = bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour, ConfirmAfter: confirmAfter}
+var (
+	defaultLimits = bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour, ConfirmAfter: confirmAfter, Quiet: quietFirsts}
+	// strictLimits ask every new MAC for a second frame, as a loud link does (the tests of the two-frame rule).
+	strictLimits = bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour, ConfirmAfter: confirmAfter}
+)
 
 // admission is what the book says about a source MAC.
 type admission int
@@ -135,6 +143,11 @@ type deviceBook struct {
 
 	minute, hour   time.Time
 	minuteN, hourN int
+
+	// The link's loudness: first sightings in the minute that began at firstMin, and until when a second frame is asked for.
+	firstMin  time.Time
+	firstN    int
+	loudUntil time.Time
 }
 
 func newDeviceBook(lim bookLimits) *deviceBook {
@@ -149,8 +162,11 @@ func newDeviceBook(lim bookLimits) *deviceBook {
 func hashOf(b *deviceBook, value string) uint64 { return maphash.String(b.seed, value) }
 
 // admit decides what to do with a source MAC seen at now. Known devices always pass (a flood must not blind the
-// sensor to the devices that exist); a new one needs a second frame at least ConfirmAfter after its first while that
-// is still in the ring, and a place in this minute's budget and this hour's.
+// sensor to the devices that exist). A new one needs a place in this minute's budget and this hour's, and, on a loud link,
+// a second frame at least ConfirmAfter after its first while that is still in the ring. A link is quiet while this minute
+// holds at most Quiet first sightings and no minute held more in the last loudHold: a device heard once (one DHCP
+// exchange, one burst of announcements, a single ARP) then becomes a device at its first frame. A flood of one-frame MACs
+// makes the link loud within its first minute, so it creates at most Quiet devices, then none for an hour.
 func (b *deviceBook) admit(m mac, now time.Time) admission {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -165,13 +181,35 @@ func (b *deviceBook) admit(m mac, now time.Time) admission {
 			seen = false
 		}
 		if !seen {
-			b.addFirst(m, now)
-			return admitWait
-		}
-		if now.Sub(b.ring[slot].at) < b.lim.ConfirmAfter { // too soon, or a timestamp that went back
+			if !b.quiet(now) {
+				b.addFirst(m, now)
+				return admitWait
+			}
+		} else if now.Sub(b.ring[slot].at) < b.lim.ConfirmAfter { // too soon, or a timestamp that went back
 			return admitWait
 		}
 	}
+	return b.take(m, now)
+}
+
+// quiet counts a first sighting at now and says whether the link is quiet (admit). Only time moving forward opens a new
+// minute; a minute over Quiet keeps the link loud for loudHold, and a timestamp that goes back stays loud.
+func (b *deviceBook) quiet(now time.Time) bool {
+	if b.lim.Quiet <= 0 {
+		return false
+	}
+	if b.firstMin.IsZero() || now.Sub(b.firstMin) >= time.Minute {
+		b.firstMin, b.firstN = now, 0
+	}
+	b.firstN++
+	if b.firstN > b.lim.Quiet {
+		b.loudUntil = now.Add(loudHold)
+	}
+	return !now.Before(b.loudUntil) && !now.Before(b.firstMin)
+}
+
+// take admits m as a new device when the budgets have room.
+func (b *deviceBook) take(m mac, now time.Time) admission {
 	// A timestamp that goes back never resets a window: only time moving forward does.
 	if b.minute.IsZero() || now.Sub(b.minute) >= time.Minute {
 		b.minute, b.minuteN = now, 0

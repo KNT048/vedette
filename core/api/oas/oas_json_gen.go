@@ -40445,14 +40445,19 @@ func (s *CoreGetCoreStatusOKMatch) encodeFields(e *jx.Encoder) {
 		s.LastAt.Encode(e, json.EncodeDateTime)
 	}
 	{
+		e.FieldStart("queued")
+		e.Bool(s.Queued)
+	}
+	{
 		e.FieldStart("running")
 		e.Bool(s.Running)
 	}
 }
 
-var jsonFieldsNameOfCoreGetCoreStatusOKMatch = [2]string{
+var jsonFieldsNameOfCoreGetCoreStatusOKMatch = [3]string{
 	0: "last_at",
-	1: "running",
+	1: "queued",
+	2: "running",
 }
 
 // Decode decodes CoreGetCoreStatusOKMatch from json.
@@ -40474,8 +40479,20 @@ func (s *CoreGetCoreStatusOKMatch) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"last_at\"")
 			}
-		case "running":
+		case "queued":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Queued = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"queued\"")
+			}
+		case "running":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.Running = bool(v)
@@ -40496,7 +40513,7 @@ func (s *CoreGetCoreStatusOKMatch) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -421572,6 +421589,12 @@ func (s *ReportsGetReportsDocumentOKCoverage) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ReportsGetReportsDocumentOKCoverage) encodeFields(e *jx.Encoder) {
 	{
+		if s.CannotCheck.Set {
+			e.FieldStart("cannot_check")
+			s.CannotCheck.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("devices")
 		e.Int(s.Devices)
 	}
@@ -421601,12 +421624,13 @@ func (s *ReportsGetReportsDocumentOKCoverage) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKCoverage = [5]string{
-	0: "devices",
-	1: "feeds",
-	2: "not_added",
-	3: "sources",
-	4: "with_agent",
+var jsonFieldsNameOfReportsGetReportsDocumentOKCoverage = [6]string{
+	0: "cannot_check",
+	1: "devices",
+	2: "feeds",
+	3: "not_added",
+	4: "sources",
+	5: "with_agent",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKCoverage from json.
@@ -421618,8 +421642,18 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "cannot_check":
+			if err := func() error {
+				s.CannotCheck.Reset()
+				if err := s.CannotCheck.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cannot_check\"")
+			}
 		case "devices":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Devices = int(v)
@@ -421631,7 +421665,7 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"devices\"")
 			}
 		case "feeds":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Feeds = make([]ReportsGetReportsDocumentOKCoverageFeedsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -421649,7 +421683,7 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"feeds\"")
 			}
 		case "not_added":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.NotAdded = int(v)
@@ -421661,7 +421695,7 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"not_added\"")
 			}
 		case "sources":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Sources = make([]ReportsGetReportsDocumentOKCoverageSourcesItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -421679,7 +421713,7 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"sources\"")
 			}
 		case "with_agent":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.WithAgent = int(v)
@@ -421700,7 +421734,7 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -432678,6 +432712,12 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) encodeFields(e *jx.Encoder) {
 	{
+		if s.CannotCheck.Set {
+			e.FieldStart("cannot_check")
+			s.CannotCheck.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("devices")
 		e.Int(s.Devices)
 	}
@@ -432707,12 +432747,13 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) encodeFields(e *jx.Encode
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentCoverage = [5]string{
-	0: "devices",
-	1: "feeds",
-	2: "not_added",
-	3: "sources",
-	4: "with_agent",
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentCoverage = [6]string{
+	0: "cannot_check",
+	1: "devices",
+	2: "feeds",
+	3: "not_added",
+	4: "sources",
+	5: "with_agent",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentCoverage from json.
@@ -432724,8 +432765,18 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "cannot_check":
+			if err := func() error {
+				s.CannotCheck.Reset()
+				if err := s.CannotCheck.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cannot_check\"")
+			}
 		case "devices":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Devices = int(v)
@@ -432737,7 +432788,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"devices\"")
 			}
 		case "feeds":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Feeds = make([]ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -432755,7 +432806,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"feeds\"")
 			}
 		case "not_added":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.NotAdded = int(v)
@@ -432767,7 +432818,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"not_added\"")
 			}
 		case "sources":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Sources = make([]ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -432785,7 +432836,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"sources\"")
 			}
 		case "with_agent":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.WithAgent = int(v)
@@ -432806,7 +432857,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

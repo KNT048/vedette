@@ -278,7 +278,7 @@ func TestWiringReportsLeaveAnIgnoredDeviceAndItsFindingsOut(t *testing.T) {
 	if vs, err := (reportsViews{s.d.Findings}).Views(ctx); err != nil || len(vs) != 0 {
 		t.Fatalf("an ignored device's findings reach the periodic report: %+v %v", vs, err)
 	}
-	if devs, err := (reportsInventory{s.d.Inventory}).Devices(ctx); err != nil || slices.ContainsFunc(devs, func(d reports.Device) bool { return d.ID == id }) {
+	if devs, err := (reportsInventory{inv: s.d.Inventory}).Devices(ctx); err != nil || slices.ContainsFunc(devs, func(d reports.Device) bool { return d.ID == id }) {
 		t.Fatalf("an ignored device reaches the reports: %v", err)
 	}
 	if err := s.d.Inventory.SetIgnored(ctx, "it@acme.example", id, false); err != nil {

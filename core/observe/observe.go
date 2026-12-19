@@ -320,6 +320,11 @@ func PortInstance(port int) string { return fmt.Sprintf("port-%d", port) }
 // guess (Software.Guess) never carries it.
 const StatedInstance = "stated"
 
+// InstanceNTLM is the Software.Instance of the Windows build a device names in its anonymous NTLM CHALLENGE (a scan's rdp-ntlm-info or
+// http-ntlm-info): "10.0.<build>" without the monthly update revision. A scan that read it replaces it; a gentle look with titles
+// replaces only it. The agent's or a person's version of the same line outranks it (inventory Resolve rule 4a).
+const InstanceNTLM = "ntlm"
+
 // ServiceSink receives the list of open ports of one device from one source. The list replaces the rows
 // that source reported before inside its scope (rows of other sources are untouched); an empty list says that source saw none open.
 // AddServices is for a partial look (a gentle scan of a few ports): ports not listed yet are added, a port the source already

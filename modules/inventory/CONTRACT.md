@@ -505,6 +505,11 @@ detail is in its doc comment.
   `inventory.entry_cleaned` per entry, the device matched again. `TestEdit_ClaimsAreCheckedAgainstTheLine`,
   `TestCleanStoredClaims_DropsStrayPackageReleasesAndNamesLostAuthors`, `cmd/vedette/versionentry_matrix_test.go`.
 - **INV-42** nmap's OS guess is stored and shown but never matched, and is used only when nothing better names the OS.
+- **INV-42n** The Windows build a scan reads from a device's NTLM answer (instance `ntlm`, `observe.InstanceNTLM`, sensor-active
+  INV-14: "10.0.<build>" without the monthly update revision) is no guess: it is matched, keyed `microsoft|windows`, on the line an
+  agent's full build of the same machine lands on (`TestNTLMReadingJoinsTheAgentsWindowsLine`), and findings reads it as "patch level
+  unknown" (findings INV-15w). Resolve rule 4a: beside an agent's reading or a person's entry with a version it never feeds matching
+  (the full build decides; a stale build after an upgrade adds nothing), `TestResolve_Rules` ("rule 4a" cases).
 - **INV-42a** A scan's reading of what a device states about its own firmware carries the stated mark (instance `stated`,
   `observe.StatedInstance`, sensor-active INV-25); `MatchInput` gives it as `MatchSoftware.SelfStated`, which findings trusts as the
   device's word (findings INV-4g), for every maker and whatever the stored name reads like. A guess never carries it: an item that is a

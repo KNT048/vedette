@@ -298,7 +298,7 @@ func TestPendingGentleScanRunsAtTheFirstWindowTick(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := e.nm.calls(t)
-	if len(calls) != 1 || !slices.Contains(calls[0], "192.168.10.30") || !slices.Contains(calls[0], "http-title,ssl-cert,http-hp-ilo-info,vmware-version") {
+	if len(calls) != 1 || !slices.Contains(calls[0], "192.168.10.30") || !slices.Contains(calls[0], "http-title,ssl-cert,http-hp-ilo-info,vmware-version,rdp-ntlm-info") {
 		t.Fatalf("nmap runs = %q, want the gentle scan with titles of a-printer", calls)
 	}
 	if err := svc.Tick(e.ctx()); err != nil {

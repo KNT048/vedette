@@ -67,8 +67,8 @@ type DeviceCheck struct {
 // has one (never a fingerprint's guess, which a.OS may be).
 func checkReading(a Asset, m MatchResult) (readable bool, known int) {
 	readable = len(m.Reached) > 0
-	if !(len(a.Software) > 0 || strings.TrimSpace(a.OS) != "" || strings.TrimSpace(a.AgentOS) != "" || strings.TrimSpace(a.SNMPOS) != "" ||
-		strings.TrimSpace(a.ManualOS) != "" || len(a.StatedOS) > 0 || strings.TrimSpace(a.Model) != "" || strings.TrimSpace(a.SNMPModel) != "") {
+	if len(a.Software) == 0 && strings.TrimSpace(a.OS) == "" && strings.TrimSpace(a.AgentOS) == "" && strings.TrimSpace(a.SNMPOS) == "" &&
+		strings.TrimSpace(a.ManualOS) == "" && len(a.StatedOS) == 0 && strings.TrimSpace(a.Model) == "" && strings.TrimSpace(a.SNMPModel) == "" {
 		return readable, knownNothing
 	}
 	versioned := func(v string) bool { return strings.ContainsAny(v, "0123456789") }

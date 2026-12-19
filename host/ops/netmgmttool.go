@@ -774,6 +774,7 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 		}
 		return nil
 	}
+	o.recordLateNMWrite() // a write an earlier cut-off nmcli asked for: recorded before this change takes its own snapshot
 	before, err := o.nmSnapshot(true)
 	if err != nil {
 		return errToolConfirm
@@ -785,15 +786,17 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 		// nmcli failed or was cut off by its deadline; NetworkManager may still have written the profile. The files decide: what
 		// changed is recorded for the give-back, and a written profile is a confirmed change (a revert would only apply it again).
 		o.log.ErrorContext(ctx, "confirm: nmcli connection modify did not answer as it should", "error", err.Error())
-		n, rerr := o.recordNMChange(p.RunID, p.Card, before)
-		if rerr != nil {
+		// A cut-off nmcli does not cancel what it asked NetworkManager for: give a late write the time of one effect check.
+		written := o.waitFor(ctx, func() bool { now, err := o.nmSnapshot(false); return err == nil && !snapEqual(before, now) }, errEffect) == nil
+		if !written {
+			// Nothing written yet. The snapshot and its copies stay (net/nm-before.json): a write that lands later is recorded at
+			// the next confirm, the next start or the uninstall, which then gives the profile back as it was.
+			return errToolConfirm
+		}
+		if _, rerr := o.recordNMChange(p.RunID, p.Card, before); rerr != nil {
 			o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", rerr.Error())
 		}
-		if n > 0 {
-			return nil
-		}
-		_ = o.dropNMBefore()
-		return errToolConfirm
+		return nil
 	}
 	if _, err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
 		// the profile holds the change; the copies of what it replaced are in nm-before.json, which the start finishes from
@@ -871,6 +874,12 @@ func (o *Ops) recoverGiven() {
 		return
 	}
 	o.settleGiven(func(givenItem) bool { return true })
+	o.recordLateNMWrite()
+}
+
+// recordLateNMWrite records what NetworkManager wrote since a snapshot no confirm finished (net/nm-before.json): a cut-off nmcli
+// whose write landed later, or a host that died inside a confirm. The caller holds spanMu.
+func (o *Ops) recordLateNMWrite() {
 	if nb, ok := o.loadNMBefore(); ok {
 		if _, err := o.recordNMChange(nb.Run, nb.Card, nb.Files); err != nil {
 			o.log.Error("the copies of NetworkManager's files could not be recorded", "error", err.Error())
@@ -897,15 +906,26 @@ func (o *Ops) revertPendingTool(ctx context.Context) error {
 		return o.deletePending()
 	}
 	_, trial := o.readNoFollowIn(dir, name, maxIfupFile)
+	if trial == fileAbsent && ps == pendOK && o.bootID() != "" && p.BootID != o.bootID() {
+		return o.deletePending() // the box restarted inside the window: /etc is what runs, nothing to bring back
+	}
 	rctx, cancel := context.WithTimeout(ctx, netRevertTimeout)
 	defer cancel()
 	err := o.toolBack(rctx, p, trial == fileOK)
 	o.note(api.CmdNetApply, "pending_reverted_at_release", map[string]any{"card": p.Card, "ok": err == nil})
-	if err != nil {
-		return err // the note stays: /etc holds the old settings, the next restart runs them
+	if err == nil {
+		_ = o.removeIn(dir, name)
+		return o.deletePending()
 	}
-	_ = o.removeIn(dir, name)
-	return o.deletePending()
+	if p.Tool == toolIfupdown && trial == fileOK {
+		// /etc's settings did not come up (no DHCP answer in time, a hook that fails): the card takes the trial's settings back, so it
+		// keeps an address until the next restart runs /etc. Never a card left with nothing.
+		_ = o.ifupdownTrialRun(rctx, binIfdown, p.Card, "not configured", true)
+		ferr := o.ifupdownTrialRun(rctx, binIfup, p.Card, "already configured", false)
+		o.note(api.CmdNetApply, "pending_kept_until_restart", map[string]any{"card": p.Card, "ok": ferr == nil})
+		return errors.Join(err, ferr)
+	}
+	return err // the note stays: /etc holds the old settings, the next restart runs them
 }
 
 // --- ifupdown and NetworkManager argv ------------------------------------------------------------------------------------------

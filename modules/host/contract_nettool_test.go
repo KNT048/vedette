@@ -555,3 +555,48 @@ func TestContract_NetTool_AnUninstallInsideTheWindowRevertsTheChange(t *testing.
 		}
 	}
 }
+
+// The uninstall's revert when /etc's settings do not come up (ifup of the stanza fails: no DHCP answer in time): the card takes the
+// trial's settings back, so it keeps an address until the next restart runs /etc. It is never left with none.
+func TestContract_NetTool_AnUninstallWhoseRevertCannotBringEtcUpKeepsTheTrial(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "ifupdown", func(e *toolEnv) {
+		e.m.RuleText("ifup", "-i /run/vedette-net/interfaces.trial eth0", "", 0, "", "")
+		e.m.RuleText("ifup", "eth0", "ifup: no lease\n", 1, "", "")
+	})
+	e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"))
+	if err := e.o.ReleaseNetwork(context.Background()); err == nil {
+		t.Fatal("no error for a revert that did not bring /etc up")
+	}
+	up := callsOf(e, "ifup")
+	if len(up) != 3 || up[1] != "eth0" || up[2] != "-i /run/vedette-net/interfaces.trial eth0" {
+		t.Fatalf("ifup %v", up)
+	}
+	if got := callsOf(e, "ifdown"); got[len(got)-1] != "--force -i /run/vedette-net/interfaces.trial eth0" {
+		t.Fatalf("ifdown %v", got)
+	}
+	if e.read(ifupTrial) == "" || e.read(ifupFile) != ifupDHCP {
+		t.Fatal("the trial must stay for the restart, /etc as it was")
+	}
+}
+
+// A cut-off nmcli connection modify whose write NetworkManager lands only after the confirm gave up: the snapshot stays, so the
+// uninstall still records the late write and gives the profile back as it was.
+func TestContract_NetTool_NetworkManagerALateWriteIsStillGivenBack(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "nm")
+	run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "9.9.9.9"))
+	e.m.RuleText("nmcli", "connection modify", "", 1, "", "") // nmcli cut off, nothing written yet
+	e.final(t, "net.confirm", api.NetRunArgs{RunID: run.RunID}, api.StatusFailed, api.CodeConfirmFailed)
+	if _, err := os.Stat(filepath.Join(e.m.State, "net", "nm-before.json")); err != nil {
+		t.Fatalf("the snapshot went: %v", err)
+	}
+	// NetworkManager's write lands now
+	e.m.WriteRoot(nmKeyfile, "[connection]\nid=Wired connection 1\nuuid="+nmUUID+"\ntype=ethernet\n\n[ipv4]\nmethod=manual\naddress1=192.168.1.60/24\n")
+	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.read(nmKeyfile); got != nmProfileDHCP {
+		t.Fatalf("the late write was not given back: %q", got)
+	}
+}

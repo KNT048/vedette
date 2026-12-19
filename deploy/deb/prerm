@@ -15,8 +15,10 @@ remove | deconfigure)
 	elif command -v systemctl >/dev/null 2>&1; then
 		systemctl disable "$UNIT" >/dev/null 2>&1 || true
 	fi
-	# best effort and bounded: a removal never fails because of it (the one-shot also always exits 0)
-	timeout 30 /usr/lib/vedette/vedette-host -release-network || true
+	# best effort and bounded: a removal never fails because of it (the one-shot also always exits 0). The bound leaves the one-shot
+	# its own bounds whole (it stops itself first): a change of the management card that waits for confirmation is brought back from
+	# /etc (ifdown 15 s, ifup up to 90 s, and when /etc's settings do not come up the trial's again), never cut half way
+	timeout 240 /usr/lib/vedette/vedette-host -release-network || true
 	;;
 upgrade | failed-upgrade) ;;
 *)

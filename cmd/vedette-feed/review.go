@@ -835,5 +835,9 @@ func (r *reviewRun) summary(plan reviewPlan, budget *aiBudget) string {
 // reviewCell is s safe in a Markdown table cell of a public page.
 func reviewCell(s string) string {
 	s = oneLine(s, 200)
-	return strings.NewReplacer("|", "\\|", "<", "&lt;", ">", "&gt;", "`", "'").Replace(s)
+	if s == "" {
+		return ""
+	}
+	// a code span: a box's or the model's text never renders as a link or markup on the public page
+	return "`" + strings.NewReplacer("|", "\\|", "`", "'").Replace(s) + "`"
 }

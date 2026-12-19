@@ -768,7 +768,7 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 		}
 		t := mgmtTool{Kind: toolIfupdown, Card: p.Card, ifup: im}
 		after := im.withInet(renderIfupInet(m, t.ifupDNS(m, o.ifupResolverHook()), im.indent))
-		if err := o.giveFile(p.RunID, toolIfupdown, p.Card, ifupdownRoot+im.File, im.Raw, after); err != nil {
+		if err := o.giveFile(p.RunID, p.Card, ifupdownRoot+im.File, im.Raw, after); err != nil {
 			o.log.ErrorContext(ctx, "confirm: the stanza could not be written", "error", err.Error())
 			return errToolConfirm
 		}
@@ -793,12 +793,12 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 			// the next confirm, the next start or the uninstall, which then gives the profile back as it was.
 			return errToolConfirm
 		}
-		if _, rerr := o.recordNMChange(p.RunID, p.Card, before); rerr != nil {
+		if rerr := o.recordNMChange(p.RunID, p.Card, before); rerr != nil {
 			o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", rerr.Error())
 		}
 		return nil
 	}
-	if _, err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
+	if err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
 		// the profile holds the change; the copies of what it replaced are in nm-before.json, which the start finishes from
 		o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", err.Error())
 	}
@@ -855,7 +855,7 @@ func (o *Ops) finishToolConfirm(p netPending) {
 func (o *Ops) finishToolConfirmLocked(p netPending) {
 	if p.Tool == toolNM {
 		if nb, ok := o.loadNMBefore(); ok && nb.Run == p.RunID {
-			if _, err := o.recordNMChange(p.RunID, p.Card, nb.Files); err != nil {
+			if err := o.recordNMChange(p.RunID, p.Card, nb.Files); err != nil {
 				o.log.Error("the copies of NetworkManager's files could not be recorded", "error", err.Error())
 			}
 		}
@@ -881,7 +881,7 @@ func (o *Ops) recoverGiven() {
 // whose write landed later, or a host that died inside a confirm. The caller holds spanMu.
 func (o *Ops) recordLateNMWrite() {
 	if nb, ok := o.loadNMBefore(); ok {
-		if _, err := o.recordNMChange(nb.Run, nb.Card, nb.Files); err != nil {
+		if err := o.recordNMChange(nb.Run, nb.Card, nb.Files); err != nil {
 			o.log.Error("the copies of NetworkManager's files could not be recorded", "error", err.Error())
 		}
 	}
@@ -900,7 +900,7 @@ func (o *Ops) revertPendingTool(ctx context.Context) error {
 		p, ps = t, pendBad
 	}
 	dir, name := trialLoc(p)
-	if ps == pendOK && o.confirmReached(p) {
+	if ps == pendOK && o.confirmReached(ctx, p) {
 		o.finishToolConfirmLocked(p)
 		_ = o.removeIn(dir, name)
 		return o.deletePending()

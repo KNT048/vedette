@@ -121,15 +121,21 @@ func (w *Worker) readIPP(ctx context.Context, t sensorlink.IPPTarget) sensorlink
 
 // ippRequest is the request's IPP body for the printer at uri: IPP/1.1 Get-Printer-Attributes, request id 1, the operation attributes
 // a request must have (charset, language, printer-uri) and the four requested attributes. Nothing else: only the address in uri varies.
-func ippRequest(uri string) []byte {
-	var b bytes.Buffer
-	b.Write([]byte{0x01, 0x01, 0x00, 0x0b, 0x00, 0x00, 0x00, 0x01, 0x01})
+// false when uri is longer than an IPP uri value may be (ippMaxValue): nothing is sent.
+func ippRequest(uri string) ([]byte, bool) {
+	b := []byte{0x01, 0x01, 0x00, 0x0b, 0x00, 0x00, 0x00, 0x01, 0x01}
+	ok := true
 	attr := func(tag byte, name, value string) {
-		b.WriteByte(tag)
-		_ = binary.Write(&b, binary.BigEndian, uint16(len(name)))
-		b.WriteString(name)
-		_ = binary.Write(&b, binary.BigEndian, uint16(len(value)))
-		b.WriteString(value)
+		b = append(b, tag)
+		for _, s := range []string{name, value} {
+			n := len(s)
+			if n < 0 || n > ippMaxValue {
+				ok = false
+				return
+			}
+			b = binary.BigEndian.AppendUint16(b, uint16(n))
+			b = append(b, s...)
+		}
 	}
 	attr(0x47, "attributes-charset", "utf-8")
 	attr(0x48, "attributes-natural-language", "en")
@@ -138,9 +144,13 @@ func ippRequest(uri string) []byte {
 	attr(0x44, "", "printer-device-id")
 	attr(0x44, "", "printer-firmware-name")
 	attr(0x44, "", "printer-firmware-string-version")
-	b.WriteByte(0x03)
-	return b.Bytes()
+	b = append(b, 0x03)
+	return b, ok
 }
+
+// ippMaxValue is the longest value the request holds: IPP's bound of a uri (RFC 8011 5.1.6, 1023 octets); the other names and values
+// are short constants.
+const ippMaxValue = 1023
 
 // askIPP sends the request to ip once, plain or over TLS, and reads the answer. upgrade says the printer refused plain IPP and asked
 // for TLS (426, or an Upgrade header naming TLS): the caller then asks once more over TLS.
@@ -200,7 +210,10 @@ func askIPP(parent context.Context, ip netip.Addr, wantMAC string, overTLS bool,
 	if overTLS {
 		scheme, ippScheme = "https", "ipps"
 	}
-	body := ippRequest(ippScheme + "://" + hostport + ippPath)
+	body, ok := ippRequest(ippScheme + "://" + hostport + ippPath)
+	if !ok {
+		return IPPFacts{}, sensorlink.IPPError, false
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, scheme+"://"+hostport+ippPath, bytes.NewReader(body))
 	if err != nil {
 		return IPPFacts{}, sensorlink.IPPError, false

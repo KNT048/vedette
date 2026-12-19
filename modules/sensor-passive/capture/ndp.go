@@ -83,7 +83,7 @@ func parseIPv6Link(b []byte) (linkMessage, error) {
 	case icmp6MLDQuery, icmp6MLDReport, icmp6MLDv2Report:
 		// A query or a report is sent with hop limit 1 from a link-local address; a report also from the unspecified one while
 		// the host has none yet (RFC 3590).
-		if hop != 1 || !(src.IsLinkLocalUnicast() || src.IsUnspecified()) {
+		if hop != 1 || (!src.IsLinkLocalUnicast() && !src.IsUnspecified()) {
 			return linkMessage{}, errIgnore
 		}
 		return m, nil

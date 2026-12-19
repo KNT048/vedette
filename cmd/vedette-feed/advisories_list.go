@@ -144,7 +144,7 @@ func htmlLines(data []byte) []string {
 	for {
 		switch z.Next() {
 		case html.ErrorToken:
-			if z.Err() != io.EOF {
+			if !errors.Is(z.Err(), io.EOF) {
 				return lines
 			}
 			flush()

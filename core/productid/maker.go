@@ -182,8 +182,8 @@ func WholeDeviceCard(mac string) bool {
 // MakerProductKey is the "brand|product" key of a product as its maker names it (a maker's advisory, not a catalogue entry): the
 // maker's brand (MakerBrand), and the product's words without the maker's name in front (its longest run of first words that spells
 // the maker: "Hewlett Packard Enterprise"), a part in round brackets ("(iLO 4)": another name of the same product) or the space around
-// them, lower case, cut at a word so the key is at most max bytes. "" when either is empty or the maker's name alone is the product.
-func MakerProductKey(maker, product string, max int) string {
+// them, lower case, cut at a word so the key is at most maxLen bytes. "" when either is empty or the maker's name alone is the product.
+func MakerProductKey(maker, product string, maxLen int) string {
 	brand := MakerBrand(maker)
 	words := strings.Fields(strings.ReplaceAll(withoutBrackets(product), "|", " "))
 	spellings := append(MakerSpellings(maker), Norm(maker), NormVendor(maker))
@@ -197,7 +197,7 @@ func MakerProductKey(maker, product string, max int) string {
 	if slices.Contains(spellings, Norm(name)) {
 		return ""
 	}
-	for len(brand)+1+len(name) > max { // a long name is cut at a word: a name key of its first words still names the product
+	for len(brand)+1+len(name) > maxLen { // a long name is cut at a word: a name key of its first words still names the product
 		i := strings.LastIndexByte(name, ' ')
 		if i <= 0 {
 			return ""

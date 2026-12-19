@@ -213,9 +213,9 @@ func (o *Ops) pruneCopies(items []givenItem) {
 	}
 }
 
-// giveFile writes after over file (bytes before: before) for one confirm, write-ahead: the copy of the file's first bytes, a
+// giveFile writes after over ifupdown's file (bytes before: before) for one confirm, write-ahead: the copy of the file's first bytes, a
 // pending item, the file (same mode and owner), the item done. The caller holds spanMu. On an error nothing of the write stays.
-func (o *Ops) giveFile(run, kind, card, file string, before, after []byte) error {
+func (o *Ops) giveFile(run, card, file string, before, after []byte) error {
 	own, st := o.readNetOwn()
 	if st != intentOK {
 		return errors.New("ops: net-own.json cannot be read")
@@ -250,7 +250,7 @@ func (o *Ops) giveFile(run, kind, card, file string, before, after []byte) error
 		if err != nil {
 			return err
 		}
-		it = givenItem{ID: id, Tool: givenTool, Kind: kind, File: file, Card: card, ShaBefore: sha}
+		it = givenItem{ID: id, Tool: givenTool, Kind: toolIfupdown, File: file, Card: card, ShaBefore: sha}
 	} else if shaHex(before) != it.ShaAfter && shaHex(givenBack(before)) != it.afterBare() {
 		// Someone changed the file since the host's last write: their bytes are the base the uninstall gives back, with the card's
 		// stanza as it was before the host's first change.
@@ -262,7 +262,7 @@ func (o *Ops) giveFile(run, kind, card, file string, before, after []byte) error
 		it.ShaBefore = sha
 		o.note(api.CmdNetApply, "network_file_rebased", map[string]any{"file": file})
 	}
-	it.Prev, it.ShaAfter, it.AfterBare, it.State, it.Run = "", shaHex(after), bareAfter(kind, after), takenPending, run
+	it.Prev, it.ShaAfter, it.AfterBare, it.State, it.Run = "", shaHex(after), bareAfter(toolIfupdown, after), takenPending, run
 	if had {
 		it.Prev = shaHex(before)
 	}
@@ -494,19 +494,18 @@ func (o *Ops) dropNMBefore() error {
 	return nil
 }
 
-// recordNMChange compares the files now with before and records an item for every file the change created, edited or removed, and
-// says how many (an item already there keeps its first bytes, unless someone changed the file since the host's last write: then the
-// bytes before this change are the base the uninstall gives back). The caller holds spanMu.
-func (o *Ops) recordNMChange(run, card string, before map[string]snapFile) (int, error) {
+// recordNMChange compares the files now with before and records an item for every file the change created, edited or removed (an
+// item already there keeps its first bytes, unless someone changed the file since the host's last write: then the bytes before this
+// change are the base the uninstall gives back). The caller holds spanMu.
+func (o *Ops) recordNMChange(run, card string, before map[string]snapFile) error {
 	after, err := o.nmSnapshot(false)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	own, st := o.readNetOwn()
 	if st != intentOK {
-		return 0, errors.New("ops: net-own.json cannot be read")
+		return errors.New("ops: net-own.json cannot be read")
 	}
-	changed := 0
 	names := make([]string, 0, len(before)+len(after))
 	for f := range before {
 		names = append(names, f)
@@ -522,16 +521,15 @@ func (o *Ops) recordNMChange(run, card string, before map[string]snapFile) (int,
 		if b.SHA == a.SHA {
 			continue
 		}
-		changed++
 		it, had := own.givenFor(f)
 		switch {
 		case !had:
 			if len(own.givenItems()) >= maxGivenItems {
-				return changed, errors.New("ops: too many files recorded")
+				return errors.New("ops: too many files recorded")
 			}
 			id, err := randomHex(8)
 			if err != nil {
-				return changed, err
+				return err
 			}
 			it = givenItem{ID: id, Tool: givenTool, Kind: toolNM, File: f, Card: card, ShaBefore: b.SHA, Mode: b.Mode, UID: b.UID, GID: b.GID}
 			if b.SHA == "" {
@@ -549,10 +547,10 @@ func (o *Ops) recordNMChange(run, card string, before map[string]snapFile) (int,
 		own.putGiven(it)
 	}
 	if err := o.storeGiven(&own); err != nil {
-		return changed, err
+		return err
 	}
 	o.pruneCopies(own.givenItems())
-	return changed, o.dropNMBefore()
+	return o.dropNMBefore()
 }
 
 // --- the uninstall gives the files back -----------------------------------------------------------------------------------------

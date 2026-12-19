@@ -294,7 +294,7 @@ func TestRunAdvisories_WritesFactsAndReview(t *testing.T) {
 		filepath.Join(dir, "example-bulletins", "exsb0001en_us.html"): bulletinPage,
 		filepath.Join(dir, "example-bulletins", "notes.txt"):          "not read",
 	} {
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
@@ -483,7 +483,7 @@ func TestRunAdvisories_HeldSourcePublishesNothing(t *testing.T) {
 	srcPath := filepath.Join(outDir, "sources.json")
 	srcs := `{"sources":[{"id":"example-bulletins","vendor":"Example","format":"affected-list","page":{"url":"https://support.example.com/doc?docId={id}","date_labels":["Last Updated"]},"terms_url":"https://x.example/t","notice":"n","hold":"terms not read yet"}]}`
 	for p, body := range map[string]string{srcPath: srcs, filepath.Join(dir, "example-bulletins", "exsb0001en_us.html"): bulletinPage} {
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
@@ -588,7 +588,7 @@ func TestRunAdvisories_FetchedPagesKeepTheKeptCVEsOnly(t *testing.T) {
 	sdir := filepath.Join(dir, "example-bulletins")
 	for p, body := range map[string]string{srcPath: srcs, filepath.Join(sdir, "exsb0001en_us.html"): bulletinPage,
 		filepath.Join(sdir, fetchIndexFile): `{"docs":{"exsb0001en_us.html":{"url":"https://support.example.com/api/exsb0001en_us","updated":"2026-12-11"}}}`} {
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
@@ -650,7 +650,7 @@ func TestRunAdvisories_PublicProofOfConceptKeepsTheCVE(t *testing.T) {
 			files[filepath.Join(dir, exploitsFile)] = string(pocArchiveOf(t, map[string]int{"CVE-2022-0778": 120, "CVE-2022-99999": 3}))
 		}
 		for p, body := range files {
-			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(p, []byte(body), 0o600); err != nil {

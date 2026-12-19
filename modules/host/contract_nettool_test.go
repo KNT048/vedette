@@ -152,8 +152,9 @@ esac`)
 	return te
 }
 
-func toolArgs(mode, addr, gw string, dns ...string) api.NetApplyArgs {
-	return api.NetApplyArgs{Mgmt: api.NetApplyMgmt{Iface: "eth0", Mode: mode, Address: addr, Gateway: gw, DNS: dns}, ConfirmTimeoutS: 60}
+// toolArgs is a static address change of the card, behind the test network's router 192.168.1.1.
+func toolArgs(addr string, dns ...string) api.NetApplyArgs {
+	return api.NetApplyArgs{Mgmt: api.NetApplyMgmt{Iface: "eth0", Mode: api.NetModeStatic, Address: addr, Gateway: "192.168.1.1", DNS: dns}, ConfirmTimeoutS: 60}
 }
 
 func (e *toolEnv) apply(t *testing.T, args api.NetApplyArgs) api.Run {
@@ -187,7 +188,7 @@ func (e *toolEnv) state(t *testing.T) api.NetState {
 }
 
 func (e *toolEnv) given() string {
-	b, _ := os.ReadFile(filepath.Join(e.m.State, "net", "given", "index")) //nolint:gosec // a test path
+	b, _ := os.ReadFile(filepath.Join(e.m.State, "net", "given", "index"))
 	return string(b)
 }
 
@@ -222,7 +223,7 @@ func TestContract_NetTool_IfupdownChangeWaitsThenConfirmWritesTheStanzaAndTheUni
 		t.Fatalf("the start ran ifupdown %d times", n)
 	}
 	// /etc/resolv.conf sets the DNS servers (no resolvconf): the address changes, the servers stay as they are.
-	run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"))
+	run := e.apply(t, toolArgs("192.168.1.60/24", "192.168.1.1"))
 	if got := e.read(ifupFile); got != ifupDHCP {
 		t.Fatalf("/etc changed before the confirm: %q", got)
 	}
@@ -258,7 +259,7 @@ func TestContract_NetTool_IfupdownChangeWaitsThenConfirmWritesTheStanzaAndTheUni
 		t.Fatalf("state after the confirm: %+v %+v %+v", st.Pending, st.Config.Mgmt, st.Management)
 	}
 	// A second change keeps the copy of the first bytes: the uninstall still gives back the installer's file.
-	run = e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.61/24", "192.168.1.1", "192.168.1.1"))
+	run = e.apply(t, toolArgs("192.168.1.61/24", "192.168.1.1"))
 	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
 	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
 	if got := e.read(ifupFile); !strings.Contains(got, "address 192.168.1.61/24") {
@@ -286,7 +287,7 @@ func TestContract_NetTool_IfupdownChangeWaitsThenConfirmWritesTheStanzaAndTheUni
 func TestContract_NetTool_IfupdownTimerAndRevertBringTheCardBackFromEtc(t *testing.T) {
 	t.Parallel()
 	e := startTool(t, "ifupdown")
-	run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"))
+	run := e.apply(t, toolArgs("192.168.1.60/24", "192.168.1.1"))
 	tm := e.timer(t)
 	if tm.d != 60*time.Second {
 		t.Fatalf("timer %s", tm.d)
@@ -309,7 +310,7 @@ func TestContract_NetTool_IfupdownTimerAndRevertBringTheCardBackFromEtc(t *testi
 	if _, err := os.Lstat(filepath.Join(e.m.State, "net", "pending.json")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("pending.json: %v", err)
 	}
-	run = e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"))
+	run = e.apply(t, toolArgs("192.168.1.60/24", "192.168.1.1"))
 	e.ok(t, "net.revert", api.NetRunArgs{RunID: run.RunID})
 	if done := waitStatus(t, e.h, run.RunID, api.StatusReverted); done.Error == nil || done.Error.Code != api.CodeCancelled {
 		t.Fatalf("run %+v", done)
@@ -324,13 +325,13 @@ func TestContract_NetTool_IfupdownTimerAndRevertBringTheCardBackFromEtc(t *testi
 func TestContract_NetTool_IfupdownRefusalsAndAFailedCheck(t *testing.T) {
 	t.Parallel()
 	e := startTool(t, "ifupdown")
-	e.refused(t, "net.apply", toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "9.9.9.9"), http.StatusPreconditionFailed, api.CodeDNSNotSettable)
+	e.refused(t, "net.apply", toolArgs("192.168.1.60/24", "9.9.9.9"), http.StatusPreconditionFailed, api.CodeDNSNotSettable)
 	e.refused(t, "net.apply", api.NetApplyArgs{Mgmt: api.NetApplyMgmt{Iface: "eth1", Mode: api.NetModeDHCP}}, http.StatusPreconditionFailed, api.CodeNetBackendUnsupported)
 	if len(e.m.Calls("ifup"))+len(e.m.Calls("ifdown")) != 0 {
 		t.Fatal("a refused change ran ifupdown")
 	}
 	e.probe.set(func(p *fakeProber) { p.gwErrFor = map[string]error{"192.168.1.60": errors.New("no answer")} })
-	e.final(t, "net.apply", toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"), api.StatusReverted, api.CodeConnectivityCheckFail)
+	e.final(t, "net.apply", toolArgs("192.168.1.60/24", "192.168.1.1"), api.StatusReverted, api.CodeConnectivityCheckFail)
 	if got := callsOf(e, "ifup"); len(got) != 2 || got[1] != "eth0" {
 		t.Fatalf("ifup %v", got)
 	}
@@ -341,7 +342,7 @@ func TestContract_NetTool_IfupdownRefusalsAndAFailedCheck(t *testing.T) {
 	// A hook that applies dns-nameservers (resolvconf) makes the DNS servers part of the change.
 	e.probe.set(func(p *fakeProber) { p.gwErrFor = nil })
 	e.m.WriteRoot("etc/network/if-up.d/000resolvconf", "#!/bin/sh\n")
-	run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "9.9.9.9"))
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
 	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
 	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
 	if got := e.read(ifupFile); !strings.Contains(got, "\tdns-nameservers 9.9.9.9\n") {
@@ -355,7 +356,7 @@ func TestContract_NetTool_IfupdownARebootOrACrashInsideTheWindow(t *testing.T) {
 	t.Parallel()
 	for _, reboot := range []bool{true, false} {
 		e := startTool(t, "ifupdown")
-		run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"))
+		run := e.apply(t, toolArgs("192.168.1.60/24", "192.168.1.1"))
 		if reboot {
 			e.m.RemoveRoot(ifupTrial)
 			e.m.SetBootID(boot2)
@@ -403,7 +404,7 @@ func TestContract_NetTool_NetworkManagerChangeRevertConfirmAndGiveBack(t *testin
 		}
 	}
 	modify := "device modify eth0 ipv4.method manual ipv4.addresses 192.168.1.60/24 ipv4.gateway 192.168.1.1 ipv4.dns 9.9.9.9 ipv4.dns-search "
-	run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "9.9.9.9"))
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
 	if !strings.Contains(strings.Join(callsOf(e, "nmcli"), "\n"), modify) {
 		t.Fatalf("nmcli %v", callsOf(e, "nmcli"))
 	}
@@ -416,7 +417,7 @@ func TestContract_NetTool_NetworkManagerChangeRevertConfirmAndGiveBack(t *testin
 		t.Fatalf("the revert did not apply the profile again: %v", got)
 	}
 	e.noFile(t, nmTrial)
-	run = e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "9.9.9.9"))
+	run = e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
 	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
 	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
 	if got := strings.Join(callsOf(e, "nmcli"), "\n"); !strings.Contains(got, "connection modify "+nmUUID+" ipv4.method manual ipv4.addresses 192.168.1.60/24") {
@@ -453,7 +454,7 @@ func TestContract_NetTool_TheLeaveMarkerWins(t *testing.T) {
 		if st := e.state(t); st.Management == nil || st.Management.State != api.NetManagementLeft {
 			t.Fatalf("%s: %+v", kind, st.Management)
 		}
-		e.refused(t, "net.apply", toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"), http.StatusPreconditionFailed, api.CodeNetBackendUnsupported)
+		e.refused(t, "net.apply", toolArgs("192.168.1.60/24", "192.168.1.1"), http.StatusPreconditionFailed, api.CodeNetBackendUnsupported)
 		for _, c := range e.m.AllCalls() {
 			if writeArgv(c) {
 				t.Fatalf("%s: %s ran", kind, c)
@@ -468,7 +469,7 @@ func TestContract_NetTool_TheLeaveMarkerWins(t *testing.T) {
 func TestContract_NetTool_NetworkManagerGiveBackOfACreatedProfileLeavesTheRunningConnection(t *testing.T) {
 	t.Parallel()
 	e := startTool(t, "nm-memory")
-	run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "9.9.9.9"))
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
 	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
 	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
 	if got := e.given(); !strings.HasPrefix(strings.SplitN(got, " ", 3)[1], "-") {
@@ -489,7 +490,7 @@ func TestContract_NetTool_NetworkManagerGiveBackOfACreatedProfileLeavesTheRunnin
 func TestContract_NetTool_NetworkManagerModifyThatFailsAfterTheWriteIsRecorded(t *testing.T) {
 	t.Parallel()
 	e := startTool(t, "nm")
-	run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "9.9.9.9"))
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
 	e.m.Mark("modfail", true)
 	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
 	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
@@ -510,7 +511,7 @@ func TestContract_NetTool_IfupdownAFailedTrialIsTakenDownForced(t *testing.T) {
 	e := startTool(t, "ifupdown", func(e *toolEnv) {
 		e.m.RuleText("ifup", "-i /run/vedette-net/interfaces.trial", "ifup: hook failed\n", 1, "", "")
 	})
-	e.final(t, "net.apply", toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"), api.StatusReverted, api.CodeNetplanApplyFailed)
+	e.final(t, "net.apply", toolArgs("192.168.1.60/24", "192.168.1.1"), api.StatusReverted, api.CodeNetplanApplyFailed)
 	if got := callsOf(e, "ifdown"); len(got) != 2 || got[1] != "--force -i /run/vedette-net/interfaces.trial eth0" {
 		t.Fatalf("ifdown %v", got)
 	}
@@ -526,7 +527,7 @@ func TestContract_NetTool_AnUninstallInsideTheWindowRevertsTheChange(t *testing.
 	t.Parallel()
 	for _, kind := range []string{"ifupdown", "nm"} {
 		e := startTool(t, kind)
-		e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"))
+		e.apply(t, toolArgs("192.168.1.60/24", "192.168.1.1"))
 		if err := e.o.ReleaseNetwork(context.Background()); err != nil {
 			t.Fatalf("%s: %v", kind, err)
 		}
@@ -564,7 +565,7 @@ func TestContract_NetTool_AnUninstallWhoseRevertCannotBringEtcUpKeepsTheTrial(t 
 		e.m.RuleText("ifup", "-i /run/vedette-net/interfaces.trial eth0", "", 0, "", "")
 		e.m.RuleText("ifup", "eth0", "ifup: no lease\n", 1, "", "")
 	})
-	e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"))
+	e.apply(t, toolArgs("192.168.1.60/24", "192.168.1.1"))
 	if err := e.o.ReleaseNetwork(context.Background()); err == nil {
 		t.Fatal("no error for a revert that did not bring /etc up")
 	}
@@ -585,7 +586,7 @@ func TestContract_NetTool_AnUninstallWhoseRevertCannotBringEtcUpKeepsTheTrial(t 
 func TestContract_NetTool_NetworkManagerALateWriteIsStillGivenBack(t *testing.T) {
 	t.Parallel()
 	e := startTool(t, "nm")
-	run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "9.9.9.9"))
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
 	e.m.RuleText("nmcli", "connection modify", "", 1, "", "") // nmcli cut off, nothing written yet
 	e.final(t, "net.confirm", api.NetRunArgs{RunID: run.RunID}, api.StatusFailed, api.CodeConfirmFailed)
 	if _, err := os.Stat(filepath.Join(e.m.State, "net", "nm-before.json")); err != nil {

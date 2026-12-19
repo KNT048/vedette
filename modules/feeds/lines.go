@@ -1044,24 +1044,31 @@ func keepsCVEs(id string) bool {
 	return err == nil && cat.sources[id].ByName
 }
 
-// keepingSourcesSQL is the quoted ids of the line sources keepsCVEs holds, for an IN list ("”" for none); ids are line-sources.json's
-// feed ids, checked against the built-in feeds ([a-z0-9-]).
-func keepingSourcesSQL() string {
+// keepingSources is the ids of the line sources keepsCVEs holds (by name), sorted; ids are line-sources.json's feed ids, checked
+// against the built-in feeds ([a-z0-9-]).
+func keepingSources() []string {
 	cat, err := lineCat()
 	if err != nil {
-		return "''"
+		return nil
 	}
 	var ids []string
 	for id, d := range cat.sources {
 		if d.ByName && feedIDRE.MatchString(id) {
-			ids = append(ids, "'"+id+"'")
+			ids = append(ids, id)
 		}
 	}
+	slices.Sort(ids)
+	return ids
+}
+
+// keepingSourcesSQL is keepingSources quoted for an IN list of a composed query (an empty string literal for none): each id matched
+// feedIDRE, so no quote can stand in it.
+func keepingSourcesSQL() string {
+	ids := keepingSources()
 	if len(ids) == 0 {
 		return "''"
 	}
-	slices.Sort(ids)
-	return strings.Join(ids, ", ")
+	return "'" + strings.Join(ids, "', '") + "'"
 }
 
 // feedIDRE is a built-in feed's id as it may stand in a query.
@@ -1070,7 +1077,12 @@ var feedIDRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 // pruneLines drops the line statements of CVEs the catalogue no longer keeps (INV-34), but those of a source whose facts list keeps
 // its CVEs (keepsCVEs): its own next pull replaces them, and the window keeps their CVEs until it drops them.
 func pruneLines(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_line_cve WHERE cve NOT IN (SELECT cve FROM feeds_cve) AND source_id NOT IN (`+keepingSourcesSQL()+`)`); err != nil {
+	keep, err := json.Marshal(append([]string{}, keepingSources()...))
+	if err != nil {
+		return fmt.Errorf("feeds: prune line rows: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_line_cve WHERE cve NOT IN (SELECT cve FROM feeds_cve)
+ AND source_id NOT IN (SELECT value FROM json_each(?))`, string(keep)); err != nil {
 		return fmt.Errorf("feeds: prune line rows: %w", err)
 	}
 	return nil

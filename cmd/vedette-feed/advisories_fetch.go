@@ -387,8 +387,11 @@ func (f *advFetch) lists(ctx context.Context, s advisorySource) ([]listEntry, []
 // changes reads a directory's changes.csv: "<path below the directory>","<change time>" per document.
 func (f *advFetch) changes(ctx context.Context, dir string) ([]listEntry, error) {
 	body, _, status, err := f.get(ctx, dir+"changes.csv", afMaxListBytes)
-	if err != nil || status != 200 {
-		return nil, fmt.Errorf("%d %v", status, err)
+	if err != nil {
+		return nil, fmt.Errorf("%d %w", status, err)
+	}
+	if status != 200 {
+		return nil, fmt.Errorf("%d", status)
 	}
 	base, err := url.Parse(dir)
 	if err != nil {
@@ -420,8 +423,11 @@ func (f *advFetch) changes(ctx context.Context, dir string) ([]listEntry, error)
 // rolie reads a ROLIE feed: each entry's document (its content's src, else its self link) and its updated time.
 func (f *advFetch) rolie(ctx context.Context, feedURL string) ([]listEntry, error) {
 	body, _, status, err := f.get(ctx, feedURL, afMaxListBytes)
-	if err != nil || status != 200 {
-		return nil, fmt.Errorf("%d %v", status, err)
+	if err != nil {
+		return nil, fmt.Errorf("%d %w", status, err)
+	}
+	if status != 200 {
+		return nil, fmt.Errorf("%d", status)
 	}
 	var doc struct {
 		Feed struct {

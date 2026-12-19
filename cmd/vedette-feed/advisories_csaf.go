@@ -397,7 +397,7 @@ func compareDotted(a, b string) (int, bool) {
 	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
 	for i := 0; i < len(pa) || i < len(pb); i++ {
 		x, y := 0, 0
-		var okX, okY bool = true, true
+		okX, okY := true, true
 		if i < len(pa) {
 			x, okX = atoiStrict(pa[i])
 		}

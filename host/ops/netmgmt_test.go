@@ -297,7 +297,7 @@ func TestGiveFileWritesAheadAndTheUninstallGivesTheFirstBytesBack(t *testing.T) 
 		}
 		return nil
 	}
-	if err := o.giveFile("rn_0000000000000001", toolIfupdown, "enp1s0", file, []byte(a), []byte(b)); err == nil {
+	if err := o.giveFile("rn_0000000000000001", "enp1s0", file, []byte(a), []byte(b)); err == nil {
 		t.Fatal("no error")
 	}
 	if own, _ := o.readNetOwn(); readRoot(t, root, "etc/network/interfaces") != a || len(own.givenItems()) != 0 {
@@ -309,7 +309,7 @@ func TestGiveFileWritesAheadAndTheUninstallGivesTheFirstBytesBack(t *testing.T) 
 		}
 		return nil
 	}
-	if err := o.giveFile("rn_0000000000000002", toolIfupdown, "enp1s0", file, []byte(a), []byte(b)); err == nil {
+	if err := o.giveFile("rn_0000000000000002", "enp1s0", file, []byte(a), []byte(b)); err == nil {
 		t.Fatal("no error")
 	}
 	own, _ := o.readNetOwn()
@@ -322,7 +322,7 @@ func TestGiveFileWritesAheadAndTheUninstallGivesTheFirstBytesBack(t *testing.T) 
 	if items := own.givenItems(); len(items) != 1 || items[0].State != takenDone || items[0].ShaBefore != shaHex([]byte(a)) || items[0].ShaAfter != shaHex([]byte(b)) {
 		t.Fatalf("settled: %+v", items)
 	}
-	if err := o.giveFile("rn_0000000000000003", toolIfupdown, "enp1s0", file, []byte(b), []byte(c)); err != nil {
+	if err := o.giveFile("rn_0000000000000003", "enp1s0", file, []byte(b), []byte(c)); err != nil {
 		t.Fatal(err)
 	}
 	own, _ = o.readNetOwn()
@@ -344,7 +344,7 @@ func TestGiveFileWritesAheadAndTheUninstallGivesTheFirstBytesBack(t *testing.T) 
 		t.Fatal("the items stayed")
 	}
 	// a file someone changed after the host's write stays as it is
-	if err := o.giveFile("rn_0000000000000004", toolIfupdown, "enp1s0", file, []byte(a), []byte(b)); err != nil {
+	if err := o.giveFile("rn_0000000000000004", "enp1s0", file, []byte(a), []byte(b)); err != nil {
 		t.Fatal(err)
 	}
 	put(t, root, "etc/network/interfaces", c)
@@ -378,7 +378,7 @@ func TestRecordNMChangeRecordsEveryFileTheProfileChangeTouched(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, root, "etc/netplan/90-NM-x.yaml", "network:\n  version: 2\n")
-	if _, err := o.recordNMChange("rn_0000000000000005", "enp1s0", before); err != nil {
+	if err := o.recordNMChange("rn_0000000000000005", "enp1s0", before); err != nil {
 		t.Fatal(err)
 	}
 	own, _ := o.readNetOwn()
@@ -438,7 +438,7 @@ func TestReleaseGivesTheStanzaBackAroundTheSPANTakeOverOfTheSameFile(t *testing.
 			before = take(orig)
 		}
 		put(t, root, "etc/network/interfaces", before)
-		if err := o.giveFile("rn_0000000000000006", toolIfupdown, "enp1s0", "/etc/network/interfaces", []byte(before), []byte(change(before))); err != nil {
+		if err := o.giveFile("rn_0000000000000006", "enp1s0", "/etc/network/interfaces", []byte(before), []byte(change(before))); err != nil {
 			t.Fatal(err)
 		}
 		if !takenFirst {
@@ -465,11 +465,11 @@ func TestGiveBackKeepsAPersonsEditBetweenTwoChanges(t *testing.T) {
 	second := strings.Replace(edited, "address 10.0.0.5/24", "address 10.0.0.6/24", 1)
 	o, root := givenOps(t)
 	put(t, root, "etc/network/interfaces", orig)
-	if err := o.giveFile("rn_0000000000000007", toolIfupdown, "enp1s0", file, []byte(orig), []byte(first)); err != nil {
+	if err := o.giveFile("rn_0000000000000007", "enp1s0", file, []byte(orig), []byte(first)); err != nil {
 		t.Fatal(err)
 	}
 	put(t, root, "etc/network/interfaces", edited) // the person adds a card by hand
-	if err := o.giveFile("rn_0000000000000008", toolIfupdown, "enp1s0", file, []byte(edited), []byte(second)); err != nil {
+	if err := o.giveFile("rn_0000000000000008", "enp1s0", file, []byte(edited), []byte(second)); err != nil {
 		t.Fatal(err)
 	}
 	if err := o.giveBackMgmt(t.Context()); err != nil {
@@ -488,7 +488,7 @@ func TestGiveBackKeepsAPersonsEditBetweenTwoChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, root, key, nmKey("manual"))
-	if _, err := o.recordNMChange("rn_0000000000000009", "enp1s0", before); err != nil {
+	if err := o.recordNMChange("rn_0000000000000009", "enp1s0", before); err != nil {
 		t.Fatal(err)
 	}
 	theirs := nmKey("manual") + "[ipv6]\nmethod=disabled\n"
@@ -497,7 +497,7 @@ func TestGiveBackKeepsAPersonsEditBetweenTwoChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, root, key, nmKey("manual")+"address1=10.0.0.6/24\n")
-	if _, err := o.recordNMChange("rn_0000000000000010", "enp1s0", before); err != nil {
+	if err := o.recordNMChange("rn_0000000000000010", "enp1s0", before); err != nil {
 		t.Fatal(err)
 	}
 	if err := o.giveBackMgmt(t.Context()); err != nil {
@@ -522,7 +522,7 @@ func TestGiveBackAfterTheSPANStanzaWasPutBackByAnUpdate(t *testing.T) {
 	}
 	o, root := givenOps(t)
 	put(t, root, "etc/network/interfaces", string(taken))
-	if err := o.giveFile("rn_0000000000000011", toolIfupdown, "enp1s0", "/etc/network/interfaces", taken, []byte(change(string(taken)))); err != nil {
+	if err := o.giveFile("rn_0000000000000011", "enp1s0", "/etc/network/interfaces", taken, []byte(change(string(taken)))); err != nil {
 		t.Fatal(err)
 	}
 	put(t, root, "etc/network/interfaces", change(orig)) // the keep-data release stripped the marker

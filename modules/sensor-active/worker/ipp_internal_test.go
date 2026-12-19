@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/netip"
@@ -31,14 +32,21 @@ type ippAttr struct {
 
 func text(name, v string) ippAttr  { return ippAttr{0x41, name, []byte(v)} }
 func nameV(name, v string) ippAttr { return ippAttr{0x42, name, []byte(v)} }
-func kw(name, v string) ippAttr    { return ippAttr{0x44, name, []byte(v)} }
 func lang(tag byte, name, l, v string) ippAttr {
 	var b bytes.Buffer
-	_ = binary.Write(&b, binary.BigEndian, uint16(len(l)))
+	b.Write(ippLenOf(len(l)))
 	b.WriteString(l)
-	_ = binary.Write(&b, binary.BigEndian, uint16(len(v)))
+	b.Write(ippLenOf(len(v)))
 	b.WriteString(v)
 	return ippAttr{tag, name, b.Bytes()}
+}
+
+// ippLenOf is the two-byte length of an IPP name or value in a test answer.
+func ippLenOf(n int) []byte {
+	if n < 0 || n > math.MaxUint16 {
+		panic("an IPP test value is longer than its length field")
+	}
+	return binary.BigEndian.AppendUint16(nil, uint16(n))
 }
 
 func encodeIPP(version byte, status uint16, reqID uint32, groups ...any) []byte {
@@ -52,16 +60,16 @@ func encodeIPP(version byte, status uint16, reqID uint32, groups ...any) []byte 
 			b.WriteByte(g)
 		case ippAttr:
 			b.WriteByte(g.tag)
-			_ = binary.Write(&b, binary.BigEndian, uint16(len(g.name)))
+			b.Write(ippLenOf(len(g.name)))
 			b.WriteString(g.name)
-			_ = binary.Write(&b, binary.BigEndian, uint16(len(g.value)))
+			b.Write(ippLenOf(len(g.value)))
 			b.Write(g.value)
 		case []ippAttr:
 			for _, a := range g {
 				b.WriteByte(a.tag)
-				_ = binary.Write(&b, binary.BigEndian, uint16(len(a.name)))
+				b.Write(ippLenOf(len(a.name)))
 				b.WriteString(a.name)
-				_ = binary.Write(&b, binary.BigEndian, uint16(len(a.value)))
+				b.Write(ippLenOf(len(a.value)))
 				b.Write(a.value)
 			}
 		}
@@ -312,7 +320,11 @@ func TestVersionChecksumKeptRaw(t *testing.T) {
 // The request is fixed bytes: IPP/1.1 Get-Printer-Attributes, request id 1, charset, language, the printer's URI and four attributes.
 func TestIPPRequestBytes(t *testing.T) {
 	t.Parallel()
-	got := hex.EncodeToString(ippRequest("ipp://192.168.1.20:631/ipp/print"))
+	req, ok := ippRequest("ipp://192.168.1.20:631/ipp/print")
+	if !ok {
+		t.Fatal("the request was refused")
+	}
+	got := hex.EncodeToString(req)
 	want := "0101000b00000001" + "01" +
 		"47" + "0012" + hex.EncodeToString([]byte("attributes-charset")) + "0005" + hex.EncodeToString([]byte("utf-8")) +
 		"48" + "001b" + hex.EncodeToString([]byte("attributes-natural-language")) + "0002" + hex.EncodeToString([]byte("en")) +
@@ -434,7 +446,9 @@ func TestIPPNoTLSWithoutAsk(t *testing.T) {
 func TestIPPRedirectNotFollowed(t *testing.T) {
 	t.Parallel()
 	other := newDevice(t, false, serveIPP(brotherDCPT720DW))
-	p := &ippPrinter{plain: newDevice(t, false, func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, other.srv.URL+"/ipp/print", 307) })}
+	p := &ippPrinter{plain: newDevice(t, false, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.srv.URL+"/ipp/print", http.StatusTemporaryRedirect)
+	})}
 	if a := ippWorker(p.net(devMAC)).readIPP(t.Context(), ippTarget); a.Outcome != sensorlink.IPPRedirect || other.hits.Load() != 0 {
 		t.Fatalf("%+v %d", a, other.hits.Load())
 	}

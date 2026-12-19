@@ -18,11 +18,10 @@ func TestEncodeParse_RoundTrip(t *testing.T) {
 	b.Product, b.Fixed = "hp|integrated lights-out 5", "2.72"
 	c := a
 	c.Fixed, c.Introduced, c.LastAffected = "", "2.70", "2.70"
-	data, err := Encode(Facts{Schema: Schema, Version: "2026.12.19.1", Facts: []Fact{c, a, b}})
-	if err == nil {
+	if _, err := Encode(Facts{Schema: Schema, Version: "2026.12.19.1", Facts: []Fact{c, a, b}}); err == nil {
 		t.Fatal("facts out of order were written")
 	}
-	data, err = Encode(Facts{Schema: Schema, Version: "2026.12.19.1", Facts: []Fact{a, c, b}})
+	data, err := Encode(Facts{Schema: Schema, Version: "2026.12.19.1", Facts: []Fact{a, c, b}})
 	if err != nil {
 		t.Fatal(err)
 	}

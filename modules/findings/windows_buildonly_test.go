@@ -47,10 +47,11 @@ var (
 	winClientOrServer = winBuildOnly(26100, "Windows (build 26100)", "")
 )
 
-// askedPatch is the windows_patch_level question of cve on line sw, explained as the match pass stores it; false when there is none.
-func askedPatch(res MatchResult, cve, sw string) (Question, bool) {
+// askedPatch is the windows_patch_level question of cve on the Windows line (s-win), explained as the match pass stores it; false when
+// there is none.
+func askedPatch(res MatchResult, cve string) (Question, bool) {
 	for _, q := range questionsOfMatch(res) {
-		if q.CVE == cve && q.SoftwareID == sw && q.Detail.Undecided != nil && q.Detail.Undecided.Reason == UndecidedWindowsPatch {
+		if q.CVE == cve && q.SoftwareID == "s-win" && q.Detail.Undecided != nil && q.Detail.Undecided.Reason == UndecidedWindowsPatch {
 			return q, true
 		}
 	}
@@ -109,7 +110,7 @@ func TestWindowsBuildOnly_EveryPathIsOneQuestion(t *testing.T) {
 		if got := decided(res, tc.v.CVE); got != "" {
 			t.Errorf("%s: %s is %s, want only a question", tc.name, tc.v.CVE, got)
 		}
-		q, ok := askedPatch(res, tc.v.CVE, "s-win")
+		q, ok := askedPatch(res, tc.v.CVE)
 		if !ok {
 			t.Errorf("%s: no windows_patch_level question: %+v", tc.name, res.Unchecked)
 			continue
@@ -125,11 +126,11 @@ func TestWindowsBuildOnly_EveryPathIsOneQuestion(t *testing.T) {
 	}
 	// the ambiguous build names both releases; the release's CPE names its own
 	res := MatchAsset(winClientOrServer, []Vuln{cve62215}, nil, winNow)
-	if q, _ := askedPatch(res, cve62215.CVE, "s-win"); q.Detail.Windows == nil || !slices.Equal(q.Detail.Windows.Releases, []string{"Windows 11 24H2", "Windows Server 2025"}) {
+	if q, _ := askedPatch(res, cve62215.CVE); q.Detail.Windows == nil || !slices.Equal(q.Detail.Windows.Releases, []string{"Windows 11 24H2", "Windows Server 2025"}) {
 		t.Errorf("client or server: %+v, want both releases of 26100", q.Detail.Windows)
 	}
 	res = MatchAsset(winOneRelease, []Vuln{cve62215}, nil, winNow)
-	if q, _ := askedPatch(res, cve62215.CVE, "s-win"); q.Detail.Windows == nil || !slices.Equal(q.Detail.Windows.Releases, []string{"Windows 11 24H2"}) {
+	if q, _ := askedPatch(res, cve62215.CVE); q.Detail.Windows == nil || !slices.Equal(q.Detail.Windows.Releases, []string{"Windows 11 24H2"}) {
 		t.Errorf("one release: %+v", q.Detail.Windows)
 	}
 }
@@ -266,7 +267,7 @@ func TestWindowsBuildOnly_WhatReachesTheLine(t *testing.T) {
 		{winOneRelease, old, false}, {winOneRelease, cve36884, true},
 	} {
 		res := MatchAsset(tc.a, []Vuln{tc.v}, nil, winNow)
-		if _, ok := askedPatch(res, tc.v.CVE, "s-win"); ok != tc.asked {
+		if _, ok := askedPatch(res, tc.v.CVE); ok != tc.asked {
 			t.Errorf("%s %s: asked %v, want %v", tc.a.Software[0].Display, tc.v.CVE, ok, tc.asked)
 		}
 		if got := decided(res, tc.v.CVE); got != "" {

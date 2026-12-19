@@ -141,7 +141,7 @@ func (s *Service) AskCandidates(ctx context.Context, reader string) ([]AskCandid
 	}
 	args = append(args, maxAskCandidates)
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id, ip, mac FROM inv_asset WHERE ask_source = ? AND kind IN (`+strings.TrimSuffix(strings.Repeat("?,", len(kinds)), ",")+`)
-		AND ip IS NOT NULL AND mac IS NOT NULL AND is_box = 0 AND ignored_at IS NULL ORDER BY id LIMIT ?`, args...) //nolint:gosec // only "?" placeholders are concatenated
+		AND ip IS NOT NULL AND mac IS NOT NULL AND is_box = 0 AND ignored_at IS NULL ORDER BY id LIMIT ?`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read the devices to ask: %w", err)
 	}

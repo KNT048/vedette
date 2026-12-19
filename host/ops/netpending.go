@@ -266,7 +266,7 @@ func (o *Ops) recoverNet(ctx context.Context) {
 
 func (o *Ops) recoverResumed(id string, p netPending, st pendState, overlay bool) {
 	boot := o.bootID()
-	if st == pendOK && p.RunID == id && o.confirmReached(p) {
+	if st == pendOK && p.RunID == id && o.confirmReached(context.Background(), p) {
 		// The host died inside net.confirm after /etc was written: the confirm is done (review of 3-4, L-1).
 		c, err := o.claim(id)
 		if err != nil {
@@ -322,7 +322,7 @@ func (o *Ops) recoverOrphan(ctx context.Context, p netPending, st pendState, ove
 	rctx, cancel := context.WithTimeout(ctx, netRevertTimeout)
 	defer cancel()
 	switch {
-	case st == pendOK && o.confirmReached(p):
+	case st == pendOK && o.confirmReached(ctx, p):
 		o.finishConfirmAtStart(p)
 		_ = o.deletePending()
 		o.note(api.CmdNetApply, "confirm_completed_at_start", map[string]any{"run_id": p.RunID})
@@ -341,9 +341,9 @@ func (o *Ops) recoverOrphan(ctx context.Context, p netPending, st pendState, ove
 
 // confirmReached reports whether the confirm of the note already reached /etc: /etc/netplan/90-vedette.yaml is the file of the
 // note, or the tool's files hold the new settings (toolConfirmReached).
-func (o *Ops) confirmReached(p netPending) bool {
+func (o *Ops) confirmReached(ctx context.Context, p netPending) bool {
 	if p.Tool != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), spanReadTimeout)
+		ctx, cancel := context.WithTimeout(ctx, spanReadTimeout)
 		defer cancel()
 		return o.toolConfirmReached(ctx, p)
 	}

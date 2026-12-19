@@ -30,17 +30,13 @@ func printerSeen(e *env) string {
 	return e.idOf(printerIP)
 }
 
-// answer records what the printer stated in answer to the box's question (sensor-active's askObservations).
-func answer(e *env, id, maker, model, fw string) {
+// answer records what a Brother DCP-T720DW stated in answer to the box's question (sensor-active's askObservations).
+func answer(e *env, id, fw string) {
 	e.t.Helper()
 	h := observe.AssetHint{Device: id}
-	var obs []observe.Observation
-	if maker != "" {
-		obs = append(obs, observe.Observation{AssetHint: h, Field: observe.Vendor, Value: maker, Source: observe.Ask, Confidence: 0.9})
-	}
-	obs = append(obs, observe.Observation{AssetHint: h, Field: observe.Model, Value: model, Source: observe.Ask, Confidence: 0.9},
-		observe.Observation{AssetHint: h, Field: observe.OS, Value: strings.TrimSpace(maker+" "+model) + " firmware " + fw, Source: observe.Ask, Confidence: 0.9})
-	e.record(obs...)
+	e.record(observe.Observation{AssetHint: h, Field: observe.Vendor, Value: "Brother", Source: observe.Ask, Confidence: 0.9},
+		observe.Observation{AssetHint: h, Field: observe.Model, Value: "DCP-T720DW", Source: observe.Ask, Confidence: 0.9},
+		observe.Observation{AssetHint: h, Field: observe.OS, Value: "Brother DCP-T720DW firmware " + fw, Source: observe.Ask, Confidence: 0.9})
 }
 
 // askLines is the device's firmware lines of source ask in its matching input, as "product version".
@@ -65,7 +61,7 @@ func TestAskOSLineWithoutCard(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id := printerSeen(e)
-	answer(e, id, "Brother", "DCP-T720DW", "1.23")
+	answer(e, id, "1.23")
 	if got := askLines(e, id); !slices.Equal(got, []string{"brother firmware 1.23"}) {
 		t.Fatalf("lines %v", got)
 	}
@@ -96,14 +92,14 @@ func TestAskLowestInWindow(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id := printerSeen(e)
-	answer(e, id, "Brother", "DCP-T720DW", "1.20")
+	answer(e, id, "1.20")
 	e.tick(7 * 24 * time.Hour)
-	answer(e, id, "Brother", "DCP-T720DW", "1.23")
+	answer(e, id, "1.23")
 	if got := askLines(e, id); !slices.Equal(got, []string{"brother firmware 1.20"}) {
 		t.Fatalf("a week on: %v", got)
 	}
 	e.tick(9 * 24 * time.Hour)
-	answer(e, id, "Brother", "DCP-T720DW", "1.23")
+	answer(e, id, "1.23")
 	if got := askLines(e, id); !slices.Equal(got, []string{"brother firmware 1.23"}) {
 		t.Fatalf("16 days on: %v", got)
 	}
@@ -113,9 +109,9 @@ func TestAskForgedHigherClosesNothing(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id := printerSeen(e)
-	answer(e, id, "Brother", "DCP-T720DW", "1.07")
+	answer(e, id, "1.07")
 	e.tick(time.Hour)
-	answer(e, id, "Brother", "DCP-T720DW", "9.99")
+	answer(e, id, "9.99")
 	if got := askLines(e, id); !slices.Equal(got, []string{"brother firmware 1.07"}) {
 		t.Fatalf("lines %v", got)
 	}
@@ -126,7 +122,7 @@ func TestOrderSNMPBeforeAsk(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id := printerSeen(e)
-	answer(e, id, "Brother", "DCP-T720DW", "1.20")
+	answer(e, id, "1.20")
 	e.record(observe.Observation{AssetHint: observe.AssetHint{Device: id}, Field: observe.OS, Value: "Brother DCP-T720DW firmware 1.23", Source: observe.SNMP, Confidence: 0.9})
 	if got := askLines(e, id); len(got) != 0 {
 		t.Fatalf("an ask line beside the SNMP answer: %v", got)
@@ -138,7 +134,7 @@ func TestOrderAskBeforeAnnounced(t *testing.T) {
 	e := newEnv(t)
 	id := printerSeen(e)
 	e.record(obsv(printerMAC, observe.OS, "Brother DCP-T720DW firmware 1.30", observe.Passive, 0.5))
-	answer(e, id, "Brother", "DCP-T720DW", "1.20")
+	answer(e, id, "1.20")
 	if got := askLines(e, id); !slices.Equal(got, []string{"brother firmware 1.20"}) {
 		t.Fatalf("lines %v", got)
 	}

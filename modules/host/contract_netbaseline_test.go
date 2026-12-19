@@ -19,9 +19,9 @@ const consentV2Text = `{"v":1,"first_start":"2026-11-09T11:00:00Z","consent":{"v
 const personsNetplan = "network:\n  version: 2\n  ethernets:\n    eth0:\n      addresses: [192.168.1.50/24]\n      routes: [{to: default, via: 192.168.1.1}]\n"
 
 // startRecorded starts the SPAN box (the person's netplan file sets eth0) with the consent of version 2, so the start records its files.
-func startRecorded(t *testing.T, muts ...mut) *sysEnv {
+func startRecorded(t *testing.T) *sysEnv {
 	t.Helper()
-	e := startSpan(t, muts...)
+	e := startSpan(t)
 	e.m.WriteRoot("etc/netplan/00-installer-config.yaml", personsNetplan)
 	if err := os.Chmod(filepath.Join(e.m.Root, "etc/netplan/00-installer-config.yaml"), 0o600); err != nil {
 		t.Fatal(err)

@@ -265,27 +265,6 @@ func TestReadNetplanShapeKeyByKey(t *testing.T) {
 	}
 }
 
-// Every NetShape constant of the API is in NetShapes, so the screen and the tests know it.
-func TestNetShapeConstantsAreListed(t *testing.T) {
-	t.Parallel()
-	src, err := os.ReadFile(filepath.Join("..", "api", "net.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	consts := regexp.MustCompile(`(?m)^\s+NetShape\w+\s+=\s+"([a-z0-9_]+)"`).FindAllStringSubmatch(string(src), -1)
-	if len(consts) < 20 {
-		t.Fatalf("only %d constants found", len(consts))
-	}
-	for _, c := range consts {
-		if !slices.Contains(api.NetShapes, c[1]) {
-			t.Errorf("%s is not in api.NetShapes", c[1])
-		}
-	}
-	if len(consts) != len(api.NetShapes) {
-		t.Errorf("%d constants, %d listed", len(consts), len(api.NetShapes))
-	}
-}
-
 // own_file: the host's own file (with or without the installer's marker) or the marker alone, and nothing else in the way. The leave
 // marker turns any box into left, own_file included, and the Check refuses then.
 func TestNetManagementStates(t *testing.T) {

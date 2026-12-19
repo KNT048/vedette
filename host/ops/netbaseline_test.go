@@ -15,8 +15,11 @@ import (
 	"github.com/knt048/vedette/host/api"
 )
 
+// fakeWifiKey stands for the Wi-Fi key a NetworkManager profile holds; the test proves it never leaves the host's state.
+const fakeWifiKey = "correct-horse-battery-staple"
+
 const (
-	wifiSecret  = "psk=correct-horse-battery-staple"
+	wifiKeyLine = "psk=" + fakeWifiKey
 	consentV2   = `{"v":1,"first_start":"2026-11-09T11:00:00Z","consent":{"v":2,"at":"2026-11-09T11:00:00Z","via":"install"}}`
 	consentV1   = `{"v":1,"first_start":"2026-11-09T11:00:00Z","consent":{"v":1,"at":"2026-11-09T11:00:00Z","via":"install"}}`
 	hostHeader  = "# Written by vedette-host. Do not edit: the host rewrites this file.\n"
@@ -41,7 +44,7 @@ func baselineBox(t *testing.T, consent string) (*Ops, string, *bytes.Buffer) {
 		"run/netplan/50-cloud-init.yaml":                                        shapeDHCP,
 		"etc/NetworkManager/NetworkManager.conf":                                "[main]\nplugins=keyfile\n",
 		"etc/NetworkManager/conf.d/10-globally-managed-devices.conf":            "[keyfile]\nunmanaged-devices=none\n",
-		"etc/NetworkManager/system-connections/Office.nmconnection":             "[connection]\nid=Office\n[wifi-security]\n" + wifiSecret + "\n",
+		"etc/NetworkManager/system-connections/Office.nmconnection":             "[connection]\nid=Office\n[wifi-security]\n" + wifiKeyLine + "\n",
 		"run/NetworkManager/system-connections/Wired connection 1.nmconnection": "[connection]\nid=Wired connection 1\n",
 		"etc/network/interfaces":                                                "auto lo\niface lo inet loopback\nsource /etc/network/interfaces.d/*\n",
 		"etc/network/interfaces.d/eth2":                                         "#vedette-taken# allow-hotplug eth2\n",

@@ -290,7 +290,7 @@ func (o *Ops) baselineExcluded() map[string]bool {
 func setDigest(files []baselineFile) string {
 	h := sha256.New()
 	for _, f := range files {
-		fmt.Fprintf(h, "%s\x00%s\x00%o\n", f.Path, f.SHA, f.Mode&uint32(fs.ModeType))
+		_, _ = fmt.Fprintf(h, "%s\x00%s\x00%o\n", f.Path, f.SHA, f.Mode&uint32(fs.ModeType)) // a hash never fails to write
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }
@@ -519,7 +519,7 @@ func (o *Ops) netChanged(state string) *api.NetChanged {
 		cur[i] = f.baselineFile
 	}
 	expected, found := setDigest(bl.Files), setDigest(cur)
-	if expected == found && !(truncatedNow && !bl.Truncated) {
+	if expected == found && (!truncatedNow || bl.Truncated) {
 		return nil
 	}
 	c := &api.NetChanged{Files: []api.NetChangedFile{}, Expected: expected, Found: found}

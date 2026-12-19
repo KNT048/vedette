@@ -3222,6 +3222,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 	trainOnly, beyond := false, true
 	var jl junosList
 	var nos []Affected // the rows of the line's own that said No: a list of exact releases among them proves only as exactListProves says
+	noted := false     // a row of the line's own is read in its maker's notation (notation.go)
 	sib := siblingsOf(&v)
 	ar := newAsideReader(in, &v, key, sib) // record rows across lines beside a fix of the version's own line (asideReader)
 	for _, af := range v.Affected {
@@ -3237,6 +3238,9 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		}
 		if naVersionApart(c, in.ver, v.Affected) || earlierMarker(c, af, v.Affected) {
 			continue // the row is not about this install (NA), or it only repeats a bounded row's "and earlier" (legacy NVD)
+		}
+		if _, ok := notedScheme(c, af.Range, in.ver); ok && own {
+			noted = true // the row's maker's notation reads the version (notation.go): its build is no pre-release
 		}
 		if af.AffectedOnly || af.Lost { // only "affected" counts from it, and only for a version it states: outside it, it neither applies nor proves
 			if t, r := in.eval(c, af, in.ver, sib); t == Yes && own && versionEvidence(af) && !ar.asideOf(af) {
@@ -3338,7 +3342,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		}
 		return No, VersionRange{}, every, proofNone
 	}
-	if pv, ok := parseVersion(in.ver); result == No && ok && !isPlaceholder(in.ver) && pv.q.class >= 0 {
+	if pv, ok := parseVersion(in.ver); result == No && (ok && !isPlaceholder(in.ver) && pv.q.class >= 0 || noted) {
 		if trainOnly && !beyond { // an enumeration read partly by its trains, which leaves releases out: no finding, no proof
 			return No, VersionRange{}, every, proofNone
 		}
@@ -3554,6 +3558,12 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 			return No, r
 		}
 		return t, jr
+	}
+	if t, nr, ok := notedEval(c, r, ver); ok { // a maker's notation (notation.go): "1.14B06" is a build of 1.14, not a beta
+		if t = pinnedAttrs(c, sw, hasSW, t); t == No {
+			return No, r
+		}
+		return t, nr
 	}
 	exact := false
 	if r.IsZero() {

@@ -1,0 +1,85 @@
+{
+ "_about": "Device makers' security advisories the project's feed tool reads (cmd/vedette-feed advisories-fetch, aggregate --advisories-dir) into the facts file advisories.json (core/advisoryfacts): per exploited CVE, the versions of a product the maker states affected. sources: id (the directory of its saved documents and a fact's source), vendor (the maker; a CSAF document's own vendor branch wins: a coordinator publishes many makers' advisories), format (csaf = CSAF 2.0 documents; affected-list = a bulletin page that lists each affected product with the release that fixes it, '<product> - Prior to <release>'), fetch (csaf only: provider_metadata = the maker's provider-metadata.json, whose ROLIE feeds of TLP WHITE or CLEAR or directories' changes.csv list the documents; directory = one directory with its changes.csv; neither = the documents are saved by hand), since (the first day, YYYY-MM-DD, of the documents fetched), page (affected-list only: url = the page's public address with {id} the saved file's name; date_labels = the labels of the page's date in its text, newest first), terms_url and notice (what the maker's terms allow, checked by hand on the day given). A maker whose terms allow no automated reading has no fetch: a person saves its documents by hand. One reader per format, none per maker: a maker is added as data.",
+ "sources": [
+  {
+   "id": "siemens-csaf",
+   "vendor": "Siemens",
+   "format": "csaf",
+   "fetch": {"provider_metadata": "https://cert-portal.siemens.com/productcert/csaf/provider-metadata.json"},
+   "since": "2019-01-01",
+   "terms_url": "https://cert-portal.siemens.com/productcert/csaf/provider-metadata.json",
+   "notice": "2026-12-19: Siemens ProductCERT is a CSAF trusted provider; its ROLIE feed lists the TLP:CLEAR advisories ('Disclosure is not limited'), robots.txt disallows only PDF and text files. Only facts are kept."
+  },
+  {
+   "id": "cisa-csaf-ot",
+   "vendor": "CISA",
+   "format": "csaf",
+   "fetch": {"directory": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/"},
+   "since": "2019-01-01",
+   "terms_url": "https://github.com/cisagov/CSAF",
+   "notice": "2026-12-19: CISA's industrial control systems advisories (every maker's), as CSAF in CISA's public GitHub repository; TLP:CLEAR, a work of the US government (public domain). Only facts are kept."
+  },
+  {
+   "id": "cisa-csaf-it",
+   "vendor": "CISA",
+   "format": "csaf",
+   "fetch": {"directory": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/IT/white/"},
+   "since": "2019-01-01",
+   "terms_url": "https://github.com/cisagov/CSAF",
+   "notice": "2026-12-19: CISA's IT advisories as CSAF in CISA's public GitHub repository; TLP:CLEAR, a work of the US government (public domain). Only facts are kept."
+  },
+  {
+   "id": "schneider-csaf",
+   "vendor": "Schneider Electric",
+   "format": "csaf",
+   "fetch": {"directory": "https://www.se.com/.well-known/csaf/"},
+   "since": "2019-01-01",
+   "terms_url": "https://www.se.com/.well-known/csaf/provider-metadata.json",
+   "notice": "2026-12-19: Schneider Electric CPCERT is a CSAF trusted provider (listed by the BSI's CSAF lister); its directory serves the public advisories, robots.txt does not disallow it. Only facts are kept."
+  },
+  {
+   "id": "abb-csaf",
+   "vendor": "ABB",
+   "format": "csaf",
+   "fetch": {"provider_metadata": "https://psirt.abb.com/.well-known/csaf/provider-metadata.json"},
+   "since": "2019-01-01",
+   "terms_url": "https://psirt.abb.com/.well-known/csaf/provider-metadata.json",
+   "notice": "2026-12-19: ABB PSIRT is a CSAF trusted provider; its ROLIE feed lists the TLP:WHITE advisories, no robots.txt rule. Only facts are kept."
+  },
+  {
+   "id": "sick-csaf",
+   "vendor": "SICK",
+   "format": "csaf",
+   "fetch": {"provider_metadata": "https://www.sick.com/.well-known/csaf/provider-metadata.json"},
+   "since": "2019-01-01",
+   "terms_url": "https://www.sick.com/.well-known/csaf/provider-metadata.json",
+   "notice": "2026-12-19: SICK PSIRT is a CSAF trusted provider; its ROLIE feed lists the TLP:WHITE advisories, robots.txt does not disallow it. Only facts are kept."
+  },
+  {
+   "id": "paloalto-csaf",
+   "vendor": "Palo Alto Networks",
+   "format": "csaf",
+   "fetch": {"provider_metadata": "https://security.paloaltonetworks.com/.well-known/csaf/provider-metadata.json"},
+   "since": "2019-01-01",
+   "terms_url": "https://security.paloaltonetworks.com/.well-known/csaf/provider-metadata.json",
+   "notice": "2026-12-19: Palo Alto Networks is a CSAF publisher that asks to be listed on CSAF aggregators (list_on_CSAF_aggregators); robots.txt disallows its /json pages only, not /.well-known/csaf. No reuse terms are stated: only facts are kept."
+  },
+  {
+   "id": "trendmicro-csaf",
+   "vendor": "Trend Micro",
+   "format": "csaf",
+   "fetch": {"provider_metadata": "https://www.trendmicro.com/.well-known/csaf/provider-metadata.json"},
+   "since": "2019-01-01",
+   "terms_url": "https://www.trendmicro.com/.well-known/csaf/provider-metadata.json",
+   "notice": "2026-12-19: Trend Micro PSIRT is a CSAF trusted provider; robots.txt does not disallow /.well-known/csaf. Only facts are kept."
+  },
+  {
+   "id": "hpe-bulletins",
+   "vendor": "HPE",
+   "format": "affected-list",
+   "page": {"url": "https://support.hpe.com/hpesc/public/docDisplay?docId={id}", "date_labels": ["Last Updated", "Release Date"]},
+   "terms_url": "https://www.hpe.com/us/en/about/legal/terms-of-use.html",
+   "notice": "2026-12-19: HPE publishes no CSAF. Its security bulletins are public pages (support.hpe.com robots.txt allows them and its sitemap lists them), but HPE's terms of use page refuses automated clients, so it was not read: until a person reads those terms in a browser and records that they allow it, the bulletins are saved by hand (the page's HTML as <docId>.html). Only facts are kept."
+  }
+ ]
+}

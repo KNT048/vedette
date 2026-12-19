@@ -53,7 +53,11 @@ const (
 	// of the line at or past it is not affected, one below it is not stated affected (the vendor's list of a release's fixes also holds
 	// the CVEs of other components). The source's convention for lines it does not list comes as rows of its own (status unaffected,
 	// explicit false), so its absent is unknown (lines_dotnet.go).
-	ListedFixedRelease          = "fixed_release"
+	ListedFixedRelease = "fixed_release"
+	// ListedRanges says the rows are the affected ranges a maker's advisory states for a product (lines_advisories.go): each row is one
+	// range of versions (its line the range's first affected release, "0" from the first release), not a release line of the product,
+	// read as an OSV record's ranges are. Only for a raise-only source (absent unknown): a version outside every range is told nothing.
+	ListedRanges                = "ranges"
 	AbsentUnaffectedIfSupported = "unaffected_if_supported"
 	AbsentUnknown               = "unknown"
 )
@@ -99,7 +103,12 @@ type LineSourceDef struct {
 	// may state one: findings' other reads of a line (an NVD row naming the line, the unlisted-line convention) still take the product's
 	// own, so a source that closes could otherwise close such a version without them.
 	Line string `json:"line"`
-	Ref  string `json:"ref"`
+	// ByName: the source names products as their makers do, not as catalogue products (the makers' advisories): it lists no products,
+	// and findings reads a statement for every software line whose maker is the statement's and whose name shares a name key with its
+	// product (productid.SameMaker, productid.NameKeys). Only a raise-only source listing ranges may: a loose name match may open a
+	// finding, never close one.
+	ByName bool   `json:"by_name"`
+	Ref    string `json:"ref"`
 }
 
 type lineSourcesFile struct {
@@ -175,8 +184,8 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 	}
 	for _, s := range f.Sources {
 		src, ok := BuiltinByID(s.Source)
-		if !ok || strings.TrimSpace(s.Name) == "" || len(s.Products) == 0 ||
-			s.Listed != ListedSemverRange && s.Listed != ListedLastAffected && s.Listed != ListedOSVRanges && s.Listed != ListedFixedRelease ||
+		if !ok || strings.TrimSpace(s.Name) == "" || len(s.Products) == 0 && !s.ByName ||
+			s.Listed != ListedSemverRange && s.Listed != ListedLastAffected && s.Listed != ListedOSVRanges && s.Listed != ListedFixedRelease && s.Listed != ListedRanges ||
 			s.Absent != AbsentUnaffectedIfSupported && s.Absent != AbsentUnaffectedIfAssessed && s.Absent != AbsentUnknown ||
 			s.Rank != "" && s.Rank != RankVendor && s.Rank != RankReviewedDatabase ||
 			s.Line != "" && s.Line != string(productid.TrainsMajor) && s.Line != string(productid.TrainsMajorMinor) {
@@ -197,6 +206,11 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 		}
 		if s.Line != "" && !s.RaiseOnly {
 			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: line rule only for a raise-only source", s.Source)
+		}
+		// a maker's ranges say nothing of a version outside them; a source named by its makers' names lists no catalogue product and only
+		// ever opens a finding
+		if s.Listed == ListedRanges && (!s.RaiseOnly || s.Absent != AbsentUnknown) || s.ByName && (s.Listed != ListedRanges || len(s.Products) > 0 || len(s.CSAF) > 0 || len(s.Builds) > 0 || len(s.OnlyBuilds) > 0) {
+			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: listed ranges only raise-only with absent unknown; by_name only with listed ranges and no products", s.Source)
 		}
 		if err := c.addOSV(s); err != nil {
 			return lineCatalogue{}, err
@@ -549,6 +563,8 @@ func (s *Service) buildLines(ctx context.Context, src sourceRow, p pullPlan, dec
 		return s.buildOpenJDKLines(ctx, src, p)
 	case DecoderBulletins:
 		return s.buildBulletinLines(ctx, src, p)
+	case DecoderAdvisories:
+		return s.buildAdvisoryLines(ctx, src, p)
 	}
 	cat, err := lineCat()
 	if err != nil {
@@ -755,6 +771,7 @@ type LineCover struct {
 	NeedsRanges bool   // line-sources.json convention_needs_ranges
 	RaiseOnly   bool   // line-sources.json raise_only
 	Line        string // line-sources.json line: the source's release-line rule for a product without trains
+	ByName      bool   // line-sources.json by_name: Product is "brand|product" as the maker names it, not a catalogue key
 }
 
 // LineAbsence is a build known to ship none of the parts a statement places its CVE in: the catalogue's name of the build
@@ -886,7 +903,7 @@ WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, source_id, product`,
 		}
 		c.StatedAt, _ = time.Parse(time.DateOnly, day)
 		c.Absent, c.Name, c.Builds, c.Stale = def.Absent, def.Name, def.Builds, stale[c.Source]
-		c.Rank, c.Listed, c.NeedsRanges, c.RaiseOnly, c.Line = cmpOrStr(def.Rank, RankVendor), def.Listed, def.ConventionNeedsRanges, def.RaiseOnly, def.Line
+		c.Rank, c.Listed, c.NeedsRanges, c.RaiseOnly, c.Line, c.ByName = cmpOrStr(def.Rank, RankVendor), def.Listed, def.ConventionNeedsRanges, def.RaiseOnly, def.Line, def.ByName
 		if c.Absent == "" {
 			c.Absent = AbsentUnknown
 		}
@@ -996,6 +1013,9 @@ func lineHeld(ctx context.Context, tx *sql.Tx, id string) (string, error) {
 	var n, lines int
 	if err := tx.QueryRowContext(ctx, `SELECT count(*), (SELECT count(*) FROM feeds_line_status WHERE source_id = ?) FROM feeds_line_cve WHERE source_id = ?`, id, id).Scan(&n, &lines); err != nil {
 		return "", err
+	}
+	if cat, err := lineCat(); err == nil && cat.sources[id].Listed == ListedRanges {
+		return fmt.Sprintf("Makers' affected ranges of %s catalogue CVEs (%s ranges).", grouped(n), grouped(lines)), nil
 	}
 	if cat, err := lineCat(); err == nil && cat.sources[id].Listed == ListedOSVRanges {
 		return fmt.Sprintf("Reviewed affected ranges of %s catalogue CVEs (%s ranges).", grouped(n), grouped(lines)), nil

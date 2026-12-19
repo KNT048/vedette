@@ -367,4 +367,12 @@ func TestCatalog_FindsAProductByTheShortNameADeviceStates(t *testing.T) {
 	if e == nil || e.kind != "bmc" || len(e.kev) != 1 || e.kev[0] != "hp|integrated_lights-out_4_firmware" {
 		t.Fatalf("the iLO 4 entry: %+v", e)
 	}
+	// the picker names the maker as people write it, once: never NVD's lower-case key, never "Dell Integrated Dell ..."
+	for q, want := range map[string][3]string{"iLO 4": {"HP Integrated Lights-Out 4 (iLO 4)", "HP", "hp"},
+		"idrac9": {"Integrated Dell Remote Access Controller 9 (iDRAC9)", "Dell", "dell"}, "fortigate": {"", "Fortinet", "Fortinet"}} {
+		it := c.Search(q).Items[0]
+		if want[0] != "" && it.Display != want[0] || it.Maker != want[1] || it.Vendor != want[2] {
+			t.Errorf("%q: %q by %q (vendor %q), want %q", q, it.Display, it.Maker, it.Vendor, want)
+		}
+	}
 }

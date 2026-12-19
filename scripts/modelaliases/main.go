@@ -352,6 +352,7 @@ type deviceRow struct {
 	Display     string `json:"display"`
 	Category    string `json:"category"`
 	Kind        string `json:"kind"`
+	Maker       string `json:"maker"` // the maker as its title writes it ("HP", "Ubiquiti"): what the picker shows; Vendor is NVD's key
 	Vendor      string `json:"vendor"`
 	Product     string `json:"product"`
 	Aliases     string `json:"aliases"`
@@ -423,7 +424,7 @@ func deviceProducts(names []name, aliases map[string]string) []deviceRow {
 				raw = strings.TrimSpace(m[1])
 			}
 		}
-		display := strings.Join(strings.Fields(bestTitle), " ")
+		maker, display := makerTitle(strings.Fields(bestTitle), best.vendor)
 		kind, category := "network", "Network device"
 		for _, k := range kindWords {
 			if k.re.MatchString(display) {
@@ -434,11 +435,36 @@ func deviceProducts(names []name, aliases map[string]string) []deviceRow {
 		if kind == "bmc" {
 			category = "Server management"
 		}
-		rows = append(rows, deviceRow{Display: display, Category: category, Kind: kind, Vendor: best.vendor, Product: strings.ReplaceAll(best.product, `\`, ""),
+		rows = append(rows, deviceRow{Display: display, Category: category, Kind: kind, Maker: maker, Vendor: best.vendor, Product: strings.ReplaceAll(best.product, `\`, ""),
 			Aliases: raw + ", " + tok, VersionHint: "The firmware version shown on the device's own web page or its About screen."})
 	}
 	slices.SortFunc(rows, func(a, b deviceRow) int { return strings.Compare(a.Display+"|"+a.Product, b.Display+"|"+b.Product) })
 	return rows
+}
+
+// makerMaxWords is the most words a maker's name at the head of a title has ("Palo Alto Networks").
+const makerMaxWords = 3
+
+// makerTitle is, from the words of a dictionary title and the product's NVD vendor, the maker's name as the title writes it ("HP",
+// "Ubiquiti" for vendor ui) and the title a person reads: the title as it is, or, when the maker's name heads it and is said again
+// inside it ("Dell Integrated Dell Remote Access Controller 9"), the title without that head ("Integrated Dell Remote Access
+// Controller 9"), so the picker never repeats the maker. A title that does not start with a spelling of the vendor keeps its words and
+// the vendor stands for the maker.
+func makerTitle(words []string, vendor string) (maker, title string) {
+	title = strings.Join(words, " ")
+	for k := min(makerMaxWords, len(words)-1); k >= 1; k-- {
+		head := strings.Join(words[:k], " ")
+		if !productid.SameMakerName(head, vendor) {
+			continue
+		}
+		for _, w := range words[k:] {
+			if productid.SameMakerName(w, vendor) {
+				return head, strings.Join(words[k:], " ")
+			}
+		}
+		return head, title
+	}
+	return vendor, title
 }
 
 // writeDeviceProducts writes device-products.json.

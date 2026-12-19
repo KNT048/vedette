@@ -375,7 +375,9 @@ export const SplitInput = z.object({ address: z.string().min(1).max(40).describe
 export const KeepSeparateInput = z.object({ other: z.string().min(1).max(96).describe('The other device of the pair') })
 export const CatalogItem = z.object({
   id: z.string().describe('Stable: curated entries have fixed ids, entries from CISA KEV have id "kev:<vendor>:<product>"'), display: z.string().describe('Name the user recognizes'), hint: z.string(),
-  category: z.string(), vendor: z.string(), product: z.string(), kind: AssetKind, version_hint: z.string(),
+  category: z.string(), vendor: z.string().describe('The vendor as the product\'s match key writes it (NVD\'s "ui" for Ubiquiti); saved with the product'),
+  maker: z.string().describe('The maker as people write it ("HP", "Ubiquiti"): what the picker shows. The vendor itself when it is already written so'),
+  product: z.string(), kind: AssetKind, version_hint: z.string(),
   kev_cves: z.number().int().describe('Number of the product vulnerabilities ever exploited in the wild (CISA KEV)'),
 })
 export const CatalogResponse = z.object({ items: z.array(CatalogItem), total: z.number().int().describe('Number of matching results; items returns at most 30') })

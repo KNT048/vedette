@@ -28,6 +28,10 @@ func TestMakerKey_EverySpellingOfOneMakerIsOne(t *testing.T) {
 		{"Routerboard.com", "MikroTik"},
 		{"Zoom Communications, Inc.", "zoom"},
 		{"WireGuard LLC", "wireguard"},
+		{"Brother", "brotherindustries"},
+		{"Brother Industries, Ltd.", "brother_industries"},
+		{"sudo_project", "Sudo"},
+		{"Fortinet", "fortinet"},
 	} {
 		if !SameMakerName(tc.a, tc.b) {
 			t.Errorf("%q and %q: keys %q and %q, want one maker", tc.a, tc.b, MakerKey(tc.a), MakerKey(tc.b))

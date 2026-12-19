@@ -1819,24 +1819,14 @@ func betterMatch(m, best Match) bool {
 	return m.Evidence.AgentRow && !best.Evidence.AgentRow
 }
 
-// keyedTo reports whether the software's KEV keys match the entry: its key, or for "Multiple Products" its vendor.
+// keyedTo reports whether the software's KEV keys match the entry: its key, or for "Multiple Products" its vendor, each as the one
+// product of one maker however the list and the line spell it (productid.LooseKey: the line "Fortinet Technologies Inc|FortiOS" is
+// CISA's "Fortinet|FortiOS").
 func keyedTo(s Software, v Vuln) bool {
 	if v.Vendor == "" && v.Product == "" || len(s.KevKeys) == 0 {
 		return false // a catalogue CVE on no exploited list has no key
 	}
-	if strings.Contains(v.Vendor, "|") || strings.Contains(v.Product, "|") {
-		return false // the key separator cannot be part of a KEV vendor or product
-	}
-	multi := isMultiProduct(v.Product)
-	vendorPrefix := productid.Key(v.Vendor, "")
-	key := productid.Key(v.Vendor, v.Product)
-	for _, k := range s.KevKeys {
-		k = productid.NormalizeKey(k)
-		if multi && strings.HasPrefix(k, vendorPrefix) || !multi && k == key {
-			return true
-		}
-	}
-	return false
+	return keyedBy(rowKeys(s), keyOf(v))
 }
 
 // entryKey is an entry's exploited-list key as keyedTo compares it, normalised once: its key, or for "Multiple Products" its vendor's
@@ -1844,6 +1834,7 @@ func keyedTo(s Software, v Vuln) bool {
 type entryKey struct {
 	none, multi bool
 	key         string // productid.Key of vendor and product, or of the vendor alone for "Multiple Products"
+	loose       string // productid.LooseKey of vendor and product, or MakerKey + "|" for "Multiple Products"; "" for none
 }
 
 func keyOf(v Vuln) entryKey {
@@ -1851,16 +1842,28 @@ func keyOf(v Vuln) entryKey {
 		return entryKey{none: true}
 	}
 	if isMultiProduct(v.Product) {
-		return entryKey{multi: true, key: productid.Key(v.Vendor, "")}
+		k := entryKey{multi: true, key: productid.Key(v.Vendor, "")}
+		if m := productid.MakerKey(v.Vendor); m != "" {
+			k.loose = m + "|"
+		}
+		return k
 	}
-	return entryKey{key: productid.Key(v.Vendor, v.Product)}
+	return entryKey{key: productid.Key(v.Vendor, v.Product), loose: productid.LooseKey(v.Vendor, v.Product)}
 }
 
-// rowKeys is the row's KEV keys normalised as keyedTo compares them.
+// looseMark starts a row key that is a productid.LooseKey (rowKeys), so it is compared only with an entry's loose key.
+const looseMark = "\x00"
+
+// rowKeys is the row's KEV keys normalised as keyedTo compares them, then each one's productid.LooseKey (marked looseMark).
 func rowKeys(s Software) []string {
-	out := make([]string, len(s.KevKeys))
+	out := make([]string, len(s.KevKeys), 2*len(s.KevKeys))
 	for i, k := range s.KevKeys {
 		out[i] = productid.NormalizeKey(k)
+	}
+	for _, k := range s.KevKeys {
+		if l := productid.LooseOfKey(k); l != "" {
+			out = append(out, looseMark+l)
+		}
 	}
 	return out
 }
@@ -1871,7 +1874,11 @@ func keyedBy(keys []string, k entryKey) bool {
 		return false
 	}
 	for _, x := range keys {
-		if k.multi && strings.HasPrefix(x, k.key) || !k.multi && x == k.key {
+		l, loose := strings.CutPrefix(x, looseMark)
+		switch {
+		case !loose && k.multi && strings.HasPrefix(x, k.key) || !loose && !k.multi && x == k.key:
+			return true
+		case loose && k.loose != "" && (k.multi && strings.HasPrefix(l, k.loose) || !k.multi && l == k.loose):
 			return true
 		}
 	}
@@ -2093,6 +2100,9 @@ func nvdCandidatesOf(rows [][]string, vulns []Vuln) []map[int]bool {
 	for i, v := range vulns {
 		for _, vn := range entryVendors(v) {
 			add(vn, i)
+			if mk := productid.MakerKey(vn); mk != "" && mk != vn {
+				add(makerMark+mk, i) // the maker under any spelling (rowVendors)
+			}
 		}
 	}
 	out := make([]map[int]bool, len(rows))
@@ -2195,6 +2205,9 @@ func affectedVendors(rows []Affected) []string {
 func rowVendors(s Software) []string {
 	n := identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}
 	out := append([]string{n.vendor}, firmwareVendors(s)...)
+	if mk := productid.MakerKey(s.Vendor); mk != "" { // the line's maker as any list spells it: its loose name's rows (withFold)
+		out = append(out, mk, makerMark+mk)
+	}
 	if r := productid.NormVendor(s.Vendor); r != n.vendor { // a CVE record's range of a product the catalogue does not list
 		out = append(out, r)
 	}
@@ -2213,6 +2226,10 @@ func rowVendors(s Software) []string {
 	}
 	return out
 }
+
+// makerMark starts a candidate index key that is a productid.MakerKey of a row's vendor, beside the vendors themselves (nvdCandidatesOf,
+// rowVendors): a line of "Fortinet Technologies Inc" reaches the rows NVD writes under fortinet.
+const makerMark = "\x00maker:"
 
 // cpeVendor is the normalised vendor of an entry's CPE, read without parsing the whole name when it has no escape; "" when it has
 // none.
@@ -2835,7 +2852,7 @@ func newSWInfo(s Software, osName string) swInfo {
 		if r := recordIdentity(s.Vendor, s.Product); r.ok() {
 			in.ids = append(in.ids, r)
 		}
-		in.ids = withFold(in.ids, n.vendor, n.product)
+		in.ids = withFold(withFold(in.ids, s.Vendor, s.Product), n.vendor, n.product) // the raw names keep the maker's words apart
 		for _, a := range cpeAliases[n] { // the catalogue's NVD names of the product fold too
 			if !a.prefix && !a.record {
 				in.ids = withFold(in.ids, a.vendor, a.product)
@@ -3474,10 +3491,11 @@ type identity struct {
 	// fw: the device's own firmware (firmware.go): any row naming its model, as the maker's spellings, the model's grammar and the row's part
 	// allow; vendor and product are empty.
 	fw *fwName
-	// fold: one of the line's names without a trailing kind word (productid.WithoutKind: "integratedlightsout4firmware" is
-	// "integratedlightsout4"), which names a row whose product is that name with or without any kind word (NVD writes one product as
-	// "integrated_lights-out_4" and "integrated_lights-out_4_firmware"), other than the name it was made of (from), which the name
-	// itself, or the line's CPE with its part, already reads. A row only such a name reaches is read as kindfold.go says.
+	// fold: one of the line's names loosely (withFold): vendor is its productid.MakerKey and product its productid.ProductStem, so a row
+	// of the maker under another spelling ("Fortinet Technologies Inc" is fortinet) and of the product without a version note, the
+	// maker's name in front or a trailing kind word (NVD writes one product as "integrated_lights-out_4" and
+	// "integrated_lights-out_4_firmware") is reached, other than the name it was made of (from, a NormKey), which the name itself, or
+	// the line's CPE with its part, already reads. A row only such a name reaches is read as kindfold.go says.
 	fold bool
 	from string
 }
@@ -3491,14 +3509,14 @@ func recordIdentity(vendor, product string) identity {
 func (i identity) ok() bool { return i.vendor != "" && i.product != "" }
 
 func (i identity) matches(vendor, product string) bool {
+	if i.fold {
+		return i.foldMatches(vendor, product)
+	}
 	if i.vendor != vendor {
 		return false
 	}
 	if i.prefix {
 		return strings.HasPrefix(product, i.product)
-	}
-	if i.fold {
-		return product != i.from && productid.WithoutKind(product) == i.product
 	}
 	return i.product == product
 }
@@ -3823,7 +3841,7 @@ func (d *devMatch) speakIndex() *speakIndex {
 				always = true
 				continue
 			}
-			add(id.vendor+"\x00"+id.product, i) // a kind fold under the name without the kind word: speakRows looks a row up both ways
+			add(id.vendor+"\x00"+id.product, i) // a loose name under its maker key and stem: speakRows looks a row up that way too
 		}
 		if always {
 			x.always = append(x.always, i)
@@ -3880,9 +3898,10 @@ func (d *devMatch) speakRows(v Vuln) bool {
 			return true
 		}
 		mark(x.byKey[cv+"\x00"+cp])
-		if wk := productid.WithoutKind(cp); wk != cp { // the row's product without its kind word: a line's kind fold (identity.fold)
+		if wk := productid.WithoutKind(cp); wk != cp { // the row's product without its kind word
 			mark(x.byKey[cv+"\x00"+wk])
 		}
+		mark(x.byKey[productid.MakerKey(cv)+"\x00"+productid.ProductStem(cp, cv)]) // a line's loose name (identity.fold)
 		if !winNamed && winNamesWindows(c) {
 			winNamed = true
 			mark(x.win)
@@ -3901,6 +3920,7 @@ func (d *devMatch) speakRows(v Vuln) bool {
 		if wk := productid.WithoutKind(cp); wk != cp {
 			mark(x.byKey[cv+"\x00"+wk])
 		}
+		mark(x.byKey[productid.MakerKey(cv)+"\x00"+productid.ProductStem(cp, cv)])
 	}
 	for _, f := range v.Distro {
 		mark(x.byPkg[f.Distro+"|"+f.Package])

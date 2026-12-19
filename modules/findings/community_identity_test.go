@@ -19,7 +19,7 @@ func feedItem(pub, name string, key communityfeed.IdentityKey) communityfeed.Fee
 
 // widgetItem is the feed's item for the identity world's program ("Widget Studio" of "Acme Software, Inc.").
 func widgetItem(key communityfeed.IdentityKey) communityfeed.FeedIdentity {
-	return feedItem("acme software", "widget studio", key)
+	return feedItem("acme software", "widget studio suite", key)
 }
 
 func sharedWidgetFindings(t *testing.T, e *env) int {
@@ -58,7 +58,7 @@ func TestSharedIdentity_SentOnlyAfterTheHold(t *testing.T) {
 		t.Fatalf("after the hold: %d items, %d marks, last %v, %v", len(items), len(marks), last, err)
 	}
 	want := communityfeed.Identity{Kind: communityfeed.KindSoftware, KeyVersion: communityfeed.IdentityKeyVersion, Publisher: "acme software",
-		Name: "widget studio", MapsTo: widgetKey, CVE: cveWidgetIn, Model: "other", Made: communityfeed.Day(t0)}
+		Name: "widget studio suite", MapsTo: widgetKey, CVE: cveWidgetIn, Model: "other", Made: communityfeed.Day(t0)}
 	if items[0] != want {
 		t.Errorf("item %+v, want %+v", items[0], want)
 	}
@@ -73,7 +73,7 @@ func TestSharedIdentity_HeldBackRows(t *testing.T) {
 	t.Parallel()
 	for name, hold := range map[string]func(e *env, fi *fakeIdentifier){
 		"rejected": func(e *env, _ *fakeIdentifier) {
-			e.exec(`INSERT INTO fnd_identity (publisher, name, kind, choice, vendor, product, by, at) VALUES ('acme software', 'widget studio',
+			e.exec(`INSERT INTO fnd_identity (publisher, name, kind, choice, vendor, product, by, at) VALUES ('acme software', 'widget studio suite',
 				'rejected', 'product', 'acme', 'widget_studio', 'ana@example.com', '` + formatTS(t0) + `')`)
 			e.svc.idCache.drop()
 		},
@@ -91,7 +91,7 @@ func TestSharedIdentity_HeldBackRows(t *testing.T) {
 			if err != nil || len(items) != 0 {
 				t.Fatalf("%d items, %v: want the row held back", len(items), err)
 			}
-			if last.Key != "acme software\x00widget studio" {
+			if last.Key != "acme software\x00widget studio suite" {
 				t.Errorf("position %q: want it past the row held back", last.Key)
 			}
 		})
@@ -236,7 +236,7 @@ func TestSharedIdentity_APersonsRejectionBlocksIt(t *testing.T) {
 	if n := widgetFindings(t, e, cveWidgetIn); n != 0 {
 		t.Errorf("%d findings open after Not this product", n)
 	}
-	if n := e.count(`SELECT count(*) FROM fnd_identity WHERE kind = 'rejected' AND publisher = 'acme software' AND name = 'widget studio'
+	if n := e.count(`SELECT count(*) FROM fnd_identity WHERE kind = 'rejected' AND publisher = 'acme software' AND name = 'widget studio suite'
 		AND vendor = 'acme' AND product = 'widget_studio'`); n != 1 {
 		t.Error("the rejection is not stored for the name and product")
 	}
@@ -309,7 +309,7 @@ func TestSharedIdentity_ACoveredNameIsAskedLast(t *testing.T) {
 	}
 	e.svc.SetIdentityFeed(t.Context(), "2026.12.18", []communityfeed.FeedIdentity{widgetItem(widgetKey)})
 	runIdentify(t, e)
-	if asked := fi.asked(); len(asked) != 2 || asked[0] != "Zyxo Orbital Notes" || asked[1] != "Widget Studio 3.2.1 (x64)" {
+	if asked := fi.asked(); len(asked) != 2 || asked[0] != "Zyxo Orbital Notes" || asked[1] != "Widget Studio Suite 3.2.1 (x64)" {
 		t.Errorf("asked %v: want the name the feed covers last", asked)
 	}
 }
@@ -324,7 +324,7 @@ func TestSharedIdentity_ADeviceReadBeforeTheFeedIsNotWithdrawn(t *testing.T) {
 	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE asset_id = 'pc-01' AND cve = ?`, cveWidgetIn).Scan(&f.ID); err != nil {
 		t.Fatal(err)
 	}
-	f.Evidence = &Evidence{Identity: &IdentityNote{Shared: true, Publisher: "acme software", Name: "widget studio", Vendor: "acme", Product: "widget_studio"}}
+	f.Evidence = &Evidence{Identity: &IdentityNote{Shared: true, Publisher: "acme software", Name: "widget studio suite", Vendor: "acme", Product: "widget_studio"}}
 	e.svc.sharedIDs.snap.Store(nil) // a restart
 	e.svc.idCache.drop()
 	a, ok, err := e.svc.cfg.Inventory.MatchInput(t.Context(), "pc-01")

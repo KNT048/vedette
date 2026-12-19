@@ -255,8 +255,11 @@ func TestMatchScope_KeepsTheOtherSpelling(t *testing.T) {
 			t.Errorf("KeepOld(hp, %s) = false", p)
 		}
 	}
-	if sc.KeepOld("hp", "integrated_lights-out_5", false) || sc.KeepOld("hpe", "integrated_lights-out_4", false) {
+	if sc.KeepOld("hp", "integrated_lights-out_5", false) || sc.KeepOld("dell", "integrated_lights-out_4", false) {
 		t.Error("the scope keeps another product or vendor")
+	}
+	if !sc.KeepOld("hpe", "integrated_lights-out_4", false) || !sc.KeepOld("hewlett_packard_enterprise", "integrated_lights-out_4", false) {
+		t.Error("the scope does not keep the product under another spelling of its maker")
 	}
 	bare := NewMatchScope([]Asset{{ID: "d", Software: []Software{{ID: "s", Display: "DIR-600", Vendor: "D-Link", Product: "DIR-600", Version: "2.01", Source: "snmp"}}}}, nil)
 	if !bare.KeepOld("dlink", "dir-600_firmware", false) || !bare.KeepOld("d-link", "dir-600_hardware", false) {
@@ -276,7 +279,7 @@ func TestMatchScope_ProductsNameTheRule(t *testing.T) {
 			t.Errorf("products %v do not name the rule", got)
 		}
 	}
-	if want := "rule:names-2-" + productid.ModelAliasesStamp(); scopeRule != want {
+	if want := "rule:names-3-" + productid.ModelAliasesStamp(); scopeRule != want {
 		t.Errorf("scopeRule %q, want %q: the rule names its data, so a regenerated alias file fills every box once more", scopeRule, want)
 	}
 }

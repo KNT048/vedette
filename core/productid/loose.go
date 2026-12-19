@@ -27,13 +27,37 @@ var looseCompanyWords = map[string]bool{
 
 func looseCompanyWord(w string) bool { return companyWords[w] || looseCompanyWords[w] }
 
-var (
-	makerKeys sync.Map // raw vendor -> MakerKey
-	makerKeyN int64    // entries in makerKeys; past maxCachedKeys a key is computed and not kept
-	makerMu   sync.Mutex
-)
+// joinedSuffixes are the kind-of-company words a maker key also drops from the end of a name written as one word ("brotherindustries",
+// "sudoproject"), besides companyWords: long enough never to be the end of a brand by chance (no "net", "com" or "labs": fortinet).
+var joinedSuffixes = []string{"industries", "industry", "corporate", "electronics", "communications", "international", "holdings",
+	"project", "group", "enterprises", "solutions"}
+
+// keyCache memoises a pure key function of names the lists repeat (a few thousand makers and listed products); past maxCachedKeys
+// entries a key is computed and not kept, so a stream of odd names cannot grow it.
+type keyCache struct {
+	m  sync.Map
+	mu sync.Mutex
+	n  int
+}
 
 const maxCachedKeys = 1 << 17
+
+func (c *keyCache) get(k string, f func() string) string {
+	if v, ok := c.m.Load(k); ok {
+		return v.(string)
+	}
+	v := f()
+	c.mu.Lock()
+	if c.n < maxCachedKeys {
+		if _, dup := c.m.LoadOrStore(k, v); !dup {
+			c.n++
+		}
+	}
+	c.mu.Unlock()
+	return v
+}
+
+var makerKeys, looseKeys keyCache
 
 // MakerKey is the one comparison key of a maker's name: two names whose keys are equal are one maker (SameMaker also reads a whole-word
 // run of a longer legal name). It reads the organisation of a certificate subject ("CN=…, O=Microsoft Corporation, …"), drops an
@@ -41,18 +65,7 @@ const maxCachedKeys = 1 << 17
 // ("Zabbix SIA", "Bytedance Pte. Ltd."), places and kinds of company (MakerBrand), and maps the reviewed spellings of one maker to one
 // (makerClasses: hp and Hewlett Packard Enterprise). "" for no name.
 func MakerKey(vendor string) string {
-	if k, ok := makerKeys.Load(vendor); ok {
-		return k.(string)
-	}
-	k := makerKey(vendor)
-	makerMu.Lock()
-	if makerKeyN < maxCachedKeys {
-		if _, dup := makerKeys.LoadOrStore(vendor, k); !dup {
-			makerKeyN++
-		}
-	}
-	makerMu.Unlock()
-	return k
+	return makerKeys.get(vendor, func() string { return makerKey(vendor) })
 }
 
 var (
@@ -99,8 +112,13 @@ func makerKey(vendor string) string {
 	if i := classOf(b); i >= 0 {
 		return makerClasses[i][0]
 	}
-	for { // a list that writes the name as one word: "prosofttechnologiesinc"
+	for { // a list that writes the name as one word: "prosofttechnologiesinc", a CVE record's vendor "brotherindustries"
 		s := withoutCompanySuffix(b)
+		for _, w := range joinedSuffixes {
+			if s == b && len(b)-len(w) >= 4 && strings.HasSuffix(b, w) {
+				s = strings.TrimSuffix(b, w)
+			}
+		}
 		if s == b {
 			break
 		}
@@ -172,11 +190,13 @@ func ProductStem(product, vendor string) string {
 // LooseKey is the comparison key of a vendor and product: MakerKey + "|" + ProductStem. Two names with one LooseKey are one product of
 // one maker, however each list spells them; "" when either part is empty.
 func LooseKey(vendor, product string) string {
-	m, p := MakerKey(vendor), ProductStem(product, vendor)
-	if m == "" || p == "" {
-		return ""
-	}
-	return m + "|" + p
+	return looseKeys.get(vendor+"\x00"+product, func() string {
+		m, p := MakerKey(vendor), ProductStem(product, vendor)
+		if m == "" || p == "" {
+			return ""
+		}
+		return m + "|" + p
+	})
 }
 
 // LooseOfKey is LooseKey of a "vendor|product" key (Key's form, a catalogue's or an exploited list's).

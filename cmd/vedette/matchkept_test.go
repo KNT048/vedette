@@ -602,9 +602,8 @@ func TestWiringKeptReachFollowsEveryWrite(t *testing.T) {
 		Product: "Gateway Manager", Version: "3.1", Source: "agent"}}}
 	rk := feeds.RecordProductKey("Initrode Corporation", "Gateway Manager")
 	gw := findings.NewMatchScope([]findings.Asset{gateway}, nil)
-	if !gw.Keep(rk.Vendor, rk.Product, true) || gw.Keep(rk.Vendor, rk.Product, false) {
-		t.Fatalf("the gateway keeps %v as a record's names %v and as a CPE's %v, want the record's alone", rk, gw.Keep(rk.Vendor, rk.Product, true),
-			gw.Keep(rk.Vendor, rk.Product, false))
+	if !gw.Keep(rk.Vendor, rk.Product, true) { // a CPE of the same names is the product too (the line's loose name)
+		t.Fatalf("the gateway does not keep %v as a record's names", rk)
 	}
 	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
 		if err := seedNVD(ctx, tx, "CVE-2026-93050", time.Now().AddDate(0, -1, 0), 7.2); err != nil {

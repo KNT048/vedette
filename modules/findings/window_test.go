@@ -207,7 +207,7 @@ func TestWindow_AnOldCVEOpensOnlyASureFinding(t *testing.T) {
 	ssl.PkgOrigin = PkgOriginDistribution
 	rocky := Asset{ID: "a-2", Name: "host-02", OS: silRocky, AgentOS: silRocky, Software: []Software{ssl}}
 	widgetSW := func(confirmed bool) Asset {
-		s := Software{ID: "s-w", Display: "Widget Studio 3.2.1 (x64)", Vendor: "Acme Software, Inc.", Product: "Widget Studio 3.2.1 (x64)", Version: "3.2.1",
+		s := Software{ID: "s-w", Display: "Widget Studio Suite 3.2.1 (x64)", Vendor: "Acme Software, Inc.", Product: "Widget Studio Suite 3.2.1 (x64)", Version: "3.2.1",
 			Source: "agent", AIProduct: &AIProduct{Vendor: "acme", Product: "widget_studio", Title: "Acme Widget Studio", Publisher: "acme", Name: "widget studio"}}
 		if confirmed {
 			s.AIProduct.Confirmed = &IdentityConfirmation{By: "qa@example.com", At: t0.Add(-time.Hour)}

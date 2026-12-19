@@ -8,8 +8,8 @@ import (
 )
 
 // Device makers' advisories (vendor-advisories): the versions of a product a maker's security advisory states affected by an
-// exploited CVE, read by the project from the makers' CSAF documents (Siemens, Schneider Electric, ABB, SICK, Palo Alto Networks,
-// Trend Micro, CISA's advisories of every industrial maker) and from bulletin pages that list affected products (HPE's), into a facts
+// exploited CVE, read by the project from the makers' CSAF documents (Siemens, Trend Micro, CISA's advisories of every industrial
+// maker; other makers once their terms are confirmed) and from bulletin pages that list affected products, into a facts
 // file (core/advisoryfacts, written by cmd/vedette-feed) published signed with the release key in the GitHub releases of the feed
 // repository, next to the bulletin facts. A box never reads the makers' sites: it downloads the file and its signature, checks the
 // signature with the release keys pinned in its build before it reads the file as anything but bytes, and refuses a version older
@@ -29,8 +29,8 @@ const (
 
 	// advisoriesURL is the facts file of the latest release of the feed repository; its signature is advisoriesURL + ".minisig".
 	advisoriesURL    = "https://github.com/KNT048/vedette-feed/releases/latest/download/" + advisoryfacts.File
-	advisoriesNotice = "Facts from device makers' security advisories (CSAF documents of Siemens, Schneider Electric, ABB, SICK, Palo Alto " +
-		"Networks, Trend Micro and CISA's industrial advisories; HPE's bulletins), read by the Vedette project and published signed in its " +
+	advisoriesNotice = "Facts from device makers' security advisories (CSAF documents of Siemens, Trend Micro and CISA's industrial and IT " +
+		"advisories; other makers once their terms are confirmed), read by the Vedette project and published signed in its " +
 		"feed releases on GitHub; the box never reads the makers' sites. Facts only: CVE ids, product names, affected versions and the " +
 		"advisory's address; no text is kept."
 
@@ -92,7 +92,7 @@ func advisoriesRead(data, sig []byte, verify func(msg, sig []byte) error, applie
 // fact and dated by it, with one explicit affected row per range. A row's line is the range's first affected release ("0" from the
 // first release): two facts of one product and CVE from the same first release keep the wider one (the higher end, compared as
 // dotted numbers; the first when they do not compare), so a raise is never narrowed by a second advisory. Every product is kept:
-// the facts are already the exploited CVEs only, and the stored rows keep only the catalogue's CVEs (applyLines).
+// the facts name the CVEs every box keeps (applyLines stores them whether or not the catalogue holds the CVE yet: keepsCVEs).
 func advisoryStatements(f advisoryfacts.Facts, tl *tally) []lineStatement {
 	var out []lineStatement
 	var cur *lineStatement

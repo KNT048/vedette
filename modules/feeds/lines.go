@@ -630,8 +630,10 @@ func applyLines(ctx context.Context, tx *sql.Tx, now time.Time, sourceID string,
 				comps = string(b)
 			}
 		}
+		// a source whose facts list keeps its CVEs (keepsCVEs) stores every statement: the window keeps the CVE and its records are
+		// asked for by ID; any other source's statement of a CVE the catalogue does not hold is dropped
 		res, err := tx.ExecContext(ctx, `INSERT INTO feeds_line_cve (source_id, product, cve, stated_at, ref, only_builds, components)
-SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM feeds_cve WHERE cve = ?)`, sourceID, st.Product, st.CVE, day, st.Ref, only, comps, st.CVE)
+SELECT ?, ?, ?, ?, ?, ?, ? WHERE ? OR EXISTS (SELECT 1 FROM feeds_cve WHERE cve = ?)`, sourceID, st.Product, st.CVE, day, st.Ref, only, comps, keepsCVEs(sourceID), st.CVE)
 		if err != nil {
 			return nil, fmt.Errorf("feeds: write line rows: %w", err)
 		}
@@ -1015,7 +1017,7 @@ func lineHeld(ctx context.Context, tx *sql.Tx, id string) (string, error) {
 		return "", err
 	}
 	if cat, err := lineCat(); err == nil && cat.sources[id].Listed == ListedRanges {
-		return fmt.Sprintf("Makers' affected ranges of %s catalogue CVEs (%s ranges).", grouped(n), grouped(lines)), nil
+		return fmt.Sprintf("Makers' affected ranges of %s CVEs (%s ranges).", grouped(n), grouped(lines)), nil
 	}
 	if cat, err := lineCat(); err == nil && cat.sources[id].Listed == ListedOSVRanges {
 		return fmt.Sprintf("Reviewed affected ranges of %s catalogue CVEs (%s ranges).", grouped(n), grouped(lines)), nil
@@ -1034,9 +1036,41 @@ func supportHeld(ctx context.Context, tx *sql.Tx, id string) (string, error) {
 		"one fact of a not-affected proof. Never a CVE verdict on its own.", grouped(n), grouped(dated)), nil
 }
 
-// pruneLines drops the line statements of CVEs the catalogue no longer keeps (INV-34).
+// keepsCVEs says the line source's signed facts file is a public list whose CVEs the reporting window keeps like an exploited list's
+// (a by-name source: the makers' advisories, INV-34, INV-64): the same file reaches every box, so asking NVD and the CVE Program for
+// its CVEs by ID tells nothing about the devices, and a box whose catalogue does not hold such a CVE yet gets it.
+func keepsCVEs(id string) bool {
+	cat, err := lineCat()
+	return err == nil && cat.sources[id].ByName
+}
+
+// keepingSourcesSQL is the quoted ids of the line sources keepsCVEs holds, for an IN list ("”" for none); ids are line-sources.json's
+// feed ids, checked against the built-in feeds ([a-z0-9-]).
+func keepingSourcesSQL() string {
+	cat, err := lineCat()
+	if err != nil {
+		return "''"
+	}
+	var ids []string
+	for id, d := range cat.sources {
+		if d.ByName && feedIDRE.MatchString(id) {
+			ids = append(ids, "'"+id+"'")
+		}
+	}
+	if len(ids) == 0 {
+		return "''"
+	}
+	slices.Sort(ids)
+	return strings.Join(ids, ", ")
+}
+
+// feedIDRE is a built-in feed's id as it may stand in a query.
+var feedIDRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+
+// pruneLines drops the line statements of CVEs the catalogue no longer keeps (INV-34), but those of a source whose facts list keeps
+// its CVEs (keepsCVEs): its own next pull replaces them, and the window keeps their CVEs until it drops them.
 func pruneLines(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_line_cve WHERE cve NOT IN (SELECT cve FROM feeds_cve)`); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_line_cve WHERE cve NOT IN (SELECT cve FROM feeds_cve) AND source_id NOT IN (`+keepingSourcesSQL()+`)`); err != nil {
 		return fmt.Errorf("feeds: prune line rows: %w", err)
 	}
 	return nil

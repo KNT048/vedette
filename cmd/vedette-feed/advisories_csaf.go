@@ -4,11 +4,13 @@ package main
 // product (its vendor, product name or family, and an exact version or a version range, or a CPE), its vulnerabilities state per
 // product id what the maker knows (product_status) and what to do (remediations). A fact is read from:
 //
-//   - known_affected, first_affected, last_affected: the product's versions affected. A version range ("vers:intdot/>=2.0|<2.81",
-//     "<V3.1", "All versions < V3.1") gives its bounds; an exact version is affected itself, and up to the lowest release the document
-//     states fixed above it (fixed, first_fixed of the same product, or the one release a vendor_fix remediation of the product names:
-//     "Update to V2.5 or later version"); a range with no upper bound takes that release as its fix. first_affected is the start of
-//     its versions, last_affected their end.
+//   - known_affected, first_affected, last_affected: the product's versions affected, never more than the document states (a fact
+//     may only narrow it). A version range ("vers:intdot/>=2.0|<2.81", "<V3.1", "All versions < V3.1") gives its own bounds; a range
+//     with no upper bound, or every version, ends at the release the document states fixed for the product (fixed, first_fixed of
+//     the same product above it, or the one release a vendor_fix remediation of the product names: "Update to V2.5 or later
+//     version"). An exact known_affected version is that version alone: the versions between it and a fix are not stated. A
+//     first_affected version starts its versions up to the product's first fix above it (CSAF's first_affected/first_fixed pair),
+//     itself alone without one; a last_affected version ends them, from the product's first_affected below it when one is stated.
 //   - every version with no fix ("vers:all/*", "All versions") states no bound a fact holds: it is counted, never shipped.
 //
 // A product's maker is its vendor branch, else the source's vendor; its name the product_name branch, else the product_family; a CPE
@@ -178,6 +180,14 @@ func csafFacts(data []byte, s advisorySource, docURL string, kev map[string]bool
 				}
 			}
 		}
+		firsts := map[string][]string{} // product key -> releases stated first affected
+		for _, id := range ps["first_affected"] {
+			if c := ids[id]; c.key != "" && c.version != "" {
+				if r, ok := advRelease(c.version); ok {
+					firsts[c.key] = append(firsts[c.key], r)
+				}
+			}
+		}
 		remedy := map[string]string{} // product id -> the one release its vendor_fix names
 		for _, r := range v.Remediations {
 			if r.Category != "vendor_fix" {
@@ -244,12 +254,9 @@ func csafFacts(data []byte, s advisorySource, docURL string, kev map[string]bool
 						}
 						emit(c, f)
 					case "last_affected":
-						emit(c, advisoryfacts.Fact{LastAffected: r})
+						emit(c, advisoryfacts.Fact{Introduced: highestUpTo(firsts[c.key], r), LastAffected: r})
 					default:
-						emit(c, advisoryfacts.Fact{Introduced: r, LastAffected: r}) // the version itself
-						if fix != "" {
-							emit(c, advisoryfacts.Fact{Introduced: r, Fixed: fix}) // and up to the fix stated above it
-						}
+						emit(c, advisoryfacts.Fact{Introduced: r, LastAffected: r}) // the version itself, nothing around it
 					}
 				case fix != "":
 					emit(c, advisoryfacts.Fact{Fixed: fix}) // a product with no version: every version below the fix
@@ -348,6 +355,22 @@ func remediationRelease(details string) (string, bool) {
 		got = r
 	}
 	return got, got != ""
+}
+
+// highestUpTo is the highest of the releases at or below v ("" when none is, compared as dotted numbers).
+func highestUpTo(rels []string, v string) string {
+	best := ""
+	for _, r := range rels {
+		if c, ok := compareDotted(r, v); !ok || c > 0 {
+			continue
+		}
+		if best == "" {
+			best = r
+		} else if c, ok := compareDotted(r, best); ok && c > 0 {
+			best = r
+		}
+	}
+	return best
 }
 
 // lowestAbove is the lowest of the releases above v ("" when v is "" or none is above it, compared as dotted numbers).

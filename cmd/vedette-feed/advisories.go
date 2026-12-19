@@ -84,6 +84,9 @@ type advisorySource struct {
 	} `json:"page"`
 	TermsURL string `json:"terms_url"`
 	Notice   string `json:"notice"`
+	// Hold says why the source's facts are not published yet (a maker's terms a person has still to read and record): its documents
+	// are read and counted in the review, none of its facts is written to the file. "" publishes them.
+	Hold string `json:"hold"`
 }
 
 var (
@@ -112,7 +115,7 @@ func (s advisorySource) check() error {
 		return errors.New("an affected-list source needs page.url with {id} and page.date_labels")
 	case s.Format != formatAffectedList && (s.Page.URL != "" || len(s.Page.DateLabels) > 0):
 		return errors.New("page is for an affected-list source")
-	case !httpsURL(s.TermsURL) || strings.TrimSpace(s.Notice) == "":
+	case !httpsURL(s.TermsURL) || strings.TrimSpace(s.Notice) == "" || len(s.Hold) > 300:
 		return errors.New("terms_url and notice: what the maker's terms allow, checked by hand")
 	}
 	for _, l := range s.Page.DateLabels {
@@ -174,6 +177,7 @@ type advisoriesRun struct {
 // aStat is what one source's saved advisories gave.
 type aStat struct {
 	docs, unread, withKEV, facts int
+	held                         int // facts of a source on hold: read, not published
 	allVersions                  int // statements of every version with no fix (no bound a fact can hold)
 	noVersion                    int // affected products whose version did not read
 	notes                        []string
@@ -241,6 +245,10 @@ func runAdvisories(run advisoriesRun, now time.Time, stdout, stderr io.Writer) e
 		st := &aStat{}
 		rep.stats[s.ID] = st
 		for _, f := range readSource(run.dir, s, kev, st) {
+			if s.Hold != "" { // read for the review, never published while on hold
+				st.held++
+				continue
+			}
 			if !set[f] {
 				set[f] = true
 				st.facts++
@@ -382,10 +390,14 @@ func advisoriesSummary(rep *aReport, srcs []advisorySource) string {
 		fmt.Fprintf(&b, "Replaces %s: %d new facts, %d withdrawn.\n\n", rep.oldVersion, len(rep.added), len(rep.withdrawn))
 	}
 	fmt.Fprintf(&b, "%d facts of %d exploited CVEs.\n\n", len(rep.facts), countCVEs(rep.facts))
-	b.WriteString("| Source | Advisories read | Not read | With an exploited CVE | Facts | Every version, no fix | Version unread |\n|---|---|---|---|---|---|---|\n")
+	b.WriteString("| Source | Advisories read | Not read | With an exploited CVE | Facts | Every version, no fix | Version unread | Held, not published |\n|---|---|---|---|---|---|---|---|\n")
 	for _, s := range srcs {
 		st := rep.stats[s.ID]
-		fmt.Fprintf(&b, "| %s | %d | %d | %d | %d | %d | %d |\n", s.ID, st.docs, st.unread, st.withKEV, st.facts, st.allVersions, st.noVersion)
+		held := ""
+		if s.Hold != "" {
+			held = fmt.Sprintf("%d (%s)", st.held, mdCell(s.Hold))
+		}
+		fmt.Fprintf(&b, "| %s | %d | %d | %d | %d | %d | %d | %s |\n", s.ID, st.docs, st.unread, st.withKEV, st.facts, st.allVersions, st.noVersion, held)
 	}
 	b.WriteString("\n")
 	section := func(title string, fs []advisoryfacts.Fact) {

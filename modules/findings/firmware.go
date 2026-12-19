@@ -209,9 +209,13 @@ func (f *fwName) unread(c CPE, af Affected, ver string) bool {
 }
 
 // otherNotation says a bound of row af (parsed c), or the one version it names, is written in another notation than ver
-// (versionscheme.SameShape): the row cannot be read against the line, though it may be about it.
+// (versionscheme.SameShape) and no notation of the row's maker reads them both (notedReads): the row cannot be read against the line,
+// though it may be about it.
 func otherNotation(c CPE, af Affected, ver string) bool {
 	r := af.Range
+	if notedReads(c, r, ver) { // the maker's notation reads both (notation.go): one notation, whatever the shapes
+		return false
+	}
 	if r.IsZero() {
 		lit, ok := c.Version.Literal()
 		return c.Version.Kind == Value && ok && !versionscheme.SameShape(ver, lit)

@@ -83,6 +83,25 @@
         ["v15.11.0.13_cn", ">", "15.03.06.23_cn"],
         ["15.03.05.20_multi", "?", "15.03.06.23_cn"]
       ]
+    },
+    {
+      "id": "brother-model-letter",
+      "vendors": ["brother", "brotherindustries"],
+      "re": "^(?P<line>[0-9]{1,2}\\.[0-9]{2})(?:\\((?P<letter>[A-Z]{1,2})\\))?$",
+      "line": "line",
+      "claims": ["letter"],
+      "proof": {
+        "url": "https://support.brother.com/g/s/id/security/CVE-2017-9765.pdf",
+        "why": "Brother's table of affected machines and updated firmware (linked from its advisory faq00100846 for CVE-2024-51977 to CVE-2024-51984) gives each model's fixed firmware as one number with two decimals (\"1.21\" for the DCP-T720DW, \"1.77\" for the HL-L2350DW), while the CVE record of CVE-2024-51978 writes the last affected one with a letter in brackets (\"1.20(L)\", \"1.74(ZE)\"). The letter is the model's: no model carries two letters, and for all 378 models with both, Brother's fix is above the record's number, so the releases are ordered by the number alone and the letter is no branch."
+      },
+      "tests": [
+        ["1.20", "=", "1.20(L)"],
+        ["1.21", ">", "1.20(L)"],
+        ["1.19", "<", "1.20(L)"],
+        ["1.77", ">", "1.74(ZE)"],
+        ["1.03(B)", "<", "1.04"],
+        ["1.13(H)", "<", "1.15"]
+      ]
     }
   ]
 }

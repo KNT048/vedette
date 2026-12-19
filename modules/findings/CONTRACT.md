@@ -1452,8 +1452,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestMatch_AKindFoldNeverMakesAnAppADevicesFirmware`, `TestMatch_TheCataloguesNamesFoldToo`.
 - **INV-4m** A maker's version notation is data, ordered by one comparator for every reader. `content/catalog/notations.json` holds one
   row per notation the generic comparison reads wrongly or not at all (D-Link's and TRENDnet's build "1.14B06", which it read as a beta of
-  1.14; Check Point's "R81.20 Take 54"; SonicWall's "10.2.1.2-24sv"; Tenda's region "15.03.05.20_multi"), each with the maker's page and
-  test rows that load only when they hold (core/versionscheme `NotationFor`, a scheme `notation:<id>` each, never one of the catalogue's
+  1.14; Check Point's "R81.20 Take 54"; SonicWall's "10.2.1.2-24sv"; Tenda's region "15.03.05.20_multi"; the model letter of Brother's CVE
+  record, "1.20(L)", which only the number orders), each with the maker's page and test rows that load only when they hold (a row that
+  leaves some pairs unordered, by a variant or a missing build, shows one of them as a "?" test row) (core/versionscheme `NotationFor`, a scheme `notation:<id>` each, never one of the catalogue's
   `Names`). A row claims a pair when the row's maker (its CPE vendor, company words dropped) names the product and the line's version or
   one of the row's versions is written in the notation; a claimed pair is ordered only in it: by the release, inside one release by the
   build; two variants (regions) never; a version without its build never against a build of its release (unknown, never "not affected"),
@@ -1461,12 +1462,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   device's "1.14 B06", a bound "9.0.0") keeps the generic comparison's Yes, never its No. A fix proof ends at the next line's start; a
   next line written as bare numbers ("10.3") is that line's start, before every build of it in every variant, and a next line the notation
   cannot read at all gives no fix proof, never an open-ended one. The file is read strictly: an unknown key fails the load. The matcher (`evalAffected` through `notedEval`; `firmwareRow` leaves
-  such a row to it; `decide` takes a No read in the notation as a proof), the closing gate (`rangeProofs` states the row's versions and
+  such a row to it, and a device's derived firmware line reads a row the notation reads with its version as one notation, whatever the
+  two texts' shapes, `notedReads` in `otherNotation`; `decide` takes a No read in the notation as a proof), the closing gate (`rangeProofs` states the row's versions and
   the line's in the notation's scheme, which `compareIn` reads) and the fix it names (`fixedin` `boundOrder`, `notedBounds`) read it so;
   `listedNoFix` and a record row's start (`notedRowOrder`) too. Plain versions of the same makers stay with the generic comparison.
   `TestNotations_*` (core/versionscheme), `TestMatch_DLinkBuildIsNotABeta`, `TestMatch_CheckPointTakeOrdersInsideItsRelease`,
   `TestFixedIn_TheNotationOrdersTheFixChoice`, `TestGate_ANotationRowsProofUsesTheNotation`, `TestGate_AFixInANotationEndsAtTheNextLine`,
-  `TestMatch_AnIncludedEndWithoutItsBuildIsTheReleasesLastBuild`, `TestMatch_ATextOffTheNotationKeepsTheGenericMatch`.
+  `TestMatch_AnIncludedEndWithoutItsBuildIsTheReleasesLastBuild`, `TestMatch_ATextOffTheNotationKeepsTheGenericMatch`,
+  `TestMatch_BrotherModelLetterIsNotABranch`, `TestMatch_BrotherRecordRowReadsAgainstTheDevicesFirmware`.
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
   states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person
   set: `nothingToCheck`) has one `nothing_to_check` question. A passive family hint (a DHCP or browse "Microsoft Windows", an mDNS

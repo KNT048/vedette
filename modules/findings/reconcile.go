@@ -163,7 +163,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		return res, err
 	}
 	qs = append(qs, kept...) // a person's answer to a pair a rule of what the match no longer opens ruled out holds (silence.go)
-	keyQuestions(qs, lines, byCVE)
+	keyQuestions(qs, lines, byCVE, a.winList)
 	dets, qs, said, err := s.checkedDetections(ctx, tx, a, lines, byCVE, qs, stored, existing, now)
 	personSaid := said.person
 	if err != nil {

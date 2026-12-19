@@ -325542,8 +325542,6 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemState) Decode(d *jx.Deco
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateIgnored
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff
-	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn:
-		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked:
@@ -344143,8 +344141,6 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemState) Decode(d *jx.Decoder) er
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateIgnored
 	case InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff
-	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOn:
-		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOn
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked:

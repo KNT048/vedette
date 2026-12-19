@@ -40,7 +40,7 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 - Email, Telegram, Slack, Zalo or webhook alerts, only for devices you have: at once for what is exploited in the wild and for attacks the box sees, the rest in an optional daily summary. (S-ALERT-1)
 
 **Know what you have**
-- Automatic network inventory: devices, vendor, model, OS, version, open services, with nothing installed on employee machines.; a printer's firmware version read with the one question every computer asks it before printing (IPP), once an admin allows it. (S-INV-1)
+- Automatic network inventory: devices, vendor, model, OS, version, open services, with nothing installed on employee machines.; a printer's firmware version read once a day with the one question every computer asks it before printing (IPP), by default (an admin can turn it off per printer). (S-INV-1)
 - Lists what is exposed to the Internet: domains, subdomains, IPs, ports, admin interfaces. (S-EXP-1)
 - Reports a new unknown device when it appears. (S-INV-3)
 

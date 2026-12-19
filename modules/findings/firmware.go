@@ -79,8 +79,8 @@ func modelStated(a Asset, s Software) bool {
 }
 
 // firmwareStated says whether line s is the very firmware device a states about itself: a statement the device made that reads as s
-// (same maker, the record's model, same version): its answer to Vedette's own SNMP read, its answer to a question an admin let the box
-// ask it (AskedOS), or an announcement on the card of its maker. Each is the device's word: the line is stated, never a trusted reading.
+// (same maker, the record's model, same version): its answer to Vedette's own SNMP read, its answer to the box's firmware read
+// (AskedOS), or an announcement on the card of its maker. Each is the device's word: the line is stated, never a trusted reading.
 func firmwareStated(a Asset, s Software) bool {
 	if firmwareName(a, s) == nil {
 		return false

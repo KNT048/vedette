@@ -162,7 +162,7 @@ type Asset struct {
 	// source's value won OS; nil when none (deviceSoftware reads them, never nmap's guess). Each is the device's word as much as the
 	// others: a forged one adds what is checked, it never replaces another.
 	StatedOS []Announcement
-	// AskedOS is the firmware the device stated in answer to a question an admin let the box ask it (inventory INV-71: a printer's IPP
+	// AskedOS is the firmware the device stated in answer to the box's firmware read (inventory INV-71: a printer's IPP
 	// attributes): its own maker's firmware, the lowest version within 15 days of its newest answer; nil when none. The box asked it at
 	// its own address and card, so no card check applies, but it is the device's word, never verified: its line is stated
 	// (firmwareStated), never a trusted reading. SNMPOS wins over it.

@@ -106521,8 +106521,6 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemState) Validate() error {
 		return nil
 	case "listener_off":
 		return nil
-	case "not_on":
-		return nil
 	case "no_version":
 		return nil
 	case "not_asked":
@@ -114732,8 +114730,6 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemState) Validate() error {
 	case "ignored":
 		return nil
 	case "listener_off":
-		return nil
-	case "not_on":
 		return nil
 	case "no_version":
 		return nil

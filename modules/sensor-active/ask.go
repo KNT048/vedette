@@ -49,13 +49,13 @@ const (
 // AskInventory is the part of the inventory the printer reads need; the Inventory of Config implements it on the box (the cmd/vedette
 // adapter). An Inventory without it never asks a device about itself.
 type AskInventory interface {
-	// AskCandidates is every device an admin let the box ask with reader ("ipp"), with its card and address.
+	// AskCandidates is every device whose firmware the box may read with reader ("ipp"), with its card and address.
 	AskCandidates(ctx context.Context, reader string) ([]AskCandidate, error)
 	// AskPolicy decides whether the box may ask the device with reader now.
 	AskPolicy(ctx context.Context, assetID, reader string) (UPnPDecision, error)
 }
 
-// AskCandidate is a device an admin allowed the box to ask.
+// AskCandidate is a device whose firmware the box may read.
 type AskCandidate struct {
 	ID, MAC string
 	IP      netip.Addr
@@ -215,7 +215,7 @@ func (s *Service) refusedAsk(ctx context.Context, r askRow, reason string) {
 		s.log.WarnContext(ctx, "sensoractive: a printer's refusal was not kept", "device", r.id, "error", err)
 		return
 	}
-	s.log.InfoContext(ctx, "sensoractive: a printer an admin allowed is not asked", "device", r.id, "reason", reason)
+	s.log.InfoContext(ctx, "sensoractive: a printer's firmware is not read", "device", r.id, "reason", reason)
 }
 
 // askWait is how long a device waits after its fails-th failure in a row: a day, a week from the third.

@@ -71,7 +71,8 @@ func (s *Service) runPass(ctx context.Context) (ReconcileResult, error) {
 	if by != "" {
 		s.cfg.Log.InfoContext(ctx, "findings: every device matched again, as asked", "devices", res.Devices, "created", res.Created, "closed", res.Closed, "reopened", res.Reopened)
 	}
-	s.AutoIdentify(ctx) // after the match pass: the AI identifies the software it left without a product, in the background
+	s.AutoIdentify(ctx)   // after the match pass: the AI identifies the software it left without a product, in the background
+	s.AutoFirstMatch(ctx) // after the match pass: the AI is asked once about a stated line whose match found no CVE, in the background
 	s.AutoRead(ctx)     // after the match pass: wakes the research worker for what the pass left undecided
 	return res, errors.Join(failed, err)
 }

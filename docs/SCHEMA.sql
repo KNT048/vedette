@@ -1607,6 +1607,21 @@ CREATE TABLE fnd_device_check (
   muted_lines INTEGER
 );
 
+CREATE TABLE fnd_first_check (
+  product     TEXT NOT NULL CHECK (length(product) BETWEEN 1 AND 500),
+  line        TEXT NOT NULL CHECK (length(line) BETWEEN 1 AND 200),
+  outcome     TEXT NOT NULL CHECK (outcome IN ('linked', 'compared', 'unknown', 'not_in_dictionary')),
+  vendor      TEXT NOT NULL DEFAULT '' CHECK (length(vendor) <= 100),
+  name        TEXT NOT NULL DEFAULT '' CHECK (length(name) <= 200),
+  said        TEXT NOT NULL DEFAULT '' CHECK (length(said) <= 301),
+  cves        TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(cves)),
+  reason      TEXT NOT NULL DEFAULT '' CHECK (length(reason) <= 400),
+  model       TEXT NOT NULL DEFAULT '' CHECK (length(model) <= 200),
+  activity_id TEXT,
+  at          TEXT NOT NULL,
+  PRIMARY KEY (product, line)
+) WITHOUT ROWID;
+
 -- module mitigation
 
 CREATE TABLE mit_applied (

@@ -108690,6 +108690,272 @@ func (s *FindingsGetFindingsCoverageOKUnjudgedNamedItem) SetSoftware(val string)
 	s.Software = val
 }
 
+type FindingsGetFindingsDevicesIDFirstMatchOK struct {
+	Checks []FindingsGetFindingsDevicesIDFirstMatchOKChecksItem `json:"checks"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOK) GetChecks() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItem {
+	return s.Checks
+}
+
+// SetChecks sets the value of Checks.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOK) SetChecks(val []FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) {
+	s.Checks = val
+}
+
+// The one AI check of a product and version line a device states whose first match found no CVE: asked
+// once per product and version, shared by every device with the same pair, never again for a feed
+// update.
+type FindingsGetFindingsDevicesIDFirstMatchOKChecksItem struct {
+	// When the AI answered; null while it has not.
+	At NilDateTime `json:"at"`
+	// The CVEs the AI named for this version, with what Vedette made of each; the AI never opens a finding
+	// itself.
+	Cves []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem `json:"cves"`
+	// The line as the device states it ("Grandstream Desk Phone Firmware").
+	Line string `json:"line"`
+	// Linked, compared: the NVD name kept (vendor:product as a CPE writes them); null otherwise.
+	Name NilString `json:"name"`
+	// Not_in_dictionary: the name the AI gave; null otherwise.
+	Said NilString `json:"said"`
+	// Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed
+	// = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD
+	// product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared
+	// under that name too (only opens findings, labelled as the AI's, undone by Not this product);
+	// compared = the AI named a name Vedette already compared the line under; unknown = the AI named no
+	// product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing
+	// was kept.
+	State FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState `json:"state"`
+	// Its version.
+	Version string `json:"version"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetAt() NilDateTime {
+	return s.At
+}
+
+// GetCves returns the value of Cves.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetCves() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem {
+	return s.Cves
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetLine() string {
+	return s.Line
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetName() NilString {
+	return s.Name
+}
+
+// GetSaid returns the value of Said.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetSaid() NilString {
+	return s.Said
+}
+
+// GetState returns the value of State.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetState() FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState {
+	return s.State
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetVersion() string {
+	return s.Version
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetAt(val NilDateTime) {
+	s.At = val
+}
+
+// SetCves sets the value of Cves.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetCves(val []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) {
+	s.Cves = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetLine(val string) {
+	s.Line = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetName(val NilString) {
+	s.Name = val
+}
+
+// SetSaid sets the value of Said.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetSaid(val NilString) {
+	s.Said = val
+}
+
+// SetState sets the value of State.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetState(val FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) {
+	s.State = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetVersion(val string) {
+	s.Version = val
+}
+
+type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem struct {
+	Cve string `json:"cve"`
+	// Listed = the catalogue holds it and its record names the product: Vedette's normal check compares
+	// the version with its ranges; not_held = the catalogue does not hold it (yet); other_product = its
+	// record names other products only, so it was dropped.
+	State FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState `json:"state"`
+}
+
+// GetCve returns the value of Cve.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) GetCve() string {
+	return s.Cve
+}
+
+// GetState returns the value of State.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) GetState() FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState {
+	return s.State
+}
+
+// SetCve sets the value of Cve.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) SetCve(val string) {
+	s.Cve = val
+}
+
+// SetState sets the value of State.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) SetState(val FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) {
+	s.State = val
+}
+
+// Listed = the catalogue holds it and its record names the product: Vedette's normal check compares
+// the version with its ranges; not_held = the catalogue does not hold it (yet); other_product = its
+// record names other products only, so it was dropped.
+type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState string
+
+const (
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed       FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState = "listed"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld      FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState = "not_held"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState = "other_product"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState values.
+func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) AllValues() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState {
+	return []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState{
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState(data) {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed
+// = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD
+// product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared
+// under that name too (only opens findings, labelled as the AI's, undone by Not this product);
+// compared = the AI named a name Vedette already compared the line under; unknown = the AI named no
+// product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing
+// was kept.
+type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState string
+
+const (
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting         FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "waiting"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed          FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "failed"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked          FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "linked"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared        FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "compared"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown         FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "unknown"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "not_in_dictionary"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState values.
+func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) AllValues() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState {
+	return []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState{
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState(data) {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // True: only ignored devices (the Ignored devices tab); default false: none of them.
 type FindingsGetFindingsDevicesIgnored string
 

@@ -181,6 +181,8 @@ type deviceCover struct {
 	// identified (a person's "Not this product" matches these devices again at once).
 	unlinked map[nameKey]identityAsk
 	byAI     map[nameKey]bool
+	// firsts are the lines a device states whose match found no CVE, the first-match check may ask about (silentLines), by key
+	firsts map[firstKey]firstAsk
 	gate     map[gateCount]int // the closing gate's answers in shadow (gateCount without n)
 	noFix    map[string][2]int // affected, no fix yet: reason -> pairs, of them the running kernel's
 	// installs: the device's installations; unjudged: cause -> those nothing can judge, of them with an exploited product's name;
@@ -511,7 +513,7 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 		d.lines++
 		m := identityOf(s, dm.infos[i], linked[storedLine(s.ID)])
 		d.identity[m]++
-		if p := s.AIProduct; p != nil && (m == IdentityAI || m == IdentityAIFamily || m == IdentityMetadata || m == IdentityConfirmed) {
+		if p := s.AIProduct; p != nil && (m == IdentityAI || m == IdentityAIFamily || m == IdentityMetadata || m == IdentityConfirmed || p.Linked) {
 			if d.byAI == nil {
 				d.byAI = map[nameKey]bool{}
 			}
@@ -527,6 +529,7 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 		}
 	}
 	d.gate = gateCounts(state)
+	d.firsts = silentLines(dm, rows)
 	return d
 }
 

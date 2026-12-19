@@ -26671,6 +26671,150 @@ func (s *Server) handleFindingsGetFindingsDevicesRequest(args [0]string, argsEsc
 	}
 }
 
+// handleFindingsGetFindingsDevicesIDFirstMatchRequest handles findings_get_findings_devices_id_first_match operation.
+//
+// The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck):
+// what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no
+// such line, and for a line never asked while no AI profile can run the automatic reading (the check
+// is skipped then).
+//
+// GET /findings/devices/{id}/first-match
+func (s *Server) handleFindingsGetFindingsDevicesIDFirstMatchRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsGetFindingsDevicesIDFirstMatchOperation,
+			ID:   "findings_get_findings_devices_id_first_match",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsGetFindingsDevicesIDFirstMatchOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsGetFindingsDevicesIDFirstMatchParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *FindingsGetFindingsDevicesIDFirstMatchOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsGetFindingsDevicesIDFirstMatchOperation,
+			OperationSummary: "The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck): what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no such line, and for a line never asked while no AI profile can run the automatic reading (the check is skipped then)",
+			OperationID:      "findings_get_findings_devices_id_first_match",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsGetFindingsDevicesIDFirstMatchParams
+			Response = *FindingsGetFindingsDevicesIDFirstMatchOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsGetFindingsDevicesIDFirstMatchParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsGetFindingsDevicesIDFirstMatch(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsGetFindingsDevicesIDFirstMatch(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsGetFindingsDevicesIDFirstMatchResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFindingsGetFindingsFixesRequest handles findings_get_findings_fixes operation.
 //
 // By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with

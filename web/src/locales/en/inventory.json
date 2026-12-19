@@ -140,6 +140,21 @@
     "noneTitle": "No findings until Vedette knows a version",
     "noneMatchTitle": "No findings until Vedette knows the product",
     "noneBody": "The card above says how to give it one.",
+    "firstMatch": {
+      "waiting": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as.",
+      "failed": "No CVE matched {{line}} {{version}}. Vedette could not get a usable answer from your AI about it.",
+      "linked": "No CVE matched {{line}} {{version}} under its own name. Your AI linked it to NVD's {{name}}, so Vedette checks it under that name too.",
+      "compared": "No CVE matched {{line}} {{version}}. Your AI named {{name}}, a name Vedette already checks.",
+      "unknown": "No CVE matched {{line}} {{version}}. Your AI doesn't know which product NVD lists it as.",
+      "not_in_dictionary": "No CVE matched {{line}} {{version}}. Your AI named {{said}}, but NVD lists no such product, so nothing was kept.",
+      "cves": "CVEs your AI named:",
+      "cve": {
+        "listed": "checked against this version",
+        "not_held": "not in Vedette's data yet",
+        "other_product": "for another product, dropped"
+      },
+      "note": "Your AI never adds a finding by itself."
+    },
     "info": "Vedette matches exploited CVEs against the software and firmware versions a device runs. It learns them from a scan's version banners, from SNMP, from the agent or from you. Until one of them names a version, no finding can appear for this device, whatever it runs.",
     "versionTitle": "Vedette can't check this device yet",
     "versionBody": "Known: {{what}}. Missing: which version it runs.",

@@ -52,3 +52,12 @@ func TestModelAliases_OnlyDevices(t *testing.T) {
 		}
 	}
 }
+
+// A CPE name's escaped colon stays inside its field, so the product name list never holds a name cut at it.
+func TestSplitCPE_EscapedColon(t *testing.T) {
+	t.Parallel()
+	got := splitCPE(`cpe:2.3:a:acme:widget\:pro:1.0:*:*:*:*:*:*:*`)
+	if len(got) != 13 || got[3] != "acme" || got[4] != `widget\:pro` {
+		t.Errorf("fields %q", got)
+	}
+}

@@ -248,6 +248,7 @@ var contractRoutes = map[string][]string{
 		"POST /findings/handle",
 		"POST /findings/rematch",
 		"POST /findings/devices/{id}/check-mute",
+		"GET /findings/devices/{id}/first-match",
 		"POST /findings/mitigation-ports",
 		"POST /findings/{id}/reopen",
 		"POST /findings/{id}/verify",

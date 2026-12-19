@@ -65984,6 +65984,167 @@
         }
       }
     },
+    "/findings/devices/{id}/first-match": {
+      "get": {
+        "operationId": "findings_get_findings_devices_id_first_match",
+        "summary": "The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck): what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no such line, and for a line never asked while no AI profile can run the automatic reading (the check is skipped then)",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-MIT-1",
+          "S-INV-1"
+        ],
+        "x-min-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checks": {
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "type": "string",
+                            "maxLength": 400,
+                            "description": "The line as the device states it (\"Grandstream Desk Phone Firmware\")"
+                          },
+                          "version": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "Its version"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "waiting",
+                              "failed",
+                              "linked",
+                              "compared",
+                              "unknown",
+                              "not_in_dictionary"
+                            ],
+                            "description": "waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared under that name too (only opens findings, labelled as the AI's, undone by Not this product); compared = the AI named a name Vedette already compared the line under; unknown = the AI named no product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing was kept"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 301
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "linked, compared: the NVD name kept (vendor:product as a CPE writes them); null otherwise"
+                          },
+                          "said": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 301
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "not_in_dictionary: the name the AI gave; null otherwise"
+                          },
+                          "cves": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "cve": {
+                                  "type": "string",
+                                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "listed",
+                                    "not_held",
+                                    "other_product"
+                                  ],
+                                  "description": "listed = the catalogue holds it and its record names the product: Vedette's normal check compares the version with its ranges; not_held = the catalogue does not hold it (yet); other_product = its record names other products only, so it was dropped"
+                                }
+                              },
+                              "required": [
+                                "cve",
+                                "state"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "The CVEs the AI named for this version, with what Vedette made of each; the AI never opens a finding itself"
+                          },
+                          "at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "When the AI answered; null while it has not"
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "version",
+                          "state",
+                          "name",
+                          "said",
+                          "cves",
+                          "at"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The one AI check of a product and version line a device states whose first match found no CVE: asked once per product and version, shared by every device with the same pair, never again for a feed update"
+                      }
+                    }
+                  },
+                  "required": [
+                    "checks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/findings/fixes": {
       "get": {
         "operationId": "findings_get_findings_fixes",

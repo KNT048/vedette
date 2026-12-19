@@ -1989,6 +1989,18 @@ func (UnimplementedHandler) FindingsGetFindingsDevices(ctx context.Context, para
 	return r, ht.ErrNotImplemented
 }
 
+// FindingsGetFindingsDevicesIDFirstMatch implements findings_get_findings_devices_id_first_match operation.
+//
+// The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck):
+// what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no
+// such line, and for a line never asked while no AI profile can run the automatic reading (the check
+// is skipped then).
+//
+// GET /findings/devices/{id}/first-match
+func (UnimplementedHandler) FindingsGetFindingsDevicesIDFirstMatch(ctx context.Context, params FindingsGetFindingsDevicesIDFirstMatchParams) (r *FindingsGetFindingsDevicesIDFirstMatchOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // FindingsGetFindingsFixes implements findings_get_findings_fixes operation.
 //
 // By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with

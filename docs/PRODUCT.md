@@ -62,6 +62,7 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 - Plug in the AI API key you choose (Anthropic, OpenAI, Gemini, or an internal model through Ollama/vLLM). The key stays on your box and goes only to your provider. (S-AI-1)
 - Explains what a flaw means for exactly your devices, drafts a mitigation configuration, summarises news and public exploits. (S-AI-2, S-AI-3)
 - When the data on the box cannot decide whether your version is affected, one click reads the vendor's advisory and asks your AI only for what is left; a "not affected" answer waits for a person to confirm it. (S-MIT-1)
+- When a device's first check finds no CVE for the firmware or software it states, your AI is asked once per product and version (shared by every identical device) which NVD name the product goes by and which CVEs it knows of; Vedette keeps the name only if NVD's product dictionary has it and lets its normal check decide every CVE, so the AI never opens a finding by itself. (S-MIT-1, S-INV-1)
 - Answers questions about your own devices and findings in conversations, with read-only tools. (S-AI-5)
 - Reads logs for you at 3 cost levels, within a monthly token budget you set. (S-AI-4)
 - A one-page weekly report; a safety assessment report under the Personal Data Protection Law. (S-REP-1, S-REP-2)

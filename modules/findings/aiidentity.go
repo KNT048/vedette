@@ -93,6 +93,9 @@ type AIProduct struct {
 	// Shared: the product is the signed identity feed's (another Vedette box's AI chose it, community_identity.go), used because this
 	// box's own AI has not answered for the name. Method stays IdentityAI: it is weak and only opens alike.
 	Shared bool `json:",omitempty"`
+	// Linked: the product is the NVD name a first-match check kept for the line's product (firstmatch.go): the line's own names reached
+	// no CVE and the AI named this one, which NVD's CPE dictionary has. Method stays IdentityAI: it is weak and only opens alike.
+	Linked bool `json:",omitempty"`
 	// meta is the hash of what an identity from metadata rests on (metaHash), "" for the AI's.
 	meta string
 }
@@ -224,6 +227,7 @@ type identities struct {
 	rejected   map[nameKey]map[string]bool   // CatalogueProduct.key
 	rejectedBy map[nameKey]map[string]string // CatalogueProduct.key -> the person who rejected it
 	confirmed  map[string]confirmedRow       // a person's confirmation of a line's metadata identity, by line (confirmidentity.go)
+	links      map[string]firstRow           // the NVD name a first-match check kept, by product key (firstmatch.go)
 }
 
 // identityCache keeps fnd_identity in memory between its writes (every write goes through this service and drops it).
@@ -279,6 +283,9 @@ func (s *Service) identities(ctx context.Context) (*identities, error) {
 	if out.confirmed, err = readConfirmed(ctx, s.cfg.DB.Reader()); err != nil {
 		return nil, err
 	}
+	if out.links, err = readFirstLinks(ctx, s.cfg.DB.Reader()); err != nil {
+		return nil, err
+	}
 	s.idCache.have = out
 	return out, nil
 }
@@ -326,7 +333,7 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 		a.rejectedBy = ids.rejectedBy
 	}
 	a.sharedGone = sharedGone{loaded: ids.sharedOK, own: ids.ai}
-	if s.cfg.Makers == nil && len(ids.ai) == 0 && len(ids.shared) == 0 {
+	if s.cfg.Makers == nil && len(ids.ai) == 0 && len(ids.shared) == 0 && len(ids.links) == 0 {
 		return nil
 	}
 	sws := slices.Clone(a.Software)
@@ -342,6 +349,8 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 			continue // its metadata names its product: the AI is not asked about it
 		}
 		if p := ids.aiProductOf(sws[i], a.OS); p != nil {
+			sws[i].AIProduct, changed = p, true
+		} else if p := ids.linkOf(sws[i]); p != nil { // the NVD name a first-match check kept for the product
 			sws[i].AIProduct, changed = p, true
 		}
 	}

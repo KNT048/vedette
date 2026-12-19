@@ -219,6 +219,7 @@ var Operations = map[string]Operation{
 	"findings_get_findings_answered":                                   {Method: "GET", Path: "/findings/answered", MinRole: Viewer, Tag: "findings"},
 	"findings_get_findings_coverage":                                   {Method: "GET", Path: "/findings/coverage", MinRole: Admin, Tag: "findings"},
 	"findings_get_findings_devices":                                    {Method: "GET", Path: "/findings/devices", MinRole: Viewer, Tag: "findings"},
+	"findings_get_findings_devices_id_first_match":                     {Method: "GET", Path: "/findings/devices/{id}/first-match", MinRole: Viewer, Tag: "findings"},
 	"findings_get_findings_fixes":                                      {Method: "GET", Path: "/findings/fixes", MinRole: Viewer, Tag: "findings"},
 	"findings_get_findings_handled":                                    {Method: "GET", Path: "/findings/handled", MinRole: Viewer, Tag: "findings"},
 	"findings_get_findings_id":                                         {Method: "GET", Path: "/findings/{id}", MinRole: Viewer, Tag: "findings"},

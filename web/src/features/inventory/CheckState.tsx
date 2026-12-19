@@ -7,7 +7,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BellOff, CircleDashed, Clock, Hourglass, LoaderCircle, Pencil, Plus } from 'lucide-react'
+import { BellOff, CircleDashed, Clock, Hourglass, LoaderCircle, Pencil, Plus, Sparkles } from 'lucide-react'
 import { Notice } from '@/components/common/PageHeader'
 import { EmptyState } from '@/components/common/States'
 import { Slot } from '@/components/common/Slot'
@@ -16,7 +16,7 @@ import { categoryOf } from '@/lib/deviceTypes'
 import { errorText } from '@/lib/errorText'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { useCheckMute } from '@/features/findings/api'
+import { useCheckMute, useFirstMatch } from '@/features/findings/api'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { appliedSourceWords } from './AppliedLine'
 import { OsDialog } from './IdentityEdit'
@@ -165,6 +165,29 @@ export function NoFindings({ check, fallback }: { check: DeviceCheckValue; fallb
   if (check?.state === 'waiting_data') return <EmptyState icon={Hourglass} title={t('check.waitingTitle')}>{t('check.waitingBody')}</EmptyState>
   if (check?.state === 'cannot_check') return <EmptyState icon={CircleDashed} title={t(check.reason === 'not_matched' ? 'check.noneMatchTitle' : 'check.noneTitle')}>{check.muted ? null : t('check.noneBody')}</EmptyState>
   return <>{fallback}</>
+}
+
+/** Under the Findings tab's empty state: the one AI check of each line the device states whose first match found no CVE (findings
+ *  P-9f). One line each, in plain words: waiting for the AI, what it linked, or that it knew nothing, and what became of the CVEs it
+ *  named. Nothing while the device has no such line or no AI profile can run the check. */
+export function FirstMatchNote({ device }: { device: string }) {
+  const { t } = useTranslation('inventory')
+  const checks = useFirstMatch(device).data?.checks ?? []
+  if (!checks.length) return null
+  return (
+    <div className="grid gap-1.5 text-sm text-muted" data-testid="first-match">
+      {checks.map((c) => (
+        <p key={`${c.line}|${c.version}`} className="flex gap-2">
+          <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-faint" />
+          <span>
+            {t(`check.firstMatch.${c.state}`, { line: c.line, version: c.version, name: c.name ?? '', said: c.said ?? '' })}
+            {c.cves.length ? <> {t('check.firstMatch.cves')} {c.cves.map((x) => `${x.cve} (${t(`check.firstMatch.cve.${x.state}`)})`).join(', ')}.</> : null}
+            {c.state === 'linked' || c.cves.length ? <> {t('check.firstMatch.note')}</> : null}
+          </span>
+        </p>
+      ))}
+    </div>
+  )
 }
 
 /**

@@ -97,6 +97,7 @@
   "GET /findings/answered": "findings",
   "GET /findings/coverage": "findings",
   "GET /findings/devices": "findings",
+  "GET /findings/devices/{id}/first-match": "findings",
   "GET /findings/fixes": "findings",
   "GET /findings/handled": "findings",
   "GET /findings/outcome": "findings",

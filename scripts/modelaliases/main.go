@@ -7,6 +7,10 @@
 // ("(ABQX10)", "(JL818A)") is not such a token. A token that names two products of one maker (any spelling of it: hp and hpe; two
 // stems once a trailing firmware, hardware or software word is dropped, the part ignored) is dropped. Run it with `make model-aliases`; the result is committed and
 // reviewed, the product never downloads the dictionary. Network, for a maintainer only: nvd.nist.gov, 10 minutes limit.
+//
+// The same run writes content/cpenames/products.tsv.gz: every product name of the dictionary (vendor:product as a CPE writes them, any
+// part, deprecated names left out), one per line and sorted, which the box reads to accept a product name only when NVD's dictionary
+// has it (content/cpenames).
 package main
 
 import (
@@ -21,6 +25,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"regexp"
@@ -40,14 +45,15 @@ const (
 func main() {
 	in := flag.String("in", "", "read this local nvdcpe-2.0.tar.gz instead of downloading it")
 	out := flag.String("out", "content/catalog/model-aliases.json", "file to write")
+	namesOut := flag.String("names-out", "content/cpenames/products.tsv.gz", "product name list to write (empty: none)")
 	flag.Parse()
-	if err := run(*in, *out); err != nil {
+	if err := run(*in, *out, *namesOut); err != nil {
 		fmt.Fprintln(os.Stderr, "modelaliases:", err)
 		os.Exit(1)
 	}
 }
 
-func run(in, out string) error {
+func run(in, out, namesOut string) error {
 	var raw []byte
 	var err error
 	source := dictURL
@@ -60,12 +66,12 @@ func run(in, out string) error {
 	if err != nil {
 		return err
 	}
-	names, stamp, err := readArchive(raw)
+	names, products, stamp, err := readArchive(raw)
 	if err != nil {
 		return err
 	}
-	if len(names) < 50000 {
-		return fmt.Errorf("only %d device names: the source looks broken, refusing to replace the file", len(names))
+	if len(names) < 50000 || len(products) < 100000 {
+		return fmt.Errorf("only %d device names and %d product names: the source looks broken, refusing to replace the files", len(names), len(products))
 	}
 	aliases, dropped := build(names)
 	sum := sha256.Sum256(raw)
@@ -82,7 +88,36 @@ func run(in, out string) error {
 	if err := enc.Encode(f); err != nil {
 		return err
 	}
-	return os.WriteFile(out, b.Bytes(), 0o644) //nolint:gosec // a committed data file, read by everyone
+	if err := os.WriteFile(out, b.Bytes(), 0o644); err != nil { //nolint:gosec // a committed data file, read by everyone
+		return err
+	}
+	if namesOut == "" {
+		return nil
+	}
+	return writeProducts(namesOut, products, source, hex.EncodeToString(sum[:]), stamp)
+}
+
+// writeProducts writes the sorted product names, gzip with no name or time in its header (the same input gives the same bytes), and
+// beside it a .source file that says where they come from.
+func writeProducts(out string, products []string, source, sha, stamp string) error {
+	var b bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&b, gzip.BestCompression)
+	if err != nil {
+		return err
+	}
+	for _, p := range products {
+		if _, err := io.WriteString(zw, p+"\n"); err != nil {
+			return err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return err
+	}
+	if err := os.WriteFile(out, b.Bytes(), 0o644); err != nil { //nolint:gosec // a committed data file, read by everyone
+		return err
+	}
+	meta := fmt.Sprintf("source: %s\nsource_sha256: %s\nsource_timestamp: %s\nproducts: %d\n", source, sha, stamp, len(products))
+	return os.WriteFile(strings.TrimSuffix(out, ".tsv.gz")+".source", []byte(meta), 0o644) //nolint:gosec // as above
 }
 
 // file is model-aliases.json.
@@ -120,14 +155,16 @@ func fetch(u string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(resp.Body, maxBody))
 }
 
-// readArchive reads every chunk of the dictionary's archive: the device names (not deprecated) and the newest timestamp of the chunks.
-func readArchive(raw []byte) ([]name, string, error) {
+// readArchive reads every chunk of the dictionary's archive: the device names (not deprecated), every product name (vendor:product, not
+// deprecated, sorted, each once) and the newest timestamp of the chunks.
+func readArchive(raw []byte) ([]name, []string, string, error) {
 	zr, err := gzip.NewReader(bytes.NewReader(raw))
 	if err != nil {
-		return nil, "", err
+		return nil, nil, "", err
 	}
 	tr := tar.NewReader(zr)
 	var out []name
+	products := map[string]bool{}
 	stamp := ""
 	for {
 		h, err := tr.Next()
@@ -135,27 +172,28 @@ func readArchive(raw []byte) ([]name, string, error) {
 			break
 		}
 		if err != nil {
-			return nil, "", err
+			return nil, nil, "", err
 		}
 		if h.Typeflag != tar.TypeReg || !strings.HasSuffix(h.Name, ".json") {
 			continue
 		}
 		b, err := io.ReadAll(io.LimitReader(tr, maxEntry))
 		if err != nil {
-			return nil, "", err
+			return nil, nil, "", err
 		}
-		names, ts, err := readChunk(b)
+		names, ts, err := readChunk(b, products)
 		if err != nil {
-			return nil, "", fmt.Errorf("%s: %w", h.Name, err)
+			return nil, nil, "", fmt.Errorf("%s: %w", h.Name, err)
 		}
 		out = append(out, names...)
 		stamp = max(stamp, ts)
 	}
-	return out, stamp, nil
+	return out, slices.Sorted(maps.Keys(products)), stamp, nil
 }
 
-// readChunk reads one chunk of the dictionary (NVD_CPE 2.0): its device names, deprecated ones left out.
-func readChunk(b []byte) ([]name, string, error) {
+// readChunk reads one chunk of the dictionary (NVD_CPE 2.0): its device names, deprecated ones left out; every product name it has
+// (vendor:product, lower case) is added to products.
+func readChunk(b []byte, products map[string]bool) ([]name, string, error) {
 	var c struct {
 		Timestamp string `json:"timestamp"`
 		Products  []struct {
@@ -174,8 +212,14 @@ func readChunk(b []byte) ([]name, string, error) {
 	}
 	var out []name
 	for _, p := range c.Products {
-		f := strings.Split(p.CPE.Name, ":")
-		if p.CPE.Deprecated || len(f) < 6 || !device(f[2], f[4]) {
+		f := splitCPE(p.CPE.Name)
+		if p.CPE.Deprecated || len(f) < 6 {
+			continue
+		}
+		if f[3] != "" && f[4] != "" && f[3] != "*" && f[4] != "*" {
+			products[strings.ToLower(f[3]+":"+f[4])] = true
+		}
+		if !device(f[2], f[4]) {
 			continue
 		}
 		n := name{part: f[2], vendor: f[3], product: f[4]}
@@ -187,6 +231,22 @@ func readChunk(b []byte) ([]name, string, error) {
 		out = append(out, n)
 	}
 	return out, c.Timestamp, nil
+}
+
+// splitCPE splits a CPE 2.3 name at its colons, an escaped one ("\\:") kept inside its field.
+func splitCPE(s string) []string {
+	var out []string
+	start := 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++
+		case ':':
+			out = append(out, s[start:i])
+			start = i + 1
+		}
+	}
+	return append(out, s[start:])
 }
 
 // device says a name is a device's: hardware, or the firmware of a device (an operating system's name is not).

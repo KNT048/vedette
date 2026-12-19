@@ -1465,6 +1465,9 @@ func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out 
 		if s.AIProduct.Method == IdentityMetadata {
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No catalogue names this package. " + oneLine(s.AIProduct.Basis, 300) +
 				" It is identified as " + clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + " from that metadata, which the package states itself.")
+		} else if s.AIProduct.Linked {
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " The first match of this product found no CVE under its own names: the AI linked it to " +
+				clean(s.AIProduct.Vendor+":"+s.AIProduct.Product) + ", a product name NVD's CPE dictionary has.")
 		} else if s.AIProduct.Shared {
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No standard data names this software: the AI of another Vedette box identified it as " +
 				clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + ", shared through the signed community feed; this box's AI has not answered for it.")

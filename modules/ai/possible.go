@@ -323,9 +323,10 @@ type AutoRead struct {
 	// IdentifyUsed is how many of today's calls identified software or devices (identity.go, deviceidentity.go); IdentifyLeft how many
 	// more they may make: at most half of the daily number, so the reading of advisories keeps its share.
 	IdentifyUsed, IdentifyLeft int
-	// Reserved is the reads of the day held for the identifications: the calls they still have pending (ReportIdentifyPending), at
+	// Reserved is the reads of the day held for the identifications (software, devices, first-match checks): the calls they still
+	// have pending (ReportIdentifyPending), and never less than what is left of their floor (identifyFloor, released over the day), at
 	// most what is left of their share. OtherLeft is what every other automatic caller (the reading of advisories, the research, any
-	// later background job) may still use: Left less Reserved. Nothing pending holds nothing, so no read is wasted.
+	// later background job) may still use: Left less Reserved.
 	Reserved, OtherLeft int
 }
 
@@ -351,8 +352,8 @@ func (s *Service) AutoReadState(ctx context.Context) AutoRead {
 	}
 	st.Left = max(0, st.Daily-st.Used)
 	st.IdentifyLeft = min(st.Left, max(0, identifyShare(st.Daily)-st.IdentifyUsed))
-	if pending := s.identifyPending(); pending > 0 && s.Ready(JobExplainFinding) == nil { // no profile runs them: nothing to hold for
-		st.Reserved = min(st.IdentifyLeft, pending)
+	if s.Ready(JobExplainFinding) == nil { // no profile runs them: nothing to hold for
+		st.Reserved = min(st.IdentifyLeft, max(s.identifyPending(), s.floorLeft(st.Daily, st.IdentifyUsed)))
 	}
 	st.OtherLeft = max(0, st.Left-st.Reserved)
 	st.Paused = s.scheduledPaused()
@@ -404,6 +405,20 @@ func (s *Service) identifyPending() int {
 
 // identifyShare is the most automatic calls a day the identification of software may make: half of the daily number (at least one).
 func identifyShare(daily int) int { return max(1, daily/2) }
+
+// identifyFloor is the reads of a day no other automatic job may take from the identifications, pending or not: a fifth of the daily
+// number (at least one). Work that appears later in the day (a device added at noon, a line a rematch found) still finds reads after
+// the research's burst at midnight, which once used all 300 reads of a day in 80 minutes.
+func identifyFloor(daily int) int { return max(1, daily/5) }
+
+// floorLeft is the part of the identifications' floor still held now: the floor released evenly over the day (what they did not use
+// goes to the other jobs by the evening), less the reads they already made today.
+func (s *Service) floorLeft(daily, used int) int {
+	start := s.meter.DayStart()
+	end := start.AddDate(0, 0, 1)
+	rest := float64(end.Sub(s.cfg.Clock())) / float64(end.Sub(start))
+	return max(0, int(math.Ceil(float64(identifyFloor(daily))*min(1, max(0, rest))))-used)
+}
 
 // refMaxLinks caps the links kept of one page.
 const refMaxLinks = 300

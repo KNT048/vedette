@@ -67,16 +67,17 @@ func TestAutoRead_ResearchLeavesTheIdentificationsTheirPendingReads(t *testing.T
 	}
 }
 
-// Nothing pending holds nothing: the research may use every read of the day, and a report of 0 replaces an earlier one.
-func TestAutoRead_NothingPendingHoldsNothing(t *testing.T) {
+// Nothing pending holds only what is left of the identifications' floor (a fifth of the day, released over it: 2 of 10 at 10:00), and
+// a report of 0 replaces an earlier one.
+func TestAutoRead_NothingPendingHoldsOnlyTheFloor(t *testing.T) {
 	a := reserveSetup(t)
 	a.svc.ReportIdentifyPending(ai.IdentifySoftware, 4)
 	a.svc.ReportIdentifyPending(ai.IdentifySoftware, 0)
-	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 0 || st.OtherLeft != 10 {
-		t.Fatalf("state %+v: want nothing held once nothing is pending", st)
+	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 2 || st.OtherLeft != 8 {
+		t.Fatalf("state %+v: want the floor's 2 reads held once nothing is pending", st)
 	}
-	if n := researchUntilHeld(t, a); n != 10 {
-		t.Errorf("%d automatic researches ran, want all 10", n)
+	if n := researchUntilHeld(t, a); n != 8 {
+		t.Errorf("%d automatic researches ran, want 8", n)
 	}
 }
 
@@ -97,8 +98,8 @@ func TestAutoRead_ReserveIsCappedByTheShareLeft(t *testing.T) {
 	}
 }
 
-// A report older than a day counts as none: a job that stopped reporting holds no read. An unknown name is ignored.
-func TestAutoRead_StaleReportHoldsNothing(t *testing.T) {
+// A report older than a day counts as none: a job that stopped reporting holds only the floor. An unknown name is ignored.
+func TestAutoRead_StaleReportHoldsOnlyTheFloor(t *testing.T) {
 	a := reserveSetup(t)
 	a.svc.ReportIdentifyPending(ai.IdentifyDevices, 3)
 	a.svc.ReportIdentifyPending("research", 5)
@@ -110,7 +111,34 @@ func TestAutoRead_StaleReportHoldsNothing(t *testing.T) {
 		t.Fatalf("state %+v: a report of 23 hours ago still holds", st)
 	}
 	a.clock.Add(time.Hour + time.Minute)
-	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 0 || st.OtherLeft != 10 {
-		t.Errorf("state %+v: a report older than a day holds nothing", st)
+	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 2 || st.OtherLeft != 8 {
+		t.Errorf("state %+v: a report older than a day holds only the floor", st)
+	}
+}
+
+// The research's burst at midnight takes every read but the identifications' floor (a fifth of the day): a device or a line that
+// appears at noon still gets its identification and its first-match check, and the half of the floor the morning released went to
+// the research.
+func TestAutoRead_TheResearchBurstLeavesTheIdentificationsTheirFloor(t *testing.T) {
+	a := reserveSetup(t)
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":150000000,"redact_pii":true,"research_mode":"economy","auto_read":true,"daily_reads":50,"repeat_limit":null}`, 200, "")
+	a.clock.Add(14 * time.Hour) // 17:00 UTC: midnight in the box's zone
+	if n := researchUntilHeld(t, a); n != 40 {
+		t.Fatalf("%d automatic researches ran at midnight, want 40: the floor's 10 reads stay", n)
+	}
+	a.clock.Add(12 * time.Hour) // noon: half of the floor is released
+	if n := researchUntilHeld(t, a); n != 5 {
+		t.Fatalf("%d automatic researches ran at noon, want the 5 reads the morning released", n)
+	}
+	a.fake.setAnswer(`{"items":[{"index":1,"cpe_vendor":"hp","cpe_product":"ilo","cves":[],"reason":"x"}]}`)
+	if _, err := a.svc.CheckFirstMatch(a.ctx(), "system", firstMatchItems()); err != nil {
+		t.Fatalf("a first-match check at noon after the research's burst: %v", err)
+	}
+	a.fake.setAnswer(`{"items":[{"index":1,"choice":"c1","match":"exact","reason":"Same publisher and name."}]}`)
+	if _, err := a.svc.IdentifyProducts(a.ctx(), "system", askItems(identifyItems())); err != nil {
+		t.Fatalf("an identification at noon after the research's burst: %v", err)
+	}
+	if st := a.svc.AutoReadState(a.ctx()); st.IdentifyUsed != 2 || st.Left != 3 || st.OtherLeft != 0 {
+		t.Errorf("state %+v: want 2 identifications made and the 3 reads left held for them", st)
 	}
 }

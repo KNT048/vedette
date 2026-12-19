@@ -2,6 +2,7 @@ package productid
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -28,9 +29,11 @@ var looseCompanyWords = map[string]bool{
 func looseCompanyWord(w string) bool { return companyWords[w] || looseCompanyWords[w] }
 
 // joinedSuffixes are the kind-of-company words a maker key also drops from the end of a name written as one word ("brotherindustries",
-// "sudoproject"), besides companyWords: long enough never to be the end of a brand by chance (no "net", "com" or "labs": fortinet).
-var joinedSuffixes = []string{"industries", "industry", "corporate", "electronics", "communications", "international", "holdings",
-	"project", "group", "enterprises", "solutions"}
+// "sudoproject", "westerndigital" as "Western Digital" is western), besides companyWords: the kinds of company of notBrand, long enough
+// never to be the end of a brand by chance (no "net", "com" or "labs": fortinet).
+var joinedSuffixes = []string{"industries", "industry", "corporate", "electronics", "electronic", "communications", "communication",
+	"telecommunications", "international", "holdings", "project", "group", "enterprises", "solutions", "digital", "semiconductor",
+	"intelligent", "information", "mobile"}
 
 // keyCache memoises a pure key function of names the lists repeat (a few thousand makers and listed products); past maxCachedKeys
 // entries a key is computed and not kept, so a stream of odd names cannot grow it.
@@ -162,6 +165,7 @@ var noteWords = map[string]bool{
 // than three characters ("PCRE2" of PCRE is "pcre2").
 func ProductStem(product, vendor string) string {
 	p := product
+	var ws []string // the product's words when it has any (a normalised name has none)
 	if !normalised(p) {
 		p = strings.NewReplacer("®", " ", "™", " ", "©", " ").Replace(p)
 		p = parenNote.ReplaceAllString(p, " ")
@@ -177,24 +181,55 @@ func ProductStem(product, vendor string) string {
 		if len(fs) > 2 && strings.EqualFold(fs[len(fs)-2], "build") && allDigits(fs[len(fs)-1]) {
 			fs = fs[:len(fs)-2]
 		}
-		p = Norm(strings.Join(fs, " "))
+		p = strings.Join(fs, " ")
+		ws = makerWords(p)
+		p = Norm(p)
 	}
-	for i, v := range [3]string{MakerKey(vendor), vendor} {
-		switch {
-		case i == 1 && !normalised(vendor):
-			v = NormVendor(vendor)
-		case i == 2 && !normalised(vendor):
-			v = Norm(vendor)
-		case i == 2:
-			continue // a normalised vendor is its own NormVendor and Norm: no copy on the matcher's path
+	return WithoutKind(withoutMaker(p, ws, vendor))
+}
+
+// withoutMaker is normalised product p without the maker's name written in front of it: a spelling of vendor (its maker key, every
+// spelling of its reviewed class, NormVendor, Norm). With the product's words (ws), only whole leading words that spell the maker go
+// ("HPE OneView" of Hewlett Packard Enterprise is "oneview", never "eoneview" by the class key "hp"); for a normalised name the longest
+// spelling that starts it ("hpeoneview" of hpe is "oneview"). The rest must still be a name: three characters or more and not only
+// digits ("pcre2" of PCRE stays "pcre2", another product than PCRE).
+func withoutMaker(p string, ws []string, vendor string) string {
+	mk := MakerKey(vendor)
+	var class []string
+	if i := classOf(mk); i >= 0 {
+		class = makerClasses[i]
+	}
+	nv, n := vendor, vendor
+	if !normalised(vendor) { // a normalised vendor is its own NormVendor and Norm: no copy on the matcher's path
+		nv, n = NormVendor(vendor), Norm(vendor)
+	}
+	spells := func(s string) bool { return s != "" && (s == mk || s == nv || s == n || slices.Contains(class, s)) }
+	keep := func(rest string) bool { return len(rest) >= 3 && !allDigits(rest) }
+	if len(ws) > 1 {
+		lead := ""
+		for i := 0; i < len(ws)-1; i++ {
+			lead += ws[i]
+			if spells(lead) {
+				if rest, ok := strings.CutPrefix(p, lead); ok && keep(rest) {
+					return rest
+				}
+			}
 		}
-		// the rest must still be a name: "pcre2" of PCRE stays "pcre2" (another product than PCRE), never "2"
-		if rest, ok := strings.CutPrefix(p, v); v != "" && ok && len(rest) >= 3 && !allDigits(rest) {
-			p = rest
-			break
+		return p
+	}
+	best := ""
+	try := func(s string) {
+		if len(s) > len(best) && strings.HasPrefix(p, s) && keep(p[len(s):]) {
+			best = s
 		}
 	}
-	return WithoutKind(p)
+	try(mk)
+	try(nv)
+	try(n)
+	for _, s := range class {
+		try(s)
+	}
+	return p[len(best):]
 }
 
 // LooseKey is the comparison key of a vendor and product: MakerKey + "|" + ProductStem. Two names with one LooseKey are one product of

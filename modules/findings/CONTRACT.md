@@ -1475,7 +1475,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `productid.MakerKey` (company and legal-form words, a certificate subject's other fields, a trailing version, places and kinds of
   company dropped, the reviewed spellings of one maker one: "Fortinet, Inc.", "Fortinet Technologies Inc" and NVD's `fortinet`,
   "Zabbix SIA" and `zabbix`, a record's `brotherindustries` and "Brother") and the product by `productid.ProductStem` (a parenthesised
-  note, a version or bitness word after the name, the maker's name in front and a trailing "firmware", "hardware" or "software"
+  note, a version or bitness word after the name, the maker's name in front (whole words of any spelling of the maker: "HPE OneView" is `hpe:oneview`) and a trailing "firmware", "hardware" or "software"
   dropped: "Zabbix Agent (64-bit)" is `zabbix_agent`, "DBeaver 25.1.0" is `dbeaver`; another word stays another product: FortiClient
   EMS is not FortiClient, "PCRE2" of PCRE stays `pcre2`). Such a name
   reaches a row whose product is that name with or without any kind word (NVD writes HPE's iLO 4 firmware `integrated_lights-out_4_firmware`

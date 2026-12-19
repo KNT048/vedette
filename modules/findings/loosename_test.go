@@ -84,3 +84,19 @@ func TestKeyProduct_ARowOfTheMakersOtherSpelling(t *testing.T) {
 		t.Error("the research reads another product, or misses the product under NVD's spelling")
 	}
 }
+
+// A product the maker writes with a spelling of its own name in front ("HPE OneView" of Hewlett Packard Enterprise) is NVD's hpe:oneview:
+// only whole words that spell the maker are cut, never the class key "hp" out of "hpe".
+func TestMatch_ALooseNameCutsTheMakersWholeWordOnly(t *testing.T) {
+	t.Parallel()
+	a := Asset{ID: "srv", Name: "srv", Software: []Software{{ID: "s-ov", Display: "HPE OneView", Vendor: "Hewlett Packard Enterprise",
+		Product: "HPE OneView", Version: "6.0.1", Source: "agent"}}}
+	v := catalogueOnly("CVE-2026-71010", "cpe:2.3:a:hpe:oneview:*:*:*:*:*:*:*:*", "6.0.0", "6.0.5")
+	ParseCPEs([]Vuln{v})
+	if !NewMatchScope([]Asset{a}, nil).Keep("hpe", "oneview", false) {
+		t.Error("the scope does not keep hpe:oneview")
+	}
+	if res := MatchAsset(a, []Vuln{v}, nil, time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)); len(res.New) != 1 {
+		t.Errorf("new %+v, want the finding of hpe:oneview", res.New)
+	}
+}

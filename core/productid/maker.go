@@ -24,6 +24,8 @@ var makerClasses = [][]string{
 	{"zyxel", "zyxelcommunications"},
 	{"netgear"},
 	{"mikrotik", "routerboard", "routerboardcom"},
+	{"zoom", "zoomvideo", "zoomvideocommunications"},
+	{"amd", "advancedmicrodevices"},
 }
 
 // notBrand are the words of a maker's legal name that say where it is or what kind of company it is, not which one: "Hangzhou Hikvision

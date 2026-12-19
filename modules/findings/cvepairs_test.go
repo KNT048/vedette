@@ -123,3 +123,27 @@ func TestCVEWords_TheMatcherRunsOnABoundedNumberOfDevices(t *testing.T) {
 		t.Fatalf("%d calls, words %v: want the first %d devices decided, the rest without a word", calls, got, CVEWordDecideMax)
 	}
 }
+
+// A "Multiple Products" entry ties every line of its vendor to the CVE, but it decides only the products its rows name: a PC whose one
+// line of the vendor is another product (FortiClient beside rows of FortiOS and FortiProxy) was never compared with a range of the CVE
+// and has no word; a FortiOS line past every range is clear.
+func TestCVEWords_AVendorLineTheRowsDoNotNameIsNeverClear(t *testing.T) {
+	t.Parallel()
+	v := Vuln{CVE: "CVE-2026-24858", Vendor: "Fortinet", Product: "Multiple Products", Published: t0.AddDate(0, -1, 0), Affected: []Affected{
+		{CPE: "cpe:2.3:o:fortinet:fortios:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "7.4.0", EndIncl: "7.4.10"}},
+		{CPE: "cpe:2.3:o:fortinet:fortios:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "7.6.0", EndExcl: "7.6.6"}},
+		{CPE: "cpe:2.3:a:fortinet:fortiproxy:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "7.4.0", EndIncl: "7.4.12"}},
+	}}
+	for _, keys := range [][]string{{"fortinet|forticlient"}, {"fortinet|forticlient", "fortinet|multiple products"}} {
+		pc := Asset{ID: "a-pc", Name: "pc01", Software: []Software{{ID: "s-fc", Display: "FortiClient VPN", Vendor: "Fortinet", Product: "FortiClient",
+			Version: "7.4.3.4726", KevKeys: keys}}}
+		if DecidesClear(pc, v, t0) {
+			t.Fatalf("FortiClient (keys %v) on an entry whose rows name FortiOS and FortiProxy: clear, want no word", keys)
+		}
+	}
+	fgt := Asset{ID: "a-fgt", Name: "fgt01", Software: []Software{{ID: "s-os", Display: "FortiOS", Vendor: "Fortinet", Product: "FortiOS",
+		Version: "7.6.6", KevKeys: []string{"fortinet|fortios", "fortinet|multiple products"}}}}
+	if !DecidesClear(fgt, v, t0) {
+		t.Fatal("FortiOS 7.6.6, past every range of the entry: want clear")
+	}
+}

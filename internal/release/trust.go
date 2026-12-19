@@ -22,6 +22,9 @@ type Trust struct {
 	// the box forget its sequence floor and revocations); they never accept a new index or manifest
 	// (update-manifest.md §5.2).
 	Retired []MinisignKey
+	// Feed are the keys that sign the project's feed files and nothing else: VerifyFeedContent takes them beside Active and
+	// Backup; no check of an index, a manifest or a mitigation pack reads them.
+	Feed []MinisignKey
 	// MinSequence is the lowest index sequence a box with nothing stored accepts: the release job
 	// raises it at build time (MinSequenceText) so a fresh install cannot be fed an old index.
 	MinSequence uint64
@@ -39,12 +42,31 @@ func (t Trust) validate() error {
 			return errors.New("a retired minisign key is malformed or is a current key")
 		}
 	}
+	if err := t.validFeed(); err != nil {
+		return err
+	}
 	if len(t.Cosign) == 0 || len(t.Cosign) > 2 {
 		return errors.New("need one or two cosign keys")
 	}
 	for _, k := range t.Cosign {
 		if k == nil || k.Curve != elliptic.P256() {
 			return errors.New("cosign key is not ECDSA P-256")
+		}
+	}
+	return nil
+}
+
+// validFeed checks the feed keys: well formed, and none of them a release key (current or retired), so a signature of the feed
+// key can never pass for one of a release key's documents and the other way round.
+func (t Trust) validFeed() error {
+	for _, k := range t.Feed {
+		if len(k.Key) != 32 {
+			return errors.New("a feed key is malformed")
+		}
+		for _, r := range append([]MinisignKey{t.Active, t.Backup}, t.Retired...) {
+			if k.ID == r.ID || bytes.Equal(k.Key, r.Key) {
+				return errors.New("a feed key is also a release key")
+			}
 		}
 	}
 	return nil

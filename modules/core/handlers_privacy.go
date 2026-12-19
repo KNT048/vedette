@@ -254,6 +254,11 @@ func (h *APIHandlers) CorePatchCorePrivacy(ctx context.Context, req *oas.CorePat
 			if err := h.audit.Append(ctx, tx, audit.Entry{User: c.Email, Action: "privacy.community_feed", Target: "shared research feed", Detail: onOff[v]}); err != nil {
 				return err
 			}
+			if !v { // switching receiving off accepts a held release at once (community.go forgetFeedGuards)
+				if err := forgetFeedGuards(ctx, q, store.FormatTS(h.now()), c.Email); err != nil {
+					return err
+				}
+			}
 		}
 		if hasR && relay != cur.CommunityRelay {
 			cur.CommunityRelay = relay

@@ -37,6 +37,8 @@ export type DeviceFindingsSummary = {
   distroPending: number
   /** The distribution and release those wait on (one entry per release on the device; empty when none is named). */
   distroWaitingOn: { distribution: string; release: string }[]
+  /** Software lines with no version (0 when none or not known): one item each, never their CVEs. */
+  versionWaiting: number
 }
 
 /** The device's findings summary; undefined while loading or when the findings module is off. */
@@ -58,6 +60,7 @@ export function useDeviceFindingsSummary(assetId: string): DeviceFindingsSummary
     olderBuild,
     distroPending: counts.data?.distro_pending ?? 0,
     distroWaitingOn: (counts.data?.distro_waiting ?? []).map((g) => ({ distribution: g.distribution, release: g.release })),
+    versionWaiting: counts.data?.version_waiting.length ?? 0,
   }
 }
 
@@ -72,6 +75,7 @@ export function DeviceFindingsLine({ summary }: { summary: DeviceFindingsSummary
       {/* the counts per status; the title's badge already leads to the most urgent ones, View findings to all */}
       {statuses.map((s) => <StatusBadge key={s} code={s} count={summary.counts![s]} />)}
       {summary.open ? <Link to={keep('?tab=findings')} className="text-sm link">{t('device.view')}</Link> : null}
+      {summary.versionWaiting ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t('possible.countLinkVersion', { count: summary.versionWaiting })}</Link> : null}
       {summary.possible ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t('possible.countLink', { count: summary.possible })}</Link> : null}
       {summary.distroPending ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t(summary.distroWaitingOn.length === 1 ? 'possible.countLinkDistro' : 'possible.countLinkDistroAny', { count: summary.distroPending, distro: summary.distroWaitingOn[0]?.distribution, release: summary.distroWaitingOn[0]?.release })}</Link> : null}
       {summary.olderBuild ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t('possible.countLinkOlder', { count: summary.olderBuild })}</Link> : null}

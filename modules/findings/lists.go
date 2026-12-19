@@ -1523,7 +1523,12 @@ func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string
 			only[id] = true
 		}
 	}
-	main, older := possibleByDevice(items)
+	main, older, waiting := possibleByDevice(items)
+	for id, n := range waiting {
+		if only == nil || only[id] {
+			get(id).VersionWaiting += n
+		}
+	}
 	for id, n := range main {
 		if only == nil || only[id] {
 			get(id).Possible += n
@@ -1544,7 +1549,11 @@ func (s *Service) deviceBadges(ctx context.Context, only []string) (map[string]*
 	if err != nil {
 		return nil, nil, err
 	}
-	checks, err := s.deviceChecks(ctx, only)
+	waiting := map[string]bool{}
+	for id, c := range counts {
+		waiting[id] = c.VersionWaiting > 0
+	}
+	checks, err := s.deviceChecks(ctx, only, waiting)
 	if err != nil {
 		return nil, nil, err
 	}

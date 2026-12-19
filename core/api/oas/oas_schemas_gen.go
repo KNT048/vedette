@@ -17901,7 +17901,9 @@ type CoreGetCoreNetworkOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CoreGetCoreNetworkOKUnmanagedReason `json:"reason"`
 }
 
@@ -17927,13 +17929,17 @@ func (s *CoreGetCoreNetworkOKUnmanaged) SetReason(val CoreGetCoreNetworkOKUnmana
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CoreGetCoreNetworkOKUnmanagedReason string
 
 const (
 	CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan CoreGetCoreNetworkOKUnmanagedReason = "foreign_netplan"
 	CoreGetCoreNetworkOKUnmanagedReasonNoNetplan      CoreGetCoreNetworkOKUnmanagedReason = "no_netplan"
 	CoreGetCoreNetworkOKUnmanagedReasonUnreadable     CoreGetCoreNetworkOKUnmanagedReason = "unreadable"
+	CoreGetCoreNetworkOKUnmanagedReasonIfupdown       CoreGetCoreNetworkOKUnmanagedReason = "ifupdown"
+	CoreGetCoreNetworkOKUnmanagedReasonNetworkManager CoreGetCoreNetworkOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CoreGetCoreNetworkOKUnmanagedReason values.
@@ -17942,6 +17948,8 @@ func (CoreGetCoreNetworkOKUnmanagedReason) AllValues() []CoreGetCoreNetworkOKUnm
 		CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan,
 		CoreGetCoreNetworkOKUnmanagedReasonNoNetplan,
 		CoreGetCoreNetworkOKUnmanagedReasonUnreadable,
+		CoreGetCoreNetworkOKUnmanagedReasonIfupdown,
+		CoreGetCoreNetworkOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -17953,6 +17961,10 @@ func (s CoreGetCoreNetworkOKUnmanagedReason) MarshalText() ([]byte, error) {
 	case CoreGetCoreNetworkOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CoreGetCoreNetworkOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -17970,6 +17982,12 @@ func (s *CoreGetCoreNetworkOKUnmanagedReason) UnmarshalText(data []byte) error {
 		return nil
 	case CoreGetCoreNetworkOKUnmanagedReasonUnreadable:
 		*s = CoreGetCoreNetworkOKUnmanagedReasonUnreadable
+		return nil
+	case CoreGetCoreNetworkOKUnmanagedReasonIfupdown:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonIfupdown
+		return nil
+	case CoreGetCoreNetworkOKUnmanagedReasonNetworkManager:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -32692,7 +32710,9 @@ type CorePostCoreNetworkBoxAddressForgetOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason `json:"reason"`
 }
 
@@ -32718,13 +32738,17 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanaged) SetReason(val CorePostC
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan      CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable     CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown       CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason values.
@@ -32733,6 +32757,8 @@ func (CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) AllValues() []CorePo
 		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -32744,6 +32770,10 @@ func (s CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) MarshalText() ([]b
 	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -32761,6 +32791,12 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) UnmarshalText(dat
 		return nil
 	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -34341,7 +34377,9 @@ type CorePostCoreNetworkManagementConfirmOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkManagementConfirmOKUnmanagedReason `json:"reason"`
 }
 
@@ -34367,13 +34405,17 @@ func (s *CorePostCoreNetworkManagementConfirmOKUnmanaged) SetReason(val CorePost
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkManagementConfirmOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown       CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementConfirmOKUnmanagedReason values.
@@ -34382,6 +34424,8 @@ func (CorePostCoreNetworkManagementConfirmOKUnmanagedReason) AllValues() []CoreP
 		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -34393,6 +34437,10 @@ func (s CorePostCoreNetworkManagementConfirmOKUnmanagedReason) MarshalText() ([]
 	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -34410,6 +34458,12 @@ func (s *CorePostCoreNetworkManagementConfirmOKUnmanagedReason) UnmarshalText(da
 		return nil
 	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -35976,7 +36030,9 @@ type CorePostCoreNetworkManagementRestoreOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkManagementRestoreOKUnmanagedReason `json:"reason"`
 }
 
@@ -36002,13 +36058,17 @@ func (s *CorePostCoreNetworkManagementRestoreOKUnmanaged) SetReason(val CorePost
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkManagementRestoreOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown       CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementRestoreOKUnmanagedReason values.
@@ -36017,6 +36077,8 @@ func (CorePostCoreNetworkManagementRestoreOKUnmanagedReason) AllValues() []CoreP
 		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -36028,6 +36090,10 @@ func (s CorePostCoreNetworkManagementRestoreOKUnmanagedReason) MarshalText() ([]
 	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -36045,6 +36111,12 @@ func (s *CorePostCoreNetworkManagementRestoreOKUnmanagedReason) UnmarshalText(da
 		return nil
 	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -37637,7 +37709,9 @@ type CorePostCoreNetworkManagementRevertOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkManagementRevertOKUnmanagedReason `json:"reason"`
 }
 
@@ -37663,13 +37737,17 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanaged) SetReason(val CorePostC
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkManagementRevertOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementRevertOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementRevertOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementRevertOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown       CorePostCoreNetworkManagementRevertOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager CorePostCoreNetworkManagementRevertOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementRevertOKUnmanagedReason values.
@@ -37678,6 +37756,8 @@ func (CorePostCoreNetworkManagementRevertOKUnmanagedReason) AllValues() []CorePo
 		CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -37689,6 +37769,10 @@ func (s CorePostCoreNetworkManagementRevertOKUnmanagedReason) MarshalText() ([]b
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -37706,6 +37790,12 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanagedReason) UnmarshalText(dat
 		return nil
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -39272,7 +39362,9 @@ type CorePostCoreNetworkNoticeDismissOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkNoticeDismissOKUnmanagedReason `json:"reason"`
 }
 
@@ -39298,13 +39390,17 @@ func (s *CorePostCoreNetworkNoticeDismissOKUnmanaged) SetReason(val CorePostCore
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkNoticeDismissOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonForeignNetplan CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan      CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable     CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown       CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkNoticeDismissOKUnmanagedReason values.
@@ -39313,6 +39409,8 @@ func (CorePostCoreNetworkNoticeDismissOKUnmanagedReason) AllValues() []CorePostC
 		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -39324,6 +39422,10 @@ func (s CorePostCoreNetworkNoticeDismissOKUnmanagedReason) MarshalText() ([]byte
 	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -39341,6 +39443,12 @@ func (s *CorePostCoreNetworkNoticeDismissOKUnmanagedReason) UnmarshalText(data [
 		return nil
 	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -40907,7 +41015,9 @@ type CorePostCoreNetworkSpanReapplyOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkSpanReapplyOKUnmanagedReason `json:"reason"`
 }
 
@@ -40933,13 +41043,17 @@ func (s *CorePostCoreNetworkSpanReapplyOKUnmanaged) SetReason(val CorePostCoreNe
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkSpanReapplyOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan      CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable     CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown       CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkSpanReapplyOKUnmanagedReason values.
@@ -40948,6 +41062,8 @@ func (CorePostCoreNetworkSpanReapplyOKUnmanagedReason) AllValues() []CorePostCor
 		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -40959,6 +41075,10 @@ func (s CorePostCoreNetworkSpanReapplyOKUnmanagedReason) MarshalText() ([]byte, 
 	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -40976,6 +41096,12 @@ func (s *CorePostCoreNetworkSpanReapplyOKUnmanagedReason) UnmarshalText(data []b
 		return nil
 	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -42557,7 +42683,9 @@ type CorePostCoreNetworkSpanReleaseOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkSpanReleaseOKUnmanagedReason `json:"reason"`
 }
 
@@ -42583,13 +42711,17 @@ func (s *CorePostCoreNetworkSpanReleaseOKUnmanaged) SetReason(val CorePostCoreNe
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkSpanReleaseOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonForeignNetplan CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan      CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable     CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown       CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkSpanReleaseOKUnmanagedReason values.
@@ -42598,6 +42730,8 @@ func (CorePostCoreNetworkSpanReleaseOKUnmanagedReason) AllValues() []CorePostCor
 		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -42609,6 +42743,10 @@ func (s CorePostCoreNetworkSpanReleaseOKUnmanagedReason) MarshalText() ([]byte, 
 	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -42626,6 +42764,12 @@ func (s *CorePostCoreNetworkSpanReleaseOKUnmanagedReason) UnmarshalText(data []b
 		return nil
 	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -54525,7 +54669,9 @@ type CorePutCoreNetworkBoxAddressOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkBoxAddressOKUnmanagedReason `json:"reason"`
 }
 
@@ -54551,13 +54697,17 @@ func (s *CorePutCoreNetworkBoxAddressOKUnmanaged) SetReason(val CorePutCoreNetwo
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkBoxAddressOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan CorePutCoreNetworkBoxAddressOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan      CorePutCoreNetworkBoxAddressOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable     CorePutCoreNetworkBoxAddressOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown       CorePutCoreNetworkBoxAddressOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager CorePutCoreNetworkBoxAddressOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePutCoreNetworkBoxAddressOKUnmanagedReason values.
@@ -54566,6 +54716,8 @@ func (CorePutCoreNetworkBoxAddressOKUnmanagedReason) AllValues() []CorePutCoreNe
 		CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -54577,6 +54729,10 @@ func (s CorePutCoreNetworkBoxAddressOKUnmanagedReason) MarshalText() ([]byte, er
 	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -54594,6 +54750,12 @@ func (s *CorePutCoreNetworkBoxAddressOKUnmanagedReason) UnmarshalText(data []byt
 		return nil
 	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -56176,7 +56338,9 @@ type CorePutCoreNetworkInterfacesOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkInterfacesOKUnmanagedReason `json:"reason"`
 }
 
@@ -56202,13 +56366,17 @@ func (s *CorePutCoreNetworkInterfacesOKUnmanaged) SetReason(val CorePutCoreNetwo
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkInterfacesOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan CorePutCoreNetworkInterfacesOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan      CorePutCoreNetworkInterfacesOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable     CorePutCoreNetworkInterfacesOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown       CorePutCoreNetworkInterfacesOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager CorePutCoreNetworkInterfacesOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePutCoreNetworkInterfacesOKUnmanagedReason values.
@@ -56217,6 +56385,8 @@ func (CorePutCoreNetworkInterfacesOKUnmanagedReason) AllValues() []CorePutCoreNe
 		CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -56228,6 +56398,10 @@ func (s CorePutCoreNetworkInterfacesOKUnmanagedReason) MarshalText() ([]byte, er
 	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -56245,6 +56419,12 @@ func (s *CorePutCoreNetworkInterfacesOKUnmanagedReason) UnmarshalText(data []byt
 		return nil
 	case CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -57884,7 +58064,9 @@ type CorePutCoreNetworkManagementOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkManagementOKUnmanagedReason `json:"reason"`
 }
 
@@ -57910,13 +58092,17 @@ func (s *CorePutCoreNetworkManagementOKUnmanaged) SetReason(val CorePutCoreNetwo
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkManagementOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan CorePutCoreNetworkManagementOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan      CorePutCoreNetworkManagementOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable     CorePutCoreNetworkManagementOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown       CorePutCoreNetworkManagementOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager CorePutCoreNetworkManagementOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePutCoreNetworkManagementOKUnmanagedReason values.
@@ -57925,6 +58111,8 @@ func (CorePutCoreNetworkManagementOKUnmanagedReason) AllValues() []CorePutCoreNe
 		CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -57936,6 +58124,10 @@ func (s CorePutCoreNetworkManagementOKUnmanagedReason) MarshalText() ([]byte, er
 	case CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -57953,6 +58145,12 @@ func (s *CorePutCoreNetworkManagementOKUnmanagedReason) UnmarshalText(data []byt
 		return nil
 	case CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -59632,7 +59830,9 @@ type CorePutCoreNetworkNtpOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkNtpOKUnmanagedReason `json:"reason"`
 }
 
@@ -59658,13 +59858,17 @@ func (s *CorePutCoreNetworkNtpOKUnmanaged) SetReason(val CorePutCoreNetworkNtpOK
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkNtpOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan CorePutCoreNetworkNtpOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan      CorePutCoreNetworkNtpOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable     CorePutCoreNetworkNtpOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown       CorePutCoreNetworkNtpOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager CorePutCoreNetworkNtpOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePutCoreNetworkNtpOKUnmanagedReason values.
@@ -59673,6 +59877,8 @@ func (CorePutCoreNetworkNtpOKUnmanagedReason) AllValues() []CorePutCoreNetworkNt
 		CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -59684,6 +59890,10 @@ func (s CorePutCoreNetworkNtpOKUnmanagedReason) MarshalText() ([]byte, error) {
 	case CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -59701,6 +59911,12 @@ func (s *CorePutCoreNetworkNtpOKUnmanagedReason) UnmarshalText(data []byte) erro
 		return nil
 	case CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -61334,7 +61550,9 @@ type CorePutCoreNetworkSpanOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkSpanOKUnmanagedReason `json:"reason"`
 }
 
@@ -61360,13 +61578,17 @@ func (s *CorePutCoreNetworkSpanOKUnmanaged) SetReason(val CorePutCoreNetworkSpan
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkSpanOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan CorePutCoreNetworkSpanOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan      CorePutCoreNetworkSpanOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable     CorePutCoreNetworkSpanOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown       CorePutCoreNetworkSpanOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager CorePutCoreNetworkSpanOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePutCoreNetworkSpanOKUnmanagedReason values.
@@ -61375,6 +61597,8 @@ func (CorePutCoreNetworkSpanOKUnmanagedReason) AllValues() []CorePutCoreNetworkS
 		CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -61386,6 +61610,10 @@ func (s CorePutCoreNetworkSpanOKUnmanagedReason) MarshalText() ([]byte, error) {
 	case CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -61403,6 +61631,12 @@ func (s *CorePutCoreNetworkSpanOKUnmanagedReason) UnmarshalText(data []byte) err
 		return nil
 	case CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -90171,8 +90405,9 @@ type FeedsGetFeedsCveIDOK struct {
 	// on no exploited list.
 	Matched  []FeedsGetFeedsCveIDOKMatchedItem `json:"matched"`
 	Modified NilString                         `json:"modified"`
-	// Devices that run the product but that the platform rules of the findings prove are not affected;
-	// left out of matched.
+	// Devices left out of matched because the findings decided them: the platform rules prove them not
+	// affected, or a device matched by its vendor only that the findings checked and hold neither a
+	// finding nor a question of the CVE for (its own lines decided it).
 	NotAffected  int         `json:"not_affected"`
 	NvdCheckedAt NilDateTime `json:"nvd_checked_at"`
 	// NVD's vulnStatus ("Analyzed", "Deferred" …); null until NVD answered.
@@ -129174,8 +129409,8 @@ type FindingsGetFindingsOverviewOKPossible struct {
 	// possible.
 	OlderBuild int `json:"older_build"`
 	// Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an
-	// older build, those waiting for the distribution and those an update their line needs covers
-	// (deferred).
+	// older build, those waiting for the distribution, those an update their line needs covers (deferred)
+	// and those of a line with no version (version_waiting).
 	Possible int `json:"possible"`
 	// AI proposals waiting for a person.
 	Proposals int `json:"proposals"`
@@ -129189,6 +129424,9 @@ type FindingsGetFindingsOverviewOKPossible struct {
 	// deferred ones not (a check leaves a line every device's row of which is deferred): what the "Check
 	// possible with AI" button counts.
 	Unchecked int `json:"unchecked"`
+	// The lines with no version, one entry each, the most exploited first: their CVEs are in none of the
+	// counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown).
+	VersionWaiting []FindingsGetFindingsOverviewOKPossibleVersionWaitingItem `json:"version_waiting"`
 }
 
 // GetCauses returns the value of Causes.
@@ -129246,6 +129484,11 @@ func (s *FindingsGetFindingsOverviewOKPossible) GetUnchecked() int {
 	return s.Unchecked
 }
 
+// GetVersionWaiting returns the value of VersionWaiting.
+func (s *FindingsGetFindingsOverviewOKPossible) GetVersionWaiting() []FindingsGetFindingsOverviewOKPossibleVersionWaitingItem {
+	return s.VersionWaiting
+}
+
 // SetCauses sets the value of Causes.
 func (s *FindingsGetFindingsOverviewOKPossible) SetCauses(val FindingsGetFindingsOverviewOKPossibleCauses) {
 	s.Causes = val
@@ -129299,6 +129542,11 @@ func (s *FindingsGetFindingsOverviewOKPossible) SetSettled(val int) {
 // SetUnchecked sets the value of Unchecked.
 func (s *FindingsGetFindingsOverviewOKPossible) SetUnchecked(val int) {
 	s.Unchecked = val
+}
+
+// SetVersionWaiting sets the value of VersionWaiting.
+func (s *FindingsGetFindingsOverviewOKPossible) SetVersionWaiting(val []FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) {
+	s.VersionWaiting = val
 }
 
 // The possible CVEs of possible by cause; every cause of the list is present.
@@ -129619,6 +129867,930 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Set
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) SetName(val string) {
 	s.Name = val
+}
+
+// One software line with no version: one item ("add its version"), never one possible CVE per CVE its
+// version would decide. Derived when read, nothing stored.
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItem struct {
+	// The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not
+	// in possible, its causes, the device badge or the audit).
+	Count  int                                                           `json:"count"`
+	Device FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice `json:"device"`
+	// Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV's
+	// first, then VulnCheck KEV's, each by id; empty when none.
+	EveryVersion []string `json:"every_version"`
+	// How many of count are on an exploited list.
+	Exploited int `json:"exploited"`
+	// The line with no version (version null); null for the device's own firmware, whose version is set on
+	// the device.
+	Software NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware `json:"software"`
+}
+
+// GetCount returns the value of Count.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetCount() int {
+	return s.Count
+}
+
+// GetDevice returns the value of Device.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetDevice() FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice {
+	return s.Device
+}
+
+// GetEveryVersion returns the value of EveryVersion.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetEveryVersion() []string {
+	return s.EveryVersion
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetSoftware() NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware {
+	return s.Software
+}
+
+// SetCount sets the value of Count.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDevice sets the value of Device.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetDevice(val FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) {
+	s.Device = val
+}
+
+// SetEveryVersion sets the value of EveryVersion.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetEveryVersion(val []string) {
+	s.EveryVersion = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetSoftware(val NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) {
+	s.Software = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice struct {
+	// False = "Not added yet": nobody added this device; its card offers Add device and Ignore.
+	Added bool   `json:"added"`
+	ID    string `json:"id"`
+	// A person ignored the device: its findings are left out of every list and count except the Ignored
+	// devices tab.
+	Ignored bool `json:"ignored"`
+	// Null when the device has no IP address.
+	IP   NilString                                                         `json:"ip"`
+	Kind FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind `json:"kind"`
+	// The name the Devices page shows; never the internal id.
+	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic `json:"public"`
+}
+
+// GetAdded returns the value of Added.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetIgnored returns the value of Ignored.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetIgnored() bool {
+	return s.Ignored
+}
+
+// GetIP returns the value of IP.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetIP() NilString {
+	return s.IP
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetKind() FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetName() string {
+	return s.Name
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) GetPublic() NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic {
+	return s.Public
+}
+
+// SetAdded sets the value of Added.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetIgnored sets the value of Ignored.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetIgnored(val bool) {
+	s.Ignored = val
+}
+
+// SetIP sets the value of IP.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetIP(val NilString) {
+	s.IP = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetKind(val FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice) SetPublic(val NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) {
+	s.Public = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind string
+
+const (
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "router"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "switch"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem               FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "modem"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan               FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "sd_wan"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "load_balancer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController   FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "network_controller"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall            FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "firewall"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "vpn_gateway"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "ids_sensor"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy               FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "proxy"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp                  FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "ap"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController  FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "wireless_controller"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "wifi_extender"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode            FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "mesh_node"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "server"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "virtual_machine"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "hypervisor"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "bmc"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController    FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "domain_controller"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "mail_server"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "database_server"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "backup_server"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc                  FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "pc"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "laptop"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "workstation"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "thin_client"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "pos_terminal"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk               FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "kiosk"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smartphone"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "tablet"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smartwatch"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "printer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "mfp"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "scanner"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "label_printer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "receipt_printer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "plotter"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "3d_printer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera              FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "camera"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "nvr"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "dvr"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "video_encoder"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell            FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "doorbell"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing   FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "video_conferencing"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "ip_phone"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "pbx"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "voip_adapter"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "voip_gateway"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone     FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "conference_phone"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom            FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "intercom"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "nas"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "san"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance     FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "backup_appliance"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "tape_library"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "iot"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_tv"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "media_player"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_speaker"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "game_console"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_plug"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_light"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub            FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_hub"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "thermostat"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "projector"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "digital_signage"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "single_board_computer"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "smart_appliance"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "robot_vacuum"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "wireless_bridge"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "plc"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "hmi"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "rtu"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "scada_server"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch    FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "industrial_switch"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "ups"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "pdu"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl       FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "access_control"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "time_clock"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "alarm_panel"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController      FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "hvac_controller"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController  FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "building_controller"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter          FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "power_meter"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor  FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "environment_monitor"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger           FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "ev_charger"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter       FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "solar_inverter"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice       FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "medical_device"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb                 FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "web"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService        FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "cloud_service"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown             FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind values.
+func (FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) AllValues() []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind {
+	return []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind{
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind(data) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRouter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSwitch
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindModem
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSdWan
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLoadBalancer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNetworkController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindFirewall
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVpnGateway
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIdsSensor
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProxy
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAp
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWifiExtender
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMeshNode
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVirtualMachine
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHypervisor
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBmc
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDomainController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMailServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDatabaseServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPc
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLaptop
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWorkstation
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThinClient
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPosTerminal
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindKiosk
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartphone
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTablet
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartwatch
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMfp
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScanner
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindLabelPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindReceiptPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlotter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKind3dPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCamera
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNvr
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDvr
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoEncoder
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDoorbell
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVideoConferencing
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIPPhone
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPbx
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipAdapter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindVoipGateway
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindConferencePhone
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIntercom
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindNas
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSan
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBackupAppliance
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTapeLibrary
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIot
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartTv
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMediaPlayer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartSpeaker
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindGameConsole
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartPlug
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartLight
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartHub
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindThermostat
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindProjector
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindDigitalSignage
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSingleBoardComputer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSmartAppliance
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRobotVacuum
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWirelessBridge
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPlc
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHmi
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindRtu
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindScadaServer
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindIndustrialSwitch
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUps
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPdu
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAccessControl
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindTimeClock
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindAlarmPanel
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindHvacController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindBuildingController
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindPowerMeter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEnvironmentMonitor
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindEvCharger
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindSolarInverter
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindMedicalDevice
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindWeb
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindCloudService
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic struct {
+	Kind FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) GetKind() FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) SetKind(val FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP     FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind = "ip"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind values.
+func (FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) AllValues() []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind {
+	return []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind{
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind(data) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware struct {
+	// The software line of the device (inventory).
+	ID string `json:"id"`
+	// Display name, as on the device page.
+	Name string `json:"name"`
+	// The version the match compared.
+	Version NilString `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) GetVersion() NilString {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) SetVersion(val NilString) {
+	s.Version = val
 }
 
 type FindingsGetFindingsPossibleAuditOK struct {
@@ -130247,8 +131419,8 @@ type FindingsGetFindingsPossibleOKCounts struct {
 	// possible.
 	OlderBuild int `json:"older_build"`
 	// Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an
-	// older build, those waiting for the distribution and those an update their line needs covers
-	// (deferred).
+	// older build, those waiting for the distribution, those an update their line needs covers (deferred)
+	// and those of a line with no version (version_waiting).
 	Possible int `json:"possible"`
 	// AI proposals waiting for a person.
 	Proposals int `json:"proposals"`
@@ -130262,6 +131434,9 @@ type FindingsGetFindingsPossibleOKCounts struct {
 	// deferred ones not (a check leaves a line every device's row of which is deferred): what the "Check
 	// possible with AI" button counts.
 	Unchecked int `json:"unchecked"`
+	// The lines with no version, one entry each, the most exploited first: their CVEs are in none of the
+	// counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown).
+	VersionWaiting []FindingsGetFindingsPossibleOKCountsVersionWaitingItem `json:"version_waiting"`
 }
 
 // GetCauses returns the value of Causes.
@@ -130319,6 +131494,11 @@ func (s *FindingsGetFindingsPossibleOKCounts) GetUnchecked() int {
 	return s.Unchecked
 }
 
+// GetVersionWaiting returns the value of VersionWaiting.
+func (s *FindingsGetFindingsPossibleOKCounts) GetVersionWaiting() []FindingsGetFindingsPossibleOKCountsVersionWaitingItem {
+	return s.VersionWaiting
+}
+
 // SetCauses sets the value of Causes.
 func (s *FindingsGetFindingsPossibleOKCounts) SetCauses(val FindingsGetFindingsPossibleOKCountsCauses) {
 	s.Causes = val
@@ -130372,6 +131552,11 @@ func (s *FindingsGetFindingsPossibleOKCounts) SetSettled(val int) {
 // SetUnchecked sets the value of Unchecked.
 func (s *FindingsGetFindingsPossibleOKCounts) SetUnchecked(val int) {
 	s.Unchecked = val
+}
+
+// SetVersionWaiting sets the value of VersionWaiting.
+func (s *FindingsGetFindingsPossibleOKCounts) SetVersionWaiting(val []FindingsGetFindingsPossibleOKCountsVersionWaitingItem) {
+	s.VersionWaiting = val
 }
 
 // The possible CVEs of possible by cause; every cause of the list is present.
@@ -130692,6 +131877,930 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetEx
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetName(val string) {
 	s.Name = val
+}
+
+// One software line with no version: one item ("add its version"), never one possible CVE per CVE its
+// version would decide. Derived when read, nothing stored.
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItem struct {
+	// The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not
+	// in possible, its causes, the device badge or the audit).
+	Count  int                                                         `json:"count"`
+	Device FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice `json:"device"`
+	// Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV's
+	// first, then VulnCheck KEV's, each by id; empty when none.
+	EveryVersion []string `json:"every_version"`
+	// How many of count are on an exploited list.
+	Exploited int `json:"exploited"`
+	// The line with no version (version null); null for the device's own firmware, whose version is set on
+	// the device.
+	Software NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware `json:"software"`
+}
+
+// GetCount returns the value of Count.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetCount() int {
+	return s.Count
+}
+
+// GetDevice returns the value of Device.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetDevice() FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice {
+	return s.Device
+}
+
+// GetEveryVersion returns the value of EveryVersion.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetEveryVersion() []string {
+	return s.EveryVersion
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetSoftware() NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware {
+	return s.Software
+}
+
+// SetCount sets the value of Count.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetDevice sets the value of Device.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetDevice(val FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) {
+	s.Device = val
+}
+
+// SetEveryVersion sets the value of EveryVersion.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetEveryVersion(val []string) {
+	s.EveryVersion = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetSoftware(val NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) {
+	s.Software = val
+}
+
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice struct {
+	// False = "Not added yet": nobody added this device; its card offers Add device and Ignore.
+	Added bool   `json:"added"`
+	ID    string `json:"id"`
+	// A person ignored the device: its findings are left out of every list and count except the Ignored
+	// devices tab.
+	Ignored bool `json:"ignored"`
+	// Null when the device has no IP address.
+	IP   NilString                                                       `json:"ip"`
+	Kind FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind `json:"kind"`
+	// The name the Devices page shows; never the internal id.
+	Name string `json:"name"`
+	// A public target of External exposure (its id is ext:<target_id>), one device of the lists: its
+	// findings are the exploited CVEs External exposure proved there, one per place (port) and CVE; closed
+	// and reopened from Findings, kept by External exposure. Never added, ignored or checked by the box.
+	// null for a device of the inventory.
+	Public NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic `json:"public"`
+}
+
+// GetAdded returns the value of Added.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetIgnored returns the value of Ignored.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetIgnored() bool {
+	return s.Ignored
+}
+
+// GetIP returns the value of IP.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetIP() NilString {
+	return s.IP
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetKind() FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetName() string {
+	return s.Name
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) GetPublic() NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic {
+	return s.Public
+}
+
+// SetAdded sets the value of Added.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetIgnored sets the value of Ignored.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetIgnored(val bool) {
+	s.Ignored = val
+}
+
+// SetIP sets the value of IP.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetIP(val NilString) {
+	s.IP = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetKind(val FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice) SetPublic(val NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) {
+	s.Public = val
+}
+
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind string
+
+const (
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "router"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "switch"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem               FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "modem"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan               FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "sd_wan"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "load_balancer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController   FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "network_controller"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall            FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "firewall"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "vpn_gateway"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "ids_sensor"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy               FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "proxy"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp                  FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "ap"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController  FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "wireless_controller"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "wifi_extender"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode            FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "mesh_node"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "server"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "virtual_machine"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "hypervisor"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "bmc"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController    FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "domain_controller"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "mail_server"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "database_server"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "backup_server"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc                  FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "pc"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "laptop"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "workstation"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "thin_client"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "pos_terminal"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk               FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "kiosk"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smartphone"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "tablet"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smartwatch"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "printer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "mfp"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "scanner"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "label_printer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "receipt_printer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "plotter"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "3d_printer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera              FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "camera"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "nvr"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "dvr"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "video_encoder"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell            FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "doorbell"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing   FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "video_conferencing"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "ip_phone"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "pbx"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "voip_adapter"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "voip_gateway"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone     FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "conference_phone"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom            FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "intercom"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "nas"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "san"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance     FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "backup_appliance"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "tape_library"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "iot"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_tv"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "media_player"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_speaker"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "game_console"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_plug"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_light"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub            FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_hub"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "thermostat"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "projector"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "digital_signage"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "single_board_computer"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "smart_appliance"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "robot_vacuum"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "wireless_bridge"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "plc"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "hmi"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "rtu"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer         FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "scada_server"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch    FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "industrial_switch"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "ups"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "pdu"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl       FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "access_control"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "time_clock"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "alarm_panel"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController      FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "hvac_controller"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController  FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "building_controller"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter          FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "power_meter"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor  FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "environment_monitor"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger           FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "ev_charger"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter       FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "solar_inverter"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice       FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "medical_device"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb                 FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "web"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService        FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "cloud_service"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown             FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind values.
+func (FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) AllValues() []FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind {
+	return []FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind{
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind(data) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRouter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSwitch
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindModem
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSdWan
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLoadBalancer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNetworkController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindFirewall
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVpnGateway
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIdsSensor
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProxy
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAp
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWifiExtender
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMeshNode
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVirtualMachine
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHypervisor
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBmc
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDomainController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMailServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDatabaseServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPc
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLaptop
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWorkstation
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThinClient
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPosTerminal
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindKiosk
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartphone
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTablet
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartwatch
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMfp
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScanner
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindLabelPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindReceiptPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlotter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKind3dPrinter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCamera
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNvr
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDvr
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoEncoder
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDoorbell
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVideoConferencing
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIPPhone
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPbx
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipAdapter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindVoipGateway
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindConferencePhone
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIntercom
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindNas
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSan
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBackupAppliance
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTapeLibrary
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIot
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartTv
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMediaPlayer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartSpeaker
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindGameConsole
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartPlug
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartLight
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartHub
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindThermostat
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindProjector
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindDigitalSignage
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSingleBoardComputer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSmartAppliance
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRobotVacuum
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWirelessBridge
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPlc
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHmi
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindRtu
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindScadaServer
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindIndustrialSwitch
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUps
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPdu
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAccessControl
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindTimeClock
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindAlarmPanel
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindHvacController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindBuildingController
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindPowerMeter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEnvironmentMonitor
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindEvCharger
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindSolarInverter
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindMedicalDevice
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindWeb
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindCloudService
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic struct {
+	Kind FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind `json:"kind"`
+	// The domain a discovered name sits under ("under example.com"); null for a target a person added.
+	Parent NilString `json:"parent"`
+	// The External exposure target (its page: /exposure/<target_id>).
+	TargetID string `json:"target_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) GetKind() FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind {
+	return s.Kind
+}
+
+// GetParent returns the value of Parent.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) GetParent() NilString {
+	return s.Parent
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) GetTargetID() string {
+	return s.TargetID
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) SetKind(val FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) {
+	s.Kind = val
+}
+
+// SetParent sets the value of Parent.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) SetParent(val NilString) {
+	s.Parent = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind string
+
+const (
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP     FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind = "ip"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind = "domain"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind values.
+func (FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) AllValues() []FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind {
+	return []FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind{
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind(data) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindIP
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware struct {
+	// The software line of the device (inventory).
+	ID string `json:"id"`
+	// Display name, as on the device page.
+	Name string `json:"name"`
+	// The version the match compared.
+	Version NilString `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) GetVersion() NilString {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) SetVersion(val NilString) {
+	s.Version = val
 }
 
 // One possible CVE of one software line of one device.
@@ -233762,6 +235871,100 @@ func (o NilFindingsGetFindingsOverviewOKIncidents) Or(d FindingsGetFindingsOverv
 	return d
 }
 
+// NewNilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic returns new NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic(v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic {
+	return NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic is nullable FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic.
+type NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic struct {
+	Value FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) SetTo(v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) Get() (v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) Or(d FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic) FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware returns new NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware with value set to v.
+func NewNilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware(v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware {
+	return NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware is nullable FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware.
+type NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware struct {
+	Value FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) SetTo(v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) Get() (v FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) Or(d FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsPossibleCheckOKLastFailure returns new NilFindingsGetFindingsPossibleCheckOKLastFailure with value set to v.
 func NewNilFindingsGetFindingsPossibleCheckOKLastFailure(v FindingsGetFindingsPossibleCheckOKLastFailure) NilFindingsGetFindingsPossibleCheckOKLastFailure {
 	return NilFindingsGetFindingsPossibleCheckOKLastFailure{
@@ -233846,6 +236049,100 @@ func (o NilFindingsGetFindingsPossibleCheckOKRun) Get() (v FindingsGetFindingsPo
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsPossibleCheckOKRun) Or(d FindingsGetFindingsPossibleCheckOKRun) FindingsGetFindingsPossibleCheckOKRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic returns new NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic with value set to v.
+func NewNilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic(v FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic {
+	return NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic is nullable FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic.
+type NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic struct {
+	Value FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) SetTo(v FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) Get() (v FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) Or(d FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic) FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublic {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware returns new NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware with value set to v.
+func NewNilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware(v FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware {
+	return NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware is nullable FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware.
+type NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware struct {
+	Value FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) SetTo(v FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) Get() (v FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) Or(d FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware) FindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware {
 	if v, ok := o.Get(); ok {
 		return v
 	}

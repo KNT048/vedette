@@ -270,6 +270,3 @@ The only caller in every item is `response` (through the adapter in `cmd/vedette
 
 ## Modifying: `findings.finding.mitigation_check` (a mitigation not seen, or due for review: `mitigationCheck`, INV-21m)
 - **findings** publishes it once per sighting after a mark and once per review day (findings M-3c); the notice is told only while `FindingInfo.Mitigated` (`cmd/vedette/notifyfindings.go`) says the finding is still mitigated. Changing the notice id (`-<day>`, `-<review day>`) changes how often a person is told.
-
-## Modifying: `findings.question.exploited_asked` (exploited CVEs asked about instead of a finding: `exploitedAsked`, INV-21q)
-- **findings** publishes it from the match write that first asks the questions (findings INV-4f), listing only CVEs that are news; notify does not read the Backlog mark for it. Changing the notice id (device and CVEs) changes how often a person is told; the payload's bound is declared in `cmd/vedette` `boundedPayloads`.

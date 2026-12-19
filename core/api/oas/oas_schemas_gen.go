@@ -194385,7 +194385,9 @@ type InventoryGetInventoryDevicesIDSourcesOKRowsItem struct {
 	// null when never.
 	LastAt NilDateTime `json:"last_at"`
 	// When the source reads the device next by itself: the box's own agent row (its hourly read of its
-	// packages and ports); null on the other rows and before the box's first read since it started.
+	// packages and ports, null before the box's first read since it started); the ask row of a printer
+	// read over IPP (a day after its last read, later while a failure backs off; the hour's limit can push
+	// it a little later; null before its first read); null on the other rows.
 	NextAt NilDateTime `json:"next_at"`
 	// Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since
 	// the box started; null otherwise (and when cert_changed was decided from the silence alone).
@@ -208102,7 +208104,9 @@ type InventoryPostInventoryBoxCheckOKRowsItem struct {
 	// null when never.
 	LastAt NilDateTime `json:"last_at"`
 	// When the source reads the device next by itself: the box's own agent row (its hourly read of its
-	// packages and ports); null on the other rows and before the box's first read since it started.
+	// packages and ports, null before the box's first read since it started); the ask row of a printer
+	// read over IPP (a day after its last read, later while a failure backs off; the hour's limit can push
+	// it a little later; null before its first read); null on the other rows.
 	NextAt NilDateTime `json:"next_at"`
 	// Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since
 	// the box started; null otherwise (and when cert_changed was decided from the silence alone).

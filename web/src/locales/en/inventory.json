@@ -22,6 +22,8 @@
     "info": "What tells Vedette about this device. Several can feed it at once: an agent's values come first, then SNMP, then network scans, then listening. Values you enter win over all of them.",
     "lastAt": "last report {{when}}",
     "nextAt": "next report {{when}}",
+    "lastRead": "last read {{when}}",
+    "nextRead": "next read {{when}}",
     "boxChecked": "The box read its packages and open ports again.",
     "name": {
       "snmp": "SNMP",

@@ -80321,7 +80321,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "When the source reads the device next by itself: the box's own agent row (its hourly read of its packages and ports); null on the other rows and before the box's first read since it started"
+                            "description": "When the source reads the device next by itself: the box's own agent row (its hourly read of its packages and ports, null before the box's first read since it started); the ask row of a printer read over IPP (a day after its last read, later while a failure backs off; the hour's limit can push it a little later; null before its first read); null on the other rows"
                           },
                           "refused": {
                             "anyOf": [
@@ -86646,7 +86646,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "When the source reads the device next by itself: the box's own agent row (its hourly read of its packages and ports); null on the other rows and before the box's first read since it started"
+                            "description": "When the source reads the device next by itself: the box's own agent row (its hourly read of its packages and ports, null before the box's first read since it started); the ask row of a printer read over IPP (a day after its last read, later while a failure backs off; the hour's limit can push it a little later; null before its first read); null on the other rows"
                           },
                           "refused": {
                             "anyOf": [

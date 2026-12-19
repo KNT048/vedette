@@ -419,6 +419,9 @@ type AskFact struct {
 	State      string // waiting, working, no_version, not_answering
 	AnsweredAt time.Time
 	Said       string // the firmware as it last stated it
+	// NextAt is when the device is due to be read again: a day after the last question (askDayFloor, askRefresh), later while a
+	// failure backs off (next_at); zero before the first question. The hour's limit can push the read a little later.
+	NextAt time.Time
 }
 
 // AskOf reads a device's printer-read state: waiting before the first answer (and while the first questions fail, until the third),
@@ -426,9 +429,10 @@ type AskFact struct {
 // was not sent because the address is not on the worker's own networks, not_answering when the last question failed after it once
 // answered or three times in a row. Whether the inventory lets it be asked at all is the inventory's row (AskPolicy), not this.
 func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
-	var outcome, answered, firmware sql.NullString
+	var outcome, answered, firmware, lastAt, nextAt sql.NullString
 	var fails int
-	err := s.db.Reader().QueryRowContext(ctx, `SELECT outcome, answered_at, firmware, failures FROM sa_ask WHERE asset_id = ?`, id).Scan(&outcome, &answered, &firmware, &fails)
+	err := s.db.Reader().QueryRowContext(ctx, `SELECT outcome, answered_at, firmware, failures, last_at, next_at FROM sa_ask WHERE asset_id = ?`, id).
+		Scan(&outcome, &answered, &firmware, &fails, &lastAt, &nextAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return AskFact{State: "waiting"}, nil
 	}
@@ -438,6 +442,12 @@ func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
 	f := AskFact{Said: firmware.String}
 	if answered.Valid {
 		f.AnsweredAt, _ = time.Parse(time.RFC3339Nano, answered.String)
+	}
+	if last, err := time.Parse(time.RFC3339Nano, lastAt.String); lastAt.Valid && err == nil {
+		f.NextAt = last.Add(max(askDayFloor, askRefresh)).UTC()
+		if wait, err := time.Parse(time.RFC3339Nano, nextAt.String); nextAt.Valid && err == nil && wait.After(f.NextAt) {
+			f.NextAt = wait.UTC()
+		}
 	}
 	switch {
 	case outcome.String == sensorlink.IPPOK:

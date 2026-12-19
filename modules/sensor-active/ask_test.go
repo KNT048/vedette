@@ -325,7 +325,16 @@ func TestAskRateHour(t *testing.T) {
 func TestAskAtMostOnceADay(t *testing.T) {
 	t.Parallel()
 	e := newAskEnv(t, 1)
+	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); !f.NextAt.IsZero() {
+		t.Fatalf("before the first read: next read %v, want none", f.NextAt)
+	}
+	e.nowMu.Lock()
+	first := e.now
+	e.nowMu.Unlock()
 	e.round()
+	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); !f.NextAt.Equal(first.Add(24*time.Hour).UTC()) { // what the Sources row says
+		t.Fatalf("after a read: next read %v, want a day after it (%v)", f.NextAt, first.Add(24*time.Hour))
+	}
 	e.tick(time.Minute)
 	e.round()
 	e.tick(23 * time.Hour)
@@ -357,8 +366,15 @@ func TestAskFailureBackoff(t *testing.T) {
 	if n := len(e.rd.sent()); n != 3 {
 		t.Fatalf("%d questions after three failures", n)
 	}
-	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); f.State != "not_answering" {
+	f, _ := e.svc.AskOf(e.ctx(), "p-00")
+	if f.State != "not_answering" {
 		t.Fatalf("%+v", f)
+	}
+	e.nowMu.Lock()
+	now := e.now
+	e.nowMu.Unlock()
+	if want := now.Add(-25 * time.Hour).Add(7 * 24 * time.Hour).UTC(); !f.NextAt.Equal(want) { // the third failure (25 hours ago) waits a week, not a day
+		t.Errorf("after three failures: next read %v, want %v", f.NextAt, want)
 	}
 }
 

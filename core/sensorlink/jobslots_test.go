@@ -35,7 +35,7 @@ func TestActiveHeartbeatSlots(t *testing.T) {
 // What the worker runs at once adds up to what a poll may name.
 func TestMaxRunningIsTheSumOfTheSlots(t *testing.T) {
 	t.Parallel()
-	if MaxRunning != MaxNmapJobs+MaxNucleiJobs+MaxSNMPJobs+MaxUPnPJobs || MaxNmapJobs != 2 || MaxNucleiJobs != 2 || MaxSNMPJobs != 1 || MaxUPnPJobs != 1 {
-		t.Fatalf("MaxRunning %d, nmap %d, nuclei %d, snmp %d, upnp %d", MaxRunning, MaxNmapJobs, MaxNucleiJobs, MaxSNMPJobs, MaxUPnPJobs)
+	if MaxRunning != MaxNmapJobs+MaxNucleiJobs+MaxSNMPJobs+MaxUPnPJobs+MaxIPPJobs || MaxNmapJobs != 2 || MaxNucleiJobs != 2 || MaxSNMPJobs != 1 || MaxUPnPJobs != 1 || MaxIPPJobs != 1 {
+		t.Fatalf("MaxRunning %d, nmap %d, nuclei %d, snmp %d, upnp %d, ipp %d", MaxRunning, MaxNmapJobs, MaxNucleiJobs, MaxSNMPJobs, MaxUPnPJobs, MaxIPPJobs)
 	}
 }

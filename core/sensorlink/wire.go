@@ -172,6 +172,9 @@ type ActiveHeartbeat struct {
 	// UPnP says the worker runs upnp jobs (KindUPnP): it reads the UPnP description a device announced. Optional like snmp_vendor
 	// (absent = false): core never sends a upnp job to a worker that did not say it.
 	UPnP bool `json:"upnp,omitempty"`
+	// IPP says the worker runs ipp jobs (KindIPP): it asks a printer about itself in the printing protocol. Optional like upnp
+	// (absent = false): core never sends an ipp job to a worker that did not say it.
+	IPP bool `json:"ipp,omitempty"`
 	// Slots (protocol 6) says how many nmap and nuclei jobs the worker runs at once. A worker of protocol 5 leaves it out: core
 	// then hands it one job of each kind at a time, so the jobs reply it gets keeps the shape of protocol 5.
 	Slots *HeartbeatSlots `json:"slots,omitempty"`
@@ -237,7 +240,7 @@ const (
 	KindNmap   = "nmap"
 	KindNuclei = "nuclei"
 	KindSNMP   = "snmp"
-	// KindUPnP ("upnp") is in upnp.go.
+	// KindUPnP ("upnp") is in upnp.go, KindIPP ("ipp") in ipp.go.
 )
 
 // Job is one job of the worker. There is no argv, flag, path or URL on the wire: the worker builds the command
@@ -272,6 +275,7 @@ type Job struct {
 	Nuclei *NucleiJob // nuclei, nil for the others
 	SNMP   *SNMPJob   // snmp, nil for the others
 	UPnP   *UPnPJob   // upnp, nil for the others
+	IPP    *IPPJob    // ipp, nil for the others
 }
 
 // NmapNarrow is the deep-scan settings of an nmap job: Groups are the groups allowed ("dos", "logins", "change"; an empty list
@@ -513,6 +517,13 @@ type upnpWire struct {
 	UPnPJob
 }
 
+type ippWire struct {
+	ID       string `json:"id"`
+	Kind     string `json:"kind"`
+	TimeoutS int    `json:"timeout_s"`
+	IPPJob
+}
+
 // MarshalJSON writes the job in the shape of its kind.
 func (j Job) MarshalJSON() ([]byte, error) {
 	switch j.Kind {
@@ -533,6 +544,11 @@ func (j Job) MarshalJSON() ([]byte, error) {
 			return nil, errors.New("sensorlink: a upnp job without its fields")
 		}
 		return json.Marshal(upnpWire{ID: j.ID, Kind: j.Kind, TimeoutS: j.TimeoutS, UPnPJob: *j.UPnP})
+	case KindIPP:
+		if j.IPP == nil {
+			return nil, errors.New("sensorlink: an ipp job without its fields")
+		}
+		return json.Marshal(ippWire{ID: j.ID, Kind: j.Kind, TimeoutS: j.TimeoutS, IPPJob: *j.IPP})
 	}
 	return json.Marshal(struct {
 		ID   string `json:"id"`
@@ -583,6 +599,13 @@ func (j *Job) UnmarshalJSON(raw []byte) error {
 		}
 		n := w.UPnPJob
 		*j = Job{ID: w.ID, Kind: w.Kind, TimeoutS: w.TimeoutS, UPnP: &n}
+	case KindIPP:
+		var w ippWire
+		if err := strict(&w); err != nil {
+			return err
+		}
+		n := w.IPPJob
+		*j = Job{ID: w.ID, Kind: w.Kind, TimeoutS: w.TimeoutS, IPP: &n}
 	default:
 		*j = Job{ID: head.ID, Kind: head.Kind}
 	}
@@ -605,6 +628,8 @@ type JobResult struct {
 	SNMP []SNMPAnswer `json:"snmp,omitempty"`
 	// UPnP (upnp jobs only): one answer per target the worker got to, only on a done result.
 	UPnP []UPnPAnswer `json:"upnp,omitempty"`
+	// IPP (ipp jobs only): one answer per target the worker got to, only on a done result.
+	IPP []IPPAnswer `json:"ipp,omitempty"`
 
 	xml   []byte // the decoded XMLB64, set by the server's decoder
 	jsonl []byte // the decoded JSONLB64
@@ -869,6 +894,7 @@ func decodeJobResult(raw []byte) (*JobResult, error) {
 		return nil, err
 	}
 	cleanUPnPAnswers(&r) // one bad answer never refuses the result: the GETs were sent
+	cleanIPPAnswers(&r)  // the same for the printers' answers
 	var err error
 	if r.xml, err = decodeOutput(&r, r.XMLB64, MaxResultXML, "xml_b64"); err != nil {
 		return nil, err

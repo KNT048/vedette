@@ -52,8 +52,9 @@ const (
 	MaxNmapJobs   = 2
 	MaxNucleiJobs = 2
 	MaxSNMPJobs   = 1
-	// MaxRunning also counts the one upnp job (MaxUPnPJobs, upnp.go), sent only to a worker whose heartbeat said upnp.
-	MaxRunning = MaxNmapJobs + MaxNucleiJobs + MaxSNMPJobs + MaxUPnPJobs
+	// MaxRunning also counts the one upnp job (MaxUPnPJobs, upnp.go) and the one ipp job (MaxIPPJobs, ipp.go), each sent only to
+	// a worker whose heartbeat said it runs them.
+	MaxRunning = MaxNmapJobs + MaxNucleiJobs + MaxSNMPJobs + MaxUPnPJobs + MaxIPPJobs
 
 	// What a sensor reads back from core.
 	MaxConfigReply = 64 << 10

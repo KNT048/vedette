@@ -95,6 +95,7 @@ export function useFixTitle() {
       }
       case 'feature_update': return to ? t('fixLine.feature', { product: fix.product, to }) : t('fixLine.featureAny', { product: fix.product })
       case 'restart': return to ? t('fixLine.restart', { product: fix.product, to }) : t('fixLine.restartAny', { product: fix.product })
+      case 'end_of_life': return t('fixLine.endOfLife', { product: fix.product })
       case 'none_yet': return fix.channel === 'ubuntu_pro' ? `${t('fixLine.noneYetPro', { product: fix.product })} · ${t('fixLine.needsPro')}` : t('fixLine.noneYet', { product: fix.product })
       default: return t('fixLine.unknown', { product: fix.product })
     }
@@ -105,7 +106,7 @@ export function useFixTitle() {
  *  CVE page instead, where the CVE record's references are: the person always has somewhere to read what the vendor says. */
 export function FixLink({ fix, cve }: { fix: Fix; cve?: string }) {
   const { t } = useTranslation('findings')
-  if (!fix.url && cve && (fix.kind === 'none_yet' || fix.kind === 'unknown')) {
+  if (!fix.url && cve && (fix.kind === 'none_yet' || fix.kind === 'end_of_life' || fix.kind === 'unknown')) {
     return (
       <Link to={`/cve/${encodeURIComponent(cve)}`} onClick={(e) => e.stopPropagation()} className="text-meta link">
         {t('fixLine.advisories', { cve })}
@@ -115,7 +116,7 @@ export function FixLink({ fix, cve }: { fix: Fix; cve?: string }) {
   if (!fix.url) return null
   return (
     <a href={fix.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-meta link">
-      {fix.kind === 'none_yet' || fix.kind === 'unknown' ? t('fixLine.advisory') : t('fixLine.notes')}
+      {fix.kind === 'none_yet' || fix.kind === 'end_of_life' || fix.kind === 'unknown' ? t('fixLine.advisory') : t('fixLine.notes')}
     </a>
   )
 }

@@ -56706,9 +56706,10 @@
                             "feature_update",
                             "restart",
                             "none_yet",
+                            "end_of_life",
                             "unknown"
                           ],
-                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                         },
                         "product": {
                           "type": "string",
@@ -58546,9 +58547,10 @@
                             "feature_update",
                             "restart",
                             "none_yet",
+                            "end_of_life",
                             "unknown"
                           ],
-                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                         },
                         "product": {
                           "type": "string",
@@ -60407,9 +60409,10 @@
                             "feature_update",
                             "restart",
                             "none_yet",
+                            "end_of_life",
                             "unknown"
                           ],
-                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                         },
                         "product": {
                           "type": "string",
@@ -62248,9 +62251,10 @@
                             "feature_update",
                             "restart",
                             "none_yet",
+                            "end_of_life",
                             "unknown"
                           ],
-                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                         },
                         "product": {
                           "type": "string",
@@ -65004,9 +65008,10 @@
                                         "feature_update",
                                         "restart",
                                         "none_yet",
+                                        "end_of_life",
                                         "unknown"
                                       ],
-                                      "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                      "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                     },
                                     "product": {
                                       "type": "string",
@@ -65588,9 +65593,10 @@
                                                   "feature_update",
                                                   "restart",
                                                   "none_yet",
+                                                  "end_of_life",
                                                   "unknown"
                                                 ],
-                                                "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                                "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                               },
                                               "product": {
                                                 "type": "string",
@@ -65745,9 +65751,10 @@
                                               "feature_update",
                                               "restart",
                                               "none_yet",
+                                              "end_of_life",
                                               "unknown"
                                             ],
-                                            "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                            "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                           },
                                           "product": {
                                             "type": "string",
@@ -66057,9 +66064,10 @@
                                   "feature_update",
                                   "restart",
                                   "none_yet",
+                                  "end_of_life",
                                   "unknown"
                                 ],
-                                "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                               },
                               "product": {
                                 "type": "string",
@@ -66497,9 +66505,10 @@
                                               "feature_update",
                                               "restart",
                                               "none_yet",
+                                              "end_of_life",
                                               "unknown"
                                             ],
-                                            "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                            "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                           },
                                           "product": {
                                             "type": "string",
@@ -68943,9 +68952,10 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ],
-                                    "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                    "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                   },
                                   "product": {
                                     "type": "string",
@@ -69527,9 +69537,10 @@
                                                 "feature_update",
                                                 "restart",
                                                 "none_yet",
+                                                "end_of_life",
                                                 "unknown"
                                               ],
-                                              "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                              "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                             },
                                             "product": {
                                               "type": "string",
@@ -69684,9 +69695,10 @@
                                             "feature_update",
                                             "restart",
                                             "none_yet",
+                                            "end_of_life",
                                             "unknown"
                                           ],
-                                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                         },
                                         "product": {
                                           "type": "string",
@@ -71051,6 +71063,7 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ],
                                     "description": "The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix); feature_update for unsupported_line"
@@ -74437,6 +74450,7 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ],
                                     "description": "The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix); feature_update for unsupported_line"
@@ -98275,6 +98289,7 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ]
                                   },
@@ -98978,6 +98993,7 @@
                                             "feature_update",
                                             "restart",
                                             "none_yet",
+                                            "end_of_life",
                                             "unknown"
                                           ]
                                         },
@@ -99339,6 +99355,7 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ]
                                   },
@@ -99700,6 +99717,7 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ]
                                   },
@@ -100846,6 +100864,7 @@
                                           "feature_update",
                                           "restart",
                                           "none_yet",
+                                          "end_of_life",
                                           "unknown"
                                         ]
                                       },
@@ -101549,6 +101568,7 @@
                                                 "feature_update",
                                                 "restart",
                                                 "none_yet",
+                                                "end_of_life",
                                                 "unknown"
                                               ]
                                             },
@@ -101910,6 +101930,7 @@
                                           "feature_update",
                                           "restart",
                                           "none_yet",
+                                          "end_of_life",
                                           "unknown"
                                         ]
                                       },
@@ -102271,6 +102292,7 @@
                                           "feature_update",
                                           "restart",
                                           "none_yet",
+                                          "end_of_life",
                                           "unknown"
                                         ]
                                       },

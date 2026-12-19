@@ -61179,6 +61179,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind) 
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -61637,6 +61639,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) Validate() error
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -61771,6 +61775,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) Validate
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -62781,6 +62787,8 @@ func (s FindingsGetFindingsFixesOKItemsItemFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -63269,6 +63277,8 @@ func (s FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) Validate() 
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -68671,6 +68681,8 @@ func (s FindingsGetFindingsIDViewOKFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -72534,6 +72546,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) Vali
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -72992,6 +73006,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -73126,6 +73142,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) Validate() e
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -78211,6 +78229,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemDeferredKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -80971,6 +80991,8 @@ func (s FindingsGetFindingsReviewOKItemsItemDeferredKind) Validate() error {
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -89202,6 +89224,8 @@ func (s FindingsPostFindingsIDReopenOKFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -91918,6 +91942,8 @@ func (s FindingsPostFindingsIDUnverifyOKFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -94598,6 +94624,8 @@ func (s FindingsPostFindingsIDVerifyOKFixKind) Validate() error {
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -128390,6 +128418,8 @@ func (s ReportsGetReportsDocumentOKNewItemsItemFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -129200,6 +129230,8 @@ func (s ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind) Validate() er
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -129795,6 +129827,8 @@ func (s ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) Validate() error {
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -130733,6 +130767,8 @@ func (s ReportsGetReportsDocumentOKSummaryFirstItemFixKind) Validate() error {
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -133324,6 +133360,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind) Validate() erro
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -134134,6 +134172,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind) Vali
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -134729,6 +134769,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) Validate()
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -135667,6 +135709,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind) Validate() 
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil

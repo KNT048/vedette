@@ -1039,7 +1039,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the catalogue says (`listed`: its record names the product or the kept name, either spelling of a kind word, one maker whatever
   its spelling; `not_held`; `other_product`, dropped): the AI never opens a finding itself, the normal match decides and what it cannot
   goes to the research. `GET /findings/devices/{id}/first-match` (viewer) says per silent line: `waiting` (only while an AI can run),
-  `failed`, or the outcome with the name and the CVEs. No AI: nothing is asked and nothing is said. Tests: `TestFirstMatch_*`.
+  `failed`, or the outcome with the name and the CVEs. A line with no answer says from the ai ledger and the read budget
+  (`firstPending`, `firstGateNow`) why its last call failed (`why`: the provider refused the request, out of format, unusable, a hook,
+  the provider failed), what holds the next call (`wait`: the provider's hold, today's reads, this month's budget) and when the box asks
+  again (`next_at`, or `final`: after an update or an administrator's change); the state is the question's, shared by every device
+  with the product and release line, and the page speaks of the product, never of a call for that device
+  (`TestFirstMatch_AFailedLineSaysWhyAndWhenItIsAskedAgain`). No AI, or the automatic reading off: nothing is asked and nothing is
+  said of a line with no answer. Tests: `TestFirstMatch_*`.
 - **P-10 Reported only for an older build.** A possible CVE whose rows are only the exact builds a third party tested
   (`third_party_tested_build`), every one older than the release the line runs (`testedBuilds`: `laterThan`, or an older release line by
   `lineOrder`; a range, a row that does not read or a list `undecidedRows` may have cut reads none), on no exploited list and with no exploitation signal the reporting window keeps it for (`CVERecordText.Kept`, feeds `Store.Kept`: an

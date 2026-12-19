@@ -65,6 +65,8 @@ const (
 	// FirstAlreadyLinked is how the device page shows a linked answer whose name is not the product's: an earlier check of the product
 	// linked it to another name, which stays (readFirstLinks). Never stored.
 	FirstAlreadyLinked = "already_linked"
+	// FirstAsking is how the device page shows a line whose call runs now (the ledger's claim). Never stored.
+	FirstAsking = "asking"
 )
 
 // The states of a CVE the AI named.
@@ -658,8 +660,8 @@ type FirstMatchCheck struct {
 	// Line is the line as the device states it, Version its version.
 	Line    string `json:"line"`
 	Version string `json:"version"`
-	// State: waiting (the AI will be asked once), failed (the AI's answer could not be used; the box tries again only as its AI module
-	// allows), or the outcome (FirstLinked, FirstCompared, FirstUnknown, FirstNotInDictionary; FirstAlreadyLinked: the AI linked
+	// State: waiting (the AI will be asked once), asking (a call runs now), failed (the last call gave nothing the box could keep, Why says what; the box tries
+	// again only as its AI module allows: NextAt, Wait, Final), or the outcome (FirstLinked, FirstCompared, FirstUnknown, FirstNotInDictionary; FirstAlreadyLinked: the AI linked
 	// it to Said, but an earlier check linked the product to Name, which stays).
 	State string `json:"state"`
 	// Name is the NVD name kept (linked, compared), nil otherwise; Said the name the AI gave when the dictionary has none.
@@ -669,11 +671,134 @@ type FirstMatchCheck struct {
 	CVEs []FirstMatchCVE `json:"cves"`
 	// At is when the AI answered, nil while it has not.
 	At *string `json:"at"`
+	// Why is, on a failed line, what went wrong with the last call (FirstWhy*); nil otherwise.
+	Why *string `json:"why"`
+	// Wait is, on a waiting or failed line, what holds the next call now (FirstWait*: the provider's hold, today's reads, this month's
+	// budget); nil when nothing but the ledger's own wait does.
+	Wait *string `json:"wait"`
+	// NextAt is, on a waiting or failed line, the earliest time the box asks again; nil when it asks at its next pass, when Wait has
+	// no time (this month's budget), or when it does not ask by itself (Final).
+	NextAt *string `json:"next_at"`
+	// Final is, on a failed line, that the box does not ask again by itself: a new build, an administrator's change to the AI settings
+	// (request_refused) or another AI model for the task does (ai INV-4c).
+	Final bool `json:"final"`
+}
+
+// Why a first-match line failed (FirstMatchCheck.Why), from the ai ledger's failure kind.
+const (
+	FirstWhyRefused   = "request_refused" // the AI provider refused the request the box sent (no answer)
+	FirstWhyBadFormat = "bad_format"      // the answer was not in the format the box asked for
+	FirstWhyUnusable  = "answer_unusable" // the answer was cut off, over a limit, declined by the model, not kept or lost
+	FirstWhyHook      = "hook_refused"    // a hook stopped the question's text
+	FirstWhyHooksLate = "hooks_late"      // the hooks could not finish in time (the box's side)
+	FirstWhyRepeat    = "repeat_limit"    // the box's repeat limit stopped the call: nothing was sent
+	FirstWhyAIFailed  = "ai_failed"       // the provider did not answer in time, or failed after it began
+)
+
+// What holds the next first-match call now (FirstMatchCheck.Wait).
+const (
+	FirstWaitHeld   = "provider_held" // the provider refused a background call before it answered: the calls wait (until NextAt)
+	FirstWaitReads  = "reads_used"    // today's automatic reads are used (until NextAt, the next box day)
+	FirstWaitShare  = "share_used"    // the identifications' share of today's reads is used (until NextAt, the next box day)
+	FirstWaitBudget = "budget_paused" // this month's budget for background jobs holds them (no time)
+)
+
+// firstWhyOf is the Why of a ledger failure kind.
+func firstWhyOf(fail string) string {
+	switch fail {
+	case "request_refused":
+		return FirstWhyRefused
+	case "bad_format":
+		return FirstWhyBadFormat
+	case "cut_off", "hook_answer", "run_limit", "model_refused", "not_kept", "lost":
+		return FirstWhyUnusable
+	case "hook_question":
+		return FirstWhyHook
+	case "hooks_late":
+		return FirstWhyHooksLate
+	case "repeat_limit":
+		return FirstWhyRepeat
+	}
+	return FirstWhyAIFailed // timeout, provider
+}
+
+// firstGate is whether the automatic first-match check can ask now, and if not, why and until when.
+type firstGate struct {
+	off   bool      // no AI can run it, or the automatic reading is off: a line not checked yet is not shown
+	wait  string    // FirstWait*, "" when the check may ask now
+	until time.Time // until when wait holds; zero with a wait: no time can be promised
+}
+
+// firstGateNow reads the first-match check's gate (firstGateOf).
+func (s *Service) firstGateNow(ctx context.Context, now time.Time) firstGate {
+	if s.firstChecker() == nil || s.cfg.Checker == nil || s.cfg.Checker.Ready(ctx) != nil {
+		return firstGate{off: true}
+	}
+	return firstGateOf(s.cfg.Checker.Budget(ctx), now)
+}
+
+// firstGateOf is the gate the read budget b sets at now: of every hold, the one that ends last (today's reads or their share until the
+// next box day, the provider's hold until its end), and this month's budget, which has no end to promise, over any of them.
+func firstGateOf(b ReadBudget, now time.Time) firstGate {
+	if !b.Auto {
+		return firstGate{off: true}
+	}
+	if b.IdentifyReached && !b.IdentifyBack.After(now) {
+		return firstGate{wait: FirstWaitBudget}
+	}
+	var g firstGate
+	if b.IdentifyReached {
+		g.wait, g.until = FirstWaitShare, b.IdentifyBack
+		if b.DailyUsed {
+			g.wait = FirstWaitReads
+		}
+	}
+	if b.IdentifyHeld.After(now) && b.IdentifyHeld.After(g.until) {
+		g.wait, g.until = FirstWaitHeld, b.IdentifyHeld
+	}
+	return g
+}
+
+// firstPending fills c, a line the box holds no answer for, from its ledger state st and the gate g: asking while a call runs; failed
+// with why and when it is asked again when its last call failed, else waiting with what holds it. The time is the latest of the
+// ledger's own wait and the gate's, and none when the gate has no end (this month's budget). The state is the question's, shared by
+// every device with the line's product and release line (firstKey): a device that joins a line that failed for another device reads
+// the same failure, which is the box's word on the question it would ask for it too. ok false: not shown.
+func firstPending(c *FirstMatchCheck, st AskState, g firstGate, now time.Time) bool {
+	if g.off {
+		return false // no AI can be asked: the check is skipped, and nothing is said
+	}
+	if st.Asking {
+		c.State = FirstAsking
+		return true
+	}
+	var next time.Time
+	if st.Fail != "" {
+		c.State, c.Why = "failed", optional(firstWhyOf(st.Fail))
+		switch {
+		case st.Final:
+			c.Final = true
+			return true
+		case st.Until.After(now):
+			next = st.Until // the ledger's own wait after the failure
+		}
+	}
+	switch {
+	case g.wait != "" && g.until.IsZero():
+		c.Wait, next = optional(g.wait), time.Time{} // no end to promise
+	case g.wait != "" && (next.IsZero() || g.until.After(next)):
+		c.Wait, next = optional(g.wait), g.until
+	}
+	if !next.IsZero() {
+		c.NextAt = optional(store.FormatTS(next))
+	}
+	return true
 }
 
 // FirstMatchChecks is the first-match check of each line of device id the last match left with no CVE: what the AI said and the box
-// kept, waiting while it has not been asked, failed when its answer could not be used. Empty when the device has no such line, and for
-// a line never asked while no AI can run (the check is skipped then).
+// kept, waiting while it has not been asked, failed when its last call gave nothing to keep, with why and when it is asked again
+// (firstPending). Empty when the device has no such line, and for a line not checked yet while no AI can run it or the automatic
+// reading is off (the check is skipped then).
 func (s *Service) FirstMatchChecks(ctx context.Context, id string) ([]FirstMatchCheck, error) {
 	asks := s.covers.firstsOf(id)
 	out := []FirstMatchCheck{}
@@ -698,7 +823,8 @@ func (s *Service) FirstMatchChecks(ctx context.Context, id string) ([]FirstMatch
 			}
 		}
 	}
-	ready := s.firstReady(ctx)
+	now := s.now()
+	gate := s.firstGateNow(ctx, now)
 	ids, err := s.identities(ctx)
 	if err != nil {
 		return nil, err
@@ -723,12 +849,11 @@ func (s *Service) FirstMatchChecks(ctx context.Context, id string) ([]FirstMatch
 				said, kept := r.vendor+":"+r.name, l.vendor+":"+l.name
 				c.State, c.Name, c.Said = FirstAlreadyLinked, &kept, &said
 			}
-		case states[a.key.item()].Fail != "":
-			c.State = "failed"
-		case ready:
-			c.State = "waiting"
 		default:
-			continue // no AI can be asked: the check is skipped, and nothing is said
+			c.State = "waiting"
+			if !firstPending(&c, states[a.key.item()], gate, now) {
+				continue
+			}
 		}
 		out = append(out, c)
 	}

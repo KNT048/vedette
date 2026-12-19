@@ -273,8 +273,8 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
         <OtherHardwareLine groups={blocks.map(({ device, block }) => ({ device, rows: block.findings }))} onHandle={onHandle} partial={rows.hasNextPage} />
         <FixLink fix={card.fix} cve={card.cause} />
         <AiFoundCount count={card.ai_found} community={card.community_found} />
-        <OlderCount count={card.older} />
         {card.findings > 1 || card.cause_rest ? <span>{t(card.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: card.cause })}</span> : null}
+        <OlderCount count={card.older} />
         {/* the undecided CVEs of these devices' software that this update already covers: part of the fix, listed under Maybe affected */}
         {covered ? <Link to={NOT_DECIDED} className="link" data-testid="fix-covered">{t('possible.covered.more', { count: covered })}</Link> : null}
         {/* what the step's release does not fix on each device, and a release on another line than the device runs: said once, here */}
@@ -455,8 +455,8 @@ function BlockRow({ device, block, twice = false, state, open, onToggle, activeI
         <HandleFix title={title} blocks={[{ device, block }]} state={state} onHandle={onHandle} />
         <FixLink fix={block.fix} cve={block.cause} />
         <AiFoundCount count={block.ai_found} community={block.community_found} />
-        <OlderCount count={block.older} />
         {block.findings.length > 1 || block.cause_rest ? <span>{t(block.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: block.cause })}</span> : null}
+        <OlderCount count={block.older} />
         {notes ? <span className="[overflow-wrap:anywhere]" data-testid="step-rest">{notes}</span> : null}
       </ListActions>
     </FixRow>

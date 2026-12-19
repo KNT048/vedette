@@ -114,6 +114,9 @@ func TestAsked_AProviderRefusalHoldsTheJobNotTheQuestion(t *testing.T) {
 	if st := askState(t, a, a.svc, q[0]); !st.Due || st.Known {
 		t.Fatalf("the question after a provider refusal: %+v, want due with no row", st)
 	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.Equal(a.clock.Now().Add(15 * time.Minute).UTC()) {
+		t.Errorf("the job's hold ends %v, want 15 minutes from now", until) // what the device page says as the next try
+	}
 	a.fake.failWith("Claude", nil)
 	sent := len(a.fake.reqsSent())
 	_, err := a.newService().RunJob(a.ctx(), askedPlanSpec(planAsk("finding-4", "A", true))) // a restart keeps the hold
@@ -126,6 +129,9 @@ func TestAsked_AProviderRefusalHoldsTheJobNotTheQuestion(t *testing.T) {
 		t.Fatalf("a person's request while the job is held: %v", err)
 	}
 	a.clock.Add(16 * time.Minute)
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.IsZero() {
+		t.Errorf("after the hold: held until %v, want none", until)
+	}
 	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err != nil {
 		t.Fatalf("after the hold: %v", err)
 	}
@@ -203,8 +209,11 @@ func TestAsked_AnAnswerLostTwiceIsNotAskedAThirdTime(t *testing.T) {
 	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err != nil {
 		t.Fatal(err)
 	}
+	if st := askState(t, a, a.svc, q[0]); !st.Asking || st.Due {
+		t.Fatalf("an answer the caller has not kept yet: %+v, want in flight", st) // the device page says it is being asked now
+	}
 	a.clock.Add(3*time.Hour + time.Minute) // never kept: stale
-	if st := askState(t, a, a.svc, q[0]); st.Due || st.Until.IsZero() {
+	if st := askState(t, a, a.svc, q[0]); st.Due || st.Until.IsZero() || st.Asking {
 		t.Fatalf("an answer the caller did not keep: %+v, want a held try", st)
 	}
 	a.clock.Add(2 * time.Hour)

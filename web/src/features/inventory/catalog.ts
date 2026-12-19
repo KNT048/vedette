@@ -11,6 +11,8 @@ import type { AssetKind } from '@/lib/types'
 
 export interface CatalogEntry {
   id: string; display: string; category: string; hint: string; vendor: string; product: string; kind: AssetKind
+  /** The maker as people write it ("Ubiquiti" for NVD's key ui): what the picker shows; vendor is the match key's. */
+  maker: string
   kev: string[]; aliases: string[]; version_hint: string; kev_count: number; curated: boolean; order: number
 }
 
@@ -27,7 +29,7 @@ const OTHER = 'Other'
 
 type K = AssetKind
 /** content/catalog/curated.json: ONE data source for the web and the Go backend (modules/inventory embeds the same file). Array order = popularity. */
-interface CuratedRow { display: string; category: string; kind: K; vendor: string; product: string; aliases: string; version_hint: string; kev_match?: string[] }
+interface CuratedRow { display: string; category: string; kind: K; vendor: string; maker?: string; product: string; aliases: string; version_hint: string; kev_match?: string[] }
 const CURATED = curatedData as CuratedRow[]
 
 // A kev_match fragment "vendor|product" names exploited-list products by whole words, never by a piece of a word or by a list name
@@ -76,7 +78,7 @@ const sumKev = (keys: string[]) => keys.reduce((n, k) => n + (kevCountOf.get(k) 
 const curated: CatalogEntry[] = CURATED.map(({ display, category, kind, vendor, product, aliases, version_hint, kev_match }, i) => {
   const kev = kevKeysFor(kev_match, `${vendor}|${product}`.toLowerCase())
   return {
-    id: slug(display), display, category, hint: `${vendor} ${product}`, vendor, product, kind, kev,
+    id: slug(display), display, category, hint: `${vendor} ${product}`, vendor, maker: vendor, product, kind, kev,
     aliases: aliases.split(',').map((s) => s.trim()).filter(Boolean), version_hint, kev_count: sumKev(kev), curated: true, order: i,
   }
 })
@@ -105,7 +107,7 @@ for (const [i, r] of KEV.entries()) {
   const display = r.product.toLowerCase().startsWith(r.vendor.toLowerCase()) ? r.product : `${r.vendor} ${r.product}`
   const kind = KIND_HINT.find(([re]) => re.test(`${r.product} ${r.vendor}`))?.[1] ?? 'server'
   autoById.set(id, {
-    id, display, category: OTHER, hint: `${r.vendor}, ${r.product}`, vendor: r.vendor, product: r.product, kind,
+    id, display, category: OTHER, hint: `${r.vendor}, ${r.product}`, vendor: r.vendor, maker: r.vendor, product: r.product, kind,
     kev: [key], aliases: [], version_hint: 'The version shown in the product, its About page or its admin console.', kev_count: r.kev_count, curated: false, order: 1000 + i,
   })
 }
@@ -119,7 +121,7 @@ for (const [i, r] of (deviceProductData as { rows: CuratedRow[] }).rows.entries(
   const key = `${r.vendor}|${r.product}`.toLowerCase().trim()
   if (curated.some((e) => e.id === id) || autoById.has(id) || coveredBy.has(key)) continue
   deviceProducts.push({
-    id, display: r.display, category: r.category, hint: `${r.vendor} ${r.product}`, vendor: r.vendor, product: r.product, kind: r.kind, kev: [key],
+    id, display: r.display, category: r.category, hint: `${r.vendor} ${r.product}`, vendor: r.vendor, maker: r.maker || r.vendor, product: r.product, kind: r.kind, kev: [key],
     aliases: r.aliases.split(',').map((s) => s.trim()).filter(Boolean), version_hint: r.version_hint, kev_count: kevCountOf.get(key) ?? 0, curated: false, order: 2000 + i,
   })
 }
@@ -229,7 +231,7 @@ export function customEntry(vendor: string, product: string): CatalogEntry {
     (byName?.curated ? curated.find((e) => fold(e.vendor) === v && HAY.get(e.id)!.al.includes(p) && sameKeys(e, byName)) : undefined)
   const kev = exact.length ? exact : named ? [...named.kev] : [`${vendor}|${product}`.toLowerCase()]
   return {
-    id: '', display: `${vendor} ${product}`.trim(), category: OTHER, hint: `${vendor}, ${product}`, vendor, product, kind: 'unknown', kev, aliases: [],
+    id: '', display: `${vendor} ${product}`.trim(), category: OTHER, hint: `${vendor}, ${product}`, vendor, maker: vendor, product, kind: 'unknown', kev, aliases: [],
     version_hint: '', kev_count: sumKev(kev), curated: false, order: 9999,
   }
 }

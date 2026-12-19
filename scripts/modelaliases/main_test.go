@@ -61,3 +61,35 @@ func TestSplitCPE_EscapedColon(t *testing.T) {
 		t.Errorf("fields %q", got)
 	}
 }
+
+// A picker row names the maker as the dictionary's title writes it (never NVD's lower-case vendor key, which stays the row's vendor),
+// and a title that says the maker twice loses its head: the product's own name keeps the maker once.
+func TestDeviceProducts_MakerShownOnceAsTitlesWriteIt(t *testing.T) {
+	t.Parallel()
+	names := []name{
+		{part: "o", vendor: "dell", product: "integrated_dell_remote_access_controller_9_firmware", titles: []string{"Dell Integrated Dell Remote Access Controller 9 (iDRAC9) Firmware 4.40"}},
+		{part: "o", vendor: "hp", product: "integrated_lights-out_4_firmware", titles: []string{"HP Integrated Lights-Out 4 (iLO 4) Firmware 2.77"}},
+		{part: "o", vendor: "ui", product: "unifi_dream_router_7_firmware", titles: []string{"Ubiquiti UniFi Dream Router 7 Firmware (UDR7)"}},
+		{part: "o", vendor: "acme", product: "green_access_gate_7_firmware", titles: []string{"Green Access Gate 7 Firmware (GAG7) by Acme"}},
+	}
+	aliases, _ := build(names)
+	got := map[string]deviceRow{}
+	for _, r := range deviceProducts(names, aliases) {
+		got[r.Product] = r
+	}
+	for product, want := range map[string][3]string{
+		"integrated_dell_remote_access_controller_9_firmware": {"Integrated Dell Remote Access Controller 9 (iDRAC9)", "Dell", "dell"},
+		"integrated_lights-out_4_firmware":                    {"HP Integrated Lights-Out 4 (iLO 4)", "HP", "hp"},
+		"unifi_dream_router_7_firmware":                       {"Ubiquiti UniFi Dream Router 7 Firmware (UDR7)", "Ubiquiti", "ui"},
+		"green_access_gate_7_firmware":                        {"Green Access Gate 7 Firmware (GAG7) by Acme", "acme", "acme"},
+	} {
+		r, ok := got[product]
+		if !ok {
+			t.Errorf("%s: no row (rows %v, aliases %v)", product, got, aliases)
+			continue
+		}
+		if r.Display != want[0] || r.Maker != want[1] || r.Vendor != want[2] {
+			t.Errorf("%s: display %q maker %q vendor %q, want %q", product, r.Display, r.Maker, r.Vendor, want)
+		}
+	}
+}

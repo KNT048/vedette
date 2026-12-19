@@ -31,6 +31,7 @@ type AskQuery struct {
 // AskState is how a question stands in the ledger (ai.AskState).
 type AskState struct {
 	Known, Due, Kept, Final, Alone bool
+	Asking                         bool      // a call is running now (ai's state asking)
 	Resume                         string    // a research a stop cut halfway: the layer still to run
 	Until                          time.Time // held until then (zero when due or final)
 	Fail, Mark                     string

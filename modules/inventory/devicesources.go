@@ -90,7 +90,8 @@ type SourceRow struct {
 	Agent  *string     `json:"agent"`   // agent row: AgentOsquery, AgentWazuh, AgentBox or AgentNone; nil on the other rows
 	Token  *AgentToken `json:"token"`   // agent row: the token Show setup shows (AgentFact.Token); nil otherwise
 	// NextAt is when the source reads the device next by itself: the box's own agent row (its hourly read, BoxEvery after the last one
-	// since start); nil otherwise or when not known yet.
+	// since start), the ask row of a printer read over IPP (a day after the last read, later after a failure: AskFact.NextAt); nil
+	// otherwise or when not known yet.
 	NextAt *string `json:"next_at"`
 	// Refused is the agent row of state cert_changed when the box heard the device's agent refuse its certificate: since when, the
 	// last time and how often (since the box's start); nil otherwise.
@@ -151,6 +152,7 @@ type AskFact struct {
 	State      string    // waiting (not asked yet), working (a firmware version), no_version (answered without one), not_answering
 	AnsweredAt time.Time // zero when it never answered
 	Said       string    // the firmware version as the device last stated it, "" when none
+	NextAt     time.Time // when the device is due to be read again (once a day, later after a failure); zero before the first read
 }
 
 // SNMPFact is what sensor-active says of a device's SNMP (Config.SNMPOf).
@@ -432,6 +434,9 @@ func (s *Service) askFacts(ctx context.Context, id string, r *SourceRow) {
 	}
 	if f.Said != "" {
 		r.Said = ptrTo(f.Said)
+	}
+	if !f.NextAt.IsZero() {
+		r.NextAt = ptrTo(store.FormatTS(f.NextAt))
 	}
 }
 

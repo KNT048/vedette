@@ -29,6 +29,7 @@ type Catalog struct {
 
 type catEntry struct {
 	id, display, category, hint, vendor, product, kind, versionHint string
+	maker                                                           string // the maker as people write it; "" = vendor
 	kev                                                             []string
 	aliases                                                         []string
 	kevCount                                                        int
@@ -49,6 +50,7 @@ type CatalogItem struct {
 	Hint        string `json:"hint"`
 	Category    string `json:"category"`
 	Vendor      string `json:"vendor"`
+	Maker       string `json:"maker"`
 	Product     string `json:"product"`
 	Kind        string `json:"kind"`
 	VersionHint string `json:"version_hint"`
@@ -70,6 +72,9 @@ type curatedRow struct {
 	Aliases     string   `json:"aliases"`
 	VersionHint string   `json:"version_hint"`
 	KevMatch    []string `json:"kev_match"`
+	// Maker is the maker as people write it, when Vendor is a list's key and not that ("Ubiquiti" for NVD's ui: device-products.json);
+	// "" when Vendor is already written so.
+	Maker string `json:"maker"`
 	// CPE names the product the way nmap's CPE output does, "part:vendor:product" (an OS CPE such as o:apple:iphone_os), so
 	// software nmap identified gets this entry's KEV keys rather than a key no KEV row has.
 	CPE []string `json:"cpe"`
@@ -193,7 +198,7 @@ func NewCatalog(curatedJSON []byte, kev []KEVProduct) (*Catalog, error) {
 			}
 		}
 		key := productid.Key(r.Vendor, r.Product)
-		c.add(&catEntry{id: id, display: r.Display, category: r.Category, hint: r.Vendor + " " + r.Product, vendor: r.Vendor, product: r.Product,
+		c.add(&catEntry{id: id, display: r.Display, category: r.Category, hint: r.Vendor + " " + r.Product, vendor: r.Vendor, maker: r.Maker, product: r.Product,
 			kind: r.Kind, kev: []string{key}, aliases: aliases, versionHint: r.VersionHint, kevCount: c.kevCount[key], order: 2000 + i})
 	}
 	return c, nil
@@ -387,7 +392,8 @@ func (e *catEntry) aliasPrefix(t string) bool {
 }
 
 func (e *catEntry) item() CatalogItem {
-	return CatalogItem{ID: e.id, Display: e.display, Hint: e.hint, Category: e.category, Vendor: e.vendor, Product: e.product, Kind: e.kind, VersionHint: e.versionHint, KevCVEs: e.kevCount}
+	return CatalogItem{ID: e.id, Display: e.display, Hint: e.hint, Category: e.category, Vendor: e.vendor, Maker: cmpOr(e.maker, e.vendor), Product: e.product, Kind: e.kind,
+		VersionHint: e.versionHint, KevCVEs: e.kevCount}
 }
 
 // maxTerms caps the words of a search: more words never help and every word costs a pass over the whole catalog,

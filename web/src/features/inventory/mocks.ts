@@ -1295,7 +1295,7 @@ export const handlers = [
     const q = (new URL(request.url).searchParams.get('q') ?? '').slice(0, 80)
     const r = searchCatalog(q, 30)
     return HttpResponse.json({
-      items: r.items.map((c) => ({ id: c.id, display: c.display, hint: c.hint, category: c.category, vendor: c.vendor, product: c.product, kind: c.kind, version_hint: c.version_hint, kev_cves: c.kev_count })),
+      items: r.items.map((c) => ({ id: c.id, display: c.display, hint: c.hint, category: c.category, vendor: c.vendor, maker: c.maker, product: c.product, kind: c.kind, version_hint: c.version_hint, kev_cves: c.kev_count })),
       total: r.total,
     })
   }),

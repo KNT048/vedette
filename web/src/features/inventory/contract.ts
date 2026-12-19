@@ -95,7 +95,7 @@ export const DeviceSourceRow = z.object({
   switch: SourceState.nullable().describe('The person\'s switch of this source for this device (PUT /inventory/devices/{id}/sources); null when the row has none: SNMP before it is set up, an agent row with no agent (unless it is off), the box itself and an ignored device'),
   action: SourceAction.nullable().describe('null when the row offers no button'),
   agent: z.enum(['osquery', 'wazuh', 'box', 'none']).nullable().describe('Agent row: which agent of this box reads the device (box = the Vedette box itself, which reads its own packages); null on the other rows'),
-  next_at: dt.nullable().describe('When the source reads the device next by itself: the box\'s own agent row (its hourly read of its packages and ports); null on the other rows and before the box\'s first read since it started'),
+  next_at: dt.nullable().describe('When the source reads the device next by itself: the box\'s own agent row (its hourly read of its packages and ports, null before the box\'s first read since it started); the ask row of a printer read over IPP (a day after its last read, later while a failure backs off or the hour\'s limit of requests is full; null when no time can be promised: before its first read, when it is due now, when its address is not on the box\'s networks, or when no worker is ready to send); null on the other rows'),
   refused: AgentRefused.nullable().describe('Agent row of state cert_changed: how the box heard the device\'s agent refuse its certificate since the box started; null otherwise (and when cert_changed was decided from the silence alone)'),
   why: z.enum(['box', 'ignored', 'no_ip', 'not_local', 'excluded', 'turned_off', 'by_hand', 'address_doubt', 'agent_address', 'no_card', 'never', 'not_printer', 'scanning_off', 'suggestions_off']).nullable().optional().describe('Ask row of state not_asked: why the box will not ask it (the scope\'s reason, network scanning turned off for the box, no card known, set to never be scanned, not a printer, suggestions off: nothing would read a UPnP description); null or absent otherwise'),
   said: z.string().max(64).nullable().optional().describe('Ask row: the firmware version as the printer last stated it ("1.23:7FC5"), never verified; null or absent otherwise'),
@@ -375,7 +375,9 @@ export const SplitInput = z.object({ address: z.string().min(1).max(40).describe
 export const KeepSeparateInput = z.object({ other: z.string().min(1).max(96).describe('The other device of the pair') })
 export const CatalogItem = z.object({
   id: z.string().describe('Stable: curated entries have fixed ids, entries from CISA KEV have id "kev:<vendor>:<product>"'), display: z.string().describe('Name the user recognizes'), hint: z.string(),
-  category: z.string(), vendor: z.string(), product: z.string(), kind: AssetKind, version_hint: z.string(),
+  category: z.string(), vendor: z.string().describe('The vendor as the product\'s match key writes it (NVD\'s "ui" for Ubiquiti); saved with the product'),
+  maker: z.string().describe('The maker as people write it ("HP", "Ubiquiti"): what the picker shows. The vendor itself when it is already written so'),
+  product: z.string(), kind: AssetKind, version_hint: z.string(),
   kev_cves: z.number().int().describe('Number of the product vulnerabilities ever exploited in the wild (CISA KEV)'),
 })
 export const CatalogResponse = z.object({ items: z.array(CatalogItem), total: z.number().int().describe('Number of matching results; items returns at most 30') })

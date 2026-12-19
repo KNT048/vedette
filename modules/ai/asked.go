@@ -90,6 +90,7 @@ type AskState struct {
 	Kept   bool      // this print's answer is kept
 	Alone  bool      // ask it in a call of its own: a batch it was in failed in a way one item may cause
 	Final  bool      // the box does not ask it by itself: a person, a new print or a new AI profile
+	Asking bool      // a call claimed it and is running now (Until: when an unsettled claim counts as failed)
 	Resume string    // its research stopped halfway: the layer still to run
 	Until  time.Time // held until then (zero when due or final)
 	Fail   string    // the last failure's kind ("" when none)
@@ -311,7 +312,7 @@ func decide(r *askRow, have bool, now time.Time, profile string) AskState {
 	st := AskState{Known: true, Fail: x.fail, Mark: x.mark}
 	switch x.state {
 	case "asking":
-		st.Until = x.lastAt.Add(askStale) // in flight
+		st.Asking, st.Until = true, x.lastAt.Add(askStale) // in flight
 	case "kept":
 		st.Kept = true
 		switch {
@@ -586,6 +587,19 @@ func readHolds(ctx context.Context, q interface {
 		return map[string]askHoldRec{}, nil //nolint:nilerr // a hold that cannot be read holds nothing
 	}
 	return out, nil
+}
+
+// HeldUntil is until when the background calls of job wait because its provider refused the last one before it answered
+// (askHoldSteps); zero when they do not wait, or the hold cannot be read.
+func (s *Service) HeldUntil(ctx context.Context, job Job) time.Time {
+	holds, err := readHolds(ctx, s.cfg.DB.Reader())
+	if err != nil {
+		return time.Time{}
+	}
+	if h, ok := holds[string(job)]; ok && s.cfg.Clock().Before(h.Until) {
+		return h.Until.UTC()
+	}
+	return time.Time{}
 }
 
 // claim is the gate: for a background call (person false) it refuses a call with a question that is not due (409 already_asked) or

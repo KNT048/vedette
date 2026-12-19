@@ -109,7 +109,7 @@ export function ProductPicker({ value, onChange, label, listOpenRef, error, seed
                     <Icon className="size-4 shrink-0 text-muted" aria-hidden />
                     <span className="grid min-w-0">
                       <span className="font-medium [overflow-wrap:anywhere]">{it.display}</span>
-                      <span className="text-caption text-muted [overflow-wrap:anywhere]">{it.category}, {it.vendor}</span>
+                      <span className="text-caption text-muted [overflow-wrap:anywhere]">{it.category}, {it.maker}</span>
                       {it.kev_cves > 0 ? <span className="text-caption text-warn">{t('picker.kev', { count: it.kev_cves })}</span> : null}
                     </span>
                   </li>

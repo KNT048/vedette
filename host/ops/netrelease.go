@@ -94,10 +94,14 @@ func (o *Ops) ReleaseNetwork(ctx context.Context) error {
 	} else if own.Owner != nil {
 		mac = own.Owner.MAC
 	}
-	err := o.releaseOS(ctx, &own, mac)
 	// The files a management change wrote go back as they were (the box takes its own settings from its next restart). An installer
-	// update (the keep-network marker, above) keeps them: Vedette stays in charge.
-	return errors.Join(err, o.giveBackMgmt(ctx))
+	// update (the keep-network marker, above) keeps them: Vedette stays in charge. Before and after the SPAN release: a file the SPAN
+	// take-over commented a stanza in before the management change matches the host's last write only now, one it commented after
+	// only once the release took its marker out again.
+	first := o.giveBackMgmt(ctx, false)
+	own, _ = o.readNetOwn()
+	err := o.releaseOS(ctx, &own, mac)
+	return errors.Join(err, first, o.giveBackMgmt(ctx, true))
 }
 
 // NetworkKept reports that the last ReleaseNetwork kept the host's own files for a reinstall.

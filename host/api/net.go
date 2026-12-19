@@ -499,11 +499,11 @@ const (
 	CodeNetFileDrifted           = "net_file_drifted"
 	// CodeDNSNotSettable (412): on an ifupdown box without a resolver hook (resolvconf, systemd-resolved) /etc/resolv.conf sets the
 	// DNS servers, not the stanza: the host changes the address and keeps the DNS servers as they are.
-	CodeDNSNotSettable = "dns_not_settable"
-	DefaultConfirmTimeoutS       = 120
-	MinConfirmTimeoutS           = 30
-	MaxConfirmTimeoutS           = 600
-	MaxNTPServers                = 4
+	CodeDNSNotSettable     = "dns_not_settable"
+	DefaultConfirmTimeoutS = 120
+	MinConfirmTimeoutS     = 30
+	MaxConfirmTimeoutS     = 600
+	MaxNTPServers          = 4
 )
 
 // NetApplyMgmt is the management card of net.apply.

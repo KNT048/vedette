@@ -70,10 +70,10 @@ var (
 type mgmtTool struct {
 	Kind     string // toolIfupdown or toolNM
 	Card     string
-	Cur      NetplanMgmt // the card's settings in the tool
-	File     string      // the file that holds them (ifupdown), absolute
-	UUID     string      // NetworkManager's profile
-	DNSFixed bool        // ifupdown without a resolver hook: /etc/resolv.conf sets the DNS servers, not the stanza
+	Cur      NetplanMgmt  // the card's settings in the tool
+	File     string       // the file that holds them (ifupdown), absolute
+	UUID     string       // NetworkManager's profile
+	DNSFixed bool         // ifupdown without a resolver hook: /etc/resolv.conf sets the DNS servers, not the stanza
 	Resolver []netip.Addr // with DNSFixed: the servers /etc/resolv.conf gives now
 	ifup     ifupMgmt
 }
@@ -723,11 +723,12 @@ func (o *Ops) undoTool(ctx context.Context, rc *server.RunContext, p netPending)
 // gone) and up from /etc; NetworkManager applies the profile on disk again.
 func (o *Ops) toolBack(ctx context.Context, p netPending, trial bool) error {
 	if p.Tool == toolIfupdown {
-		var err error
+		err := errors.New("ops: no trial")
 		if trial {
 			err = o.ifupdownTrialRun(ctx, binIfdown, p.Card, "not configured")
-		} else {
-			err = o.ifdownCard(ctx, p.Card)
+		}
+		if err != nil {
+			err = o.ifdownCard(ctx, p.Card) // no trial, or ifdown could not take the trial down: down as /etc has it
 		}
 		if err != nil {
 			return err

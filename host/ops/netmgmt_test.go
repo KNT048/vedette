@@ -322,7 +322,7 @@ func TestGiveFileWritesAheadAndTheUninstallGivesTheFirstBytesBack(t *testing.T) 
 	if idx != shaHex([]byte(c))+" "+shaHex([]byte(a))+" 600 "+file+"\n" {
 		t.Fatalf("index %q", idx)
 	}
-	if err := o.giveBackMgmt(t.Context()); err != nil {
+	if err := o.giveBackMgmt(t.Context(), true); err != nil {
 		t.Fatal(err)
 	}
 	if got := readRoot(t, root, "etc/network/interfaces"); got != a {
@@ -337,7 +337,7 @@ func TestGiveFileWritesAheadAndTheUninstallGivesTheFirstBytesBack(t *testing.T) 
 		t.Fatal(err)
 	}
 	put(t, root, "etc/network/interfaces", c)
-	if err := o.giveBackMgmt(t.Context()); err != nil {
+	if err := o.giveBackMgmt(t.Context(), true); err != nil {
 		t.Fatal(err)
 	}
 	if got := readRoot(t, root, "etc/network/interfaces"); got != c {
@@ -378,7 +378,7 @@ func TestRecordNMChangeRecordsEveryFileTheProfileChangeTouched(t *testing.T) {
 	want := map[string]string{
 		"/etc/NetworkManager/system-connections/Wired connection 1.nmconnection": shaHex([]byte(nmKey("auto"))) + ">" + shaHex([]byte(nmKey("manual"))),
 		"/etc/NetworkManager/system-connections/old.nmconnection":                shaHex([]byte("[connection]\nid=old\n")) + ">-",
-		"/etc/netplan/90-NM-x.yaml": "->" + shaHex([]byte("network:\n  version: 2\n")),
+		"/etc/netplan/90-NM-x.yaml":                                              "->" + shaHex([]byte("network:\n  version: 2\n")),
 	}
 	if len(got) != len(want) {
 		t.Fatalf("items %v", got)
@@ -388,7 +388,7 @@ func TestRecordNMChangeRecordsEveryFileTheProfileChangeTouched(t *testing.T) {
 			t.Fatalf("%s: %s, want %s", k, got[k], v)
 		}
 	}
-	if err := o.giveBackMgmt(t.Context()); err != nil {
+	if err := o.giveBackMgmt(t.Context(), true); err != nil {
 		t.Fatal(err)
 	}
 	if readRoot(t, root, "etc/NetworkManager/system-connections/Wired connection 1.nmconnection") != nmKey("auto") ||
@@ -400,4 +400,45 @@ func TestRecordNMChangeRecordsEveryFileTheProfileChangeTouched(t *testing.T) {
 	}
 }
 
-func nmKey(method string) string { return "[connection]\nid=Wired connection 1\n\n[ipv4]\nmethod=" + method + "\n" }
+func nmKey(method string) string {
+	return "[connection]\nid=Wired connection 1\n\n[ipv4]\nmethod=" + method + "\n"
+}
+
+// The uninstall gives the stanza back whatever order the SPAN take-over of another card in the same file came in: before the
+// management change (the copy holds its marker; the release then strips it) or after it (the release strips the marker first, then
+// the file is the host's last write again).
+func TestReleaseGivesTheStanzaBackAroundTheSPANTakeOverOfTheSameFile(t *testing.T) {
+	t.Parallel()
+	orig := "auto lo\niface lo inet loopback\n\nallow-hotplug enp1s0\niface enp1s0 inet dhcp\n\nallow-hotplug enp2s0\niface enp2s0 inet dhcp\n"
+	take := func(b string) string {
+		out, _, ok := ifupTakeText([]byte(b), "enp2s0")
+		if !ok {
+			t.Fatal("take")
+		}
+		return string(out)
+	}
+	change := func(b string) string {
+		return strings.Replace(b, "iface enp1s0 inet dhcp\n", "iface enp1s0 inet static\n\taddress 10.0.0.5/24\n", 1)
+	}
+	for _, takenFirst := range []bool{true, false} {
+		o, root := givenOps(t)
+		before := orig
+		if takenFirst {
+			before = take(orig)
+		}
+		put(t, root, "etc/network/interfaces", before)
+		if err := o.giveFile("rn_0000000000000006", toolIfupdown, "enp1s0", "/etc/network/interfaces", []byte(before), []byte(change(before))); err != nil {
+			t.Fatal(err)
+		}
+		if !takenFirst {
+			put(t, root, "etc/network/interfaces", take(change(orig)))
+		}
+		_ = o.ReleaseNetwork(t.Context()) // ifup and udevadm are not on this machine: only the files count here
+		if got := readRoot(t, root, "etc/network/interfaces"); got != orig {
+			t.Fatalf("taken first %v: %q", takenFirst, got)
+		}
+		if own, _ := o.readNetOwn(); len(own.givenItems()) != 0 {
+			t.Fatalf("taken first %v: items stayed", takenFirst)
+		}
+	}
+}

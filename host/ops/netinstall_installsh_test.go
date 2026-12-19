@@ -517,7 +517,6 @@ func TestInstallSh_TheKeptNetworkFileSaysNetplanStays(t *testing.T) {
 	}
 }
 
-
 // The files a change of the management card wrote go back by shell when the package is already gone: each file whose bytes are still
 // the host's last write gets the copy of its first bytes (a file the change created goes), a file someone changed since stays, a path
 // outside the network folders or a missing copy is left alone, and the list is emptied so a second run changes nothing.
@@ -556,10 +555,13 @@ func TestInstallSh_GiveBackMgmtPutsBackTheFilesAManagementChangeWrote(t *testing
 		sha("127.0.0.1 localhost\n") + " " + sha(orig) + " 644 /etc/hosts\n" +
 		sha(created) + " " + sha("no copy") + " 600 /etc/network/interfaces.d/gone\n"
 	write(filepath.Join(given, "index"), index, 0o600)
-	call := "released=\nreload_nm=\ngive_back_mgmt\nprintf 'back=%s|nm=%s\\n' \"$given_back\" \"$reload_nm\""
+	call := "given_back=\nreload_nm=\ngive_back_mgmt\nprintf 'left=%s\\n' \"$(grep -c . \"$HOST_STATE/net/given/index\")\"\ngive_back_mgmt final\nprintf 'back=%s|nm=%s\\n' \"$given_back\" \"$reload_nm\""
 	out, err := runInstallShFns(t, t.TempDir(), []string{"HOST_STATE=" + state, "NET_ROOT=" + root}, []string{"give_back_mgmt"}, call)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "left=2\n") || strings.Count(out, "edited.yaml changed after Vedette wrote it") != 1 || strings.Count(out, "changed after Vedette wrote it") != 2 {
+		t.Fatalf("the first pass did not keep the changed file for the final one: %s", out)
 	}
 	if !strings.Contains(out, "back= /etc/network/interfaces /etc/NetworkManager/system-connections/Wired connection 1.nmconnection /etc/netplan/90-NM-x.yaml|nm=1") {
 		t.Fatalf("output: %s", out)

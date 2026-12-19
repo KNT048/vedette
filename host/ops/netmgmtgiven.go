@@ -492,8 +492,9 @@ func (o *Ops) recordNMChange(run, card string, before map[string]snapFile) error
 
 // giveBackMgmt puts back every file a management change wrote whose bytes are still the host's last write (removing one the change
 // created), drops each item, and tells NetworkManager to read its files again. Nothing is applied: the box takes its own settings
-// from its next restart. A file changed since is left as it is (audited). The caller holds spanMu.
-func (o *Ops) giveBackMgmt(ctx context.Context) error {
+// from its next restart. A file changed since stays for another pass; the final pass leaves it as it is, audits it and drops its
+// item. The caller holds spanMu.
+func (o *Ops) giveBackMgmt(ctx context.Context, final bool) error {
 	own, st := o.readNetOwn()
 	if st != intentOK {
 		return nil
@@ -511,7 +512,15 @@ func (o *Ops) giveBackMgmt(ctx context.Context) error {
 				continue
 			}
 		}
-		if err := o.giveBackOne(it); err != nil {
+		err := o.giveBackOne(it)
+		switch {
+		case errors.Is(err, errChangedSince) && !final:
+			continue // kept for a later pass: the SPAN release may put the host's bytes back
+		case errors.Is(err, errChangedSince):
+			o.note(api.CmdNetApply, "network_file_not_given_back", map[string]any{"file": it.File, "why": "changed_since"})
+			own.dropGiven(it.ID)
+			continue
+		case err != nil:
 			errs = append(errs, err)
 			continue
 		}
@@ -534,6 +543,9 @@ func (o *Ops) giveBackMgmt(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
+// errChangedSince: the file's bytes are not the host's last write (someone changed it since).
+var errChangedSince = errors.New("ops: the file changed since the host wrote it")
+
 // giveBackOne puts one file back.
 func (o *Ops) giveBackOne(it givenItem) error {
 	r, name, err := o.givenRoot(it.File)
@@ -551,8 +563,7 @@ func (o *Ops) giveBackOne(it givenItem) error {
 		now = shaHex(cur)
 	}
 	if st == fileBroken || now != it.ShaAfter {
-		o.note(api.CmdNetApply, "network_file_not_given_back", map[string]any{"file": it.File, "why": "changed_since"})
-		return nil
+		return errChangedSince
 	}
 	if it.ShaBefore == "" {
 		if err := r.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -572,4 +583,3 @@ func (o *Ops) giveBackOne(it givenItem) error {
 	o.note(api.CmdNetApply, "network_file_given_back", map[string]any{"file": it.File})
 	return nil
 }
-

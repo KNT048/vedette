@@ -710,6 +710,9 @@ own_file_header() {
 # released lists what it did.
 release_network_files() {
 	released=
+	given_back=
+	reload_nm=
+	give_back_mgmt
 	for f in "$IFUP_ROOT/interfaces" "$IFUP_ROOT/interfaces.d"/*; do
 		{ [ -f "$f" ] && [ ! -L "$f" ]; } || continue
 		grep -q '^#vedette-taken# ' "$f" 2>/dev/null || continue
@@ -721,7 +724,6 @@ release_network_files() {
 			warn "could not put back the lines Vedette commented out in $f"
 		fi
 	done
-	reload_nm=
 	reload_udev=
 	reload_net=
 	if own_file_header "$COMPANION_FILE" "# vedette-span-companion format=" prefix; then
@@ -739,7 +741,8 @@ release_network_files() {
 		released="$released $UDEV_FILE"
 		reload_udev=1
 	fi
-	give_back_mgmt
+	give_back_mgmt final
+	[ -z "$given_back" ] || released="$released$given_back"
 	if [ -n "$reload_net" ] && have networkctl; then networkctl reload >/dev/null 2>&1 || true; fi
 	if [ -n "$reload_nm" ] && have nmcli; then nmcli connection reload >/dev/null 2>&1 || true; fi
 	if [ -n "$reload_udev" ] && have udevadm; then udevadm control --reload >/dev/null 2>&1 || true; fi
@@ -748,15 +751,16 @@ release_network_files() {
 # give_back_mgmt puts back, by shell, the files a change of the management card wrote (an ifupdown stanza, NetworkManager's profile)
 # when the host package is already gone: what vedette-host -release-network does by itself. The host's list
 # ($HOST_STATE/net/given/index, one line "<sha after|-> <sha before|-> <mode> <path>") names each file and the copy of its bytes
-# before the first change ($HOST_STATE/net/given/<sha before>). A file whose bytes are no longer the host's last write was changed
-# by someone since and stays; a file the change created goes; nothing is applied (the box takes its own settings from its next
-# restart). Only paths under /etc/network, /etc/NetworkManager/system-connections and /etc/netplan are touched. given_back lists
-# what went back; reload_nm is set when a NetworkManager file did.
+# before the first change ($HOST_STATE/net/given/<sha before>). A file the change created goes; nothing is applied (the box takes its
+# own settings from its next restart). Only paths under /etc/network, /etc/NetworkManager/system-connections and /etc/netplan are
+# touched. A file whose bytes are not the host's last write stays on the list for the next pass (the stanzas commented for the SPAN
+# card may be put back in between); with $1 = final it stays as it is, with a warning. given_back lists what went back; reload_nm is
+# set when a NetworkManager file did.
 give_back_mgmt() {
-	given_back=
 	idx=$HOST_STATE/net/given/index
 	{ [ -f "$idx" ] && [ ! -L "$idx" ]; } || return 0
 	r=${NET_ROOT:-}
+	left=
 	while read -r after before mode f; do
 		case $f in
 		/etc/network/?* | /etc/NetworkManager/system-connections/?* | /etc/netplan/?*) ;;
@@ -769,7 +773,12 @@ give_back_mgmt() {
 		cur=-
 		if [ -f "$p" ]; then cur=$(sha256sum <"$p" | cut -d' ' -f1); fi
 		if [ "$cur" != "$after" ]; then
-			warn "$f changed after Vedette wrote it: it stays as it is"
+			if [ "${1:-}" = final ]; then
+				warn "$f changed after Vedette wrote it: it stays as it is"
+			else
+				left="$left$after $before $mode $f
+"
+			fi
 			continue
 		fi
 		if [ "$before" = - ]; then
@@ -792,8 +801,7 @@ give_back_mgmt() {
 		given_back="$given_back $f"
 		case $f in /etc/NetworkManager/* | /etc/netplan/*) reload_nm=1 ;; esac
 	done <"$idx"
-	: >"$idx"
-	[ -z "$given_back" ] || released="$released$given_back"
+	printf '%s' "$left" >"$idx"
 }
 
 # own_span_files: one of the host's own files for the SPAN card is in place (by path)

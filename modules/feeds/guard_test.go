@@ -66,7 +66,7 @@ func TestHeldRelease(t *testing.T) {
 	applied := "2026.12.18.1"
 	src := sourceRow{ID: bulletinsFeedID, Name: "Device makers' bulletins", CatalogVersion: &applied}
 	held := func(src sourceRow, actor, version string, stmts []lineStatement) error {
-		_, err := e.svc.heldRelease(t.Context(), src, actor, version, stmts)
+		_, err := e.svc.heldRelease(t.Context(), src, actor, version, "file of "+version+fmt.Sprint(len(stmts)), stmts)
 		return err
 	}
 	// the new release keeps 2 of the 10: 8 CVEs' findings would lose their rows
@@ -105,15 +105,15 @@ func TestHeldRelease_TheSameVersionWithOtherContent(t *testing.T) {
 	e, stored, _, told := guardEnv(t)
 	applied := "2026.12.18.1"
 	src := sourceRow{ID: bulletinsFeedID, Name: "Device makers' bulletins", CatalogVersion: &applied}
-	l, err := e.svc.heldRelease(t.Context(), src, "", applied, stored)
+	l, err := e.svc.heldRelease(t.Context(), src, "", applied, "file-1", stored)
 	if err != nil || l == nil {
 		t.Fatalf("the first look at the applied release: %v %v", l, err)
 	}
 	applyGuarded(t, e, stored, l)
-	if l, err := e.svc.heldRelease(t.Context(), src, "", applied, stored); err != nil || l != nil {
+	if l, err := e.svc.heldRelease(t.Context(), src, "", applied, "file-1", stored); err != nil || l != nil {
 		t.Fatalf("the statements applied: %v %v", l, err)
 	}
-	_, err = e.svc.heldRelease(t.Context(), src, "", applied, stored[1:]) // one CVE fewer, same version
+	_, err = e.svc.heldRelease(t.Context(), src, "", applied, "file-2", stored) // other bytes, same version, nothing closing
 	if err == nil || !strings.Contains(userError(err, ""), "the version already applied but other content") || len(*told) != 1 {
 		t.Fatalf("a same-version release with other statements was not held: %v %q", err, *told)
 	}
@@ -124,13 +124,13 @@ func TestHeldRelease_ClosesSplitAcrossDays(t *testing.T) {
 	e, stored, open, _ := guardEnv(t)
 	v1, v2 := "2026.12.18.1", "2026.12.19.1"
 	src := sourceRow{ID: bulletinsFeedID, Name: "Device makers' bulletins", CatalogVersion: &v1}
-	l, err := e.svc.heldRelease(t.Context(), src, "", v1, stored)
+	l, err := e.svc.heldRelease(t.Context(), src, "", v1, "file-1", stored)
 	if err != nil {
 		t.Fatal(err)
 	}
 	applyGuarded(t, e, stored, l)
 	e.setNow(e.clock().Add(24 * time.Hour))
-	if l, err = e.svc.heldRelease(t.Context(), src, "", v2, stored[2:]); err != nil {
+	if l, err = e.svc.heldRelease(t.Context(), src, "", v2, "file-2", stored[2:]); err != nil {
 		t.Fatalf("day 1 (2 of 10): %v", err)
 	}
 	applyGuarded(t, e, stored[2:], l)
@@ -138,8 +138,30 @@ func TestHeldRelease_ClosesSplitAcrossDays(t *testing.T) {
 	delete(open, stored[1].CVE)
 	src.CatalogVersion = &v2
 	e.setNow(e.clock().Add(24 * time.Hour))
-	_, err = e.svc.heldRelease(t.Context(), src, "", "2026.12.20.1", stored[4:])
+	_, err = e.svc.heldRelease(t.Context(), src, "", "2026.12.20.1", "file-3", stored[4:])
 	if err == nil || !strings.Contains(userError(err, ""), "would close open findings of 4 CVEs") {
 		t.Fatalf("the split change was not held: %v", err)
+	}
+}
+
+// The release is the file as published: the same file read by a new Vedette build into other statements (its catalogue changed) is
+// the release applied, not judged and not held, with no notice; the same version as other bytes is held.
+func TestHeldRelease_TheSameFileReadByANewBuildIsNotHeld(t *testing.T) {
+	e, stored, _, told := guardEnv(t)
+	applied := "2026.12.18.1"
+	src := sourceRow{ID: bulletinsFeedID, Name: "Device makers' bulletins", CatalogVersion: &applied}
+	file := factsHash([]byte(`{"version":"2026.12.18.1"}`), []byte("sig"))
+	l, err := e.svc.heldRelease(t.Context(), src, "", applied, file, stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyGuarded(t, e, stored, l)
+	// the upgraded build reads the same file into far fewer statements
+	if l, err := e.svc.heldRelease(t.Context(), src, "", applied, file, stored[5:]); err != nil || l != nil || len(*told) != 0 {
+		t.Fatalf("the same file was judged: %v %v, notices %q", l, err, *told)
+	}
+	other := factsHash([]byte(`{"version":"2026.12.18.1"}`), []byte("another sig"))
+	if _, err := e.svc.heldRelease(t.Context(), src, "", applied, other, stored); err == nil || len(*told) != 1 {
+		t.Fatalf("the same version as other bytes was not held: %v %q", err, *told)
 	}
 }

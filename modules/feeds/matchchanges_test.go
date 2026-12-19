@@ -11,6 +11,7 @@ import (
 // matchNotRead are the tables of this package no match entry is built from, with why: a new table is classified here or in
 // matchTables or productTables before it ships (TestMatchTablesCoverTheFeedsTables).
 var matchNotRead = map[string]string{
+	"feeds_data_loaded":   "one row saying the vulnerability data loaded once; it decides a device's check state, not a match entry",
 	"feeds_cve_copy":      "the record copies a re-read starts from; entries read the rows written from them",
 	"feeds_cve_old":       "which older CVEs the catalogue keeps (the prune and the fill read it); entries read the feeds_cve rows it keeps, whose writes are watched",
 	"feeds_distro_listed": "what the distribution files list, read whole through DistroFresh per DistroFreshStamp (every pull of its feeds changes it), not per CVE",

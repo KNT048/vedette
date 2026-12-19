@@ -299,7 +299,7 @@ func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, err
 		return DataLoad{}, err
 	}
 	if out.Ready() {
-		werr := s.db.Write(ctx, func(tx *sql.Tx) error {
+		werr := writeDB(ctx, s.db, func(tx *sql.Tx) error {
 			_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO feeds_data_loaded (id, at, gave_up) VALUES ('data', ?, ?)`, store.FormatTS(now), strings.Join(out.GaveUp, ","))
 			return err
 		})

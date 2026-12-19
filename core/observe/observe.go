@@ -315,6 +315,11 @@ type ServiceScope struct {
 // looked at a few ports replaces the software of those instances only, and a port that closes takes its instance with it.
 func PortInstance(port int) string { return fmt.Sprintf("port-%d", port) }
 
+// StatedInstance is the Software.Instance of what a device states about its own firmware on its management interface (an iLO's page,
+// an ESXi host's API), read by a scan's self-statement scripts: the device's own word, which the matcher trusts like an agent's. A
+// guess (Software.Guess) never carries it.
+const StatedInstance = "stated"
+
 // ServiceSink receives the list of open ports of one device from one source. The list replaces the rows
 // that source reported before inside its scope (rows of other sources are untouched); an empty list says that source saw none open.
 // AddServices is for a partial look (a gentle scan of a few ports): ports not listed yet are added, a port the source already

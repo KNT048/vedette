@@ -264,13 +264,13 @@ func (in swInfo) fwUnread(c CPE, af Affected) bool {
 	return f.unread(c, af, in.ver)
 }
 
-// owns is appliesTo of row af (parsed c) for the line's own names, except a row of its derived firmware it cannot be read against
-// (fwUnread): that row is not known to be about it or not.
+// owns is appliesTo of row af (parsed c) for the line's own names, a row only a kind fold names as foldReach reads it (ownsNamed), except a
+// row of its derived firmware it cannot be read against (fwUnread): that row is not known to be about it or not.
 func (in swInfo) owns(c CPE, af Affected) (own, known bool) {
 	if in.fwUnread(c, af) {
 		return false, false
 	}
-	return appliesTo(c, in.cpe, in.hasCPE, in.ids)
+	return in.ownsNamed(c, af)
 }
 
 // readable says the generic version comparison reads the version and every bound of r.

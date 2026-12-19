@@ -92,6 +92,12 @@ func (r Reading) entry() bool { return r.Source == sourceManual }
 // guess says whether the reading is nmap's OS fingerprint guess.
 func (r Reading) guess() bool { return r.Instance == instanceOSGuess }
 
+// selfStated says whether the reading is a scan's reading of what the device states about its own firmware (the stated mark the scan
+// sets, observe.StatedInstance), never a guess.
+func (r Reading) selfStated() bool {
+	return r.Source == string(observe.Nmap) && r.Instance == observe.StatedInstance && !r.guess()
+}
+
 // LineState is what a line holds besides its readings: its state and when a person marked it not installed.
 type LineState struct {
 	State          string

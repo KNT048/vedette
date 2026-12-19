@@ -148,6 +148,9 @@ func startNet(t *testing.T) *netEnv {
 	e := startSys(t, netMut(box, probe))
 	box.m = e.m
 	physicalCards(e.m)
+	// The installer handed the network over (its marker): the host may write its own netplan file, which it does at the first
+	// net.apply. A box that was never handed over is refused (TestContract_NetManaged_*).
+	e.m.WriteRoot(handoverMarker, "")
 	e.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0.0,0.0,0.0\n^,+,ntp1.example.com,2,6,377,12,0.0,0.0,0.0\n", 0, "", "")
 	e.o.Start(context.Background(), e.h.Server)
 	t.Cleanup(e.o.Close)
@@ -1284,6 +1287,7 @@ func TestContract_NetApply_IsRefusedWhereAnotherToolConfiguresTheCards(t *testin
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			n := startNet(t)
+			n.m.RemoveRoot(handoverMarker) // never handed over
 			c.box(n)
 			if st := n.state(t); st.Unmanaged == nil || st.Unmanaged.Reason != c.reason || len(st.Unmanaged.Files) != 0 || st.SpanVia != api.NetSpanViaSpan {
 				t.Fatalf("state/net unmanaged %+v span_via %q", st.Unmanaged, st.SpanVia)

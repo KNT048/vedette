@@ -74,7 +74,7 @@ func TestDecideNetOwnConsentRules(t *testing.T) {
 			t.Fatal(err)
 		}
 		o.decideNetOwn(ctx)
-		if c := consentOf(t, o); c == nil || c.Via != api.NetConsentUpdate || c.Noticed || c.V != netConsentV {
+		if c := consentOf(t, o); c == nil || c.Via != api.NetConsentUpdate || c.Noticed || c.V != netConsentMgmtV {
 			t.Fatalf("consent %+v", c)
 		}
 		if v := o.consentView(); v == nil || v.Via != api.NetConsentUpdate {
@@ -103,7 +103,7 @@ func TestDecideNetOwnConsentRules(t *testing.T) {
 	})
 	t.Run("the installer's marker is consent by install, even with the proof of an update", func(t *testing.T) {
 		o, root := consentBox(t)
-		put(t, root, installConsentMarker, "")
+		put(t, root, installConsentMarker, "2\n")
 		if err := os.WriteFile(filepath.Join(o.cfg.CoreData, coreDBFile), []byte("db"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -115,10 +115,69 @@ func TestDecideNetOwnConsentRules(t *testing.T) {
 	t.Run("a marker that appears later grants it while consent is null", func(t *testing.T) {
 		o, root := consentBox(t)
 		o.decideNetOwn(ctx)
-		put(t, root, installConsentMarker, "")
+		put(t, root, installConsentMarker, "2\n")
 		o.decideNetOwn(ctx)
 		if c := consentOf(t, o); c == nil || c.Via != api.NetConsentInstall {
 			t.Fatalf("consent %+v", c)
+		}
+	})
+	t.Run("the current installer's marker is consent version 2 by install", func(t *testing.T) {
+		o, root := consentBox(t)
+		put(t, root, installConsentMarker, "2\n")
+		o.decideNetOwn(ctx)
+		if c := consentOf(t, o); c == nil || c.Via != api.NetConsentInstall || c.V != netConsentMgmtV {
+			t.Fatalf("consent %+v", c)
+		}
+	})
+	t.Run("a consent of version 1 is raised by install when install.sh of this release ran", func(t *testing.T) {
+		o, root := consentBox(t)
+		if err := os.WriteFile(o.stateFile(netOwnName), []byte(`{"v":1,"first_start":"2026-11-01T00:00:00Z","consent":{"v":1,"at":"2026-11-01T00:00:00Z","via":"install","noticed":true},"taken":[{"keep":1}]}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		put(t, root, installConsentMarker, "2\n")
+		o.decideNetOwn(ctx)
+		n, _ := o.readNetOwn()
+		if c := n.Consent; c == nil || c.V != netConsentMgmtV || c.Via != api.NetConsentInstall || c.Noticed || n.FirstStart != "2026-11-01T00:00:00Z" || len(n.Taken) != 1 {
+			t.Fatalf("file %+v consent %+v", n, n.Consent)
+		}
+	})
+	t.Run("a consent of version 1 is raised by update after an in-app update (the old installer's empty marker)", func(t *testing.T) {
+		o, root := consentBox(t)
+		if err := os.WriteFile(o.stateFile(netOwnName), []byte(`{"v":1,"first_start":"2026-11-01T00:00:00Z","consent":{"v":1,"at":"2026-11-01T00:00:00Z","via":"install","noticed":true}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		put(t, root, installConsentMarker, "")
+		o.decideNetOwn(ctx)
+		c := consentOf(t, o)
+		if c == nil || c.V != netConsentMgmtV || c.Via != api.NetConsentUpdate || c.Noticed {
+			t.Fatalf("consent %+v", c)
+		}
+		at := c.At
+		o.decideNetOwn(ctx) // once
+		if c := consentOf(t, o); c.At != at {
+			t.Fatal("raised twice")
+		}
+	})
+	t.Run("a consent older than the SPAN behaviours does not count for them", func(t *testing.T) {
+		if (&netOwn{Consent: &ownConsent{V: 0}}).hasConsent() || !(&netOwn{Consent: &ownConsent{V: 1}}).hasConsent() {
+			t.Fatal("hasConsent")
+		}
+	})
+	t.Run("a raise that cannot be written keeps the older consent for the SPAN card", func(t *testing.T) {
+		o, _ := consentBox(t)
+		if err := os.WriteFile(o.stateFile(netOwnName), []byte(`{"v":1,"consent":{"v":1,"at":"2026-11-01T00:00:00Z","via":"install"}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(o.cfg.StateDir, 0o500); err != nil { //nolint:gosec // the test's own temp folder
+			t.Fatal(err)
+		}
+		o.decideNetOwn(ctx)
+		if err := os.Chmod(o.cfg.StateDir, 0o700); err != nil { //nolint:gosec // the test's own temp folder
+			t.Fatal(err)
+		}
+		n, _ := o.readNetOwn()
+		if !n.hasConsent() || n.Consent.V != 1 {
+			t.Fatalf("consent %+v", n.Consent)
 		}
 	})
 	t.Run("the first start is kept and the file is private", func(t *testing.T) {

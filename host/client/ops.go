@@ -114,6 +114,16 @@ func (c *Client) NetRestore(ctx context.Context, expectedSHA, foundSHA, requestI
 	return c.Run(ctx, api.CmdNetRestore, api.NetRestoreArgs{ExpectedSHA: expectedSHA, FoundSHA: foundSHA}, requestID, actor)
 }
 
+// NetRecordedRestore runs net.recorded_restore: the recorded network files are written back, for the record and files the person saw.
+func (c *Client) NetRecordedRestore(ctx context.Context, expected, found, requestID, actor string) (api.Run, error) {
+	return c.Run(ctx, api.CmdNetRecordedRestore, api.NetRecordedArgs{Expected: expected, Found: found}, requestID, actor)
+}
+
+// NetRecordedKeep runs net.recorded_keep: the network files are recorded as they are now, for the files the person saw.
+func (c *Client) NetRecordedKeep(ctx context.Context, found, requestID, actor string) (api.Run, error) {
+	return c.Run(ctx, api.CmdNetRecordedKeep, api.NetRecordedArgs{Found: found}, requestID, actor)
+}
+
 // ContainerStart runs container.start for the current image of a service (slice 3-6: no version).
 func (c *Client) ContainerStart(ctx context.Context, args api.ContainerStartArgs, requestID, actor string) (api.Run, error) {
 	return c.Run(ctx, api.CmdContainerStart, args, requestID, actor)

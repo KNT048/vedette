@@ -125,6 +125,10 @@ func TestContract_NetRecord_AConfirmedWriteIsRecordedWithItsShaAndText(t *testin
 func TestContract_NetRecord_ABoxThatWasNotHandedOverHasNoRecordAndNoDrift(t *testing.T) {
 	t.Parallel()
 	n := startNet(t)
+	// No installer marker, only the host's own file of an earlier release (written where the netplan folders were empty): the host
+	// still changes it, but keeps no record.
+	n.m.RemoveRoot(handoverMarker)
+	handOver(n.sysEnv)
 	n.establish(t)
 	if n.hasRecord() {
 		t.Fatal("a record on a box that was not handed over")

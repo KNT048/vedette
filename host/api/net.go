@@ -185,6 +185,66 @@ type NetState struct {
 	// is not a plain file. Null when the file is what the host recorded, when the box was never handed over, and while a change waits for
 	// confirmation. An older host does not send it.
 	NetDrift *NetDrift `json:"net_drift"`
+	// Management is what the host may do with the box's own connection (the management card) and, when it may not change it, which
+	// setup holds it. Decided from files and the kernel's link and route lists only: it runs no program. An older host does not send it.
+	Management *NetManagement `json:"management"`
+}
+
+// NetManagement states (NetManagement.State).
+const (
+	// NetManagementOwnFile: the host's own 90-vedette.yaml sets the management card (or the installer's hand-over marker says it
+	// will) and nothing else configures it: net.apply changes it through the confirm window.
+	NetManagementOwnFile = "own_file"
+	// NetManagementRecorded: another setup holds the card (Reason says which); the host leaves it as it is and refuses every change of
+	// the management card, its DNS or the host's own netplan file.
+	NetManagementRecorded = "recorded"
+	// NetManagementLeft: the box carries the leave marker (/etc/vedette-leave-network, a test machine): the host changes nothing of the
+	// management card or its netplan file on any setup. Time servers (net.ntp), the SPAN card through net.span and the Box address
+	// still work.
+	NetManagementLeft = "left"
+)
+
+// The setup that holds the management card of a recorded box (NetManagement.Reason): the first rule that does not hold.
+const (
+	NetShapeNetplanFile    = "netplan_file"       // one netplan file of the person's sets one wired card (DHCP or one static IPv4): Detail is its name
+	NetShapeNoNetplan      = "no_netplan"         // netplan is not installed
+	NetShapeNotPlain       = "not_plain"          // a netplan folder, or the file, is a link, not plain, or has a name the host does not take
+	NetShapeUnreadable     = "unreadable"         // the netplan file is not YAML this reader understands
+	NetShapeNetworkManager = "networkmanager"     // NetworkManager runs or is enabled, or netplan hands the network to it
+	NetShapeIfupdown       = "ifupdown"           // ifupdown's files list a card of the box
+	NetShapeLibOrRun       = "lib_or_run_netplan" // a netplan file in /run/netplan, /lib/netplan or /usr/lib/netplan
+	NetShapeNoConfig       = "no_netplan_config"  // no netplan file and no other configuration the host can see
+	NetShapeNetworkdFiles  = "networkd_files"     // a file of the person's in /etc/systemd/network configures the card
+	NetShapeSeveralFiles   = "several_files"      // more than one netplan file
+	NetShapeSeveralCards   = "several_cards"      // the netplan file sets more than one card
+	NetShapeRenamed        = "renamed"            // the netplan file matches the card by its address or renames it
+	NetShapeRenderer       = "renderer"           // the netplan file names a renderer other than systemd-networkd
+	NetShapeOtherKinds     = "other_kinds"        // the netplan file sets bonds, bridges, VLANs, Wi-Fi...: Detail names the section
+	NetShapeHasOption      = "has_option"         // the netplan file sets a key the host's file cannot carry: Detail names it
+	NetShapeWaiting        = "waiting"            // the box has no IPv4 default route yet (a lease is expected)
+	NetShapeIPv6Only       = "ipv6_only"          // the box reaches its network by IPv6 only
+	NetShapeCardMismatch   = "card_mismatch"      // the box connects by another card than the one the file sets
+	NetShapeNotWired       = "not_wired"          // the card is not a physical wired card
+	NetShapeCardRole       = "card_role"          // a bridge, bond, VLAN, virtual machine or container network uses the card
+	NetShapeCmdline        = "cmdline"            // the kernel command line gives the network
+	NetShapeCloudInit      = "cloud_init"         // cloud-init could write the network file again
+)
+
+// NetShapes lists every NetManagement.Reason, so a reader (core, the screen, a test) can tell a new one from a typo.
+var NetShapes = []string{NetShapeNetplanFile, NetShapeNoNetplan, NetShapeNotPlain, NetShapeUnreadable, NetShapeNetworkManager,
+	NetShapeIfupdown, NetShapeLibOrRun, NetShapeNoConfig, NetShapeNetworkdFiles, NetShapeSeveralFiles, NetShapeSeveralCards,
+	NetShapeRenamed, NetShapeRenderer, NetShapeOtherKinds, NetShapeHasOption, NetShapeWaiting, NetShapeIPv6Only, NetShapeCardMismatch,
+	NetShapeNotWired, NetShapeCardRole, NetShapeCmdline, NetShapeCloudInit}
+
+// NetManagement is NetState.Management.
+type NetManagement struct {
+	State string `json:"state"`
+	// Reason is one of NetShapes while State is NetManagementRecorded, else "".
+	Reason string `json:"reason"`
+	// Detail names the key, section or file of the reason ("" when the reason needs none).
+	Detail string `json:"detail"`
+	// Files are the network files the reason is about, as full paths, at most MaxNetUnmanagedFiles; never null.
+	Files []string `json:"files"`
 }
 
 // NetDrift states (NetDrift.State).
@@ -297,11 +357,12 @@ const (
 
 // Why the host cannot change the box's network (NetUnmanaged.Reason).
 const (
-	NetUnmanagedNoNetplan      = "no_netplan"      // netplan is not installed (ifupdown, NetworkManager without netplan)
+	NetUnmanagedNoNetplan      = "no_netplan"      // netplan is not installed, or it holds no file and the host never took the network over
 	NetUnmanagedForeignNetplan = "foreign_netplan" // netplan holds files that are not the host's: the installer did not hand it over
 	NetUnmanagedUnreadable     = "unreadable"      // a netplan directory or the host's own file is not plain
 	NetUnmanagedIfupdown       = "ifupdown"        // ifupdown is installed and its files configure a card of the box
 	NetUnmanagedNetworkManager = "network_manager" // NetworkManager runs or is enabled
+	NetUnmanagedLeft           = "left"            // the box carries the leave marker (/etc/vedette-leave-network): a test machine
 )
 
 // NetState.SpanVia values.

@@ -62,6 +62,7 @@ func startDecoyWith(t *testing.T, boxMut func(*netBox), before ...func(*opstest.
 	e := startSys(t, netMut(box, probe))
 	box.m = e.m
 	physicalCards(e.m)
+	e.m.WriteRoot(handoverMarker, "") // the installer handed the network over: net.apply may write the host's file
 	e.m.WriteRoot("proc/net/route", routeVia1)
 	e.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0.0,0.0,0.0\n", 0, "", "")
 	for _, f := range before {

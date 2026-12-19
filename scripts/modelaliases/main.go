@@ -108,7 +108,8 @@ func fetch(u string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	client := &http.Client{Timeout: 10 * time.Minute} // the bulk file is large; never wait without end
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}

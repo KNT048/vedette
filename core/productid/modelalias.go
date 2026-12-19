@@ -67,7 +67,7 @@ func aliasesStamp(aliases map[string]string) string {
 	slices.Sort(keys)
 	h := sha256.New()
 	for _, k := range keys {
-		fmt.Fprintf(h, "%s=%s\n", k, aliases[k])
+		_, _ = fmt.Fprintf(h, "%s=%s\n", k, aliases[k])
 	}
 	return hex.EncodeToString(h.Sum(nil))[:8]
 }

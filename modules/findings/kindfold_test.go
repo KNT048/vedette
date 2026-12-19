@@ -2,12 +2,13 @@ package findings
 
 import (
 	"encoding/json"
-	"github.com/knt048/vedette/core/productid"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/productid"
 )
 
 const iloCPE = "cpe:2.3:o:hp:integrated_lights-out_4:*:*:*:*:*:*:*:*" // NVD's name of HPE iLO 4 firmware from 2020 on

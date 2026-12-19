@@ -12,6 +12,18 @@ func TestIPPJobGrammar(t *testing.T) {
 	if err := CheckIPPJob(&IPPJob{Targets: []IPPTarget{ok}}); err != nil {
 		t.Fatal(err)
 	}
+	// a printer added by hand learns its card: no MAC on the wire, and only then
+	if err := CheckIPPJob(&IPPJob{Targets: []IPPTarget{{IP: ok.IP, Learn: true}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []IPPAnswer{{Target: ok.IP, Outcome: IPPTimeout, MAC: ok.MAC}, {Target: ok.IP, Outcome: IPPOK, Firmware: "1.2", MAC: "01:00:5e:00:00:fb"}} {
+		if c := CleanIPPAnswer(a); c.MAC != "" {
+			t.Errorf("%+v kept its card", a)
+		}
+	}
+	if c := CleanIPPAnswer(IPPAnswer{Target: ok.IP, Outcome: IPPOK, Firmware: "1.2", MAC: ok.MAC}); c.MAC != ok.MAC {
+		t.Errorf("an answer lost its card: %+v", c)
+	}
 	many := make([]IPPTarget, MaxIPPTargets+1)
 	for i := range many {
 		many[i] = IPPTarget{IP: "10.0.0." + string(rune('1'+i%9)), MAC: ok.MAC}
@@ -25,6 +37,7 @@ func TestIPPJobGrammar(t *testing.T) {
 		"leading 0":   {Targets: []IPPTarget{{IP: "192.168.018.200", MAC: ok.MAC}}},
 		"twice":       {Targets: []IPPTarget{ok, ok}},
 		"no mac":      {Targets: []IPPTarget{{IP: ok.IP}}},
+		"learn, mac":  {Targets: []IPPTarget{{IP: ok.IP, MAC: ok.MAC, Learn: true}}},
 		"zero mac":    {Targets: []IPPTarget{{IP: ok.IP, MAC: "00:00:00:00:00:00"}}},
 		"group mac":   {Targets: []IPPTarget{{IP: ok.IP, MAC: "01:00:5e:00:00:fb"}}},
 		"upper mac":   {Targets: []IPPTarget{{IP: ok.IP, MAC: "00:1B:A9:12:34:56"}}},

@@ -3,6 +3,7 @@ package inventory_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/netip"
 	"slices"
 	"strings"
@@ -474,5 +475,71 @@ func TestFirmwareReadRowForEveryDevice(t *testing.T) {
 	v, err := e.svc.DeviceSources(e.ctx(), box)
 	if err != nil || slices.ContainsFunc(v.Rows, func(r inventory.SourceRow) bool { return r.Source == inventory.RowAsk }) {
 		t.Fatalf("the box: %v %+v", err, v.Rows)
+	}
+}
+
+// A printer a person added by hand has an address and no card: it is a candidate and the policy lets the box read it with no card in
+// the decision (the read learns the card from the ARP table); the card its address answered from becomes its own, observed and
+// audited, and from then on the decision carries it. Another card later, a moved device, or a card another device has: refused.
+func TestHandAddedPrinterLearnsItsCard(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.confirmScope("10.0.18.0/24")
+	ip := netip.MustParseAddr("10.0.18.150")
+	id := e.addDevice(inventory.AddInput{Vendor: "Brother", Product: "DCP-T720DW", IP: ip.String()})
+	if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{Kind: ptr("printer")}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.svc.AskCandidates(e.ctx(), inventory.ReaderIPP)
+	if err != nil || !slices.ContainsFunc(c, func(c inventory.AskCandidate) bool { return c.ID == id && c.MAC == "" && c.IP == ip }) {
+		t.Fatalf("candidates: %v %+v", err, c)
+	}
+	for _, reader := range []string{inventory.ReaderIPP, inventory.ReaderUPnP} {
+		if d, err := e.svc.AskPolicy(e.ctx(), id, reader); err != nil || !d.Allowed || d.MAC != "" || d.IP != ip {
+			t.Fatalf("%s before: %v %+v", reader, err, d)
+		}
+	}
+	if h, err := e.svc.HandDeviceAt(e.ctx(), ip); err != nil || h != id {
+		t.Fatalf("HandDeviceAt: %q %v", h, err)
+	}
+	if err := e.svc.LearnCard(e.ctx(), id, netip.MustParseAddr("10.0.18.151"), printerMAC); !errors.Is(err, inventory.ErrCardRefused) {
+		t.Fatalf("another address: %v", err)
+	}
+	for _, bad := range []string{"01:00:5e:00:00:fb", "00:00:00:00:00:00", "nonsense"} {
+		if err := e.svc.LearnCard(e.ctx(), id, ip, bad); !errors.Is(err, inventory.ErrCardRefused) {
+			t.Fatalf("%s: %v", bad, err)
+		}
+	}
+	if err := e.svc.LearnCard(e.ctx(), id, ip, strings.ToUpper(printerMAC)); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := e.svc.AskPolicy(e.ctx(), id, inventory.ReaderIPP); err != nil || !d.Allowed || d.MAC != printerMAC {
+		t.Fatalf("after: %v %+v", err, d)
+	}
+	if got, _, err := e.svc.DeviceOfCard(e.ctx(), printerMAC); err != nil || got != id {
+		t.Fatalf("DeviceOfCard: %q %v", got, err)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_observation WHERE asset_id = ? AND field = 'mac' AND value = ? AND source = 'ask'`, id, printerMAC); n != 1 {
+		t.Fatalf("%d card observations", n)
+	}
+	if !slices.Contains(e.auditActions(), "inventory.bind_mac") {
+		t.Fatalf("no audit row: %v", e.auditActions())
+	}
+	if h, _ := e.svc.HandDeviceAt(e.ctx(), ip); h != "" {
+		t.Fatalf("still without a card: %q", h)
+	}
+	// the card changes later: not learned again (the read then sends nothing, the ARP table giving the address another card)
+	if err := e.svc.LearnCard(e.ctx(), id, ip, "00:1b:a9:00:00:01"); !errors.Is(err, inventory.ErrCardRefused) {
+		t.Fatalf("a second card: %v", err)
+	}
+	// a card another device has: refused, the person merges the two
+	other := e.addDevice(inventory.AddInput{Vendor: "Brother", Product: "HL-L2350DW", IP: "10.0.18.152"})
+	if err := e.svc.LearnCard(e.ctx(), other, netip.MustParseAddr("10.0.18.152"), printerMAC); !errors.Is(err, inventory.ErrCardRefused) {
+		t.Fatalf("a card another device has: %v", err)
+	}
+	// a device that was not added by hand and has no card stays no_card
+	exec(e, `UPDATE inv_asset SET origin = 'discovered' WHERE id = ?`, other)
+	if d, _ := e.svc.AskPolicy(e.ctx(), other, inventory.ReaderUPnP); d.Allowed || d.Reason != inventory.AskReasonNoCard {
+		t.Fatalf("discovered with no card: %+v", d)
 	}
 }

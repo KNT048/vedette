@@ -58,8 +58,13 @@ const (
 type UPnPInventory interface {
 	// DeviceOfCard is the device that has the card mac and the address the inventory bound to it ("" when no device has the card).
 	DeviceOfCard(ctx context.Context, mac string) (id string, ip netip.Addr, err error)
-	// UPnPPolicy decides whether the box may ask the device for its description now.
+	// UPnPPolicy decides whether the box may ask the device for its description now. A decision with no card is a device a person added
+	// by hand: the read learns its card.
 	UPnPPolicy(ctx context.Context, assetID string) (UPnPDecision, error)
+	// HandDeviceAt is the device a person added by hand at exactly ip with no card yet ("" when none).
+	HandDeviceAt(ctx context.Context, ip netip.Addr) (string, error)
+	// LearnCard gives a device added by hand with no card the card its address answered from; an error when the inventory refuses it.
+	LearnCard(ctx context.Context, assetID string, ip netip.Addr, mac string) error
 }
 
 // UPnPDecision is the inventory's answer: allowed, or the reason it is not (UPnPWait* reasons keep the LOCATION for later), with the
@@ -168,6 +173,12 @@ func (s *Service) RecordLocations(ctx context.Context, locs []observe.Location) 
 		if err != nil {
 			return err
 		}
+		if id == "" { // a device a person added by hand at the address, whose card is not known yet: the read learns it
+			if id, err = s.upnpInv.HandDeviceAt(ctx, l.IP); err != nil {
+				return err
+			}
+			ip = l.IP
+		}
 		switch {
 		case id == "":
 			s.upnpStats.not("unknown_card", 1)
@@ -181,7 +192,9 @@ func (s *Service) RecordLocations(ctx context.Context, locs []observe.Location) 
 			return err
 		}
 		keep := d.Allowed || d.Reason == UPnPWaitSettling || d.Reason == UPnPWaitSuggestions
-		if !keep || d.MAC != l.MAC || d.IP != l.IP {
+		// no card in the decision: a device added by hand; the worker sends nothing unless the ARP table gives the address the
+		// announcement's card, and that card becomes the device's (LearnCard) once it answers
+		if !keep || (d.MAC != l.MAC && d.MAC != "") || d.IP != l.IP {
 			s.upnpStats.not(cmp.Or(d.Reason, "moved"), 1)
 			if err := s.heard(ctx, id, l, now); err != nil {
 				return err
@@ -253,6 +266,7 @@ type upnpRow struct {
 	id, mac, url, key string
 	ip                netip.Addr
 	failures          int
+	learn             bool // a device added by hand with no card yet: mac is the announcement's, its own once it answers
 	// the state before the job, put back only when the job never reached a worker
 	lastGet, outcome, nextAt sql.NullString
 }
@@ -296,7 +310,7 @@ func (s *Service) UPnPRound(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if !d.Allowed || d.MAC != r.mac || d.IP != r.ip { // changed since the announcement: marked fragile, excluded, moved, ...
+		if !d.Allowed || (d.MAC != r.mac && d.MAC != "") || d.IP != r.ip { // changed since the announcement: marked fragile, excluded, moved, ...
 			reason := d.Reason
 			if d.Allowed {
 				reason = "moved"
@@ -317,6 +331,7 @@ func (s *Service) UPnPRound(ctx context.Context) error {
 			continue
 		}
 		targets = append(targets, sensorlink.UPnPTarget{IP: loc.IP.String(), MAC: r.mac, Scheme: loc.Scheme, Port: loc.Port, Path: loc.Path})
+		r.learn = d.MAC == ""
 		rows = append(rows, r)
 	}
 	if len(targets) == 0 {
@@ -426,6 +441,12 @@ func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, 
 		text := ""
 		if a.Outcome == sensorlink.UPnPOK && a.Desc != nil {
 			text = upnpText(*a.Desc)
+		}
+		if a.Outcome == sensorlink.UPnPOK && r.learn { // the worker sent the GET only to the announcement's card: it becomes the device's
+			if err := s.upnpInv.LearnCard(wctx, r.id, r.ip, r.mac); err != nil {
+				s.log.WarnContext(wctx, "sensoractive: the card a device added by hand answered from was not taken; its description is not kept", "device", r.id, "error", err)
+				text = ""
+			}
 		}
 		if err := s.fetched(wctx, r, a.Outcome, now); err != nil { // one device's write never loses the others' answers
 			s.log.WarnContext(wctx, "sensoractive: the state of a UPnP description read was not kept", "device", r.id, "error", err)

@@ -51,11 +51,15 @@ const (
 type AskInventory interface {
 	// AskCandidates is every device whose firmware the box may read with reader ("ipp"), with its card and address.
 	AskCandidates(ctx context.Context, reader string) ([]AskCandidate, error)
-	// AskPolicy decides whether the box may ask the device with reader now.
+	// AskPolicy decides whether the box may ask the device with reader now. An allowed decision with no card is a device a person added
+	// by hand: the read learns its card.
 	AskPolicy(ctx context.Context, assetID, reader string) (UPnPDecision, error)
+	// LearnCard gives a device added by hand with no card the card the ARP table gave its address when it answered at ip; an error when
+	// the inventory refuses it (the answer is then not the device's and nothing of it is kept).
+	LearnCard(ctx context.Context, assetID string, ip netip.Addr, mac string) error
 }
 
-// AskCandidate is a device whose firmware the box may read.
+// AskCandidate is a device whose firmware the box may read; MAC "" for a device added by hand whose card the read learns.
 type AskCandidate struct {
 	ID, MAC string
 	IP      netip.Addr
@@ -132,7 +136,7 @@ func (s *Service) AskRound(ctx context.Context) error {
 			s.refusedAsk(ctx, r, reason)
 			continue
 		}
-		targets = append(targets, sensorlink.IPPTarget{IP: r.ip.String(), MAC: r.mac})
+		targets = append(targets, sensorlink.IPPTarget{IP: r.ip.String(), MAC: r.mac, Learn: r.mac == ""})
 		rows = append(rows, r)
 	}
 	if len(targets) == 0 {
@@ -297,6 +301,17 @@ func (s *Service) ippJob(ctx context.Context, targets []sensorlink.IPPTarget, ro
 			note = a.Outcome
 			if a.TLS {
 				note += " (ipps)"
+			}
+		}
+		if t.Learn && answeredOutcome(a.Outcome) {
+			// a device added by hand: the card its address answered from becomes its own, else nothing of the answer is kept
+			if a.MAC == "" {
+				a = sensorlink.IPPAnswer{Target: t.IP, Outcome: sensorlink.IPPError}
+			} else if err := s.askInv.LearnCard(wctx, r.id, r.ip, a.MAC); err != nil {
+				s.log.WarnContext(wctx, "sensoractive: the card a printer added by hand answered from was not taken; its answer is not kept", "device", r.id, "error", err)
+				a = sensorlink.IPPAnswer{Target: t.IP, Outcome: sensorlink.IPPMACMoved}
+			} else {
+				note += " (card " + a.MAC + " learned)"
 			}
 		}
 		s.finishProbe(wctx, ids[i], note)

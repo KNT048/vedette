@@ -367,12 +367,17 @@ detail is in its doc comment.
   address in doubt, agent address; a device added by hand is read too, its card binding the address); network discovery off for the
   box (`scanning_off`: `active.enabled` false, the switch "Network discovery" under Scans, Advanced; the box then sends devices no
   frame of its own, every reader); no card (`no_card`: the worker
-  sends nothing unless the ARP table gives the address to that card); `regular_scan = never` (`never`, a person's explicit word); the
+  sends nothing unless the ARP table gives the address to that card), except a device added by hand: it is read with no card in the
+  decision, the worker takes the card the kernel's ARP table gives its address (after the connect's own ARP resolve, no other probe;
+  an address off the box's own networks is not sent to, its row says `not_on_link`) and, once it answered, `LearnCard` makes that card
+  its own (only while it has none, is at that address, has no agent and no other device has the card: else `ErrCardRefused` and
+  nothing of the answer is kept; an observation `mac` of source `ask`, one audit row `inventory.bind_mac`), so from then on its card
+  binds the address like any device's (`TestHandAddedPrinterLearnsItsCard`; `HandDeviceAt` finds it for a UPnP announcement); `regular_scan = never` (`never`, a person's explicit word); the
   switch off (`ask_off`, every reader; `TestFirmwareReadDefaultAndOffWins`); then the IPP read for a kind that acts as a printer
   (`not_printer` otherwise) and the UPnP read while suggestions are on (`suggestions_off`: nothing would read it), whether the device is
   fragile or its kind still unknown (`TestFirmwareReadIsOnByDefault`). It changes no scan policy (`ScanPolicy`, `VulnScanPolicy`,
   `SNMPPolicy`, the first gentle scan): the fragile rule holds for every scan. `AskCandidates("ipp")` is every device of a printer
-  kind whose switch is not off, with an address and a card, not the box and not ignored (at most 4096;
+  kind whose switch is not off, with an address and a card (or added by hand, MAC ""), not the box and not ignored (at most 4096;
   `TestAskCandidatesEveryPrinterByDefault`). A join keeps `off` from either row. A device's answer is source `ask` (`observe.Ask`): it
   names the device asked (`AssetHint.Device`, never an address or a card), states only its maker, model and OS (never a kind, never a
   service), and records no first contact (`inv_source`); `TestAskObservationsAreBounded`. The Sources card gives every device but the

@@ -270,7 +270,8 @@ func TestIPPFactsHasNoIdentifierField(t *testing.T) {
 	for _, f := range reflect.VisibleFields(reflect.TypeFor[sensorlink.IPPAnswer]()) {
 		names = append(names, f.Name)
 	}
-	if !slices.Equal(names, []string{"Target", "Outcome", "TLS", "Maker", "Model", "Firmware"}) {
+	// MAC is the card the box's own ARP table gave the address of a printer that learns its card, never a value of the answer
+	if !slices.Equal(names, []string{"Target", "Outcome", "TLS", "Maker", "Model", "Firmware", "MAC"}) {
 		t.Fatalf("the answer has fields %v", names)
 	}
 }
@@ -571,4 +572,41 @@ func FuzzParseIPPAttributes(f *testing.F) {
 			t.Fatalf("firmware %q", fw)
 		}
 	})
+}
+
+// A printer added by hand learns its card: with no entry for the address before, the connect's own ARP resolve makes one and that card
+// is the one asked and the one the answer names; with an entry already there, that card. Asked again with the card it learned, a later
+// different card in the ARP table sends nothing (as for any printer).
+func TestIPPLearnsTheCardFromTheARPTable(t *testing.T) {
+	t.Parallel()
+	learn := sensorlink.IPPTarget{IP: devIP, Learn: true}
+	p := &ippPrinter{plain: newDevice(t, false, serveIPP(brotherDCPT720DW))}
+	nw := p.net(devMAC)
+	resolved := atomic.Bool{}
+	nw.ARP = func(netip.Addr) (string, bool) { return devMAC, resolved.Load() } // no entry before the connect
+	dial := nw.Dial
+	nw.Dial = func(ctx context.Context, addr string) (net.Conn, error) { resolved.Store(true); return dial(ctx, addr) }
+	if a := ippWorker(nw).readIPP(t.Context(), learn); a.Outcome != sensorlink.IPPOK || a.MAC != devMAC || p.plain.hits.Load() != 1 {
+		t.Fatalf("learned on connect: %+v", a)
+	}
+	p2 := &ippPrinter{plain: newDevice(t, false, serveIPP(brotherDCPT720DW))}
+	if a := ippWorker(p2.net(devMAC)).readIPP(t.Context(), learn); a.Outcome != sensorlink.IPPOK || a.MAC != devMAC {
+		t.Fatalf("learned from the entry: %+v", a)
+	}
+	// a known card: no card in the answer; the card moved: nothing sent
+	p5 := &ippPrinter{plain: newDevice(t, false, serveIPP(brotherDCPT720DW))}
+	if a := ippWorker(p5.net(devMAC)).readIPP(t.Context(), ippTarget); a.Outcome != sensorlink.IPPOK || a.MAC != "" {
+		t.Fatalf("known card: %+v", a)
+	}
+	p3 := &ippPrinter{plain: newDevice(t, false, serveIPP(brotherDCPT720DW))}
+	if a := ippWorker(p3.net("02:00:5e:99:99:99")).readIPP(t.Context(), ippTarget); a.Outcome != sensorlink.IPPMACMoved || p3.plain.hits.Load() != 0 {
+		t.Fatalf("card moved after it was learned: %+v", a)
+	}
+	// no entry even after the connect: nothing of the request is sent
+	p4 := &ippPrinter{plain: newDevice(t, false, serveIPP(brotherDCPT720DW))}
+	nw4 := p4.net(devMAC)
+	nw4.ARP = func(netip.Addr) (string, bool) { return "", false }
+	if a := ippWorker(nw4).readIPP(t.Context(), learn); a.Outcome != sensorlink.IPPMACMoved || a.MAC != "" || p4.plain.hits.Load() != 0 {
+		t.Fatalf("no entry: %+v", a)
+	}
 }

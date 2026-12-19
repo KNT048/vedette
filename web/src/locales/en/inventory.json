@@ -235,11 +235,11 @@
       "waiting": "SNMP is on: no read yet.",
       "waitingLink": "Check now",
       "blocked": "SNMP is set up, but Vedette does not read this device now.",
-      "blockedLink": "see why",
+      "blockedLink": "See why",
       "notAnswering": "SNMP is on, but the device does not answer.",
-      "notAnsweringLink": "check its SNMP settings",
+      "notAnsweringLink": "Check its SNMP settings",
       "answers": "SNMP answers, but names no version Vedette can check.",
-      "answersLink": "see what it read"
+      "answersLink": "See what it read"
     },
     "wayAgent": "On a computer or server:",
     "wayAgentLink": "install the agent",

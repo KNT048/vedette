@@ -1090,6 +1090,9 @@ type entryRead struct {
 	// row's own names did not, and that the guard left with nothing (aiGuard: a "not affected" or a match without a version of the
 	// chosen product decides nothing): the coverage counts such a pair undecided, identity_unproven. In row order.
 	weak []int
+	// named are the rows of a CVE outside the reporting window that its ranges name (sureRow reads such a row for a sure finding only, so
+	// its proof never closes anything): the rows the entry reached all the same, for MatchResult.Reached. In row order.
+	named []int
 }
 
 func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
@@ -1218,6 +1221,9 @@ func (r *rowReader) sureRow(e *entryRead, i int, keyed bool) {
 		if e.best == nil || betterMatch(m, *e.best) {
 			e.best, e.bestRow = &m, i
 		}
+	}
+	for _, o := range own.outs {
+		e.named = append(e.named, o.row) // the entry names the line's product, whatever the sure rule makes of it
 	}
 	if !sure {
 		return
@@ -1515,11 +1521,17 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 		seen[v.CVE] = true
 		e := d.read(vi)
 		res.Silenced = append(res.Silenced, e.silenced...)
-		for _, o := range e.outs { // a row the entry reached: its product is one the catalogue names
+		reach := func(row int) {
 			// a Windows build without its update revision compares with nothing (winBuildOnly): never a reached line
-			if s := sws[o.row]; strings.TrimSpace(s.Version) != "" && infos[o.row].winOnly == 0 && !slices.Contains(res.Reached, s.ID) {
+			if s := sws[row]; strings.TrimSpace(s.Version) != "" && infos[row].winOnly == 0 && !slices.Contains(res.Reached, s.ID) {
 				res.Reached = append(res.Reached, s.ID)
 			}
+		}
+		for _, o := range e.outs { // a row the entry reached: its product is one the catalogue names
+			reach(o.row)
+		}
+		for _, row := range e.named { // an older CVE that names the product but is read for a sure finding only: the product is known all the same
+			reach(row)
 		}
 		for _, i := range e.needRows {
 			s := sws[i]

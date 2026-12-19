@@ -13,6 +13,13 @@ import "embed"
 //go:embed curated.json
 var Curated []byte
 
+// DeviceProducts is device-products.json: the products the short model names of model-aliases.json stand for ("iLO 4"), made by
+// `make model-aliases` from NVD's CPE dictionary, in the shape of curated.json, so the product picker finds a device by the name it states
+// whether or not an exploited list names it.
+//
+//go:embed device-products.json
+var DeviceProducts []byte
+
 // KEVProducts is kev-products.json.
 //
 //go:embed kev-products.json

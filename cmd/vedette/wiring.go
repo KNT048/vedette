@@ -1251,6 +1251,14 @@ func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScop
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	// the makers' advisories name products as their makers do: a CVE only a bulletin ties to a product the devices run is compared too
+	byName, err := a.st.LineNamedCVEs(ctx, func(vendor, product string) bool { return scope.Keep(vendor, product, false) })
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if len(byName) > 0 {
+		line = slices.Compact(slices.Sorted(slices.Values(append(line, byName...))))
+	}
 	return named, more, line, nil
 }
 

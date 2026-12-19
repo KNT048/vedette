@@ -597,19 +597,23 @@ func coverageOf(in docInput, o Options) *ReportCoverage {
 	if out.Sources == nil {
 		out.Sources = []SourceOn{}
 	}
+	// the counts the Devices page and Home make: "Devices" are the added devices (a device found and not added is no device of the
+	// 29 Home counts), "Not added" the ones waiting in To review, and a device seen only briefly is in neither
 	for _, d := range in.devices {
-		if !d.Approved && !o.IncludeNotAdded {
-			continue
-		}
-		out.Devices++
-		if d.Agent {
-			out.WithAgent++
-		}
-		if !d.Approved {
-			out.NotAdded++
-		}
-		if d.CannotCheck && d.Approved {
-			out.CannotCheck++
+		switch {
+		case d.Brief:
+		case !d.Approved:
+			if o.IncludeNotAdded {
+				out.NotAdded++
+			}
+		default:
+			out.Devices++
+			if d.Agent {
+				out.WithAgent++
+			}
+			if d.CannotCheck {
+				out.CannotCheck++
+			}
 		}
 	}
 	for _, f := range in.feeds {

@@ -170,6 +170,32 @@ func NewCatalog(curatedJSON []byte, kev []KEVProduct) (*Catalog, error) {
 		auto[id] = e
 		c.add(e)
 	}
+	// the products the short model names of NVD's CPE dictionary stand for (device-products.json): found by the name a device states, whether or
+	// not an exploited list names them. A name the curated list or an exploited list already gave is that product (one entry).
+	var dp struct {
+		Rows []curatedRow `json:"rows"`
+	}
+	if err := json.Unmarshal(catalogdata.DeviceProducts, &dp); err != nil {
+		return nil, fmt.Errorf("inventory: device products: %w", err)
+	}
+	for i, r := range dp.Rows {
+		if !validKind(r.Kind) {
+			return nil, fmt.Errorf("inventory: device products: %q has kind %q", r.Display, r.Kind)
+		}
+		id := slug(r.Display)
+		if _, taken := c.byID[id]; taken || covered[productid.Key(r.Vendor, r.Product)] != nil {
+			continue
+		}
+		var aliases []string
+		for a := range strings.SplitSeq(r.Aliases, ",") {
+			if a = strings.TrimSpace(a); a != "" {
+				aliases = append(aliases, a)
+			}
+		}
+		key := productid.Key(r.Vendor, r.Product)
+		c.add(&catEntry{id: id, display: r.Display, category: r.Category, hint: r.Vendor + " " + r.Product, vendor: r.Vendor, product: r.Product,
+			kind: r.Kind, kev: []string{key}, aliases: aliases, versionHint: r.VersionHint, kevCount: c.kevCount[key], order: 2000 + i})
+	}
 	return c, nil
 }
 

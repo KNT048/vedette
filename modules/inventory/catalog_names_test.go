@@ -344,3 +344,27 @@ func TestFragmentMatch_ParityWithTheWeb(t *testing.T) {
 		t.Errorf("fragment-parity.txt differs from the Go rule (%d pairs); regenerate it from the web test and compare", len(lines))
 	}
 }
+
+// A device states its model by the short name its maker uses ("iLO 4"); the picker finds the product by it, though no exploited list
+// names it, and picking it gives the product NVD writes the firmware under (device-products.json, made from NVD's CPE dictionary).
+func TestCatalog_FindsAProductByTheShortNameADeviceStates(t *testing.T) {
+	t.Parallel()
+	c, err := NewCatalog(catalogdata.Curated, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"ilo", "iLO 4", "ilo4", "integrated lights-out 4", "idrac9"} {
+		res := c.Search(q)
+		if len(res.Items) == 0 {
+			t.Errorf("%q finds nothing", q)
+			continue
+		}
+		if q != "ilo" && q != "idrac9" && (res.Items[0].Vendor != "hp" || res.Items[0].Product != "integrated_lights-out_4_firmware") {
+			t.Errorf("%q: first hit %+v, want HP's iLO 4 firmware", q, res.Items[0])
+		}
+	}
+	e := c.byID[slug("HP Integrated Lights-Out 4 (iLO 4)")]
+	if e == nil || e.kind != "bmc" || len(e.kev) != 1 || e.kev[0] != "hp|integrated_lights-out_4_firmware" {
+		t.Fatalf("the iLO 4 entry: %+v", e)
+	}
+}

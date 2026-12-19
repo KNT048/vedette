@@ -130,7 +130,10 @@ const (
 	// wordpressplugin or wordpresstheme (cverecord_wp.go), and reads the status changes of such an entry.
 	// "ranges-24" starts each later branch of a Juniper fix list at the release after the branch the fix before it closes (branchStartAfter),
 	// and keeps the models of a Junos OS entry limited to a long, semicolon-ended or "and"-joined list of them (splitModels).
-	recordReader = "ranges-24"
+	// "ranges-25" keeps the affected ranges of a "defaultStatus: affected" entry that states where the flaw stops beside a version of
+	// unknown status or in the product's own notation (endsStated): the ranges stand and an unlisted version is unknown, never every
+	// version, with what it leaves unlisted below its lowest affected range still affected (unlistedBelow) (Synology's DSM records).
+	recordReader = "ranges-25"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 )

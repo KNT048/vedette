@@ -744,6 +744,12 @@ CREATE TABLE feeds_old_scope (
     filled_at TEXT NOT NULL
 ) WITHOUT ROWID;
 
+CREATE TABLE feeds_data_loaded (
+    id      TEXT NOT NULL PRIMARY KEY CHECK (id = 'data'),
+    at      TEXT NOT NULL,
+    gave_up TEXT NOT NULL DEFAULT ''
+) WITHOUT ROWID;
+
 -- module inventory
 
 CREATE TABLE inv_service (

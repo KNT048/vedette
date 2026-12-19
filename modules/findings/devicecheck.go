@@ -259,10 +259,10 @@ func (s *Service) deviceChecks(ctx context.Context, only []string, versionWaits 
 	out := make(map[string]DeviceCheck, len(mine))
 	for _, id := range mine {
 		c := checkOf(have[id], waiting[id], passes, dataReady, versionWaits[id], now)
-		switch {
-		case c.State == CheckWaitingData:
+		switch c.State {
+		case CheckWaitingData:
 			c.MissingData = dataWaiting
-		case c.State == CheckChecked:
+		case CheckChecked:
 			c.MissingData = dataGaveUp
 		}
 		if c.MissingData == nil {

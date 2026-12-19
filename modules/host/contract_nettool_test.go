@@ -181,15 +181,23 @@ func (e *toolEnv) noFile(t *testing.T, rel string) {
 func (e *toolEnv) state(t *testing.T) api.NetState {
 	t.Helper()
 	// GET net runs no program: the first answers are the upkeep's first tick, which runs after the start.
-	for end := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+	deadline := time.NewTimer(10 * time.Second)
+	defer deadline.Stop()
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for {
 		st, err := e.h.Client.StateNet(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if m := st.Management; m != nil && m.Reason == api.NetShapeNMProfile && m.Detail == "nmcli" && time.Now().Before(end) {
-			continue
+		if m := st.Management; m == nil || m.Reason != api.NetShapeNMProfile || m.Detail != "nmcli" {
+			return st
 		}
-		return st
+		select {
+		case <-deadline.C:
+			return st
+		case <-tick.C:
+		}
 	}
 }
 

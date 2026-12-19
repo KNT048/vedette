@@ -167,7 +167,9 @@ func printSplits(w io.Writer, skip bool) error {
 	var names []string
 	for _, p := range slices.Sorted(maps.Keys(splitTests)) {
 		if !skip {
-			fmt.Fprintf(w, "%s\t%s\n", p, splitTests[p])
+			if _, err := fmt.Fprintf(w, "%s\t%s\n", p, splitTests[p]); err != nil {
+				return err
+			}
 		}
 		names = append(names, splitTests[p])
 	}

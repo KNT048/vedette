@@ -2852,7 +2852,8 @@ func newSWInfo(s Software, osName string) swInfo {
 		if r := recordIdentity(s.Vendor, s.Product); r.ok() {
 			in.ids = append(in.ids, r)
 		}
-		in.ids = withFold(withFold(in.ids, s.Vendor, s.Product), n.vendor, n.product) // the raw names keep the maker's words apart
+		// the loose name of the raw names (which keep the maker's words apart) and of the normalised ones
+		in.ids = withFold(withFold(in.ids, s.Vendor, s.Product), n.vendor, n.product)
 		for _, a := range cpeAliases[n] { // the catalogue's NVD names of the product fold too
 			if !a.prefix && !a.record {
 				in.ids = withFold(in.ids, a.vendor, a.product)

@@ -627,7 +627,7 @@ function useFirstFix(id: string, on: boolean) {
   const block = card?.blocks[0]
   if (!block) return null
   const cause = block.findings.find((f) => f.cve === block.cause) ?? block.findings[0]
-  const { cleared, total } = clearsOf(block.findings)
+  const { cleared, total } = clearsOf(block.findings.length, block.rest)
   const rest = cleared < total ? words.line(block.fix, block.rest, total) : ''
   // without the card's sentence (no rest listed), the count is still only what the release clears
   return cause ? { title: title(block.fix, null), finding: cause.id, count: cleared, rest } : null

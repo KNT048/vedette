@@ -146,6 +146,7 @@
     "unconfirmed": "{{what}} (not confirmed)",
     "versionBodyBare": "Vedette knows what this device is, but not which version it runs.",
     "matchBody": "Known: {{what}}. Vedette can't match that product yet.",
+    "knownBody": "Known: {{what}}.",
     "nothingTitle": "Vedette doesn't know what runs on it",
     "nothingBody": {
       "mobile": "Phones and tablets say little on the network. If you don't manage it, choose Don't ask.",

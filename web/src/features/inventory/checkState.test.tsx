@@ -10,7 +10,9 @@ import type { Asset } from '@/lib/types'
 import { checkMuted, checkWindow } from '@/features/findings/checkMocks'
 import { appliedStore, ensureBox } from './mocks'
 import { checkPoll } from './api'
-import { pageBadge, pageCheck, versionTarget, waysOf } from './CheckState'
+import { pageBadge, pageCheck, unmatchedLine, versionTarget, waysOf } from './CheckState'
+import { clearsOf } from '@/features/findings/rest'
+import type { StepRest } from '@/features/findings/types'
 import type { DeviceDetail, DeviceRow } from './types'
 
 // Every device says where its check stands (checked, checking, can't check, waiting for the data): a device never checked, or that
@@ -104,6 +106,12 @@ describe('what to do, by what the device is', () => {
     expect(pageCheck(d([line('s1', 'Ubiquiti firmware', '6.7.57.15670'), line('s2', 'Hikvision camera', null)]))?.reason).toBe('version_unknown')
     expect(pageCheck(d([line('s1', 'FortiGate', 'latest')]))?.reason).toBe('version_unknown') // a version that does not compare is no version
     expect(pageCheck(d([]))?.reason).toBe('version_unknown')
+    // no software line: the OS or firmware the page shows with its version is the reading (a fingerprint's guess is not)
+    const os = (value: string, source: 'passive' | 'nmap') => ({ asset: a({ software: [], os: obs(value, source) } as unknown as Partial<DeviceDetail['asset']>), check: c }) as unknown as DeviceDetail
+    expect(pageCheck(os('Ubiquiti UniFi AP firmware 6.7.57.15670', 'passive'))?.reason).toBe('not_matched')
+    expect(unmatchedLine(os('Ubiquiti UniFi AP firmware 6.7.57.15670', 'passive'))).toEqual({ display: 'Ubiquiti UniFi AP firmware', version: '6.7.57.15670' })
+    expect(pageCheck(os('Linux 4.15', 'nmap'))?.reason).toBe('version_unknown')
+    expect(pageCheck(os('Linux', 'passive'))?.reason).toBe('version_unknown')
   })
 })
 
@@ -214,6 +222,9 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     renderApp(`/devices/${card.device.id}`, { role: 'operator' })
     expect(await screen.findByText(/This update clears 1 of 3\./, undefined, T)).toBeInTheDocument()
     expect(screen.queryByText(/clears 3 CVEs/)).toBeNull()
+    // the one count both read: what is not left to another fix
+    expect(clearsOf(3, block.rest as StepRest[])).toEqual({ cleared: 1, total: 3 })
+    expect(clearsOf(2, [{ fix: other, findings: 5 }] as unknown as StepRest[])).toEqual({ cleared: 0, total: 2 })
   })
 
   it('a device Vedette knows nothing about: grey, and a phone gets only Don\'t ask', async () => {
@@ -249,6 +260,9 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     renderApp(`/devices/${AP.id}`, { role: 'operator' })
     const card = await screen.findByTestId('check-card', undefined, T)
     expect(within(card).getByTestId('check-reading')).toHaveTextContent('It reads UniFi AP firmware 6.6.77 from its LLDP announcement, not confirmed.')
+    // the reading is the version: the card never says the version is missing beside it
+    expect(card).toHaveTextContent('Known: Ubiquiti U6 Lite.')
+    expect(card).not.toHaveTextContent(/Missing|no version/)
     await user.click(within(card).getByRole('button', { name: 'Confirm the version' }))
     const dialog = await screen.findByRole('dialog', undefined, T)
     expect(within(dialog).getAllByRole('textbox').some((x) => (x as HTMLInputElement).value === 'UniFi AP firmware 6.6.77')).toBe(true)
@@ -343,6 +357,18 @@ describe('Home: the clean claim names its scope', () => {
     expect(await screen.findByText('Not every device checked', undefined, T)).toBeInTheDocument()
     expect(screen.queryByText('All clear')).toBeNull()
     expect(screen.getByText('6 checked · 3 not checked, you chose not to be asked')).toBeInTheDocument()
+    // the headline says both counts: the Devices tile says neither again
+    expect(screen.queryByTestId('home-coverage')).toBeNull()
+    expect(screen.queryByText(/not asked/)).toBeNull()
+  })
+
+  it('devices still checking: the headline says how many, the Devices tile keeps only the checked part', async () => {
+    const real = await get<Record<string, unknown> & { devices: Record<string, unknown> }>('/findings/overview')
+    server.use(http.get(`${location.origin}/api/v1/findings/overview`, () => HttpResponse.json({ ...real, first: [], devices: { ...real.devices, check: { checked: 8, checking: 2, cannot_check: 0, muted: 0 } } })))
+    renderApp('/')
+    expect(await screen.findByText('Vedette is still checking 2 devices.', undefined, T)).toBeInTheDocument()
+    expect(await screen.findByTestId('home-coverage', undefined, T)).toHaveTextContent(/^8 checked$/)
+    expect(screen.queryByText(/2 checking/)).toBeNull()
   })
 
   it('every device checked: All clear stays', async () => {

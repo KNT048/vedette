@@ -22,8 +22,8 @@ export function useStepWords() {
     line: (step: Fix, rest: StepRest[], total?: number) => {
       if (!rest.length) return ''
       const parts = rest.map((r) => t(`byFix.rest.${restKind(step, r.fix)}`, { count: r.findings, version: version(r.fix) }))
-      const left = rest.reduce((n, r) => n + r.findings, 0)
-      if (step.version && total !== undefined && total > left) return t('byFix.rest.leadOf', { cleared: total - left, total, parts: parts.join(' · ') })
+      const c = total === undefined ? null : clearsOf(total, rest)
+      if (step.version && c && c.cleared > 0) return t('byFix.rest.leadOf', { cleared: c.cleared, total: c.total, parts: parts.join(' · ') })
       return t(step.version ? 'byFix.rest.lead' : 'byFix.rest.leadAlso', { parts: parts.join(' · ') })
     },
     tag: (step: Fix, fix: Fix) => t(`byFix.restTag.${restKind(step, fix)}`, { version: version(fix) }),
@@ -32,7 +32,8 @@ export function useStepWords() {
   }
 }
 
-/** How many of a fix step's findings its release clears: the rows it is not known to leave to another fix (rest_fix null), of all its rows. */
-export function clearsOf(findings: readonly { rest_fix: Fix | null }[]): { cleared: number; total: number } {
-  return { cleared: findings.filter((f) => !f.rest_fix).length, total: findings.length }
+/** How many of a fix step's `total` findings its release clears: those not in its rest (left to another fix). The one count of "clears N
+ *  of M", wherever a step is named (the By-fix and By-device cards, the device page's header). */
+export function clearsOf(total: number, rest: readonly StepRest[]): { cleared: number; total: number } {
+  return { cleared: Math.max(0, total - rest.reduce((n, r) => n + r.findings, 0)), total }
 }

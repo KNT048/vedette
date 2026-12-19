@@ -95,13 +95,22 @@ export function versionTarget(d: DeviceDetail): VersionTarget {
   return { kind: 'add', seed, maker: vendor && vendor !== seed ? vendor : undefined, version: unmatchedLine(d)?.version ?? undefined }
 }
 
-/** The line Vedette read with a version that no entry of its data names: the box says version_unknown when nothing the device runs
- *  reached the catalogue, also when every line has a version (an iLO's firmware 2.77 that no exploited CVE names, a "Ubiquiti firmware"
- *  line under a name the data does not use). Undefined while a line still lacks its version: then the version is what is missing. */
-export function unmatchedLine(d: DeviceDetail): SoftwareLine | undefined {
+/** What the page shows Vedette read with a version that no entry of its data names: the box says version_unknown when nothing the
+ *  device runs reached the catalogue, also when every line has a version (an iLO's firmware 2.77 that no exploited CVE names, a
+ *  "Ubiquiti firmware" line under a name the data does not use). With no software line, the OS or firmware the page shows with a
+ *  version (not a fingerprint's guess): "Ubiquiti UniFi AP firmware 6.7.57.15670" is that product, version 6.7.57.15670. Undefined
+ *  while a line still lacks its version, or nothing shown has one: then the version is what is missing. */
+export function unmatchedLine(d: DeviceDetail): { display: string; version: string } | undefined {
   const lines = d.asset.software.filter((s) => !s.not_installed)
   if (lines.some((s) => !hasVersion(s.version ?? ''))) return undefined
-  return lines.find((s) => hasVersion(s.version ?? ''))
+  const line = lines.find((s) => hasVersion(s.version ?? ''))
+  if (line) return { display: line.display, version: line.version ?? '' }
+  const os = d.asset.os
+  if (lines.length || !os || os.basis === 'guess' || os.source === 'nmap') return undefined
+  // the version is the last word with a digit; the words before it name the product
+  const words = os.value.trim().split(/\s+/)
+  const at = words.findLastIndex((w) => hasVersion(w))
+  return at > 0 ? { display: words.slice(0, at).join(' '), version: words[at]! } : undefined
 }
 
 /** The check state the device page shows: the box's, with version_unknown read as not_matched when every line has a version (the
@@ -242,10 +251,12 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   const known = knownAs(d)
   const what = known.unconfirmed ? t('check.unconfirmed', { what: known.what }) : known.what
   // a version Vedette read and cannot match: what is missing is the product, never "which version it runs"
+  // a reading of the version is shown under it (to confirm): the version is then not what is missing
   const body = unmatched ? t('check.matchBody', { what: [unmatched.display, unmatched.version].filter(Boolean).join(' ') })
+    : reading ? (known.what ? t('check.knownBody', { what }) : '')
     : versionKnown ? (known.what ? t('check.versionBody', { what }) : t('check.versionBodyBare'))
     : t(`check.nothingBody.${bodyKey(kindOf(a, d.applied), hasIp(a))}`)
-  const tried = ports && !unmatched ? t('check.tried', { count: ports }) : ''
+  const tried = ports && !unmatched && !reading ? t('check.tried', { count: ports }) : ''
   const label = reading ? t('check.confirmVersion') : unmatched ? t('check.pickProduct') : target.kind === 'os' && target.empty ? t('check.addOs')
     : target.kind === 'add' && !versionKnown ? t('check.addSoftware') : target.kind === 'add' ? t('check.addFirmware') : t('check.typeVersion')
   return (
@@ -261,7 +272,7 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
         {ways.includes('scan') ? <Slot name="device.checkNow" props={{ assetId: a.id, asset: a }} /> : null}
         <Button size="sm" variant="ghost" disabled={!can} title={needRole ?? t('check.muteTitle')} busy={mute.isPending} busyLabel={t('common:busy.saving')} onClick={() => setMuted(true)}><BellOff />{t('check.mute')}</Button>
       </>}>
-      <p>{body}{tried ? ` ${tried}` : ''}</p>
+      {body || tried ? <p>{body}{tried ? ` ${tried}` : ''}</p> : null}
       {reading ? (
         <p className="mt-1" data-testid="check-reading">
           {t(reading.source === 'ai' ? 'check.readingAi' : 'check.reading', { value: reading.value, source: appliedSourceWords(t, reading) })}

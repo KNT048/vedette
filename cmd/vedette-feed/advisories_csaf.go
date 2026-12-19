@@ -132,8 +132,8 @@ func csafFacts(data []byte, s advisorySource, docURL string, kev map[string]bool
 	}
 	ids := map[string]csafIdentity{}
 	n := 0
-	var walk func(bs []csafBranch, at csafIdentity, depth int)
-	walk = func(bs []csafBranch, at csafIdentity, depth int) {
+	var visit func(bs []csafBranch, at csafIdentity, depth int)
+	visit = func(bs []csafBranch, at csafIdentity, depth int) {
 		if depth > csafMaxDepth {
 			return
 		}
@@ -158,10 +158,10 @@ func csafFacts(data []byte, s advisorySource, docURL string, kev map[string]bool
 				n++
 				ids[b.Product.ProductID] = csafIdentify(cur, *b.Product, s)
 			}
-			walk(b.Branches, cur, depth+1)
+			visit(b.Branches, cur, depth+1)
 		}
 	}
-	walk(d.ProductTree.Branches, csafIdentity{}, 0)
+	visit(d.ProductTree.Branches, csafIdentity{}, 0)
 	for _, p := range d.ProductTree.FullProductNames {
 		if _, ok := ids[p.ProductID]; !ok && p.ProductID != "" {
 			ids[p.ProductID] = csafIdentify(csafIdentity{product: p.Name}, p, s)

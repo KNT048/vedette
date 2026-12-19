@@ -512,6 +512,7 @@
     "restartAny": "Restart to load the installed {{product}}",
     "noneYet": "No fix yet for {{product}}",
     "noneYetPro": "No fix yet for {{product}}",
+    "endOfLife": "Replace {{product}}: end of life, no fix will come",
     "unknown": "{{product}}: see the vendor advisory",
     "advisory": "Vendor advisory",
     "advisories": "Advisories for {{cve}}",
@@ -562,6 +563,8 @@
       "unknown_other": "{{count}} CVEs name no fixed release (see the vendor advisory)",
       "noneYet_one": "{{count}} CVE has no fix yet",
       "noneYet_other": "{{count}} CVEs have no fix yet",
+      "endOfLife_one": "{{count}} CVE will get no fix (end of life)",
+      "endOfLife_other": "{{count}} CVEs will get no fix (end of life)",
       "noPackage_one": "{{count}} CVE has no fixed package yet",
       "noPackage_other": "{{count}} CVEs have no fixed package yet",
       "pro": "{{version}} with Ubuntu Pro",
@@ -572,6 +575,7 @@
       "upstream": "it has only an upstream fix ({{version}}), no fixed package",
       "unknown": "no fixed release is named for it (see the vendor advisory)",
       "noneYet": "it has no fix yet",
+      "endOfLife": "the product is at its end of life: no fix will come",
       "noPackage": "it has no fixed package yet"
     },
     "restTag": {
@@ -579,6 +583,7 @@
       "upstream": "Upstream fix {{version}} only",
       "unknown": "No fixed release named",
       "noneYet": "No fix yet",
+      "endOfLife": "End of life",
       "noPackage": "No fixed package yet"
     },
     "lineChange": "{{to}} is on another release line than {{from}}: check that this device can run it. If it cannot, protect it another way or plan to replace it.",
@@ -1110,6 +1115,7 @@
     "fixOsKb": "Fixed in build {{fixed}} ({{kb}}): install the latest monthly update on {{device}}.",
     "fixFeature": "No update of the release {{device}} runs fixes it: move it to {{fixed}}, a release that has the fix.",
     "fixNoneYet": "The vendor has no fixed release of {{product}} for this yet: follow the vendor advisory, and use the steps below until one ships.",
+    "fixEndOfLife": "{{product}} is at its end of life: its maker no longer fixes it, so no update will come. Replace it, and until then take it off the network or keep it out of reach of the internet.",
     "fixNoneYetDistro": "No fixed package of {{product}} yet: watch for the distribution's update or accept the risk.",
     "fixNoneYetPro": "No fixed package of {{product}} yet. Ubuntu tracks this package for this release in Ubuntu Pro (ESM) only, so a fix would come through Ubuntu Pro (free for personal use on a few machines; sudo pro attach). Otherwise accept the risk or remove the package.",
     "fixSource": "The same release the findings list names. Check the vendor advisory before you update.",

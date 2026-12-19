@@ -109708,7 +109708,8 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -109848,7 +109849,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChann
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind string
 
 const (
@@ -109858,6 +109860,7 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindFeatureUpdate FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "feature_update"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "restart"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "none_yet"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "end_of_life"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "unknown"
 )
 
@@ -109870,6 +109873,7 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind) Al
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindFeatureUpdate,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown,
 	}
 }
@@ -109888,6 +109892,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind) 
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown:
 		return []byte(s), nil
@@ -109916,6 +109922,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind)
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown
@@ -110604,7 +110613,8 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -110744,7 +110754,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFixChannel) UnmarshalTex
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind string
 
 const (
@@ -110754,6 +110765,7 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindFeatureUpdate FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind = "feature_update"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindRestart       FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind = "restart"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet       FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind = "none_yet"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife     FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind = "end_of_life"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown       FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind = "unknown"
 )
 
@@ -110766,6 +110778,7 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) AllValues() []Find
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindFeatureUpdate,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindRestart,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown,
 	}
 }
@@ -110784,6 +110797,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) MarshalText() ([
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown:
 		return []byte(s), nil
@@ -110812,6 +110827,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) UnmarshalText(d
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown
@@ -110866,7 +110884,8 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -111006,7 +111025,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel) Unma
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind string
 
 const (
@@ -111016,6 +111036,7 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindFeatureUpdate FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "feature_update"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart       FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "restart"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet       FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "none_yet"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife     FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "end_of_life"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown       FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "unknown"
 )
 
@@ -111028,6 +111049,7 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) AllValues(
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindFeatureUpdate,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown,
 	}
 }
@@ -111046,6 +111068,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) MarshalT
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown:
 		return []byte(s), nil
@@ -111074,6 +111098,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) Unmarsh
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown
@@ -112455,7 +112482,8 @@ type FindingsGetFindingsFixesOKItemsItemFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsFixesOKItemsItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -112595,7 +112623,8 @@ func (s *FindingsGetFindingsFixesOKItemsItemFixChannel) UnmarshalText(data []byt
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsFixesOKItemsItemFixKind string
 
 const (
@@ -112605,6 +112634,7 @@ const (
 	FindingsGetFindingsFixesOKItemsItemFixKindFeatureUpdate FindingsGetFindingsFixesOKItemsItemFixKind = "feature_update"
 	FindingsGetFindingsFixesOKItemsItemFixKindRestart       FindingsGetFindingsFixesOKItemsItemFixKind = "restart"
 	FindingsGetFindingsFixesOKItemsItemFixKindNoneYet       FindingsGetFindingsFixesOKItemsItemFixKind = "none_yet"
+	FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife     FindingsGetFindingsFixesOKItemsItemFixKind = "end_of_life"
 	FindingsGetFindingsFixesOKItemsItemFixKindUnknown       FindingsGetFindingsFixesOKItemsItemFixKind = "unknown"
 )
 
@@ -112617,6 +112647,7 @@ func (FindingsGetFindingsFixesOKItemsItemFixKind) AllValues() []FindingsGetFindi
 		FindingsGetFindingsFixesOKItemsItemFixKindFeatureUpdate,
 		FindingsGetFindingsFixesOKItemsItemFixKindRestart,
 		FindingsGetFindingsFixesOKItemsItemFixKindNoneYet,
+		FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife,
 		FindingsGetFindingsFixesOKItemsItemFixKindUnknown,
 	}
 }
@@ -112635,6 +112666,8 @@ func (s FindingsGetFindingsFixesOKItemsItemFixKind) MarshalText() ([]byte, error
 	case FindingsGetFindingsFixesOKItemsItemFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsFixesOKItemsItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsFixesOKItemsItemFixKindUnknown:
 		return []byte(s), nil
@@ -112663,6 +112696,9 @@ func (s *FindingsGetFindingsFixesOKItemsItemFixKind) UnmarshalText(data []byte) 
 		return nil
 	case FindingsGetFindingsFixesOKItemsItemFixKindNoneYet:
 		*s = FindingsGetFindingsFixesOKItemsItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife:
+		*s = FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsFixesOKItemsItemFixKindUnknown:
 		*s = FindingsGetFindingsFixesOKItemsItemFixKindUnknown
@@ -113620,7 +113656,8 @@ type FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -113760,7 +113797,8 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel) Unmarsh
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind string
 
 const (
@@ -113770,6 +113808,7 @@ const (
 	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindFeatureUpdate FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "feature_update"
 	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart       FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "restart"
 	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet       FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "none_yet"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife     FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "end_of_life"
 	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown       FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "unknown"
 )
 
@@ -113782,6 +113821,7 @@ func (FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) AllValues() [
 		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindFeatureUpdate,
 		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart,
 		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet,
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife,
 		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown,
 	}
 }
@@ -113800,6 +113840,8 @@ func (s FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) MarshalText
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown:
 		return []byte(s), nil
@@ -113828,6 +113870,9 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) UnmarshalT
 		return nil
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown:
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown
@@ -123745,7 +123790,8 @@ type FindingsGetFindingsIDViewOKFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsIDViewOKFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -123885,7 +123931,8 @@ func (s *FindingsGetFindingsIDViewOKFixChannel) UnmarshalText(data []byte) error
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsIDViewOKFixKind string
 
 const (
@@ -123895,6 +123942,7 @@ const (
 	FindingsGetFindingsIDViewOKFixKindFeatureUpdate FindingsGetFindingsIDViewOKFixKind = "feature_update"
 	FindingsGetFindingsIDViewOKFixKindRestart       FindingsGetFindingsIDViewOKFixKind = "restart"
 	FindingsGetFindingsIDViewOKFixKindNoneYet       FindingsGetFindingsIDViewOKFixKind = "none_yet"
+	FindingsGetFindingsIDViewOKFixKindEndOfLife     FindingsGetFindingsIDViewOKFixKind = "end_of_life"
 	FindingsGetFindingsIDViewOKFixKindUnknown       FindingsGetFindingsIDViewOKFixKind = "unknown"
 )
 
@@ -123907,6 +123955,7 @@ func (FindingsGetFindingsIDViewOKFixKind) AllValues() []FindingsGetFindingsIDVie
 		FindingsGetFindingsIDViewOKFixKindFeatureUpdate,
 		FindingsGetFindingsIDViewOKFixKindRestart,
 		FindingsGetFindingsIDViewOKFixKindNoneYet,
+		FindingsGetFindingsIDViewOKFixKindEndOfLife,
 		FindingsGetFindingsIDViewOKFixKindUnknown,
 	}
 }
@@ -123925,6 +123974,8 @@ func (s FindingsGetFindingsIDViewOKFixKind) MarshalText() ([]byte, error) {
 	case FindingsGetFindingsIDViewOKFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKFixKindUnknown:
 		return []byte(s), nil
@@ -123953,6 +124004,9 @@ func (s *FindingsGetFindingsIDViewOKFixKind) UnmarshalText(data []byte) error {
 		return nil
 	case FindingsGetFindingsIDViewOKFixKindNoneYet:
 		*s = FindingsGetFindingsIDViewOKFixKindNoneYet
+		return nil
+	case FindingsGetFindingsIDViewOKFixKindEndOfLife:
+		*s = FindingsGetFindingsIDViewOKFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsIDViewOKFixKindUnknown:
 		*s = FindingsGetFindingsIDViewOKFixKindUnknown
@@ -130240,7 +130294,8 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -130380,7 +130435,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel) 
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind string
 
 const (
@@ -130390,6 +130446,7 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindFeatureUpdate FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "feature_update"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "restart"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "none_yet"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "end_of_life"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "unknown"
 )
 
@@ -130402,6 +130459,7 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) AllVal
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindFeatureUpdate,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown,
 	}
 }
@@ -130420,6 +130478,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) Mars
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown:
 		return []byte(s), nil
@@ -130448,6 +130508,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) Unm
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown
@@ -131136,7 +131199,8 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsOverviewOKFirstItemBlockFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -131276,7 +131340,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFixChannel) UnmarshalText(da
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsOverviewOKFirstItemBlockFixKind string
 
 const (
@@ -131286,6 +131351,7 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockFixKindFeatureUpdate FindingsGetFindingsOverviewOKFirstItemBlockFixKind = "feature_update"
 	FindingsGetFindingsOverviewOKFirstItemBlockFixKindRestart       FindingsGetFindingsOverviewOKFirstItemBlockFixKind = "restart"
 	FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet       FindingsGetFindingsOverviewOKFirstItemBlockFixKind = "none_yet"
+	FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife     FindingsGetFindingsOverviewOKFirstItemBlockFixKind = "end_of_life"
 	FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown       FindingsGetFindingsOverviewOKFirstItemBlockFixKind = "unknown"
 )
 
@@ -131298,6 +131364,7 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockFixKind) AllValues() []Findings
 		FindingsGetFindingsOverviewOKFirstItemBlockFixKindFeatureUpdate,
 		FindingsGetFindingsOverviewOKFirstItemBlockFixKindRestart,
 		FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet,
+		FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife,
 		FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown,
 	}
 }
@@ -131316,6 +131383,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFixKind) MarshalText() ([]byt
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown:
 		return []byte(s), nil
@@ -131344,6 +131413,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFixKind) UnmarshalText(data 
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown
@@ -131398,7 +131470,8 @@ type FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -131538,7 +131611,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel) Unmarsha
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind string
 
 const (
@@ -131548,6 +131622,7 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindFeatureUpdate FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "feature_update"
 	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart       FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "restart"
 	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet       FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "none_yet"
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife     FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "end_of_life"
 	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown       FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "unknown"
 )
 
@@ -131560,6 +131635,7 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) AllValues() []
 		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindFeatureUpdate,
 		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart,
 		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet,
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife,
 		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown,
 	}
 }
@@ -131578,6 +131654,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) MarshalText(
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown:
 		return []byte(s), nil
@@ -131606,6 +131684,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) UnmarshalTe
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown
@@ -138862,6 +138943,7 @@ const (
 	FindingsGetFindingsPossibleOKItemsItemDeferredKindFeatureUpdate FindingsGetFindingsPossibleOKItemsItemDeferredKind = "feature_update"
 	FindingsGetFindingsPossibleOKItemsItemDeferredKindRestart       FindingsGetFindingsPossibleOKItemsItemDeferredKind = "restart"
 	FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet       FindingsGetFindingsPossibleOKItemsItemDeferredKind = "none_yet"
+	FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife     FindingsGetFindingsPossibleOKItemsItemDeferredKind = "end_of_life"
 	FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown       FindingsGetFindingsPossibleOKItemsItemDeferredKind = "unknown"
 )
 
@@ -138874,6 +138956,7 @@ func (FindingsGetFindingsPossibleOKItemsItemDeferredKind) AllValues() []Findings
 		FindingsGetFindingsPossibleOKItemsItemDeferredKindFeatureUpdate,
 		FindingsGetFindingsPossibleOKItemsItemDeferredKindRestart,
 		FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet,
+		FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife,
 		FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown,
 	}
 }
@@ -138892,6 +138975,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemDeferredKind) MarshalText() ([]byt
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown:
 		return []byte(s), nil
@@ -138920,6 +139005,9 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferredKind) UnmarshalText(data 
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet:
 		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife:
+		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown:
 		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown
@@ -144451,6 +144539,7 @@ const (
 	FindingsGetFindingsReviewOKItemsItemDeferredKindFeatureUpdate FindingsGetFindingsReviewOKItemsItemDeferredKind = "feature_update"
 	FindingsGetFindingsReviewOKItemsItemDeferredKindRestart       FindingsGetFindingsReviewOKItemsItemDeferredKind = "restart"
 	FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet       FindingsGetFindingsReviewOKItemsItemDeferredKind = "none_yet"
+	FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife     FindingsGetFindingsReviewOKItemsItemDeferredKind = "end_of_life"
 	FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown       FindingsGetFindingsReviewOKItemsItemDeferredKind = "unknown"
 )
 
@@ -144463,6 +144552,7 @@ func (FindingsGetFindingsReviewOKItemsItemDeferredKind) AllValues() []FindingsGe
 		FindingsGetFindingsReviewOKItemsItemDeferredKindFeatureUpdate,
 		FindingsGetFindingsReviewOKItemsItemDeferredKindRestart,
 		FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet,
+		FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife,
 		FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown,
 	}
 }
@@ -144481,6 +144571,8 @@ func (s FindingsGetFindingsReviewOKItemsItemDeferredKind) MarshalText() ([]byte,
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown:
 		return []byte(s), nil
@@ -144509,6 +144601,9 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferredKind) UnmarshalText(data []
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet:
 		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife:
+		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown:
 		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown
@@ -159586,7 +159681,8 @@ type FindingsPostFindingsIDReopenOKFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsPostFindingsIDReopenOKFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -159726,7 +159822,8 @@ func (s *FindingsPostFindingsIDReopenOKFixChannel) UnmarshalText(data []byte) er
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsPostFindingsIDReopenOKFixKind string
 
 const (
@@ -159736,6 +159833,7 @@ const (
 	FindingsPostFindingsIDReopenOKFixKindFeatureUpdate FindingsPostFindingsIDReopenOKFixKind = "feature_update"
 	FindingsPostFindingsIDReopenOKFixKindRestart       FindingsPostFindingsIDReopenOKFixKind = "restart"
 	FindingsPostFindingsIDReopenOKFixKindNoneYet       FindingsPostFindingsIDReopenOKFixKind = "none_yet"
+	FindingsPostFindingsIDReopenOKFixKindEndOfLife     FindingsPostFindingsIDReopenOKFixKind = "end_of_life"
 	FindingsPostFindingsIDReopenOKFixKindUnknown       FindingsPostFindingsIDReopenOKFixKind = "unknown"
 )
 
@@ -159748,6 +159846,7 @@ func (FindingsPostFindingsIDReopenOKFixKind) AllValues() []FindingsPostFindingsI
 		FindingsPostFindingsIDReopenOKFixKindFeatureUpdate,
 		FindingsPostFindingsIDReopenOKFixKindRestart,
 		FindingsPostFindingsIDReopenOKFixKindNoneYet,
+		FindingsPostFindingsIDReopenOKFixKindEndOfLife,
 		FindingsPostFindingsIDReopenOKFixKindUnknown,
 	}
 }
@@ -159766,6 +159865,8 @@ func (s FindingsPostFindingsIDReopenOKFixKind) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDReopenOKFixKindRestart:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKFixKindUnknown:
 		return []byte(s), nil
@@ -159794,6 +159895,9 @@ func (s *FindingsPostFindingsIDReopenOKFixKind) UnmarshalText(data []byte) error
 		return nil
 	case FindingsPostFindingsIDReopenOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDReopenOKFixKindNoneYet
+		return nil
+	case FindingsPostFindingsIDReopenOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDReopenOKFixKindEndOfLife
 		return nil
 	case FindingsPostFindingsIDReopenOKFixKindUnknown:
 		*s = FindingsPostFindingsIDReopenOKFixKindUnknown
@@ -164924,7 +165028,8 @@ type FindingsPostFindingsIDUnverifyOKFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsPostFindingsIDUnverifyOKFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -165064,7 +165169,8 @@ func (s *FindingsPostFindingsIDUnverifyOKFixChannel) UnmarshalText(data []byte) 
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsPostFindingsIDUnverifyOKFixKind string
 
 const (
@@ -165074,6 +165180,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKFixKindFeatureUpdate FindingsPostFindingsIDUnverifyOKFixKind = "feature_update"
 	FindingsPostFindingsIDUnverifyOKFixKindRestart       FindingsPostFindingsIDUnverifyOKFixKind = "restart"
 	FindingsPostFindingsIDUnverifyOKFixKindNoneYet       FindingsPostFindingsIDUnverifyOKFixKind = "none_yet"
+	FindingsPostFindingsIDUnverifyOKFixKindEndOfLife     FindingsPostFindingsIDUnverifyOKFixKind = "end_of_life"
 	FindingsPostFindingsIDUnverifyOKFixKindUnknown       FindingsPostFindingsIDUnverifyOKFixKind = "unknown"
 )
 
@@ -165086,6 +165193,7 @@ func (FindingsPostFindingsIDUnverifyOKFixKind) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDUnverifyOKFixKindFeatureUpdate,
 		FindingsPostFindingsIDUnverifyOKFixKindRestart,
 		FindingsPostFindingsIDUnverifyOKFixKindNoneYet,
+		FindingsPostFindingsIDUnverifyOKFixKindEndOfLife,
 		FindingsPostFindingsIDUnverifyOKFixKindUnknown,
 	}
 }
@@ -165104,6 +165212,8 @@ func (s FindingsPostFindingsIDUnverifyOKFixKind) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDUnverifyOKFixKindRestart:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKFixKindUnknown:
 		return []byte(s), nil
@@ -165132,6 +165242,9 @@ func (s *FindingsPostFindingsIDUnverifyOKFixKind) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDUnverifyOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDUnverifyOKFixKindNoneYet
+		return nil
+	case FindingsPostFindingsIDUnverifyOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDUnverifyOKFixKindEndOfLife
 		return nil
 	case FindingsPostFindingsIDUnverifyOKFixKindUnknown:
 		*s = FindingsPostFindingsIDUnverifyOKFixKindUnknown
@@ -170248,7 +170361,8 @@ type FindingsPostFindingsIDVerifyOKFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsPostFindingsIDVerifyOKFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -170388,7 +170502,8 @@ func (s *FindingsPostFindingsIDVerifyOKFixChannel) UnmarshalText(data []byte) er
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsPostFindingsIDVerifyOKFixKind string
 
 const (
@@ -170398,6 +170513,7 @@ const (
 	FindingsPostFindingsIDVerifyOKFixKindFeatureUpdate FindingsPostFindingsIDVerifyOKFixKind = "feature_update"
 	FindingsPostFindingsIDVerifyOKFixKindRestart       FindingsPostFindingsIDVerifyOKFixKind = "restart"
 	FindingsPostFindingsIDVerifyOKFixKindNoneYet       FindingsPostFindingsIDVerifyOKFixKind = "none_yet"
+	FindingsPostFindingsIDVerifyOKFixKindEndOfLife     FindingsPostFindingsIDVerifyOKFixKind = "end_of_life"
 	FindingsPostFindingsIDVerifyOKFixKindUnknown       FindingsPostFindingsIDVerifyOKFixKind = "unknown"
 )
 
@@ -170410,6 +170526,7 @@ func (FindingsPostFindingsIDVerifyOKFixKind) AllValues() []FindingsPostFindingsI
 		FindingsPostFindingsIDVerifyOKFixKindFeatureUpdate,
 		FindingsPostFindingsIDVerifyOKFixKindRestart,
 		FindingsPostFindingsIDVerifyOKFixKindNoneYet,
+		FindingsPostFindingsIDVerifyOKFixKindEndOfLife,
 		FindingsPostFindingsIDVerifyOKFixKindUnknown,
 	}
 }
@@ -170428,6 +170545,8 @@ func (s FindingsPostFindingsIDVerifyOKFixKind) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDVerifyOKFixKindRestart:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKFixKindUnknown:
 		return []byte(s), nil
@@ -170456,6 +170575,9 @@ func (s *FindingsPostFindingsIDVerifyOKFixKind) UnmarshalText(data []byte) error
 		return nil
 	case FindingsPostFindingsIDVerifyOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDVerifyOKFixKindNoneYet
+		return nil
+	case FindingsPostFindingsIDVerifyOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDVerifyOKFixKindEndOfLife
 		return nil
 	case FindingsPostFindingsIDVerifyOKFixKindUnknown:
 		*s = FindingsPostFindingsIDVerifyOKFixKindUnknown
@@ -278187,6 +278309,7 @@ const (
 	ReportsGetReportsDocumentOKNewItemsItemFixKindFeatureUpdate ReportsGetReportsDocumentOKNewItemsItemFixKind = "feature_update"
 	ReportsGetReportsDocumentOKNewItemsItemFixKindRestart       ReportsGetReportsDocumentOKNewItemsItemFixKind = "restart"
 	ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet       ReportsGetReportsDocumentOKNewItemsItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife     ReportsGetReportsDocumentOKNewItemsItemFixKind = "end_of_life"
 	ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown       ReportsGetReportsDocumentOKNewItemsItemFixKind = "unknown"
 )
 
@@ -278199,6 +278322,7 @@ func (ReportsGetReportsDocumentOKNewItemsItemFixKind) AllValues() []ReportsGetRe
 		ReportsGetReportsDocumentOKNewItemsItemFixKindFeatureUpdate,
 		ReportsGetReportsDocumentOKNewItemsItemFixKindRestart,
 		ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife,
 		ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown,
 	}
 }
@@ -278217,6 +278341,8 @@ func (s ReportsGetReportsDocumentOKNewItemsItemFixKind) MarshalText() ([]byte, e
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown:
 		return []byte(s), nil
@@ -278245,6 +278371,9 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemFixKind) UnmarshalText(data []by
 		return nil
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown
@@ -279258,6 +279387,7 @@ const (
 	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindFeatureUpdate ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind = "feature_update"
 	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindRestart       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind = "restart"
 	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife     ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind = "end_of_life"
 	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind = "unknown"
 )
 
@@ -279270,6 +279400,7 @@ func (ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind) AllValues() []R
 		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindFeatureUpdate,
 		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindRestart,
 		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife,
 		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown,
 	}
 }
@@ -279288,6 +279419,8 @@ func (s ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind) MarshalText()
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown:
 		return []byte(s), nil
@@ -279316,6 +279449,9 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind) UnmarshalTex
 		return nil
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown
@@ -280227,6 +280363,7 @@ const (
 	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindFeatureUpdate ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "feature_update"
 	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart       ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "restart"
 	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet       ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife     ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "end_of_life"
 	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown       ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "unknown"
 )
 
@@ -280239,6 +280376,7 @@ func (ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) AllValues() []Reports
 		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindFeatureUpdate,
 		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart,
 		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife,
 		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown,
 	}
 }
@@ -280257,6 +280395,8 @@ func (s ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) MarshalText() ([]by
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown:
 		return []byte(s), nil
@@ -280285,6 +280425,9 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) UnmarshalText(data
 		return nil
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown
@@ -281570,6 +281713,7 @@ const (
 	ReportsGetReportsDocumentOKSummaryFirstItemFixKindFeatureUpdate ReportsGetReportsDocumentOKSummaryFirstItemFixKind = "feature_update"
 	ReportsGetReportsDocumentOKSummaryFirstItemFixKindRestart       ReportsGetReportsDocumentOKSummaryFirstItemFixKind = "restart"
 	ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet       ReportsGetReportsDocumentOKSummaryFirstItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife     ReportsGetReportsDocumentOKSummaryFirstItemFixKind = "end_of_life"
 	ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown       ReportsGetReportsDocumentOKSummaryFirstItemFixKind = "unknown"
 )
 
@@ -281582,6 +281726,7 @@ func (ReportsGetReportsDocumentOKSummaryFirstItemFixKind) AllValues() []ReportsG
 		ReportsGetReportsDocumentOKSummaryFirstItemFixKindFeatureUpdate,
 		ReportsGetReportsDocumentOKSummaryFirstItemFixKindRestart,
 		ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife,
 		ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown,
 	}
 }
@@ -281600,6 +281745,8 @@ func (s ReportsGetReportsDocumentOKSummaryFirstItemFixKind) MarshalText() ([]byt
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown:
 		return []byte(s), nil
@@ -281628,6 +281775,9 @@ func (s *ReportsGetReportsDocumentOKSummaryFirstItemFixKind) UnmarshalText(data 
 		return nil
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown
@@ -284597,6 +284747,7 @@ const (
 	ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind = "feature_update"
 	ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind = "restart"
 	ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind = "end_of_life"
 	ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind = "unknown"
 )
 
@@ -284609,6 +284760,7 @@ func (ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind) AllValues() []Rep
 		ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindFeatureUpdate,
 		ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindRestart,
 		ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife,
 		ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown,
 	}
 }
@@ -284627,6 +284779,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind) MarshalText() (
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown:
 		return []byte(s), nil
@@ -284655,6 +284809,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind) UnmarshalText(
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown
@@ -285668,6 +285825,7 @@ const (
 	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind = "feature_update"
 	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind = "restart"
 	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind = "end_of_life"
 	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind = "unknown"
 )
 
@@ -285680,6 +285838,7 @@ func (ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind) AllVal
 		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindFeatureUpdate,
 		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindRestart,
 		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife,
 		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown,
 	}
 }
@@ -285698,6 +285857,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind) Mars
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown:
 		return []byte(s), nil
@@ -285726,6 +285887,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind) Unm
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown
@@ -286637,6 +286801,7 @@ const (
 	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "feature_update"
 	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "restart"
 	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "end_of_life"
 	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "unknown"
 )
 
@@ -286649,6 +286814,7 @@ func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) AllValues() 
 		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindFeatureUpdate,
 		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart,
 		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife,
 		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown,
 	}
 }
@@ -286667,6 +286833,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) MarshalTex
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown:
 		return []byte(s), nil
@@ -286695,6 +286863,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) Unmarshal
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown
@@ -287980,6 +288151,7 @@ const (
 	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind = "feature_update"
 	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind = "restart"
 	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind = "end_of_life"
 	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind = "unknown"
 )
 
@@ -287992,6 +288164,7 @@ func (ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind) AllValues() [
 		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindFeatureUpdate,
 		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindRestart,
 		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife,
 		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown,
 	}
 }
@@ -288010,6 +288183,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind) MarshalText
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown:
 		return []byte(s), nil
@@ -288038,6 +288213,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind) UnmarshalT
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown

@@ -123,6 +123,8 @@ func reportFixWords(f reports.Fix, from string) string {
 		return "Restart to run the installed " + f.Product
 	case "none_yet":
 		return "No fix known yet for " + f.Product
+	case "end_of_life":
+		return "Replace " + f.Product + ": it is at its end of life and no fix will come"
 	}
 	return "See the vendor advisory for the fixed release of " + f.Product
 }

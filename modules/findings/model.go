@@ -220,6 +220,7 @@ const (
 	FixFeatureUpdate FixKind = "feature_update" // no update of this release fixes it: move to release FixVersion
 	FixRestart       FixKind = "restart"        // the fixed kernel (package release FixVersion) is installed: restart the device to run it
 	FixNoneYet       FixKind = "none_yet"       // the vendor has no fix yet (FixRef: the advisory)
+	FixEndOfLife     FixKind = "end_of_life"    // the product is end of life (endOfLife): no fix will come, replace it
 	FixUnknown       FixKind = "unknown"        // no fix data
 )
 

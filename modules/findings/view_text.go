@@ -28,7 +28,8 @@ func oneLine(s string, n int) string {
 	return s
 }
 
-// FixWords says fix fx in words: what to do, with the release. "" for a fix that names no release to install (none yet, not known). A
+// FixWords says fix fx in words: what to do, with the release, or the replacement of a product at its end of life. "" for a fix that
+// names no release to install (none yet, not known). A
 // Windows update without a build names its KB, or the latest cumulative update when the data names neither (as the finding page does).
 // A fix only a subscription carries says so, and what a person without it can do.
 func FixWords(fx Fix, product, installed string) string {
@@ -47,6 +48,8 @@ func fixWords(kind FixKind, product, installed, version, ref string) string {
 	named := oneLine(product, 100) // "" when the device's product is not known
 	product, installed, version = cmp.Or(named, "the software"), oneLine(installed, 60), oneLine(version, 100)
 	switch kind {
+	case FixEndOfLife:
+		return "replace " + product + ", or take it off the network until it is replaced: it is at its end of life and no fix will come"
 	case FixUpdate:
 		if version == "" {
 			return ""

@@ -107,7 +107,7 @@ func fixRank(f Fix) int {
 		return 2
 	case f.Version != "" && f.Kind != FixNoneYet && f.Kind != FixUnknown:
 		return 0
-	case f.Kind == FixNoneYet:
+	case f.Kind == FixNoneYet, f.Kind == FixEndOfLife:
 		return 3
 	}
 	return 4

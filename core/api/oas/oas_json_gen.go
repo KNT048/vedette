@@ -203981,6 +203981,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind)
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown
 	default:
@@ -205189,6 +205191,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) Decode(d *jx.De
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindRestart
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown
 	default:
@@ -205580,6 +205584,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) Decode(
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown
 	default:
@@ -207559,6 +207565,8 @@ func (s *FindingsGetFindingsFixesOKItemsItemFixKind) Decode(d *jx.Decoder) error
 		*s = FindingsGetFindingsFixesOKItemsItemFixKindRestart
 	case FindingsGetFindingsFixesOKItemsItemFixKindNoneYet:
 		*s = FindingsGetFindingsFixesOKItemsItemFixKindNoneYet
+	case FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife:
+		*s = FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife
 	case FindingsGetFindingsFixesOKItemsItemFixKindUnknown:
 		*s = FindingsGetFindingsFixesOKItemsItemFixKindUnknown
 	default:
@@ -208722,6 +208730,8 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) Decode(d *
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown:
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown
 	default:
@@ -224774,6 +224784,8 @@ func (s *FindingsGetFindingsIDViewOKFixKind) Decode(d *jx.Decoder) error {
 		*s = FindingsGetFindingsIDViewOKFixKindRestart
 	case FindingsGetFindingsIDViewOKFixKindNoneYet:
 		*s = FindingsGetFindingsIDViewOKFixKindNoneYet
+	case FindingsGetFindingsIDViewOKFixKindEndOfLife:
+		*s = FindingsGetFindingsIDViewOKFixKindEndOfLife
 	case FindingsGetFindingsIDViewOKFixKindUnknown:
 		*s = FindingsGetFindingsIDViewOKFixKindUnknown
 	default:
@@ -233587,6 +233599,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) Dec
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown
 	default:
@@ -234795,6 +234809,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFixKind) Decode(d *jx.Decode
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindRestart
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet
+	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown
 	default:
@@ -235186,6 +235202,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) Decode(d *j
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown
 	default:
@@ -245804,6 +245822,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferredKind) Decode(d *jx.Decode
 		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindRestart
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet:
 		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet
+	case FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife:
+		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown:
 		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown
 	default:
@@ -252922,6 +252942,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferredKind) Decode(d *jx.Decoder)
 		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindRestart
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet:
 		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet
+	case FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife:
+		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown:
 		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown
 	default:
@@ -279095,6 +279117,8 @@ func (s *FindingsPostFindingsIDReopenOKFixKind) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDReopenOKFixKindRestart
 	case FindingsPostFindingsIDReopenOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDReopenOKFixKindNoneYet
+	case FindingsPostFindingsIDReopenOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDReopenOKFixKindEndOfLife
 	case FindingsPostFindingsIDReopenOKFixKindUnknown:
 		*s = FindingsPostFindingsIDReopenOKFixKindUnknown
 	default:
@@ -286389,6 +286413,8 @@ func (s *FindingsPostFindingsIDUnverifyOKFixKind) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDUnverifyOKFixKindRestart
 	case FindingsPostFindingsIDUnverifyOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDUnverifyOKFixKindNoneYet
+	case FindingsPostFindingsIDUnverifyOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDUnverifyOKFixKindEndOfLife
 	case FindingsPostFindingsIDUnverifyOKFixKindUnknown:
 		*s = FindingsPostFindingsIDUnverifyOKFixKindUnknown
 	default:
@@ -293587,6 +293613,8 @@ func (s *FindingsPostFindingsIDVerifyOKFixKind) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDVerifyOKFixKindRestart
 	case FindingsPostFindingsIDVerifyOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDVerifyOKFixKindNoneYet
+	case FindingsPostFindingsIDVerifyOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDVerifyOKFixKindEndOfLife
 	case FindingsPostFindingsIDVerifyOKFixKindUnknown:
 		*s = FindingsPostFindingsIDVerifyOKFixKindUnknown
 	default:
@@ -425833,6 +425861,8 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemFixKind) Decode(d *jx.Decoder) e
 		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindRestart
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet
+	case ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown
 	default:
@@ -427617,6 +427647,8 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind) Decode(d *jx
 		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindRestart
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown
 	default:
@@ -429052,6 +429084,8 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) Decode(d *jx.Decod
 		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown
 	default:
@@ -431308,6 +431342,8 @@ func (s *ReportsGetReportsDocumentOKSummaryFirstItemFixKind) Decode(d *jx.Decode
 		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindRestart
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet
+	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown
 	default:
@@ -436931,6 +436967,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind) Decode(d *jx.D
 		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindRestart
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown
 	default:
@@ -438715,6 +438753,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind) Dec
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindRestart
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown
 	default:
@@ -440150,6 +440190,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) Decode(d 
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown
 	default:
@@ -442406,6 +442448,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind) Decode(d *
 		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindRestart
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown
 	default:

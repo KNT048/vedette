@@ -900,7 +900,7 @@ export function useCoveredWhy() {
     const name = r.software?.name ?? t('possible.theSoftware')
     return d.kind === 'feature_update' ? t('possible.covered.unsupported', { software: name })
       : d.version ? t(d.raised ? 'possible.covered.toRaised' : 'possible.covered.to', { software: name, version: d.version })
-      : d.kind === 'none_yet' || d.kind === 'unknown' ? t('possible.covered.noFix', { software: name })
+      : d.kind === 'none_yet' || d.kind === 'end_of_life' || d.kind === 'unknown' ? t('possible.covered.noFix', { software: name })
       : t('possible.covered.update', { software: name })
   }
 }

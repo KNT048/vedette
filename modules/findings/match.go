@@ -427,6 +427,9 @@ type Vuln struct {
 	// RequiredAction is the exploited list's required action for the entry ("Apply updates per vendor instructions."); "" for a CVE
 	// on no list. Read only by fixKnown, for a row the entry's own key reaches.
 	RequiredAction string
+	// Unsupported: the CVE's record carries the CVE Program's unsupported-when-assigned tag (feeds UnsupportedWhenAssigned): the vendor
+	// no longer supported the product when the CVE was assigned. Read only for an entry on an exploited list (endOfLife).
+	Unsupported bool
 	// EvidenceAt is the latest date of the CVE's evidence of exploitation that the evidence itself states (feeds' EvidenceAt: an
 	// exploited list's date added, a qualifying exploited signal's or dated public exploit's first day, this network's latest
 	// intrusion alert naming it); zero when none. Past EvidenceAge the matcher opens nothing for it (evidenceAged, INV-14z).
@@ -703,6 +706,9 @@ type Match struct {
 	// affected. Only whether the product runs here is missing, so it is no version evidence (INV-4f): the CVE is asked about on the line
 	// (Unchecked.every), never a finding, until a person confirms it or a version typed on the line decides it.
 	every bool
+	// eol: the same match on an exploited entry that states its product end of life (Vuln.endOfLife, INV-4n): no fix will come, so
+	// the version would decide nothing either; it is a finding (versionBacked), never a question, and its fix is to replace the product.
+	eol bool
 	// everyRow: a version match on a row of every version (NVD's version-less row, the CVE record's "every version is affected"), which
 	// no version decides; byDistro: the distribution's own word on its package decided it (distroMatch). Read by sureOld.
 	everyRow, byDistro bool
@@ -886,7 +892,7 @@ func confirmedMatch(m Match) bool {
 // is below (Match.backed). NVD's list of every version on a line without a readable version (Match.every) is not: the product's name is
 // all that matched, and a name alone never opens a finding (INV-4f); the line is asked whether the product runs there.
 func versionBacked(m Match) bool {
-	return m.Basis != BasisProduct || m.backed
+	return m.Basis != BasisProduct || m.backed || m.eol
 }
 
 // Gap is, for a match MatchResult.NameOnly lists, why no version could be compared ("Vedette cannot compare version 15.2(4)M3 of …").
@@ -1962,8 +1968,8 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 	if out == outRuledOut && m.lineUnlisted { // no proof and no finding: the row is asked about (uncheckedRow)
 		return Match{lineUnlisted: true}, outNone
 	}
-	if out == outNotAffected || (out == outMatch || out == outQuestion) && m.bounded {
-		return m, out
+	if out == outNotAffected || (out == outMatch || out == outQuestion) && (m.bounded || m.eol) { // an end of life: NVD names the line
+		return m, out // itself (eolUnbounded reads its own rows only) and no version would decide it (INV-4n)
 	}
 	return Match{}, outNone
 }
@@ -1992,8 +1998,8 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 		return false
 	}
 	// NVD's rows name the line with a range that ends, or name the product for other systems only, whatever versions they list
-	// (INV-14vr)
-	return nvdNames(in, v, true) || in.ruledOutByRunningOn(&v)
+	// (INV-14vr), or name the line itself with no bound on an entry that states its product end of life (INV-4n)
+	return nvdNames(in, v, true) || in.ruledOutByRunningOn(&v) || eolReaches(in, v)
 }
 
 // nvdNames says whether an entry of NVD's list for v names the row's software (its CPE, name or alias, appliesTo) with a range
@@ -2415,6 +2421,10 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	// on a line without a version, "every version" is only what the rows state (statedEvery): a record row with no version beside a
 	// bounded row about the line leaves it to the version. decide's own answer (Match.everyRow, sureOld) is not touched.
 	askEvery := every && (!in.given || !versionKnown(in.ver)) && statedEvery(in, v, key)
+	// an exploited entry that states its product end of life, whose rows about the line state no bound: no version decides it and no
+	// fix will, so it is a finding whatever the line's version (INV-4n)
+	eolSaid, eolOK := v.endOfLife()
+	eolAll := tri == Unknown && eolOK && eolUnbounded(in, v, key)
 	if tri == No && proof == proofRange && !schemed && !isWin && agreed == "" && stated == nil && unlistedLine(in, v, key) {
 		proof, unlisted = proofNone, true
 	}
@@ -2465,7 +2475,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, agreed: agreed,
 			gate: gate, provedOn: strings.TrimSpace(in.ver), stated: stated != nil}
 		return m, outNotAffected
-	case tri == Unknown && !in.given && !askEvery && (versionDecides(in, v, key) || schemeDecides(a, s, in, v)) && ps.ask != askPlatform:
+	case tri == Unknown && !in.given && !askEvery && !eolAll && (versionDecides(in, v, key) || schemeDecides(a, s, in, v)) && ps.ask != askPlatform:
 		// (a platform question comes first: "Another system" settles it in one click, without the version)
 		return Match{}, outNeedVersion // One "add the version" item per software, not one finding per CVE
 		// #939: no NVD entry for the row gives a version, so adding one would decide nothing: a product match, which
@@ -2532,6 +2542,12 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		if n := foldNote(in, v); n != "" { // only a kind fold of the line's names reaches NVD's rows: how NVD writes the product
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " " + n)
 		}
+	case eolAll: // end of life stated, no row about the line bounded: a finding, the replacement its fix (FixOf)
+		m.eol, m.everyRow, m.Severity = true, true, SeverityHigh
+		if v.Ransomware || v.EPSS >= 0.5 {
+			m.Severity = SeverityCritical
+		}
+		m.Evidence.Summary = eolSummary(name, sw, v, eolSaid)
 	case askEvery: // no version read (#939: also one Vedette cannot read), every version listed:
 		// the name alone, never a finding (versionBacked); the line is asked whether the product runs there (everyAsked)
 		m.every = true

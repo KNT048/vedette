@@ -139,7 +139,7 @@ export function FixFirst({ v, f }: { v: View; f: FindingDetail | undefined }) {
       ) : null}
       {f?.kev?.required_action ? <p className="max-w-prose text-meta text-muted">{t('todo.cisaAsks', { source: f.kev.source === 'vulncheck-kev' ? 'VulnCheck KEV' : 'CISA' })} <span lang="en">{f.kev.required_action}</span></p> : null}
       {v.fix.url ? (
-        <Button asChild size="sm" className="w-fit"><a href={v.fix.url} target="_blank" rel="noopener noreferrer">{t(v.fix.kind === 'none_yet' || v.fix.kind === 'unknown' ? 'fixLine.advisory' : 'fixLine.notes')}<ExternalLink aria-hidden /></a></Button>
+        <Button asChild size="sm" className="w-fit"><a href={v.fix.url} target="_blank" rel="noopener noreferrer">{t(v.fix.kind === 'none_yet' || v.fix.kind === 'end_of_life' || v.fix.kind === 'unknown' ? 'fixLine.advisory' : 'fixLine.notes')}<ExternalLink aria-hidden /></a></Button>
       ) : <span className="text-meta"><FixLink fix={v.fix} cve={v.cve} /></span>}
     </div>
   )

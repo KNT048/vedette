@@ -1357,7 +1357,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   version (INV-4k), and a CVE a safe check reads (`HasTemplate`: the scan plans its checks from the findings).
   `TestEveryVersion_ALineWithoutAReadableVersionOpensNoFinding`, `TestEveryVersion_AnEarlierFindingIsNameOnlyNow`,
   `TestEveryVersion_TypingAVersionMakesTheFinding`, `TestEveryVersion_AnOldCVEIsStillAsked`, `TestEveryVersion_EachLineIsAskedAbout`,
-  `TestEveryVersion_ConfirmingItRunsHereMakesTheFinding`.
+  `TestEveryVersion_ConfirmingItRunsHereMakesTheFinding`. Exception: an exploited entry that states its product end of life (INV-4n).
 - **INV-4g** A question is asked only when an answer can change the verdict. A CVE on no exploited list is compared only with a
   version the device or a person gives (its agent, its SNMP answer, the network OS release it states over SNMP or LLDP, also when
   another source recorded that very release, the firmware it states on its management interface (the reading's stated mark,
@@ -1470,6 +1470,22 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestFixedIn_TheNotationOrdersTheFixChoice`, `TestGate_ANotationRowsProofUsesTheNotation`, `TestGate_AFixInANotationEndsAtTheNextLine`,
   `TestMatch_AnIncludedEndWithoutItsBuildIsTheReleasesLastBuild`, `TestMatch_ATextOffTheNotationKeepsTheGenericMatch`,
   `TestMatch_BrotherModelLetterIsNotABranch`, `TestMatch_BrotherRecordRowReadsAgainstTheDevicesFirmware`.
+- **INV-4n** An exploited product at its end of life is a finding, its fix the replacement. An entry on an exploited list states its
+  product end of life when its required action has a sentence that begins with a wording of `content/catalog/end-of-life.json` (CISA's "The
+  impacted product is end-of-life ...", "... could be end-of-life ...", "All associated hardware revisions have reached their end-of-life";
+  data, one row per wording, never code per maker; a part of the entry, a condition or some releases only is no row), or its CVE record
+  carries the CVE Program's unsupported-when-assigned tag (`Vuln.Unsupported`, feeds `UnsupportedWhenAssigned`). When the rows that name the
+  line itself (`entryFor`'s own, never a row only the entry's key reaches) state no bound (every version, or no version at all on an
+  operating system or firmware row: NVD's "-" for a model's firmware it lists no releases of; an application's "-" row is no such
+  statement, Flash Player's entries list Edge so) and none decides (`decide` Unknown), the match is a finding (`Match.eol`,
+  `versionBacked`), on a line without a version too and through NVD's rows when the entry's key names no line (`eolReaches` in
+  `nvdReaches`): no version decides it and no fix will. It is the one exception to INV-4f's "no finding on the name alone" and to its
+  "nothing about a line without a version is told": the finding follows the finding rules (urgency, notices, the age rule's
+  `confirmedMatch`), never the reporting window's sure-only read (`Match.everyRow`). Its evidence quotes the statement and says to replace
+  the product (hedged when the list says "could be"). A row that bounds the versions leaves the version to decide, as on any entry. The fix
+  of every finding of such an entry on a line its key or its own unbounded rows name, that names no release, is `end_of_life` (`FixOf`:
+  a release that fixes it stays the fix).
+  `TestEndOfLife_*`, `TestWiringEndOfLifeOpensAFindingOnAVersionlessLine` (cmd/vedette).
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
   states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person
   set: `nothingToCheck`) has one `nothing_to_check` question. A passive family hint (a DHCP or browse "Microsoft Windows", an mDNS

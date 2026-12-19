@@ -29,7 +29,8 @@ async function start() {
       if (DEMO) (await import('./demo/mocks')).prepareDemo(worker)
       // BASE_URL: the demo is served below a path (https://<owner>.github.io/vedette/), and so is its worker script.
       await worker.start({ onUnhandledFrame: 'bypass', quiet: true, serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` } })
-    } catch {
+    } catch (err) {
+      console.error('The preview could not start its sample-data worker:', err) // the cause stays in the console: a blocked worker and a broken mock look the same on the page
       // No service worker (a private window, a browser that blocks it) and the preview cannot run: say so instead of showing a blank page.
       const p = document.createElement('p')
       p.style.cssText = 'max-width:36rem;margin:4rem auto;padding:0 1rem;font:16px/1.5 system-ui,sans-serif'

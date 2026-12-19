@@ -394,7 +394,7 @@ func (o *Ops) readNet(ctx context.Context) (any, error) {
 		lctx, cancel := context.WithTimeout(ctx, spanReadTimeout)
 		defer cancel()
 		look = o.newOwnerLook(lctx)
-		look.maxStale = roleCacheAge
+		look.fromMemo = true
 	}
 	st.Consent = o.consentView()
 	st.NetDrift = o.netDrift(ifaces)

@@ -759,6 +759,8 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 	if fs != fileOK || shaHex(text) != p.NewSHA || !ok {
 		return errToolInvalid
 	}
+	defer o.settleNetReads(ctx) // after the unlock below: GET net serves the profile this change wrote
+	defer o.forgetOwners()
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
 	if p.Tool == toolIfupdown {
@@ -962,7 +964,7 @@ func (o *Ops) trialOfDisk() (netPending, bool) {
 // toolConfig is the management card's settings for GET state/net on a box in the state "tool": the new settings while a change of it
 // waits for confirmation, else the tool's (the stanza; NetworkManager's profile, read with nmcli). A profile nmcli does not answer
 // for, or one the host cannot carry, turns the view into "recorded" (nm_profile), as net.apply would refuse it.
-func (o *Ops) toolConfig(ctx context.Context, ifaces []HostIface, view *api.NetManagement) (NetplanMgmt, bool) {
+func (o *Ops) toolConfig(_ context.Context, ifaces []HostIface, view *api.NetManagement) (NetplanMgmt, bool) {
 	if p, ps := o.loadPending(); ps == pendOK && p.Tool != "" {
 		if m, ok := p.New.mgmt(p.Card); ok {
 			return m, true
@@ -975,7 +977,7 @@ func (o *Ops) toolConfig(ctx context.Context, ifaces []HostIface, view *api.NetM
 	if t.Kind == toolIfupdown {
 		return t.Cur, true
 	}
-	cur, detail, err := o.nmProfile(ctx, t.Card, t.UUID)
+	cur, detail, err := o.lastNMProfile(t.Card, t.UUID) // GET net runs no program (NET-1): the upkeep reads it
 	if err != nil || detail != "" {
 		if detail == "" {
 			detail = "nmcli"

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -39,5 +41,33 @@ func TestPrintTimesReadsACILog(t *testing.T) {
 	}
 	if _, err := testTimes(testTimeTSV); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A split test runs in a shard of its own: its weight row exists, the package it belongs to exists, and the skip pattern that the
+// package's own run passes matches it and nothing else.
+func TestSplitTestsHaveWeightsAndASkipPattern(t *testing.T) {
+	t.Parallel()
+	times, err := testTimes(testTimeTSV)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := printSplits(&out, true); err != nil {
+		t.Fatal(err)
+	}
+	for pkgName, test := range splitTests {
+		if _, ok := times[splitPath(pkgName, test)]; !ok {
+			t.Errorf("testtime.tsv has no row for the split test %s of %s", test, pkgName)
+		}
+		if _, ok := times[pkgName]; !ok {
+			t.Errorf("testtime.tsv has no row for the package %s of the split test %s", pkgName, test)
+		}
+		if !strings.Contains(out.String(), test) {
+			t.Errorf("skip pattern %q lacks %s", out.String(), test)
+		}
+		if _, err := os.Stat(filepath.Join("..", "..", relPath(pkgName))); err != nil {
+			t.Errorf("split test package %s: %v", pkgName, err)
+		}
 	}
 }

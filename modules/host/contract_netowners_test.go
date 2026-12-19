@@ -485,3 +485,20 @@ func TestContract_NetOwners_ClearingTheCardAfterASwitchAlsoRemovesTheEarlierOwne
 		}
 	}
 }
+
+// GET net is a read: it runs no program (NET-1), however long ago the upkeep last looked at NetworkManager.
+func TestContract_NetOwners_GetNetRunsNoProgramAndServesWhatTheUpkeepRead(t *testing.T) {
+	t.Parallel()
+	h := startHeal(t, func(h *healEnv) { nmBox(h); h.putIntent(t, intentText(eth1Intent)) })
+	h.settle(t)
+	h.clock.Advance(time.Hour) // far past any cache age
+	calls := len(h.m.AllCalls())
+	st := spanState(t, h.sysEnv)
+	spanState(t, h.sysEnv)
+	if after := h.m.AllCalls()[calls:]; len(after) != 0 {
+		t.Fatalf("GET net ran %v", after)
+	}
+	if os := st.SpanOS; os == nil || os.Owner != api.NetSpanOwnerNM {
+		t.Fatalf("span_os %+v", st.SpanOS)
+	}
+}

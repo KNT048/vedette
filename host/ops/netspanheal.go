@@ -166,8 +166,11 @@ func (o *Ops) recordSpanIntent(ctx context.Context, card, by string, anyway bool
 // spanLoop looks at once, then after every spanWait, until ctx ends.
 func (o *Ops) spanLoop(ctx context.Context) {
 	for {
+		gen := o.nmGen()
 		o.fillBaselineMgmt() // a record made before the box had its connection learns it at the first look that sees one
 		o.reconcileSpan(ctx)
+		dirty := o.netDirty.Swap(false)
+		o.refreshNetReads(ctx, dirty || o.nmGen() == gen) // what GET net reads and may not run itself; NetworkManager only if this tick's look did not
 		if !o.spanWait(ctx) {
 			return
 		}
@@ -193,6 +196,7 @@ func (o *Ops) setSpanOS(status, reason, card, mac string) {
 // setSpanOSAt is setSpanOS for a write of the upkeep: since is the time of the write even when the status does not change, so a
 // reader can tell a second repair from the first.
 func (o *Ops) setSpanOSAt(status, reason, card, mac string) {
+	defer o.forgetOwners() // a write of the upkeep: GET net must not keep the old owner
 	o.spanOS.Store(&api.NetSpanOS{Status: status, Reason: reason, Since: o.d.Now().UTC().Format(time.RFC3339), Card: card, MAC: mac, Owner: o.ownerNow()})
 }
 
@@ -223,7 +227,6 @@ func (o *Ops) reconcileSpan(ctx context.Context) {
 		return // net.span or net.apply is writing it: the next look sees the result
 	}
 	defer o.spanMu.Unlock()
-	defer o.forgetOwners()
 	if o.spanByNetplan() {
 		o.spanOS.Store(nil) // the host manages the network: the SPAN card is netplan's
 		o.spanOwner.Store("")

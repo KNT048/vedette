@@ -58,7 +58,10 @@ type DeviceCheck struct {
 	CheckedAt *string `json:"checked_at"`
 	Late      bool    `json:"late"`
 	Muted     bool    `json:"muted"`
-	Reason    *string `json:"reason"`
+	// MissingData names the vulnerability sources (feed ids) behind the state: the ones a waiting_data device still waits for, or the
+	// ones a checked device was checked without because the box gave up on them. Empty otherwise.
+	MissingData []string `json:"missing_data"`
+	Reason      *string  `json:"reason"`
 }
 
 // checkReading is what a match could read of a device: readable says a software line with a version reached the catalogue (the match's
@@ -137,6 +140,9 @@ func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, versi
 	}
 	switch {
 	case row == nil && !dataReady: // nothing can be matched before the first load of the vulnerability data
+		c.State = CheckWaitingData
+	case !dataReady && waiting.IsZero() && !row.failed && row.readable && !versionWaits:
+		// matched against data that was not all there yet: "no CVE found" proves nothing until the feeds loaded once
 		c.State = CheckWaitingData
 	case !waiting.IsZero():
 		c.State = CheckChecking
@@ -239,7 +245,12 @@ func (s *Service) deviceChecks(ctx context.Context, only []string, versionWaits 
 		}
 	}
 	dataReady := true // no source of the data to wait for, or it cannot be read: never "waiting" for good
-	if s.cfg.DataReady != nil {
+	var dataWaiting, dataGaveUp []string
+	if s.cfg.DataLoad != nil {
+		if w, g, err := s.cfg.DataLoad(ctx); err == nil {
+			dataReady, dataWaiting, dataGaveUp = len(w) == 0, w, g
+		}
+	} else if s.cfg.DataReady != nil {
 		if ok, err := s.cfg.DataReady(ctx); err == nil {
 			dataReady = ok
 		}
@@ -247,7 +258,17 @@ func (s *Service) deviceChecks(ctx context.Context, only []string, versionWaits 
 	now, passes := s.now(), int(s.passes.Load())
 	out := make(map[string]DeviceCheck, len(mine))
 	for _, id := range mine {
-		out[id] = checkOf(have[id], waiting[id], passes, dataReady, versionWaits[id], now)
+		c := checkOf(have[id], waiting[id], passes, dataReady, versionWaits[id], now)
+		switch c.State {
+		case CheckWaitingData:
+			c.MissingData = dataWaiting
+		case CheckChecked:
+			c.MissingData = dataGaveUp
+		}
+		if c.MissingData == nil {
+			c.MissingData = []string{}
+		}
+		out[id] = c
 	}
 	return out, nil
 }

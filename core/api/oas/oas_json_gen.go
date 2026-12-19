@@ -322776,6 +322776,16 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Late)
 	}
 	{
+		if s.MissingData != nil {
+			e.FieldStart("missing_data")
+			e.ArrStart()
+			for _, elem := range s.MissingData {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("muted")
 		e.Bool(s.Muted)
 	}
@@ -322789,12 +322799,13 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryDevicesIDOKCheck = [5]string{
+var jsonFieldsNameOfInventoryGetInventoryDevicesIDOKCheck = [6]string{
 	0: "checked_at",
 	1: "late",
-	2: "muted",
-	3: "reason",
-	4: "state",
+	2: "missing_data",
+	3: "muted",
+	4: "reason",
+	5: "state",
 }
 
 // Decode decodes InventoryGetInventoryDevicesIDOKCheck from json.
@@ -322828,8 +322839,27 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"late\"")
 			}
+		case "missing_data":
+			if err := func() error {
+				s.MissingData = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.MissingData = append(s.MissingData, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"missing_data\"")
+			}
 		case "muted":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.Muted = bool(v)
@@ -322841,7 +322871,7 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"muted\"")
 			}
 		case "reason":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -322851,7 +322881,7 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "state":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -322870,7 +322900,7 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -328267,6 +328297,16 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) encodeFields(e *jx.Encode
 		e.Bool(s.Late)
 	}
 	{
+		if s.MissingData != nil {
+			e.FieldStart("missing_data")
+			e.ArrStart()
+			for _, elem := range s.MissingData {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("muted")
 		e.Bool(s.Muted)
 	}
@@ -328280,12 +328320,13 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) encodeFields(e *jx.Encode
 	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryDevicesOKItemsItemCheck = [5]string{
+var jsonFieldsNameOfInventoryGetInventoryDevicesOKItemsItemCheck = [6]string{
 	0: "checked_at",
 	1: "late",
-	2: "muted",
-	3: "reason",
-	4: "state",
+	2: "missing_data",
+	3: "muted",
+	4: "reason",
+	5: "state",
 }
 
 // Decode decodes InventoryGetInventoryDevicesOKItemsItemCheck from json.
@@ -328319,8 +328360,27 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"late\"")
 			}
+		case "missing_data":
+			if err := func() error {
+				s.MissingData = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.MissingData = append(s.MissingData, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"missing_data\"")
+			}
 		case "muted":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.Muted = bool(v)
@@ -328332,7 +328392,7 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"muted\"")
 			}
 		case "reason":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -328342,7 +328402,7 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "state":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -328361,7 +328421,7 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) Decode(d *jx.Decoder) err
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

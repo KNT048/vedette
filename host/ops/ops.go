@@ -241,6 +241,7 @@ type Ops struct {
 	spanMu        sync.Mutex
 	spanHealing   atomic.Bool
 	spanOS        atomic.Pointer[api.NetSpanOS]
+	netDirty      atomic.Bool // what GET net serves from nmcli must be read again
 	spanBadLogged atomic.Bool
 	networkKept   atomic.Bool // ReleaseNetwork found the keep-network marker and kept the host's own files
 	spanContested atomic.Bool // the flap guard stopped the upkeep in this process (the intent file could not keep it)

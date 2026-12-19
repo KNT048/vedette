@@ -27,7 +27,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: ci changes | ci revert-guard [BASE] | ci shard I N [cached|uncached] | ci times LOG | ci flaky RUN_URL PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS | ci skip")
+		return fmt.Errorf("usage: ci changes | ci revert-guard [BASE] | ci shard I N [cached|uncached|heavy] | ci splits [skip] | ci times LOG | ci flaky RUN_URL PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS | ci skip")
 	}
 	switch args[0] {
 	case "changes":
@@ -35,8 +35,8 @@ func run(args []string) error {
 	case "revert-guard":
 		return revertGuard(args[1:])
 	case "shard":
-		if len(args) != 3 && (len(args) != 4 || (args[3] != "cached" && args[3] != "uncached")) {
-			return fmt.Errorf("usage: ci shard I N [cached|uncached]")
+		if len(args) != 3 && (len(args) != 4 || (args[3] != "cached" && args[3] != "uncached" && args[3] != "heavy")) {
+			return fmt.Errorf("usage: ci shard I N [cached|uncached|heavy]")
 		}
 		i, e1 := strconv.Atoi(args[1])
 		n, e2 := strconv.Atoi(args[2])
@@ -48,6 +48,8 @@ func run(args []string) error {
 			mode = args[3]
 		}
 		return shardCmd(i, n, mode)
+	case "splits":
+		return printSplits(os.Stdout, len(args) == 2 && args[1] == "skip")
 	case "flaky":
 		if len(args) != 6 {
 			return fmt.Errorf("usage: ci flaky RUN_URL GO_TEST_RESULT PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS")
@@ -147,6 +149,40 @@ type pkg struct {
 var testTimeTSV string
 
 const modulePath = "github.com/knt048/vedette"
+
+// splitTests are tests that weigh as much as the rest of their package together (a package is the unit of a shard, so one such test
+// fixes the shortest the slowest shard can be). Each runs in a shard of its own, as `go test PKG -run ^TEST$`, and the package's own
+// run skips it. testtime.tsv holds a row for each ("cmd/vedette@TestX": its seconds, written by hand) and the package's row is what
+// is left of it. The default shard split of `ci shard I N` lists the packages only; "heavy" lists the split tests of the shard.
+var splitTests = map[string]string{
+	modulePath + "/cmd/vedette": "TestRecogOnOffReplayIsByteIdentical",
+}
+
+// splitPath is the name a split test has in the weights: the package, an @, the test.
+func splitPath(pkgPath, test string) string { return pkgPath + "@" + test }
+
+// printSplits prints "package<TAB>test" for every split test, or with skip a regular expression that matches them all (what the
+// runs of the packages pass to go test -skip, "^$" when there are none).
+func printSplits(w io.Writer, skip bool) error {
+	var names []string
+	for _, p := range slices.Sorted(maps.Keys(splitTests)) {
+		if !skip {
+			if _, err := fmt.Fprintf(w, "%s\t%s\n", p, splitTests[p]); err != nil {
+				return err
+			}
+		}
+		names = append(names, splitTests[p])
+	}
+	if skip {
+		if len(names) == 0 {
+			_, err := fmt.Fprintln(w, "^$")
+			return err
+		}
+		_, err := fmt.Fprintf(w, "^(%s)$\n", strings.Join(names, "|"))
+		return err
+	}
+	return nil
+}
 
 // testTimes reads testtime.tsv: seconds of go test -race per package (path relative to the module, "." for the root).
 func testTimes(tsv string) (map[string]float64, error) {
@@ -276,6 +312,13 @@ func shardCmd(i, n int, mode string) error {
 		}
 		imports[path] = strings.Fields(f[2])
 	}
+	for _, p := range slices.Sorted(maps.Keys(splitTests)) {
+		v := splitPath(p, splitTests[p])
+		if _, ok := times[v]; !ok || !slices.Contains(paths, p) {
+			return fmt.Errorf("split test %s: testtime.tsv has no row %q or the package is gone", splitTests[p], relPath(v))
+		}
+		paths = append(paths, v)
+	}
 	pkgs := weigh(paths, bytesOf, times)
 	mine := Shard(pkgs, i, n)
 	if len(mine) == 0 {
@@ -287,14 +330,18 @@ func shardCmd(i, n int, mode string) error {
 			return fmt.Errorf("git diff %s: %w", base, err)
 		}
 		if affected, all := Affected(changed, dirs, imports); !all {
-			mine = slices.DeleteFunc(mine, func(p string) bool { return !affected[p] })
+			mine = slices.DeleteFunc(mine, func(p string) bool { base, _, _ := strings.Cut(p, "@"); return !affected[base] })
 			fmt.Fprintf(os.Stderr, "ci shard %d/%d: %d packages the change since %s reaches\n", i, n, len(mine), base)
 		} else {
 			fmt.Fprintf(os.Stderr, "ci shard %d/%d: a changed path lies in no package; every package runs\n", i, n)
 		}
 	}
 	for _, p := range mine {
-		if mode == "" || (mode == "uncached") == slices.Contains(uncached, p) {
+		if base, test, split := strings.Cut(p, "@"); split {
+			if mode == "heavy" {
+				fmt.Printf("%s\t%s\n", base, test)
+			}
+		} else if mode != "heavy" && (mode == "" || (mode == "uncached") == slices.Contains(uncached, p)) {
 			fmt.Println(p)
 		}
 	}

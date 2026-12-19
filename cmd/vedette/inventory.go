@@ -315,7 +315,7 @@ func (f findingCounts) DeviceBadges(ctx context.Context, ids []string) (map[stri
 		risks[id] = inventory.Risk{Code: st.Code, Count: st.Count}
 	}
 	for id, c := range cm {
-		checks[id] = inventory.DeviceCheck{State: c.State, CheckedAt: c.CheckedAt, Late: c.Late, Muted: c.Muted, Reason: c.Reason}
+		checks[id] = inventory.DeviceCheck{State: c.State, CheckedAt: c.CheckedAt, Late: c.Late, Muted: c.Muted, Reason: c.Reason, MissingData: c.MissingData}
 	}
 	return risks, checks, nil
 }

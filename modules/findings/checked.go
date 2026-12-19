@@ -259,8 +259,8 @@ func lineDetection(a Asset, lines map[string]line, sw string, v Vuln, origin str
 	case src == "agent" || src == SourceSNMP:
 		d.Basis, d.Verified = DetectDeviceVersion, VerifiedDevice
 		ev.Source = src
-	case l.sw.stated:
-		d.Basis = DetectDeviceVersion
+	case ownWordSource(l.sw.Source) || ownWordRow(l.sw):
+		d.Basis = DetectDeviceVersion // the device's own word, not confirmed by itself
 	default:
 		d.Basis = DetectBannerVersion
 	}

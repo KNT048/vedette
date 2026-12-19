@@ -26,7 +26,7 @@ type ScanScope = NonNullable<DeviceRow['scan_scope']>
 import { KINDS } from './types'
 import { cidrRange, hasHostBits, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from './validate'
 import { badUserName, declaredSoftwareOnly, nameOf, neverSeen } from './nameOf'
-import { deviceRisk, exploitedFindingsOf } from '@/features/findings/mocks'
+import { deviceRisk, exploitedFindingsOf } from '@/features/findings/modelMocks'
 import { deviceCheck } from '@/features/findings/checkMocks'
 import { applyPlatform } from '@/features/findings/modelMocks'
 import { DEVICE_STATUSES } from '@/lib/statusCodes'
@@ -241,7 +241,9 @@ export function ensureBox() {
 }
 function allAssets(): Asset[] { ensureBox(); return assetsStore.get() }
 // The box exists as soon as the mock starts, so the home page and Findings see findings on the box without opening Devices first. Tests call ensureBox themselves.
-if (import.meta.env.MODE !== 'test') ensureBox()
+// Seeded after the module graph has loaded, not while it loads: the matcher it calls (mocks/match.ts) is in a cycle with this file, and
+// run at load it read the exploited list before that module had defined it ("X is not iterable" when a clean install opened the preview).
+if (import.meta.env.MODE !== 'test') queueMicrotask(ensureBox)
 
 function derive(a: Asset): StoredObs[] {
   const out: StoredObs[] = []

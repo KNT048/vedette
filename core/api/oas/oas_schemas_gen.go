@@ -108705,33 +108705,53 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOK) SetChecks(val []FindingsGetFi
 }
 
 // The one AI check of a product and version line a device states whose first match found no CVE: asked
-// once per product and version, shared by every device with the same pair, never again for a feed
-// update.
+// once per product and release line, shared by every device with the same pair (a device that joins a
+// line reads the state of that one question, whichever device it was asked for), never again for a
+// feed update.
 type FindingsGetFindingsDevicesIDFirstMatchOKChecksItem struct {
 	// When the AI answered; null while it has not.
 	At NilDateTime `json:"at"`
 	// The CVEs the AI named for this version, with what Vedette made of each; the AI never opens a finding
 	// itself.
 	Cves []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem `json:"cves"`
+	// Failed only: Vedette does not ask again by itself. request_refused and bad_format are asked once
+	// more after the next Vedette update; request_refused also when an administrator changes the AI
+	// settings; any failure when an administrator routes another AI model to the task.
+	Final bool `json:"final"`
 	// The line as the device states it ("Grandstream Desk Phone Firmware").
 	Line string `json:"line"`
 	// Linked, compared, already_linked: the NVD name kept (vendor:product as a CPE writes them); null
 	// otherwise.
 	Name NilString `json:"name"`
+	// Waiting or failed: the earliest time Vedette asks again. null when it asks at its next pass, when
+	// wait has no time, or when final.
+	NextAt NilDateTime `json:"next_at"`
 	// Not_in_dictionary, already_linked: the name the AI gave; null otherwise.
 	Said NilString `json:"said"`
 	// Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed
-	// = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD
-	// product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared
-	// under that name too (only opens findings, labelled as the AI's, undone by Not this product);
-	// compared = the AI named a name Vedette already compared the line under; unknown = the AI named no
-	// product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing
-	// was kept; already_linked = the AI linked this version to the name in said, but an earlier check
-	// already linked the product to the name in name, which stays: a later answer never replaces or closes
-	// what the first link opened.
+	// = its last call gave nothing Vedette could keep (why says what; next_at, wait and final say when it
+	// is asked again); linked = the AI's NVD product name is in NVD's CPE dictionary and is kept for the
+	// product: every line of it is compared under that name too (only opens findings, labelled as the
+	// AI's, undone by Not this product); compared = the AI named a name Vedette already compared the line
+	// under; unknown = the AI named no product; not_in_dictionary = NVD's CPE dictionary has no product of
+	// the name the AI gave, so nothing was kept; already_linked = the AI linked this version to the name
+	// in said, but an earlier check already linked the product to the name in name, which stays: a later
+	// answer never replaces or closes what the first link opened.
 	State FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState `json:"state"`
 	// Its version.
 	Version string `json:"version"`
+	// Waiting or failed: what holds the next call now. provider_held = the AI provider refused a
+	// background call before it answered, so they wait until next_at; reads_used = today's automatic AI
+	// reads (or the identifications' share of them) are used, back at next_at; budget_paused = this
+	// month's AI budget for background jobs is used (no time). null when nothing holds it but its own wait
+	// after a failure.
+	Wait NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait `json:"wait"`
+	// Failed only: what went wrong with the last call. request_refused = the AI provider refused the
+	// request Vedette sent (the AI gave no answer); bad_format = the answer was not in the format Vedette
+	// asked for; answer_unusable = the answer was cut off, over a limit, declined by the model or not
+	// kept; hook_refused = a hook in Settings, AI stopped the question; ai_failed = the provider did not
+	// answer in time or failed. null otherwise.
+	Why NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy `json:"why"`
 }
 
 // GetAt returns the value of At.
@@ -108744,6 +108764,11 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetCves() []Finding
 	return s.Cves
 }
 
+// GetFinal returns the value of Final.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetFinal() bool {
+	return s.Final
+}
+
 // GetLine returns the value of Line.
 func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetLine() string {
 	return s.Line
@@ -108752,6 +108777,11 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetLine() string {
 // GetName returns the value of Name.
 func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetName() NilString {
 	return s.Name
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetNextAt() NilDateTime {
+	return s.NextAt
 }
 
 // GetSaid returns the value of Said.
@@ -108769,6 +108799,16 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetVersion() string
 	return s.Version
 }
 
+// GetWait returns the value of Wait.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetWait() NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait {
+	return s.Wait
+}
+
+// GetWhy returns the value of Why.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetWhy() NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy {
+	return s.Why
+}
+
 // SetAt sets the value of At.
 func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetAt(val NilDateTime) {
 	s.At = val
@@ -108779,6 +108819,11 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetCves(val []Findi
 	s.Cves = val
 }
 
+// SetFinal sets the value of Final.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetFinal(val bool) {
+	s.Final = val
+}
+
 // SetLine sets the value of Line.
 func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetLine(val string) {
 	s.Line = val
@@ -108787,6 +108832,11 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetLine(val string)
 // SetName sets the value of Name.
 func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetName(val NilString) {
 	s.Name = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetNextAt(val NilDateTime) {
+	s.NextAt = val
 }
 
 // SetSaid sets the value of Said.
@@ -108802,6 +108852,16 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetState(val Findin
 // SetVersion sets the value of Version.
 func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetVersion(val string) {
 	s.Version = val
+}
+
+// SetWait sets the value of Wait.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetWait(val NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) {
+	s.Wait = val
+}
+
+// SetWhy sets the value of Why.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetWhy(val NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) {
+	s.Why = val
 }
 
 type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem struct {
@@ -108884,14 +108944,14 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) Unmars
 }
 
 // Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed
-// = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD
-// product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared
-// under that name too (only opens findings, labelled as the AI's, undone by Not this product);
-// compared = the AI named a name Vedette already compared the line under; unknown = the AI named no
-// product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing
-// was kept; already_linked = the AI linked this version to the name in said, but an earlier check
-// already linked the product to the name in name, which stays: a later answer never replaces or closes
-// what the first link opened.
+// = its last call gave nothing Vedette could keep (why says what; next_at, wait and final say when it
+// is asked again); linked = the AI's NVD product name is in NVD's CPE dictionary and is kept for the
+// product: every line of it is compared under that name too (only opens findings, labelled as the
+// AI's, undone by Not this product); compared = the AI named a name Vedette already compared the line
+// under; unknown = the AI named no product; not_in_dictionary = NVD's CPE dictionary has no product of
+// the name the AI gave, so nothing was kept; already_linked = the AI linked this version to the name
+// in said, but an earlier check already linked the product to the name in name, which stays: a later
+// answer never replaces or closes what the first link opened.
 type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState string
 
 const (
@@ -108962,6 +109022,116 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) UnmarshalText(
 		return nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait string
+
+const (
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitProviderHeld FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait = "provider_held"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed    FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait = "reads_used"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait = "budget_paused"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait values.
+func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) AllValues() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait {
+	return []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait{
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitProviderHeld,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitProviderHeld:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait(data) {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitProviderHeld:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitProviderHeld
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitReadsUsed
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWaitBudgetPaused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy string
+
+const (
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRequestRefused FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "request_refused"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyBadFormat      FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "bad_format"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAnswerUnusable FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "answer_unusable"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused    FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "hook_refused"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed       FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy = "ai_failed"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy values.
+func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) AllValues() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy {
+	return []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy{
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRequestRefused,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyBadFormat,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAnswerUnusable,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRequestRefused:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyBadFormat:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAnswerUnusable:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy(data) {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRequestRefused:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyRequestRefused
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyBadFormat:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyBadFormat
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAnswerUnusable:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAnswerUnusable
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyHookRefused
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhyAiFailed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -183857,10 +184027,14 @@ type InventoryGetInventoryCatalogOKItemsItem struct {
 	// Number of the product vulnerabilities ever exploited in the wild (CISA KEV).
 	KevCves int `json:"kev_cves"`
 	// Device type (content/devicetypes/types.json).
-	Kind        InventoryGetInventoryCatalogOKItemsItemKind `json:"kind"`
-	Product     string                                      `json:"product"`
-	Vendor      string                                      `json:"vendor"`
-	VersionHint string                                      `json:"version_hint"`
+	Kind InventoryGetInventoryCatalogOKItemsItemKind `json:"kind"`
+	// The maker as people write it ("HP", "Ubiquiti"): what the picker shows. The vendor itself when it is
+	// already written so.
+	Maker   string `json:"maker"`
+	Product string `json:"product"`
+	// The vendor as the product's match key writes it (NVD's "ui" for Ubiquiti); saved with the product.
+	Vendor      string `json:"vendor"`
+	VersionHint string `json:"version_hint"`
 }
 
 // GetCategory returns the value of Category.
@@ -183891,6 +184065,11 @@ func (s *InventoryGetInventoryCatalogOKItemsItem) GetKevCves() int {
 // GetKind returns the value of Kind.
 func (s *InventoryGetInventoryCatalogOKItemsItem) GetKind() InventoryGetInventoryCatalogOKItemsItemKind {
 	return s.Kind
+}
+
+// GetMaker returns the value of Maker.
+func (s *InventoryGetInventoryCatalogOKItemsItem) GetMaker() string {
+	return s.Maker
 }
 
 // GetProduct returns the value of Product.
@@ -183936,6 +184115,11 @@ func (s *InventoryGetInventoryCatalogOKItemsItem) SetKevCves(val int) {
 // SetKind sets the value of Kind.
 func (s *InventoryGetInventoryCatalogOKItemsItem) SetKind(val InventoryGetInventoryCatalogOKItemsItemKind) {
 	s.Kind = val
+}
+
+// SetMaker sets the value of Maker.
+func (s *InventoryGetInventoryCatalogOKItemsItem) SetMaker(val string) {
+	s.Maker = val
 }
 
 // SetProduct sets the value of Product.
@@ -239588,6 +239772,96 @@ func (o NilFindingsGetFindingsCoverageOKUnjudged) Get() (v FindingsGetFindingsCo
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsCoverageOKUnjudged) Or(d FindingsGetFindingsCoverageOKUnjudged) FindingsGetFindingsCoverageOKUnjudged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait returns new NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait with value set to v.
+func NewNilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait(v FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait {
+	return NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait is nullable FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait.
+type NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait struct {
+	Value FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) SetTo(v FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) Get() (v FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) Or(d FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy returns new NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy with value set to v.
+func NewNilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy(v FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy {
+	return NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy is nullable FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy.
+type NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy struct {
+	Value FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) SetTo(v FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) Get() (v FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) Or(d FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy {
 	if v, ok := o.Get(); ok {
 		return v
 	}

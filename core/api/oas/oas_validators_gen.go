@@ -60429,6 +60429,42 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Wait.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "wait",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Why.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "why",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -60509,6 +60545,36 @@ func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) Validate() erro
 	case "not_in_dictionary":
 		return nil
 	case "already_linked":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWait) Validate() error {
+	switch s {
+	case "provider_held":
+		return nil
+	case "reads_used":
+		return nil
+	case "budget_paused":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) Validate() error {
+	switch s {
+	case "request_refused":
+		return nil
+	case "bad_format":
+		return nil
+	case "answer_unusable":
+		return nil
+	case "hook_refused":
+		return nil
+	case "ai_failed":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

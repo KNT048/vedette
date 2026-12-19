@@ -759,6 +759,7 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 	if fs != fileOK || shaHex(text) != p.NewSHA || !ok {
 		return errToolInvalid
 	}
+	defer o.forgetOwners() // runs after the unlock below: GET net reads the profile this change wrote
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
 	if p.Tool == toolIfupdown {
@@ -975,7 +976,7 @@ func (o *Ops) toolConfig(ctx context.Context, ifaces []HostIface, view *api.NetM
 	if t.Kind == toolIfupdown {
 		return t.Cur, true
 	}
-	cur, detail, err := o.nmProfile(ctx, t.Card, t.UUID)
+	cur, detail, err := o.lastNMProfile(t.Card, t.UUID) // GET net runs no program (NET-1): the upkeep reads it
 	if err != nil || detail != "" {
 		if detail == "" {
 			detail = "nmcli"

@@ -52,6 +52,27 @@ function items(device?: string | null): Item[] {
 
 const checkable = (it: Item) => !!it.key && !it.check
 
+/** Waiting for the version of a line that has none (the server's PossibleItem.VersionWaiting): the line is one item (version_waiting),
+ *  never a possible CVE of its own. */
+const waitingOf = (it: Item) => !it.q.software?.version && (it.q.kind === 'version_needed' || undecidedOf(it.q).reason === 'every_version')
+
+/** The lines with no version (of one device when set), one entry each, the most exploited first (the server's versionWaiting). */
+export function versionWaiting(device?: string): PossibleCounts['version_waiting'] {
+  const lines = new Map<string, { q: QuestionRecord; cves: Set<string>; every: string[] }>()
+  for (const it of items(device)) {
+    if (!waitingOf(it)) continue
+    const k = `${it.q.asset_id}|${it.q.software?.id ?? ''}`
+    const l = lines.get(k) ?? { q: it.q, cves: new Set<string>(), every: [] }
+    lines.set(k, l)
+    l.cves.add(it.cve)
+    if (it.q.cve && undecidedOf(it.q).reason === 'every_version' && POSSIBLE_EXPLOITED.has(it.cve) && !l.every.includes(it.cve)) l.every.push(it.cve)
+  }
+  return [...lines.values()].map((l) => ({
+    device: deviceRef(assetOf(l.q.asset_id)!), software: l.q.software ? { id: l.q.software.id, name: l.q.software.name, version: null } : null,
+    count: l.cves.size, exploited: [...l.cves].filter((c) => POSSIBLE_EXPLOITED.has(c)).length, every_version: l.every.sort(),
+  })).sort((a, b) => b.exploited - a.exploited || b.count - a.count || a.device.name.localeCompare(b.device.name))
+}
+
 const VERSION_REASONS: UndecidedReason[] = ['no_version', 'every_version', 'version_from_network', 'platform_unknown', 'package_unknown', 'attribute_unknown']
 const DISTRO_REASONS: UndecidedReason[] = ['distro_not_listed', 'distro_triage', 'distro_other_packages', 'distro_other_releases', 'distro_other_build', 'distro_no_data']
 /** Why the CVE is still possible (the server's PossibleCause, in short); null for a settled row. */
@@ -101,8 +122,9 @@ export function checkOfQuestion(q: QuestionRecord): CheckRecord | null {
 export const reviewCount = (device?: string) => items(device).filter((it) => it.state === 'proposal' && it.check?.verdict === 'not_affected').length
 
 export function possibleCounts(device?: string): PossibleCounts {
-  const c = { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, distro_waiting: [] as PossibleCounts['distro_waiting'], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: Object.fromEntries(CAUSES.map((k) => [k, 0])) as PossibleCounts['causes'] }
+  const c = { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, version_waiting: versionWaiting(device), distro_waiting: [] as PossibleCounts['distro_waiting'], deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: Object.fromEntries(CAUSES.map((k) => [k, 0])) as PossibleCounts['causes'] }
   for (const it of items(device)) {
+    if (waitingOf(it)) continue // one item per line (version_waiting)
     if (it.state === 'settled') { c.settled++; continue }
     if (it.state === 'proposal') c.proposals++
     if (it.state === 'proposal' || causeOf(it) === 'ai_unsure') c.researched++
@@ -222,7 +244,7 @@ export const possibleHandlers = [
     if (state !== null && !['possible', 'proposal', 'settled'].includes(state)) return { items: [], total: 0, counts: possibleCounts(device ?? undefined) }
     const q = (p.get('q') ?? '').trim().toLowerCase()
     const has = (v?: string | null) => !!v && v.toLowerCase().includes(q)
-    const all = items(device).filter((it) => (state ? it.state === state : it.state !== 'settled')).map(row)
+    const all = items(device).filter((it) => !waitingOf(it) && (state ? it.state === state : it.state !== 'settled')).map(row)
       .filter((r) => !q || has(r.cve) || has(r.device.name) || has(r.device.ip) || has(r.software?.name))
     const offset = Number(p.get('offset') ?? 0)
     const limit = Math.min(Math.max(Number(p.get('limit') ?? PAGE_DEFAULT), 1), PAGE_MAX)

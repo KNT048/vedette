@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -72,7 +73,7 @@ func TestCommunity_AReleaseThatClosesTooMuchIsHeld(t *testing.T) {
 		t.Fatalf("first feed: %v %q", err, e.src.version)
 	}
 	// the next release would take away what 9 of 10 CVEs' open findings stand on
-	e.src.closing, e.src.standing = 9, 10
+	e.src.closing, e.src.standing = cves(9), 10
 	signedFeed(t, e, "2026.12.19.1", nil)
 	err = m.Feed(t.Context())
 	if err == nil || !strings.Contains(err.Error(), "would close open findings of 9 CVEs") || e.src.version != "2026.12.18.1" || len(e.src.feed) != 1 {
@@ -82,7 +83,7 @@ func TestCommunity_AReleaseThatClosesTooMuchIsHeld(t *testing.T) {
 		t.Fatalf("notices: %q", notices)
 	}
 	// a normal correction (2 of 10) applies
-	e.src.closing = 2
+	e.src.closing = cves(2)
 	if err := m.Feed(t.Context()); err != nil || e.src.version != "2026.12.19.1" {
 		t.Fatalf("a normal release was held: %v %q", err, e.src.version)
 	}
@@ -97,10 +98,107 @@ func TestCommunity_AnIdentityReleaseThatClosesTooMuchIsHeld(t *testing.T) {
 	if err := e.m.Feed(t.Context()); err != nil || e.src.idVersion != "2026.12.18.1" {
 		t.Fatalf("first identity feed: %v %q", err, e.src.idVersion)
 	}
-	e.src.idClosing, e.src.idStanding = 30, 400
+	e.src.idClosing, e.src.idStanding = cves(30), 400
 	signedIdentityFeed(t, e, "2026.12.19.1", nil, communityfeed.IdentityStatement)
 	_ = e.m.Feed(t.Context())
 	if e.src.idVersion != "2026.12.18.1" || len(e.src.idFeed) != 1 {
 		t.Fatalf("an abnormal identity release was applied: %q %d", e.src.idVersion, len(e.src.idFeed))
+	}
+}
+
+// cves are n CVE ids.
+func cves(n int) []string {
+	var out []string
+	for i := range n {
+		out = append(out, fmt.Sprintf("CVE-2026-%05d", 10000+i))
+	}
+	return out
+}
+
+// guardedCommunity is a Community over e that records the administrators' notices.
+func guardedCommunity(t *testing.T, e *communityEnv, notices *[]string) *core.Community {
+	t.Helper()
+	m, err := core.NewCommunity(core.CommunityConfig{DB: e.db, Audit: audit.New(nil), Log: slog.New(slog.DiscardHandler), Clock: func() time.Time { return e.now },
+		Version: "0.1.12", Source: e.src, RelayClient: e.relay.client(), FeedClient: e.feed.Client(), FeedBase: e.feed.URL, Trust: e.feed.rel.Keys,
+		Alert: func(_ context.Context, _, _, text string) error { *notices = append(*notices, text); return nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// A release with the version applied but other content is held whatever it closes: the version is no shortcut past the hold.
+func TestCommunity_TheSameVersionWithOtherContentIsHeld(t *testing.T) {
+	t.Parallel()
+	e := newCommunityEnv(t, "")
+	var notices []string
+	m := guardedCommunity(t, e, &notices)
+	item := communityfeed.FeedClaim{Claim: shareItem(), Contributors: 2}
+	signedFeed(t, e, "2026.12.18.1", []communityfeed.FeedClaim{item})
+	if err := m.Feed(t.Context()); err != nil || len(e.src.feed) != 1 {
+		t.Fatalf("first feed: %v %d", err, len(e.src.feed))
+	}
+	// re-signed under the same version with every claim gone; the box would count only 1 CVE closing
+	e.src.closing, e.src.standing = cves(1), 10
+	signedFeed(t, e, "2026.12.18.1", nil)
+	err := m.Feed(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "the version already applied but other content") || len(e.src.feed) != 1 {
+		t.Fatalf("a same-version release with other content was applied: %v %d", err, len(e.src.feed))
+	}
+	if len(notices) != 1 {
+		t.Fatalf("notices: %q", notices)
+	}
+	// the applied content again: no hold, nothing to judge
+	signedFeed(t, e, "2026.12.18.1", []communityfeed.FeedClaim{item})
+	if err := m.Feed(t.Context()); err != nil || len(e.src.feed) != 1 {
+		t.Fatalf("the applied content: %v", err)
+	}
+}
+
+// Closes cut into small daily releases add up over a week: the second day's two closes, with the first day's, are held.
+func TestCommunity_ClosesSplitAcrossDaysAreHeld(t *testing.T) {
+	t.Parallel()
+	e := newCommunityEnv(t, "")
+	var notices []string
+	m := guardedCommunity(t, e, &notices)
+	item := communityfeed.FeedClaim{Claim: shareItem(), Contributors: 2}
+	signedFeed(t, e, "2026.12.17.1", []communityfeed.FeedClaim{item})
+	if err := m.Feed(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	all := cves(4)
+	e.now = e.now.Add(24 * time.Hour)
+	e.src.closing, e.src.standing = all[:2], 10
+	signedFeed(t, e, "2026.12.18.1", []communityfeed.FeedClaim{item, item})
+	if err := m.Feed(t.Context()); err != nil || e.src.version != "2026.12.18.1" {
+		t.Fatalf("day 1 (2 of 10): %v %q", err, e.src.version)
+	}
+	e.now = e.now.Add(24 * time.Hour)
+	e.src.closing, e.src.standing = all[2:], 8
+	signedFeed(t, e, "2026.12.19.1", nil)
+	err := m.Feed(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "would close open findings of 4 CVEs") || e.src.version != "2026.12.18.1" {
+		t.Fatalf("the split change was applied: %v %q", err, e.src.version)
+	}
+}
+
+// After a restart the identity feed applied before is handed to findings again before a new release is judged: a release that
+// would close many identifications is held right after a start too.
+func TestCommunity_AnIdentityReleaseIsHeldAfterARestart(t *testing.T) {
+	t.Parallel()
+	e := newCommunityEnv(t, "")
+	item := communityfeed.FeedIdentity{Identity: identityItem(), Contributors: 1, First: "2026-11-20"}
+	signedIdentityFeed(t, e, "2026.12.18.1", []communityfeed.FeedIdentity{item}, communityfeed.IdentityStatement)
+	if err := e.m.Feed(t.Context()); err != nil || e.src.idVersion != "2026.12.18.1" {
+		t.Fatalf("first identity feed: %v %q", err, e.src.idVersion)
+	}
+	// restart: a new findings (nothing in memory) and a new Community over the same database
+	e.src = &fakeShare{items: e.src.items, newest: e.src.newest, idClosing: cves(30), idStanding: 400}
+	var notices []string
+	m := guardedCommunity(t, e, &notices)
+	signedIdentityFeed(t, e, "2026.12.19.1", nil, communityfeed.IdentityStatement)
+	_ = m.Feed(t.Context())
+	if e.src.idVersion != "2026.12.18.1" || len(e.src.idFeed) != 1 || len(notices) != 1 {
+		t.Fatalf("after a restart an abnormal identity release was applied: %q %d, notices %q", e.src.idVersion, len(e.src.idFeed), notices)
 	}
 }

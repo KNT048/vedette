@@ -133,6 +133,9 @@ func runReview(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		return err
 	}
 	r.ai = newTrustReviewer(getenv, int64(math.Round(*capUSD*1e9)), budget)
+	if r.ai != nil {
+		r.ai.persist = func() error { return r.save(*stateDir, budgetPath, budget) }
+	}
 	plan, err := r.review(ctx, *base, *runDir, *out, *idMaint)
 	// the reviews made are kept whatever happens next: they were paid for
 	if serr := r.save(*stateDir, budgetPath, budget); serr != nil {

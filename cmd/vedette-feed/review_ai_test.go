@@ -289,3 +289,38 @@ func TestReview_TheRequestFencesUntrustedText(t *testing.T) {
 		t.Errorf("model %q, content:\n%s", req.Model, c)
 	}
 }
+
+// The day's spending is on disk before each call (its worst case) and right after it (its real cost), not only at the end of a run: a
+// run cut in the middle (a timeout, a cancel) never lets the next run of the day spend the cap again.
+func TestReview_TheBudgetIsWrittenAroundEveryCall(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "budget.json")
+	read := func() aiBudget {
+		var b aiBudget
+		data, _ := os.ReadFile(path)
+		_ = json.Unmarshal(data, &b)
+		return b
+	}
+	var during aiBudget
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		during = read() // what is on disk while the call runs
+		ans, _ := json.Marshal(map[string]any{"content": []map[string]string{{"type": "text", "text": `{"verdict":"ok","category":"none","reason":"x"}`}},
+			"stop_reason": "end_turn", "usage": map[string]int{"input_tokens": 1000, "output_tokens": 50}})
+		_, _ = w.Write(ans)
+	}))
+	defer srv.Close()
+	budget := &aiBudget{Day: "2026-12-19"}
+	r := &trustReviewer{client: srv.Client(), base: srv.URL, key: provider.NewSecret("test-key"), capNano: 2e9, budget: budget,
+		persist: func() error { b, _ := json.Marshal(budget); return os.WriteFile(path, b, 0o600) }}
+	it := reviewItem{kind: "claim", text: "x"}
+	body, _ := it.request()
+	if _, ok := r.review(context.Background(), it); !ok {
+		t.Fatal("no verdict")
+	}
+	if during.SpentNano != worstNano(body) || during.Calls != 1 {
+		t.Errorf("during the call the file said %+v, want the worst case %d", during, worstNano(body))
+	}
+	if got := read(); got.SpentNano != 1000*trInNano+50*trOutNano {
+		t.Errorf("after the call the file says %+v", got)
+	}
+}

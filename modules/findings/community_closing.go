@@ -3,6 +3,8 @@ package findings
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/core/store"
@@ -12,17 +14,17 @@ import (
 // close an abnormal share at once (core/feedguard), and keeps the applied one. Both counts are an upper bound: a finding another
 // source also stands on stays open, and is counted all the same.
 
-// CommunityClosing says, for the research feed of claims, how many CVEs with an open finding have a stored shared reading the feed no
-// longer carries (closing: such a finding ends as shared_research_withdrawn), out of the CVEs with an open finding that have a shared
-// reading standing now (standing).
-func (s *Service) CommunityClosing(ctx context.Context, claims []communityfeed.FeedClaim) (closing, standing int, err error) {
+// CommunityClosing says, for the research feed of claims, which CVEs with an open finding have a stored shared reading the feed no
+// longer carries (closing, sorted: such a finding ends as shared_research_withdrawn), out of how many CVEs with an open finding have a
+// shared reading standing now (standing).
+func (s *Service) CommunityClosing(ctx context.Context, claims []communityfeed.FeedClaim) (closing []string, standing int, err error) {
 	open, err := OpenCVEs(ctx, s.cfg.DB)
 	if err != nil {
-		return 0, 0, err
+		return nil, 0, err
 	}
 	stored, err := s.sharedStored(ctx)
 	if err != nil {
-		return 0, 0, err
+		return nil, 0, err
 	}
 	idx := newCommunityIndex("", claims)
 	stand, out := map[string]bool{}, map[string]bool{}
@@ -35,20 +37,21 @@ func (s *Service) CommunityClosing(ctx context.Context, claims []communityfeed.F
 			out[r.cve] = true
 		}
 	}
-	return len(out), len(stand), nil
+	return slices.Sorted(maps.Keys(out)), len(stand), nil
 }
 
-// IdentityClosing says, for the identity feed of items, how many names the applied feed gives a product that the new one no longer
-// gives (or gives another), on a device with an open finding (closing: its lines are matched again without that product), out of the
-// names of the applied feed on such a device (standing). Before a feed was applied since the start, nothing stands on one.
-func (s *Service) IdentityClosing(ctx context.Context, items []communityfeed.FeedIdentity) (closing, standing int, err error) {
+// IdentityClosing says, for the identity feed of items, which names ("publisher\x00name") the applied feed gives a product that the new
+// one no longer gives (or gives another), on a device with an open finding (closing, sorted: its lines are matched again without that
+// product), out of how many names of the applied feed are on such a device (standing). Core hands findings the applied feed again
+// after a start before it asks (it keeps the applied feed), so the applied names are known here.
+func (s *Service) IdentityClosing(ctx context.Context, items []communityfeed.FeedIdentity) (closing []string, standing int, err error) {
 	snap := s.sharedIDs.current()
 	if !snap.loaded || len(snap.by) == 0 {
-		return 0, 0, nil
+		return nil, 0, nil
 	}
 	devices, err := openDevices(ctx, s.cfg.DB)
 	if err != nil {
-		return 0, 0, err
+		return nil, 0, err
 	}
 	next := sharedNames(items)
 	for k, key := range snap.by {
@@ -64,9 +67,10 @@ func (s *Service) IdentityClosing(ctx context.Context, items []communityfeed.Fee
 		}
 		standing++
 		if n, ok := next[k]; !ok || n != key {
-			closing++
+			closing = append(closing, k.publisher+"\x00"+k.name)
 		}
 	}
+	slices.Sort(closing)
 	return closing, standing, nil
 }
 

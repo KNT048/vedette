@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -84,8 +86,9 @@ type CommunitySource interface {
 	// CommunityClosing and IdentityClosing count, before a new feed is applied, what it would close on this box (closing) out of
 	// what stands on the applied feed now (standing): CVEs with an open finding for the research feed, program names on a device
 	// with an open finding for the identity feed. A feed that would close an abnormal share at once is held (core/feedguard).
-	CommunityClosing(ctx context.Context, claims []communityfeed.FeedClaim) (closing, standing int, err error)
-	IdentityClosing(ctx context.Context, items []communityfeed.FeedIdentity) (closing, standing int, err error)
+	// closing names what would close (CVEs, or "publisher\x00name"), so the closes of the releases of a week add up (feedguard.Ledger).
+	CommunityClosing(ctx context.Context, claims []communityfeed.FeedClaim) (closing []string, standing int, err error)
+	IdentityClosing(ctx context.Context, items []communityfeed.FeedIdentity) (closing []string, standing int, err error)
 }
 
 // communityState is the JSON of keyCommunity.
@@ -105,7 +108,14 @@ type communityState struct {
 	IdentityLast    *submitRecord      `json:"identity_last,omitempty"`
 	IdentityFeed    *feedRecord        `json:"identity_feed,omitempty"`
 	IdentityVersion string             `json:"identity_version,omitempty"`
+	// The hold on each feed (core/feedguard): the hash of the content applied, and what the releases applied in the last week closed.
+	ResearchGuard feedguard.Ledger `json:"research_guard,omitzero"`
+	IdentityGuard feedguard.Ledger `json:"identity_guard,omitzero"`
 }
+
+// keyIdentityApplied is the core_setting key of the identity feed applied (its file as downloaded, or null): handed to findings again
+// after a start, so a release is always judged against what is applied, never against nothing.
+const keyIdentityApplied = "core_community_identity"
 
 type submitRecord struct {
 	At       time.Time `json:"at"`
@@ -147,9 +157,10 @@ type CommunityConfig struct {
 
 // Community runs the two halves.
 type Community struct {
-	c       CommunityConfig
-	builtIn string     // DefaultRelayURL; tests set another
-	mu      sync.Mutex // one run at a time touches keyCommunity
+	c          CommunityConfig
+	builtIn    string     // DefaultRelayURL; tests set another
+	mu         sync.Mutex // one run at a time touches keyCommunity
+	idRestored bool       // the applied identity feed was handed to findings since the start (restoreIdentity)
 }
 
 // NewCommunity checks the config.
@@ -488,7 +499,7 @@ func (m *Community) Feed(ctx context.Context) error {
 	if !p.communityFeed() {
 		m.c.Source.SetCommunityFeed(ctx, "", nil)
 		m.c.Source.SetIdentityFeed(ctx, "", nil)
-		return nil
+		return m.receivingOff(ctx)
 	}
 	s, err := m.state(ctx)
 	if err != nil {
@@ -496,7 +507,9 @@ func (m *Community) Feed(ctx context.Context) error {
 	}
 	m.identityFeed(ctx, &s)
 	rec := feedRecord{At: m.c.Clock()}
-	f, err := m.fetchFeed(ctx)
+	f, data, err := m.fetchFeed(ctx)
+	sha := sha256Hex(data)
+	var closing []string
 	switch {
 	case errors.Is(err, errNoFeed):
 		rec.Error = "No shared feed is published yet."
@@ -504,12 +517,13 @@ func (m *Community) Feed(ctx context.Context) error {
 		rec.Error = err.Error()
 	case communityfeed.NewerVersion(s.FeedVersion, f.Version):
 		rec.Error = fmt.Sprintf("The feed offered (%s) is older than the one already applied (%s), so it was refused.", f.Version, s.FeedVersion)
-	case f.Version != s.FeedVersion && m.held(ctx, "research", "The shared research feed "+communityfeed.Clip(f.Version, 40), "CVEs",
-		func() (int, int, error) { return m.c.Source.CommunityClosing(ctx, f.Claims) }, &rec):
+	case m.held(ctx, "research", "The shared research feed "+communityfeed.Clip(f.Version, 40), "CVEs", &s.ResearchGuard, sha,
+		f.Version == s.FeedVersion, func() ([]string, int, error) { return m.c.Source.CommunityClosing(ctx, f.Claims) }, &rec, &closing):
 	default:
 		rec.Version, rec.Items = f.Version, len(f.Claims)
 		rec.Matched = m.c.Source.SetCommunityFeed(ctx, f.Version, f.Claims)
 		s.FeedVersion = f.Version
+		s.ResearchGuard.Applied(m.c.Clock(), sha, closing)
 	}
 	s.Feed = &rec
 	if err := m.save(ctx, s, nil); err != nil {
@@ -530,8 +544,10 @@ func (m *Community) Feed(ctx context.Context) error {
 // identityFeed downloads the signed identity feed and hands it to findings; its outcome is kept apart from the research feed's (a
 // failure here never stops the research feed). An older feed than the one applied is refused and the applied one stays.
 func (m *Community) identityFeed(ctx context.Context, s *communityState) {
+	m.restoreIdentity(ctx, s)
 	rec := feedRecord{At: m.c.Clock()}
 	var f communityfeed.IdentityFeed
+	var closing []string
 	data, version, err := m.fetchSigned(ctx, communityfeed.IdentityFeedFile, communityfeed.IdentityStatement)
 	if err == nil {
 		var dropped int
@@ -549,57 +565,138 @@ func (m *Community) identityFeed(ctx context.Context, s *communityState) {
 		rec.Error = err.Error()
 	case communityfeed.NewerVersion(s.IdentityVersion, version):
 		rec.Error = fmt.Sprintf("The feed offered (%s) is older than the one already applied (%s), so it was refused.", version, s.IdentityVersion)
-	case version != s.IdentityVersion && m.held(ctx, "identity", "The shared identifications "+communityfeed.Clip(version, 40), "program names",
-		func() (int, int, error) { return m.c.Source.IdentityClosing(ctx, f.Items) }, &rec):
+	case m.held(ctx, "identity", "The shared identifications "+communityfeed.Clip(version, 40), "program names", &s.IdentityGuard,
+		sha256Hex(data), version == s.IdentityVersion, func() ([]string, int, error) { return m.c.Source.IdentityClosing(ctx, f.Items) }, &rec, &closing):
 	default:
+		if err := m.saveIdentityApplied(ctx, data); err != nil { // kept before findings has it: a start hands findings this feed again
+			rec.Error = "The shared identifications could not be stored, so they were not applied; Vedette tries again at the next run."
+			m.c.Log.WarnContext(ctx, "core: storing the applied identity feed failed", "error", err)
+			break
+		}
 		rec.Version, rec.Items = f.Version, len(f.Items)
 		rec.Matched = m.c.Source.SetIdentityFeed(ctx, f.Version, f.Items)
 		s.IdentityVersion = f.Version
+		s.IdentityGuard.Applied(m.c.Clock(), sha256Hex(data), closing)
 	}
 	s.IdentityFeed = &rec
 }
 
-// held says a new release of a shared feed is not applied because it would close an abnormal share of the open findings at once
-// (core/feedguard): rec says why, the administrators get one notice per release, and the applied feed stays. A count that cannot be
-// made holds nothing (the release applies as before). The way to take such a release is to switch receiving off and on under Privacy:
-// with it off nothing stands on the feed, so the next download applies.
-func (m *Community) held(ctx context.Context, kind, what, unit string, count func() (int, int, error), rec *feedRecord) bool {
-	closing, standing, err := count()
+// held says a release of a shared feed (content hash sha; sameVersion: the version applied) is not applied: it has the version applied
+// but other content, or with what the releases applied in the last week took away it would close an abnormal share of the open
+// findings (core/feedguard): rec says why, the administrators get one notice per release, and the applied feed stays. The release is
+// always judged against the content applied (l), whatever its version; content applied already is not judged again. A count that
+// cannot be made holds the release too (the next run counts again). closing is set to what the release takes away, for l.Applied.
+// The way to take a held release is to switch receiving off and on under Privacy: with it off nothing stands on the feed and the
+// hold forgets the applied content, so the next download applies.
+func (m *Community) held(ctx context.Context, kind, what, unit string, l *feedguard.Ledger, sha string, sameVersion bool,
+	count func() ([]string, int, error), rec *feedRecord, closing *[]string) bool {
+	if l.SHA != "" && l.SHA == sha {
+		return false
+	}
+	c, standing, err := count()
 	if err != nil {
-		m.c.Log.WarnContext(ctx, "core: counting what a shared feed release would close failed; it is applied", "feed", kind, "error", err)
+		m.c.Log.WarnContext(ctx, "core: counting what a shared feed release would close failed; it is not applied this run", "feed", kind, "error", err)
+		rec.Error = what + " was not applied: what it would close could not be counted. Vedette tries again at the next run."
+		return true
+	}
+	*closing = c
+	v := l.Judge(m.c.Clock(), sha, sameVersion, c, standing)
+	if !v.Hold {
 		return false
 	}
-	if !feedguard.Abnormal(closing, standing) {
-		return false
+	const accept = "To take it anyway, switch \"Use the shared feed\" off and on again under Settings → Privacy; otherwise wait for the next release."
+	if v.SameVersion {
+		rec.Error = feedguard.SameVersionNotice(what, accept)
+	} else {
+		rec.Error = feedguard.Notice(what, v.Closing, v.Standing, unit,
+			"switch \"Use the shared feed\" off and on again under Settings → Privacy to take it; otherwise wait for the next release.")
 	}
-	rec.Error = feedguard.Notice(what, closing, standing, unit,
-		"switch \"Use the shared feed\" off and on again under Settings → Privacy to take it; otherwise wait for the next release.")
-	m.c.Log.WarnContext(ctx, "core: a shared feed release was held: it would close too many open findings at once", "feed", kind,
-		"closing", closing, "standing", standing)
+	m.c.Log.WarnContext(ctx, "core: a shared feed release was held", "feed", kind, "same_version", v.SameVersion, "closing", v.Closing, "standing", v.Standing)
 	if m.c.Alert != nil {
-		if err := m.c.Alert(ctx, "feed-held-"+kind+"-"+what, "A shared feed release was held", rec.Error); err != nil {
+		if err := m.c.Alert(ctx, "feed-held-"+kind+"-"+what+"-"+sha[:min(12, len(sha))], "A shared feed release was held", rec.Error); err != nil {
 			m.c.Log.InfoContext(ctx, "core: the notice of a held feed release was not sent", "error", err)
 		}
 	}
 	return true
 }
 
+// restoreIdentity hands findings the identity feed applied before, once after a start (findings keeps it in memory only), so the next
+// release is judged against it. A box that stored none (applied before this was kept) has nothing to hand.
+func (m *Community) restoreIdentity(ctx context.Context, s *communityState) {
+	if m.idRestored {
+		return
+	}
+	m.idRestored = true
+	if s.IdentityVersion == "" {
+		return
+	}
+	raw, err := coredb.New(m.c.DB.Reader()).GetSetting(ctx, keyIdentityApplied)
+	if err != nil || raw == "" || raw == "null" {
+		if !isNoRows(err) && err != nil {
+			m.c.Log.WarnContext(ctx, "core: reading the applied identity feed failed", "error", err)
+		}
+		return
+	}
+	f, _, err := communityfeed.ParseIdentityFeed([]byte(raw))
+	if err != nil {
+		m.c.Log.WarnContext(ctx, "core: the applied identity feed does not read", "error", err)
+		return
+	}
+	m.c.Source.SetIdentityFeed(ctx, f.Version, f.Items)
+}
+
+// saveIdentityApplied keeps the identity feed applied (data: its file; nil: none).
+func (m *Community) saveIdentityApplied(ctx context.Context, data []byte) error {
+	v := "null"
+	if data != nil {
+		v = string(data)
+	}
+	return m.c.DB.Write(ctx, func(tx *sql.Tx) error {
+		return coredb.New(tx).UpsertSetting(ctx, coredb.UpsertSettingParams{Key: keyIdentityApplied, Value: v, UpdatedAt: store.FormatTS(m.c.Clock()), UpdatedBy: "system"})
+	})
+}
+
+// receivingOff forgets what the hold knows of the applied feeds once receiving is off (nothing stands on them then), so turning it
+// on again takes the next release: the administrator's way to accept a held one.
+func (m *Community) receivingOff(ctx context.Context) error {
+	s, err := m.state(ctx)
+	if err != nil {
+		return err
+	}
+	if s.ResearchGuard.SHA == "" && s.IdentityGuard.SHA == "" && len(s.ResearchGuard.Closed)+len(s.IdentityGuard.Closed) == 0 {
+		return nil
+	}
+	s.ResearchGuard, s.IdentityGuard = feedguard.Ledger{}, feedguard.Ledger{}
+	if err := m.saveIdentityApplied(ctx, nil); err != nil {
+		return err
+	}
+	return m.save(ctx, s, nil)
+}
+
+func sha256Hex(b []byte) string {
+	if b == nil {
+		return ""
+	}
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
 var errNoFeed = errors.New("no feed published")
 
 // fetchFeed downloads the research feed and its signature and checks the signature before the feed is read as anything but bytes.
-func (m *Community) fetchFeed(ctx context.Context) (communityfeed.Feed, error) {
+func (m *Community) fetchFeed(ctx context.Context) (communityfeed.Feed, []byte, error) {
 	data, _, err := m.fetchSigned(ctx, communityfeed.FeedFile, communityfeed.FeedStatement)
 	if err != nil {
-		return communityfeed.Feed{}, err
+		return communityfeed.Feed{}, nil, err
 	}
 	f, dropped, err := communityfeed.ParseFeed(data)
 	if err != nil {
-		return communityfeed.Feed{}, errors.New("the signed feed is not well formed, so it was refused")
+		return communityfeed.Feed{}, nil, errors.New("the signed feed is not well formed, so it was refused")
 	}
 	if dropped > 0 {
 		m.c.Log.InfoContext(ctx, "core: shared feed claims that are not well formed were skipped", "count", dropped)
 	}
-	return f, nil
+	return f, data, nil
 }
 
 // fetchSigned downloads one feed file and its signature and returns its bytes and version only when the signature verifies with the

@@ -563,6 +563,7 @@ describe('box network: what the host can refuse', () => {
     const note = screen.getByTestId('network-managed')
     expect(note).toHaveTextContent(line)
     expect(note).toHaveTextContent('when Vedette is uninstalled')
+    await user().click(screen.getByRole('tab', { name: 'Management address' }))
     expect(screen.getByRole('button', { name: 'Save management settings' })).toBeEnabled()
   })
 

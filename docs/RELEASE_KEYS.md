@@ -22,6 +22,27 @@ These are the minisign public keys compiled into Vedette 1.0.0, 1.1.1, 1.1.2 and
 
 The cosign public key that checks the images is in [INSTALL-CONTAINER.md](INSTALL-CONTAINER.md) §1.
 
+## The feed key
+
+A fourth minisign key signs the project's **feed files only**: `research.json`, `identity.json`, `openjdk.json`, `bulletins.json` and
+`advisories.json` of the releases of [KNT048/vedette-feed](https://github.com/KNT048/vedette-feed). The feed repository's scheduled
+workflow builds, reviews and signs them once a day (`cmd/vedette-feed review`, `sign`, `verify`), so its secret half lives in that
+workflow's environment secret, not with the maintainer.
+
+| Key | ID | Public key |
+|---|---|---|
+| minisign feed key | `BABAD8B26BAF7E07` | `RWQHfq9rsti6uiLKrL89aiRgLaj8d0DGZeXcOnGyBdVPQBAt3Ez/ah/p` |
+
+- A box checks a feed file with the release keys **or** the feed key (`release.VerifyFeedContent`), over the file's own statement. The
+  feed key never verifies `index.json`, a release manifest or a mitigation pack (`VerifyContent`, `VerifyIndex` and `VerifyManifest`
+  do not read it; `TestVerifyFeedContent`), so a leaked feed key cannot ship software to a box.
+- What a leaked feed key could still do is publish wrong facts. A box limits that harm: a feed release that would close an abnormal
+  share of its open findings at once is held, with a notice to the administrators (`core/feedguard`), and a facts or research release
+  can only open findings on weak proof, never close one quietly.
+- Rotation: add the new public line to `prodMinisignFeed` (`internal/release/keys.go`) in one Vedette release, switch the workflow's
+  secret once boxes run it, and remove the old line in a later release. A leaked feed key: remove its line in the next release and
+  sign the feed with a release key (still accepted) until the new feed key is trusted.
+
 ## Key generation ceremony (2026-11-11)
 
 `scripts/release/keygen.sh` on the maintainer's Mac (macOS only because the password goes into Keychain):

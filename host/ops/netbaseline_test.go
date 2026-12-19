@@ -89,8 +89,9 @@ func recordedPaths(bl netBaseline) []string {
 	return out
 }
 
-// The first start with the consent of version 2 records every network file of every tool, without the host's own files, the files of
-// its ifupdown take-over and its SPAN profile that NetworkManager moved into netplan; a later start keeps that record.
+// The first start with the consent of version 2 records every network file of every tool, without the host's own files and its SPAN
+// profile that NetworkManager moved into netplan (a file of an ifupdown take-over is recorded as the host gives it back); a later start
+// keeps that record.
 func TestBaselineRecordsTheNetworkFilesOnceTheBoxAgreed(t *testing.T) {
 	t.Parallel()
 	t.Run("consent version 1: nothing", func(t *testing.T) {
@@ -114,6 +115,7 @@ func TestBaselineRecordsTheNetworkFilesOnceTheBoxAgreed(t *testing.T) {
 		"/etc/cloud/cloud.cfg.d/90-installer-network.cfg",
 		"/etc/netplan/50-cloud-init.yaml",
 		"/etc/network/interfaces",
+		"/etc/network/interfaces.d/eth2", // taken over by the host: recorded as its release gives it back
 		"/etc/network/interfaces.d/vlan10",
 		"/etc/systemd/network/10-eth0.link",
 		"/run/NetworkManager/system-connections/Wired connection 1.nmconnection",
@@ -130,6 +132,9 @@ func TestBaselineRecordsTheNetworkFilesOnceTheBoxAgreed(t *testing.T) {
 		if err != nil || st.Mode().Perm() != 0o600 {
 			t.Errorf("copy of %s: %v %v", f.Path, st, err)
 		}
+	}
+	if i := slices.IndexFunc(bl.Files, func(f baselineFile) bool { return f.Path == "/etc/network/interfaces.d/eth2" }); i < 0 || bl.Files[i].SHA != shaHex([]byte("allow-hotplug eth2\n")) {
+		t.Fatal("the taken file is not recorded as the host gives it back")
 	}
 	if bl.Truncated || bl.Mgmt == nil || bl.Mgmt.Iface != "eth0" || bl.Mgmt.Addr != "192.168.10.250/24" || !bl.Mgmt.Dynamic || bl.Mgmt.Gateway != "192.168.10.1" || bl.ConsentV != 2 {
 		t.Fatalf("record %+v mgmt %+v", bl, bl.Mgmt)
@@ -281,5 +286,87 @@ func TestBaselineSecretsStayInTheHostsState(t *testing.T) {
 		if strings.Contains(string(b), secret) || strings.Contains(logs.String(), secret) {
 			t.Fatalf("%q left the host's state", secret)
 		}
+	}
+}
+
+// A file the host takes over after the record (the ifupdown stanza of the SPAN card) is the host's own edit, not the person's: it is
+// left out of both sides of the compare, so it never shows as changed and Restore never writes the old stanza over the take-over.
+// Once the host gives the stanza back the file is compared with the record again.
+func TestNetChangedLeavesOutAFileTheHostTookOverAfterTheRecord(t *testing.T) {
+	t.Parallel()
+	o, root, _ := baselineBox(t, consentV2)
+	o.recordBaselineAtStart(context.Background())
+	before, err := os.ReadFile(filepath.Join(root, "etc/network/interfaces")) //nolint:gosec // a path under the test's root
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The take-over: the stanza commented out with the host's marker, and a taken item for the file.
+	put(t, root, "etc/network/interfaces", string(before)+"#vedette-taken# allow-hotplug eth1\n#vedette-taken# iface eth1 inet dhcp\n")
+	n, _ := o.readNetOwn()
+	n.Taken = append(n.Taken, json.RawMessage(`{"id":"t2","tool":"ifupdown","file":"/etc/network/interfaces","card":"eth1","mac":"02:00:00:00:00:02","sha_before":"`+strings.Repeat("a", 64)+`","sha_after":"`+strings.Repeat("b", 64)+`","mode":420,"uid":0,"gid":0,"state":"done"}`))
+	if err := o.writeNetOwn(n); err != nil {
+		t.Fatal(err)
+	}
+	if c := o.netChanged(api.NetManagementRecorded); c != nil {
+		t.Fatalf("the host's take-over shows as changed: %+v", c)
+	}
+	// The host gives the stanza back (net.release): the file is the recorded one again.
+	put(t, root, "etc/network/interfaces", string(before))
+	n.Taken = n.Taken[:len(n.Taken)-1]
+	if err := o.writeNetOwn(n); err != nil {
+		t.Fatal(err)
+	}
+	if c := o.netChanged(api.NetManagementRecorded); c != nil {
+		t.Fatalf("after the release: %+v", c)
+	}
+	// A person's edit of that file is a change again.
+	put(t, root, "etc/network/interfaces", string(before)+"# mine\n")
+	if c := o.netChanged(api.NetManagementRecorded); c == nil || len(c.Files) != 1 || c.Files[0].Path != "/etc/network/interfaces" {
+		t.Fatalf("a person's edit: %+v", c)
+	}
+}
+
+// A file the host had taken over when it made the record is recorded as the host gives it back (its marker stripped), so after
+// the release it matches the record instead of showing as new, which Restore would remove.
+func TestBaselineRecordsATakenFileAsTheHostGivesItBack(t *testing.T) {
+	t.Parallel()
+	o, root, _ := baselineBox(t, consentV2) // interfaces.d/eth2 is taken: "#vedette-taken# allow-hotplug eth2"
+	o.recordBaselineAtStart(context.Background())
+	if c := o.netChanged(api.NetManagementRecorded); c != nil {
+		t.Fatalf("changed right after the record: %+v", c)
+	}
+	put(t, root, "etc/network/interfaces.d/eth2", "allow-hotplug eth2\n") // the release strips the marker
+	n, _ := o.readNetOwn()
+	n.Taken = nil
+	if err := o.writeNetOwn(n); err != nil {
+		t.Fatal(err)
+	}
+	if c := o.netChanged(api.NetManagementRecorded); c != nil {
+		t.Fatalf("after the release: %+v", c)
+	}
+}
+
+// The copies of the newest Restore runs stay (the running one always), the older run folders go.
+func TestBaselineKeepsTheCopiesOfTheNewestRestoreRuns(t *testing.T) {
+	t.Parallel()
+	o, _, _ := baselineBox(t, consentV2)
+	parent := filepath.Join(o.pendingDir(), baselineReplaced)
+	for i := range 14 {
+		if err := os.MkdirAll(filepath.Join(parent, fmt.Sprintf("2026121%dT000000.000000000Z-%02d", i%10, i)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	current := "20200101T000000.000000000Z-ff" // sorts first: kept because it is the running one
+	if err := os.MkdirAll(filepath.Join(parent, current), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	o.pruneReplacedRuns(current)
+	ents, _ := os.ReadDir(parent)
+	names := make([]string, 0, len(ents))
+	for _, e := range ents {
+		names = append(names, e.Name())
+	}
+	if len(names) != baselineKeepRepl || !slices.Contains(names, current) {
+		t.Fatalf("kept %v", names)
 	}
 }

@@ -2,6 +2,9 @@ package host_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -78,10 +81,14 @@ func TestContract_NetBaseline_RestoreWritesTheRecordedFilesBackAndKeepsACopy(t *
 	if got, _ := e.m.ReadRoot("etc/cloud/cloud.cfg.d/90-installer-network.cfg"); got != "network: {version: 2}\n" {
 		t.Fatalf("cloud-init's file was restored: %q", got)
 	}
-	// A copy of each file Restore replaced or removed stays in the host's state.
-	repl, _ := os.ReadDir(filepath.Join(e.m.State, "net", "baseline", "replaced"))
-	if len(repl) != 2 {
-		t.Fatalf("copies %v", repl)
+	// A copy of each file Restore replaced or removed stays in the host's state, in one folder for the run, named in its index.
+	runs, _ := os.ReadDir(filepath.Join(e.m.State, "net", "baseline", "replaced"))
+	if len(runs) != 1 {
+		t.Fatalf("runs %v", runs)
+	}
+	idx, _ := os.ReadFile(filepath.Join(e.m.State, "net", "baseline", "replaced", runs[0].Name(), "index.json"))
+	if !strings.Contains(string(idx), `"path":"/etc/netplan/00-installer-config.yaml","sha":`) || !strings.Contains(string(idx), `"path":"/etc/netplan/60-vlan.yaml"`) {
+		t.Fatalf("index %s", idx)
 	}
 	if got := e.m.AllCalls()[calls:]; len(got) != 0 {
 		t.Fatalf("Restore ran programs: %v", got)
@@ -172,5 +179,49 @@ func TestContract_NetBaseline_NoRecordWithoutTheConsentOfVersion2(t *testing.T) 
 	}
 	if _, err := os.Stat(filepath.Join(e.m.State, "net", "baseline.json")); err == nil {
 		t.Fatal("a record was written")
+	}
+}
+
+// A Restore keeps a copy of every file it replaces or removes, however many: its own copies are never pruned in the same run, and an
+// index next to them names the file each copy was.
+func TestContract_NetBaseline_ARestoreOfManyFilesKeepsACopyOfEach(t *testing.T) {
+	t.Parallel()
+	e := startRecorded(t)
+	want := map[string]bool{}
+	for i := range 12 {
+		rel := fmt.Sprintf("etc/netplan/%02d-new.yaml", 60+i)
+		e.m.WriteRoot(rel, fmt.Sprintf("network: {version: 2} # %d\n", i))
+		want["/"+rel] = true
+	}
+	c := managementOf(t, e).Changed
+	if c == nil || len(c.Files) != 12 {
+		t.Fatalf("changed %+v", c)
+	}
+	e.final(t, api.CmdNetRecordedRestore, api.NetRecordedArgs{Expected: c.Expected, Found: c.Found}, api.StatusSucceeded, "")
+	got := map[string]bool{}
+	_ = filepath.WalkDir(filepath.Join(e.m.State, "net", "baseline", "replaced"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() != "index.json" {
+			return nil //nolint:nilerr // only the indexes
+		}
+		b, _ := os.ReadFile(p) //nolint:gosec // a path under the test's state
+		var idx []struct{ Path, SHA string }
+		if err := json.Unmarshal(b, &idx); err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
+		for _, x := range idx {
+			if _, err := os.Stat(filepath.Join(filepath.Dir(p), x.SHA)); err != nil {
+				t.Errorf("the copy of %s is gone", x.Path)
+			}
+			got[x.Path] = true
+		}
+		return nil
+	})
+	if len(got) != len(want) {
+		t.Fatalf("copies of %d files, want %d: %v", len(got), len(want), got)
+	}
+	for p := range want {
+		if !got[p] {
+			t.Errorf("no copy of %s", p)
+		}
 	}
 }

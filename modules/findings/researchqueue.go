@@ -120,7 +120,8 @@ func (s *Service) startRun(units []checkUnit) {
 
 // dueUnits is what the automatic research takes now: nothing while the AI cannot run, the automatic reading is off or its budget (the
 // daily number, the research share of the month) is used up, the worker rests after a stop, or no full match pass ran since the start;
-// else every due unit (exploited first, then CVSS, the longest waiting line first), less those whose pages could not be read in the
+// else every due unit (a CVE an exploited list added in the last freshExploited first, the newest first; then exploited, then CVSS,
+// the longest waiting line first), less those whose pages could not be read in the
 // last day, those waiting for their retry time, those just taken (researchSettle) and those of a CVE outside the reporting window
 // (windowOut): the research reads a CVE's reference pages by its id, and an older CVE asked for by id would tell which software the
 // network runs. A person's own check (StartPossibleCheck) reads them.
@@ -166,6 +167,7 @@ func (s *Service) dueUnits(ctx context.Context) []checkUnit {
 	units = slices.DeleteFunc(units, func(u checkUnit) bool { return s.waiting(u.key, now) || recent(u.key) || older[u.cve] })
 	s.check.mu.Unlock()
 	units = s.ledgerHeld(ctx, units, now)
+	s.freshFirst(ctx, units, now)
 	if len(units) > possibleAutoMax {
 		units = units[:possibleAutoMax]
 	}
@@ -325,4 +327,54 @@ func (w *windowOut) read() (map[string]bool, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.cves, w.known
+}
+
+// freshExploited is how recently an exploited list must have added a CVE for its research to go first: the ai module releases the
+// research's reads of a day in parts (00:00, 06:00, 12:00, 18:00 in the box's zone), and a CVE added during the day takes the next part
+// before the lines that waited longer.
+const freshExploited = 7 * 24 * time.Hour
+
+// freshFirst moves to the front of units, the newest addition first, the CVEs an exploited list added in the last freshExploited; the
+// order of the rest stays, and a CVE's units stay together. Nothing moves when the list cannot be read.
+func (s *Service) freshFirst(ctx context.Context, units []checkUnit, now time.Time) {
+	if len(units) == 0 {
+		return
+	}
+	cves := make([]string, 0, len(units))
+	for _, u := range units {
+		cves = append(cves, u.cve)
+	}
+	infos, err := s.cfg.Feeds.KevInfo(ctx, uniqueIDs(cves))
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "findings: reading the exploited list to order the research failed", "error", err)
+		return
+	}
+	added := map[string]time.Time{}
+	for cve, k := range infos {
+		if d, err := time.Parse(time.DateOnly, k.DateAdded); err == nil {
+			added[cve] = d
+		}
+	}
+	orderFresh(units, added, now)
+}
+
+// orderFresh is freshFirst's order: units of a CVE added in the last freshExploited (added) first, the newest addition first.
+func orderFresh(units []checkUnit, added map[string]time.Time, now time.Time) {
+	fresh := func(cve string) (time.Time, bool) {
+		d, ok := added[cve]
+		return d, ok && !d.Before(now.Add(-freshExploited))
+	}
+	slices.SortStableFunc(units, func(a, b checkUnit) int {
+		da, fa := fresh(a.cve)
+		db, fb := fresh(b.cve)
+		switch {
+		case fa && fb:
+			return db.Compare(da)
+		case fa:
+			return -1
+		case fb:
+			return 1
+		}
+		return 0
+	})
 }

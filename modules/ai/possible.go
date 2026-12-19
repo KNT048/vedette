@@ -328,6 +328,9 @@ type AutoRead struct {
 	// most what is left of their share. OtherLeft is what every other automatic caller (the reading of advisories, the research, any
 	// later background job) may still use: Left less Reserved.
 	Reserved, OtherLeft int
+	// ResearchUsed is how many of today's calls were the automatic research's; ResearchAllowed how many it may have made by now: the
+	// daily number released in researchSlots equal parts over the day (researchAllowed).
+	ResearchUsed, ResearchAllowed int
 }
 
 // AutoReadState reads how the automatic reading stands now. Its daily number counts the automatic identification of software too
@@ -346,10 +349,11 @@ func (s *Service) AutoReadState(ctx context.Context) AutoRead {
 	read, err1 := count(JobExplainFinding, autoReadSummary)
 	ident, err2 := count(JobExplainFinding, autoIdentifySummary)
 	research, err3 := count(JobResearchCVEs, autoResearchSummary) // each layer of an automatic research is one call
-	st.Used, st.IdentifyUsed = read+ident+research, ident
+	st.Used, st.IdentifyUsed, st.ResearchUsed = read+ident+research, ident, research
 	if err1 != nil || err2 != nil || err3 != nil {
-		st.Used, st.IdentifyUsed = st.Daily, st.Daily // a count that cannot be read holds the reading: never more reads than set
+		st.Used, st.IdentifyUsed, st.ResearchUsed = st.Daily, st.Daily, st.Daily // a count that cannot be read holds the reading: never more reads than set
 	}
+	st.ResearchAllowed, _ = s.researchAllowed(st.Daily)
 	st.Left = max(0, st.Daily-st.Used)
 	st.IdentifyLeft = min(st.Left, max(0, identifyShare(st.Daily)-st.IdentifyUsed))
 	if s.Ready(JobExplainFinding) == nil { // no profile runs them: nothing to hold for
@@ -410,6 +414,23 @@ func identifyShare(daily int) int { return max(1, daily/2) }
 // number (at least one). Work that appears later in the day (a device added at noon, a line a rematch found) still finds reads after
 // the research's burst at midnight, which once used all 300 reads of a day in 80 minutes.
 func identifyFloor(daily int) int { return max(1, daily/5) }
+
+// researchSlots is the parts the automatic research's reads of a day are released in, one at the start of each equal part of the box
+// day (00:00, 06:00, 12:00, 18:00). The exploited list grows mostly during US working hours, after the box's midnight: a CVE added
+// then is researched the same day, instead of waiting for a midnight burst that used every read in 80 minutes.
+const researchSlots = 4
+
+// researchAllowed is how many automatic research calls the day allows by now: the parts released so far of the daily number (rounded
+// up), so a part not used carries to the next; next is when the next part is released (zero in the last part).
+func (s *Service) researchAllowed(daily int) (allowed int, next time.Time) {
+	start := s.meter.DayStart()
+	part := start.AddDate(0, 0, 1).Sub(start) / researchSlots
+	k := min(max(int(s.cfg.Clock().Sub(start)/part)+1, 1), researchSlots)
+	if k < researchSlots {
+		next = start.Add(time.Duration(k) * part)
+	}
+	return (daily*k + researchSlots - 1) / researchSlots, next
+}
 
 // floorLeft is the part of the identifications' floor still held now: the floor released evenly over the day (what they did not use
 // goes to the other jobs by the evening), less the reads they already made today.

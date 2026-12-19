@@ -1188,6 +1188,14 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 	if st.OtherLeft <= 0 { // the last reads of the day are held for the identifications' pending calls (AutoRead.Reserved)
 		return readsKeptForIdentification()
 	}
+	if st.ResearchUsed >= st.ResearchAllowed { // the part of the day released so far is used: the next part comes later today
+		if _, next := s.researchAllowed(st.Daily); !next.IsZero() {
+			wait := max(int(math.Ceil(next.Sub(s.cfg.Clock()).Seconds())), 1)
+			return researchSlotError{apierr.New(http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("The automatic research used the part of today's automatic AI reads released so far (%d of %d); the next part comes at %s, so a CVE added to an exploited list later today is still researched today. The CVEs waiting for research stay queued.",
+				st.ResearchAllowed, st.Daily, next.In(s.loc).Format("15:04"))).With("retry_after", wait)}
+		}
+		return s.dailyReadsReached()
+	}
 	cfg := s.snap.Load().cfg
 	used, err := s.ResearchUsedMonth(ctx)
 	if err != nil {
@@ -1289,6 +1297,15 @@ func (s *Service) researchHourAllowed(ctx context.Context) error {
 	return researchHourError{apierr.New(http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("The automatic research of CVEs used its share of the hourly AI limit (%d %% of %s tokens), so it waits about %d minutes and leaves the rest of the hour to questions and the other AI jobs. The CVEs waiting for research stay queued.",
 		researchHourShare, number(limit), max(wait/60, 1))).With("retry_after", wait)}
 }
+
+// ErrResearchSlot marks the refusal of an automatic research that used the part of the day's reads released so far
+// (researchAllowed): a 429 rate_limited whose retry_after is the release of the next part.
+var ErrResearchSlot = errors.New("ai: the automatic research used the part of today's reads released so far")
+
+type researchSlotError struct{ api *apierr.Error }
+
+func (e researchSlotError) Error() string   { return e.api.Error() }
+func (e researchSlotError) Unwrap() []error { return []error{e.api, ErrResearchSlot} }
 
 // ErrResearchHour marks the refusal of an automatic research whose share of the hour is used (researchHourAllowed): a 429 rate_limited
 // whose retry_after is the time the research can go on, which the research worker waits instead of its usual rest.

@@ -245,6 +245,66 @@ type NetManagement struct {
 	Detail string `json:"detail"`
 	// Files are the network files the reason is about, as full paths, at most MaxNetUnmanagedFiles; never null.
 	Files []string `json:"files"`
+	// Record is the host's record of the box's network files; null until the box agreed (consent version 2) and the host made it.
+	Record *NetRecord `json:"record"`
+	// Changed lists the network files that differ from the record; null when none does (or there is no record).
+	Changed *NetChanged `json:"changed"`
+}
+
+// NetRecord is NetManagement.Record. No byte of any file is in it.
+type NetRecord struct {
+	At        string `json:"at"`
+	Files     int    `json:"files"`
+	Truncated bool   `json:"truncated"` // some files were too many or too large to keep a copy of: Restore is not offered
+	// Connection says whether the record knows the box's connection (card, IPv4 address, gateway): Restore needs the box to run it.
+	Connection bool `json:"connection"`
+}
+
+// NetChanged is NetManagement.Changed: which files differ from the record and whether Restore would pass right now.
+type NetChanged struct {
+	Files      []NetChangedFile `json:"files"`
+	Restorable bool             `json:"restorable"`
+	// Why says why Restore is not offered ("" while Restorable): truncated, runtime_differs, no_connection, keep_only (only files
+	// Restore never writes changed), left, pending, state (the host's own file sets the network).
+	Why string `json:"why"`
+	// Expected and Found are digests of the recorded set and of the files now (paths and hashes, never bytes); a caller sends them
+	// back to net.recorded_restore and net.recorded_keep.
+	Expected string `json:"expected"`
+	Found    string `json:"found"`
+}
+
+// NetChangedFile is one changed file and what Restore does to it.
+type NetChangedFile struct {
+	Path    string `json:"path"`
+	Change  string `json:"change"`  // NetChangedEdited, NetChangedMissing, NetChangedNew
+	Restore string `json:"restore"` // NetRestoreWriteBack, NetRestoreRemove, NetRestoreKeep
+}
+
+// NetChangedFile.Change values.
+const (
+	NetChangedEdited  = "edited"
+	NetChangedMissing = "missing"
+	NetChangedNew     = "new"
+)
+
+// NetChangedFile.Restore values: what net.recorded_restore does to the file.
+const (
+	NetRestoreWriteBack = "write_back" // the recorded bytes, mode and owner are written back
+	NetRestoreRemove    = "remove"     // the file is new since the record: removed (a copy stays in the host's state)
+	NetRestoreKeep      = "keep"       // never written by Restore: cloud-init settings, a file in /run, a link, a file without a copy
+)
+
+// NetRecordedArgs are the args of net.recorded_restore (Expected and Found) and net.recorded_keep (Found; Expected optional): the
+// digests of NetChanged as the caller saw them.
+type NetRecordedArgs struct {
+	Expected string `json:"expected"`
+	Found    string `json:"found"`
+}
+
+// NetRecordedResult is the result of both commands: Files are the changed files and what was done with each.
+type NetRecordedResult struct {
+	Changed bool             `json:"changed"`
+	Files   []NetChangedFile `json:"files"`
 }
 
 // NetDrift states (NetDrift.State).
@@ -384,9 +444,13 @@ type NetUnmanaged struct {
 
 // Commands of the network part (spec 6.5).
 const (
-	CmdNetApply   = "net.apply"
-	CmdNetConfirm = "net.confirm"
-	CmdNetRevert  = "net.revert"
+	CmdNetApply = "net.apply"
+	// CmdNetRecordedRestore writes the recorded network files back (a copy of each file it replaces or removes is kept; nothing is
+	// applied); CmdNetRecordedKeep records the files as they are now (host state only).
+	CmdNetRecordedRestore = "net.recorded_restore"
+	CmdNetRecordedKeep    = "net.recorded_keep"
+	CmdNetConfirm         = "net.confirm"
+	CmdNetRevert          = "net.revert"
 	// CmdNetSpan sets the SPAN card of a box whose network the installer did not hand over (state/net.unmanaged set): one
 	// systemd-networkd file of the host's own that brings the card up with no address, never a change of the management card.
 	CmdNetSpan = "net.span"

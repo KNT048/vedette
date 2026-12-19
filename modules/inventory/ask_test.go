@@ -313,8 +313,8 @@ func TestMigration0018KeepsTheObservations(t *testing.T) {
 	}
 }
 
-// The ask row says what the round will do: a printer the policy refuses is never "waiting"; it names why. A printer a person added by
-// hand is asked once an admin turns it on (the switch is the consent; its card binds the address).
+// The ask row says what the round will do: a printer the policy refuses is never "waiting"; it names why (network discovery off
+// included). A printer a person added by hand is read like any other (its card binds the address).
 func TestAskRowSaysWhyItIsNotAsked(t *testing.T) {
 	t.Parallel()
 	row := func(e *env, id string) inventory.SourceRow {

@@ -189,7 +189,27 @@
     "noneBody": "The card above says how to give it one.",
     "firstMatch": {
       "waiting": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as.",
-      "failed": "No CVE matched {{line}} {{version}}. Vedette could not get a usable answer from your AI about it.",
+      "waitingHeld": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as, after {{when}}: your AI provider turned away its last background request.",
+      "waitingReads": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as, after {{when}}: today's AI reads are used up.",
+      "waitingBudget": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as, once this month's AI budget allows.",
+      "failed": "No CVE matched {{line}} {{version}}. {{why}}; {{retry}}.",
+      "why": {
+        "request_refused": "Your AI provider refused the request Vedette sent about this product",
+        "bad_format": "Your AI's answer about this product was not in the format Vedette needs",
+        "answer_unusable": "Your AI's answer about this product was cut off or could not be used",
+        "hook_refused": "A hook in Settings, AI stopped the question about this product",
+        "ai_failed": "Your AI provider did not answer the question about this product"
+      },
+      "retry": {
+        "at": "Vedette asks again after {{when}}",
+        "held": "your AI provider turned away Vedette's last background request, so Vedette asks again after {{when}}",
+        "reads": "today's AI reads are used up, so Vedette asks again after {{when}}",
+        "budget": "this month's AI budget is used up, so Vedette asks again once it allows",
+        "next": "Vedette asks again at its next check",
+        "update": "Vedette asks again after the next Vedette update, or when an administrator changes the AI settings",
+        "updateModel": "Vedette asks again after the next Vedette update, or when an administrator sets another AI model",
+        "model": "Vedette asks again only when an administrator sets another AI model for this task in Settings, AI"
+      },
       "linked": "No CVE matched {{line}} {{version}} under its own name. Your AI linked it to NVD's {{name}}, so Vedette checks it under that name too.",
       "compared": "No CVE matched {{line}} {{version}}. Your AI named {{name}}, a name Vedette already checks.",
       "unknown": "No CVE matched {{line}} {{version}}. Your AI doesn't know which product NVD lists it as.",

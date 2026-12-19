@@ -588,6 +588,19 @@ func readHolds(ctx context.Context, q interface {
 	return out, nil
 }
 
+// HeldUntil is until when the background calls of job wait because its provider refused the last one before it answered
+// (askHoldSteps); zero when they do not wait, or the hold cannot be read.
+func (s *Service) HeldUntil(ctx context.Context, job Job) time.Time {
+	holds, err := readHolds(ctx, s.cfg.DB.Reader())
+	if err != nil {
+		return time.Time{}
+	}
+	if h, ok := holds[string(job)]; ok && s.cfg.Clock().Before(h.Until) {
+		return h.Until.UTC()
+	}
+	return time.Time{}
+}
+
 // claim is the gate: for a background call (person false) it refuses a call with a question that is not due (409 already_asked) or
 // while the job's provider is held (429 rate_limited, ErrAskHeld), else it marks every question asking; a person's call claims
 // whatever the state. One write: two callers never claim one question.

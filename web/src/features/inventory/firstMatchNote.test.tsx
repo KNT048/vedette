@@ -5,11 +5,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { server } from '@/test/server'
 import { FirstMatchNote } from './CheckState'
 import type { FirstMatchCheck } from '@/features/findings/types'
+import { fmtDateTime } from '@/lib/format'
 
 // The device page says, under its empty Findings tab, where the one AI check of a line whose first match found no CVE stands: in plain
 // words, with what became of each CVE the AI named, and that the AI never adds a finding itself. Nothing when there is no such check.
 const at = new Date().toISOString()
-const show = (checks: FirstMatchCheck[]) => {
+type Check = Omit<FirstMatchCheck, 'why' | 'wait' | 'next_at' | 'final'> & Partial<Pick<FirstMatchCheck, 'why' | 'wait' | 'next_at' | 'final'>>
+const show = (list: Check[]) => {
+  const checks: FirstMatchCheck[] = list.map((c) => ({ why: null, wait: null, next_at: null, final: false, ...c }))
   server.use(http.get('*/api/v1/findings/devices/:id/first-match', () => HttpResponse.json({ checks })))
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<QueryClientProvider client={qc}><FirstMatchNote device="a-fm" /></QueryClientProvider>)
@@ -40,6 +43,36 @@ describe('the first-match note', () => {
     show([{ line: 'Acme Cam', version: '2.0', state: 'already_linked', name: 'acme:cam_x_firmware', said: 'acme:cam_y_firmware', at, cves: [] }])
     const note = await screen.findByTestId('first-match')
     expect(note.textContent).toContain("Your AI named acme:cam_y_firmware for this version, but Vedette keeps NVD's acme:cam_x_firmware")
+  })
+
+  // A provider that refused the request gave no answer: the line says so (never "a usable answer from your AI"), speaks of the
+  // product (the question is shared by every device with the line), and says when Vedette asks again.
+  it('says the provider refused the request and when Vedette asks again', async () => {
+    const next = '2026-12-21T00:00:00Z'
+    show([
+      { line: 'TP-Link Archer AX53', version: '1.9.0', state: 'failed', name: null, said: null, at: null, cves: [], why: 'request_refused', wait: 'reads_used', next_at: next },
+      { line: 'Acme Gate', version: '7.0', state: 'failed', name: null, said: null, at: null, cves: [], why: 'request_refused', final: true },
+      { line: 'Acme Panel', version: '2.1', state: 'failed', name: null, said: null, at: null, cves: [], why: 'bad_format', next_at: next },
+      { line: 'Acme Cam', version: '3.0', state: 'failed', name: null, said: null, at: null, cves: [], why: 'ai_failed' },
+    ])
+    const note = await screen.findByTestId('first-match')
+    const lines = [...note.querySelectorAll('p')].map((p) => p.textContent ?? '')
+    expect(lines[0]).toBe(`No CVE matched TP-Link Archer AX53 1.9.0. Your AI provider refused the request Vedette sent about this product; today's AI reads are used up, so Vedette asks again after ${fmtDateTime(next)}.`)
+    expect(lines[1]).toContain('refused the request Vedette sent about this product; Vedette asks again after the next Vedette update, or when an administrator changes the AI settings.')
+    expect(lines[2]).toContain(`was not in the format Vedette needs; Vedette asks again after ${fmtDateTime(next)}.`)
+    expect(lines[3]).toContain('did not answer the question about this product; Vedette asks again at its next check.')
+    expect(note.textContent).not.toContain('usable answer')
+  })
+
+  it('says what holds a line not asked yet, and until when', async () => {
+    const next = '2026-12-20T18:15:00Z'
+    show([
+      { line: 'Acme Gate', version: '7.0', state: 'waiting', name: null, said: null, at: null, cves: [], wait: 'provider_held', next_at: next },
+      { line: 'Acme Panel', version: '2.1', state: 'waiting', name: null, said: null, at: null, cves: [], wait: 'budget_paused' },
+    ])
+    const note = await screen.findByTestId('first-match')
+    expect(note.textContent).toContain(`which product NVD lists it as, after ${fmtDateTime(next)}: your AI provider turned away its last background request.`)
+    expect(note.textContent).toContain("once this month's AI budget allows.")
   })
 
   it('shows nothing when no line waits for or had the check', async () => {

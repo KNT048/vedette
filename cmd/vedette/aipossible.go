@@ -503,8 +503,13 @@ func (c possibleChecker) Budget(ctx context.Context) findings.ReadBudget {
 	st := c.ai.AutoReadState(ctx)
 	// the reading of advisories and the research leave the reads the identifications still need (OtherLeft); the identification
 	// of software is held by its own share only
-	return findings.ReadBudget{Auto: st.Auto, Reached: st.OtherLeft <= 0 || st.Paused, IdentifyReached: st.Left <= 0 || st.IdentifyLeft <= 0 || st.Paused,
-		ResearchReached: c.ai.ResearchShareUsed(ctx), OldBefore: c.ai.ResearchBoxOnlyBefore()}
+	b := findings.ReadBudget{Auto: st.Auto, Reached: st.OtherLeft <= 0 || st.Paused, IdentifyReached: st.Left <= 0 || st.IdentifyLeft <= 0 || st.Paused,
+		ResearchReached: c.ai.ResearchShareUsed(ctx), OldBefore: c.ai.ResearchBoxOnlyBefore(),
+		IdentifyHeld: c.ai.HeldUntil(ctx, ai.JobExplainFinding)} // the identifications' calls (software, first match) run as explain-finding
+	if b.IdentifyReached && !st.Paused {
+		b.IdentifyBack = st.NextDay
+	}
+	return b
 }
 
 // VendorDomains is the registrable domains the CVE Program's CNA list gives for the vendors' own CNAs (feeds' VendorDomains).

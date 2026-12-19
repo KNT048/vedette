@@ -3,8 +3,12 @@ package findings
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 // fakeFirst is the binary's adapter for the first-match check: the AI's reading per line given by read, every request kept.
@@ -251,6 +255,77 @@ func TestFirstMatch_TheDevicePageSaysWhereItStands(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].State != FirstLinked || got[0].Name == nil || *got[0].Name != "grandstream:gxp1610_firmware" ||
 		len(got[0].CVEs) != 1 || got[0].CVEs[0].State != FirstCVENotHeld || got[0].At == nil {
 		t.Errorf("after the check: %+v %v, want linked with the CVE the catalogue does not hold", got, err)
+	}
+}
+
+// A line whose last call failed says what went wrong (the provider refused the request: no answer was given) and when the box asks
+// again: the ledger's wait, later when today's reads or the provider's hold say so, never by itself when the question is final. A
+// line not asked yet says what holds it (the provider's hold, today's reads, this month's budget). The state is the question's,
+// shared by every device with the line: the second phone, never asked about itself, reads the same. With no AI nothing is said.
+func TestFirstMatch_AFailedLineSaysWhyAndWhenItIsAskedAgain(t *testing.T) {
+	t.Parallel()
+	e, fc, _ := phoneWorld(t)
+	now := e.svc.now()
+	asks := e.svc.covers.firstsOf("phone-01")
+	if len(asks) != 1 {
+		t.Fatalf("silent lines %+v, want the phone's line", asks)
+	}
+	item := asks[0].key.item()
+	l := fc.asks
+	setRow := func(r *fakeAsk) {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		l.rows[AskKindFirstMatch+"|"+item+"|"+firstPrint], l.last[AskKindFirstMatch+"|"+item] = r, firstPrint
+	}
+	check := func(device string) FirstMatchCheck {
+		t.Helper()
+		got, err := e.svc.FirstMatchChecks(t.Context(), device)
+		if err != nil || len(got) != 1 {
+			t.Fatalf("%s: %+v %v, want one line", device, got, err)
+		}
+		return got[0]
+	}
+	str := func(p *string) string {
+		if p == nil {
+			return "<nil>"
+		}
+		return *p
+	}
+	ts := func(at time.Time) string { return store.FormatTS(at) }
+
+	fc.budget = ReadBudget{Auto: true, IdentifyHeld: now.Add(15 * time.Minute)}
+	if c := check("phone-01"); c.State != "waiting" || str(c.Wait) != FirstWaitHeld || str(c.NextAt) != ts(now.Add(15*time.Minute)) || c.Why != nil {
+		t.Errorf("not asked, provider held: %+v, want waiting on the provider's hold until its end", c)
+	}
+	fc.budget = ReadBudget{Auto: true, IdentifyReached: true}
+	if c := check("phone-01"); c.State != "waiting" || str(c.Wait) != FirstWaitBudget || c.NextAt != nil {
+		t.Errorf("not asked, month's budget used: %+v, want waiting on the budget with no time", c)
+	}
+
+	setRow(&fakeAsk{state: "failed", fail: "request_refused", tries: 1, until: now.Add(time.Hour)})
+	fc.budget = ReadBudget{Auto: true}
+	for _, d := range []string{"phone-01", "phone-02"} {
+		if c := check(d); c.State != "failed" || str(c.Why) != FirstWhyRefused || str(c.NextAt) != ts(now.Add(time.Hour)) || c.Wait != nil || c.Final {
+			t.Errorf("%s refused: %+v, want failed request_refused, asked again at the ledger's time", d, c)
+		}
+	}
+	fc.budget = ReadBudget{Auto: true, IdentifyReached: true, IdentifyBack: now.Add(5 * time.Hour)}
+	if c := check("phone-01"); c.State != "failed" || str(c.Why) != FirstWhyRefused || str(c.Wait) != FirstWaitReads || str(c.NextAt) != ts(now.Add(5*time.Hour)) {
+		t.Errorf("refused, reads used: %+v, want asked again when today's reads come back", c)
+	}
+	setRow(&fakeAsk{state: "failed", fail: "bad_format", tries: 1, until: now.Add(-time.Minute)}) // due again
+	fc.budget = ReadBudget{Auto: true}
+	if c := check("phone-01"); c.State != "failed" || str(c.Why) != FirstWhyBadFormat || c.NextAt != nil || c.Wait != nil || c.Final {
+		t.Errorf("bad format, due: %+v, want failed, asked at the next pass", c)
+	}
+	setRow(&fakeAsk{state: "failed", fail: "request_refused", tries: 3, final: true})
+	fc.budget = ReadBudget{Auto: true, IdentifyHeld: now.Add(time.Hour)}
+	if c := check("phone-01"); c.State != "failed" || !c.Final || c.NextAt != nil || c.Wait != nil {
+		t.Errorf("refused, final: %+v, want final with no time", c)
+	}
+	fc.ready = errors.New("no AI profile")
+	if got, _ := e.svc.FirstMatchChecks(t.Context(), "phone-01"); len(got) != 0 {
+		t.Errorf("no AI: %+v, want nothing said", got)
 	}
 }
 

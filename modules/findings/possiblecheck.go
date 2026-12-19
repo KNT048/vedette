@@ -71,6 +71,12 @@ type ReadBudget struct {
 	// IdentifyReached: today's reads, the identifications' share of them, or this month's tokens for background jobs are used up (the
 	// automatic identification of software waits)
 	IdentifyReached bool
+	// IdentifyBack is, while IdentifyReached by today's reads (not this month's tokens), when they come back: the start of the next box
+	// day; zero otherwise.
+	IdentifyBack time.Time
+	// IdentifyHeld is until when the identifications' background calls wait because their AI provider refused the last one before it
+	// answered (the ai module's provider hold); zero when none.
+	IdentifyHeld time.Time
 	// ResearchReached: the research share of this month's budget is used up (the research waits; the cause is ai_budget)
 	ResearchReached bool
 	// OldBefore: a CVE published before it is researched from the box's own data only, never on the web (the AI setting; zero: none

@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { BellOff, CircleDashed, Clock, Hourglass, LoaderCircle, Pencil, Plus, Sparkles } from 'lucide-react'
@@ -17,6 +18,7 @@ import { errorText } from '@/lib/errorText'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useCheckMute, useFirstMatch } from '@/features/findings/api'
+import type { FirstMatchCheck } from '@/features/findings/types'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { appliedSourceWords } from './AppliedLine'
 import { OsDialog } from './IdentityEdit'
@@ -173,6 +175,27 @@ export function NoFindings({ check, fallback }: { check: DeviceCheckValue; fallb
   return <>{fallback}</>
 }
 
+/** The sentence of one first-match check: its outcome, or while it has none, why (a failed call: what went wrong, never "the AI's
+ *  answer" when the provider refused the request) and when Vedette asks again (the ledger's time, today's reads, the provider's hold,
+ *  this month's budget, the next update). The state is the question's about the product, shared by every device with the line, so the
+ *  words speak of the product and never claim a call made for this device. */
+export function firstMatchSentence(t: TFunction, c: FirstMatchCheck): string {
+  const base = { line: c.line, version: c.version, name: c.name ?? '', said: c.said ?? '' }
+  const when = c.next_at ? fmtDateTime(c.next_at) : ''
+  if (c.state === 'waiting') {
+    if (c.wait === 'budget_paused') return t('check.firstMatch.waitingBudget', base)
+    if (c.wait && when) return t(c.wait === 'provider_held' ? 'check.firstMatch.waitingHeld' : 'check.firstMatch.waitingReads', { ...base, when })
+    return t('check.firstMatch.waiting', base)
+  }
+  if (c.state !== 'failed') return t(`check.firstMatch.${c.state}`, base)
+  const why = c.why ?? 'ai_failed'
+  const retry = c.final ? t(why === 'request_refused' ? 'check.firstMatch.retry.update' : why === 'bad_format' ? 'check.firstMatch.retry.updateModel' : 'check.firstMatch.retry.model')
+    : c.wait === 'budget_paused' ? t('check.firstMatch.retry.budget')
+    : !when ? t('check.firstMatch.retry.next')
+    : t(c.wait === 'provider_held' ? 'check.firstMatch.retry.held' : c.wait === 'reads_used' ? 'check.firstMatch.retry.reads' : 'check.firstMatch.retry.at', { when })
+  return t('check.firstMatch.failed', { ...base, why: t(`check.firstMatch.why.${why}`), retry })
+}
+
 /** Under the Findings tab's empty state: the one AI check of each line the device states whose first match found no CVE (findings
  *  P-9f). One line each, in plain words: waiting for the AI, what it linked, or that it knew nothing, and what became of the CVEs it
  *  named. Nothing while the device has no such line or no AI profile can run the check. */
@@ -186,7 +209,7 @@ export function FirstMatchNote({ device }: { device: string }) {
         <p key={`${c.line}|${c.version}`} className="flex gap-2">
           <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-faint" />
           <span>
-            {t(`check.firstMatch.${c.state}`, { line: c.line, version: c.version, name: c.name ?? '', said: c.said ?? '' })}
+            {firstMatchSentence(t, c)}
             {c.cves.length ? <> {t('check.firstMatch.cves')} {c.cves.map((x) => `${x.cve} (${t(`check.firstMatch.cve.${x.state}`)})`).join(', ')}.</> : null}
             {c.state === 'linked' || c.cves.length ? <> {t('check.firstMatch.note')}</> : null}
           </span>

@@ -162,8 +162,10 @@ func TestContract_NetManaged_StartChangesNoNetworkFileAndRunsNoNetworkWrite(t *t
 				if st.Management == nil || st.Management.State != c.state {
 					t.Fatalf("management %+v, want %s", st.Management, c.state)
 				}
-				if recorded := st.Management.Record != nil; recorded != (consent == "consent version 2") {
-					t.Fatalf("record %+v with %s", st.Management.Record, consent)
+				// Every start raises the consent to version 2 (by install with the current installer's marker, else by update) and
+				// records the network files: reads only.
+				if st.Management.Record == nil || st.Consent == nil || st.Consent.V != 2 {
+					t.Fatalf("record %+v consent %+v with %s", st.Management.Record, st.Consent, consent)
 				}
 				// The management state is read from files and the kernel's lists only. The SPAN part of the same answer may list
 				// NetworkManager's devices (read-only, cached) where NetworkManager runs; nothing else runs.

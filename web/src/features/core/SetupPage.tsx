@@ -16,7 +16,7 @@ import { toast } from 'sonner'
 import type { ModuleId } from '@/lib/modules'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { saveInventoryScope, useSetupModules, useSetupStatus, useSubmitSetup } from './api'
+import { saveInventoryScope, useBoxNetwork, useSetupModules, useSetupStatus, useSubmitSetup } from './api'
 import { BUNDLES, closure, without, type ModuleDef } from './bundles'
 import { notOffered, scopeOf } from '@/lib/v1'
 import { ScopeBadge } from '@/components/common/V1Scope'
@@ -270,6 +270,7 @@ export default function SetupPage() {
 
         {step === 'network' ? (
           <div className="mt-4 grid gap-4">
+            <BoxNetworkBlock />
             <fieldset className="grid gap-2">
               <legend className="flex items-center gap-1 text-sm font-medium">{t('setup.network.lan')}<InfoTip topic={t('setup.network.lan')}><p>{t('setup.network.lanInfo')}</p>{boxLan && s.lan[0] === boxLan ? <p>{t('setup.network.lanFromBoxInfo', { lan: boxLan })}</p> : null}</InfoTip></legend>
               <p className="text-meta text-muted">{t('setup.network.lanHint')}{boxLan && s.lan[0] === boxLan ? ` ${t('setup.network.lanFromBox', { lan: boxLan })}` : ''}</p>
@@ -451,4 +452,19 @@ function everyModule(all: (ModuleDef & { available?: boolean })[]): Set<ModuleId
   for (const m of all) if (notOffered(m.id) || m.available === false) picked = without(m.id, all, picked)
   picked.add('core')
   return picked
+}
+
+/** What Vedette does with the box's own connection, above the ranges of the network step: read again every time the step shows.
+ *  Nothing on a container-only install or a box that was not installed with install.sh. */
+function BoxNetworkBlock() {
+  const { t } = useTranslation('core')
+  const q = useBoxNetwork(true)
+  const state = q.data
+  if (!state) return null
+  return (
+    <div className="rounded-md border border-rule bg-surface p-3" data-testid="setup-box-network">
+      <p className="text-sm font-medium">{t('setup.network.box.title')}</p>
+      <p className="mt-1 text-meta text-muted">{t(`setup.network.box.${state}`)}</p>
+    </div>
+  )
 }

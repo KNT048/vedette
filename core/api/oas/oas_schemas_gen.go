@@ -16348,7 +16348,9 @@ type CoreGetCoreNetworkOK struct {
 	DecoyIps   []string                             `json:"decoy_ips"`
 	DefaultNtp string                               `json:"default_ntp"`
 	Interfaces []CoreGetCoreNetworkOKInterfacesItem `json:"interfaces"`
-	Management CoreGetCoreNetworkOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged              `json:"managed"`
+	Management CoreGetCoreNetworkOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCoreGetCoreNetworkOKManagementDrift `json:"management_drift"`
@@ -16387,6 +16389,11 @@ func (s *CoreGetCoreNetworkOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CoreGetCoreNetworkOK) GetInterfaces() []CoreGetCoreNetworkOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CoreGetCoreNetworkOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -16452,6 +16459,11 @@ func (s *CoreGetCoreNetworkOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CoreGetCoreNetworkOK) SetInterfaces(val []CoreGetCoreNetworkOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CoreGetCoreNetworkOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -19213,6 +19225,12 @@ func (s *CoreGetCorePrivacyOKTelemetryPayload) init() CoreGetCorePrivacyOKTeleme
 }
 
 type CoreGetCoreSetupModulesOK struct {
+	// What Vedette does with the box's own connection, for the network step: changeable = Box network can
+	// change its address; recorded = Vedette manages it and left it as it was, changing its address from
+	// Vedette comes in a later version for this setup; left = a test machine whose connection Vedette
+	// leaves as it is. No card or address is named. null when setup is done, on a container-only install,
+	// or when the box has not agreed (it was not installed with install.sh).
+	BoxNetwork NilCoreGetCoreSetupModulesOKBoxNetwork `json:"box_network"`
 	// The relay address built into this version that the shared research box of the setup form sends to
 	// (Privacy flow 17); empty: it ships none, so nothing is sent until an administrator sets one.
 	CommunityRelay string `json:"community_relay"`
@@ -19224,6 +19242,11 @@ type CoreGetCoreSetupModulesOK struct {
 	// private IPv4 address.
 	Lan     NilString                              `json:"lan"`
 	Modules []CoreGetCoreSetupModulesOKModulesItem `json:"modules"`
+}
+
+// GetBoxNetwork returns the value of BoxNetwork.
+func (s *CoreGetCoreSetupModulesOK) GetBoxNetwork() NilCoreGetCoreSetupModulesOKBoxNetwork {
+	return s.BoxNetwork
 }
 
 // GetCommunityRelay returns the value of CommunityRelay.
@@ -19246,6 +19269,11 @@ func (s *CoreGetCoreSetupModulesOK) GetModules() []CoreGetCoreSetupModulesOKModu
 	return s.Modules
 }
 
+// SetBoxNetwork sets the value of BoxNetwork.
+func (s *CoreGetCoreSetupModulesOK) SetBoxNetwork(val NilCoreGetCoreSetupModulesOKBoxNetwork) {
+	s.BoxNetwork = val
+}
+
 // SetCommunityRelay sets the value of CommunityRelay.
 func (s *CoreGetCoreSetupModulesOK) SetCommunityRelay(val string) {
 	s.CommunityRelay = val
@@ -19264,6 +19292,54 @@ func (s *CoreGetCoreSetupModulesOK) SetLan(val NilString) {
 // SetModules sets the value of Modules.
 func (s *CoreGetCoreSetupModulesOK) SetModules(val []CoreGetCoreSetupModulesOKModulesItem) {
 	s.Modules = val
+}
+
+type CoreGetCoreSetupModulesOKBoxNetwork string
+
+const (
+	CoreGetCoreSetupModulesOKBoxNetworkChangeable CoreGetCoreSetupModulesOKBoxNetwork = "changeable"
+	CoreGetCoreSetupModulesOKBoxNetworkRecorded   CoreGetCoreSetupModulesOKBoxNetwork = "recorded"
+	CoreGetCoreSetupModulesOKBoxNetworkLeft       CoreGetCoreSetupModulesOKBoxNetwork = "left"
+)
+
+// AllValues returns all CoreGetCoreSetupModulesOKBoxNetwork values.
+func (CoreGetCoreSetupModulesOKBoxNetwork) AllValues() []CoreGetCoreSetupModulesOKBoxNetwork {
+	return []CoreGetCoreSetupModulesOKBoxNetwork{
+		CoreGetCoreSetupModulesOKBoxNetworkChangeable,
+		CoreGetCoreSetupModulesOKBoxNetworkRecorded,
+		CoreGetCoreSetupModulesOKBoxNetworkLeft,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCoreSetupModulesOKBoxNetwork) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCoreSetupModulesOKBoxNetworkChangeable:
+		return []byte(s), nil
+	case CoreGetCoreSetupModulesOKBoxNetworkRecorded:
+		return []byte(s), nil
+	case CoreGetCoreSetupModulesOKBoxNetworkLeft:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCoreSetupModulesOKBoxNetwork) UnmarshalText(data []byte) error {
+	switch CoreGetCoreSetupModulesOKBoxNetwork(data) {
+	case CoreGetCoreSetupModulesOKBoxNetworkChangeable:
+		*s = CoreGetCoreSetupModulesOKBoxNetworkChangeable
+		return nil
+	case CoreGetCoreSetupModulesOKBoxNetworkRecorded:
+		*s = CoreGetCoreSetupModulesOKBoxNetworkRecorded
+		return nil
+	case CoreGetCoreSetupModulesOKBoxNetworkLeft:
+		*s = CoreGetCoreSetupModulesOKBoxNetworkLeft
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Appliance: installed by install.sh, with the system helper vedette-host; container: container-only
@@ -31168,7 +31244,9 @@ type CorePostCoreNetworkBoxAddressForgetOK struct {
 	DecoyIps   []string                                              `json:"decoy_ips"`
 	DefaultNtp string                                                `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkBoxAddressForgetOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkBoxAddressForgetOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                               `json:"managed"`
+	Management CorePostCoreNetworkBoxAddressForgetOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkBoxAddressForgetOKManagementDrift `json:"management_drift"`
@@ -31207,6 +31285,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkBoxAddressForgetOK) GetInterfaces() []CorePostCoreNetworkBoxAddressForgetOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkBoxAddressForgetOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -31272,6 +31355,11 @@ func (s *CorePostCoreNetworkBoxAddressForgetOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkBoxAddressForgetOK) SetInterfaces(val []CorePostCoreNetworkBoxAddressForgetOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkBoxAddressForgetOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -32846,7 +32934,9 @@ type CorePostCoreNetworkManagementConfirmOK struct {
 	DecoyIps   []string                                               `json:"decoy_ips"`
 	DefaultNtp string                                                 `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkManagementConfirmOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkManagementConfirmOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                                `json:"managed"`
+	Management CorePostCoreNetworkManagementConfirmOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkManagementConfirmOKManagementDrift `json:"management_drift"`
@@ -32885,6 +32975,11 @@ func (s *CorePostCoreNetworkManagementConfirmOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkManagementConfirmOK) GetInterfaces() []CorePostCoreNetworkManagementConfirmOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkManagementConfirmOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -32950,6 +33045,11 @@ func (s *CorePostCoreNetworkManagementConfirmOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkManagementConfirmOK) SetInterfaces(val []CorePostCoreNetworkManagementConfirmOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkManagementConfirmOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -34510,7 +34610,9 @@ type CorePostCoreNetworkManagementRestoreOK struct {
 	DecoyIps   []string                                               `json:"decoy_ips"`
 	DefaultNtp string                                                 `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkManagementRestoreOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkManagementRestoreOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                                `json:"managed"`
+	Management CorePostCoreNetworkManagementRestoreOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkManagementRestoreOKManagementDrift `json:"management_drift"`
@@ -34549,6 +34651,11 @@ func (s *CorePostCoreNetworkManagementRestoreOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkManagementRestoreOK) GetInterfaces() []CorePostCoreNetworkManagementRestoreOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkManagementRestoreOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -34614,6 +34721,11 @@ func (s *CorePostCoreNetworkManagementRestoreOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkManagementRestoreOK) SetInterfaces(val []CorePostCoreNetworkManagementRestoreOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkManagementRestoreOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -36200,7 +36312,9 @@ type CorePostCoreNetworkManagementRevertOK struct {
 	DecoyIps   []string                                              `json:"decoy_ips"`
 	DefaultNtp string                                                `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkManagementRevertOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkManagementRevertOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                               `json:"managed"`
+	Management CorePostCoreNetworkManagementRevertOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkManagementRevertOKManagementDrift `json:"management_drift"`
@@ -36239,6 +36353,11 @@ func (s *CorePostCoreNetworkManagementRevertOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkManagementRevertOK) GetInterfaces() []CorePostCoreNetworkManagementRevertOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkManagementRevertOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -36304,6 +36423,11 @@ func (s *CorePostCoreNetworkManagementRevertOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkManagementRevertOK) SetInterfaces(val []CorePostCoreNetworkManagementRevertOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkManagementRevertOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -37864,7 +37988,9 @@ type CorePostCoreNetworkNoticeDismissOK struct {
 	DecoyIps   []string                                           `json:"decoy_ips"`
 	DefaultNtp string                                             `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkNoticeDismissOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkNoticeDismissOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                            `json:"managed"`
+	Management CorePostCoreNetworkNoticeDismissOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkNoticeDismissOKManagementDrift `json:"management_drift"`
@@ -37903,6 +38029,11 @@ func (s *CorePostCoreNetworkNoticeDismissOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkNoticeDismissOK) GetInterfaces() []CorePostCoreNetworkNoticeDismissOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkNoticeDismissOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -37968,6 +38099,11 @@ func (s *CorePostCoreNetworkNoticeDismissOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkNoticeDismissOK) SetInterfaces(val []CorePostCoreNetworkNoticeDismissOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkNoticeDismissOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -39521,6 +39657,3400 @@ func (s *CorePostCoreNetworkNoticeDismissOKUnmanagedReason) UnmarshalText(data [
 	}
 }
 
+type CorePostCoreNetworkRecordedKeepOK struct {
+	// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
+	// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
+	BoxAddress CorePostCoreNetworkRecordedKeepOKBoxAddress       `json:"box_address"`
+	DecoyIps   []string                                          `json:"decoy_ips"`
+	DefaultNtp string                                            `json:"default_ntp"`
+	Interfaces []CorePostCoreNetworkRecordedKeepOKInterfacesItem `json:"interfaces"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                           `json:"managed"`
+	Management CorePostCoreNetworkRecordedKeepOKManagement `json:"management"`
+	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
+	// still runs its settings but would come up without them after a restart. null otherwise.
+	ManagementDrift NilCorePostCoreNetworkRecordedKeepOKManagementDrift `json:"management_drift"`
+	Ntp             CorePostCoreNetworkRecordedKeepOKNtp                `json:"ntp"`
+	// A management address change waiting for confirmation from the new address; the box reverts at
+	// expires_at.
+	Pending    NilCorePostCoreNetworkRecordedKeepOKPending `json:"pending"`
+	Span       CorePostCoreNetworkRecordedKeepOKSpan       `json:"span"`
+	SpanOs     NilCorePostCoreNetworkRecordedKeepOKSpanOs  `json:"span_os"`
+	SpanStatus CorePostCoreNetworkRecordedKeepOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
+	Unmanaged NilCorePostCoreNetworkRecordedKeepOKUnmanaged `json:"unmanaged"`
+	// The box began to keep its network cards set up by itself with an update, and an administrator has
+	// not dismissed the notice yet.
+	UpdateNotice bool `json:"update_notice"`
+}
+
+// GetBoxAddress returns the value of BoxAddress.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetBoxAddress() CorePostCoreNetworkRecordedKeepOKBoxAddress {
+	return s.BoxAddress
+}
+
+// GetDecoyIps returns the value of DecoyIps.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetDecoyIps() []string {
+	return s.DecoyIps
+}
+
+// GetDefaultNtp returns the value of DefaultNtp.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetDefaultNtp() string {
+	return s.DefaultNtp
+}
+
+// GetInterfaces returns the value of Interfaces.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetInterfaces() []CorePostCoreNetworkRecordedKeepOKInterfacesItem {
+	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetManaged() NilNetworkManaged {
+	return s.Managed
+}
+
+// GetManagement returns the value of Management.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetManagement() CorePostCoreNetworkRecordedKeepOKManagement {
+	return s.Management
+}
+
+// GetManagementDrift returns the value of ManagementDrift.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetManagementDrift() NilCorePostCoreNetworkRecordedKeepOKManagementDrift {
+	return s.ManagementDrift
+}
+
+// GetNtp returns the value of Ntp.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetNtp() CorePostCoreNetworkRecordedKeepOKNtp {
+	return s.Ntp
+}
+
+// GetPending returns the value of Pending.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetPending() NilCorePostCoreNetworkRecordedKeepOKPending {
+	return s.Pending
+}
+
+// GetSpan returns the value of Span.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetSpan() CorePostCoreNetworkRecordedKeepOKSpan {
+	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetSpanOs() NilCorePostCoreNetworkRecordedKeepOKSpanOs {
+	return s.SpanOs
+}
+
+// GetSpanStatus returns the value of SpanStatus.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetSpanStatus() CorePostCoreNetworkRecordedKeepOKSpanStatus {
+	return s.SpanStatus
+}
+
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetUnmanaged() NilCorePostCoreNetworkRecordedKeepOKUnmanaged {
+	return s.Unmanaged
+}
+
+// GetUpdateNotice returns the value of UpdateNotice.
+func (s *CorePostCoreNetworkRecordedKeepOK) GetUpdateNotice() bool {
+	return s.UpdateNotice
+}
+
+// SetBoxAddress sets the value of BoxAddress.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetBoxAddress(val CorePostCoreNetworkRecordedKeepOKBoxAddress) {
+	s.BoxAddress = val
+}
+
+// SetDecoyIps sets the value of DecoyIps.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetDecoyIps(val []string) {
+	s.DecoyIps = val
+}
+
+// SetDefaultNtp sets the value of DefaultNtp.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetDefaultNtp(val string) {
+	s.DefaultNtp = val
+}
+
+// SetInterfaces sets the value of Interfaces.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetInterfaces(val []CorePostCoreNetworkRecordedKeepOKInterfacesItem) {
+	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
+}
+
+// SetManagement sets the value of Management.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetManagement(val CorePostCoreNetworkRecordedKeepOKManagement) {
+	s.Management = val
+}
+
+// SetManagementDrift sets the value of ManagementDrift.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetManagementDrift(val NilCorePostCoreNetworkRecordedKeepOKManagementDrift) {
+	s.ManagementDrift = val
+}
+
+// SetNtp sets the value of Ntp.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetNtp(val CorePostCoreNetworkRecordedKeepOKNtp) {
+	s.Ntp = val
+}
+
+// SetPending sets the value of Pending.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetPending(val NilCorePostCoreNetworkRecordedKeepOKPending) {
+	s.Pending = val
+}
+
+// SetSpan sets the value of Span.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetSpan(val CorePostCoreNetworkRecordedKeepOKSpan) {
+	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetSpanOs(val NilCorePostCoreNetworkRecordedKeepOKSpanOs) {
+	s.SpanOs = val
+}
+
+// SetSpanStatus sets the value of SpanStatus.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetSpanStatus(val CorePostCoreNetworkRecordedKeepOKSpanStatus) {
+	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetUnmanaged(val NilCorePostCoreNetworkRecordedKeepOKUnmanaged) {
+	s.Unmanaged = val
+}
+
+// SetUpdateNotice sets the value of UpdateNotice.
+func (s *CorePostCoreNetworkRecordedKeepOK) SetUpdateNotice(val bool) {
+	s.UpdateNotice = val
+}
+
+// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
+// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
+type CorePostCoreNetworkRecordedKeepOKBoxAddress struct {
+	// The host name or IPv4 address an administrator saved; null = the default is used.
+	Address NilString `json:"address"`
+	// The management IPv4 address the box reports; null while it has none.
+	Default NilString `json:"default"`
+	// How every link of the box starts now, e.g. https://192.168.1.10:8443; null when the box makes no
+	// links (no address known).
+	LinkBase NilString `json:"link_base"`
+	// Earlier Box addresses the box still answers to (Host and certificate) until an administrator stops
+	// it: agents, firewalls and links set up with them keep working.
+	Previous []string `json:"previous"`
+	// The box issues its own certificate (it adds the Box address within seconds); false: the owner's
+	// certificate, which must include it.
+	SelfSigned bool `json:"self_signed"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDefault returns the value of Default.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) GetDefault() NilString {
+	return s.Default
+}
+
+// GetLinkBase returns the value of LinkBase.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) GetLinkBase() NilString {
+	return s.LinkBase
+}
+
+// GetPrevious returns the value of Previous.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) GetPrevious() []string {
+	return s.Previous
+}
+
+// GetSelfSigned returns the value of SelfSigned.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) GetSelfSigned() bool {
+	return s.SelfSigned
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDefault sets the value of Default.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) SetDefault(val NilString) {
+	s.Default = val
+}
+
+// SetLinkBase sets the value of LinkBase.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) SetLinkBase(val NilString) {
+	s.LinkBase = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) SetPrevious(val []string) {
+	s.Previous = val
+}
+
+// SetSelfSigned sets the value of SelfSigned.
+func (s *CorePostCoreNetworkRecordedKeepOKBoxAddress) SetSelfSigned(val bool) {
+	s.SelfSigned = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKInterfacesItem struct {
+	// Address/prefix, only on the management interface.
+	Address NilString                                           `json:"address"`
+	Link    bool                                                `json:"link"`
+	MAC     string                                              `json:"mac"`
+	Name    string                                              `json:"name"`
+	Role    CorePostCoreNetworkRecordedKeepOKInterfacesItemRole `json:"role"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetAddress() NilString {
+	return s.Address
+}
+
+// GetLink returns the value of Link.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetLink() bool {
+	return s.Link
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetMAC() string {
+	return s.MAC
+}
+
+// GetName returns the value of Name.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetName() string {
+	return s.Name
+}
+
+// GetRole returns the value of Role.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetRole() CorePostCoreNetworkRecordedKeepOKInterfacesItemRole {
+	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
+}
+
+// GetSpeed returns the value of Speed.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) GetSpeed() NilString {
+	return s.Speed
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetLink sets the value of Link.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetLink(val bool) {
+	s.Link = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetMAC(val string) {
+	s.MAC = val
+}
+
+// SetName sets the value of Name.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetRole sets the value of Role.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetRole(val CorePostCoreNetworkRecordedKeepOKInterfacesItemRole) {
+	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
+}
+
+// SetSpeed sets the value of Speed.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItem) SetSpeed(val NilString) {
+	s.Speed = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKInterfacesItemRole string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleManagement CorePostCoreNetworkRecordedKeepOKInterfacesItemRole = "management"
+	CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleSpan       CorePostCoreNetworkRecordedKeepOKInterfacesItemRole = "span"
+	CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleUnused     CorePostCoreNetworkRecordedKeepOKInterfacesItemRole = "unused"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKInterfacesItemRole values.
+func (CorePostCoreNetworkRecordedKeepOKInterfacesItemRole) AllValues() []CorePostCoreNetworkRecordedKeepOKInterfacesItemRole {
+	return []CorePostCoreNetworkRecordedKeepOKInterfacesItemRole{
+		CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleManagement,
+		CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleSpan,
+		CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleUnused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKInterfacesItemRole) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleManagement:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleSpan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleUnused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKInterfacesItemRole) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKInterfacesItemRole(data) {
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleManagement:
+		*s = CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleManagement
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleSpan:
+		*s = CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleSpan
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleUnused:
+		*s = CorePostCoreNetworkRecordedKeepOKInterfacesItemRoleUnused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKManagement struct {
+	Address NilString                                       `json:"address"`
+	DNS     []string                                        `json:"dns"`
+	Gateway NilString                                       `json:"gateway"`
+	Mode    CorePostCoreNetworkRecordedKeepOKManagementMode `json:"mode"`
+	Prefix  NilInt                                          `json:"prefix"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) GetDNS() []string {
+	return s.DNS
+}
+
+// GetGateway returns the value of Gateway.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) GetGateway() NilString {
+	return s.Gateway
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) GetMode() CorePostCoreNetworkRecordedKeepOKManagementMode {
+	return s.Mode
+}
+
+// GetPrefix returns the value of Prefix.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) GetPrefix() NilInt {
+	return s.Prefix
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) SetDNS(val []string) {
+	s.DNS = val
+}
+
+// SetGateway sets the value of Gateway.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) SetGateway(val NilString) {
+	s.Gateway = val
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) SetMode(val CorePostCoreNetworkRecordedKeepOKManagementMode) {
+	s.Mode = val
+}
+
+// SetPrefix sets the value of Prefix.
+func (s *CorePostCoreNetworkRecordedKeepOKManagement) SetPrefix(val NilInt) {
+	s.Prefix = val
+}
+
+// The file the box would come up with after a restart is no longer the one Vedette last confirmed.
+type CorePostCoreNetworkRecordedKeepOKManagementDrift struct {
+	// Where Restore keeps a copy of an edited file on the box.
+	EditedCopy NilString `json:"edited_copy"`
+	// The settings of the recorded file; null when this release cannot read the record.
+	Expected NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected `json:"expected"`
+	// Sha256 of the recorded file: send it back to Restore.
+	ExpectedSha string `json:"expected_sha"`
+	// Other netplan files that stand in the way (full paths).
+	Foreign []string `json:"foreign"`
+	// Sha256 of the file that is there now; empty when it is gone or not a plain file: send it back to
+	// Restore.
+	FoundSha string `json:"found_sha"`
+	// Why it cannot be restored; null while restorable.
+	Reason NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason `json:"reason"`
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
+	Restorable bool `json:"restorable"`
+	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
+	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
+	State CorePostCoreNetworkRecordedKeepOKManagementDriftState `json:"state"`
+}
+
+// GetEditedCopy returns the value of EditedCopy.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetEditedCopy() NilString {
+	return s.EditedCopy
+}
+
+// GetExpected returns the value of Expected.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetExpected() NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected {
+	return s.Expected
+}
+
+// GetExpectedSha returns the value of ExpectedSha.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetExpectedSha() string {
+	return s.ExpectedSha
+}
+
+// GetForeign returns the value of Foreign.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetForeign() []string {
+	return s.Foreign
+}
+
+// GetFoundSha returns the value of FoundSha.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetFoundSha() string {
+	return s.FoundSha
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetReason() NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason {
+	return s.Reason
+}
+
+// GetRestorable returns the value of Restorable.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetRestorable() bool {
+	return s.Restorable
+}
+
+// GetState returns the value of State.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) GetState() CorePostCoreNetworkRecordedKeepOKManagementDriftState {
+	return s.State
+}
+
+// SetEditedCopy sets the value of EditedCopy.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetEditedCopy(val NilString) {
+	s.EditedCopy = val
+}
+
+// SetExpected sets the value of Expected.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetExpected(val NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) {
+	s.Expected = val
+}
+
+// SetExpectedSha sets the value of ExpectedSha.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetExpectedSha(val string) {
+	s.ExpectedSha = val
+}
+
+// SetForeign sets the value of Foreign.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetForeign(val []string) {
+	s.Foreign = val
+}
+
+// SetFoundSha sets the value of FoundSha.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetFoundSha(val string) {
+	s.FoundSha = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetReason(val NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) {
+	s.Reason = val
+}
+
+// SetRestorable sets the value of Restorable.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetRestorable(val bool) {
+	s.Restorable = val
+}
+
+// SetState sets the value of State.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDrift) SetState(val CorePostCoreNetworkRecordedKeepOKManagementDriftState) {
+	s.State = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKManagementDriftExpected struct {
+	// Address/prefix; null with DHCP.
+	Address NilString                                                    `json:"address"`
+	DNS     []string                                                     `json:"dns"`
+	Gateway NilString                                                    `json:"gateway"`
+	Iface   string                                                       `json:"iface"`
+	Mode    CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode `json:"mode"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) GetDNS() []string {
+	return s.DNS
+}
+
+// GetGateway returns the value of Gateway.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) GetGateway() NilString {
+	return s.Gateway
+}
+
+// GetIface returns the value of Iface.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) GetIface() string {
+	return s.Iface
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) GetMode() CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode {
+	return s.Mode
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetDNS(val []string) {
+	s.DNS = val
+}
+
+// SetGateway sets the value of Gateway.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetGateway(val NilString) {
+	s.Gateway = val
+}
+
+// SetIface sets the value of Iface.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetIface(val string) {
+	s.Iface = val
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetMode(val CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode) {
+	s.Mode = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeDhcp   CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode = "dhcp"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeStatic CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode = "static"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode values.
+func (CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode) AllValues() []CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode {
+	return []CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode{
+		CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeDhcp,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeStatic,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeDhcp:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeStatic:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedMode(data) {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeDhcp:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeDhcp
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeStatic:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftExpectedModeStatic
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKManagementDriftReason string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardGone         CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "card_gone"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardChanged      CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "card_changed"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonForeignFile      CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "foreign_file"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonBackend          CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "backend"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "unreadable_record"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonNotPlain         CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkRecordedKeepOKManagementDriftReason = "record_unsettled"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKManagementDriftReason values.
+func (CorePostCoreNetworkRecordedKeepOKManagementDriftReason) AllValues() []CorePostCoreNetworkRecordedKeepOKManagementDriftReason {
+	return []CorePostCoreNetworkRecordedKeepOKManagementDriftReason{
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardGone,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardChanged,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonForeignFile,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonBackend,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonUnreadableRecord,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRecordUnsettled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKManagementDriftReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardGone:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardChanged:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonForeignFile:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonBackend:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonUnreadableRecord:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRecordUnsettled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKManagementDriftReason(data) {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardGone:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardGone
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardChanged:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonCardChanged
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonForeignFile:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonForeignFile
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonBackend:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonBackend
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonUnreadableRecord:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonUnreadableRecord
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonNotPlain:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftReasonRecordUnsettled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
+// Vedette last confirmed; not_plain = a link or a folder sits at its name.
+type CorePostCoreNetworkRecordedKeepOKManagementDriftState string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKManagementDriftStateMissing  CorePostCoreNetworkRecordedKeepOKManagementDriftState = "missing"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftStateEdited   CorePostCoreNetworkRecordedKeepOKManagementDriftState = "edited"
+	CorePostCoreNetworkRecordedKeepOKManagementDriftStateNotPlain CorePostCoreNetworkRecordedKeepOKManagementDriftState = "not_plain"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKManagementDriftState values.
+func (CorePostCoreNetworkRecordedKeepOKManagementDriftState) AllValues() []CorePostCoreNetworkRecordedKeepOKManagementDriftState {
+	return []CorePostCoreNetworkRecordedKeepOKManagementDriftState{
+		CorePostCoreNetworkRecordedKeepOKManagementDriftStateMissing,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftStateEdited,
+		CorePostCoreNetworkRecordedKeepOKManagementDriftStateNotPlain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKManagementDriftState) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateEdited:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateNotPlain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementDriftState) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKManagementDriftState(data) {
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateMissing:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftStateMissing
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateEdited:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftStateEdited
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementDriftStateNotPlain:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementDriftStateNotPlain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKManagementMode string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKManagementModeDhcp   CorePostCoreNetworkRecordedKeepOKManagementMode = "dhcp"
+	CorePostCoreNetworkRecordedKeepOKManagementModeStatic CorePostCoreNetworkRecordedKeepOKManagementMode = "static"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKManagementMode values.
+func (CorePostCoreNetworkRecordedKeepOKManagementMode) AllValues() []CorePostCoreNetworkRecordedKeepOKManagementMode {
+	return []CorePostCoreNetworkRecordedKeepOKManagementMode{
+		CorePostCoreNetworkRecordedKeepOKManagementModeDhcp,
+		CorePostCoreNetworkRecordedKeepOKManagementModeStatic,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKManagementMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKManagementModeDhcp:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKManagementModeStatic:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKManagementMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKManagementMode(data) {
+	case CorePostCoreNetworkRecordedKeepOKManagementModeDhcp:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementModeDhcp
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKManagementModeStatic:
+		*s = CorePostCoreNetworkRecordedKeepOKManagementModeStatic
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKNtp struct {
+	Mode CorePostCoreNetworkRecordedKeepOKNtpMode `json:"mode"`
+	// Only for mode custom; empty for the default pool.
+	Servers []string `json:"servers"`
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKNtp) GetMode() CorePostCoreNetworkRecordedKeepOKNtpMode {
+	return s.Mode
+}
+
+// GetServers returns the value of Servers.
+func (s *CorePostCoreNetworkRecordedKeepOKNtp) GetServers() []string {
+	return s.Servers
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedKeepOKNtp) SetMode(val CorePostCoreNetworkRecordedKeepOKNtpMode) {
+	s.Mode = val
+}
+
+// SetServers sets the value of Servers.
+func (s *CorePostCoreNetworkRecordedKeepOKNtp) SetServers(val []string) {
+	s.Servers = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKNtpMode string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKNtpModeDefault CorePostCoreNetworkRecordedKeepOKNtpMode = "default"
+	CorePostCoreNetworkRecordedKeepOKNtpModeCustom  CorePostCoreNetworkRecordedKeepOKNtpMode = "custom"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKNtpMode values.
+func (CorePostCoreNetworkRecordedKeepOKNtpMode) AllValues() []CorePostCoreNetworkRecordedKeepOKNtpMode {
+	return []CorePostCoreNetworkRecordedKeepOKNtpMode{
+		CorePostCoreNetworkRecordedKeepOKNtpModeDefault,
+		CorePostCoreNetworkRecordedKeepOKNtpModeCustom,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKNtpMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKNtpModeDefault:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKNtpModeCustom:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKNtpMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKNtpMode(data) {
+	case CorePostCoreNetworkRecordedKeepOKNtpModeDefault:
+		*s = CorePostCoreNetworkRecordedKeepOKNtpModeDefault
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKNtpModeCustom:
+		*s = CorePostCoreNetworkRecordedKeepOKNtpModeCustom
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKPending struct {
+	ExpiresAt       time.Time `json:"expires_at"`
+	PreviousAddress NilString `json:"previous_address"`
+	// Set when the box could not go back to the old settings by itself: it restarts at this time, and the
+	// saved settings on disk are the old ones.
+	RebootAt NilDateTime `json:"reboot_at"`
+	// Seconds the box waits for the confirmation (the whole window, not what is left).
+	WindowS int `json:"window_s"`
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetPreviousAddress returns the value of PreviousAddress.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) GetPreviousAddress() NilString {
+	return s.PreviousAddress
+}
+
+// GetRebootAt returns the value of RebootAt.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) GetRebootAt() NilDateTime {
+	return s.RebootAt
+}
+
+// GetWindowS returns the value of WindowS.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) GetWindowS() int {
+	return s.WindowS
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetPreviousAddress sets the value of PreviousAddress.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) SetPreviousAddress(val NilString) {
+	s.PreviousAddress = val
+}
+
+// SetRebootAt sets the value of RebootAt.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) SetRebootAt(val NilDateTime) {
+	s.RebootAt = val
+}
+
+// SetWindowS sets the value of WindowS.
+func (s *CorePostCoreNetworkRecordedKeepOKPending) SetWindowS(val int) {
+	s.WindowS = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpan struct {
+	CPUPercent int  `json:"cpu_percent"`
+	Enabled    bool `json:"enabled"`
+	// What is read from mirrored traffic. Packet contents are never stored.
+	Extract CorePostCoreNetworkRecordedKeepOKSpanExtract       `json:"extract"`
+	Filters []CorePostCoreNetworkRecordedKeepOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
+}
+
+// GetCPUPercent returns the value of CPUPercent.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetCPUPercent() int {
+	return s.CPUPercent
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetExtract returns the value of Extract.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetExtract() CorePostCoreNetworkRecordedKeepOKSpanExtract {
+	return s.Extract
+}
+
+// GetFilters returns the value of Filters.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetFilters() []CorePostCoreNetworkRecordedKeepOKSpanFiltersItem {
+	return s.Filters
+}
+
+// GetInterface returns the value of Interface.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetInterface() NilString {
+	return s.Interface
+}
+
+// GetMemoryMB returns the value of MemoryMB.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) GetMemoryMB() int {
+	return s.MemoryMB
+}
+
+// SetCPUPercent sets the value of CPUPercent.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetCPUPercent(val int) {
+	s.CPUPercent = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetExtract sets the value of Extract.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetExtract(val CorePostCoreNetworkRecordedKeepOKSpanExtract) {
+	s.Extract = val
+}
+
+// SetFilters sets the value of Filters.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetFilters(val []CorePostCoreNetworkRecordedKeepOKSpanFiltersItem) {
+	s.Filters = val
+}
+
+// SetInterface sets the value of Interface.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetInterface(val NilString) {
+	s.Interface = val
+}
+
+// SetMemoryMB sets the value of MemoryMB.
+func (s *CorePostCoreNetworkRecordedKeepOKSpan) SetMemoryMB(val int) {
+	s.MemoryMB = val
+}
+
+// What is read from mirrored traffic. Packet contents are never stored.
+type CorePostCoreNetworkRecordedKeepOKSpanExtract struct {
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
+	HTTPHost bool `json:"http_host"`
+	TLSSni   bool `json:"tls_sni"`
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) GetDNS() bool {
+	return s.DNS
+}
+
+// GetFlows returns the value of Flows.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) GetFlows() bool {
+	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) GetHeaders() bool {
+	return s.Headers
+}
+
+// GetHTTPHost returns the value of HTTPHost.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) GetHTTPHost() bool {
+	return s.HTTPHost
+}
+
+// GetTLSSni returns the value of TLSSni.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) GetTLSSni() bool {
+	return s.TLSSni
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) SetDNS(val bool) {
+	s.DNS = val
+}
+
+// SetFlows sets the value of Flows.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) SetFlows(val bool) {
+	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
+}
+
+// SetHTTPHost sets the value of HTTPHost.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) SetHTTPHost(val bool) {
+	s.HTTPHost = val
+}
+
+// SetTLSSni sets the value of TLSSni.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanExtract) SetTLSSni(val bool) {
+	s.TLSSni = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpanFiltersItem struct {
+	Type  CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType `json:"type"`
+	Value string                                               `json:"value"`
+}
+
+// GetType returns the value of Type.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanFiltersItem) GetType() CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType {
+	return s.Type
+}
+
+// GetValue returns the value of Value.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanFiltersItem) GetValue() string {
+	return s.Value
+}
+
+// SetType sets the value of Type.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanFiltersItem) SetType(val CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType) {
+	s.Type = val
+}
+
+// SetValue sets the value of Value.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanFiltersItem) SetValue(val string) {
+	s.Value = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeCidr CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType = "cidr"
+	CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeHost CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType = "host"
+	CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypePort CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType = "port"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType values.
+func (CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType) AllValues() []CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType {
+	return []CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType{
+		CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeCidr,
+		CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeHost,
+		CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypePort,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeCidr:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeHost:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypePort:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKSpanFiltersItemType(data) {
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeCidr:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeCidr
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeHost:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypeHost
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypePort:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePostCoreNetworkRecordedKeepOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app. manage_again = released: Re-apply;
+	// use_anyway = a virtual machine or container network uses the card: Re-apply with anyway, next to
+	// Choose another card.
+	Action NilCorePostCoreNetworkRecordedKeepOKSpanOsAction `json:"action"`
+	Card   NilString                                        `json:"card"`
+	MAC    NilString                                        `json:"mac"`
+	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
+	Owner NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner `json:"owner"`
+	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
+	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
+	// role_container | network_manager | no_networkd (older helper) | a span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: released = a person chose Stop managing, the box removed its
+	// settings for the card and keeps nothing; ok = set up as saved; healed = the box put the setting back
+	// by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePostCoreNetworkRecordedKeepOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetAction() NilCorePostCoreNetworkRecordedKeepOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetOwner returns the value of Owner.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetOwner() NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner {
+	return s.Owner
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) GetStatus() CorePostCoreNetworkRecordedKeepOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetAction(val NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetOwner sets the value of Owner.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetOwner(val NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) {
+	s.Owner = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOs) SetStatus(val CorePostCoreNetworkRecordedKeepOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpanOsAction string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKSpanOsActionReapply     CorePostCoreNetworkRecordedKeepOKSpanOsAction = "reapply"
+	CorePostCoreNetworkRecordedKeepOKSpanOsActionTakeBack    CorePostCoreNetworkRecordedKeepOKSpanOsAction = "take_back"
+	CorePostCoreNetworkRecordedKeepOKSpanOsActionChooseCard  CorePostCoreNetworkRecordedKeepOKSpanOsAction = "choose_card"
+	CorePostCoreNetworkRecordedKeepOKSpanOsActionManageAgain CorePostCoreNetworkRecordedKeepOKSpanOsAction = "manage_again"
+	CorePostCoreNetworkRecordedKeepOKSpanOsActionUseAnyway   CorePostCoreNetworkRecordedKeepOKSpanOsAction = "use_anyway"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKSpanOsAction values.
+func (CorePostCoreNetworkRecordedKeepOKSpanOsAction) AllValues() []CorePostCoreNetworkRecordedKeepOKSpanOsAction {
+	return []CorePostCoreNetworkRecordedKeepOKSpanOsAction{
+		CorePostCoreNetworkRecordedKeepOKSpanOsActionReapply,
+		CorePostCoreNetworkRecordedKeepOKSpanOsActionTakeBack,
+		CorePostCoreNetworkRecordedKeepOKSpanOsActionChooseCard,
+		CorePostCoreNetworkRecordedKeepOKSpanOsActionManageAgain,
+		CorePostCoreNetworkRecordedKeepOKSpanOsActionUseAnyway,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionManageAgain:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionUseAnyway:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKSpanOsAction(data) {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionReapply:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsActionReapply
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionTakeBack:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsActionTakeBack
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionChooseCard:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsActionChooseCard
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionManageAgain:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsActionManageAgain
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsActionUseAnyway:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsActionUseAnyway
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpanOsOwner string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNetworkd CorePostCoreNetworkRecordedKeepOKSpanOsOwner = "networkd"
+	CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNm       CorePostCoreNetworkRecordedKeepOKSpanOsOwner = "nm"
+	CorePostCoreNetworkRecordedKeepOKSpanOsOwnerIfupdown CorePostCoreNetworkRecordedKeepOKSpanOsOwner = "ifupdown"
+	CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNone     CorePostCoreNetworkRecordedKeepOKSpanOsOwner = "none"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKSpanOsOwner values.
+func (CorePostCoreNetworkRecordedKeepOKSpanOsOwner) AllValues() []CorePostCoreNetworkRecordedKeepOKSpanOsOwner {
+	return []CorePostCoreNetworkRecordedKeepOKSpanOsOwner{
+		CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNetworkd,
+		CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNm,
+		CorePostCoreNetworkRecordedKeepOKSpanOsOwnerIfupdown,
+		CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKSpanOsOwner) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNetworkd:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOsOwner) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKSpanOsOwner(data) {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNetworkd:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNetworkd
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNm:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsOwnerIfupdown
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNone:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsOwnerNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: released = a person chose Stop managing, the box removed its
+// settings for the card and keeps nothing; ok = set up as saved; healed = the box put the setting back
+// by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePostCoreNetworkRecordedKeepOKSpanOsStatus string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusOk          CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "ok"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusHealed      CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "healed"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusRestoring   CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "restoring"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusCardMissing CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "card_missing"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusBlocked     CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "blocked"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusContested   CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "contested"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusHasAddress  CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "has_address"
+	CorePostCoreNetworkRecordedKeepOKSpanOsStatusReleased    CorePostCoreNetworkRecordedKeepOKSpanOsStatus = "released"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKSpanOsStatus values.
+func (CorePostCoreNetworkRecordedKeepOKSpanOsStatus) AllValues() []CorePostCoreNetworkRecordedKeepOKSpanOsStatus {
+	return []CorePostCoreNetworkRecordedKeepOKSpanOsStatus{
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusOk,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusHealed,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusRestoring,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusCardMissing,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusBlocked,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusContested,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusHasAddress,
+		CorePostCoreNetworkRecordedKeepOKSpanOsStatusReleased,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusReleased:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKSpanOsStatus(data) {
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusOk:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusOk
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusHealed:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusHealed
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusRestoring:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusRestoring
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusCardMissing:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusCardMissing
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusBlocked:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusBlocked
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusContested:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusContested
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusHasAddress:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusHasAddress
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanOsStatusReleased:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanOsStatusReleased
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKSpanStatus struct {
+	Interface    NilString   `json:"interface"`
+	LastPacketAt NilDateTime `json:"last_packet_at"`
+	// Distinct source MAC addresses other than the box's own.
+	OtherMacs   int `json:"other_macs"`
+	PacketsPerS int `json:"packets_per_s"`
+	// Sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is
+	// retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up,
+	// nothing arrives; no_link = no cable signal.
+	Verdict CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict `json:"verdict"`
+}
+
+// GetInterface returns the value of Interface.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) GetInterface() NilString {
+	return s.Interface
+}
+
+// GetLastPacketAt returns the value of LastPacketAt.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) GetLastPacketAt() NilDateTime {
+	return s.LastPacketAt
+}
+
+// GetOtherMacs returns the value of OtherMacs.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) GetOtherMacs() int {
+	return s.OtherMacs
+}
+
+// GetPacketsPerS returns the value of PacketsPerS.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) GetPacketsPerS() int {
+	return s.PacketsPerS
+}
+
+// GetVerdict returns the value of Verdict.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) GetVerdict() CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict {
+	return s.Verdict
+}
+
+// SetInterface sets the value of Interface.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) SetInterface(val NilString) {
+	s.Interface = val
+}
+
+// SetLastPacketAt sets the value of LastPacketAt.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) SetLastPacketAt(val NilDateTime) {
+	s.LastPacketAt = val
+}
+
+// SetOtherMacs sets the value of OtherMacs.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) SetOtherMacs(val int) {
+	s.OtherMacs = val
+}
+
+// SetPacketsPerS sets the value of PacketsPerS.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) SetPacketsPerS(val int) {
+	s.PacketsPerS = val
+}
+
+// SetVerdict sets the value of Verdict.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatus) SetVerdict(val CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict) {
+	s.Verdict = val
+}
+
+// Sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is
+// retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up,
+// nothing arrives; no_link = no cable signal.
+type CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOff               CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "off"
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOk                CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "ok"
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOwnOnly           CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "own_only"
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoTraffic         CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "no_traffic"
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoLink            CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "no_link"
+	CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictSensorUnreachable CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict = "sensor_unreachable"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict values.
+func (CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict) AllValues() []CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict {
+	return []CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict{
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOff,
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOk,
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOwnOnly,
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoTraffic,
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoLink,
+		CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictSensorUnreachable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOff:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOwnOnly:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoTraffic:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoLink:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictSensorUnreachable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKSpanStatusVerdict(data) {
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOff:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOff
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOk:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOk
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOwnOnly:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictOwnOnly
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoTraffic:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoTraffic
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoLink:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictNoLink
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictSensorUnreachable:
+		*s = CorePostCoreNetworkRecordedKeepOKSpanStatusVerdictSensorUnreachable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedKeepOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
+	Reason CorePostCoreNetworkRecordedKeepOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePostCoreNetworkRecordedKeepOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKUnmanaged) GetReason() CorePostCoreNetworkRecordedKeepOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePostCoreNetworkRecordedKeepOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedKeepOKUnmanaged) SetReason(val CorePostCoreNetworkRecordedKeepOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
+type CorePostCoreNetworkRecordedKeepOKUnmanagedReason string
+
+const (
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonForeignNetplan CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "foreign_netplan"
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNoNetplan      CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "no_netplan"
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonUnreadable     CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonIfupdown       CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNetworkManager CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkRecordedKeepOKUnmanagedReasonLeft           CorePostCoreNetworkRecordedKeepOKUnmanagedReason = "left"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedKeepOKUnmanagedReason values.
+func (CorePostCoreNetworkRecordedKeepOKUnmanagedReason) AllValues() []CorePostCoreNetworkRecordedKeepOKUnmanagedReason {
+	return []CorePostCoreNetworkRecordedKeepOKUnmanagedReason{
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonForeignNetplan,
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNoNetplan,
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkRecordedKeepOKUnmanagedReasonLeft,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedKeepOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonLeft:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedKeepOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedKeepOKUnmanagedReason(data) {
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonForeignNetplan:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNoNetplan:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonUnreadable:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkRecordedKeepOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkRecordedKeepOKUnmanagedReasonLeft
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The files as the page showed them (managed.changed.found).
+type CorePostCoreNetworkRecordedKeepReq struct {
+	Found string `json:"found"`
+}
+
+// GetFound returns the value of Found.
+func (s *CorePostCoreNetworkRecordedKeepReq) GetFound() string {
+	return s.Found
+}
+
+// SetFound sets the value of Found.
+func (s *CorePostCoreNetworkRecordedKeepReq) SetFound(val string) {
+	s.Found = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOK struct {
+	// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
+	// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
+	BoxAddress CorePostCoreNetworkRecordedRestoreOKBoxAddress       `json:"box_address"`
+	DecoyIps   []string                                             `json:"decoy_ips"`
+	DefaultNtp string                                               `json:"default_ntp"`
+	Interfaces []CorePostCoreNetworkRecordedRestoreOKInterfacesItem `json:"interfaces"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                              `json:"managed"`
+	Management CorePostCoreNetworkRecordedRestoreOKManagement `json:"management"`
+	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
+	// still runs its settings but would come up without them after a restart. null otherwise.
+	ManagementDrift NilCorePostCoreNetworkRecordedRestoreOKManagementDrift `json:"management_drift"`
+	Ntp             CorePostCoreNetworkRecordedRestoreOKNtp                `json:"ntp"`
+	// A management address change waiting for confirmation from the new address; the box reverts at
+	// expires_at.
+	Pending    NilCorePostCoreNetworkRecordedRestoreOKPending `json:"pending"`
+	Span       CorePostCoreNetworkRecordedRestoreOKSpan       `json:"span"`
+	SpanOs     NilCorePostCoreNetworkRecordedRestoreOKSpanOs  `json:"span_os"`
+	SpanStatus CorePostCoreNetworkRecordedRestoreOKSpanStatus `json:"span_status"`
+	// Set when the box's network is set outside Vedette (the installer did not hand it over): the
+	// management address cannot be changed here (409 net_backend_unsupported); a SPAN port can still be
+	// chosen among the cards with no span_block (the box brings it up with no address and leaves the
+	// management card alone); NTP and the Box address work as ever. null when Vedette manages the network.
+	Unmanaged NilCorePostCoreNetworkRecordedRestoreOKUnmanaged `json:"unmanaged"`
+	// The box began to keep its network cards set up by itself with an update, and an administrator has
+	// not dismissed the notice yet.
+	UpdateNotice bool `json:"update_notice"`
+}
+
+// GetBoxAddress returns the value of BoxAddress.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetBoxAddress() CorePostCoreNetworkRecordedRestoreOKBoxAddress {
+	return s.BoxAddress
+}
+
+// GetDecoyIps returns the value of DecoyIps.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetDecoyIps() []string {
+	return s.DecoyIps
+}
+
+// GetDefaultNtp returns the value of DefaultNtp.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetDefaultNtp() string {
+	return s.DefaultNtp
+}
+
+// GetInterfaces returns the value of Interfaces.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetInterfaces() []CorePostCoreNetworkRecordedRestoreOKInterfacesItem {
+	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetManaged() NilNetworkManaged {
+	return s.Managed
+}
+
+// GetManagement returns the value of Management.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetManagement() CorePostCoreNetworkRecordedRestoreOKManagement {
+	return s.Management
+}
+
+// GetManagementDrift returns the value of ManagementDrift.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetManagementDrift() NilCorePostCoreNetworkRecordedRestoreOKManagementDrift {
+	return s.ManagementDrift
+}
+
+// GetNtp returns the value of Ntp.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetNtp() CorePostCoreNetworkRecordedRestoreOKNtp {
+	return s.Ntp
+}
+
+// GetPending returns the value of Pending.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetPending() NilCorePostCoreNetworkRecordedRestoreOKPending {
+	return s.Pending
+}
+
+// GetSpan returns the value of Span.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetSpan() CorePostCoreNetworkRecordedRestoreOKSpan {
+	return s.Span
+}
+
+// GetSpanOs returns the value of SpanOs.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetSpanOs() NilCorePostCoreNetworkRecordedRestoreOKSpanOs {
+	return s.SpanOs
+}
+
+// GetSpanStatus returns the value of SpanStatus.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetSpanStatus() CorePostCoreNetworkRecordedRestoreOKSpanStatus {
+	return s.SpanStatus
+}
+
+// GetUnmanaged returns the value of Unmanaged.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetUnmanaged() NilCorePostCoreNetworkRecordedRestoreOKUnmanaged {
+	return s.Unmanaged
+}
+
+// GetUpdateNotice returns the value of UpdateNotice.
+func (s *CorePostCoreNetworkRecordedRestoreOK) GetUpdateNotice() bool {
+	return s.UpdateNotice
+}
+
+// SetBoxAddress sets the value of BoxAddress.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetBoxAddress(val CorePostCoreNetworkRecordedRestoreOKBoxAddress) {
+	s.BoxAddress = val
+}
+
+// SetDecoyIps sets the value of DecoyIps.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetDecoyIps(val []string) {
+	s.DecoyIps = val
+}
+
+// SetDefaultNtp sets the value of DefaultNtp.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetDefaultNtp(val string) {
+	s.DefaultNtp = val
+}
+
+// SetInterfaces sets the value of Interfaces.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetInterfaces(val []CorePostCoreNetworkRecordedRestoreOKInterfacesItem) {
+	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
+}
+
+// SetManagement sets the value of Management.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetManagement(val CorePostCoreNetworkRecordedRestoreOKManagement) {
+	s.Management = val
+}
+
+// SetManagementDrift sets the value of ManagementDrift.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetManagementDrift(val NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) {
+	s.ManagementDrift = val
+}
+
+// SetNtp sets the value of Ntp.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetNtp(val CorePostCoreNetworkRecordedRestoreOKNtp) {
+	s.Ntp = val
+}
+
+// SetPending sets the value of Pending.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetPending(val NilCorePostCoreNetworkRecordedRestoreOKPending) {
+	s.Pending = val
+}
+
+// SetSpan sets the value of Span.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetSpan(val CorePostCoreNetworkRecordedRestoreOKSpan) {
+	s.Span = val
+}
+
+// SetSpanOs sets the value of SpanOs.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetSpanOs(val NilCorePostCoreNetworkRecordedRestoreOKSpanOs) {
+	s.SpanOs = val
+}
+
+// SetSpanStatus sets the value of SpanStatus.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetSpanStatus(val CorePostCoreNetworkRecordedRestoreOKSpanStatus) {
+	s.SpanStatus = val
+}
+
+// SetUnmanaged sets the value of Unmanaged.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetUnmanaged(val NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) {
+	s.Unmanaged = val
+}
+
+// SetUpdateNotice sets the value of UpdateNotice.
+func (s *CorePostCoreNetworkRecordedRestoreOK) SetUpdateNotice(val bool) {
+	s.UpdateNotice = val
+}
+
+// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
+// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
+type CorePostCoreNetworkRecordedRestoreOKBoxAddress struct {
+	// The host name or IPv4 address an administrator saved; null = the default is used.
+	Address NilString `json:"address"`
+	// The management IPv4 address the box reports; null while it has none.
+	Default NilString `json:"default"`
+	// How every link of the box starts now, e.g. https://192.168.1.10:8443; null when the box makes no
+	// links (no address known).
+	LinkBase NilString `json:"link_base"`
+	// Earlier Box addresses the box still answers to (Host and certificate) until an administrator stops
+	// it: agents, firewalls and links set up with them keep working.
+	Previous []string `json:"previous"`
+	// The box issues its own certificate (it adds the Box address within seconds); false: the owner's
+	// certificate, which must include it.
+	SelfSigned bool `json:"self_signed"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDefault returns the value of Default.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) GetDefault() NilString {
+	return s.Default
+}
+
+// GetLinkBase returns the value of LinkBase.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) GetLinkBase() NilString {
+	return s.LinkBase
+}
+
+// GetPrevious returns the value of Previous.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) GetPrevious() []string {
+	return s.Previous
+}
+
+// GetSelfSigned returns the value of SelfSigned.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) GetSelfSigned() bool {
+	return s.SelfSigned
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDefault sets the value of Default.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) SetDefault(val NilString) {
+	s.Default = val
+}
+
+// SetLinkBase sets the value of LinkBase.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) SetLinkBase(val NilString) {
+	s.LinkBase = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) SetPrevious(val []string) {
+	s.Previous = val
+}
+
+// SetSelfSigned sets the value of SelfSigned.
+func (s *CorePostCoreNetworkRecordedRestoreOKBoxAddress) SetSelfSigned(val bool) {
+	s.SelfSigned = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKInterfacesItem struct {
+	// Address/prefix, only on the management interface.
+	Address NilString                                              `json:"address"`
+	Link    bool                                                   `json:"link"`
+	MAC     string                                                 `json:"mac"`
+	Name    string                                                 `json:"name"`
+	Role    CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole `json:"role"`
+	// Why this card cannot be the SPAN port, in words (a default route goes through it, it has an address,
+	// the box's own settings give it an address or DHCP, a bond or VLAN is built on it, NetworkManager
+	// runs…); null when it can.
+	SpanBlock NilString `json:"span_block"`
+	Speed     NilString `json:"speed"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetAddress() NilString {
+	return s.Address
+}
+
+// GetLink returns the value of Link.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetLink() bool {
+	return s.Link
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetMAC() string {
+	return s.MAC
+}
+
+// GetName returns the value of Name.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetName() string {
+	return s.Name
+}
+
+// GetRole returns the value of Role.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetRole() CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole {
+	return s.Role
+}
+
+// GetSpanBlock returns the value of SpanBlock.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetSpanBlock() NilString {
+	return s.SpanBlock
+}
+
+// GetSpeed returns the value of Speed.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) GetSpeed() NilString {
+	return s.Speed
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetLink sets the value of Link.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetLink(val bool) {
+	s.Link = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetMAC(val string) {
+	s.MAC = val
+}
+
+// SetName sets the value of Name.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetRole sets the value of Role.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetRole(val CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole) {
+	s.Role = val
+}
+
+// SetSpanBlock sets the value of SpanBlock.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetSpanBlock(val NilString) {
+	s.SpanBlock = val
+}
+
+// SetSpeed sets the value of Speed.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItem) SetSpeed(val NilString) {
+	s.Speed = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleManagement CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole = "management"
+	CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleSpan       CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole = "span"
+	CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleUnused     CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole = "unused"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole values.
+func (CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole) AllValues() []CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole {
+	return []CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole{
+		CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleManagement,
+		CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleSpan,
+		CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleUnused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleManagement:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleSpan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleUnused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKInterfacesItemRole(data) {
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleManagement:
+		*s = CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleManagement
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleSpan:
+		*s = CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleSpan
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleUnused:
+		*s = CorePostCoreNetworkRecordedRestoreOKInterfacesItemRoleUnused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKManagement struct {
+	Address NilString                                          `json:"address"`
+	DNS     []string                                           `json:"dns"`
+	Gateway NilString                                          `json:"gateway"`
+	Mode    CorePostCoreNetworkRecordedRestoreOKManagementMode `json:"mode"`
+	Prefix  NilInt                                             `json:"prefix"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) GetDNS() []string {
+	return s.DNS
+}
+
+// GetGateway returns the value of Gateway.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) GetGateway() NilString {
+	return s.Gateway
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) GetMode() CorePostCoreNetworkRecordedRestoreOKManagementMode {
+	return s.Mode
+}
+
+// GetPrefix returns the value of Prefix.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) GetPrefix() NilInt {
+	return s.Prefix
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) SetDNS(val []string) {
+	s.DNS = val
+}
+
+// SetGateway sets the value of Gateway.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) SetGateway(val NilString) {
+	s.Gateway = val
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) SetMode(val CorePostCoreNetworkRecordedRestoreOKManagementMode) {
+	s.Mode = val
+}
+
+// SetPrefix sets the value of Prefix.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagement) SetPrefix(val NilInt) {
+	s.Prefix = val
+}
+
+// The file the box would come up with after a restart is no longer the one Vedette last confirmed.
+type CorePostCoreNetworkRecordedRestoreOKManagementDrift struct {
+	// Where Restore keeps a copy of an edited file on the box.
+	EditedCopy NilString `json:"edited_copy"`
+	// The settings of the recorded file; null when this release cannot read the record.
+	Expected NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected `json:"expected"`
+	// Sha256 of the recorded file: send it back to Restore.
+	ExpectedSha string `json:"expected_sha"`
+	// Other netplan files that stand in the way (full paths).
+	Foreign []string `json:"foreign"`
+	// Sha256 of the file that is there now; empty when it is gone or not a plain file: send it back to
+	// Restore.
+	FoundSha string `json:"found_sha"`
+	// Why it cannot be restored; null while restorable.
+	Reason NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason `json:"reason"`
+	// True: Restore would pass its checks right now (the box runs the recorded settings): it writes the
+	// file back (nothing is applied or restarted) and the management form is locked until then; false: the
+	// form stays open, because Restore is not the safe fix.
+	Restorable bool `json:"restorable"`
+	// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
+	// Vedette last confirmed; not_plain = a link or a folder sits at its name.
+	State CorePostCoreNetworkRecordedRestoreOKManagementDriftState `json:"state"`
+}
+
+// GetEditedCopy returns the value of EditedCopy.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetEditedCopy() NilString {
+	return s.EditedCopy
+}
+
+// GetExpected returns the value of Expected.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetExpected() NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected {
+	return s.Expected
+}
+
+// GetExpectedSha returns the value of ExpectedSha.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetExpectedSha() string {
+	return s.ExpectedSha
+}
+
+// GetForeign returns the value of Foreign.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetForeign() []string {
+	return s.Foreign
+}
+
+// GetFoundSha returns the value of FoundSha.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetFoundSha() string {
+	return s.FoundSha
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetReason() NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason {
+	return s.Reason
+}
+
+// GetRestorable returns the value of Restorable.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetRestorable() bool {
+	return s.Restorable
+}
+
+// GetState returns the value of State.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) GetState() CorePostCoreNetworkRecordedRestoreOKManagementDriftState {
+	return s.State
+}
+
+// SetEditedCopy sets the value of EditedCopy.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetEditedCopy(val NilString) {
+	s.EditedCopy = val
+}
+
+// SetExpected sets the value of Expected.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetExpected(val NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) {
+	s.Expected = val
+}
+
+// SetExpectedSha sets the value of ExpectedSha.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetExpectedSha(val string) {
+	s.ExpectedSha = val
+}
+
+// SetForeign sets the value of Foreign.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetForeign(val []string) {
+	s.Foreign = val
+}
+
+// SetFoundSha sets the value of FoundSha.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetFoundSha(val string) {
+	s.FoundSha = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetReason(val NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) {
+	s.Reason = val
+}
+
+// SetRestorable sets the value of Restorable.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetRestorable(val bool) {
+	s.Restorable = val
+}
+
+// SetState sets the value of State.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDrift) SetState(val CorePostCoreNetworkRecordedRestoreOKManagementDriftState) {
+	s.State = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected struct {
+	// Address/prefix; null with DHCP.
+	Address NilString                                                       `json:"address"`
+	DNS     []string                                                        `json:"dns"`
+	Gateway NilString                                                       `json:"gateway"`
+	Iface   string                                                          `json:"iface"`
+	Mode    CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode `json:"mode"`
+}
+
+// GetAddress returns the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) GetAddress() NilString {
+	return s.Address
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) GetDNS() []string {
+	return s.DNS
+}
+
+// GetGateway returns the value of Gateway.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) GetGateway() NilString {
+	return s.Gateway
+}
+
+// GetIface returns the value of Iface.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) GetIface() string {
+	return s.Iface
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) GetMode() CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode {
+	return s.Mode
+}
+
+// SetAddress sets the value of Address.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetAddress(val NilString) {
+	s.Address = val
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetDNS(val []string) {
+	s.DNS = val
+}
+
+// SetGateway sets the value of Gateway.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetGateway(val NilString) {
+	s.Gateway = val
+}
+
+// SetIface sets the value of Iface.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetIface(val string) {
+	s.Iface = val
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetMode(val CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode) {
+	s.Mode = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeDhcp   CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode = "dhcp"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeStatic CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode = "static"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode values.
+func (CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode) AllValues() []CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode {
+	return []CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode{
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeDhcp,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeStatic,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeDhcp:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeStatic:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedMode(data) {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeDhcp:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeDhcp
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeStatic:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftExpectedModeStatic
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKManagementDriftReason string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardGone         CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "card_gone"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardChanged      CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "card_changed"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonForeignFile      CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "foreign_file"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonBackend          CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "backend"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonUnreadableRecord CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "unreadable_record"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonNotPlain         CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "not_plain"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRuntimeDiffers   CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "runtime_differs"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRecordUnsettled  CorePostCoreNetworkRecordedRestoreOKManagementDriftReason = "record_unsettled"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKManagementDriftReason values.
+func (CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) AllValues() []CorePostCoreNetworkRecordedRestoreOKManagementDriftReason {
+	return []CorePostCoreNetworkRecordedRestoreOKManagementDriftReason{
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardGone,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardChanged,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonForeignFile,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonBackend,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonUnreadableRecord,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonNotPlain,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRuntimeDiffers,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRecordUnsettled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardGone:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardChanged:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonForeignFile:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonBackend:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonUnreadableRecord:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonNotPlain:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRuntimeDiffers:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRecordUnsettled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKManagementDriftReason(data) {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardGone:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardGone
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardChanged:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonCardChanged
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonForeignFile:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonForeignFile
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonBackend:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonBackend
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonUnreadableRecord:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonUnreadableRecord
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonNotPlain:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonNotPlain
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRuntimeDiffers:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRuntimeDiffers
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRecordUnsettled:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftReasonRecordUnsettled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Missing = the network file Vedette keeps for this box is gone; edited = it holds other bytes than
+// Vedette last confirmed; not_plain = a link or a folder sits at its name.
+type CorePostCoreNetworkRecordedRestoreOKManagementDriftState string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftStateMissing  CorePostCoreNetworkRecordedRestoreOKManagementDriftState = "missing"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftStateEdited   CorePostCoreNetworkRecordedRestoreOKManagementDriftState = "edited"
+	CorePostCoreNetworkRecordedRestoreOKManagementDriftStateNotPlain CorePostCoreNetworkRecordedRestoreOKManagementDriftState = "not_plain"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKManagementDriftState values.
+func (CorePostCoreNetworkRecordedRestoreOKManagementDriftState) AllValues() []CorePostCoreNetworkRecordedRestoreOKManagementDriftState {
+	return []CorePostCoreNetworkRecordedRestoreOKManagementDriftState{
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftStateMissing,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftStateEdited,
+		CorePostCoreNetworkRecordedRestoreOKManagementDriftStateNotPlain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKManagementDriftState) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateEdited:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateNotPlain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementDriftState) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKManagementDriftState(data) {
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateMissing:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftStateMissing
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateEdited:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftStateEdited
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementDriftStateNotPlain:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementDriftStateNotPlain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKManagementMode string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKManagementModeDhcp   CorePostCoreNetworkRecordedRestoreOKManagementMode = "dhcp"
+	CorePostCoreNetworkRecordedRestoreOKManagementModeStatic CorePostCoreNetworkRecordedRestoreOKManagementMode = "static"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKManagementMode values.
+func (CorePostCoreNetworkRecordedRestoreOKManagementMode) AllValues() []CorePostCoreNetworkRecordedRestoreOKManagementMode {
+	return []CorePostCoreNetworkRecordedRestoreOKManagementMode{
+		CorePostCoreNetworkRecordedRestoreOKManagementModeDhcp,
+		CorePostCoreNetworkRecordedRestoreOKManagementModeStatic,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKManagementMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKManagementModeDhcp:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementModeStatic:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKManagementMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKManagementMode(data) {
+	case CorePostCoreNetworkRecordedRestoreOKManagementModeDhcp:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementModeDhcp
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKManagementModeStatic:
+		*s = CorePostCoreNetworkRecordedRestoreOKManagementModeStatic
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKNtp struct {
+	Mode CorePostCoreNetworkRecordedRestoreOKNtpMode `json:"mode"`
+	// Only for mode custom; empty for the default pool.
+	Servers []string `json:"servers"`
+}
+
+// GetMode returns the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKNtp) GetMode() CorePostCoreNetworkRecordedRestoreOKNtpMode {
+	return s.Mode
+}
+
+// GetServers returns the value of Servers.
+func (s *CorePostCoreNetworkRecordedRestoreOKNtp) GetServers() []string {
+	return s.Servers
+}
+
+// SetMode sets the value of Mode.
+func (s *CorePostCoreNetworkRecordedRestoreOKNtp) SetMode(val CorePostCoreNetworkRecordedRestoreOKNtpMode) {
+	s.Mode = val
+}
+
+// SetServers sets the value of Servers.
+func (s *CorePostCoreNetworkRecordedRestoreOKNtp) SetServers(val []string) {
+	s.Servers = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKNtpMode string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKNtpModeDefault CorePostCoreNetworkRecordedRestoreOKNtpMode = "default"
+	CorePostCoreNetworkRecordedRestoreOKNtpModeCustom  CorePostCoreNetworkRecordedRestoreOKNtpMode = "custom"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKNtpMode values.
+func (CorePostCoreNetworkRecordedRestoreOKNtpMode) AllValues() []CorePostCoreNetworkRecordedRestoreOKNtpMode {
+	return []CorePostCoreNetworkRecordedRestoreOKNtpMode{
+		CorePostCoreNetworkRecordedRestoreOKNtpModeDefault,
+		CorePostCoreNetworkRecordedRestoreOKNtpModeCustom,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKNtpMode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKNtpModeDefault:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKNtpModeCustom:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKNtpMode) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKNtpMode(data) {
+	case CorePostCoreNetworkRecordedRestoreOKNtpModeDefault:
+		*s = CorePostCoreNetworkRecordedRestoreOKNtpModeDefault
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKNtpModeCustom:
+		*s = CorePostCoreNetworkRecordedRestoreOKNtpModeCustom
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKPending struct {
+	ExpiresAt       time.Time `json:"expires_at"`
+	PreviousAddress NilString `json:"previous_address"`
+	// Set when the box could not go back to the old settings by itself: it restarts at this time, and the
+	// saved settings on disk are the old ones.
+	RebootAt NilDateTime `json:"reboot_at"`
+	// Seconds the box waits for the confirmation (the whole window, not what is left).
+	WindowS int `json:"window_s"`
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetPreviousAddress returns the value of PreviousAddress.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) GetPreviousAddress() NilString {
+	return s.PreviousAddress
+}
+
+// GetRebootAt returns the value of RebootAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) GetRebootAt() NilDateTime {
+	return s.RebootAt
+}
+
+// GetWindowS returns the value of WindowS.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) GetWindowS() int {
+	return s.WindowS
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetPreviousAddress sets the value of PreviousAddress.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) SetPreviousAddress(val NilString) {
+	s.PreviousAddress = val
+}
+
+// SetRebootAt sets the value of RebootAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) SetRebootAt(val NilDateTime) {
+	s.RebootAt = val
+}
+
+// SetWindowS sets the value of WindowS.
+func (s *CorePostCoreNetworkRecordedRestoreOKPending) SetWindowS(val int) {
+	s.WindowS = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpan struct {
+	CPUPercent int  `json:"cpu_percent"`
+	Enabled    bool `json:"enabled"`
+	// What is read from mirrored traffic. Packet contents are never stored.
+	Extract CorePostCoreNetworkRecordedRestoreOKSpanExtract       `json:"extract"`
+	Filters []CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem `json:"filters"`
+	// The card saved for SPAN (the person's choice). The card the box has set up now is
+	// span_status.interface; span_os says why they differ.
+	Interface NilString `json:"interface"`
+	MemoryMB  int       `json:"memory_mb"`
+}
+
+// GetCPUPercent returns the value of CPUPercent.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetCPUPercent() int {
+	return s.CPUPercent
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetExtract returns the value of Extract.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetExtract() CorePostCoreNetworkRecordedRestoreOKSpanExtract {
+	return s.Extract
+}
+
+// GetFilters returns the value of Filters.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetFilters() []CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem {
+	return s.Filters
+}
+
+// GetInterface returns the value of Interface.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetInterface() NilString {
+	return s.Interface
+}
+
+// GetMemoryMB returns the value of MemoryMB.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) GetMemoryMB() int {
+	return s.MemoryMB
+}
+
+// SetCPUPercent sets the value of CPUPercent.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetCPUPercent(val int) {
+	s.CPUPercent = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetExtract sets the value of Extract.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetExtract(val CorePostCoreNetworkRecordedRestoreOKSpanExtract) {
+	s.Extract = val
+}
+
+// SetFilters sets the value of Filters.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetFilters(val []CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem) {
+	s.Filters = val
+}
+
+// SetInterface sets the value of Interface.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetInterface(val NilString) {
+	s.Interface = val
+}
+
+// SetMemoryMB sets the value of MemoryMB.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpan) SetMemoryMB(val int) {
+	s.MemoryMB = val
+}
+
+// What is read from mirrored traffic. Packet contents are never stored.
+type CorePostCoreNetworkRecordedRestoreOKSpanExtract struct {
+	DNS   bool `json:"dns"`
+	Flows bool `json:"flows"`
+	// The Server line of web replies and the User-Agent of SIP and web requests, from devices on the box's
+	// own network only (of a web request only the kind of system is kept). On by default.
+	Headers  bool `json:"headers"`
+	HTTPHost bool `json:"http_host"`
+	TLSSni   bool `json:"tls_sni"`
+}
+
+// GetDNS returns the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) GetDNS() bool {
+	return s.DNS
+}
+
+// GetFlows returns the value of Flows.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) GetFlows() bool {
+	return s.Flows
+}
+
+// GetHeaders returns the value of Headers.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) GetHeaders() bool {
+	return s.Headers
+}
+
+// GetHTTPHost returns the value of HTTPHost.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) GetHTTPHost() bool {
+	return s.HTTPHost
+}
+
+// GetTLSSni returns the value of TLSSni.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) GetTLSSni() bool {
+	return s.TLSSni
+}
+
+// SetDNS sets the value of DNS.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) SetDNS(val bool) {
+	s.DNS = val
+}
+
+// SetFlows sets the value of Flows.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) SetFlows(val bool) {
+	s.Flows = val
+}
+
+// SetHeaders sets the value of Headers.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) SetHeaders(val bool) {
+	s.Headers = val
+}
+
+// SetHTTPHost sets the value of HTTPHost.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) SetHTTPHost(val bool) {
+	s.HTTPHost = val
+}
+
+// SetTLSSni sets the value of TLSSni.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanExtract) SetTLSSni(val bool) {
+	s.TLSSni = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem struct {
+	Type  CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType `json:"type"`
+	Value string                                                  `json:"value"`
+}
+
+// GetType returns the value of Type.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem) GetType() CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType {
+	return s.Type
+}
+
+// GetValue returns the value of Value.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem) GetValue() string {
+	return s.Value
+}
+
+// SetType sets the value of Type.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem) SetType(val CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType) {
+	s.Type = val
+}
+
+// SetValue sets the value of Value.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanFiltersItem) SetValue(val string) {
+	s.Value = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeCidr CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType = "cidr"
+	CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeHost CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType = "host"
+	CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypePort CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType = "port"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType values.
+func (CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType) AllValues() []CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType {
+	return []CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType{
+		CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeCidr,
+		CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeHost,
+		CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypePort,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeCidr:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeHost:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypePort:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemType(data) {
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeCidr:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeCidr
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeHost:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypeHost
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypePort:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanFiltersItemTypePort
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The box keeps the SPAN card a person saved (it sets the card up again after a reinstall removed its
+// setting). null on a box Vedette manages, on an older helper, when SPAN is not saved on, and when
+// nothing needs saying.
+type CorePostCoreNetworkRecordedRestoreOKSpanOs struct {
+	// The one thing a person can do here; null = nothing in the app. manage_again = released: Re-apply;
+	// use_anyway = a virtual machine or container network uses the card: Re-apply with anyway, next to
+	// Choose another card.
+	Action NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction `json:"action"`
+	Card   NilString                                           `json:"card"`
+	MAC    NilString                                           `json:"mac"`
+	// The tool that configures the card, for which the box writes its setting: systemd-networkd,
+	// NetworkManager, ifupdown (the box comments the card's stanza and keeps it up by its udev rule), or
+	// none (the box's own udev rule keeps it up with no address); null while none or from an older helper.
+	Owner NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner `json:"owner"`
+	// Blocked: not_applied | host_error | edited | newer_file | consent | no_reference | needs_choice |
+	// owner_unknown | no_hw_address | rule_ineffective | configured | management | role_vm |
+	// role_container | network_manager | no_networkd (older helper) | a span_block code.
+	Reason NilString   `json:"reason"`
+	Since  NilDateTime `json:"since"`
+	// How the box keeps its SPAN port: released = a person chose Stop managing, the box removed its
+	// settings for the card and keeps nothing; ok = set up as saved; healed = the box put the setting back
+	// by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+	// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+	// says why); contested = something keeps removing the setting and the box stopped putting it back;
+	// has_address = the card holds an IP address.
+	Status CorePostCoreNetworkRecordedRestoreOKSpanOsStatus `json:"status"`
+}
+
+// GetAction returns the value of Action.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetAction() NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction {
+	return s.Action
+}
+
+// GetCard returns the value of Card.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetCard() NilString {
+	return s.Card
+}
+
+// GetMAC returns the value of MAC.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetMAC() NilString {
+	return s.MAC
+}
+
+// GetOwner returns the value of Owner.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetOwner() NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner {
+	return s.Owner
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetReason() NilString {
+	return s.Reason
+}
+
+// GetSince returns the value of Since.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) GetStatus() CorePostCoreNetworkRecordedRestoreOKSpanOsStatus {
+	return s.Status
+}
+
+// SetAction sets the value of Action.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetAction(val NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) {
+	s.Action = val
+}
+
+// SetCard sets the value of Card.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetCard(val NilString) {
+	s.Card = val
+}
+
+// SetMAC sets the value of MAC.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetMAC(val NilString) {
+	s.MAC = val
+}
+
+// SetOwner sets the value of Owner.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetOwner(val NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) {
+	s.Owner = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetSince sets the value of Since.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOs) SetStatus(val CorePostCoreNetworkRecordedRestoreOKSpanOsStatus) {
+	s.Status = val
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpanOsAction string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKSpanOsActionReapply     CorePostCoreNetworkRecordedRestoreOKSpanOsAction = "reapply"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsActionTakeBack    CorePostCoreNetworkRecordedRestoreOKSpanOsAction = "take_back"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsActionChooseCard  CorePostCoreNetworkRecordedRestoreOKSpanOsAction = "choose_card"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsActionManageAgain CorePostCoreNetworkRecordedRestoreOKSpanOsAction = "manage_again"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsActionUseAnyway   CorePostCoreNetworkRecordedRestoreOKSpanOsAction = "use_anyway"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKSpanOsAction values.
+func (CorePostCoreNetworkRecordedRestoreOKSpanOsAction) AllValues() []CorePostCoreNetworkRecordedRestoreOKSpanOsAction {
+	return []CorePostCoreNetworkRecordedRestoreOKSpanOsAction{
+		CorePostCoreNetworkRecordedRestoreOKSpanOsActionReapply,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsActionTakeBack,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsActionChooseCard,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsActionManageAgain,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsActionUseAnyway,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKSpanOsAction) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionReapply:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionTakeBack:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionChooseCard:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionManageAgain:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionUseAnyway:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOsAction) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKSpanOsAction(data) {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionReapply:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsActionReapply
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionTakeBack:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsActionTakeBack
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionChooseCard:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsActionChooseCard
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionManageAgain:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsActionManageAgain
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsActionUseAnyway:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsActionUseAnyway
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpanOsOwner string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNetworkd CorePostCoreNetworkRecordedRestoreOKSpanOsOwner = "networkd"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNm       CorePostCoreNetworkRecordedRestoreOKSpanOsOwner = "nm"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerIfupdown CorePostCoreNetworkRecordedRestoreOKSpanOsOwner = "ifupdown"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNone     CorePostCoreNetworkRecordedRestoreOKSpanOsOwner = "none"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKSpanOsOwner values.
+func (CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) AllValues() []CorePostCoreNetworkRecordedRestoreOKSpanOsOwner {
+	return []CorePostCoreNetworkRecordedRestoreOKSpanOsOwner{
+		CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNetworkd,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNm,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerIfupdown,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNetworkd:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNm:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKSpanOsOwner(data) {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNetworkd:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNetworkd
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNm:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNm
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerIfupdown:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerIfupdown
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNone:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsOwnerNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the box keeps its SPAN port: released = a person chose Stop managing, the box removed its
+// settings for the card and keeps nothing; ok = set up as saved; healed = the box put the setting back
+// by itself (shown for 24 hours, then ok); restoring = the box is setting up the saved card again;
+// card_missing = the saved card is not in the box; blocked = it may not or could not set it up (reason
+// says why); contested = something keeps removing the setting and the box stopped putting it back;
+// has_address = the card holds an IP address.
+type CorePostCoreNetworkRecordedRestoreOKSpanOsStatus string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusOk          CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "ok"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHealed      CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "healed"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusRestoring   CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "restoring"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusCardMissing CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "card_missing"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusBlocked     CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "blocked"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusContested   CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "contested"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHasAddress  CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "has_address"
+	CorePostCoreNetworkRecordedRestoreOKSpanOsStatusReleased    CorePostCoreNetworkRecordedRestoreOKSpanOsStatus = "released"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKSpanOsStatus values.
+func (CorePostCoreNetworkRecordedRestoreOKSpanOsStatus) AllValues() []CorePostCoreNetworkRecordedRestoreOKSpanOsStatus {
+	return []CorePostCoreNetworkRecordedRestoreOKSpanOsStatus{
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusOk,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHealed,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusRestoring,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusCardMissing,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusBlocked,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusContested,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHasAddress,
+		CorePostCoreNetworkRecordedRestoreOKSpanOsStatusReleased,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKSpanOsStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHealed:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusRestoring:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusCardMissing:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusBlocked:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusContested:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHasAddress:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusReleased:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanOsStatus) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKSpanOsStatus(data) {
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusOk:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusOk
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHealed:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHealed
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusRestoring:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusRestoring
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusCardMissing:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusCardMissing
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusBlocked:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusBlocked
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusContested:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusContested
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHasAddress:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusHasAddress
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanOsStatusReleased:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanOsStatusReleased
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKSpanStatus struct {
+	Interface    NilString   `json:"interface"`
+	LastPacketAt NilDateTime `json:"last_packet_at"`
+	// Distinct source MAC addresses other than the box's own.
+	OtherMacs   int `json:"other_macs"`
+	PacketsPerS int `json:"packets_per_s"`
+	// Sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is
+	// retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up,
+	// nothing arrives; no_link = no cable signal.
+	Verdict CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict `json:"verdict"`
+}
+
+// GetInterface returns the value of Interface.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) GetInterface() NilString {
+	return s.Interface
+}
+
+// GetLastPacketAt returns the value of LastPacketAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) GetLastPacketAt() NilDateTime {
+	return s.LastPacketAt
+}
+
+// GetOtherMacs returns the value of OtherMacs.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) GetOtherMacs() int {
+	return s.OtherMacs
+}
+
+// GetPacketsPerS returns the value of PacketsPerS.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) GetPacketsPerS() int {
+	return s.PacketsPerS
+}
+
+// GetVerdict returns the value of Verdict.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) GetVerdict() CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict {
+	return s.Verdict
+}
+
+// SetInterface sets the value of Interface.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) SetInterface(val NilString) {
+	s.Interface = val
+}
+
+// SetLastPacketAt sets the value of LastPacketAt.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) SetLastPacketAt(val NilDateTime) {
+	s.LastPacketAt = val
+}
+
+// SetOtherMacs sets the value of OtherMacs.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) SetOtherMacs(val int) {
+	s.OtherMacs = val
+}
+
+// SetPacketsPerS sets the value of PacketsPerS.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) SetPacketsPerS(val int) {
+	s.PacketsPerS = val
+}
+
+// SetVerdict sets the value of Verdict.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatus) SetVerdict(val CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict) {
+	s.Verdict = val
+}
+
+// Sensor_unreachable = the box could not tell the passive sensor which port to listen on (it is
+// retried at every look); own_only = packets arrive but only the box's own; no_traffic = link up,
+// nothing arrives; no_link = no cable signal.
+type CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOff               CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "off"
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOk                CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "ok"
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOwnOnly           CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "own_only"
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoTraffic         CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "no_traffic"
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoLink            CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "no_link"
+	CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictSensorUnreachable CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict = "sensor_unreachable"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict values.
+func (CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict) AllValues() []CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict {
+	return []CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict{
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOff,
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOk,
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOwnOnly,
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoTraffic,
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoLink,
+		CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictSensorUnreachable,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOff:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOk:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOwnOnly:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoTraffic:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoLink:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictSensorUnreachable:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdict(data) {
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOff:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOff
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOk:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOk
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOwnOnly:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictOwnOnly
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoTraffic:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoTraffic
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoLink:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictNoLink
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictSensorUnreachable:
+		*s = CorePostCoreNetworkRecordedRestoreOKSpanStatusVerdictSensorUnreachable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreNetworkRecordedRestoreOKUnmanaged struct {
+	// The netplan files that set the network, as full paths (at most 16); empty for the other reasons.
+	Files []string `json:"files"`
+	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+	// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+	// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+	// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+	// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+	// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+	// changes nothing of its management card, its DNS servers or its network file.
+	Reason CorePostCoreNetworkRecordedRestoreOKUnmanagedReason `json:"reason"`
+}
+
+// GetFiles returns the value of Files.
+func (s *CorePostCoreNetworkRecordedRestoreOKUnmanaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKUnmanaged) GetReason() CorePostCoreNetworkRecordedRestoreOKUnmanagedReason {
+	return s.Reason
+}
+
+// SetFiles sets the value of Files.
+func (s *CorePostCoreNetworkRecordedRestoreOKUnmanaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CorePostCoreNetworkRecordedRestoreOKUnmanaged) SetReason(val CorePostCoreNetworkRecordedRestoreOKUnmanagedReason) {
+	s.Reason = val
+}
+
+// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
+// the server has no netplan, or no netplan file and Vedette never took its network over (ifupdown,
+// NetworkManager alone, its own systemd-networkd files); unreadable = a netplan folder or Vedette's
+// own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the
+// box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed
+// over to Vedette; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette
+// changes nothing of its management card, its DNS servers or its network file.
+type CorePostCoreNetworkRecordedRestoreOKUnmanagedReason string
+
+const (
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonForeignNetplan CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "foreign_netplan"
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNoNetplan      CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "no_netplan"
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonUnreadable     CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonIfupdown       CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNetworkManager CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "network_manager"
+	CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonLeft           CorePostCoreNetworkRecordedRestoreOKUnmanagedReason = "left"
+)
+
+// AllValues returns all CorePostCoreNetworkRecordedRestoreOKUnmanagedReason values.
+func (CorePostCoreNetworkRecordedRestoreOKUnmanagedReason) AllValues() []CorePostCoreNetworkRecordedRestoreOKUnmanagedReason {
+	return []CorePostCoreNetworkRecordedRestoreOKUnmanagedReason{
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonForeignNetplan,
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNoNetplan,
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNetworkManager,
+		CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonLeft,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreNetworkRecordedRestoreOKUnmanagedReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonForeignNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNoNetplan:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNetworkManager:
+		return []byte(s), nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonLeft:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreNetworkRecordedRestoreOKUnmanagedReason) UnmarshalText(data []byte) error {
+	switch CorePostCoreNetworkRecordedRestoreOKUnmanagedReason(data) {
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonForeignNetplan:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonForeignNetplan
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNoNetplan:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNoNetplan
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonUnreadable:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonNetworkManager
+		return nil
+	case CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonLeft:
+		*s = CorePostCoreNetworkRecordedRestoreOKUnmanagedReasonLeft
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The record and the files as the page showed them (managed.changed): a second tab cannot restore over
+// newer files.
+type CorePostCoreNetworkRecordedRestoreReq struct {
+	Expected string `json:"expected"`
+	Found    string `json:"found"`
+}
+
+// GetExpected returns the value of Expected.
+func (s *CorePostCoreNetworkRecordedRestoreReq) GetExpected() string {
+	return s.Expected
+}
+
+// GetFound returns the value of Found.
+func (s *CorePostCoreNetworkRecordedRestoreReq) GetFound() string {
+	return s.Found
+}
+
+// SetExpected sets the value of Expected.
+func (s *CorePostCoreNetworkRecordedRestoreReq) SetExpected(val string) {
+	s.Expected = val
+}
+
+// SetFound sets the value of Found.
+func (s *CorePostCoreNetworkRecordedRestoreReq) SetFound(val string) {
+	s.Found = val
+}
+
 type CorePostCoreNetworkSpanReapplyOK struct {
 	// The address every link the box makes carries (alert messages, approval links, sign-in mail, block
 	// list URL, URL honey tokens, agent install commands); also a name of the box's own certificate.
@@ -39528,7 +43058,9 @@ type CorePostCoreNetworkSpanReapplyOK struct {
 	DecoyIps   []string                                         `json:"decoy_ips"`
 	DefaultNtp string                                           `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkSpanReapplyOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkSpanReapplyOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                          `json:"managed"`
+	Management CorePostCoreNetworkSpanReapplyOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkSpanReapplyOKManagementDrift `json:"management_drift"`
@@ -39567,6 +43099,11 @@ func (s *CorePostCoreNetworkSpanReapplyOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkSpanReapplyOK) GetInterfaces() []CorePostCoreNetworkSpanReapplyOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkSpanReapplyOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -39632,6 +43169,11 @@ func (s *CorePostCoreNetworkSpanReapplyOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkSpanReapplyOK) SetInterfaces(val []CorePostCoreNetworkSpanReapplyOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkSpanReapplyOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -41207,7 +44749,9 @@ type CorePostCoreNetworkSpanReleaseOK struct {
 	DecoyIps   []string                                         `json:"decoy_ips"`
 	DefaultNtp string                                           `json:"default_ntp"`
 	Interfaces []CorePostCoreNetworkSpanReleaseOKInterfacesItem `json:"interfaces"`
-	Management CorePostCoreNetworkSpanReleaseOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                          `json:"managed"`
+	Management CorePostCoreNetworkSpanReleaseOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePostCoreNetworkSpanReleaseOKManagementDrift `json:"management_drift"`
@@ -41246,6 +44790,11 @@ func (s *CorePostCoreNetworkSpanReleaseOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePostCoreNetworkSpanReleaseOK) GetInterfaces() []CorePostCoreNetworkSpanReleaseOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePostCoreNetworkSpanReleaseOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -41311,6 +44860,11 @@ func (s *CorePostCoreNetworkSpanReleaseOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePostCoreNetworkSpanReleaseOK) SetInterfaces(val []CorePostCoreNetworkSpanReleaseOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePostCoreNetworkSpanReleaseOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -53204,7 +56758,9 @@ type CorePutCoreNetworkBoxAddressOK struct {
 	DecoyIps   []string                                       `json:"decoy_ips"`
 	DefaultNtp string                                         `json:"default_ntp"`
 	Interfaces []CorePutCoreNetworkBoxAddressOKInterfacesItem `json:"interfaces"`
-	Management CorePutCoreNetworkBoxAddressOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                        `json:"managed"`
+	Management CorePutCoreNetworkBoxAddressOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePutCoreNetworkBoxAddressOKManagementDrift `json:"management_drift"`
@@ -53243,6 +56799,11 @@ func (s *CorePutCoreNetworkBoxAddressOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePutCoreNetworkBoxAddressOK) GetInterfaces() []CorePutCoreNetworkBoxAddressOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePutCoreNetworkBoxAddressOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -53308,6 +56869,11 @@ func (s *CorePutCoreNetworkBoxAddressOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePutCoreNetworkBoxAddressOK) SetInterfaces(val []CorePutCoreNetworkBoxAddressOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePutCoreNetworkBoxAddressOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -54884,7 +58450,9 @@ type CorePutCoreNetworkInterfacesOK struct {
 	DecoyIps   []string                                       `json:"decoy_ips"`
 	DefaultNtp string                                         `json:"default_ntp"`
 	Interfaces []CorePutCoreNetworkInterfacesOKInterfacesItem `json:"interfaces"`
-	Management CorePutCoreNetworkInterfacesOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                        `json:"managed"`
+	Management CorePutCoreNetworkInterfacesOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePutCoreNetworkInterfacesOKManagementDrift `json:"management_drift"`
@@ -54923,6 +58491,11 @@ func (s *CorePutCoreNetworkInterfacesOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePutCoreNetworkInterfacesOK) GetInterfaces() []CorePutCoreNetworkInterfacesOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePutCoreNetworkInterfacesOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -54988,6 +58561,11 @@ func (s *CorePutCoreNetworkInterfacesOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePutCoreNetworkInterfacesOK) SetInterfaces(val []CorePutCoreNetworkInterfacesOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePutCoreNetworkInterfacesOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -56621,7 +60199,9 @@ type CorePutCoreNetworkManagementOK struct {
 	DecoyIps   []string                                       `json:"decoy_ips"`
 	DefaultNtp string                                         `json:"default_ntp"`
 	Interfaces []CorePutCoreNetworkManagementOKInterfacesItem `json:"interfaces"`
-	Management CorePutCoreNetworkManagementOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                        `json:"managed"`
+	Management CorePutCoreNetworkManagementOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePutCoreNetworkManagementOKManagementDrift `json:"management_drift"`
@@ -56660,6 +60240,11 @@ func (s *CorePutCoreNetworkManagementOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePutCoreNetworkManagementOK) GetInterfaces() []CorePutCoreNetworkManagementOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePutCoreNetworkManagementOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -56725,6 +60310,11 @@ func (s *CorePutCoreNetworkManagementOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePutCoreNetworkManagementOK) SetInterfaces(val []CorePutCoreNetworkManagementOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePutCoreNetworkManagementOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -58398,7 +61988,9 @@ type CorePutCoreNetworkNtpOK struct {
 	DecoyIps   []string                                `json:"decoy_ips"`
 	DefaultNtp string                                  `json:"default_ntp"`
 	Interfaces []CorePutCoreNetworkNtpOKInterfacesItem `json:"interfaces"`
-	Management CorePutCoreNetworkNtpOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                 `json:"managed"`
+	Management CorePutCoreNetworkNtpOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePutCoreNetworkNtpOKManagementDrift `json:"management_drift"`
@@ -58437,6 +62029,11 @@ func (s *CorePutCoreNetworkNtpOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePutCoreNetworkNtpOK) GetInterfaces() []CorePutCoreNetworkNtpOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePutCoreNetworkNtpOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -58502,6 +62099,11 @@ func (s *CorePutCoreNetworkNtpOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePutCoreNetworkNtpOK) SetInterfaces(val []CorePutCoreNetworkNtpOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePutCoreNetworkNtpOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -60129,7 +63731,9 @@ type CorePutCoreNetworkSpanOK struct {
 	DecoyIps   []string                                 `json:"decoy_ips"`
 	DefaultNtp string                                   `json:"default_ntp"`
 	Interfaces []CorePutCoreNetworkSpanOKInterfacesItem `json:"interfaces"`
-	Management CorePutCoreNetworkSpanOKManagement       `json:"management"`
+	// What Vedette does with the box's own connection; null from a host too old to say.
+	Managed    NilNetworkManaged                  `json:"managed"`
+	Management CorePutCoreNetworkSpanOKManagement `json:"management"`
 	// Set when the network file Vedette keeps for this box is missing, edited or not a plain file: the box
 	// still runs its settings but would come up without them after a restart. null otherwise.
 	ManagementDrift NilCorePutCoreNetworkSpanOKManagementDrift `json:"management_drift"`
@@ -60168,6 +63772,11 @@ func (s *CorePutCoreNetworkSpanOK) GetDefaultNtp() string {
 // GetInterfaces returns the value of Interfaces.
 func (s *CorePutCoreNetworkSpanOK) GetInterfaces() []CorePutCoreNetworkSpanOKInterfacesItem {
 	return s.Interfaces
+}
+
+// GetManaged returns the value of Managed.
+func (s *CorePutCoreNetworkSpanOK) GetManaged() NilNetworkManaged {
+	return s.Managed
 }
 
 // GetManagement returns the value of Management.
@@ -60233,6 +63842,11 @@ func (s *CorePutCoreNetworkSpanOK) SetDefaultNtp(val string) {
 // SetInterfaces sets the value of Interfaces.
 func (s *CorePutCoreNetworkSpanOK) SetInterfaces(val []CorePutCoreNetworkSpanOKInterfacesItem) {
 	s.Interfaces = val
+}
+
+// SetManaged sets the value of Managed.
+func (s *CorePutCoreNetworkSpanOK) SetManaged(val NilNetworkManaged) {
+	s.Managed = val
 }
 
 // SetManagement sets the value of Management.
@@ -216036,6 +219650,480 @@ func (s *LogsPutLogsStorageLimitReq) SetMaxBytes(val NilInt) {
 	s.MaxBytes = val
 }
 
+// What Vedette does with the box's own connection.
+// Ref: #/components/schemas/NetworkManaged
+type NetworkManaged struct {
+	// The network files that differ from the record; null when none does.
+	Changed NilNetworkManagedChanged `json:"changed"`
+	// The file, key, section or card the reason names; null when none.
+	Detail NilString `json:"detail"`
+	// The network files the reason is about (full paths).
+	Files []string `json:"files"`
+	// While recorded: the host's reason (netplan_file, networkmanager, ifupdown, several_files,
+	// lib_or_run_netplan, no_netplan_config, networkd_files, several_cards, renamed, renderer,
+	// other_kinds, has_option, waiting, ipv6_only, card_mismatch, not_wired, card_role, cmdline,
+	// cloud_init, no_netplan, not_plain, unreadable); a later release may add one. null otherwise.
+	Reason NilString `json:"reason"`
+	// Vedette's record of the box's network files; null before it made one.
+	Record NilNetworkManagedRecord `json:"record"`
+	// Changeable = Vedette's own network file sets the management card: Box network changes it through the
+	// confirmation window; recorded = another setup holds it (reason says which): Vedette keeps a record
+	// of the box's network files and leaves them as they are, and changing the address here comes in a
+	// later version for that setup; left = the machine carries /etc/vedette-leave-network (a test
+	// machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette
+	// manages its network (run install.sh).
+	State NetworkManagedState `json:"state"`
+}
+
+// GetChanged returns the value of Changed.
+func (s *NetworkManaged) GetChanged() NilNetworkManagedChanged {
+	return s.Changed
+}
+
+// GetDetail returns the value of Detail.
+func (s *NetworkManaged) GetDetail() NilString {
+	return s.Detail
+}
+
+// GetFiles returns the value of Files.
+func (s *NetworkManaged) GetFiles() []string {
+	return s.Files
+}
+
+// GetReason returns the value of Reason.
+func (s *NetworkManaged) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRecord returns the value of Record.
+func (s *NetworkManaged) GetRecord() NilNetworkManagedRecord {
+	return s.Record
+}
+
+// GetState returns the value of State.
+func (s *NetworkManaged) GetState() NetworkManagedState {
+	return s.State
+}
+
+// SetChanged sets the value of Changed.
+func (s *NetworkManaged) SetChanged(val NilNetworkManagedChanged) {
+	s.Changed = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *NetworkManaged) SetDetail(val NilString) {
+	s.Detail = val
+}
+
+// SetFiles sets the value of Files.
+func (s *NetworkManaged) SetFiles(val []string) {
+	s.Files = val
+}
+
+// SetReason sets the value of Reason.
+func (s *NetworkManaged) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRecord sets the value of Record.
+func (s *NetworkManaged) SetRecord(val NilNetworkManagedRecord) {
+	s.Record = val
+}
+
+// SetState sets the value of State.
+func (s *NetworkManaged) SetState(val NetworkManagedState) {
+	s.State = val
+}
+
+type NetworkManagedChanged struct {
+	// Digest of the recorded set (paths and hashes, never bytes): send it back.
+	Expected string                           `json:"expected"`
+	Files    []NetworkManagedChangedFilesItem `json:"files"`
+	// Digest of the files now: send it back.
+	Found string `json:"found"`
+	// Restore would pass right now.
+	Restorable bool `json:"restorable"`
+	// Why Restore is not offered; null while restorable.
+	Why NilNetworkManagedChangedWhy `json:"why"`
+}
+
+// GetExpected returns the value of Expected.
+func (s *NetworkManagedChanged) GetExpected() string {
+	return s.Expected
+}
+
+// GetFiles returns the value of Files.
+func (s *NetworkManagedChanged) GetFiles() []NetworkManagedChangedFilesItem {
+	return s.Files
+}
+
+// GetFound returns the value of Found.
+func (s *NetworkManagedChanged) GetFound() string {
+	return s.Found
+}
+
+// GetRestorable returns the value of Restorable.
+func (s *NetworkManagedChanged) GetRestorable() bool {
+	return s.Restorable
+}
+
+// GetWhy returns the value of Why.
+func (s *NetworkManagedChanged) GetWhy() NilNetworkManagedChangedWhy {
+	return s.Why
+}
+
+// SetExpected sets the value of Expected.
+func (s *NetworkManagedChanged) SetExpected(val string) {
+	s.Expected = val
+}
+
+// SetFiles sets the value of Files.
+func (s *NetworkManagedChanged) SetFiles(val []NetworkManagedChangedFilesItem) {
+	s.Files = val
+}
+
+// SetFound sets the value of Found.
+func (s *NetworkManagedChanged) SetFound(val string) {
+	s.Found = val
+}
+
+// SetRestorable sets the value of Restorable.
+func (s *NetworkManagedChanged) SetRestorable(val bool) {
+	s.Restorable = val
+}
+
+// SetWhy sets the value of Why.
+func (s *NetworkManagedChanged) SetWhy(val NilNetworkManagedChangedWhy) {
+	s.Why = val
+}
+
+type NetworkManagedChangedFilesItem struct {
+	// Edited = other bytes than recorded; missing = recorded and gone; new = not in the record.
+	Change NetworkManagedChangedFilesItemChange `json:"change"`
+	// Full path of the network file.
+	Path string `json:"path"`
+	// What Restore does with it: write_back = the recorded bytes, mode and owner go back; remove = the new
+	// file goes (a copy stays on the box); keep = Restore never writes it (cloud-init settings, a file in
+	// /run, a link, a file without a copy).
+	Restore NetworkManagedChangedFilesItemRestore `json:"restore"`
+}
+
+// GetChange returns the value of Change.
+func (s *NetworkManagedChangedFilesItem) GetChange() NetworkManagedChangedFilesItemChange {
+	return s.Change
+}
+
+// GetPath returns the value of Path.
+func (s *NetworkManagedChangedFilesItem) GetPath() string {
+	return s.Path
+}
+
+// GetRestore returns the value of Restore.
+func (s *NetworkManagedChangedFilesItem) GetRestore() NetworkManagedChangedFilesItemRestore {
+	return s.Restore
+}
+
+// SetChange sets the value of Change.
+func (s *NetworkManagedChangedFilesItem) SetChange(val NetworkManagedChangedFilesItemChange) {
+	s.Change = val
+}
+
+// SetPath sets the value of Path.
+func (s *NetworkManagedChangedFilesItem) SetPath(val string) {
+	s.Path = val
+}
+
+// SetRestore sets the value of Restore.
+func (s *NetworkManagedChangedFilesItem) SetRestore(val NetworkManagedChangedFilesItemRestore) {
+	s.Restore = val
+}
+
+// Edited = other bytes than recorded; missing = recorded and gone; new = not in the record.
+type NetworkManagedChangedFilesItemChange string
+
+const (
+	NetworkManagedChangedFilesItemChangeEdited  NetworkManagedChangedFilesItemChange = "edited"
+	NetworkManagedChangedFilesItemChangeMissing NetworkManagedChangedFilesItemChange = "missing"
+	NetworkManagedChangedFilesItemChangeNew     NetworkManagedChangedFilesItemChange = "new"
+)
+
+// AllValues returns all NetworkManagedChangedFilesItemChange values.
+func (NetworkManagedChangedFilesItemChange) AllValues() []NetworkManagedChangedFilesItemChange {
+	return []NetworkManagedChangedFilesItemChange{
+		NetworkManagedChangedFilesItemChangeEdited,
+		NetworkManagedChangedFilesItemChangeMissing,
+		NetworkManagedChangedFilesItemChangeNew,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NetworkManagedChangedFilesItemChange) MarshalText() ([]byte, error) {
+	switch s {
+	case NetworkManagedChangedFilesItemChangeEdited:
+		return []byte(s), nil
+	case NetworkManagedChangedFilesItemChangeMissing:
+		return []byte(s), nil
+	case NetworkManagedChangedFilesItemChangeNew:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NetworkManagedChangedFilesItemChange) UnmarshalText(data []byte) error {
+	switch NetworkManagedChangedFilesItemChange(data) {
+	case NetworkManagedChangedFilesItemChangeEdited:
+		*s = NetworkManagedChangedFilesItemChangeEdited
+		return nil
+	case NetworkManagedChangedFilesItemChangeMissing:
+		*s = NetworkManagedChangedFilesItemChangeMissing
+		return nil
+	case NetworkManagedChangedFilesItemChangeNew:
+		*s = NetworkManagedChangedFilesItemChangeNew
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What Restore does with it: write_back = the recorded bytes, mode and owner go back; remove = the new
+// file goes (a copy stays on the box); keep = Restore never writes it (cloud-init settings, a file in
+// /run, a link, a file without a copy).
+type NetworkManagedChangedFilesItemRestore string
+
+const (
+	NetworkManagedChangedFilesItemRestoreWriteBack NetworkManagedChangedFilesItemRestore = "write_back"
+	NetworkManagedChangedFilesItemRestoreRemove    NetworkManagedChangedFilesItemRestore = "remove"
+	NetworkManagedChangedFilesItemRestoreKeep      NetworkManagedChangedFilesItemRestore = "keep"
+)
+
+// AllValues returns all NetworkManagedChangedFilesItemRestore values.
+func (NetworkManagedChangedFilesItemRestore) AllValues() []NetworkManagedChangedFilesItemRestore {
+	return []NetworkManagedChangedFilesItemRestore{
+		NetworkManagedChangedFilesItemRestoreWriteBack,
+		NetworkManagedChangedFilesItemRestoreRemove,
+		NetworkManagedChangedFilesItemRestoreKeep,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NetworkManagedChangedFilesItemRestore) MarshalText() ([]byte, error) {
+	switch s {
+	case NetworkManagedChangedFilesItemRestoreWriteBack:
+		return []byte(s), nil
+	case NetworkManagedChangedFilesItemRestoreRemove:
+		return []byte(s), nil
+	case NetworkManagedChangedFilesItemRestoreKeep:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NetworkManagedChangedFilesItemRestore) UnmarshalText(data []byte) error {
+	switch NetworkManagedChangedFilesItemRestore(data) {
+	case NetworkManagedChangedFilesItemRestoreWriteBack:
+		*s = NetworkManagedChangedFilesItemRestoreWriteBack
+		return nil
+	case NetworkManagedChangedFilesItemRestoreRemove:
+		*s = NetworkManagedChangedFilesItemRestoreRemove
+		return nil
+	case NetworkManagedChangedFilesItemRestoreKeep:
+		*s = NetworkManagedChangedFilesItemRestoreKeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NetworkManagedChangedWhy string
+
+const (
+	NetworkManagedChangedWhyTruncated      NetworkManagedChangedWhy = "truncated"
+	NetworkManagedChangedWhyRuntimeDiffers NetworkManagedChangedWhy = "runtime_differs"
+	NetworkManagedChangedWhyNoConnection   NetworkManagedChangedWhy = "no_connection"
+	NetworkManagedChangedWhyKeepOnly       NetworkManagedChangedWhy = "keep_only"
+	NetworkManagedChangedWhyLeft           NetworkManagedChangedWhy = "left"
+	NetworkManagedChangedWhyPending        NetworkManagedChangedWhy = "pending"
+	NetworkManagedChangedWhyState          NetworkManagedChangedWhy = "state"
+)
+
+// AllValues returns all NetworkManagedChangedWhy values.
+func (NetworkManagedChangedWhy) AllValues() []NetworkManagedChangedWhy {
+	return []NetworkManagedChangedWhy{
+		NetworkManagedChangedWhyTruncated,
+		NetworkManagedChangedWhyRuntimeDiffers,
+		NetworkManagedChangedWhyNoConnection,
+		NetworkManagedChangedWhyKeepOnly,
+		NetworkManagedChangedWhyLeft,
+		NetworkManagedChangedWhyPending,
+		NetworkManagedChangedWhyState,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NetworkManagedChangedWhy) MarshalText() ([]byte, error) {
+	switch s {
+	case NetworkManagedChangedWhyTruncated:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyRuntimeDiffers:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyNoConnection:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyKeepOnly:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyLeft:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyPending:
+		return []byte(s), nil
+	case NetworkManagedChangedWhyState:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NetworkManagedChangedWhy) UnmarshalText(data []byte) error {
+	switch NetworkManagedChangedWhy(data) {
+	case NetworkManagedChangedWhyTruncated:
+		*s = NetworkManagedChangedWhyTruncated
+		return nil
+	case NetworkManagedChangedWhyRuntimeDiffers:
+		*s = NetworkManagedChangedWhyRuntimeDiffers
+		return nil
+	case NetworkManagedChangedWhyNoConnection:
+		*s = NetworkManagedChangedWhyNoConnection
+		return nil
+	case NetworkManagedChangedWhyKeepOnly:
+		*s = NetworkManagedChangedWhyKeepOnly
+		return nil
+	case NetworkManagedChangedWhyLeft:
+		*s = NetworkManagedChangedWhyLeft
+		return nil
+	case NetworkManagedChangedWhyPending:
+		*s = NetworkManagedChangedWhyPending
+		return nil
+	case NetworkManagedChangedWhyState:
+		*s = NetworkManagedChangedWhyState
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type NetworkManagedRecord struct {
+	At time.Time `json:"at"`
+	// The record knows the box's connection (Restore needs the box to still run it).
+	Connection bool `json:"connection"`
+	Files      int  `json:"files"`
+	// Some files were too many or too large to keep a copy of: Restore is not offered.
+	Truncated bool `json:"truncated"`
+}
+
+// GetAt returns the value of At.
+func (s *NetworkManagedRecord) GetAt() time.Time {
+	return s.At
+}
+
+// GetConnection returns the value of Connection.
+func (s *NetworkManagedRecord) GetConnection() bool {
+	return s.Connection
+}
+
+// GetFiles returns the value of Files.
+func (s *NetworkManagedRecord) GetFiles() int {
+	return s.Files
+}
+
+// GetTruncated returns the value of Truncated.
+func (s *NetworkManagedRecord) GetTruncated() bool {
+	return s.Truncated
+}
+
+// SetAt sets the value of At.
+func (s *NetworkManagedRecord) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetConnection sets the value of Connection.
+func (s *NetworkManagedRecord) SetConnection(val bool) {
+	s.Connection = val
+}
+
+// SetFiles sets the value of Files.
+func (s *NetworkManagedRecord) SetFiles(val int) {
+	s.Files = val
+}
+
+// SetTruncated sets the value of Truncated.
+func (s *NetworkManagedRecord) SetTruncated(val bool) {
+	s.Truncated = val
+}
+
+// Changeable = Vedette's own network file sets the management card: Box network changes it through the
+// confirmation window; recorded = another setup holds it (reason says which): Vedette keeps a record
+// of the box's network files and leaves them as they are, and changing the address here comes in a
+// later version for that setup; left = the machine carries /etc/vedette-leave-network (a test
+// machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette
+// manages its network (run install.sh).
+type NetworkManagedState string
+
+const (
+	NetworkManagedStateChangeable NetworkManagedState = "changeable"
+	NetworkManagedStateRecorded   NetworkManagedState = "recorded"
+	NetworkManagedStateLeft       NetworkManagedState = "left"
+	NetworkManagedStateNone       NetworkManagedState = "none"
+)
+
+// AllValues returns all NetworkManagedState values.
+func (NetworkManagedState) AllValues() []NetworkManagedState {
+	return []NetworkManagedState{
+		NetworkManagedStateChangeable,
+		NetworkManagedStateRecorded,
+		NetworkManagedStateLeft,
+		NetworkManagedStateNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s NetworkManagedState) MarshalText() ([]byte, error) {
+	switch s {
+	case NetworkManagedStateChangeable:
+		return []byte(s), nil
+	case NetworkManagedStateRecorded:
+		return []byte(s), nil
+	case NetworkManagedStateLeft:
+		return []byte(s), nil
+	case NetworkManagedStateNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *NetworkManagedState) UnmarshalText(data []byte) error {
+	switch NetworkManagedState(data) {
+	case NetworkManagedStateChangeable:
+		*s = NetworkManagedStateChangeable
+		return nil
+	case NetworkManagedStateRecorded:
+		*s = NetworkManagedStateRecorded
+		return nil
+	case NetworkManagedStateLeft:
+		*s = NetworkManagedStateLeft
+		return nil
+	case NetworkManagedStateNone:
+		*s = NetworkManagedStateNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // NewNilAiGetAiConfigOKPaused returns new NilAiGetAiConfigOKPaused with value set to v.
 func NewNilAiGetAiConfigOKPaused(v AiGetAiConfigOKPaused) NilAiGetAiConfigOKPaused {
 	return NilAiGetAiConfigOKPaused{
@@ -217740,6 +221828,51 @@ func (o NilCoreGetCorePrivacyOKCommunityLastSubmission) Get() (v CoreGetCorePriv
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCoreGetCorePrivacyOKCommunityLastSubmission) Or(d CoreGetCorePrivacyOKCommunityLastSubmission) CoreGetCorePrivacyOKCommunityLastSubmission {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCoreGetCoreSetupModulesOKBoxNetwork returns new NilCoreGetCoreSetupModulesOKBoxNetwork with value set to v.
+func NewNilCoreGetCoreSetupModulesOKBoxNetwork(v CoreGetCoreSetupModulesOKBoxNetwork) NilCoreGetCoreSetupModulesOKBoxNetwork {
+	return NilCoreGetCoreSetupModulesOKBoxNetwork{
+		Value: v,
+	}
+}
+
+// NilCoreGetCoreSetupModulesOKBoxNetwork is nullable CoreGetCoreSetupModulesOKBoxNetwork.
+type NilCoreGetCoreSetupModulesOKBoxNetwork struct {
+	Value CoreGetCoreSetupModulesOKBoxNetwork
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCoreSetupModulesOKBoxNetwork) SetTo(v CoreGetCoreSetupModulesOKBoxNetwork) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCoreSetupModulesOKBoxNetwork) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCoreSetupModulesOKBoxNetwork) SetToNull() {
+	o.Null = true
+	var v CoreGetCoreSetupModulesOKBoxNetwork
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCoreSetupModulesOKBoxNetwork) Get() (v CoreGetCoreSetupModulesOKBoxNetwork, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCoreSetupModulesOKBoxNetwork) Or(d CoreGetCoreSetupModulesOKBoxNetwork) CoreGetCoreSetupModulesOKBoxNetwork {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -220759,6 +224892,726 @@ func (o NilCorePostCoreNetworkNoticeDismissOKUnmanaged) Get() (v CorePostCoreNet
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePostCoreNetworkNoticeDismissOKUnmanaged) Or(d CorePostCoreNetworkNoticeDismissOKUnmanaged) CorePostCoreNetworkNoticeDismissOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKManagementDrift returns new NilCorePostCoreNetworkRecordedKeepOKManagementDrift with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKManagementDrift(v CorePostCoreNetworkRecordedKeepOKManagementDrift) NilCorePostCoreNetworkRecordedKeepOKManagementDrift {
+	return NilCorePostCoreNetworkRecordedKeepOKManagementDrift{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKManagementDrift is nullable CorePostCoreNetworkRecordedKeepOKManagementDrift.
+type NilCorePostCoreNetworkRecordedKeepOKManagementDrift struct {
+	Value CorePostCoreNetworkRecordedKeepOKManagementDrift
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDrift) SetTo(v CorePostCoreNetworkRecordedKeepOKManagementDrift) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDrift) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDrift) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKManagementDrift
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDrift) Get() (v CorePostCoreNetworkRecordedKeepOKManagementDrift, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDrift) Or(d CorePostCoreNetworkRecordedKeepOKManagementDrift) CorePostCoreNetworkRecordedKeepOKManagementDrift {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected returns new NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected(v CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected {
+	return NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected is nullable CorePostCoreNetworkRecordedKeepOKManagementDriftExpected.
+type NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected struct {
+	Value CorePostCoreNetworkRecordedKeepOKManagementDriftExpected
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetTo(v CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKManagementDriftExpected
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) Get() (v CorePostCoreNetworkRecordedKeepOKManagementDriftExpected, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftExpected) Or(d CorePostCoreNetworkRecordedKeepOKManagementDriftExpected) CorePostCoreNetworkRecordedKeepOKManagementDriftExpected {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKManagementDriftReason returns new NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKManagementDriftReason(v CorePostCoreNetworkRecordedKeepOKManagementDriftReason) NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason {
+	return NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason is nullable CorePostCoreNetworkRecordedKeepOKManagementDriftReason.
+type NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason struct {
+	Value CorePostCoreNetworkRecordedKeepOKManagementDriftReason
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) SetTo(v CorePostCoreNetworkRecordedKeepOKManagementDriftReason) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKManagementDriftReason
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) Get() (v CorePostCoreNetworkRecordedKeepOKManagementDriftReason, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKManagementDriftReason) Or(d CorePostCoreNetworkRecordedKeepOKManagementDriftReason) CorePostCoreNetworkRecordedKeepOKManagementDriftReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKPending returns new NilCorePostCoreNetworkRecordedKeepOKPending with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKPending(v CorePostCoreNetworkRecordedKeepOKPending) NilCorePostCoreNetworkRecordedKeepOKPending {
+	return NilCorePostCoreNetworkRecordedKeepOKPending{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKPending is nullable CorePostCoreNetworkRecordedKeepOKPending.
+type NilCorePostCoreNetworkRecordedKeepOKPending struct {
+	Value CorePostCoreNetworkRecordedKeepOKPending
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKPending) SetTo(v CorePostCoreNetworkRecordedKeepOKPending) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKPending) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKPending) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKPending
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKPending) Get() (v CorePostCoreNetworkRecordedKeepOKPending, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKPending) Or(d CorePostCoreNetworkRecordedKeepOKPending) CorePostCoreNetworkRecordedKeepOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKSpanOs returns new NilCorePostCoreNetworkRecordedKeepOKSpanOs with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKSpanOs(v CorePostCoreNetworkRecordedKeepOKSpanOs) NilCorePostCoreNetworkRecordedKeepOKSpanOs {
+	return NilCorePostCoreNetworkRecordedKeepOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKSpanOs is nullable CorePostCoreNetworkRecordedKeepOKSpanOs.
+type NilCorePostCoreNetworkRecordedKeepOKSpanOs struct {
+	Value CorePostCoreNetworkRecordedKeepOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOs) SetTo(v CorePostCoreNetworkRecordedKeepOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOs) Get() (v CorePostCoreNetworkRecordedKeepOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOs) Or(d CorePostCoreNetworkRecordedKeepOKSpanOs) CorePostCoreNetworkRecordedKeepOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKSpanOsAction returns new NilCorePostCoreNetworkRecordedKeepOKSpanOsAction with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKSpanOsAction(v CorePostCoreNetworkRecordedKeepOKSpanOsAction) NilCorePostCoreNetworkRecordedKeepOKSpanOsAction {
+	return NilCorePostCoreNetworkRecordedKeepOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKSpanOsAction is nullable CorePostCoreNetworkRecordedKeepOKSpanOsAction.
+type NilCorePostCoreNetworkRecordedKeepOKSpanOsAction struct {
+	Value CorePostCoreNetworkRecordedKeepOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) SetTo(v CorePostCoreNetworkRecordedKeepOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) Get() (v CorePostCoreNetworkRecordedKeepOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsAction) Or(d CorePostCoreNetworkRecordedKeepOKSpanOsAction) CorePostCoreNetworkRecordedKeepOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKSpanOsOwner returns new NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKSpanOsOwner(v CorePostCoreNetworkRecordedKeepOKSpanOsOwner) NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner {
+	return NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner is nullable CorePostCoreNetworkRecordedKeepOKSpanOsOwner.
+type NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner struct {
+	Value CorePostCoreNetworkRecordedKeepOKSpanOsOwner
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) SetTo(v CorePostCoreNetworkRecordedKeepOKSpanOsOwner) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKSpanOsOwner
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) Get() (v CorePostCoreNetworkRecordedKeepOKSpanOsOwner, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKSpanOsOwner) Or(d CorePostCoreNetworkRecordedKeepOKSpanOsOwner) CorePostCoreNetworkRecordedKeepOKSpanOsOwner {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedKeepOKUnmanaged returns new NilCorePostCoreNetworkRecordedKeepOKUnmanaged with value set to v.
+func NewNilCorePostCoreNetworkRecordedKeepOKUnmanaged(v CorePostCoreNetworkRecordedKeepOKUnmanaged) NilCorePostCoreNetworkRecordedKeepOKUnmanaged {
+	return NilCorePostCoreNetworkRecordedKeepOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedKeepOKUnmanaged is nullable CorePostCoreNetworkRecordedKeepOKUnmanaged.
+type NilCorePostCoreNetworkRecordedKeepOKUnmanaged struct {
+	Value CorePostCoreNetworkRecordedKeepOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedKeepOKUnmanaged) SetTo(v CorePostCoreNetworkRecordedKeepOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedKeepOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedKeepOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedKeepOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedKeepOKUnmanaged) Get() (v CorePostCoreNetworkRecordedKeepOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedKeepOKUnmanaged) Or(d CorePostCoreNetworkRecordedKeepOKUnmanaged) CorePostCoreNetworkRecordedKeepOKUnmanaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKManagementDrift returns new NilCorePostCoreNetworkRecordedRestoreOKManagementDrift with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKManagementDrift(v CorePostCoreNetworkRecordedRestoreOKManagementDrift) NilCorePostCoreNetworkRecordedRestoreOKManagementDrift {
+	return NilCorePostCoreNetworkRecordedRestoreOKManagementDrift{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKManagementDrift is nullable CorePostCoreNetworkRecordedRestoreOKManagementDrift.
+type NilCorePostCoreNetworkRecordedRestoreOKManagementDrift struct {
+	Value CorePostCoreNetworkRecordedRestoreOKManagementDrift
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) SetTo(v CorePostCoreNetworkRecordedRestoreOKManagementDrift) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKManagementDrift
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) Get() (v CorePostCoreNetworkRecordedRestoreOKManagementDrift, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDrift) Or(d CorePostCoreNetworkRecordedRestoreOKManagementDrift) CorePostCoreNetworkRecordedRestoreOKManagementDrift {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected returns new NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected(v CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected {
+	return NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected is nullable CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected.
+type NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected struct {
+	Value CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetTo(v CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) Get() (v CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) Or(d CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected) CorePostCoreNetworkRecordedRestoreOKManagementDriftExpected {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason returns new NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason(v CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason {
+	return NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason is nullable CorePostCoreNetworkRecordedRestoreOKManagementDriftReason.
+type NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason struct {
+	Value CorePostCoreNetworkRecordedRestoreOKManagementDriftReason
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) SetTo(v CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKManagementDriftReason
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) Get() (v CorePostCoreNetworkRecordedRestoreOKManagementDriftReason, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKManagementDriftReason) Or(d CorePostCoreNetworkRecordedRestoreOKManagementDriftReason) CorePostCoreNetworkRecordedRestoreOKManagementDriftReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKPending returns new NilCorePostCoreNetworkRecordedRestoreOKPending with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKPending(v CorePostCoreNetworkRecordedRestoreOKPending) NilCorePostCoreNetworkRecordedRestoreOKPending {
+	return NilCorePostCoreNetworkRecordedRestoreOKPending{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKPending is nullable CorePostCoreNetworkRecordedRestoreOKPending.
+type NilCorePostCoreNetworkRecordedRestoreOKPending struct {
+	Value CorePostCoreNetworkRecordedRestoreOKPending
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKPending) SetTo(v CorePostCoreNetworkRecordedRestoreOKPending) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKPending) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKPending) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKPending
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKPending) Get() (v CorePostCoreNetworkRecordedRestoreOKPending, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKPending) Or(d CorePostCoreNetworkRecordedRestoreOKPending) CorePostCoreNetworkRecordedRestoreOKPending {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKSpanOs returns new NilCorePostCoreNetworkRecordedRestoreOKSpanOs with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKSpanOs(v CorePostCoreNetworkRecordedRestoreOKSpanOs) NilCorePostCoreNetworkRecordedRestoreOKSpanOs {
+	return NilCorePostCoreNetworkRecordedRestoreOKSpanOs{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKSpanOs is nullable CorePostCoreNetworkRecordedRestoreOKSpanOs.
+type NilCorePostCoreNetworkRecordedRestoreOKSpanOs struct {
+	Value CorePostCoreNetworkRecordedRestoreOKSpanOs
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOs) SetTo(v CorePostCoreNetworkRecordedRestoreOKSpanOs) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOs) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOs) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKSpanOs
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOs) Get() (v CorePostCoreNetworkRecordedRestoreOKSpanOs, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOs) Or(d CorePostCoreNetworkRecordedRestoreOKSpanOs) CorePostCoreNetworkRecordedRestoreOKSpanOs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKSpanOsAction returns new NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKSpanOsAction(v CorePostCoreNetworkRecordedRestoreOKSpanOsAction) NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction {
+	return NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction is nullable CorePostCoreNetworkRecordedRestoreOKSpanOsAction.
+type NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction struct {
+	Value CorePostCoreNetworkRecordedRestoreOKSpanOsAction
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) SetTo(v CorePostCoreNetworkRecordedRestoreOKSpanOsAction) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKSpanOsAction
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) Get() (v CorePostCoreNetworkRecordedRestoreOKSpanOsAction, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsAction) Or(d CorePostCoreNetworkRecordedRestoreOKSpanOsAction) CorePostCoreNetworkRecordedRestoreOKSpanOsAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner returns new NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner(v CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner {
+	return NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner is nullable CorePostCoreNetworkRecordedRestoreOKSpanOsOwner.
+type NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner struct {
+	Value CorePostCoreNetworkRecordedRestoreOKSpanOsOwner
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) SetTo(v CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKSpanOsOwner
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) Get() (v CorePostCoreNetworkRecordedRestoreOKSpanOsOwner, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKSpanOsOwner) Or(d CorePostCoreNetworkRecordedRestoreOKSpanOsOwner) CorePostCoreNetworkRecordedRestoreOKSpanOsOwner {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreNetworkRecordedRestoreOKUnmanaged returns new NilCorePostCoreNetworkRecordedRestoreOKUnmanaged with value set to v.
+func NewNilCorePostCoreNetworkRecordedRestoreOKUnmanaged(v CorePostCoreNetworkRecordedRestoreOKUnmanaged) NilCorePostCoreNetworkRecordedRestoreOKUnmanaged {
+	return NilCorePostCoreNetworkRecordedRestoreOKUnmanaged{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreNetworkRecordedRestoreOKUnmanaged is nullable CorePostCoreNetworkRecordedRestoreOKUnmanaged.
+type NilCorePostCoreNetworkRecordedRestoreOKUnmanaged struct {
+	Value CorePostCoreNetworkRecordedRestoreOKUnmanaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) SetTo(v CorePostCoreNetworkRecordedRestoreOKUnmanaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) SetToNull() {
+	o.Null = true
+	var v CorePostCoreNetworkRecordedRestoreOKUnmanaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) Get() (v CorePostCoreNetworkRecordedRestoreOKUnmanaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreNetworkRecordedRestoreOKUnmanaged) Or(d CorePostCoreNetworkRecordedRestoreOKUnmanaged) CorePostCoreNetworkRecordedRestoreOKUnmanaged {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -245267,6 +250120,186 @@ func (o NilLogsPutLogsSourcesIDOKAssetVia) Get() (v LogsPutLogsSourcesIDOKAssetV
 
 // Or returns value if set, or given parameter if does not.
 func (o NilLogsPutLogsSourcesIDOKAssetVia) Or(d LogsPutLogsSourcesIDOKAssetVia) LogsPutLogsSourcesIDOKAssetVia {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNetworkManaged returns new NilNetworkManaged with value set to v.
+func NewNilNetworkManaged(v NetworkManaged) NilNetworkManaged {
+	return NilNetworkManaged{
+		Value: v,
+	}
+}
+
+// NilNetworkManaged is nullable NetworkManaged.
+type NilNetworkManaged struct {
+	Value NetworkManaged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNetworkManaged) SetTo(v NetworkManaged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNetworkManaged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNetworkManaged) SetToNull() {
+	o.Null = true
+	var v NetworkManaged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNetworkManaged) Get() (v NetworkManaged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNetworkManaged) Or(d NetworkManaged) NetworkManaged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNetworkManagedChanged returns new NilNetworkManagedChanged with value set to v.
+func NewNilNetworkManagedChanged(v NetworkManagedChanged) NilNetworkManagedChanged {
+	return NilNetworkManagedChanged{
+		Value: v,
+	}
+}
+
+// NilNetworkManagedChanged is nullable NetworkManagedChanged.
+type NilNetworkManagedChanged struct {
+	Value NetworkManagedChanged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNetworkManagedChanged) SetTo(v NetworkManagedChanged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNetworkManagedChanged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNetworkManagedChanged) SetToNull() {
+	o.Null = true
+	var v NetworkManagedChanged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNetworkManagedChanged) Get() (v NetworkManagedChanged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNetworkManagedChanged) Or(d NetworkManagedChanged) NetworkManagedChanged {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNetworkManagedChangedWhy returns new NilNetworkManagedChangedWhy with value set to v.
+func NewNilNetworkManagedChangedWhy(v NetworkManagedChangedWhy) NilNetworkManagedChangedWhy {
+	return NilNetworkManagedChangedWhy{
+		Value: v,
+	}
+}
+
+// NilNetworkManagedChangedWhy is nullable NetworkManagedChangedWhy.
+type NilNetworkManagedChangedWhy struct {
+	Value NetworkManagedChangedWhy
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNetworkManagedChangedWhy) SetTo(v NetworkManagedChangedWhy) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNetworkManagedChangedWhy) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNetworkManagedChangedWhy) SetToNull() {
+	o.Null = true
+	var v NetworkManagedChangedWhy
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNetworkManagedChangedWhy) Get() (v NetworkManagedChangedWhy, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNetworkManagedChangedWhy) Or(d NetworkManagedChangedWhy) NetworkManagedChangedWhy {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilNetworkManagedRecord returns new NilNetworkManagedRecord with value set to v.
+func NewNilNetworkManagedRecord(v NetworkManagedRecord) NilNetworkManagedRecord {
+	return NilNetworkManagedRecord{
+		Value: v,
+	}
+}
+
+// NilNetworkManagedRecord is nullable NetworkManagedRecord.
+type NilNetworkManagedRecord struct {
+	Value NetworkManagedRecord
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilNetworkManagedRecord) SetTo(v NetworkManagedRecord) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilNetworkManagedRecord) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilNetworkManagedRecord) SetToNull() {
+	o.Null = true
+	var v NetworkManagedRecord
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilNetworkManagedRecord) Get() (v NetworkManagedRecord, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilNetworkManagedRecord) Or(d NetworkManagedRecord) NetworkManagedRecord {
 	if v, ok := o.Get(); ok {
 		return v
 	}

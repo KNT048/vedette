@@ -145,10 +145,18 @@ func (h *APIHandlers) CoreGetCoreSetupModules(ctx context.Context) (*oas.CoreGet
 	out.Install = oas.CoreGetCoreSetupModulesOKInstall(installKind(h.reg))
 	out.CommunityRelay = DefaultRelayURL // where the ticked shared research box sends (flow 17); public in the source anyway
 	out.Lan = oas.NilString{Null: true}
-	if h.boxLAN != nil {
+	out.BoxNetwork = oas.NilCoreGetCoreSetupModulesOKBoxNetwork{Null: true}
+	if h.boxLAN != nil || h.boxNet != nil {
 		if done, err := h.setupDone(ctx); err == nil && !done {
-			if p, ok := h.boxLAN(ctx); ok && localnet.Prefix(p) && p.Bits() >= 16 { // a flat /8, /10 or /12 is not offered as a whole scan scope
-				out.Lan = oas.NewNilString(p.Masked().String())
+			if h.boxLAN != nil {
+				if p, ok := h.boxLAN(ctx); ok && localnet.Prefix(p) && p.Bits() >= 16 { // a flat /8, /10 or /12 is not offered as a whole scan scope
+					out.Lan = oas.NewNilString(p.Masked().String())
+				}
+			}
+			if h.boxNet != nil {
+				if s, ok := h.boxNet(ctx); ok {
+					out.BoxNetwork = oas.NewNilCoreGetCoreSetupModulesOKBoxNetwork(oas.CoreGetCoreSetupModulesOKBoxNetwork(s))
+				}
 			}
 		}
 	}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { Trans, useTranslation } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
@@ -23,7 +23,7 @@ import { boxAddressProblem, normaliseBoxAddress } from './networkRules'
 import { ReadOnlyNote, useGate } from './parts'
 import { SpanCard } from './SpanCard'
 import { SpanGuides } from './SpanGuides'
-import type { IfaceRole, Management, NetInterface, NetUnmanaged, NetworkState, NtpConfig } from './types'
+import type { IfaceRole, Management, ManagedChangedFile, NetInterface, NetworkState, NtpConfig } from './types'
 import { fmtTime } from '@/lib/format'
 import { errorText } from '@/lib/errorText'
 
@@ -53,7 +53,7 @@ function Interfaces({ d }: { d: NetworkState }) {
   const roleControl = (row: { original: NetInterface }) => {
     const r = row.original.role
     // #824: the why is behind ⓘ (reachable by keyboard and touch), not a hover-only title.
-    if (r === 'management') return <span className="flex items-center gap-1"><Tag>{t('network.role.management')}</Tag><InfoTip topic={t('network.role.management')}>{t(d.unmanaged ? 'network.unmanaged.mgmtTip' : 'network.interfaces.mgmtLocked')}</InfoTip></span>
+    if (r === 'management') return <span className="flex items-center gap-1"><Tag>{t('network.role.management')}</Tag><InfoTip topic={t('network.role.management')}>{t(d.unmanaged ? 'network.managed.mgmtTip' : 'network.interfaces.mgmtLocked')}</InfoTip></span>
     if (!SPAN_IN_UI && r !== 'span') return <Tag>{t('network.role.unused')}</Tag>
     // A card that cannot be the SPAN port (a default route goes through it, it has an address, the box's own settings give it one…)
     // keeps its role but cannot be switched to SPAN: the reason is its title. The SPAN card itself can always be set back to unused.
@@ -187,7 +187,7 @@ function ManagementForm({ d }: { d: NetworkState }) {
           </>
         )}
         {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
-        <div><Button type="submit" variant="primary" disabled={locked || management.isPending} busy={management.isPending && !ask} busyLabel={t('common:busy.applying')} title={d.unmanaged ? t('network.unmanaged.short') : gate.title}>{t('network.management.save')}</Button></div>
+        <div><Button type="submit" variant="primary" disabled={locked || management.isPending} busy={management.isPending && !ask} busyLabel={t('common:busy.applying')} title={d.unmanaged ? t('network.managed.short') : gate.title}>{t('network.management.save')}</Button></div>
         <BusyNote busy={management.isPending && !ask}>{t('network.applyWaiting')}</BusyNote>
         {d.unmanaged ? null : <p className="max-w-lg text-meta text-muted">{t('network.management.restartNote')}</p>}
       </form>
@@ -299,15 +299,73 @@ function BoxAddressForm({ d }: { d: NetworkState }) {
   )
 }
 
-/** A box whose network is set outside Vedette (the installer did not hand it over): said once, above the tabs, with where it is set and
- *  what still works. The management address is greyed out below it; Time, Box address and the SPAN port work as ever. */
-function NotManagedNote({ u }: { u: NetUnmanaged | null }) {
+/** What Vedette does with the box's own connection, said once above the tabs. Every box installed with install.sh is managed by
+ *  Vedette; where its own file sets the card the form below changes it, elsewhere Vedette keeps a record of the files and says when an
+ *  address change comes for that setup. A test machine (the leave marker) and a box that never agreed say so instead. */
+function ManagedNote({ d }: { d: NetworkState }) {
   const { t } = useTranslation('core')
-  if (!u) return null
+  const m = d.managed
+  const state = m?.state ?? (d.unmanaged ? (d.unmanaged.reason === 'left' ? 'left' : 'recorded') : 'changeable')
+  if (state === 'changeable') {
+    return <p className="mb-4 flex items-center gap-2 text-meta text-muted" data-testid="network-managed"><Tag tone="ok">{t('network.managed.chip')}</Tag>{t('network.managed.changeable')}</p>
+  }
+  const reason = m?.reason ?? 'other'
+  const why = t(`network.managed.why.${reason}`, { defaultValue: t('network.managed.why.other'), detail: m?.detail ?? '', files: (m?.files ?? []).join(', ') })
+  const [title, text] = state === 'left' ? ['network.managed.leftTitle', t('network.managed.left')]
+    : state === 'none' ? ['network.managed.noneTitle', t('network.managed.none')]
+      : ['network.managed.chip', t('network.managed.recorded', { why })]
   return (
-    <Notice tone="off" role="note" className="mb-4" title={t('network.unmanaged.title')} info={t('network.unmanaged.info')} data-testid="network-unmanaged">
-      <Trans t={t} i18nKey={`network.unmanaged.${u.reason}`} values={{ files: u.files.join(', ') }} components={{ code: <code className="font-mono text-meta text-ink" /> }} />
+    <Notice tone="off" role="note" className="mb-4" title={t(title)} info={state === 'recorded' ? t('network.managed.recordedInfo') : undefined} data-testid="network-managed">
+      <p className="text-ink">{text}</p>
     </Notice>
+  )
+}
+
+/** The box's network files differ from what Vedette recorded. On a box Vedette leaves as it is that is the person's own change, so
+ *  "Keep these settings" comes first; Restore writes the recorded files back, keeping a copy of the current ones, when that is safe now.
+ *  Nothing is applied or restarted either way. */
+function ChangedNotice({ d }: { d: NetworkState }) {
+  const { t } = useTranslation('core')
+  const gate = useGate('admin')
+  const { recordedRestore, recordedKeep } = useNetworkActions()
+  const [ask, setAsk] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const c = d.managed?.changed
+  if (!c || d.managed?.state === 'changeable' || d.managed?.state === 'none') return null
+  const left = d.managed?.state === 'left'
+  const files = c.files.map((f) => f.path).join(', ')
+  const busy = recordedRestore.isPending || recordedKeep.isPending
+  const fail = (er: unknown) => { setAsk(false); setError(errorText(er)) }
+  const keep = () => { setError(null); recordedKeep.mutate({ found: c.found }, { onSuccess: () => toast.success(t('network.changed.kept')), onError: fail }) }
+  const restore = () => recordedRestore.mutate({ expected: c.expected, found: c.found }, { onSuccess: () => { setAsk(false); toast.success(t('network.changed.restored')) }, onError: fail })
+  const actions = left ? undefined : (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="primary" disabled={gate.disabled || busy} busy={recordedKeep.isPending} busyLabel={t('common:busy.saving')} title={gate.title ?? t('network.changed.keepHint')} onClick={keep}>{t('network.changed.keep')}</Button>
+      {c.restorable ? <Button disabled={gate.disabled || busy} busy={recordedRestore.isPending} busyLabel={t('common:busy.applying')} title={gate.title ?? t('network.changed.restoreHint')} onClick={() => { setError(null); setAsk(true) }}>{t('network.changed.restore')}</Button> : null}
+    </div>
+  )
+  return (
+    <>
+      <Notice tone="warn" role="status" className="mb-4" title={t('network.changed.title')} data-testid="network-changed" actions={actions}>
+        <p className="text-ink">{t('network.changed.text', { files })}</p>
+        {!c.restorable && c.why && c.why !== 'state' ? <p className="mt-1 text-ink">{t(`network.changed.why.${c.why}`)}</p> : null}
+        {error ? <p role="alert" className="mt-1 text-danger">{error}</p> : null}
+      </Notice>
+      {ask ? (
+        <Dialog open onOpenChange={(o) => { if (!o) setAsk(false) }}>
+          <DialogContent title={t('network.changed.dialog.title')} description={t('network.changed.dialog.when')}>
+            <p className="text-sm">{t('network.changed.dialog.body')}</p>
+            <ul className="grid gap-1 text-sm" aria-label={t('network.changed.dialog.files')}>
+              {c.files.map((f: ManagedChangedFile) => <li key={f.path}><code className="font-mono text-meta">{f.path}</code>: {t(`network.changed.action.${f.restore}`)}</li>)}
+            </ul>
+            <DialogFooter>
+              <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
+              <Button variant="primary" busy={recordedRestore.isPending} busyLabel={t('network.drift.restoring')} onClick={restore}>{t('network.changed.restore')}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </>
   )
 }
 
@@ -371,7 +429,8 @@ function Body({ d }: { d: NetworkState }) {
     <>
       <OldHashToTab map={OLD_HASH} />
       <ReadOnlyNote role="admin" />
-      <NotManagedNote u={d.unmanaged} />
+      <ManagedNote d={d} />
+      <ChangedNotice d={d} />
       <DriftNotice d={d} />
       {/* A pending address change counts down on every tab: it must be confirmed from the new address or the box goes back. */}
       <Pending d={d} />

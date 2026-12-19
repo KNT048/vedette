@@ -2300,7 +2300,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   something that names it; `lines`; `failed_at`), written in the match's own write for every path (`upsertPart`), refreshed by the pass
   for the devices it skips as unchanged and marked failed for those whose match failed, and deleted with the device. Migration 0018
   starts a device that has a finding or a question as checked at its last change, so an upgraded box shows none as checking. The
-  state is `waiting_data` (never matched, before the first load of the exploited list: `Config.DataReady`), `checking` (an event of
+  state is `waiting_data` (before the vulnerability data loaded once, `Config.DataReady`: every enabled source of CISA KEV, NVD and the CVE records had one successful pull; a device never matched, or matched meanwhile, never shows as checked then; a later failed pull does not undo it), `checking` (an event of
   the `findings.match` reader still asks a match, `Config.WaitingSince`, its last match failed, or it was never matched; late after
   two passes that matched something: `CheckLateAfter`), `cannot_check` (matched, nothing readable: reason `not_matched` when a version was read, every software
   line having one or, with no line, an OS the device, its agent, SNMP or a person states with one, but it reached no entry of the data

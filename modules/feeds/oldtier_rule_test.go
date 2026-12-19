@@ -33,7 +33,9 @@ func TestOldTier_TheRuleMarkerRefetchesOnce(t *testing.T) {
 		if err := e.svc.oldTierRecordsDone(ctx); err != nil {
 			t.Fatal(err)
 		}
-		write(t, e.db, func(tx *sql.Tx) error { return oldTierEnd(ctx, tx, e.clock().Add(time.Hour)) })
+		if err := e.db.Write(ctx, func(tx *sql.Tx) error { return oldTierEnd(ctx, tx, e.clock().Add(time.Hour)) }); err != nil {
+			t.Fatal(err)
+		}
 		e.setNow(e.clock().Add(2 * 24 * time.Hour))
 	}
 	fill() // the fill of an earlier release, before the rule had a name

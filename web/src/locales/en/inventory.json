@@ -142,7 +142,7 @@
     "noneBody": "The card above says how to give it one.",
     "firstMatch": {
       "waiting": "No CVE matched {{line}} {{version}}. Vedette will ask your AI once which product NVD lists it as.",
-      "failed": "No CVE matched {{line}} {{version}}. Your AI's answer about it could not be used.",
+      "failed": "No CVE matched {{line}} {{version}}. Vedette could not get a usable answer from your AI about it.",
       "linked": "No CVE matched {{line}} {{version}} under its own name. Your AI linked it to NVD's {{name}}, so Vedette checks it under that name too.",
       "compared": "No CVE matched {{line}} {{version}}. Your AI named {{name}}, a name Vedette already checks.",
       "unknown": "No CVE matched {{line}} {{version}}. Your AI doesn't know which product NVD lists it as.",

@@ -230,10 +230,11 @@ func (d DataLoad) Ready() bool { return len(d.Waiting) == 0 }
 
 // DataLoadState says whether the vulnerability data has loaded once. Once it has, a row of feeds_data_loaded says so for good: a source
 // turned on later, a pull state reset or a failing pull never sends the box back to waiting. Before that a source counts as loaded only
-// when its first full pull ended: a successful pull of an exploited list, nvd-kev or nvd-recent (their paged pulls write nothing while
-// paused, so a success is a whole load), and for cve-org a read of the CVE Program's whole list (selector cve_record done, or the mark
-// of a read started again after one ended: the old tier's fill, a read for the box's own lists or for every age; its success alone may
-// be a pull of the new entries' records by ID). A box that held the CISA list and its NVD records more than a day before this
+// when its first pull ended (a success): the paged pulls of nvd-kev and nvd-recent write nothing while paused, so their success is a
+// whole first load (NVD's affected versions of the exploited lists' CVEs and of the window's); cve-org's first success is the pull of
+// the records the box asks for by ID (the exploited lists' newest entries first). The CVE Program's whole list, which brings every
+// other record and the older CVEs of the devices' software, is a background load that adds findings later: nothing waits for it.
+// A box that held the CISA list and its NVD records more than a day before this
 // answer existed (an update of a box that loaded under an earlier release) is loaded. A source that failed dataGiveUpFailures pulls in a
 // row, or that gave nothing dataGiveUpAfter after the box first knew it, is given up on: the box stops waiting and the devices show what
 // is known, with the source named.
@@ -262,10 +263,8 @@ func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, err
 	read := func(id string) (row, error) {
 		var r row
 		var created string
-		err := s.db.Reader().QueryRowContext(ctx, `SELECT enabled, CASE id
-			  WHEN 'cve-org' THEN EXISTS (SELECT 1 FROM feeds_nvd_cursor c WHERE c.selector = 'cve_record' AND c.mode = 'done'
-			    OR c.selector IN ('old_tier', 'cve_record_own', 'cve_record_every_age'))
-			  ELSE last_success IS NOT NULL AND last_success <> '' END, failures, created_at FROM feeds_source WHERE id = ?`, id).Scan(&r.enabled, &r.ok, &r.failures, &created)
+		err := s.db.Reader().QueryRowContext(ctx, `SELECT enabled, last_success IS NOT NULL AND last_success <> '', failures, created_at
+			FROM feeds_source WHERE id = ?`, id).Scan(&r.enabled, &r.ok, &r.failures, &created)
 		if errors.Is(err, sql.ErrNoRows) {
 			return row{}, nil
 		}

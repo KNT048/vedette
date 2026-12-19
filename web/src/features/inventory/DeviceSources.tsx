@@ -44,6 +44,7 @@ function StateWords({ row, program }: { row: DeviceSourceRow; program?: AgentRep
   if (row.state === 'box') return <>{t(`sources.state.boxRow.${row.source}`)}</>
   // the printer's own answer, as it wrote it: its word, not verified
   if (row.source === 'ask' && row.state === 'working' && row.said) return <>{t('sources.state.answered', { version: row.said })}</>
+  if (row.state === 'not_asked' && row.why) return <>{t('sources.state.not_asked', { why: t(`sources.askWhy.${row.why}`) })}</>
   // a short state; why and what to do is its hover text
   if (row.state === 'cert_changed') {
     return <span title={row.refused ? t('sources.state.certChangedSince', { when: fmtRelative(row.refused.since), count: row.refused.count }) : t('sources.state.certChangedHint')}>{t('sources.state.cert_changed')}</span>

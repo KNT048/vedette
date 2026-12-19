@@ -194167,7 +194167,9 @@ type InventoryGetInventoryDevicesIDSourcesOKRowsItem struct {
 	Said   OptNilString                                          `json:"said"`
 	Source InventoryGetInventoryDevicesIDSourcesOKRowsItemSource `json:"source"`
 	// Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the
-	// default, nothing asked until an admin turns it on; off = an admin turned it off; listener_off = the
+	// default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask
+	// it, whatever the switch says (why says which); not_on_link = its address is not on a network of the
+	// box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the
 	// network listener (whose switch governs every question the box asks devices) is off, so nothing is
 	// sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a
 	// minute); working = it answered with a firmware version; no_version = it answered without a firmware
@@ -194200,6 +194202,9 @@ type InventoryGetInventoryDevicesIDSourcesOKRowsItem struct {
 	// when the token is made); administrators only (the tokens list is theirs): null for the other roles,
 	// and on the other rows.
 	Token NilInventoryGetInventoryDevicesIDSourcesOKRowsItemToken `json:"token"`
+	// Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to
+	// never be scanned, not a printer); null or absent otherwise.
+	Why OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy `json:"why"`
 }
 
 // GetAction returns the value of Action.
@@ -194257,6 +194262,11 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) GetToken() NilInventor
 	return s.Token
 }
 
+// GetWhy returns the value of Why.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) GetWhy() OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy {
+	return s.Why
+}
+
 // SetAction sets the value of Action.
 func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) SetAction(val NilInventoryGetInventoryDevicesIDSourcesOKRowsItemAction) {
 	s.Action = val
@@ -194310,6 +194320,11 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) SetSwitch(val NilInven
 // SetToken sets the value of Token.
 func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) SetToken(val NilInventoryGetInventoryDevicesIDSourcesOKRowsItemToken) {
 	s.Token = val
+}
+
+// SetWhy sets the value of Why.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) SetWhy(val OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) {
+	s.Why = val
 }
 
 // The one button of the row. turn_on_listener: the ask row while the network listener is off (turn the
@@ -194626,7 +194641,9 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemSource) UnmarshalText(da
 }
 
 // Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the
-// default, nothing asked until an admin turns it on; off = an admin turned it off; listener_off = the
+// default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask
+// it, whatever the switch says (why says which); not_on_link = its address is not on a network of the
+// box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the
 // network listener (whose switch governs every question the box asks devices) is off, so nothing is
 // sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a
 // minute); working = it answered with a firmware version; no_version = it answered without a firmware
@@ -194672,6 +194689,8 @@ const (
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff   InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "listener_off"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn         InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "not_on"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion     InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "no_version"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked      InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "not_asked"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink     InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "not_on_link"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDSourcesOKRowsItemState values.
@@ -194697,6 +194716,8 @@ func (InventoryGetInventoryDevicesIDSourcesOKRowsItemState) AllValues() []Invent
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink,
 	}
 }
 
@@ -194742,6 +194763,10 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemState) MarshalText() ([]b
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -194810,6 +194835,12 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemState) UnmarshalText(dat
 		return nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -195003,6 +195034,117 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind) UnmarshalText
 	switch InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind(data) {
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKindOsquery:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKindOsquery
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy string
+
+const (
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox          InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "box"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored      InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "ignored"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP         InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "no_ip"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal     InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "not_local"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded     InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "excluded"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff    InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "turned_off"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand       InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "by_hand"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "address_doubt"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "agent_address"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard       InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "no_card"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever        InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "never"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter   InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "not_printer"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy values.
+func (InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) AllValues() []InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy {
+	return []InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy{
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy(data) {
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -207700,7 +207842,9 @@ type InventoryPostInventoryBoxCheckOKRowsItem struct {
 	Said   OptNilString                                   `json:"said"`
 	Source InventoryPostInventoryBoxCheckOKRowsItemSource `json:"source"`
 	// Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the
-	// default, nothing asked until an admin turns it on; off = an admin turned it off; listener_off = the
+	// default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask
+	// it, whatever the switch says (why says which); not_on_link = its address is not on a network of the
+	// box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the
 	// network listener (whose switch governs every question the box asks devices) is off, so nothing is
 	// sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a
 	// minute); working = it answered with a firmware version; no_version = it answered without a firmware
@@ -207733,6 +207877,9 @@ type InventoryPostInventoryBoxCheckOKRowsItem struct {
 	// when the token is made); administrators only (the tokens list is theirs): null for the other roles,
 	// and on the other rows.
 	Token NilInventoryPostInventoryBoxCheckOKRowsItemToken `json:"token"`
+	// Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to
+	// never be scanned, not a printer); null or absent otherwise.
+	Why OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy `json:"why"`
 }
 
 // GetAction returns the value of Action.
@@ -207790,6 +207937,11 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) GetToken() NilInventoryPostIn
 	return s.Token
 }
 
+// GetWhy returns the value of Why.
+func (s *InventoryPostInventoryBoxCheckOKRowsItem) GetWhy() OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy {
+	return s.Why
+}
+
 // SetAction sets the value of Action.
 func (s *InventoryPostInventoryBoxCheckOKRowsItem) SetAction(val NilInventoryPostInventoryBoxCheckOKRowsItemAction) {
 	s.Action = val
@@ -207843,6 +207995,11 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) SetSwitch(val NilInventoryPos
 // SetToken sets the value of Token.
 func (s *InventoryPostInventoryBoxCheckOKRowsItem) SetToken(val NilInventoryPostInventoryBoxCheckOKRowsItemToken) {
 	s.Token = val
+}
+
+// SetWhy sets the value of Why.
+func (s *InventoryPostInventoryBoxCheckOKRowsItem) SetWhy(val OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) {
+	s.Why = val
 }
 
 // The one button of the row. turn_on_listener: the ask row while the network listener is off (turn the
@@ -208159,7 +208316,9 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemSource) UnmarshalText(data []by
 }
 
 // Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the
-// default, nothing asked until an admin turns it on; off = an admin turned it off; listener_off = the
+// default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask
+// it, whatever the switch says (why says which); not_on_link = its address is not on a network of the
+// box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the
 // network listener (whose switch governs every question the box asks devices) is off, so nothing is
 // sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a
 // minute); working = it answered with a firmware version; no_version = it answered without a firmware
@@ -208205,6 +208364,8 @@ const (
 	InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff   InventoryPostInventoryBoxCheckOKRowsItemState = "listener_off"
 	InventoryPostInventoryBoxCheckOKRowsItemStateNotOn         InventoryPostInventoryBoxCheckOKRowsItemState = "not_on"
 	InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion     InventoryPostInventoryBoxCheckOKRowsItemState = "no_version"
+	InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked      InventoryPostInventoryBoxCheckOKRowsItemState = "not_asked"
+	InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink     InventoryPostInventoryBoxCheckOKRowsItemState = "not_on_link"
 )
 
 // AllValues returns all InventoryPostInventoryBoxCheckOKRowsItemState values.
@@ -208230,6 +208391,8 @@ func (InventoryPostInventoryBoxCheckOKRowsItemState) AllValues() []InventoryPost
 		InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff,
 		InventoryPostInventoryBoxCheckOKRowsItemStateNotOn,
 		InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion,
+		InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked,
+		InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink,
 	}
 }
 
@@ -208275,6 +208438,10 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemState) MarshalText() ([]byte, er
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOn:
 		return []byte(s), nil
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -208343,6 +208510,12 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemState) UnmarshalText(data []byt
 		return nil
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -208536,6 +208709,117 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemTokenKind) UnmarshalText(data [
 	switch InventoryPostInventoryBoxCheckOKRowsItemTokenKind(data) {
 	case InventoryPostInventoryBoxCheckOKRowsItemTokenKindOsquery:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemTokenKindOsquery
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type InventoryPostInventoryBoxCheckOKRowsItemWhy string
+
+const (
+	InventoryPostInventoryBoxCheckOKRowsItemWhyBox          InventoryPostInventoryBoxCheckOKRowsItemWhy = "box"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored      InventoryPostInventoryBoxCheckOKRowsItemWhy = "ignored"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP         InventoryPostInventoryBoxCheckOKRowsItemWhy = "no_ip"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal     InventoryPostInventoryBoxCheckOKRowsItemWhy = "not_local"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded     InventoryPostInventoryBoxCheckOKRowsItemWhy = "excluded"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff    InventoryPostInventoryBoxCheckOKRowsItemWhy = "turned_off"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyByHand       InventoryPostInventoryBoxCheckOKRowsItemWhy = "by_hand"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt InventoryPostInventoryBoxCheckOKRowsItemWhy = "address_doubt"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress InventoryPostInventoryBoxCheckOKRowsItemWhy = "agent_address"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard       InventoryPostInventoryBoxCheckOKRowsItemWhy = "no_card"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNever        InventoryPostInventoryBoxCheckOKRowsItemWhy = "never"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter   InventoryPostInventoryBoxCheckOKRowsItemWhy = "not_printer"
+)
+
+// AllValues returns all InventoryPostInventoryBoxCheckOKRowsItemWhy values.
+func (InventoryPostInventoryBoxCheckOKRowsItemWhy) AllValues() []InventoryPostInventoryBoxCheckOKRowsItemWhy {
+	return []InventoryPostInventoryBoxCheckOKRowsItemWhy{
+		InventoryPostInventoryBoxCheckOKRowsItemWhyBox,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyByHand,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyNever,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyBox:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyByHand:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNever:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryBoxCheckOKRowsItemWhy) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryBoxCheckOKRowsItemWhy(data) {
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyBox:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyBox
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyByHand:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyByHand
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNever:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNever
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -273539,6 +273823,74 @@ func (o OptNilInt) Or(d int) int {
 	return d
 }
 
+// NewOptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy returns new OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy with value set to v.
+func NewOptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy(v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy {
+	return OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy is optional nullable InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy.
+type OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy struct {
+	Value InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy was set.
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Reset() {
+	var v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) SetTo(v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Get() (v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Or(d InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious returns new OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious with value set to v.
 func NewOptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious(v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious {
 	return OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious{
@@ -273601,6 +273953,74 @@ func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Get() (v In
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Or(d InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilInventoryPostInventoryBoxCheckOKRowsItemWhy returns new OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy with value set to v.
+func NewOptNilInventoryPostInventoryBoxCheckOKRowsItemWhy(v InventoryPostInventoryBoxCheckOKRowsItemWhy) OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy {
+	return OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy is optional nullable InventoryPostInventoryBoxCheckOKRowsItemWhy.
+type OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy struct {
+	Value InventoryPostInventoryBoxCheckOKRowsItemWhy
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy was set.
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) Reset() {
+	var v InventoryPostInventoryBoxCheckOKRowsItemWhy
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) SetTo(v InventoryPostInventoryBoxCheckOKRowsItemWhy) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v InventoryPostInventoryBoxCheckOKRowsItemWhy
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) Get() (v InventoryPostInventoryBoxCheckOKRowsItemWhy, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) Or(d InventoryPostInventoryBoxCheckOKRowsItemWhy) InventoryPostInventoryBoxCheckOKRowsItemWhy {
 	if v, ok := o.Get(); ok {
 		return v
 	}

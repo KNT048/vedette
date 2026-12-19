@@ -80161,9 +80161,11 @@
                               "ignored",
                               "listener_off",
                               "not_on",
-                              "no_version"
+                              "no_version",
+                              "not_asked",
+                              "not_on_link"
                             ],
-                            "description": "Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the default, nothing asked until an admin turns it on; off = an admin turned it off; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a minute); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer. module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
+                            "description": "Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask it, whatever the switch says (why says which); not_on_link = its address is not on a network of the box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a minute); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer. module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
                           },
                           "dot": {
                             "type": "string",
@@ -80293,6 +80295,31 @@
                               }
                             ],
                             "description": "Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since the box started; null otherwise (and when cert_changed was decided from the silence alone)"
+                          },
+                          "why": {
+                            "description": "Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to never be scanned, not a printer); null or absent otherwise",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "box",
+                                  "ignored",
+                                  "no_ip",
+                                  "not_local",
+                                  "excluded",
+                                  "turned_off",
+                                  "by_hand",
+                                  "address_doubt",
+                                  "agent_address",
+                                  "no_card",
+                                  "never",
+                                  "not_printer"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "said": {
                             "description": "Ask row: the firmware version as the printer last stated it (\"1.23:7FC5\"), never verified; null or absent otherwise",
@@ -86436,9 +86463,11 @@
                               "ignored",
                               "listener_off",
                               "not_on",
-                              "no_version"
+                              "no_version",
+                              "not_asked",
+                              "not_on_link"
                             ],
-                            "description": "Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the default, nothing asked until an admin turns it on; off = an admin turned it off; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a minute); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer. module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
+                            "description": "Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask it, whatever the switch says (why says which); not_on_link = its address is not on a network of the box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a minute); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer. module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
                           },
                           "dot": {
                             "type": "string",
@@ -86568,6 +86597,31 @@
                               }
                             ],
                             "description": "Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since the box started; null otherwise (and when cert_changed was decided from the silence alone)"
+                          },
+                          "why": {
+                            "description": "Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to never be scanned, not a printer); null or absent otherwise",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "box",
+                                  "ignored",
+                                  "no_ip",
+                                  "not_local",
+                                  "excluded",
+                                  "turned_off",
+                                  "by_hand",
+                                  "address_doubt",
+                                  "agent_address",
+                                  "no_card",
+                                  "never",
+                                  "not_printer"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "said": {
                             "description": "Ask row: the firmware version as the printer last stated it (\"1.23:7FC5\"), never verified; null or absent otherwise",

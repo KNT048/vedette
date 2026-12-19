@@ -72,6 +72,8 @@
       "not_on": "Off (default)",
       "no_version": "Answers, no version",
       "answered": "Answers: firmware {{version}}",
+      "not_asked": "Not asked: {{why}}",
+      "not_on_link": "Not on the box's network",
       "certChangedHint": "Can't connect: the box's certificate changed (a reinstall or a data purge) and this agent still trusts the old one. Install it again."
     },
     "only": {
@@ -83,6 +85,20 @@
       "agent": "The Agents module is off.",
       "ask": "Network scanning is off.",
       "listener": "Asking a device about itself follows the network listener, which is off."
+    },
+    "askWhy": {
+      "box": "this is the box itself",
+      "ignored": "the device is ignored",
+      "no_ip": "it has no IP address",
+      "not_local": "its address is not a local one",
+      "excluded": "its address is excluded",
+      "turned_off": "its network scan is turned off",
+      "by_hand": "it was added by hand",
+      "address_doubt": "another device answered at its address lately",
+      "agent_address": "only its agent says it is at this address",
+      "no_card": "its network card (MAC) is not known yet",
+      "never": "it is set to never be scanned",
+      "not_printer": "it is not a printer"
     },
     "action": {
       "approve": "Add device",
@@ -111,7 +127,7 @@
         "off": "Off: the agent's data of this device is refused and its readings do not count. Turning it on takes them again."
       },
       "ask": {
-        "on": "On: the box asks this printer for its maker, model and firmware version (IPP, port 631) while the network listener is on, at most once a day. It stays fragile and is not scanned.",
+        "on": "On: the box asks this printer for its maker, model and firmware version (IPP, port 631) while the network listener is on, at most once a day, and reads the UPnP description it announces, if any. It stays fragile and is not scanned.",
         "off": "Off: the box does not ask this printer about itself."
       }
     },
@@ -223,14 +239,16 @@
     "mutedNoticeBody": "Vedette still checks it as soon as a version or software arrives.",
     "unmute": "Show again",
     "ask": {
-      "allow": "Allow a read of its firmware version",
-      "allowInfo": "The box sends this printer the standard question every computer asks before printing (IPP) and reads its maker, model and firmware version. Nothing else is read or changed, and it stays marked fragile: no scan.",
+      "allow": "Allow reading its firmware version (IPP and UPnP)",
+      "allowInfo": "The box sends this printer the standard question every computer asks before printing (IPP) and reads its maker, model and firmware version. If the printer announces a UPnP description, the box also reads that description's maker, model, model number, device type and firmware version. Nothing else is read or changed, and it stays marked fragile: no scan.",
       "allowed": "The box asks {{name}} for its firmware version within a minute.",
       "listenerOff": "Reading its firmware needs the network listener, which is off.",
       "listenerOffLink": "Turn it on",
       "waiting": "The box asks this printer for its firmware version within a minute.",
       "notAnswering": "The printer did not answer the box's question.",
-      "noVersion": "The printer answered, but stated no firmware version Vedette can read."
+      "noVersion": "The printer answered, but stated no firmware version Vedette can read.",
+      "notAsked": "The box does not ask this printer: {{why}}.",
+      "notOnLink": "The box asks only printers on its own network, and this printer's address is not on it."
     }
   },
   "tabs": {

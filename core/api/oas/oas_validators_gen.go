@@ -106352,6 +106352,24 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Why.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "why",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -106505,6 +106523,10 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemState) Validate() error {
 		return nil
 	case "no_version":
 		return nil
+	case "not_asked":
+		return nil
+	case "not_on_link":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -106568,6 +106590,37 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemToken) Validate() error 
 func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind) Validate() error {
 	switch s {
 	case "osquery":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Validate() error {
+	switch s {
+	case "box":
+		return nil
+	case "ignored":
+		return nil
+	case "no_ip":
+		return nil
+	case "not_local":
+		return nil
+	case "excluded":
+		return nil
+	case "turned_off":
+		return nil
+	case "by_hand":
+		return nil
+	case "address_doubt":
+		return nil
+	case "agent_address":
+		return nil
+	case "no_card":
+		return nil
+	case "never":
+		return nil
+	case "not_printer":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -114511,6 +114564,24 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Why.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "why",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -114664,6 +114735,10 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemState) Validate() error {
 		return nil
 	case "no_version":
 		return nil
+	case "not_asked":
+		return nil
+	case "not_on_link":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -114727,6 +114802,37 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemToken) Validate() error {
 func (s InventoryPostInventoryBoxCheckOKRowsItemTokenKind) Validate() error {
 	switch s {
 	case "osquery":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) Validate() error {
+	switch s {
+	case "box":
+		return nil
+	case "ignored":
+		return nil
+	case "no_ip":
+		return nil
+	case "not_local":
+		return nil
+	case "excluded":
+		return nil
+	case "turned_off":
+		return nil
+	case "by_hand":
+		return nil
+	case "address_doubt":
+		return nil
+	case "agent_address":
+		return nil
+	case "no_card":
+		return nil
+	case "never":
+		return nil
+	case "not_printer":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

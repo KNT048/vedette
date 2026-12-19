@@ -350,6 +350,9 @@ export function AskLine({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
     case 'waiting': return <p className="mt-1" data-testid="check-ask">{t('check.ask.waiting')}</p>
     case 'not_answering': return <p className="mt-1" data-testid="check-ask">{t('check.ask.notAnswering')}</p>
     case 'no_version': return <p className="mt-1" data-testid="check-ask">{t('check.ask.noVersion')}</p>
+    // the rules will not let the box ask it, whatever the switch says: say why, offer nothing that cannot run
+    case 'not_asked': return row.why ? <p className="mt-1" data-testid="check-ask">{t('check.ask.notAsked', { why: t(`sources.askWhy.${row.why}`) })}</p> : null
+    case 'not_on_link': return <p className="mt-1" data-testid="check-ask">{t('check.ask.notOnLink')}</p>
     default: return null
   }
 }

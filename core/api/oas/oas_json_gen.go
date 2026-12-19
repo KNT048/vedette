@@ -324931,9 +324931,15 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) encodeFields(e *jx.Enc
 		e.FieldStart("token")
 		s.Token.Encode(e)
 	}
+	{
+		if s.Why.Set {
+			e.FieldStart("why")
+			s.Why.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryDevicesIDSourcesOKRowsItem = [11]string{
+var jsonFieldsNameOfInventoryGetInventoryDevicesIDSourcesOKRowsItem = [12]string{
 	0:  "action",
 	1:  "agent",
 	2:  "dot",
@@ -324945,6 +324951,7 @@ var jsonFieldsNameOfInventoryGetInventoryDevicesIDSourcesOKRowsItem = [11]string
 	8:  "state",
 	9:  "switch",
 	10: "token",
+	11: "why",
 }
 
 // Decode decodes InventoryGetInventoryDevicesIDSourcesOKRowsItem from json.
@@ -325065,6 +325072,16 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Decode(d *jx.Decoder) 
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"token\"")
+			}
+		case "why":
+			if err := func() error {
+				s.Why.Reset()
+				if err := s.Why.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"why\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -325497,6 +325514,10 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemState) Decode(d *jx.Deco
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink
 	default:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemState(v)
 	}
@@ -325831,6 +325852,66 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind) MarshalJSON() 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy as json.
+func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy from json.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy(v) {
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter
+	default:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -343421,9 +343502,15 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) encodeFields(e *jx.Encoder) {
 		e.FieldStart("token")
 		s.Token.Encode(e)
 	}
+	{
+		if s.Why.Set {
+			e.FieldStart("why")
+			s.Why.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInventoryPostInventoryBoxCheckOKRowsItem = [11]string{
+var jsonFieldsNameOfInventoryPostInventoryBoxCheckOKRowsItem = [12]string{
 	0:  "action",
 	1:  "agent",
 	2:  "dot",
@@ -343435,6 +343522,7 @@ var jsonFieldsNameOfInventoryPostInventoryBoxCheckOKRowsItem = [11]string{
 	8:  "state",
 	9:  "switch",
 	10: "token",
+	11: "why",
 }
 
 // Decode decodes InventoryPostInventoryBoxCheckOKRowsItem from json.
@@ -343555,6 +343643,16 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"token\"")
+			}
+		case "why":
+			if err := func() error {
+				s.Why.Reset()
+				if err := s.Why.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"why\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -343987,6 +344085,10 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemState) Decode(d *jx.Decoder) er
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOn
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink
 	default:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemState(v)
 	}
@@ -344321,6 +344423,66 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemTokenKind) MarshalJSON() ([]byte
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryPostInventoryBoxCheckOKRowsItemTokenKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryPostInventoryBoxCheckOKRowsItemWhy as json.
+func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InventoryPostInventoryBoxCheckOKRowsItemWhy from json.
+func (s *InventoryPostInventoryBoxCheckOKRowsItemWhy) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryPostInventoryBoxCheckOKRowsItemWhy to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InventoryPostInventoryBoxCheckOKRowsItemWhy(v) {
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyBox:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyBox
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyByHand:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyByHand
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNever:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNever
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter
+	default:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhy(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryPostInventoryBoxCheckOKRowsItemWhy) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -418526,6 +418688,55 @@ func (s *OptNilInt) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy as json.
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy from json.
+func (o *OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious as json.
 func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -418571,6 +418782,55 @@ func (s OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) MarshalJSON
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryPostInventoryBoxCheckOKRowsItemWhy as json.
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes InventoryPostInventoryBoxCheckOKRowsItemWhy from json.
+func (o *OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v InventoryPostInventoryBoxCheckOKRowsItemWhy
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

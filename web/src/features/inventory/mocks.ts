@@ -1224,9 +1224,12 @@ function sourceRowsOf(a: Asset): DeviceSourcesView {
   const manual = a.software.filter((x) => x.source === 'manual' && x.set_at).map((x) => x.set_at!).sort().at(-1) ?? (a.origin === 'manual' ? a.first_seen : null)
   // a printer: asking it about itself (its IPP read); the listener's switch first, so the page never offers a read that cannot go out
   const askSw = metaStore.get()[a.id]?.ask_source
+  const askWhy = metaStore.get()[a.id]?.regular_scan === 'never' ? 'never' as const : scanSwitch === 'off' && askSw !== 'off' ? 'turned_off' as const : null
   const ask = row({ source: 'ask', agent: null, token: null, last_at: null, switch: self || !isOn('sensor-active') || !ip ? null : askSw ?? 'off',
     ...(self ? { state: self, action: null } : !isOn('sensor-active') ? { state: 'module_off', action: 'turn_on_module' } : !ip ? { state: 'no_address', action: null }
-      : !isOn('sensor-passive') ? { state: 'listener_off', action: 'turn_on_listener' } : askSw === 'off' ? { state: 'off', action: null }
+      : !isOn('sensor-passive') ? { state: 'listener_off', action: 'turn_on_listener' }
+      // the rules the box reads before it asks (the backend's AskPolicy): never scanned, or its network scan turned off
+      : askWhy ? { state: 'not_asked', action: null, why: askWhy } : askSw === 'off' ? { state: 'off', action: null }
       : askSw === 'on' ? { state: 'waiting', action: null } : { state: 'not_on', action: null }) })
   const rows = a.kind === 'printer' ? [scan, snmp, agent, ask] : [scan, snmp, agent]
   return { rows, only: fed ? null : times.has('passive') ? 'passive' : manual || a.origin === 'manual' ? 'manual' : null, manual_at: manual }

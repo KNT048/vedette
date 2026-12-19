@@ -363,7 +363,9 @@ detail is in its doc comment.
   writes it; an ignored device cannot be turned on (409 `device_ignored`), the box is 409 `box_device`. The readers are the box's fixed
   list: `ipp` (a printer's IPP attributes, sensor-active INV-48) and `upnp` (the description its root device announced, INV-47).
   `AskPolicy(id, reader)` decides, in order: every refusal of `ScopeOf` (box or decoy, ignored, no or a non-local address, excluded,
-  network scan turned off, by hand, address in doubt, agent address); no card (`no_card`); `regular_scan = never` (`never`); the switch
+  network scan turned off, by hand, address in doubt, agent address), except that a printer added by hand may be read over IPP once
+  an admin turned its switch on (the switch is the consent, and its card binds the address: a MAC is required and the worker checks the
+  ARP table; `TestAskPolicyOrder`); no card (`no_card`); `regular_scan = never` (`never`); the switch
   off (`ask_off`, every reader); the IPP read only with the switch on (`ask_not_on`: no printer is ever asked without an admin's switch,
   whatever an operator sets of its kind or fragile mark, `TestIPPNeverWithoutSwitch`) and only for a kind that acts as a printer
   (`not_printer`); the UPnP read with the switch on even for a fragile device or one of unknown kind still settling (suggestions still
@@ -373,10 +375,12 @@ detail is in its doc comment.
   not the box and not ignored (at most 4096). A join keeps `off` from either row and `on` only from the kept row (consent never travels
   from a row that goes). A device's answer is source `ask` (`observe.Ask`): it names the device asked (`AssetHint.Device`, never an
   address or a card), states only its maker, model and OS (never a kind, never a service), and records no first contact (`inv_source`);
-  `TestAskObservationsAreBounded`. The Sources card gives a printer a fourth row `ask` (`askRow`): `listener_off` before the switch (the
-  network listener's switch governs every question; the page never offers one that cannot go out), `off`, `not_on`, then what
-  sensor-active says (`Config.AskOf`: `waiting`, `working` with the firmware as the printer wrote it (`said`), `no_version`,
-  `not_answering`).
+  `TestAskObservationsAreBounded`. The Sources card gives a printer a fourth row `ask` (`askRow`), decided by the same `AskPolicy` the
+  round reads, so a printer the rules refuse is never shown as about to be asked: `listener_off` before the switch (the network
+  listener's switch governs every question; the page never offers one that cannot go out), `off`, `not_on`, `not_asked` with `why` (the
+  policy's reason, whatever the switch says; the device page then offers no Allow), then what sensor-active says (`Config.AskOf`:
+  `waiting`, `working` with the firmware as the printer wrote it (`said`), `no_version`, `not_on_link`, `not_answering`);
+  `TestAskRowSaysWhyItIsNotAsked`.
 - **INV-71** (S-INV-1; findings INV-4c; `askedos.go`, `statedos.go`, `merge.go`, `wiring.go`): **the firmware a device states in answer to
   the box's question is a stated line of its own source, below its SNMP answer.** Ranks are four times the source's, with the
   device's own statements in between: manual 20 > agent 16 > snmp 12 > **ask 11** > an LLDP-stated OS 10 > nmap, scan 8 > passive 4 >

@@ -39,7 +39,7 @@ describe('the check card of a printer: reading its firmware version', () => {
     const user = userEvent.setup()
     renderApp(`/devices/${PRN.id}`, { role: 'admin' })
     const card = await screen.findByTestId('check-card', undefined, T)
-    const allow = await within(card).findByRole('button', { name: 'Allow a read of its firmware version' }, T)
+    const allow = await within(card).findByRole('button', { name: 'Allow reading its firmware version (IPP and UPnP)' }, T)
     await user.click(allow)
     await waitFor(() => expect(metaStore.get()[PRN.id]?.ask_source).toBe('on'), T)
     await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box asks this printer for its firmware version within a minute.'), T)
@@ -48,7 +48,7 @@ describe('the check card of a printer: reading its firmware version', () => {
   it('another role sees the action disabled with the role it needs', async () => {
     renderApp(`/devices/${PRN.id}`, { role: 'operator' })
     const card = await screen.findByTestId('check-card', undefined, T)
-    const allow = await within(card).findByRole('button', { name: 'Allow a read of its firmware version' }, T)
+    const allow = await within(card).findByRole('button', { name: 'Allow reading its firmware version (IPP and UPnP)' }, T)
     expect(allow).toBeDisabled()
     expect(allow).toHaveAttribute('title', 'Requires Admin role')
   })
@@ -59,7 +59,15 @@ describe('the check card of a printer: reading its firmware version', () => {
     const card = await screen.findByTestId('check-card', undefined, T)
     await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('Reading its firmware needs the network listener, which is off.'), T)
     expect(within(card).getByRole('link', { name: 'Turn it on' })).toHaveAttribute('href', '/settings/modules#module-sensor-passive')
-    expect(within(card).queryByRole('button', { name: 'Allow a read of its firmware version' })).toBeNull()
+    expect(within(card).queryByRole('button', { name: 'Allow reading its firmware version (IPP and UPnP)' })).toBeNull()
+  })
+
+  it('a printer the rules will not let the box ask: the card says why and offers no read', async () => {
+    metaStore.update((m) => ({ ...m, [PRN.id]: { ...m[PRN.id], regular_scan: 'never' } }))
+    renderApp(`/devices/${PRN.id}`, { role: 'admin' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box does not ask this printer: it is set to never be scanned.'), T)
+    expect(within(card).queryByRole('button', { name: 'Allow reading its firmware version (IPP and UPnP)' })).toBeNull()
   })
 
   it('a device that is not a printer has no such line', async () => {

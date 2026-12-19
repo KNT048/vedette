@@ -44,6 +44,8 @@ const (
 	StateListenerOff   = "listener_off"   // ask: on, but the network listener is off, so nothing is sent
 	StateNotOn         = "not_on"         // ask: the default, nothing asked until an admin turns it on
 	StateNoVersion     = "no_version"     // ask: it answered without a firmware version the box can read
+	StateNotAsked      = "not_asked"      // ask: the policy will not let the box ask it (SourceRow.Why says why)
+	StateNotOnLink     = "not_on_link"    // ask: its address is not on a network of the box's own cards, so the question was not sent
 )
 
 // Dots of a source row: what the state means at a glance.
@@ -94,6 +96,9 @@ type SourceRow struct {
 	Refused *Refused `json:"refused"`
 	// Said is the ask row's firmware version as the printer last stated it ("1.23:7FC5"), never verified; nil otherwise.
 	Said *string `json:"said,omitempty"`
+	// Why is the ask row of state not_asked: the reason AskPolicy gives (a scope reason, "never", "no_card", "not_printer"); nil
+	// otherwise.
+	Why *string `json:"why,omitempty"`
 }
 
 // Refused is how an agent refused the box's certificate (contract.ts AgentRefused).
@@ -380,30 +385,45 @@ func (s *Service) askRow(ctx context.Context, d Device) (SourceRow, error) {
 		r.State = StateNoAddress
 	case !s.enabled("sensor-passive"): // before the switch: the page never offers a question that cannot go out
 		r.State, r.Switch, r.Action = StateListenerOff, ptrTo(askState(stored)), ptrTo(ActionListenerOn)
-	case stored == SourceOff:
-		r.State, r.Switch = StateOff, ptrTo(SourceOff)
-	case stored != SourceOn:
-		r.State, r.Switch = StateNotOn, ptrTo(SourceOff)
-	case s.askOf == nil:
-		r.State, r.Switch = StateUnavailable, ptrTo(SourceOn)
 	default:
-		r.Switch = ptrTo(SourceOn)
-		f, err := s.askOf(ctx, d.ID)
+		// the policy the round reads (AskPolicy) decides what the row says: a printer it refuses is never "waiting"
+		dec, err := s.AskPolicy(ctx, d.ID, ReaderIPP)
 		if err != nil {
-			s.log.WarnContext(ctx, "inventory: the questions to a device could not be read; its source row says so", "device", d.ID, "error", err.Error())
+			return SourceRow{}, err
+		}
+		r.Switch = ptrTo(askState(stored))
+		switch {
+		case dec.Reason == AskReasonOff:
+			r.State = StateOff
+		case dec.Reason == AskReasonNotOn:
+			r.State = StateNotOn
+		case !dec.Allowed:
+			r.State, r.Why = StateNotAsked, ptrTo(dec.Reason)
+		case s.askOf == nil:
 			r.State = StateUnavailable
-			break
-		}
-		r.State = cmpOr(f.State, StateWaiting)
-		if !f.AnsweredAt.IsZero() {
-			r.LastAt = ptrTo(store.FormatTS(f.AnsweredAt))
-		}
-		if f.Said != "" {
-			r.Said = ptrTo(f.Said)
+		default:
+			s.askFacts(ctx, d.ID, &r)
 		}
 	}
 	r.Dot = dotOf(r.State)
 	return r, nil
+}
+
+// askFacts fills an allowed ask row with what sensor-active says of the questions (Config.AskOf).
+func (s *Service) askFacts(ctx context.Context, id string, r *SourceRow) {
+	f, err := s.askOf(ctx, id)
+	if err != nil {
+		s.log.WarnContext(ctx, "inventory: the questions to a device could not be read; its source row says so", "device", id, "error", err.Error())
+		r.State = StateUnavailable
+		return
+	}
+	r.State = cmpOr(f.State, StateWaiting)
+	if !f.AnsweredAt.IsZero() {
+		r.LastAt = ptrTo(store.FormatTS(f.AnsweredAt))
+	}
+	if f.Said != "" {
+		r.Said = ptrTo(f.Said)
+	}
 }
 
 // agentSwitch is the device's agent switch, the default resolved (agentState).

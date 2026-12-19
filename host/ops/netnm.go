@@ -259,6 +259,18 @@ func (o *Ops) writeNMSpanKeep(mac string) error {
 	return o.writeIn(nmConfDir, nmSpanKeepName, want, 0o644)
 }
 
+// keepNMSpanSetting is the tick's upkeep of the SPAN card's setting while the host's profile holds the card: a box that set its SPAN
+// card before the setting existed, or whose write failed once, gets it. Only when the keyfile is the host's for this card (a file
+// read, no nmcli); an identical file is not written; NetworkManager is never reloaded (the setting acts at its next start).
+func (o *Ops) keepNMSpanSetting(ctx context.Context, mac string) {
+	if !validMAC(mac) || o.nmKeyfileMAC() != strings.ToLower(mac) {
+		return
+	}
+	if err := o.writeNMSpanKeep(mac); err != nil {
+		o.log.WarnContext(ctx, "the NetworkManager setting for the SPAN card could not be written", "error", err.Error())
+	}
+}
+
 // removeNMSpanKeep removes the host's setting for the SPAN card (only its own text).
 func (o *Ops) removeNMSpanKeep() error {
 	if cur, st := o.readNoFollowIn(nmConfDir, nmSpanKeepName, maxNMKeyfile); st == fileOK && bytes.HasPrefix(cur, []byte(nmSpanKeepHeader)) {
@@ -442,6 +454,7 @@ const (
 // stays (NetworkManager migrated it) is nothing to do.
 func (o *Ops) tickNM(ctx context.Context, st nmState, card, mac string) (nmTick, error) {
 	if st.onSpanProfile(card) {
+		o.keepNMSpanSetting(ctx, mac)
 		if o.networkdRuns() && !o.companionRight(mac) {
 			return nmTickCompanion, nil
 		}

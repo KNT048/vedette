@@ -167,8 +167,9 @@ var ErrCardRefused = errors.New("inventory: the card is not this device's")
 
 // LearnCard gives a device a person added by hand, known by its address only, the card the kernel's ARP table gave that address when
 // the box read its firmware there (sensor-active: the request went out only after the table held an entry for the address, and to that
-// card). Only while the device still has no card, is at ip, has no agent and is not the box, and no other device has that card as its
-// own (the device the network knows already: the person merges the two); else ErrCardRefused. It records the card as an observation of
+// card). Only while the device still has no card, is at ip, has no agent and is not the box, no other device has that card as its own
+// or as one of its interfaces (the device the network knows already: the person merges the two), and the device keeps it once its
+// columns are recomputed; else ErrCardRefused and nothing is written. It records the card as an observation of
 // source ask and one audit row inventory.bind_mac; from then on the card binds the address (AskPolicy's decision carries it, and a
 // read sends nothing when the ARP table gives the address to another card).
 func (s *Service) LearnCard(ctx context.Context, id string, ip netip.Addr, mac string) error {
@@ -190,8 +191,10 @@ func (s *Service) LearnCard(ctx context.Context, id string, ip netip.Addr, mac s
 		if !held || cur.String != ip.String() {
 			return ErrCardRefused
 		}
+		// the card is another device's: its own card, or one of its interfaces (an address row, with or without an address), as every
+		// other reader of a card's owner counts it (DeviceOfCard, KnownMACs, RecomputeAsset)
 		var other int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM inv_asset WHERE mac = ? AND id <> ?`, m, id).Scan(&other); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM inv_asset WHERE mac = ?1 AND id <> ?2) + (SELECT count(*) FROM inv_asset_address WHERE mac = ?1)`, m, id).Scan(&other); err != nil {
 			return fmt.Errorf("inventory: read device: %w", err)
 		}
 		if other > 0 {
@@ -206,6 +209,15 @@ func (s *Service) LearnCard(ctx context.Context, id string, ip netip.Addr, mac s
 		}
 		if _, err := s.RecomputeAsset(ctx, tx, id); err != nil {
 			return err
+		}
+		// the device's columns decide its card: one RecomputeAsset did not keep is not its own (the write rolls back: no observation, no
+		// audit row), whatever rule of ownership made it so
+		var kept sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT mac FROM inv_asset WHERE id = ?`, id).Scan(&kept); err != nil {
+			return fmt.Errorf("inventory: read device: %w", err)
+		}
+		if kept.String != m {
+			return ErrCardRefused
 		}
 		if err := s.auditTx(ctx, tx, systemActor, "inventory.bind_mac", deviceName(ctx, tx, id), m+" answered at "+ip.String()); err != nil {
 			return err

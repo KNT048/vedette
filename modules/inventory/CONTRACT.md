@@ -370,7 +370,7 @@ detail is in its doc comment.
   sends nothing unless the ARP table gives the address to that card), except a device added by hand: it is read with no card in the
   decision, the worker takes the card the kernel's ARP table gives its address (after the connect's own ARP resolve, no other probe;
   an address off the box's own networks is not sent to, its row says `not_on_link`) and, once it answered, `LearnCard` makes that card
-  its own (only while it has none, is at that address, has no agent and no other device has the card: else `ErrCardRefused` and
+  its own (only while it has none, is at that address, has no agent, no other device has the card as its own or as one of its interfaces, and the device keeps it once recomputed: else `ErrCardRefused` and
   nothing of the answer is kept; an observation `mac` of source `ask`, one audit row `inventory.bind_mac`), so from then on its card
   binds the address like any device's (`TestHandAddedPrinterLearnsItsCard`; `HandDeviceAt` finds it for a UPnP announcement); `regular_scan = never` (`never`, a person's explicit word); the
   switch off (`ask_off`, every reader; `TestFirmwareReadDefaultAndOffWins`); then the IPP read for a kind that acts as a printer

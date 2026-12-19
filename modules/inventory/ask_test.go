@@ -510,6 +510,16 @@ func TestHandAddedPrinterLearnsItsCard(t *testing.T) {
 			t.Fatalf("%s: %v", bad, err)
 		}
 	}
+	// a card another device has as one of its interfaces (an address row, no address): refused, nothing kept, no audit row
+	const wifi = "00:1b:a9:77:88:99"
+	holder := e.addDevice(inventory.AddInput{Vendor: "Brother", Product: "MFC-L2710DW", IP: "10.0.18.160"})
+	exec(e, `INSERT INTO inv_asset_address (id, asset_id, ip, mac, source, first_seen, last_seen) VALUES ('ad-wifi', ?1, NULL, ?2, 'passive', ?3, ?3)`, holder, wifi, "2026-12-01T09:00:00.000Z")
+	if err := e.svc.LearnCard(e.ctx(), id, ip, wifi); !errors.Is(err, inventory.ErrCardRefused) {
+		t.Fatalf("another device's interface: %v", err)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_observation WHERE asset_id = ? AND field = 'mac'`, id); n != 0 || slices.Contains(e.auditActions(), "inventory.bind_mac") {
+		t.Fatalf("a refused card left %d observations, audit %v", n, e.auditActions())
+	}
 	if err := e.svc.LearnCard(e.ctx(), id, ip, strings.ToUpper(printerMAC)); err != nil {
 		t.Fatal(err)
 	}

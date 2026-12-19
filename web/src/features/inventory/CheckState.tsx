@@ -343,7 +343,7 @@ export function AskLine({ row }: { row: DeviceSourceRow }) {
     case 'no_version': return line(t('check.ask.noVersion'))
     // the rules will not let the box read it: say why
     case 'not_asked':
-      if (row.why === 'scanning_off') return <p className="mt-1" data-testid="check-ask">{t('check.ask.notAsked', { why: t('sources.askWhy.scanning_off') })} <Link to="/scans?tab=engines" className="link">{t('check.ask.scanningOffLink')}</Link></p>
+      if (row.why === 'scanning_off') return <p className="mt-1" data-testid="check-ask">{t('check.ask.notAsked', { why: t('sources.askWhy.scanning_off') })} <Link to="/scans?tab=engines#engine-nmap-discovery-switch" className="link">{t('check.ask.scanningOffLink')}</Link></p>
       return row.why ? line(t('check.ask.notAsked', { why: t(`sources.askWhy.${row.why}`) })) : null
     case 'not_on_link': return line(t('check.ask.notOnLink'))
     default: return null

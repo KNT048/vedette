@@ -90,7 +90,7 @@ describe('the check card of a printer: reading its firmware version', () => {
     renderApp(`/devices/${PRN.id}`, { role: 'admin' })
     const card = await screen.findByTestId('check-card', undefined, T)
     await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box does not read this device\'s firmware: network discovery is off for the box.'), T)
-    expect(within(card).getByRole('link', { name: 'Turn on network discovery' })).toHaveAttribute('href', '/scans?tab=engines')
+    expect(within(card).getByRole('link', { name: 'Turn on network discovery' })).toHaveAttribute('href', '/scans?tab=engines#engine-nmap-discovery-switch')
   })
 
   it('a device that is not a printer has the Firmware read row with the admin\'s off switch (its UPnP description)', async () => {

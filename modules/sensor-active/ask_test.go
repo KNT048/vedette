@@ -23,6 +23,28 @@ type askInv struct {
 	cands []sa.AskCandidate
 	dec   map[string]sa.UPnPDecision
 	asked []string // AskPolicy calls, by device
+	// learned: the cards LearnCard took, by device; refuse makes it refuse
+	learned map[string]string
+	refuse  bool
+}
+
+func (a *askInv) LearnCard(_ context.Context, id string, ip netip.Addr, mac string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.refuse {
+		return errors.New("refused")
+	}
+	for i, c := range a.cands {
+		if c.ID == id && c.IP == ip && c.MAC == "" {
+			if a.learned == nil {
+				a.learned = map[string]string{}
+			}
+			a.learned[id] = mac
+			a.cands[i].MAC = mac
+			return nil
+		}
+	}
+	return errors.New("refused")
 }
 
 func (a *askInv) AskCandidates(context.Context, string) ([]sa.AskCandidate, error) {
@@ -299,20 +321,22 @@ func TestAskRateHour(t *testing.T) {
 	}
 }
 
-// A printer is asked at most once a day; after an answer again a week later; a failure waits a day, the third in a row a week.
-func TestAskDayFloorAndWeekRefresh(t *testing.T) {
+// A printer's firmware is read once a day, never more: after an answer again a day later; within the day not at all.
+func TestAskAtMostOnceADay(t *testing.T) {
 	t.Parallel()
 	e := newAskEnv(t, 1)
 	e.round()
-	e.tick(25 * time.Hour)
+	e.tick(time.Minute)
+	e.round()
+	e.tick(23 * time.Hour)
 	e.round()
 	if n := len(e.rd.sent()); n != 1 {
-		t.Fatalf("asked again within a week of an answer: %d", n)
+		t.Fatalf("asked again within a day: %d", n)
 	}
-	e.tick(6 * 24 * time.Hour)
+	e.tick(time.Hour)
 	e.round()
 	if n := len(e.rd.sent()); n != 2 {
-		t.Fatalf("not asked again after a week: %d", n)
+		t.Fatalf("not asked again a day after an answer: %d", n)
 	}
 }
 
@@ -429,5 +453,45 @@ func TestAskOffLinkIsNotNotAnswering(t *testing.T) {
 	}
 	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); f.State != "not_on_link" {
 		t.Fatalf("%+v", f)
+	}
+}
+
+// A printer a person added by hand has an address and no card: it is asked once with no card on the wire (the worker learns it from
+// the ARP table), the card its address answered from becomes the device's (LearnCard) and its answer is kept; the next read goes to
+// that card as for any printer. An answer whose card the inventory refuses is not the device's: nothing of it is kept.
+func TestAskHandAddedPrinterLearnsItsCard(t *testing.T) {
+	t.Parallel()
+	const card = "00:1b:a9:aa:bb:cc"
+	hand := sa.AskCandidate{ID: "p-hand", IP: netip.MustParseAddr("10.0.18.150")}
+	for _, refuse := range []bool{false, true} {
+		e := newAskEnv(t, 0)
+		e.inv.cands = []sa.AskCandidate{hand}
+		e.inv.refuse = refuse
+		e.rd.answers[hand.IP.String()] = sensorlink.IPPAnswer{Outcome: sensorlink.IPPOK, Maker: "Brother", Model: "DCP-T720DW", Firmware: "1.23", MAC: card}
+		e.round()
+		jobs := e.rd.sent()
+		if len(jobs) != 1 || len(jobs[0].Targets) != 1 || jobs[0].Targets[0] != (sensorlink.IPPTarget{IP: hand.IP.String(), Learn: true}) {
+			t.Fatalf("refuse %v: %+v", refuse, jobs)
+		}
+		if refuse {
+			if obs := e.askObs(); len(obs) != 0 || e.inv.learned["p-hand"] != "" {
+				t.Fatalf("a refused card kept the answer: %+v", obs)
+			}
+			if n := e.count(`SELECT count(*) FROM sa_ask WHERE asset_id = 'p-hand' AND outcome = 'mac_moved'`); n != 1 {
+				t.Fatal("the refused answer is not mac_moved")
+			}
+			continue
+		}
+		if e.inv.learned["p-hand"] != card || len(e.askObs()) == 0 || e.askObs()[0].AssetHint.Device != "p-hand" {
+			t.Fatalf("learned %q, observations %+v", e.inv.learned["p-hand"], e.askObs())
+		}
+		if n := e.count(`SELECT count(*) FROM sa_probe WHERE shape = 'ipp' AND result = 'ok (card ` + card + ` learned)'`); n != 1 {
+			t.Fatal("the probe row does not say the card was learned")
+		}
+		e.tick(25 * time.Hour)
+		e.round()
+		if jobs := e.rd.sent(); len(jobs) != 2 || jobs[1].Targets[0] != (sensorlink.IPPTarget{IP: hand.IP.String(), MAC: card}) {
+			t.Fatalf("the next read: %+v", jobs)
+		}
 	}
 }

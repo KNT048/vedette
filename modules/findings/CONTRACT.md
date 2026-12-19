@@ -1452,7 +1452,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   no firmware of the ProLiant server the iLO sits in): a model that changes changes what is compared, never the line, so a finding the earlier
   model opened is held without a proof, never closed (`TestFirmware_AModelThatChangesClosesNothing`). It is the device's own word (`firmwareStated`, `statedRow`) when the statement it was read from is its answer to Vedette's
   SNMP read or an announcement on its maker's card (`Statement.OnCard`, `CardIsMaker`: the card's IEEE organisation and the maker are one maker by string
-  relation), or its answer to a question an admin let the box ask it (`Asset.AskedOS`, inventory INV-71: a printer's IPP attributes; no
+  relation), or its answer to the box's firmware read (`Asset.AskedOS`, inventory INV-71: a printer's IPP attributes; no
   card check, the box asked it at its own address and card; the lowest version within 15 days of its newest answer); every one of them is
   the device's statement (the line is `stated`, its guide source `stated`, below an SNMP reading in `handlers.go`'s trust), never
   `SNMPOS`, so nothing that trusts the SNMP answer reads it (`TestFirmwareStatedFromAsk`, `TestAskLineIsStatedNotVerified`,

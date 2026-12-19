@@ -39,7 +39,9 @@ describe('Device page: Sources, three rows from the server', () => {
     expect(within(await row('snmp')).queryByRole('switch')).toBeNull() // no switch before SNMP has settings
     const agent = await row('agent')
     expect(agent).toHaveTextContent('No agent')
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    // the third: reading its firmware, every device but the box has it (its UPnP description for a device that is not a printer)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    expect(list.querySelector('li[data-source="ask"]')).not.toBeNull()
     expect(list.querySelector('li[data-source="scan"]')).toBeNull()
     expect(within(list).queryByText('Passive listening')).toBeNull()
     // no explanation-only text under the rows: what a source is sits behind its info icon

@@ -79,7 +79,7 @@ func TestDeviceSourcesAgentRowThroughTheWiring(t *testing.T) {
 		t.Helper()
 		code, v := s.do("GET", "/inventory/devices/"+id+"/sources", role, "")
 		rows, _ := v["rows"].([]any)
-		if code != 200 || len(rows) != 3 {
+		if code != 200 || len(rows) != 4 { // scan, SNMP, agent and the firmware read
 			t.Fatalf("sources as %s: %d %v", role, code, v)
 		}
 		return rows[2].(map[string]any)

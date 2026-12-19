@@ -3,6 +3,7 @@ package sensoractive_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/netip"
 	"sync"
 	"testing"
@@ -21,6 +22,31 @@ type upnpInv struct {
 	card map[string]string // mac -> device
 	ip   map[string]netip.Addr
 	dec  map[string]sa.UPnPDecision
+	hand map[netip.Addr]string // a device added by hand with no card, by its address
+	// learned: the cards LearnCard took, by device; refuse makes it refuse
+	learned map[string]string
+	refuse  bool
+}
+
+func (u *upnpInv) HandDeviceAt(_ context.Context, ip netip.Addr) (string, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.hand[ip], nil
+}
+
+func (u *upnpInv) LearnCard(_ context.Context, id string, ip netip.Addr, mac string) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.refuse || u.ip[id] != ip {
+		return errors.New("refused")
+	}
+	if u.learned == nil {
+		u.learned = map[string]string{}
+	}
+	u.learned[id] = mac
+	delete(u.hand, ip)
+	u.card[mac] = id
+	return nil
 }
 
 func (u *upnpInv) DeviceOfCard(_ context.Context, mac string) (string, netip.Addr, error) {
@@ -246,18 +272,19 @@ func TestUPnPNoChangeNoFetchAndTheDailyFloor(t *testing.T) {
 	if e.rd.sent() != 2 {
 		t.Fatalf("%d jobs after a day", e.rd.sent())
 	}
-	e.tick(2 * 24 * time.Hour)
+	e.tick(time.Hour)
 	e.announce(key2)
 	e.announce(key1)
 	e.round()
 	if e.rd.sent() != 2 {
-		t.Fatal("an announcement already read was asked again within the week")
+		t.Fatal("an announcement already read was asked again within the day")
 	}
-	e.tick(8 * 24 * time.Hour)
+	// the firmware is read once a day (decision of 19/12): the same announcement a day later is read again, never sooner
+	e.tick(24 * time.Hour)
 	e.announce(key1)
 	e.round()
 	if e.rd.sent() != 3 {
-		t.Fatal("not asked again after a week")
+		t.Fatal("not asked again after a day")
 	}
 }
 
@@ -529,5 +556,37 @@ func TestUPnPDuplicateAddressInOneRound(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM sa_upnp WHERE asset_id = 'a-old' AND pending_url IS NOT NULL AND last_get_at IS NULL`); n != 1 {
 		t.Fatal("the second device's request did not wait")
+	}
+}
+
+// A device a person added by hand at the announcing address, with no card yet: its LOCATION is kept for it, the GET goes to the
+// announcement's card only (the worker checks the ARP table), and once it answered that card is the device's; refused, the description
+// is not kept.
+func TestUPnPHandAddedDeviceLearnsItsCard(t *testing.T) {
+	t.Parallel()
+	for _, refuse := range []bool{false, true} {
+		e := newUPnPEnv(t)
+		e.inv.mu.Lock()
+		delete(e.inv.card, nasMAC)
+		e.inv.hand = map[netip.Addr]string{nasIP: "a-nas"}
+		e.inv.refuse = refuse
+		e.inv.mu.Unlock()
+		e.announce(key1)
+		e.round()
+		if e.rd.sent() != 1 || e.rd.jobs[0].Targets[0].MAC != nasMAC {
+			t.Fatalf("refuse %v: %d jobs %+v", refuse, e.rd.sent(), e.rd.jobs)
+		}
+		e.inv.mu.Lock()
+		learned := e.inv.learned["a-nas"]
+		e.inv.mu.Unlock()
+		if refuse {
+			if learned != "" || len(e.says.says) != 0 {
+				t.Fatalf("a refused card kept the description: %+v", e.says.says)
+			}
+			continue
+		}
+		if learned != nasMAC || len(e.says.says) != 1 || e.says.says[0].Device != "a-nas" {
+			t.Fatalf("learned %q, says %+v", learned, e.says.says)
+		}
 	}
 }

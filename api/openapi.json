@@ -80161,12 +80161,13 @@
                               "box",
                               "ignored",
                               "listener_off",
-                              "not_on",
                               "no_version",
                               "not_asked",
-                              "not_on_link"
+                              "not_on_link",
+                              "upnp_only",
+                              "upnp_read"
                             ],
-                            "description": "Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask it, whatever the switch says (why says which); not_on_link = its address is not on a network of the box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a minute); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer. module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
+                            "description": "Ask row (every device but the box: by default, once a day, the box reads a printer's maker, model and firmware version over IPP and the UPnP description any device announces): off = an admin turned it off (both reads); not_asked = the rules will not let the box ask it, whatever the switch says (why says which); not_on_link = its address is not on a network of the box's own cards, so the question was not sent; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = not read yet (the next read is soon, then once a day); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer; upnp_only = a device that is not a printer: the box reads the UPnP description it announces, once a day, and none was read yet; upnp_read = a device that is not a printer: its UPnP description was read (last_at: the last time). module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
                           },
                           "dot": {
                             "type": "string",
@@ -80298,7 +80299,7 @@
                             "description": "Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since the box started; null otherwise (and when cert_changed was decided from the silence alone)"
                           },
                           "why": {
-                            "description": "Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to never be scanned, not a printer); null or absent otherwise",
+                            "description": "Ask row of state not_asked: why the box will not ask it (the scope's reason, network scanning turned off for the box, no card known, set to never be scanned, not a printer, suggestions off: nothing would read a UPnP description); null or absent otherwise",
                             "anyOf": [
                               {
                                 "type": "string",
@@ -80314,7 +80315,9 @@
                                   "agent_address",
                                   "no_card",
                                   "never",
-                                  "not_printer"
+                                  "not_printer",
+                                  "scanning_off",
+                                  "suggestions_off"
                                 ]
                               },
                               {
@@ -80439,7 +80442,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "scan, snmp, agent, in this order, and a fourth, ask, for a device whose type acts as a printer (asking it about itself, INV-70)"
+                      "description": "scan, snmp, agent, in this order, and a fourth, ask, for every device but the box (reading its firmware, INV-70)"
                     },
                     "only": {
                       "anyOf": [
@@ -86415,7 +86418,7 @@
     "/inventory/devices/{id}/sources": {
       "get": {
         "operationId": "inventory_get_inventory_devices_id_sources",
-        "summary": "The device's sources as rows (network scan, SNMP, agent, and for a printer asking it about itself): each with its state, colour, last time it read the device, switch and one button, decided on the server. 404 not_found",
+        "summary": "The device's sources as rows (network scan, SNMP, agent, and for every device but the box reading its firmware): each with its state, colour, last time it read the device, switch and one button, decided on the server. 404 not_found",
         "tags": [
           "inventory"
         ],
@@ -86477,12 +86480,13 @@
                               "box",
                               "ignored",
                               "listener_off",
-                              "not_on",
                               "no_version",
                               "not_asked",
-                              "not_on_link"
+                              "not_on_link",
+                              "upnp_only",
+                              "upnp_read"
                             ],
-                            "description": "Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask it, whatever the switch says (why says which); not_on_link = its address is not on a network of the box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a minute); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer. module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
+                            "description": "Ask row (every device but the box: by default, once a day, the box reads a printer's maker, model and firmware version over IPP and the UPnP description any device announces): off = an admin turned it off (both reads); not_asked = the rules will not let the box ask it, whatever the switch says (why says which); not_on_link = its address is not on a network of the box's own cards, so the question was not sent; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = not read yet (the next read is soon, then once a day); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer; upnp_only = a device that is not a printer: the box reads the UPnP description it announces, once a day, and none was read yet; upnp_read = a device that is not a printer: its UPnP description was read (last_at: the last time). module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
                           },
                           "dot": {
                             "type": "string",
@@ -86614,7 +86618,7 @@
                             "description": "Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since the box started; null otherwise (and when cert_changed was decided from the silence alone)"
                           },
                           "why": {
-                            "description": "Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to never be scanned, not a printer); null or absent otherwise",
+                            "description": "Ask row of state not_asked: why the box will not ask it (the scope's reason, network scanning turned off for the box, no card known, set to never be scanned, not a printer, suggestions off: nothing would read a UPnP description); null or absent otherwise",
                             "anyOf": [
                               {
                                 "type": "string",
@@ -86630,7 +86634,9 @@
                                   "agent_address",
                                   "no_card",
                                   "never",
-                                  "not_printer"
+                                  "not_printer",
+                                  "scanning_off",
+                                  "suggestions_off"
                                 ]
                               },
                               {
@@ -86755,7 +86761,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "scan, snmp, agent, in this order, and a fourth, ask, for a device whose type acts as a printer (asking it about itself, INV-70)"
+                      "description": "scan, snmp, agent, in this order, and a fourth, ask, for every device but the box (reading its firmware, INV-70)"
                     },
                     "only": {
                       "anyOf": [
@@ -86810,7 +86816,7 @@
       },
       "put": {
         "operationId": "inventory_put_inventory_devices_id_sources",
-        "summary": "Turn the network scan, the SNMP reads, the agents' data or asking the device about itself (ask: a printer's IPP attributes) of one device on or off. On is the person's consent to that traffic: network scan on includes the device in the automatic scope, at whatever address it has now, inside or outside the networks, inside every other safety rule (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the device for the next window. Off stops the automatic scans of it for any device, even inside a network (the run on it stops); what the source found stays and manual values still win. Agent off: every agent's data for the device is refused and what the agents read stops counting (their software readings and open ports go); on: taken again, and an osquery agent is asked to send its software now. Default (scan, snmp, ask) clears the stored choice: the device leaves the devices included one by one and is back to its default. One audit row per source changed (\"network scan: default\"). 400 bad_source: neither, or not on/off (or default for scan and snmp). 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a source on, or back to its default, for an ignored device",
+        "summary": "Turn the network scan, the SNMP reads, the agents' data or reading the device's firmware (ask: a printer's IPP attributes and any device's UPnP description) of one device on or off. On is the person's consent to that traffic: network scan on includes the device in the automatic scope, at whatever address it has now, inside or outside the networks, inside every other safety rule (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the device for the next window. Off stops the automatic scans of it for any device, even inside a network (the run on it stops); what the source found stays and manual values still win. Agent off: every agent's data for the device is refused and what the agents read stops counting (their software readings and open ports go); on: taken again, and an osquery agent is asked to send its software now. Default (scan, snmp, ask) clears the stored choice: the device leaves the devices included one by one and is back to its default. One audit row per source changed (\"network scan: default\"). 400 bad_source: neither, or not on/off (or default for scan and snmp). 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a source on, or back to its default, for an ignored device",
         "tags": [
           "inventory"
         ],
@@ -86863,7 +86869,7 @@
                     ]
                   },
                   "ask": {
-                    "description": "Asking the device about itself (inventory INV-70): on lets the box ask a printer for its maker, model and firmware version in the printing protocol (IPP: one request to port 631, while the network listener is on), and read the UPnP description of a fragile device or one of unknown type; it stays fragile and is never scanned because of it. off: never asked, not even for its UPnP description. default: no printer is asked; the UPnP description of a device that is not fragile is read as before",
+                    "description": "Reading the device's firmware (inventory INV-70): the box reads a printer's maker, model and firmware version in the printing protocol (IPP: one request to port 631) and the UPnP description a device announces, by default and at most once a day, fragile or not, while network scanning and the network listener are on; reading the firmware is no scan, so the device stays fragile and is never scanned because of it. off: never read, not even its UPnP description. on and default: read (default clears an admin's off)",
                     "type": "string",
                     "enum": [
                       "on",
@@ -86914,7 +86920,7 @@
                         "on",
                         "off"
                       ],
-                      "description": "on only when an admin turned it on"
+                      "description": "Default on: off only when an admin turned it off"
                     },
                     "outcome": {
                       "description": "What came of the write for the findings of the devices it changed",

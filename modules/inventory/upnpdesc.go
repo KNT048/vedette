@@ -1,6 +1,8 @@
 package inventory
 
 import (
+	"context"
+	"database/sql"
 	"regexp"
 	"strings"
 
@@ -150,4 +152,19 @@ func redactUPnPDesc(text string, n ownNames) string {
 		return ""
 	}
 	return t
+}
+
+// upnpFacts fills an allowed ask row of a device that is not a printer: whether the box read the UPnP description it announces, and
+// when it last did (its says row of kind upnpdesc; only the time is read, never the text). It lives with the description's reader:
+// only that file and the suggestion's own read the kept texts' table (recogisolation_test.go).
+func (s *Service) upnpFacts(ctx context.Context, id string, r *SourceRow) error {
+	var last sql.NullString
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT max(last_seen) FROM inv_says WHERE asset_id = ? AND kind = 'upnpdesc'`, id).Scan(&last); err != nil {
+		return err
+	}
+	r.State = StateUPnPOnly
+	if last.Valid {
+		r.State, r.LastAt = StateUPnPRead, ptrTo(last.String)
+	}
+	return nil
 }

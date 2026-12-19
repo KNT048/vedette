@@ -35,13 +35,13 @@ import (
 const (
 	baselineName      = "baseline.json"
 	baselineCopies    = "baseline"          // <state>/net/baseline/<sha>
-	baselineReplaced  = "baseline/replaced" // <state>/net/baseline/replaced/<sha>: what Restore replaced
+	baselineReplaced  = "baseline/replaced" // <state>/net/baseline/replaced/<run>/<sha> + index.json: what each Restore replaced
 	baselineMax       = 256 << 10
 	baselineMaxFiles  = 64
 	baselineMaxFile   = 64 << 10
 	baselineMaxTotal  = 1 << 20
 	baselineHashLimit = 16 << 20 // a file larger than this is recorded without a hash: the record is truncated
-	baselineKeepRepl  = 10
+	baselineKeepRepl  = 10       // Restore runs whose copies are kept (each keeps a copy of every file it replaced or removed)
 	// netConsentMgmtV is the consent version that covers the management of the box's own connection: the baseline, Restore and Keep.
 	// The SPAN behaviours need only netConsentV.
 	netConsentMgmtV = 2
@@ -168,7 +168,7 @@ func (o *Ops) scanNetFiles(withData bool) ([]scannedFile, bool) {
 				continue
 			}
 			p := "/" + src.Dir + "/" + n
-			if slices.Contains(hostOwnNetFiles, p) || excluded[p] {
+			if slices.Contains(hostOwnNetFiles, p) || (excluded[p] && !withData) {
 				continue
 			}
 			if e.IsDir() {
@@ -177,6 +177,12 @@ func (o *Ops) scanNetFiles(withData bool) ([]scannedFile, bool) {
 			f, ok := o.scanOne(r, src, p, n, withData)
 			if !ok {
 				continue
+			}
+			if excluded[p] && f.data != nil {
+				// A file of an ifupdown take-over is recorded as the host gives it back (the marker stripped, byte for byte what its
+				// release writes): the compare leaves it out while the host holds it, and matches it again after the release.
+				f.data = givenBack(f.data)
+				f.SHA = shaHex(f.data)
 			}
 			if len(out) >= baselineMaxFiles {
 				truncated = true
@@ -283,6 +289,28 @@ func (o *Ops) baselineExcluded() map[string]bool {
 		}
 	}
 	return out
+}
+
+// recordedFiles are the files of the record the compare uses: without the files the host has taken over since (net-own.json
+// taken), which the current scan leaves out too. Once the host gives such a file back it is compared with the record again.
+func (o *Ops) recordedFiles(bl netBaseline) []baselineFile {
+	excluded := o.baselineExcluded()
+	out := make([]baselineFile, 0, len(bl.Files))
+	for _, f := range bl.Files {
+		if !excluded[f.Path] {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// givenBack is a file of an ifupdown take-over as the host's release puts it back: the marker stripped from every line.
+func givenBack(b []byte) []byte {
+	lines := strings.SplitAfter(string(b), "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimPrefix(l, ifupTakenPrefix)
+	}
+	return []byte(strings.Join(lines, ""))
 }
 
 // setDigest is the digest of a set of files: their paths and hashes, sorted. It names the set without a byte of any file.
@@ -518,7 +546,8 @@ func (o *Ops) netChanged(state string) *api.NetChanged {
 	for i, f := range now {
 		cur[i] = f.baselineFile
 	}
-	expected, found := setDigest(bl.Files), setDigest(cur)
+	recorded := o.recordedFiles(bl)
+	expected, found := setDigest(recorded), setDigest(cur)
 	if expected == found && (!truncatedNow || bl.Truncated) {
 		return nil
 	}
@@ -528,7 +557,7 @@ func (o *Ops) netChanged(state string) *api.NetChanged {
 		byPath[f.Path] = f
 	}
 	writable := 0
-	for _, f := range bl.Files {
+	for _, f := range recorded {
 		n, there := byPath[f.Path]
 		delete(byPath, f.Path)
 		switch {
@@ -644,7 +673,7 @@ func (o *Ops) recordedCheck(a api.NetRecordedArgs) (*api.NetChanged, error) {
 		return nil, refuse412(api.CodeNetBackendUnsupported, "Vedette's own network file sets this box's network: its own record applies.")
 	}
 	c := o.netChanged(state)
-	if bl, ok := o.loadBaseline(); !ok || (a.Expected != "" && setDigest(bl.Files) != a.Expected) {
+	if bl, ok := o.loadBaseline(); !ok || (a.Expected != "" && setDigest(o.recordedFiles(bl)) != a.Expected) {
 		return nil, refuse412(api.CodeNetRecordChanged, "The settings Vedette recorded for this box changed since you opened this page. Reload the page and look again.")
 	}
 	if c == nil || c.Found != a.Found {
@@ -697,6 +726,12 @@ func (o *Ops) runRecordedRestore(ctx context.Context, rc *server.RunContext, a a
 		rec[f.Path] = f
 	}
 	res := api.NetRecordedResult{Files: []api.NetChangedFile{}}
+	run, err := o.newReplacedRun()
+	if err != nil {
+		o.log.ErrorContext(ctx, "recorded restore: could not make the folder for the copies", "error", err.Error())
+		return nil, fail(api.CodeNetplanApplyFailed, "Vedette could not make a place for the copies of the current files, so it changed nothing.")
+	}
+	defer o.pruneReplacedRuns(run.name) // the older runs past the newest baselineKeepRepl; never this one
 	for _, f := range c.Files {
 		if f.Restore == api.NetRestoreKeep {
 			res.Files = append(res.Files, f)
@@ -704,7 +739,7 @@ func (o *Ops) runRecordedRestore(ctx context.Context, rc *server.RunContext, a a
 		}
 		dir, name := path.Split(strings.TrimPrefix(f.Path, "/"))
 		dir = strings.TrimSuffix(dir, "/")
-		if err := o.keepReplaced(dir, name); err != nil {
+		if err := o.keepReplaced(run, dir, name, f); err != nil {
 			o.log.ErrorContext(ctx, "recorded restore: could not keep a copy of the current file", "path", f.Path, "error", err.Error())
 			return nil, fail(api.CodeNetplanApplyFailed, "Vedette could not keep a copy of "+f.Path+", so it changed nothing more. "+restoredSoFar(res))
 		}
@@ -762,18 +797,42 @@ func (o *Ops) writeRecorded(dir, name string, f baselineFile) error {
 	return writeAtomicAs(r, name, b, fs.FileMode(f.Mode).Perm(), f.UID, f.GID)
 }
 
-// keepReplaced copies the current bytes of dir/name (when it is a regular file) to <state>/net/baseline/replaced/<sha> and keeps the
-// newest baselineKeepRepl copies.
-func (o *Ops) keepReplaced(dir, name string) error {
+// replacedRun is the folder of one Restore's copies, <state>/net/baseline/replaced/<UTC time>-<random>, and its index: which file each
+// copy was. The uninstall carries these folders off the host's state (install.sh).
+type replacedRun struct {
+	name, dir string
+	index     []replacedEntry
+}
+
+type replacedEntry struct {
+	Path   string `json:"path"`
+	SHA    string `json:"sha"`
+	Change string `json:"change"` // what the file was to Restore: edited, missing (none: no copy), new
+	At     string `json:"at"`
+}
+
+func (o *Ops) newReplacedRun() (*replacedRun, error) {
+	id, err := randomHex(4)
+	if err != nil {
+		return nil, err
+	}
+	name := o.d.Now().UTC().Format("20060102T150405.000000000Z") + "-" + id
+	dir, err := o.stateSubdir(filepath.Join(baselineReplaced, name))
+	if err != nil {
+		return nil, err
+	}
+	return &replacedRun{name: name, dir: dir}, nil
+}
+
+// keepReplaced copies the current bytes of dir/name (when it is a regular file) into the run's folder and names it in the run's index,
+// before Restore writes or removes the file.
+func (o *Ops) keepReplaced(run *replacedRun, dir, name string, f api.NetChangedFile) error {
 	b, there, err := o.currentBytes(dir, name)
 	if err != nil || !there {
 		return err
 	}
-	rd, err := o.stateSubdir(baselineReplaced)
-	if err != nil {
-		return err
-	}
-	return storeReplaced(rd, b)
+	run.index = append(run.index, replacedEntry{Path: f.Path, SHA: shaHex(b), Change: f.Change, At: o.d.Now().UTC().Format(time.RFC3339)})
+	return storeReplaced(run.dir, b, run.index)
 }
 
 // currentBytes reads dir/name without following a link: absent (the file or its folder) is not an error, anything that is not a
@@ -800,9 +859,9 @@ func (o *Ops) currentBytes(dir, name string) ([]byte, bool, error) {
 	return nil, false, errors.New("ops: not a plain file")
 }
 
-// storeReplaced writes b into the folder rd by its hash and drops all but the newest baselineKeepRepl copies.
-func storeReplaced(rd string, b []byte) error {
-	rr, err := os.OpenRoot(rd)
+// storeReplaced writes b into the run's folder by its hash, then the index (both 0600, atomic).
+func storeReplaced(dir string, b []byte, index []replacedEntry) error {
+	rr, err := os.OpenRoot(dir)
 	if err != nil {
 		return err
 	}
@@ -810,25 +869,30 @@ func storeReplaced(rd string, b []byte) error {
 	if err := writeAtomicIn(rr, shaHex(b), b, 0o600); err != nil {
 		return err
 	}
-	ents, err := readDirIn(rr)
+	ib, err := json.Marshal(index)
 	if err != nil {
-		return nil //nolint:nilerr // the copy is written; the trim waits for the next one
+		return err
 	}
-	type aged struct {
-		name string
-		at   time.Time
+	return writeAtomicIn(rr, "index.json", ib, 0o600)
+}
+
+// pruneReplacedRuns removes the folders of all but the newest baselineKeepRepl Restore runs, never the run keep.
+func (o *Ops) pruneReplacedRuns(keep string) {
+	parent := filepath.Join(o.pendingDir(), baselineReplaced)
+	ents, err := os.ReadDir(parent)
+	if err != nil {
+		return
 	}
-	var all []aged
+	var runs []string
 	for _, e := range ents {
-		if info, err := e.Info(); err == nil && e.Type().IsRegular() {
-			all = append(all, aged{e.Name(), info.ModTime()})
+		if e.IsDir() && e.Name() != keep {
+			runs = append(runs, e.Name())
 		}
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].at.After(all[j].at) })
-	for _, a := range all[min(len(all), baselineKeepRepl):] {
-		_ = rr.Remove(a.name)
+	sort.Sort(sort.Reverse(sort.StringSlice(runs))) // names start with the UTC time: newest first
+	for _, n := range runs[min(len(runs), baselineKeepRepl-1):] {
+		_ = os.RemoveAll(filepath.Join(parent, n))
 	}
-	return nil
 }
 
 // runRecordedKeep records the files as they are now (host state only; no file of the box is written).

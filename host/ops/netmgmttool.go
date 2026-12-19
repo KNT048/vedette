@@ -857,6 +857,7 @@ func (o *Ops) settleNMConfirm(ctx context.Context, p netPending, m NetplanMgmt, 
 	}
 	if holds() {
 		record()
+		o.keepNMProfileAtStart(ctx, p.RunID, p.Card)
 		return nil
 	}
 	pinned := o.pinNetplanMode(ctx, p.UUID, m.Mode, before)
@@ -870,6 +871,7 @@ func (o *Ops) settleNMConfirm(ctx context.Context, p netPending, m NetplanMgmt, 
 		}
 		if holds() {
 			record()
+			o.keepNMProfileAtStart(ctx, p.RunID, p.Card)
 			return nil
 		}
 	}
@@ -1063,6 +1065,7 @@ func (o *Ops) finishToolConfirmLocked(p netPending) {
 			if err := o.recordNMChange(p.RunID, p.Card, nb.Files); err != nil {
 				o.log.Error("the copies of NetworkManager's files could not be recorded", "error", err.Error())
 			}
+			o.keepNMProfileAtStart(context.Background(), p.RunID, p.Card)
 		}
 		return
 	}

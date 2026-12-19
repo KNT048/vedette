@@ -801,7 +801,8 @@ resolv_back() {
 # before the first change ($HOST_STATE/net/given/<sha before>). An ifupdown file is compared and written without the SPAN take-over's
 # marker (the hash in the list is of the host's write without it), so a SPAN stanza put back before or after does not hide the
 # host's write. A file the change created goes; nothing is applied and NetworkManager is not told: the box takes its own settings
-# from its next restart. Only paths under /etc/network, /etc/NetworkManager/system-connections and /etc/netplan are touched. A file
+# from its next restart. Only paths under /etc/network, /etc/NetworkManager/system-connections and /etc/netplan, and the host's
+# /etc/NetworkManager/conf.d/90-vedette-mgmt.conf, are touched. A file
 # someone changed after the host's last write stays as it is, with a warning. given_back lists what went back.
 give_back_mgmt() {
 	idx=$HOST_STATE/net/given/index
@@ -809,7 +810,7 @@ give_back_mgmt() {
 	r=${NET_ROOT:-}
 	while read -r after before mode f; do
 		case $f in
-		/etc/network/?* | /etc/NetworkManager/system-connections/?* | /etc/netplan/?*) ;;
+		/etc/network/?* | /etc/NetworkManager/system-connections/?* | /etc/netplan/?* | /etc/NetworkManager/conf.d/90-vedette-mgmt.conf) ;;
 		*) continue ;;
 		esac
 		case $f in *..* | */.*) continue ;; esac

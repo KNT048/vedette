@@ -33,6 +33,8 @@ const (
 	ifupDHCP   = "source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n\n# The primary network interface\nallow-hotplug eth0\niface eth0 inet dhcp\n"
 	ifupStatic = "source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n\n# The primary network interface\nallow-hotplug eth0\n" +
 		"iface eth0 inet static\n\taddress 192.168.1.60/24\n\tgateway 192.168.1.1\n"
+	nmKeepRel      = "etc/NetworkManager/conf.d/90-vedette-mgmt.conf"
+	nmKeep         = "/" + nmKeepRel
 	netplanCloudNM = "network:\n  version: 2\n  ethernets:\n    eth0:\n      renderer: NetworkManager\n      dhcp4: true\n"
 	nmProfileDHCP  = "[connection]\nid=Wired connection 1\nuuid=" + nmUUID + "\ntype=ethernet\n\n[ipv4]\nmethod=auto\n"
 )
@@ -473,11 +475,24 @@ func TestContract_NetTool_NetworkManagerChangeRevertConfirmAndGiveBack(t *testin
 	if got := e.read(nmKeyfile); !strings.Contains(got, "address1=192.168.1.60/24") {
 		t.Fatalf("profile %q", got)
 	}
-	if got := e.given(); !strings.HasSuffix(got, " /etc/NetworkManager/system-connections/Wired connection 1.nmconnection\n") || strings.Count(got, "\n") != 1 {
+	// the profile, and the host's setting that NetworkManager sets the card up from it at every start (that card only)
+	if got := e.given(); !strings.Contains(got, " /etc/NetworkManager/system-connections/Wired connection 1.nmconnection\n") ||
+		!strings.Contains(got, " - 644 "+nmKeep+"\n") || strings.Count(got, "\n") != 2 {
 		t.Fatalf("the given list %q", got)
+	}
+	if got := e.read(nmKeepRel); !strings.Contains(got, "[device-vedette-mgmt]\nmatch-device=interface-name:eth0\nkeep-configuration=no\n") ||
+		!strings.HasPrefix(got, "# Written by vedette-host.") {
+		t.Fatalf("keep file %q", got)
 	}
 	if st := e.state(t); st.Config.Mgmt == nil || st.Config.Mgmt.Address != "192.168.1.60/24" || st.Management.Changed != nil {
 		t.Fatalf("state after the confirm %+v %+v", st.Config.Mgmt, st.Management)
+	}
+	// a second confirm keeps one item for the file
+	run = e.apply(t, toolArgs("192.168.1.61/24", "9.9.9.9"))
+	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
+	if got := e.given(); strings.Count(got, nmKeep) != 1 || strings.Count(got, "\n") != 2 {
+		t.Fatalf("the given list after a second confirm %q", got)
 	}
 	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
 		t.Fatal(err)
@@ -485,6 +500,7 @@ func TestContract_NetTool_NetworkManagerChangeRevertConfirmAndGiveBack(t *testin
 	if got := e.read(nmKeyfile); got != nmProfileDHCP {
 		t.Fatalf("the uninstall did not give the profile back: %q", got)
 	}
+	e.noFile(t, nmKeepRel)
 	// NetworkManager is not told: it does not watch its files, the running connection stays until the next restart
 	for _, c := range callsOf(e, "nmcli") {
 		if strings.Contains(c, "reload") {
@@ -541,7 +557,7 @@ func TestContract_NetTool_NetworkManagerModifyThatFailsAfterTheWriteIsRecorded(t
 	e.m.Mark("modfail", true)
 	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
 	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
-	if got := e.given(); !strings.HasSuffix(got, " /etc/NetworkManager/system-connections/Wired connection 1.nmconnection\n") {
+	if got := e.given(); !strings.Contains(got, " /etc/NetworkManager/system-connections/Wired connection 1.nmconnection\n") {
 		t.Fatalf("the written profile is not recorded: %q", got)
 	}
 	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
@@ -754,13 +770,14 @@ func TestContract_NetTool_NetworkManagerInNetplanKeepsTheConfirmedStaticAddress(
 	if st.Management == nil || st.Management.State != api.NetManagementTool || st.Config.Mgmt == nil || st.Config.Mgmt.Mode != api.NetModeStatic || st.Config.Mgmt.Address != "192.168.1.60/24" {
 		t.Fatalf("after the confirm: %+v %+v", st.Management, st.Config.Mgmt)
 	}
-	if got := e.given(); !strings.Contains(got, " /"+nmYAML+"\n") {
+	if got := e.given(); !strings.Contains(got, " /"+nmYAML+"\n") || !strings.Contains(got, nmKeep) || !strings.Contains(e.read(nmKeepRel), "interface-name:eth0") {
 		t.Fatalf("the given list %q", got)
 	}
 	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	e.noFile(t, nmYAML)
+	e.noFile(t, nmKeepRel)
 	if e.read("etc/netplan/50-cloud-init.yaml") != netplanCloudNM {
 		t.Fatal("the person's netplan file changed")
 	}
@@ -781,6 +798,7 @@ func TestContract_NetTool_NetworkManagerAProfileThatDoesNotHoldTheSettingsIsReve
 		t.Fatalf("run %+v %+v", done, done.Error)
 	}
 	e.noFile(t, "etc/netplan/90-NM-"+nmUUID+".yaml")
+	e.noFile(t, nmKeepRel) // a failed confirm writes no setting for the card
 	if e.given() != "" || e.read("etc/netplan/50-cloud-init.yaml") != netplanCloudNM {
 		t.Fatalf("given %q", e.given())
 	}

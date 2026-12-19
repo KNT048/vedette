@@ -549,6 +549,9 @@ func TestInstallSh_GiveBackMgmtPutsBackTheFilesAManagementChangeWrote(t *testing
 	write(filepath.Join(root, "etc/netplan/90-NM-x.yaml"), created, 0o600)
 	write(filepath.Join(root, "etc/netplan/edited.yaml"), edited, 0o600)
 	write(filepath.Join(root, "etc/hosts"), "127.0.0.1 localhost\n", 0o644)
+	const keep = "# Written by vedette-host.\n[device-vedette-mgmt]\nmatch-device=interface-name:enp1s0\nkeep-configuration=no\n"
+	write(filepath.Join(root, "etc/NetworkManager/conf.d/90-vedette-mgmt.conf"), keep, 0o644)
+	write(filepath.Join(root, "etc/NetworkManager/conf.d/other.conf"), keep, 0o644)
 	given := filepath.Join(state, "net", "given")
 	write(filepath.Join(given, sha(orig+marked)), orig+marked, 0o600)
 	write(filepath.Join(given, sha(orig)), orig, 0o600)
@@ -556,6 +559,8 @@ func TestInstallSh_GiveBackMgmtPutsBackTheFilesAManagementChangeWrote(t *testing
 	index := sha(ours+span) + " " + sha(orig+marked) + " 644 /etc/network/interfaces\n" +
 		sha(profile2) + " " + sha(profile) + " 600 /etc/NetworkManager/system-connections/Wired connection 1.nmconnection\n" +
 		sha(created) + " - 600 /etc/netplan/90-NM-x.yaml\n" +
+		sha(keep) + " - 644 /etc/NetworkManager/conf.d/90-vedette-mgmt.conf\n" +
+		sha(keep) + " - 644 /etc/NetworkManager/conf.d/other.conf\n" +
 		sha("not the edit") + " " + sha(orig) + " 600 /etc/netplan/edited.yaml\n" +
 		sha("127.0.0.1 localhost\n") + " " + sha(orig) + " 644 /etc/hosts\n" +
 		sha(created) + " " + sha("no copy") + " 600 /etc/network/interfaces.d/gone\n"
@@ -569,8 +574,15 @@ func TestInstallSh_GiveBackMgmtPutsBackTheFilesAManagementChangeWrote(t *testing
 		t.Fatalf("warnings: %s", out)
 	}
 	// NetworkManager is not told: the running connection stays until the next restart, even where its profile's file went
-	if !strings.Contains(out, "back= /etc/network/interfaces /etc/NetworkManager/system-connections/Wired connection 1.nmconnection /etc/netplan/90-NM-x.yaml|nm=\n") {
+	if !strings.Contains(out, "back= /etc/network/interfaces /etc/NetworkManager/system-connections/Wired connection 1.nmconnection /etc/netplan/90-NM-x.yaml /etc/NetworkManager/conf.d/90-vedette-mgmt.conf|nm=\n") {
 		t.Fatalf("output: %s", out)
+	}
+	// the host's own setting for the card goes; another file of conf.d is never touched, whatever the list says
+	if _, err := os.Stat(filepath.Join(root, "etc/NetworkManager/conf.d/90-vedette-mgmt.conf")); !os.IsNotExist(err) {
+		t.Fatalf("the host's NetworkManager setting stayed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc/NetworkManager/conf.d/other.conf")); err != nil {
+		t.Fatalf("another conf.d file went: %v", err)
 	}
 	read := func(rel string) string {
 		b, _ := os.ReadFile(filepath.Join(root, rel)) //nolint:gosec // a test path

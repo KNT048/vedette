@@ -1,8 +1,12 @@
 # Seconds of `go test -race -count=2 -shuffle=on` per package on a GitHub runner (go test's elapsed), the weights of `ci shard`:
 # every package's time in the go-test jobs of the daily run 48329839328 (2026-12-09, 8 shards), which runs every package uncached.
 # Packages not listed weigh their _test.go bytes at the table's average rate.
+# cmd/vedette@Test... rows are the split tests (splitTests in main.go), written by hand: `ci times` reports a package as one row, so after a
+# refresh put back the split rows and take their seconds off the package's row (daily run 50462489454: the package passed in 976 s on
+# 16 Dec, before the replay test, and timed out at 2400 s on 17-19 Dec with it).
 # Refresh: `go run ./scripts/ci times <log of a CI run>` (prints this table from the go-test jobs' log; a daily run has every package).
-1106	cmd/vedette
+980	cmd/vedette
+1400	cmd/vedette@TestRecogOnOffReplayIsByteIdentical
 70	cmd/vedette-feed
 4	cmd/vedette-feed/evidence
 5	cmd/vedette-host

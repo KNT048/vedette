@@ -57,7 +57,7 @@ test('clean install, then manage subnets', async ({ page }) => {
   await page.getByRole('button', { name: 'Remove range 192.168.30.0/24' }).click()
   await expect(ranges.getByRole('listitem')).toHaveCount(1)
   await expect(ranges).toContainText('10.142.0.0/24')
-  await expect(page.getByText('The ranges changed: tick the confirmation again to save.')).toBeVisible()
+  await expect(page.getByText('The networks changed: tick the confirmation again.')).toBeVisible()
   await page.getByRole('checkbox', { name: /I confirm these network/ }).check()
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect(page.getByText('Scan policy saved').first()).toBeVisible()

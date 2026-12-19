@@ -191984,6 +191984,10 @@ type InventoryGetInventoryDevicesIDOKCheck struct {
 	CheckedAt NilDateTime `json:"checked_at"`
 	// Checking for longer than two passes: "Check is late".
 	Late bool `json:"late"`
+	// Feed ids behind the state: waiting_data = the vulnerability sources still being loaded for the first
+	// time; checked = sources the box gave up on (failing or silent too long), the device was checked
+	// without them; empty otherwise.
+	MissingData []string `json:"missing_data"`
 	// Cannot_check only: a person hid the marker and the Home count; clears itself when a version or
 	// software line arrives.
 	Muted bool `json:"muted"`
@@ -191994,8 +191998,8 @@ type InventoryGetInventoryDevicesIDOKCheck struct {
 	Reason NilInventoryGetInventoryDevicesIDOKCheckReason `json:"reason"`
 	// Checking = its match has not finished (an event waits, or it has never been checked); checked =
 	// matched, with or without findings; cannot_check = matched and nothing has a version to match;
-	// waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and
-	// muted never change it.
+	// waiting_data = the vulnerability data has not loaded once yet (missing_data names what is awaited).
+	// The only source of the badge: late and muted never change it.
 	State InventoryGetInventoryDevicesIDOKCheckState `json:"state"`
 }
 
@@ -192007,6 +192011,11 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) GetCheckedAt() NilDateTime {
 // GetLate returns the value of Late.
 func (s *InventoryGetInventoryDevicesIDOKCheck) GetLate() bool {
 	return s.Late
+}
+
+// GetMissingData returns the value of MissingData.
+func (s *InventoryGetInventoryDevicesIDOKCheck) GetMissingData() []string {
+	return s.MissingData
 }
 
 // GetMuted returns the value of Muted.
@@ -192032,6 +192041,11 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) SetCheckedAt(val NilDateTime) {
 // SetLate sets the value of Late.
 func (s *InventoryGetInventoryDevicesIDOKCheck) SetLate(val bool) {
 	s.Late = val
+}
+
+// SetMissingData sets the value of MissingData.
+func (s *InventoryGetInventoryDevicesIDOKCheck) SetMissingData(val []string) {
+	s.MissingData = val
 }
 
 // SetMuted sets the value of Muted.
@@ -192099,8 +192113,8 @@ func (s *InventoryGetInventoryDevicesIDOKCheckReason) UnmarshalText(data []byte)
 
 // Checking = its match has not finished (an event waits, or it has never been checked); checked =
 // matched, with or without findings; cannot_check = matched and nothing has a version to match;
-// waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and
-// muted never change it.
+// waiting_data = the vulnerability data has not loaded once yet (missing_data names what is awaited).
+// The only source of the badge: late and muted never change it.
 type InventoryGetInventoryDevicesIDOKCheckState string
 
 const (
@@ -196856,6 +196870,10 @@ type InventoryGetInventoryDevicesOKItemsItemCheck struct {
 	CheckedAt NilDateTime `json:"checked_at"`
 	// Checking for longer than two passes: "Check is late".
 	Late bool `json:"late"`
+	// Feed ids behind the state: waiting_data = the vulnerability sources still being loaded for the first
+	// time; checked = sources the box gave up on (failing or silent too long), the device was checked
+	// without them; empty otherwise.
+	MissingData []string `json:"missing_data"`
 	// Cannot_check only: a person hid the marker and the Home count; clears itself when a version or
 	// software line arrives.
 	Muted bool `json:"muted"`
@@ -196866,8 +196884,8 @@ type InventoryGetInventoryDevicesOKItemsItemCheck struct {
 	Reason NilInventoryGetInventoryDevicesOKItemsItemCheckReason `json:"reason"`
 	// Checking = its match has not finished (an event waits, or it has never been checked); checked =
 	// matched, with or without findings; cannot_check = matched and nothing has a version to match;
-	// waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and
-	// muted never change it.
+	// waiting_data = the vulnerability data has not loaded once yet (missing_data names what is awaited).
+	// The only source of the badge: late and muted never change it.
 	State InventoryGetInventoryDevicesOKItemsItemCheckState `json:"state"`
 }
 
@@ -196879,6 +196897,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetCheckedAt() NilDateTim
 // GetLate returns the value of Late.
 func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetLate() bool {
 	return s.Late
+}
+
+// GetMissingData returns the value of MissingData.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) GetMissingData() []string {
+	return s.MissingData
 }
 
 // GetMuted returns the value of Muted.
@@ -196904,6 +196927,11 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetCheckedAt(val NilDateT
 // SetLate sets the value of Late.
 func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetLate(val bool) {
 	s.Late = val
+}
+
+// SetMissingData sets the value of MissingData.
+func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetMissingData(val []string) {
+	s.MissingData = val
 }
 
 // SetMuted sets the value of Muted.
@@ -196971,8 +196999,8 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheckReason) UnmarshalText(data 
 
 // Checking = its match has not finished (an event waits, or it has never been checked); checked =
 // matched, with or without findings; cannot_check = matched and nothing has a version to match;
-// waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and
-// muted never change it.
+// waiting_data = the vulnerability data has not loaded once yet (missing_data names what is awaited).
+// The only source of the badge: late and muted never change it.
 type InventoryGetInventoryDevicesOKItemsItemCheckState string
 
 const (

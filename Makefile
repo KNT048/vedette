@@ -237,16 +237,23 @@ CHANGED_BASE ?=
 test-go-shard:
 	@test -n "$(SHARD)" || { echo "usage: make test-go-shard SHARD=1 (of $(SHARDS))"; exit 2; }
 	@export CI_CHANGED_BASE="$(CHANGED_BASE)"; \
-	c=$$(go run ./scripts/ci shard $(SHARD) $(SHARDS) cached) && u=$$(go run ./scripts/ci shard $(SHARD) $(SHARDS) uncached) || exit 1; \
+	c=$$(go run ./scripts/ci shard $(SHARD) $(SHARDS) cached) && u=$$(go run ./scripts/ci shard $(SHARD) $(SHARDS) uncached) && h=$$(go run ./scripts/ci shard $(SHARD) $(SHARDS) heavy) && hs=$$(go run ./scripts/ci splits skip) || exit 1; \
 	skip='^$$'; if [ -n "$(SKIPTESTS)" ]; then skip=$$(go run ./scripts/ci skip) || exit 1; skip=$${skip:-^$$}; fi; \
-	s=0; if [ -n "$$c" ]; then go test $(RACE) $(if $(RACE),$(NOCHECKPTR)) -timeout 18m -skip "$$skip" $(GOTESTFLAGS) $$c || s=1; fi; \
-	if [ -n "$$u" ]; then go test $(RACE) $(if $(RACE),$(NOCHECKPTR)) -count=1 -timeout 18m -skip "$$skip" $(GOTESTFLAGS) $$u || s=1; fi; exit $$s
+	skipall="($$skip)|$$hs"; \
+	s=0; if [ -n "$$c" ]; then go test $(RACE) $(if $(RACE),$(NOCHECKPTR)) -timeout 18m -skip "$$skipall" $(GOTESTFLAGS) $$c || s=1; fi; \
+	if [ -n "$$u" ]; then go test $(RACE) $(if $(RACE),$(NOCHECKPTR)) -count=1 -timeout 18m -skip "$$skipall" $(GOTESTFLAGS) $$u || s=1; fi; \
+	for hp in $$h; do case "$$hp" in Test*) ;; *) pkg="$$hp"; continue;; esac; \
+		go test $(RACE) $(if $(RACE),$(NOCHECKPTR)) -timeout 18m -skip "$$skip" -run "^$$hp$$" $(GOTESTFLAGS) "$$pkg" || s=1; done; exit $$s
 
+# SPLIT TESTS (scripts/ci splitTests): a test that weighs as much as the rest of its package runs in a shard of its own (`go test PKG
+# -run ^TEST$`, the heavy lines of `ci shard I N heavy`: package and test, whitespace apart); the package's run skips it.
 # The shards together must be exactly `go list ./...` (no package lost, none twice), split in SHARDS and in DAILY_SHARDS.
 test-go-shards-check:
 	@want=$$(go list ./... | sort) && for n in $$(echo $(SHARDS) $(DAILY_SHARDS) | tr ' ' '\n' | sort -u); do \
 		got=$$(for i in $$(seq 1 $$n); do go run ./scripts/ci shard $$i $$n; done | sort) && \
 		test "$$want" = "$$got" && echo "test-go-shards-check: $$n shards cover $$(echo "$$want" | wc -l | tr -d ' ') packages exactly" || { echo "test-go-shards-check: $$n shards differ from go list ./..."; exit 1; }; \
+		want2=$$(go run ./scripts/ci splits | tr '\t' ' ' | sort) && got2=$$(for i in $$(seq 1 $$n); do go run ./scripts/ci shard $$i $$n heavy; done | tr '\t' ' ' | sort) && \
+		test "$$want2" = "$$got2" || { echo "test-go-shards-check: $$n shards do not run each split test exactly once"; exit 1; }; \
 	done
 
 # CI change detection: prints go/web/vuln/audit switches (to $$GITHUB_OUTPUT when set) from GITHUB_EVENT_NAME and git diff HEAD^1..HEAD.

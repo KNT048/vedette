@@ -1779,11 +1779,12 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Wake != nil {
 		cfg.Wake = func() { d.Wake("findings", "reconcile") } // a person's "Rematch now"
 	}
-	cfg.DataReady = func(ctx context.Context) (bool, error) { // before the first load of the vulnerability data, devices wait for it
+	cfg.DataLoad = func(ctx context.Context) ([]string, []string, error) { // before the vulnerability data loaded once, devices wait for it
 		if feed.on != nil && !feed.on() {
-			return true, nil
+			return nil, nil, nil
 		}
-		return fs.Store().ExploitedListLoaded(ctx)
+		l, err := fs.Store().DataLoadState(ctx, d.Clock())
+		return l.Waiting, l.GaveUp, err
 	}
 	cfg.Reached = oldReachHoldOf(d.DB).set              // the older CVEs of the devices' software feeds keeps (feeds old tier)
 	cfg.OlderLoading = func(ctx context.Context) bool { // the coverage says their first fill is still to come

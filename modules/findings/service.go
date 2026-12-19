@@ -89,6 +89,9 @@ type ServiceConfig struct {
 	// DataReady says the vulnerability data has loaded once (feeds' ExploitedListLoaded): before that a device that was never matched
 	// waits for the data (check state waiting_data). nil: always ready.
 	DataReady func(ctx context.Context) (bool, error)
+	// DataLoad is DataReady with the sources it waits for (waiting) or stopped waiting for (gaveUp): a device waiting for data names them,
+	// and a device checked without one names it (DeviceCheck.MissingData). Wins over DataReady when set.
+	DataLoad func(ctx context.Context) (waiting, gaveUp []string, err error)
 	// StartGate returns when matching may start after a start: the stored software lines are identified under this build's catalogue
 	// (inventory's CatalogueSettled; immediately when the catalogue did not change). The match pass asks it before it matches, and the
 	// match reader before it reads. An error (the wait ran out) is logged and the match goes on. nil: no wait.

@@ -3,6 +3,7 @@ package ops
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"strconv"
 	"strings"
@@ -34,13 +35,14 @@ type ownerView struct {
 
 // ownerLook answers for several cards from one read of NetworkManager (one nmcli command per look).
 type ownerLook struct {
-	o        *Ops
-	ctx      context.Context //nolint:containedctx // one look of the SPAN upkeep, bounded by its caller
-	nmRuns   *bool
-	nmRead   bool
-	nm       nmState
-	nmErr    error
-	maxStale time.Duration
+	o      *Ops
+	ctx    context.Context //nolint:containedctx // one look of the SPAN upkeep, bounded by its caller
+	nmRuns *bool
+	nmRead bool
+	nm     nmState
+	nmErr  error
+	// fromMemo: a read of GET net, which runs no program (NET-1); it takes the answer the upkeep last remembered.
+	fromMemo bool
 }
 
 func (o *Ops) newOwnerLook(ctx context.Context) *ownerLook { return &ownerLook{o: o, ctx: ctx} }
@@ -53,43 +55,117 @@ func (l *ownerLook) runsNM() bool {
 	return *l.nmRuns
 }
 
-// readNM is the one read of NetworkManager of this look; for GET net a recent answer (nmCache) is reused.
+// readNM is the one read of NetworkManager of this look; GET net never runs nmcli, it takes the answer the upkeep last remembered.
 func (l *ownerLook) readNM() (nmState, error) {
 	if !l.nmRead {
 		l.nmRead = true
-		if l.maxStale > 0 {
-			l.nm, l.nmErr = l.o.cachedNM(l.ctx, l.maxStale)
+		if l.fromMemo {
+			l.nm, l.nmErr = l.o.lastNM()
 		} else {
 			l.nm, l.nmErr = l.o.readNM(l.ctx)
+			l.o.rememberNM(l.nm, l.nmErr)
 		}
 	}
 	return l.nm, l.nmErr
 }
 
-// nmCache keeps the last read of NetworkManager for the state reader.
+// nmCache keeps the last read of NetworkManager and of the management profile for the state reader, which runs no program.
 type nmCache struct {
-	mu  sync.Mutex
-	at  time.Time
-	st  nmState
-	err error
+	mu   sync.Mutex
+	read bool
+	gen  int // counts the reads of NetworkManager, so the upkeep does not read it twice in one tick
+	st   nmState
+	err  error
+	prof map[string]nmProfileMemo
 }
 
-func (o *Ops) cachedNM(ctx context.Context, maxAge time.Duration) (nmState, error) {
+// nmProfileMemo is the last answer of nmProfile for one card and profile.
+type nmProfileMemo struct {
+	cur    NetplanMgmt
+	detail string
+	err    error
+}
+
+var errNMNotRead = errors.New("ops: NetworkManager has not been read yet")
+
+func (o *Ops) rememberNM(st nmState, err error) {
+	o.nmMemo.mu.Lock()
+	o.nmMemo.read, o.nmMemo.st, o.nmMemo.err = true, st, err
+	o.nmMemo.gen++
+	o.nmMemo.mu.Unlock()
+}
+
+// lastNM is what the upkeep last read of NetworkManager; before the first read it is an error (owner unknown, the safe side).
+func (o *Ops) lastNM() (nmState, error) {
 	o.nmMemo.mu.Lock()
 	defer o.nmMemo.mu.Unlock()
-	if now := o.d.Now(); !o.nmMemo.at.IsZero() && now.Sub(o.nmMemo.at) < maxAge && now.Sub(o.nmMemo.at) >= 0 {
-		return o.nmMemo.st, o.nmMemo.err
+	if !o.nmMemo.read {
+		return nmState{}, errNMNotRead
 	}
-	st, err := o.readNM(ctx)
-	o.nmMemo.at, o.nmMemo.st, o.nmMemo.err = o.d.Now(), st, err
-	return st, err
+	return o.nmMemo.st, o.nmMemo.err
 }
 
-// forgetOwners drops what the state reader remembers (after the host changed a card).
-func (o *Ops) forgetOwners() {
+func nmProfileKey(card, uuid string) string { return card + "\x00" + uuid }
+
+// refreshNetReads runs the programs GET net must not run (NET-1) and remembers the answers: nmcli's device list and the
+// management profile. Called by the upkeep each tick and after the host changed a card.
+func (o *Ops) refreshNetReads(ctx context.Context, withNM bool) {
+	if o.netPending() {
+		return // a change waits for its confirmation: nothing but the change itself runs a program
+	}
+	if withNM && o.processRuns("NetworkManager") {
+		rctx, cancel := context.WithTimeout(ctx, spanReadTimeout)
+		st, err := o.readNM(rctx)
+		cancel()
+		o.rememberNM(st, err)
+	}
+	ifaces, err := o.d.Interfaces()
+	if err != nil {
+		return
+	}
+	if t, _, ok := o.toolHolds(ifaces, o.netShape(ifaces)); ok && t.Kind != toolIfupdown {
+		rctx, cancel := context.WithTimeout(ctx, spanReadTimeout)
+		cur, detail, err := o.nmProfile(rctx, t.Card, t.UUID)
+		cancel()
+		o.nmMemo.mu.Lock()
+		o.nmMemo.prof = map[string]nmProfileMemo{nmProfileKey(t.Card, t.UUID): {cur, detail, err}}
+		o.nmMemo.mu.Unlock()
+	}
+}
+
+// settleNetReads reads what a write of the host changed (NetworkManager's device list and the management profile) once, when
+// forgetOwners marked it. A command defers it before it takes spanMu, so it runs after the unlock: a slow nmcli never holds the lock.
+func (o *Ops) settleNetReads(ctx context.Context) {
+	if !o.netDirty.Load() {
+		return
+	}
+	if o.netPending() {
+		return // read again by the first tick after the change is confirmed or reverted
+	}
+	o.netDirty.Store(false)
+	o.refreshNetReads(ctx, true)
+}
+
+func (o *Ops) nmGen() int {
 	o.nmMemo.mu.Lock()
-	o.nmMemo.at = time.Time{}
-	o.nmMemo.mu.Unlock()
+	defer o.nmMemo.mu.Unlock()
+	return o.nmMemo.gen
+}
+
+func (o *Ops) lastNMProfile(card, uuid string) (NetplanMgmt, string, error) {
+	o.nmMemo.mu.Lock()
+	defer o.nmMemo.mu.Unlock()
+	m, ok := o.nmMemo.prof[nmProfileKey(card, uuid)]
+	if !ok {
+		return NetplanMgmt{}, "", errNMNotRead
+	}
+	return m.cur, m.detail, m.err
+}
+
+// forgetOwners drops what the state reader remembers (after the host changed a card). It runs no program and may be called with
+// spanMu held: the answers of nmcli are marked stale and read again by settleNetReads (after the writer has let go) or the next tick.
+func (o *Ops) forgetOwners() {
+	o.netDirty.Store(true)
 	o.roleMemo.mu.Lock()
 	o.roleMemo.at = time.Time{}
 	o.roleMemo.mu.Unlock()

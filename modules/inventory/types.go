@@ -176,6 +176,8 @@ type DeviceCheck struct {
 	Late      bool    `json:"late"`
 	Muted     bool    `json:"muted"`
 	Reason    *string `json:"reason"` // cannot_check only: version_unknown or nothing_known
+	// MissingData: waiting_data, the vulnerability sources still awaited; checked, the ones it was checked without (given up on)
+	MissingData []string `json:"missing_data"`
 }
 
 // riskWords is the badge's text, as the pages show it (web common deviceStatus; also the CSV's risk column): "2 exploited",

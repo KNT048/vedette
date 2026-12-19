@@ -1919,7 +1919,7 @@ func trustedReading(s Software) bool {
 	case "agent", "manual", "snmp":
 		return true
 	}
-	return s.stated || strings.HasPrefix(s.ID, "os:") || s.SelfStated && !s.Guess
+	return ownWordRow(s)
 }
 
 // offListReading says whether a row may be compared with a CVE on no exploited list: a trusted reading (never a version guessed

@@ -14,10 +14,9 @@ import type { AiAnswer, AiResult, ApplyItem, Cvss, FindingAsset, FindingDetail, 
 import { fmtDate } from '@/lib/format'
 import { displayName } from '@/features/inventory/nameOf'
 import { metaStore } from '@/features/inventory/mocks'
-import { BAD_REVIEW, deviceBadge, exploitedFindings, MEASURE_REQUIRED, modelHandlers, records } from './modelMocks'
+import { BAD_REVIEW, MEASURE_REQUIRED, modelHandlers, records } from './modelMocks'
 import { deviceCheckOf, setCheckMuted } from './checkMocks'
 import { possibleHandlers } from './possibleMocks'
-import type { DeviceStatusCode } from '@/lib/statusCodes'
 import { SAMPLE_SEVERITY, type FindingRecord } from '@/mocks/seed/findings'
 
 interface Vuln { cve: string; vendor: string; product: string; name: string; required_action: string; links: string[]; date_added: string; due_date: string | null; ransomware: boolean; epss: number | null; has_template: boolean }
@@ -59,18 +58,6 @@ function kevInfo(cve: string): KevInfo | null {
     published: published(v.cve) }
 }
 
-
-/** A device's badge as the box computes it (findings' device status, through inventory). null when it has none, and while the
- *  findings module is off. */
-type Risk = { code: DeviceStatusCode; count: number }
-/** The box (inventory's BOX_ID) is marked like any device. */
-export function deviceRisk(assetId: string): Risk | null {
-  if (!isOn('findings')) return null
-  return deviceBadge(assetId)
-}
-
-/** The open findings of these devices exploited or under attack, as a merge preview counts them; 0 while the findings module is off. */
-export const exploitedFindingsOf = (ids: string[]): number => (isOn('findings') ? exploitedFindings(ids) : 0)
 
 /** Name as on the Devices page (`displayName`): host name, manually declared product ("… (no device)" when there is no IP), vendor + model, IP, then software; never an id. */
 function nameOf(a: Asset): string {

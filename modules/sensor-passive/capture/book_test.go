@@ -38,10 +38,10 @@ func reportedDevices(obs []observe.Observation) map[string]bool {
 	return out
 }
 
-// (a) A new MAC is reported only after two frames at least two seconds apart.
+// (a) On a loud link a new MAC is reported only after two frames at least two seconds apart.
 func TestNewMACNeedsTwoFramesTwoSecondsApart(t *testing.T) {
 	t.Parallel()
-	e, _ := newEngine(strictCfg(newDeviceBook(defaultLimits)))
+	e, _ := newEngine(strictCfg(newDeviceBook(strictLimits)))
 	frame := func(at time.Duration) {
 		e.Handle(Packet{At: pktgen.T0.Add(at), Data: arpFrom(pktgen.PC, pktgen.PCIP)})
 	}
@@ -61,22 +61,71 @@ func TestNewMACNeedsTwoFramesTwoSecondsApart(t *testing.T) {
 	}
 }
 
-// (a) One frame per random MAC, sustained for an hour, creates nothing.
-func TestOneFramePerMACFloodCreatesNothing(t *testing.T) {
+// (a) One frame per random MAC, sustained for an hour, creates at most the few of its first minute (the link was quiet until
+// then), and nothing on a link already loud.
+func TestOneFramePerMACFloodCreatesAtMostTheQuietFew(t *testing.T) {
 	t.Parallel()
-	e, _ := newEngine(strictCfg(newDeviceBook(defaultLimits)))
-	devices := map[string]bool{}
-	for minute := range 60 {
-		at := pktgen.T0.Add(time.Duration(minute) * time.Minute)
-		for i := range 100 {
-			e.Handle(Packet{At: at.Add(time.Duration(i) * 100 * time.Millisecond), Data: arpFrom(macOf(byte(minute), byte(i>>8), byte(i)), netip.IPv4Unspecified())})
+	for _, c := range []struct {
+		name string
+		lim  bookLimits
+		max  int
+	}{{"quiet link", defaultLimits, quietFirsts}, {"loud link", strictLimits, 0}} {
+		e, _ := newEngine(strictCfg(newDeviceBook(c.lim)))
+		devices, late := map[string]bool{}, 0
+		for minute := range 60 {
+			at := pktgen.T0.Add(time.Duration(minute) * time.Minute)
+			for i := range 100 {
+				e.Handle(Packet{At: at.Add(time.Duration(i) * 100 * time.Millisecond), Data: arpFrom(macOf(byte(minute), byte(i>>8), byte(i)), netip.IPv4Unspecified())})
+			}
+			for m := range reportedDevices(first(e.Drain(at.Add(59*time.Second), false))) {
+				devices[m] = true
+				if minute > 0 {
+					late++
+				}
+			}
 		}
-		for m := range reportedDevices(first(e.Drain(at.Add(59*time.Second), false))) {
-			devices[m] = true
+		if len(devices) > c.max || late > 0 {
+			t.Errorf("%s: %d devices from MACs that each sent a single frame (%d after the first minute), want at most %d", c.name, len(devices), late, c.max)
 		}
 	}
-	if len(devices) != 0 {
-		t.Errorf("%d devices from MACs that each sent a single frame", len(devices))
+}
+
+// A device heard once on a quiet link (one ARP, one DHCP exchange, one burst of announcements) becomes a device at its
+// first frame; it is not lost for want of a second frame.
+func TestADeviceHeardOnceOnAQuietLinkIsReported(t *testing.T) {
+	t.Parallel()
+	e, _ := newEngine(strictCfg(newDeviceBook(defaultLimits)))
+	e.Handle(Packet{At: pktgen.T0, Data: arpFrom(pktgen.PC, pktgen.PCIP)})
+	if obs, _ := e.Drain(pktgen.T0, false); !reportedDevices(obs)[pktgen.PC.String()] {
+		t.Fatalf("a device heard once on a quiet link was not reported: %+v (counters %v)", obs, e.Counters())
+	}
+}
+
+// The link turns loud past quietFirsts first sightings in a minute; while it is loud (loudHold) a new MAC needs its second
+// frame again, and after it a device heard once is reported at its first frame again. A timestamp that goes back stays loud.
+func TestTheLinkTurnsLoudThenQuietAgain(t *testing.T) {
+	t.Parallel()
+	b := newDeviceBook(defaultLimits)
+	for i := range uint32(quietFirsts) {
+		if got := b.admit(bookMAC(0x02, i), pktgen.T0); got != admitNew {
+			t.Fatalf("first sighting %d on a quiet link: %v, want new", i, got)
+		}
+	}
+	if got := b.admit(bookMAC(0x02, quietFirsts), pktgen.T0); got != admitWait {
+		t.Fatalf("the sighting past the quiet few: %v, want a wait", got)
+	}
+	pc := bookMAC(0x3c, 1)
+	if got := b.admit(pc, pktgen.T0.Add(30*time.Minute)); got != admitWait {
+		t.Errorf("a new MAC within the loud hour: %v, want a wait", got)
+	}
+	if got := b.admit(pc, pktgen.T0.Add(30*time.Minute+confirmAfter)); got != admitNew {
+		t.Errorf("its second frame within the loud hour: %v, want new", got)
+	}
+	if got := b.admit(bookMAC(0x3c, 2), pktgen.T0.Add(loudHold+time.Minute)); got != admitNew {
+		t.Errorf("a device heard once after the loud hour: %v, want new", got)
+	}
+	if got := b.admit(bookMAC(0x3c, 3), pktgen.T0); got != admitWait {
+		t.Errorf("a timestamp that went back: %v, want a wait", got)
 	}
 }
 
@@ -232,7 +281,7 @@ func TestActiveDevicesAreNotEvictedBeforeStaleOnes(t *testing.T) {
 // (a) First sightings are a FIFO ring: a full ring evicts the oldest first sighting and never refuses a new MAC.
 func TestFirstSightingsRingEvictsTheOldestAndNeverRefuses(t *testing.T) {
 	t.Parallel()
-	b := newDeviceBook(defaultLimits)
+	b := newDeviceBook(strictLimits)
 	for i := range uint32(maxFirstSightings + 100) {
 		if got := b.admit(bookMAC(0x02, i), pktgen.T0); got != admitWait {
 			t.Fatalf("first sighting %d: %v, want a wait", i, got)
@@ -254,7 +303,7 @@ func TestFirstSightingsRingEvictsTheOldestAndNeverRefuses(t *testing.T) {
 // that comes back after the TTL starts over.
 func TestFirstSightingLivesTwoHours(t *testing.T) {
 	t.Parallel()
-	b := newDeviceBook(defaultLimits)
+	b := newDeviceBook(strictLimits)
 	m := bookMAC(0x3c, 1)
 	b.admit(m, pktgen.T0)
 	if b.admit(m, pktgen.T0.Add(firstSightingTTL-time.Minute)) != admitNew {
@@ -361,7 +410,7 @@ func TestOneFramePerMinuteIsDiscovered(t *testing.T) {
 // A known device passes during a flood, with the budgets spent and the ring full.
 func TestKnownDevicePassesDuringFlood(t *testing.T) {
 	t.Parallel()
-	b := newDeviceBook(defaultLimits)
+	b := newDeviceBook(strictLimits)
 	pc := bookMAC(0x3c, 7)
 	b.admit(pc, pktgen.T0)
 	if b.admit(pc, pktgen.T0.Add(3*time.Second)) != admitNew {
@@ -379,7 +428,7 @@ func TestKnownDevicePassesDuringFlood(t *testing.T) {
 // later is admitted.
 func TestTwoFrameFloodDoesNotStarveRealNewDevicesBeyondTheHour(t *testing.T) {
 	t.Parallel()
-	b := newDeviceBook(defaultLimits)
+	b := newDeviceBook(strictLimits)
 	n := uint32(0)
 	for minute := range 20 {
 		at := pktgen.T0.Add(time.Duration(minute) * time.Minute)

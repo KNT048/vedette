@@ -596,8 +596,8 @@ func TestAnswerToTheRunnersOwnProbeIsRead(t *testing.T) {
 }
 
 // Why every question is in both passes: a stack answers only the form it matches, twice at once. wsdd answers only the
-// wsdp:Device Probe; asked once a round, its host would send two frames in the same instant and never pass the two-frame rule
-// of a new MAC. Asked in both passes, its answers 5 s apart confirm it.
+// wsdp:Device Probe; asked once a round, its host would send two frames in the same instant and, on a loud link, never pass
+// the two-frame rule of a new MAC. Asked in both passes, its answers 5 s apart confirm it.
 func TestBothPassesConfirmADeviceThatAnswersOneForm(t *testing.T) {
 	t.Parallel()
 	for _, q := range []Question{QWSD, QWSDDevice, QWSDONVIF, QMDNS, QSSDP, QSADP} {
@@ -615,7 +615,7 @@ func TestBothPassesConfirmADeviceThatAnswersOneForm(t *testing.T) {
 		{"asked in both passes", []time.Duration{0, askGap}, true},
 	} {
 		cfg := questionCfg(askedLedger())
-		cfg.Devices = newDeviceBook(defaultLimits)
+		cfg.Devices = newDeviceBook(strictLimits)
 		e, _ := newEngine(cfg)
 		for _, at := range c.passes {
 			for range 2 { // each answer comes twice

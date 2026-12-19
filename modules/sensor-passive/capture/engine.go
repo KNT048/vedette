@@ -176,6 +176,7 @@ type Engine struct {
 	saysQueued int                    // says items in obs
 	binds      map[netip.Addr]binding // on-link address to MAC, for the header reader (headers.go)
 	macAddrs   map[mac]macAddr        // MAC to the on-link address it was last bound to (headers.go)
+	exMACs     map[mac]time.Time      // MACs heard from an excluded address: their IPv6 link messages are left out (ndp.go)
 	hdrSec     int64                  // the second the header reader's budget counts in
 	hdrN       int
 }
@@ -195,7 +196,7 @@ func newEngine(cfg engineConfig) (*Engine, error) {
 		ownMAC: map[mac]bool{}, ownIP: map[netip.Addr]bool{},
 		flows: map[flowKey]*flowVal{}, convs: map[flowKey]*convVal{}, sent: map[obsKey]time.Time{}, counters: map[string]uint64{},
 		others: map[mac]time.Time{}, seen: map[mac]time.Time{}, book: cfg.Devices, heard: cfg.Heard, askPort: cfg.AskPort, asked: cfg.Asked,
-		says: newSaysState(), binds: map[netip.Addr]binding{}, macAddrs: map[mac]macAddr{},
+		says: newSaysState(), binds: map[netip.Addr]binding{}, macAddrs: map[mac]macAddr{}, exMACs: map[mac]time.Time{},
 	}
 	if e.book == nil {
 		e.book = newDeviceBook(bookLimits{PerMinute: maxNewMACsPerMinute, PerHour: maxNewMACsPerHour})
@@ -320,6 +321,8 @@ func (e *Engine) Handle(p Packet) {
 		e.handleCDP(f, now)
 	case etherIPv4:
 		e.handleIP(f, now)
+	case etherIPv6:
+		e.handleIPv6(f, now)
 	}
 }
 
@@ -626,6 +629,9 @@ func (e *Engine) handleARP(f frame, now time.Time) {
 		e.says.noteARP(a.senderMAC, now)
 	}
 	if e.excluded(a.senderIP, a.targetIP, 0, 0) {
+		if a.senderMAC == f.src {
+			e.noteExcluded(a.senderMAC, a.senderIP, now)
+		}
 		return
 	}
 	if a.senderMAC != f.src || !a.senderMAC.usable() || e.own(a.senderMAC, a.senderIP) {
@@ -829,6 +835,9 @@ func (e *Engine) handleIP(f frame, now time.Time) {
 		return
 	}
 	if e.excluded(ip.src, ip.dst, sport, dport) {
+		if e.onLink(ip.src) {
+			e.noteExcluded(f.src, ip.src, now)
+		}
 		return
 	}
 	if e.own(f.src, ip.src) {

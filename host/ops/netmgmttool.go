@@ -658,20 +658,26 @@ func (o *Ops) toolTrial(ctx context.Context, p netPending, m NetplanMgmt) error 
 		if err := o.ifdownCard(ctx, p.Card); err != nil {
 			return err
 		}
-		return o.ifupdownTrialRun(ctx, binIfup, p.Card, "already configured")
+		return o.ifupdownTrialRun(ctx, binIfup, p.Card, "already configured", false)
 	}
 	return o.nmBounded(ctx, append([]string{"device", "modify", p.Card}, nmSettings(m)...)...)
 }
 
-// ifupdownTrialRun is ifup or ifdown of the card with the trial file (-i).
-func (o *Ops) ifupdownTrialRun(ctx context.Context, bin, card, fine string) error {
+// ifupdownTrialRun is ifup or ifdown of the card with the trial file (-i); force is ifdown's --force, which runs the trial's down
+// steps (flush the card's addresses, delete its default route, stop its DHCP client) even when ifupdown does not hold the card as
+// configured: a trial ifup that failed half way records nothing in ifupdown's state but may have left its address and route.
+func (o *Ops) ifupdownTrialRun(ctx context.Context, bin, card, fine string, force bool) error {
 	parent, bound := ctx, ifupdownTimeout
 	if bin == binIfup {
 		parent, bound = context.WithoutCancel(ctx), ifupTimeout
 	}
 	rctx, cancel := context.WithTimeout(parent, bound)
 	defer cancel()
-	res, code, err := o.exec(rctx, bin, "-i", ifupTrialPath, card)
+	args := []string{"-i", ifupTrialPath, card}
+	if force {
+		args = append([]string{"--force"}, args...)
+	}
+	res, code, err := o.exec(rctx, bin, args...)
 	if err != nil {
 		return fmt.Errorf("ops: %s: %w", bin, err)
 	}
@@ -725,7 +731,7 @@ func (o *Ops) toolBack(ctx context.Context, p netPending, trial bool) error {
 	if p.Tool == toolIfupdown {
 		err := errors.New("ops: no trial")
 		if trial {
-			err = o.ifupdownTrialRun(ctx, binIfdown, p.Card, "not configured")
+			err = o.ifupdownTrialRun(ctx, binIfdown, p.Card, "not configured", true)
 		}
 		if err != nil {
 			err = o.ifdownCard(ctx, p.Card) // no trial, or ifdown could not take the trial down: down as /etc has it
@@ -772,15 +778,24 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 	if err != nil {
 		return errToolConfirm
 	}
-	if err := o.saveNMBefore(p.RunID, before); err != nil {
+	if err := o.saveNMBefore(p.RunID, p.Card, before); err != nil {
 		return errToolConfirm
 	}
 	if err := o.nmBounded(ctx, append([]string{"connection", "modify", p.UUID}, nmSettings(m)...)...); err != nil {
-		o.log.ErrorContext(ctx, "confirm: NetworkManager did not keep the profile", "error", err.Error())
+		// nmcli failed or was cut off by its deadline; NetworkManager may still have written the profile. The files decide: what
+		// changed is recorded for the give-back, and a written profile is a confirmed change (a revert would only apply it again).
+		o.log.ErrorContext(ctx, "confirm: nmcli connection modify did not answer as it should", "error", err.Error())
+		n, rerr := o.recordNMChange(p.RunID, p.Card, before)
+		if rerr != nil {
+			o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", rerr.Error())
+		}
+		if n > 0 {
+			return nil
+		}
 		_ = o.dropNMBefore()
 		return errToolConfirm
 	}
-	if err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
+	if _, err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
 		// the profile holds the change; the copies of what it replaced are in nm-before.json, which the start finishes from
 		o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", err.Error())
 	}
@@ -788,8 +803,9 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 }
 
 // toolConfirmReached says whether the confirm of p already reached the tool's files (the host died inside net.confirm): the stanza
-// holds the new settings, or the profile reads them.
-func (o *Ops) toolConfirmReached(ctx context.Context, p netPending) bool {
+// holds the new settings; for NetworkManager the files say it without nmcli (which may not answer yet at start): items of the run are
+// recorded, or the files differ from the snapshot the confirm took before its write.
+func (o *Ops) toolConfirmReached(_ context.Context, p netPending) bool {
 	m, ok := p.New.mgmt(p.Card)
 	if !ok {
 		return false
@@ -798,8 +814,30 @@ func (o *Ops) toolConfirmReached(ctx context.Context, p netPending) bool {
 		im, why := o.readIfupMgmt(p.Card)
 		return why.Reason == "" && shaHex(im.Raw) != p.OldSHA && sameMgmt(im.Mgmt, m)
 	}
-	cur, detail, err := o.nmProfile(ctx, p.Card, p.UUID)
-	return err == nil && detail == "" && sameSettings(cur, m)
+	if own, st := o.readNetOwn(); st == intentOK && slices.ContainsFunc(own.givenItems(), func(it givenItem) bool { return it.Run == p.RunID }) {
+		return true
+	}
+	nb, ok := o.loadNMBefore()
+	if !ok || nb.Run != p.RunID {
+		return false
+	}
+	now, err := o.nmSnapshot(false)
+	if err != nil {
+		return false
+	}
+	return !snapEqual(nb.Files, now)
+}
+
+func snapEqual(a, b map[string]snapFile) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if b[k].SHA != v.SHA {
+			return false
+		}
+	}
+	return true
 }
 
 // finishToolConfirm ends what a confirm the host died in left: the items of the run become done, the copies of NetworkManager's
@@ -807,9 +845,14 @@ func (o *Ops) toolConfirmReached(ctx context.Context, p netPending) bool {
 func (o *Ops) finishToolConfirm(p netPending) {
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
+	o.finishToolConfirmLocked(p)
+}
+
+// finishToolConfirmLocked is finishToolConfirm for a caller that holds spanMu.
+func (o *Ops) finishToolConfirmLocked(p netPending) {
 	if p.Tool == toolNM {
-		if before, run, ok := o.loadNMBefore(); ok && run == p.RunID {
-			if err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
+		if nb, ok := o.loadNMBefore(); ok && nb.Run == p.RunID {
+			if _, err := o.recordNMChange(p.RunID, p.Card, nb.Files); err != nil {
 				o.log.Error("the copies of NetworkManager's files could not be recorded", "error", err.Error())
 			}
 		}
@@ -819,7 +862,8 @@ func (o *Ops) finishToolConfirm(p netPending) {
 }
 
 // recoverGiven runs at start, after the note was dealt with: an item a confirm left pending is done when its file holds the bytes
-// it was to write, else it goes back to what it was; a NetworkManager record of a confirm no note remembers is dropped.
+// it was to write, else it goes back to what it was; a NetworkManager snapshot no note remembers is compared with the files, and
+// whatever the profile change wrote is recorded for the give-back (never dropped unseen).
 func (o *Ops) recoverGiven() {
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
@@ -827,7 +871,41 @@ func (o *Ops) recoverGiven() {
 		return
 	}
 	o.settleGiven(func(givenItem) bool { return true })
-	_ = o.dropNMBefore()
+	if nb, ok := o.loadNMBefore(); ok {
+		if _, err := o.recordNMChange(nb.Run, nb.Card, nb.Files); err != nil {
+			o.log.Error("the copies of NetworkManager's files could not be recorded", "error", err.Error())
+		}
+	}
+}
+
+// revertPendingTool is the uninstall's first step (ReleaseNetwork, the caller holds spanMu): a change of the management card that
+// still waits for confirmation is reverted (the card back from /etc, the trial and the note gone), or finished when its confirm
+// already reached the tool's files. The host that would have reverted it is gone for good.
+func (o *Ops) revertPendingTool(ctx context.Context) error {
+	p, ps := o.loadPending()
+	if ps != pendOK || p.Tool == "" {
+		t, ok := o.trialOfDisk()
+		if !ok {
+			return nil
+		}
+		p, ps = t, pendBad
+	}
+	dir, name := trialLoc(p)
+	if ps == pendOK && o.confirmReached(p) {
+		o.finishToolConfirmLocked(p)
+		_ = o.removeIn(dir, name)
+		return o.deletePending()
+	}
+	_, trial := o.readNoFollowIn(dir, name, maxIfupFile)
+	rctx, cancel := context.WithTimeout(ctx, netRevertTimeout)
+	defer cancel()
+	err := o.toolBack(rctx, p, trial == fileOK)
+	o.note(api.CmdNetApply, "pending_reverted_at_release", map[string]any{"card": p.Card, "ok": err == nil})
+	if err != nil {
+		return err // the note stays: /etc holds the old settings, the next restart runs them
+	}
+	_ = o.removeIn(dir, name)
+	return o.deletePending()
 }
 
 // --- ifupdown and NetworkManager argv ------------------------------------------------------------------------------------------
@@ -835,6 +913,11 @@ func (o *Ops) recoverGiven() {
 // validIfupTrial accepts "-i <ifupTrialPath> <card>": the trial file, never another one.
 func validIfupTrial(args []string) bool {
 	return len(args) == 3 && args[0] == "-i" && args[1] == ifupTrialPath && validIfaceName(args[2])
+}
+
+// validIfdownTrial is validIfupTrial for ifdown, which may also take "--force" in front (the revert of a trial that failed half way).
+func validIfdownTrial(args []string) bool {
+	return validIfupTrial(args) || (len(args) == 4 && args[0] == "--force" && validIfupTrial(args[1:]))
 }
 
 // trialOfDisk is a tool's trial found in /run without a note to trust: enough of a note to bring the card back from /etc (the card

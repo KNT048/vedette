@@ -26,6 +26,7 @@ const (
 	nmTrial    = "run/vedette-net/nm.trial"
 	ifupFile   = "etc/network/interfaces"
 	nmKeyfile  = "etc/NetworkManager/system-connections/Wired connection 1.nmconnection"
+	nmMemory   = "run/NetworkManager/system-connections/Wired connection 1.nmconnection" // a profile NetworkManager keeps in memory
 	nmUUID     = "7c5b8f4e-1b2a-4c3d-9e8f-0a1b2c3d4e5f"
 	routeEth0  = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n"
 	ifupDHCP   = "source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n\n# The primary network interface\nallow-hotplug eth0\niface eth0 inet dhcp\n"
@@ -49,7 +50,10 @@ func (b *toolBox) interfaces() ([]ops.HostIface, error) {
 	}
 	if text == "" {
 		ifs, _ := b.m.ReadRoot(ifupFile)
-		nm, _ := b.m.ReadRoot(nmKeyfile)
+		nm, err := b.m.ReadRoot(nmKeyfile)
+		if err != nil {
+			nm, _ = b.m.ReadRoot(nmMemory)
+		}
 		text = ifs + nm
 	}
 	var addrs, dyn []netip.Prefix
@@ -116,18 +120,26 @@ func startTool(t *testing.T, kind string, pre ...func(*toolEnv)) *toolEnv {
 	case "ifupdown":
 		e.m.WriteRoot("usr/sbin/ifup", "")
 		e.m.WriteRoot(ifupFile, ifupDHCP)
-	case "nm":
+	case "nm", "nm-memory":
 		e.m.WriteRoot("proc/731/comm", "NetworkManager\n")
 		e.m.WriteRoot("run/NetworkManager/devices/2", "[device]\nmanaged=true\nperm-hw-addr-fake=02:00:00:00:00:01\nconnection-uuid="+nmUUID+"\n")
-		e.m.WriteRoot(nmKeyfile, nmProfileDHCP)
-		// nmcli: "connection modify" rewrites the keyfile as NetworkManager would, "connection show" answers from it.
-		key := filepath.Join(e.m.Root, nmKeyfile)
+		if kind == "nm" {
+			e.m.WriteRoot(nmKeyfile, nmProfileDHCP)
+		} else {
+			e.m.WriteRoot(nmMemory, nmProfileDHCP) // Debian's desktop: "Wired connection 1" lives in memory until it is changed
+			e.m.WriteRoot("etc/NetworkManager/system-connections/.placeholder", "")
+		}
+		// nmcli: "connection modify" writes the keyfile as NetworkManager would (and, with the mark modfail, then fails as an nmcli
+		// cut off by its deadline would); "connection show" answers from the keyfile, else from the profile in memory.
+		key, mem := filepath.Join(e.m.Root, nmKeyfile), filepath.Join(e.m.Root, nmMemory)
 		e.m.FakeWithTail("nmcli", `
+k='`+key+`'; [ -f "$k" ] || k='`+mem+`'
 case "$*" in
 "connection modify "*)
-  printf '[connection]\nid=Wired connection 1\nuuid=%s\ntype=ethernet\n\n[ipv4]\nmethod=%s\naddress1=%s\ngateway=%s\ndns=%s\n' "$3" "$5" "$7" "$9" "${11}" > '`+key+`' ;;
+  printf '[connection]\nid=Wired connection 1\nuuid=%s\ntype=ethernet\n\n[ipv4]\nmethod=%s\naddress1=%s\ngateway=%s\ndns=%s\n' "$3" "$5" "$7" "$9" "${11}" > '`+key+`'
+  [ ! -e '`+e.m.Rec+`/mark.modfail' ] || exit 1 ;;
 "-t -g "*" connection show "*)
-  m=$(sed -n 's/^method=//p' '`+key+`'); a=$(sed -n 's/^address1=//p' '`+key+`'); g=$(sed -n 's/^gateway=//p' '`+key+`'); d=$(sed -n 's/^dns=//p' '`+key+`')
+  m=$(sed -n 's/^method=//p' "$k"); a=$(sed -n 's/^address1=//p' "$k"); g=$(sed -n 's/^gateway=//p' "$k"); d=$(sed -n 's/^dns=//p' "$k")
   printf '802-3-ethernet\n%s\n%s\n%s\n%s\n\n\n%s\n' "$m" "$a" "$g" "$d" "$6" ;;
 esac`)
 	}
@@ -284,7 +296,7 @@ func TestContract_NetTool_IfupdownTimerAndRevertBringTheCardBackFromEtc(t *testi
 	if done.Error == nil || done.Error.Code != api.CodeNotConfirmed {
 		t.Fatalf("run %+v", done)
 	}
-	if got := callsOf(e, "ifdown"); len(got) != 2 || got[1] != "-i /run/vedette-net/interfaces.trial eth0" {
+	if got := callsOf(e, "ifdown"); len(got) != 2 || got[1] != "--force -i /run/vedette-net/interfaces.trial eth0" {
 		t.Fatalf("ifdown %v", got)
 	}
 	if got := callsOf(e, "ifup"); len(got) != 2 || got[1] != "eth0" {
@@ -425,8 +437,11 @@ func TestContract_NetTool_NetworkManagerChangeRevertConfirmAndGiveBack(t *testin
 	if got := e.read(nmKeyfile); got != nmProfileDHCP {
 		t.Fatalf("the uninstall did not give the profile back: %q", got)
 	}
-	if got := callsOf(e, "nmcli"); got[len(got)-1] != "connection reload" {
-		t.Fatalf("NetworkManager was not told: %q", strings.Join(got, "\n"))
+	// NetworkManager is not told: it does not watch its files, the running connection stays until the next restart
+	for _, c := range callsOf(e, "nmcli") {
+		if strings.Contains(c, "reload") {
+			t.Fatalf("the uninstall reloaded NetworkManager: %q", c)
+		}
 	}
 }
 
@@ -443,6 +458,100 @@ func TestContract_NetTool_TheLeaveMarkerWins(t *testing.T) {
 			if writeArgv(c) {
 				t.Fatalf("%s: %s ran", kind, c)
 			}
+		}
+	}
+}
+
+// Debian's desktop keeps "Wired connection 1" in memory: the confirm makes NetworkManager write a keyfile; the uninstall removes it
+// (the box takes its auto-default profile again at its next restart) and does not reload NetworkManager, which would drop the
+// running connection whose file went and cut the session that runs the uninstall.
+func TestContract_NetTool_NetworkManagerGiveBackOfACreatedProfileLeavesTheRunningConnection(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "nm-memory")
+	run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "9.9.9.9"))
+	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
+	if got := e.given(); !strings.HasPrefix(strings.SplitN(got, " ", 3)[1], "-") {
+		t.Fatalf("the created keyfile is not recorded as created: %q", got)
+	}
+	calls := len(e.m.Calls("nmcli"))
+	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e.noFile(t, nmKeyfile)
+	if got := e.m.Calls("nmcli")[calls:]; len(got) != 0 {
+		t.Fatalf("the uninstall ran nmcli: %v", got)
+	}
+}
+
+// nmcli connection modify that fails after NetworkManager wrote the profile (cut off by its deadline): the files decide; the change
+// is confirmed and recorded for the give-back, never reverted to a profile that already holds it and lost from the record.
+func TestContract_NetTool_NetworkManagerModifyThatFailsAfterTheWriteIsRecorded(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "nm")
+	run := e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "9.9.9.9"))
+	e.m.Mark("modfail", true)
+	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
+	if got := e.given(); !strings.HasSuffix(got, " /etc/NetworkManager/system-connections/Wired connection 1.nmconnection\n") {
+		t.Fatalf("the written profile is not recorded: %q", got)
+	}
+	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.read(nmKeyfile); got != nmProfileDHCP {
+		t.Fatalf("not given back: %q", got)
+	}
+}
+
+// A trial ifup that fails half way: the revert takes the card down with --force (what the trial left goes) and up from /etc.
+func TestContract_NetTool_IfupdownAFailedTrialIsTakenDownForced(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "ifupdown", func(e *toolEnv) {
+		e.m.RuleText("ifup", "-i /run/vedette-net/interfaces.trial", "ifup: hook failed\n", 1, "", "")
+	})
+	e.final(t, "net.apply", toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"), api.StatusReverted, api.CodeNetplanApplyFailed)
+	if got := callsOf(e, "ifdown"); len(got) != 2 || got[1] != "--force -i /run/vedette-net/interfaces.trial eth0" {
+		t.Fatalf("ifdown %v", got)
+	}
+	if got := callsOf(e, "ifup"); len(got) != 2 || got[1] != "eth0" {
+		t.Fatalf("ifup %v", got)
+	}
+	e.noFile(t, ifupTrial)
+}
+
+// The uninstall inside the confirm window reverts the change first (the host that would have reverted it is gone for good): the card
+// back from /etc, the trial and the note gone, nothing given back that was never written.
+func TestContract_NetTool_AnUninstallInsideTheWindowRevertsTheChange(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"ifupdown", "nm"} {
+		e := startTool(t, kind)
+		e.apply(t, toolArgs(api.NetModeStatic, "192.168.1.60/24", "192.168.1.1", "192.168.1.1"))
+		if err := e.o.ReleaseNetwork(context.Background()); err != nil {
+			t.Fatalf("%s: %v", kind, err)
+		}
+		if kind == "ifupdown" {
+			if got := callsOf(e, "ifdown"); len(got) != 2 || got[1] != "--force -i /run/vedette-net/interfaces.trial eth0" {
+				t.Fatalf("ifdown %v", got)
+			}
+			if got := callsOf(e, "ifup"); len(got) != 2 || got[1] != "eth0" {
+				t.Fatalf("ifup %v", got)
+			}
+			e.noFile(t, ifupTrial)
+			if e.read(ifupFile) != ifupDHCP {
+				t.Fatal("/etc changed")
+			}
+		} else {
+			if got := callsOf(e, "nmcli"); !strings.Contains(strings.Join(got, "\n"), "device reapply eth0") {
+				t.Fatalf("nmcli %v", got)
+			}
+			e.noFile(t, nmTrial)
+			if e.read(nmKeyfile) != nmProfileDHCP {
+				t.Fatal("the profile changed")
+			}
+		}
+		if _, err := os.Lstat(filepath.Join(e.m.State, "net", "pending.json")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s: pending.json stayed: %v", kind, err)
 		}
 	}
 }

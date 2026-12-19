@@ -21,11 +21,15 @@ import (
 // Each file is one item in net-own.json taken (tool "mgmt"): its path, the hash of its bytes before the host's first change and
 // after its last one, its mode and owner. The bytes before are kept in <state>/net/given/<sha> (0600) from before the first write.
 // The uninstall (vedette-host -release-network, without the keep-network marker) writes every file whose bytes are still the host's
-// last write back as it was (or removes one the change created), and leaves a file someone changed since as it is. The items also
-// keep the record of the box's network files (NET-19) from calling the host's own change a person's.
+// last write back as it was (or removes one the change created), and leaves a file someone changed since as it is. An ifupdown file
+// is compared and written without the SPAN take-over's marker (givenBack), so a SPAN stanza commented before or after the change, and
+// put back before the uninstall (an installer update, then a full uninstall), does not hide the host's write. A person's edit between
+// two changes of the host becomes the copy's base (rebase): the give-back keeps it. Nothing is applied and NetworkManager is not told
+// (it does not watch its files): the box takes its own settings at its next restart, the running connection is not touched. The items
+// also keep the record of the box's network files (NET-19) from calling the host's own change a person's.
 //
 // <state>/net/given/index is the same list for install.sh, which gives the files back by shell when the package is already gone:
-// one line per item, "<sha after|-> <sha before|-> <mode, octal> <path>".
+// one line per item, "<sha after without the marker|-> <sha before|-> <mode, octal> <path>".
 
 // givenItem is one file a management change wrote.
 type givenItem struct {
@@ -36,6 +40,8 @@ type givenItem struct {
 	Card      string `json:"card"`
 	ShaBefore string `json:"sha_before"` // "" when the change created the file
 	ShaAfter  string `json:"sha_after"`  // "" when the change removed it
+	// AfterBare is the hash of the host's last write without the SPAN take-over's marker (ifupdown; the same as ShaAfter otherwise).
+	AfterBare string `json:"after_bare,omitempty"`
 	Prev      string `json:"prev,omitempty"`
 	Mode      uint32 `json:"mode"`
 	UID       int    `json:"uid"`
@@ -55,7 +61,7 @@ func validGivenFile(f string) bool {
 func (it givenItem) valid() bool {
 	return it.Tool == givenTool && (it.Kind == toolIfupdown || it.Kind == toolNM) && it.ID != "" && validGivenFile(it.File) &&
 		validIfaceName(it.Card) && (it.ShaBefore == "" || shaRE.MatchString(it.ShaBefore)) && (it.ShaAfter == "" || shaRE.MatchString(it.ShaAfter)) &&
-		(it.Prev == "" || shaRE.MatchString(it.Prev)) && (it.State == takenPending || it.State == takenDone) && runIDRE.MatchString(it.Run)
+		(it.Prev == "" || shaRE.MatchString(it.Prev)) && (it.AfterBare == "" || shaRE.MatchString(it.AfterBare)) && (it.State == takenPending || it.State == takenDone) && runIDRE.MatchString(it.Run)
 }
 
 func (n *netOwn) givenItems() []givenItem {
@@ -125,9 +131,25 @@ func (o *Ops) writeGivenIndex(items []givenItem) error {
 		if it.State != takenDone {
 			continue
 		}
-		fmt.Fprintf(&b, "%s %s %o %s\n", orDashSHA(it.ShaAfter), orDashSHA(it.ShaBefore), it.Mode&0o7777, it.File)
+		fmt.Fprintf(&b, "%s %s %o %s\n", orDashSHA(it.afterBare()), orDashSHA(it.ShaBefore), it.Mode&0o7777, it.File)
 	}
 	return writeAtomicIn(r, givenIndex, []byte(b.String()), 0o600)
+}
+
+// afterBare is the hash the give-back compares an ifupdown file with (without the SPAN marker).
+func (it givenItem) afterBare() string {
+	if it.AfterBare != "" {
+		return it.AfterBare
+	}
+	return it.ShaAfter
+}
+
+// bareAfter is AfterBare for the bytes a change writes.
+func bareAfter(kind string, after []byte) string {
+	if kind == toolIfupdown {
+		return shaHex(givenBack(after))
+	}
+	return shaHex(after)
 }
 
 func orDashSHA(s string) string {
@@ -224,8 +246,18 @@ func (o *Ops) giveFile(run, kind, card, file string, before, after []byte) error
 			return err
 		}
 		it = givenItem{ID: id, Tool: givenTool, Kind: kind, File: file, Card: card, ShaBefore: sha}
+	} else if shaHex(before) != it.ShaAfter && shaHex(givenBack(before)) != it.afterBare() {
+		// Someone changed the file since the host's last write: their bytes are the base the uninstall gives back, with the card's
+		// stanza as it was before the host's first change.
+		base := o.rebaseIfup(it, name, card, before)
+		sha, err := o.keepCopy(base)
+		if err != nil {
+			return err
+		}
+		it.ShaBefore = sha
+		o.note(api.CmdNetApply, "network_file_rebased", map[string]any{"file": file})
 	}
-	it.Prev, it.ShaAfter, it.State, it.Run = "", shaHex(after), takenPending, run
+	it.Prev, it.ShaAfter, it.AfterBare, it.State, it.Run = "", shaHex(after), bareAfter(kind, after), takenPending, run
 	if had {
 		it.Prev = shaHex(before)
 	}
@@ -250,6 +282,27 @@ func (o *Ops) giveFile(run, kind, card, file string, before, after []byte) error
 		return err // the file holds the change and the item stays pending: the start settles it (settleGiven)
 	}
 	return o.storeGiven(&own)
+}
+
+// rebaseIfup is the person's current bytes with the card's inet stanza as the host's first copy had it: what the uninstall gives
+// back once someone edited the file between two changes of the host. When either cannot be read as a stanza of the card, the
+// person's bytes as they are.
+func (o *Ops) rebaseIfup(it givenItem, name, card string, cur []byte) []byte {
+	orig, ok := o.readCopy(it.ShaBefore)
+	if !ok {
+		return cur
+	}
+	om, hasO, whyO := readIfupMgmtFile(name, givenBack(orig), card)
+	cm, hasC, whyC := readIfupMgmtFile(name, cur, card)
+	if !hasO || !hasC || whyO.Reason != "" || whyC.Reason != "" {
+		return cur
+	}
+	phys := strings.Split(string(om.Raw), "\n")
+	lines := slices.Clone(phys[om.iface.Start : om.iface.End+1])
+	for _, l := range om.opts {
+		lines = append(lines, phys[l.Start:l.End+1]...)
+	}
+	return cm.withInet(lines)
 }
 
 // givenRoot opens the folder of file as a checked root (netDir) and returns the name in it.
@@ -336,6 +389,7 @@ type snapFile struct {
 // nmBefore is <state>/net/nm-before.json: the snapshot a profile change started from, kept until its files are recorded.
 type nmBefore struct {
 	Run   string              `json:"run"`
+	Card  string              `json:"card"`
 	Files map[string]snapFile `json:"files"`
 }
 
@@ -393,8 +447,8 @@ func (o *Ops) nmSnapshot(keep bool) (map[string]snapFile, error) {
 	return out, nil
 }
 
-func (o *Ops) saveNMBefore(run string, files map[string]snapFile) error {
-	b, err := json.Marshal(nmBefore{Run: run, Files: files})
+func (o *Ops) saveNMBefore(run, card string, files map[string]snapFile) error {
+	b, err := json.Marshal(nmBefore{Run: run, Card: card, Files: files})
 	if err != nil {
 		return err
 	}
@@ -406,21 +460,21 @@ func (o *Ops) saveNMBefore(run string, files map[string]snapFile) error {
 	return writeAtomicIn(r, nmBeforeName, b, 0o600)
 }
 
-func (o *Ops) loadNMBefore() (map[string]snapFile, string, bool) {
+func (o *Ops) loadNMBefore() (nmBefore, bool) {
 	r, err := os.OpenRoot(o.pendingDir())
 	if err != nil {
-		return nil, "", false
+		return nmBefore{}, false
 	}
 	defer func() { _ = r.Close() }()
 	b, st := readNoFollow(r, nmBeforeName, 1<<20)
 	if st != fileOK {
-		return nil, "", false
+		return nmBefore{}, false
 	}
 	var nb nmBefore
-	if json.Unmarshal(b, &nb) != nil || !runIDRE.MatchString(nb.Run) {
-		return nil, "", false
+	if json.Unmarshal(b, &nb) != nil || !runIDRE.MatchString(nb.Run) || !validIfaceName(nb.Card) {
+		return nmBefore{}, false
 	}
-	return nb.Files, nb.Run, true
+	return nb, true
 }
 
 func (o *Ops) dropNMBefore() error {
@@ -435,17 +489,19 @@ func (o *Ops) dropNMBefore() error {
 	return nil
 }
 
-// recordNMChange compares the files now with before and records an item for every file the change created, edited or removed (an
-// item already there keeps its first bytes). The caller holds spanMu.
-func (o *Ops) recordNMChange(run, card string, before map[string]snapFile) error {
+// recordNMChange compares the files now with before and records an item for every file the change created, edited or removed, and
+// says how many (an item already there keeps its first bytes, unless someone changed the file since the host's last write: then the
+// bytes before this change are the base the uninstall gives back). The caller holds spanMu.
+func (o *Ops) recordNMChange(run, card string, before map[string]snapFile) (int, error) {
 	after, err := o.nmSnapshot(false)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	own, st := o.readNetOwn()
 	if st != intentOK {
-		return errors.New("ops: net-own.json cannot be read")
+		return 0, errors.New("ops: net-own.json cannot be read")
 	}
+	changed := 0
 	names := make([]string, 0, len(before)+len(after))
 	for f := range before {
 		names = append(names, f)
@@ -461,40 +517,46 @@ func (o *Ops) recordNMChange(run, card string, before map[string]snapFile) error
 		if b.SHA == a.SHA {
 			continue
 		}
+		changed++
 		it, had := own.givenFor(f)
-		if !had {
+		switch {
+		case !had:
 			if len(own.givenItems()) >= maxGivenItems {
-				return errors.New("ops: too many files recorded")
+				return changed, errors.New("ops: too many files recorded")
 			}
 			id, err := randomHex(8)
 			if err != nil {
-				return err
+				return changed, err
 			}
 			it = givenItem{ID: id, Tool: givenTool, Kind: toolNM, File: f, Card: card, ShaBefore: b.SHA, Mode: b.Mode, UID: b.UID, GID: b.GID}
 			if b.SHA == "" {
 				it.Mode, it.UID, it.GID = a.Mode, a.UID, a.GID
 			}
+		case b.SHA != it.ShaAfter:
+			// someone changed the profile since the host's last write: the give-back keeps their version
+			it.ShaBefore, it.Mode, it.UID, it.GID = b.SHA, b.Mode, b.UID, b.GID
+			o.note(api.CmdNetApply, "network_file_rebased", map[string]any{"file": f})
 		}
-		it.ShaAfter, it.State, it.Run, it.Prev = a.SHA, takenDone, run, ""
+		it.ShaAfter, it.AfterBare, it.State, it.Run, it.Prev = a.SHA, a.SHA, takenDone, run, ""
 		if !validGivenFile(f) {
 			continue
 		}
 		own.putGiven(it)
 	}
 	if err := o.storeGiven(&own); err != nil {
-		return err
+		return changed, err
 	}
 	o.pruneCopies(own.givenItems())
-	return o.dropNMBefore()
+	return changed, o.dropNMBefore()
 }
 
 // --- the uninstall gives the files back -----------------------------------------------------------------------------------------
 
 // giveBackMgmt puts back every file a management change wrote whose bytes are still the host's last write (removing one the change
-// created), drops each item, and tells NetworkManager to read its files again. Nothing is applied: the box takes its own settings
-// from its next restart. A file changed since stays for another pass; the final pass leaves it as it is, audits it and drops its
-// item. The caller holds spanMu.
-func (o *Ops) giveBackMgmt(ctx context.Context, final bool) error {
+// created) and drops each item. Nothing is applied and NetworkManager is not told: it does not watch its files (no
+// monitor-connection-files), so the running connection stays as it is, even when its profile's file goes, and the box takes its own
+// settings at its next restart. A file changed since is left as it is (audited). The caller holds spanMu.
+func (o *Ops) giveBackMgmt(_ context.Context) error {
 	own, st := o.readNetOwn()
 	if st != intentOK {
 		return nil
@@ -504,28 +566,18 @@ func (o *Ops) giveBackMgmt(ctx context.Context, final bool) error {
 		return nil
 	}
 	var errs []error
-	reloadNM := false
 	for _, it := range items {
-		if it.State != takenDone {
-			if o.fileSHA(it.File) != it.ShaAfter {
-				own.dropGiven(it.ID) // its write never reached the file
-				continue
-			}
+		if it.State != takenDone && o.fileSHA(it.File) != it.ShaAfter {
+			own.dropGiven(it.ID) // its write never reached the file
+			continue
 		}
 		err := o.giveBackOne(it)
 		switch {
-		case errors.Is(err, errChangedSince) && !final:
-			continue // kept for a later pass: the SPAN release may put the host's bytes back
 		case errors.Is(err, errChangedSince):
 			o.note(api.CmdNetApply, "network_file_not_given_back", map[string]any{"file": it.File, "why": "changed_since"})
-			own.dropGiven(it.ID)
-			continue
 		case err != nil:
 			errs = append(errs, err)
 			continue
-		}
-		if it.Kind == toolNM {
-			reloadNM = true
 		}
 		own.dropGiven(it.ID)
 	}
@@ -533,13 +585,6 @@ func (o *Ops) giveBackMgmt(ctx context.Context, final bool) error {
 		errs = append(errs, err)
 	}
 	o.pruneCopies(own.givenItems())
-	if reloadNM && o.processRuns("NetworkManager") {
-		rctx, cancel := context.WithTimeout(ctx, netStepTimeout)
-		defer cancel()
-		if err := o.nmRun(rctx, "connection", "reload"); err != nil {
-			o.log.WarnContext(ctx, "NetworkManager did not read its profiles again; it reads them at the next restart", "error", err.Error())
-		}
-	}
 	return errors.Join(errs...)
 }
 
@@ -558,11 +603,11 @@ func (o *Ops) giveBackOne(it givenItem) error {
 	}
 	defer func() { _ = r.Close() }()
 	cur, st := readNoFollow(r, name, maxGivenFile)
-	now := ""
+	now, bare := "", ""
 	if st == fileOK {
-		now = shaHex(cur)
+		now, bare = shaHex(cur), bareAfter(it.Kind, cur)
 	}
-	if st == fileBroken || now != it.ShaAfter {
+	if st == fileBroken || (now != it.ShaAfter && (st != fileOK || bare != it.afterBare())) {
 		return errChangedSince
 	}
 	if it.ShaBefore == "" {
@@ -576,6 +621,9 @@ func (o *Ops) giveBackOne(it givenItem) error {
 	if !ok {
 		o.note(api.CmdNetApply, "network_file_not_given_back", map[string]any{"file": it.File, "why": "no_copy"})
 		return nil
+	}
+	if it.Kind == toolIfupdown {
+		b = givenBack(b) // the SPAN release has taken its marker out of the file: the copy goes back the same way
 	}
 	if err := o.writeGivenFile(r, it.File, name, b, fs.FileMode(it.Mode)&fs.ModePerm, it.UID, it.GID); err != nil {
 		return err

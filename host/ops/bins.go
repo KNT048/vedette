@@ -278,6 +278,14 @@ func validateIfupdown(args []string) error {
 	return errors.New("not one card name")
 }
 
+// validateIfdown is validateIfupdown for ifdown, plus "--force -i <the trial file> <card>" (validIfdownTrial).
+func validateIfdown(args []string) error {
+	if validateIfupdown(args) == nil || validIfdownTrial(args) {
+		return nil
+	}
+	return errors.New("not one card name")
+}
+
 // validateNetplanGenerate accepts exactly "generate --root-dir <dir>"; CI tests only.
 func validateNetplanGenerate(args []string) error {
 	if len(args) != 3 || args[0] != "generate" || args[1] != "--root-dir" {
@@ -315,7 +323,7 @@ func hostBinaries(stateDir, coreUnit string, paths map[string]string, streamLimi
 		{Name: binNmcli, Path: p(binNmcli), Validate: validateNmcli, MaxOutput: 1 << 16},
 		{Name: binUdevadm, Path: p(binUdevadm), Validate: validateUdevadm, MaxOutput: 1 << 16},
 		{Name: binIfup, Path: p(binIfup), Validate: validateIfupdown, MaxOutput: 1 << 16},
-		{Name: binIfdown, Path: p(binIfdown), Validate: validateIfupdown, MaxOutput: 1 << 16},
+		{Name: binIfdown, Path: p(binIfdown), Validate: validateIfdown, MaxOutput: 1 << 16},
 		{Name: binIP, Path: p(binIP), Validate: validateIP, MaxOutput: 1 << 20},
 		{Name: binPodman, Path: p(binPodman), Validate: validatePodmanIn(stateDir), MaxOutput: maxInspectOutput},
 		{Name: binIptables, Path: p(binIptables), Validate: validateIptables, MaxOutput: 1 << 20},

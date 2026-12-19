@@ -71,7 +71,7 @@ func TestParse_RefusesBadFacts(t *testing.T) {
 	}
 }
 
-func TestProductKey(t *testing.T) {
+func TestFactProduct(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ maker, product, want string }{
 		{"HPE", "HPE Integrated Lights-Out 4 (iLO 4)", "hp|integrated lights-out 4"},
@@ -83,7 +83,7 @@ func TestProductKey(t *testing.T) {
 		{"Siemens", "SIMATIC S7-1500 Software Controller CPU 1507S F incl. SIPLUS variants for every panel", "siemens|simatic s7-1500 software controller cpu 1507s f"}, // cut at a word to 60,
 		{"", "PAN-OS", ""},
 	} {
-		got, ok := ProductKey(c.maker, c.product)
+		got, ok := FactProduct(c.maker, c.product)
 		if got != c.want || ok != (c.want != "") {
 			t.Errorf("%q %q: %q %v, want %q", c.maker, c.product, got, ok, c.want)
 		}

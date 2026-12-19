@@ -67,7 +67,7 @@ func listFacts(data []byte, s advisorySource, id string, kev map[string]bool, st
 		} else {
 			continue
 		}
-		key, ok := advisoryfacts.ProductKey(s.Vendor, withoutPlatform(product))
+		key, ok := advisoryfacts.FactProduct(s.Vendor, withoutPlatform(product))
 		if !ok {
 			st.noVersion++
 			continue

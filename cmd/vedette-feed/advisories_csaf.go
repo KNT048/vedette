@@ -78,7 +78,7 @@ type csafIdentity struct {
 	vendor, product string // as the document writes them
 	version         string // an exact version ("" for none)
 	rng             string // a version range as written ("" for none)
-	key             string // the fact's product (advisoryfacts.ProductKey)
+	key             string // the fact's product (advisoryfacts.FactProduct)
 }
 
 const (
@@ -267,7 +267,7 @@ func csafIdentify(at csafIdentity, p csafProduct, s advisorySource) csafIdentity
 	c := at
 	if p.Helper != nil {
 		if part, vendor, product, version, ok := cpeParts(p.Helper.CPE); ok && part != "" {
-			if k, ok := advisoryfacts.ProductKey(strings.ReplaceAll(vendor, "_", " "), strings.ReplaceAll(product, "_", " ")); ok {
+			if k, ok := advisoryfacts.FactProduct(strings.ReplaceAll(vendor, "_", " "), strings.ReplaceAll(product, "_", " ")); ok {
 				c.key = k
 				if version != "*" && version != "-" && version != "" && c.version == "" && c.rng == "" {
 					c.version = version
@@ -284,7 +284,7 @@ func csafIdentify(at csafIdentity, p csafProduct, s advisorySource) csafIdentity
 	if product == "" {
 		product = p.Name
 	}
-	c.key, _ = advisoryfacts.ProductKey(vendor, withoutRelease(product))
+	c.key, _ = advisoryfacts.FactProduct(vendor, withoutRelease(product))
 	return c
 }
 

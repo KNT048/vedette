@@ -28,7 +28,6 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -289,52 +288,14 @@ func NewerVersion(a, b string) bool {
 	return len(pa) > len(pb)
 }
 
-// ProductKey is a fact's product for a maker and a product as an advisory names them: the maker's brand (productid.MakerBrand), and
-// the product's words without the maker's name in front, a part in brackets ("(iLO 4)": another name of the same product) or the
-// space around them, lower case, cut at a word to MaxProduct. false when either is empty or the result does not have the fact's form.
-func ProductKey(maker, product string) (string, bool) {
-	brand := productid.MakerBrand(maker)
-	words := strings.Fields(strings.ReplaceAll(dropBrackets(product), "|", " "))
-	spellings := append(productid.MakerSpellings(maker), productid.Norm(maker), productid.NormVendor(maker))
-	for k := len(words) - 1; k >= 1; k-- { // the longest run of first words that spells the maker ("Hewlett Packard Enterprise")
-		if n := productid.Norm(strings.Join(words[:k], " ")); n != "" && slices.Contains(spellings, n) {
-			words = words[k:]
-			break
-		}
-	}
-	name := strings.ToLower(strings.Join(words, " "))
-	if slices.Contains(spellings, productid.Norm(name)) { // the maker's name alone names no product
-		return "", false
-	}
-	for len(brand)+1+len(name) > MaxProduct { // a long name is cut at a word: a name key of its first words still names the product
-		i := strings.LastIndexByte(name, ' ')
-		if i <= 0 {
-			return "", false
-		}
-		name = name[:i]
-	}
-	k := brand + "|" + name
-	if brand == "" || name == "" || !productRE.MatchString(k) {
+// FactProduct is a fact's product for a maker and a product as an advisory names them (productid.MakerProductKey, at most MaxProduct
+// bytes); false when there is none or it does not have the fact's form.
+func FactProduct(maker, product string) (string, bool) {
+	k := productid.MakerProductKey(maker, product, MaxProduct)
+	if k == "" || !productRE.MatchString(k) {
 		return "", false
 	}
 	return k, true
-}
-
-// dropBrackets is s without its parts in round brackets.
-func dropBrackets(s string) string {
-	var b strings.Builder
-	depth := 0
-	for _, r := range s {
-		switch {
-		case r == '(':
-			depth++
-		case r == ')' && depth > 0:
-			depth--
-		case depth == 0:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }
 
 func clip(s string) string {

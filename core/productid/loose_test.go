@@ -29,6 +29,10 @@ func TestMakerKey_EverySpellingOfOneMakerIsOne(t *testing.T) {
 		{"Zoom Communications, Inc.", "zoom"},
 		{"WireGuard LLC", "wireguard"},
 		{"Brother", "brotherindustries"},
+		{"Zoom Video Communications, Inc.", "zoom"},
+		{"Western Digital", "westerndigital"},
+		{"Western Digital Technologies, Inc.", "western_digital"},
+		{"Advanced Micro Devices, Inc.", "amd"},
 		{"Brother Industries, Ltd.", "brother_industries"},
 		{"sudo_project", "Sudo"},
 		{"Fortinet", "fortinet"},
@@ -71,6 +75,12 @@ func TestLooseKey_OneProductHoweverEachListWritesIt(t *testing.T) {
 		{"hp", "integrated lights-out 4 firmware", "hp", "integrated_lights-out_4"},
 		{"Net-SNMP 5.7.0", "Net-SNMP 5.7.0", "net-snmp", "net-snmp"},
 		{"PCRE", "PCRE2", "pcre", "pcre2"},
+		{"Hewlett Packard Enterprise", "HPE OneView", "hpe", "oneview"},
+		{"Hewlett Packard Enterprise", "HPE OneView", "hpe", "hpe_oneview"},
+		{"HPE", "HPE iLO Amplifier Pack", "hpe", "ilo_amplifier_pack"},
+		{"Hewlett Packard Enterprise", "HPE Smart Storage Administrator", "hp", "smart_storage_administrator"},
+		{"Ubiquiti Inc.", "UBNT Discovery Tool", "ubiquiti", "discovery_tool"},
+		{"Ubiquiti Inc.", "UniFi Network", "ui", "unifi_network"},
 		{"Python Software Foundation", "Python 3.13", "python", "python"},
 		{"kernel.org", "util-linux", "kernel", "util-linux"},
 		{"Microsoft Corporation", "Microsoft.WindowsNotepad", "microsoft", "windows_notepad"},
@@ -92,6 +102,7 @@ func TestLooseKey_AnotherWordIsAnotherProduct(t *testing.T) {
 		{"Fortinet", "FortiOS", "Fortra", "FortiOS"},
 		{"PCRE", "PCRE2", "pcre", "pcre"},
 		{"PCRE", "PCRE2", "pcre", "2"},
+		{"HP Inc.", "HPE OneView", "hp", "eoneview"},
 	} {
 		if a, b := LooseKey(tc.v1, tc.p1), LooseKey(tc.v2, tc.p2); a == b {
 			t.Errorf("%q %q and %q %q are both %q: want two", tc.v1, tc.p1, tc.v2, tc.p2, a)

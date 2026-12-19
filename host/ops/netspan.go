@@ -588,6 +588,7 @@ func spanRefusal(block, card string) *server.Refusal {
 }
 
 func (o *Ops) runNetSpan(ctx context.Context, rc *server.RunContext, a api.NetSpanArgs) (any, error) {
+	defer o.settleNetReads(ctx) // after the unlock: GET net serves the owner this run made
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
 	defer o.forgetOwners()

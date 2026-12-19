@@ -759,7 +759,8 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 	if fs != fileOK || shaHex(text) != p.NewSHA || !ok {
 		return errToolInvalid
 	}
-	defer o.forgetOwners() // runs after the unlock below: GET net reads the profile this change wrote
+	defer o.settleNetReads(ctx) // after the unlock below: GET net serves the profile this change wrote
+	defer o.forgetOwners()
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
 	if p.Tool == toolIfupdown {

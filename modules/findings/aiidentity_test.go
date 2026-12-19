@@ -2,7 +2,6 @@ package findings
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -22,7 +21,8 @@ type fakeIdentifier struct {
 	private  []string
 	examples map[string]string // ExampleCVE's answer by "kind:vendor:product"
 	sent     []IdentifyRequest
-	reports  []int // every ReportPending, in order
+	reports  []int       // every ReportPending, in order
+	asks     *fakeLedger // the ai module's ledger the calls go through (nil: none)
 }
 
 func (f *fakeIdentifier) ReportPending(calls int) { f.reports = append(f.reports, calls) }
@@ -35,16 +35,28 @@ func (f *fakeIdentifier) ExampleCVE(_ context.Context, kind, vendor, product str
 	return f.examples[kind+":"+vendor+":"+product], nil
 }
 
-func (f *fakeIdentifier) Identify(_ context.Context, _ string, req IdentifyRequest) (IdentifyAnswer, error) {
+func (f *fakeIdentifier) Identify(_ context.Context, actor string, req IdentifyRequest) (ans IdentifyAnswer, err error) {
+	if f.asks != nil {
+		for _, it := range req.Items {
+			if err := f.asks.ask(AskKindSoftware, it.Ask, actor != SystemUser); err != nil {
+				return IdentifyAnswer{}, err
+			}
+		}
+		defer func() {
+			for _, it := range req.Items {
+				f.asks.settleIn(AskKindSoftware, it.Ask, err, len(req.Items))
+			}
+		}()
+	}
 	f.sent = append(f.sent, req)
 	if f.err != nil {
 		return IdentifyAnswer{}, f.err
 	}
 	if f.failing > 0 {
 		f.failing--
-		return IdentifyAnswer{}, errors.New("ai: the answer does not match the expected format")
+		return IdentifyAnswer{}, &ItemRefused{Reason: "The AI answered, but not in the format Vedette needs.", Systemic: true}
 	}
-	ans := IdentifyAnswer{Model: "test-model", ActivityID: "act-1"}
+	ans = IdentifyAnswer{Model: "test-model", ActivityID: "act-1"}
 	for _, it := range req.Items {
 		c, r := f.choose(it)
 		m := MatchExact
@@ -108,9 +120,9 @@ func identityWorld(t *testing.T) (*env, *fakeChecker, *fakeIdentifier) {
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	fc := &fakeChecker{budget: ReadBudget{Auto: true}}
+	fc := &fakeChecker{budget: ReadBudget{Auto: true}, asks: newFakeLedger(e.svc.now)}
 	e.svc.SetChecker(fc)
-	fi := &fakeIdentifier{
+	fi := &fakeIdentifier{asks: fc.asks,
 		products: []CatalogueName{
 			{Vendor: "acme", Product: "widget_studio", CVEs: 2},
 			{Vendor: "acme", Product: "widget_cloud", CVEs: 4},
@@ -229,8 +241,8 @@ func TestAIIdentity_AChoiceNotOfferedIsIgnored(t *testing.T) {
 	}
 }
 
-// None and unsure decide nothing: no finding, the line stays none in the coverage, and the AI is asked again only when a new candidate
-// enters the top 5 and the answer is at least 7 days old, or after 30 days.
+// None and unsure decide nothing: no finding, the line stays none in the coverage, and the answer stands: a new candidate in the
+// catalogue and the answer's age ask nothing (a person's rejection of a product, or a new name, is a new input).
 func TestAIIdentity_NoneOrUnsureDecidesNothing(t *testing.T) {
 	t.Parallel()
 	for _, choice := range []string{ChoiceNone, ChoiceUnsure} {
@@ -252,20 +264,14 @@ func TestAIIdentity_NoneOrUnsureDecidesNothing(t *testing.T) {
 			if len(fi.sent) != 1 {
 				t.Errorf("asked %d times with the same candidates", len(fi.sent))
 			}
-			fi.products = append(fi.products, CatalogueName{Vendor: "acme", Product: "widget_studio_pro", CVEs: 1}) // a new candidate in the top 5
-			runIdentify(t, e)
-			if len(fi.sent) != 1 {
-				t.Errorf("asked %d times: a new candidate asks again only once the answer is 7 days old", len(fi.sent))
-			}
-			e.advance(8 * 24 * time.Hour)
-			runIdentify(t, e)
-			if len(fi.sent) != 2 {
-				t.Errorf("asked %d times: a new candidate in the top 5 asks again after 7 days", len(fi.sent))
-			}
-			e.advance(31 * 24 * time.Hour)
-			runIdentify(t, e)
-			if len(fi.sent) != 3 {
-				t.Errorf("asked %d times: an answer of none or unsure is checked again after 30 days", len(fi.sent))
+			// the catalogue moving (a new candidate in the top 5) and the answer's age ask nothing: the answer stands for the name
+			fi.products = append(fi.products, CatalogueName{Vendor: "acme", Product: "widget_studio_pro", CVEs: 1})
+			for _, wait := range []time.Duration{0, 8 * 24 * time.Hour, 31 * 24 * time.Hour} {
+				e.advance(wait)
+				runIdentify(t, e)
+				if len(fi.sent) != 1 {
+					t.Fatalf("asked %d times after %v: an answer of %s is asked once", len(fi.sent), wait, choice)
+				}
 			}
 		})
 	}
@@ -580,8 +586,8 @@ func moreWidgets(t *testing.T, e *env) {
 	}
 }
 
-// A call that fails after reaching the provider (an answer outside the schema, a provider error) does not stop the identification: its
-// names wait a day and the next names are asked; the same batch is not sent again every hour.
+// A call whose answer is outside the schema does not stop the identification: its names wait a day and the next names are asked; the
+// same batch is not sent again every hour, and the next day each of its names is asked once more alone (the ai module's ledger).
 func TestAIIdentity_AFailedBatchWaitsADayAndThePassGoesOn(t *testing.T) {
 	t.Parallel()
 	e, _, fi := identityWorld(t)
@@ -599,10 +605,16 @@ func TestAIIdentity_AFailedBatchWaitsADayAndThePassGoesOn(t *testing.T) {
 	if len(fi.sent) != 2 {
 		t.Errorf("%d calls: the failed batch was sent again within the day", len(fi.sent))
 	}
+	// the next day each name of the failed batch is asked once more in a call of its own: one name may have caused it
 	e.advance(24 * time.Hour)
 	runIdentify(t, e)
-	if len(fi.sent) != 3 || len(fi.sent[2].Items) != 5 {
-		t.Errorf("%d calls: the failed names are asked again the next day", len(fi.sent))
+	if len(fi.sent) != 7 || slices.ContainsFunc(fi.sent[2:], func(r IdentifyRequest) bool { return len(r.Items) != 1 }) {
+		t.Errorf("%d calls: the failed names are asked again the next day, each alone", len(fi.sent))
+	}
+	e.advance(48 * time.Hour)
+	runIdentify(t, e)
+	if len(fi.sent) != 7 {
+		t.Errorf("%d calls: a name asked alone is not asked a third time", len(fi.sent))
 	}
 }
 

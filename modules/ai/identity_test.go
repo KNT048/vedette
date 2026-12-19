@@ -21,7 +21,7 @@ func TestIdentifyProducts_OneCallSharesTheDailyReads(t *testing.T) {
 	a.addMemory("Our core router CORE-RTR-01 runs Junos OS 21.4R3-S6 at 10.20.0.1")
 	a.fake.setAnswer(`{"items":[{"index":1,"choice":"c1","match":"exact","reason":"Same publisher and name."}]}`)
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":2}`, 200, "")
-	ans, err := a.svc.IdentifyProducts(a.ctx(), "system", identifyItems())
+	ans, err := a.svc.IdentifyProducts(a.ctx(), "system", askItems(identifyItems()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestIdentifyProducts_OneCallSharesTheDailyReads(t *testing.T) {
 		t.Errorf("daily reads %+v: the identification counts as one automatic read, and may use half of them", st)
 	}
 	sent := len(a.fake.reqs)
-	if _, err := a.svc.IdentifyProducts(a.ctx(), "system", identifyItems()); err == nil || !strings.Contains(err.Error(), "used up") {
+	if _, err := a.svc.IdentifyProducts(a.ctx(), "system", askItems(identifyItems())); err == nil || !strings.Contains(err.Error(), "used up") {
 		t.Errorf("an identification past its half of the daily number: %v, want budget_reached", err)
 	}
 	if len(a.fake.reqs) != sent {
@@ -57,7 +57,7 @@ func TestIdentifyProducts_AFailedCallCountsTowardTheDailyReads(t *testing.T) {
 	a.withProfile()
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":10}`, 200, "")
 	a.fake.setAnswer(`{"items":[{"index":1,"choice":"c1","match":"maybe","reason":"x"}]}`)
-	if _, err := a.svc.IdentifyProducts(a.ctx(), "system", identifyItems()); err == nil {
+	if _, err := a.svc.IdentifyProducts(a.ctx(), "system", askItems(identifyItems())); err == nil {
 		t.Fatal("an answer outside the schema was accepted")
 	}
 	if st := a.svc.AutoReadState(a.ctx()); st.Used != 1 || st.IdentifyUsed != 1 {

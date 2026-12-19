@@ -279,7 +279,7 @@ func TestResearch_AutomaticHasItsSwitchAndShare(t *testing.T) {
 	a.fake.research = la.answer
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"research_share":1}`, 200, "")
 	a.fake.usageIn = 0
-	if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
+	if _, err := a.svc.Research(a.ctx(), "system", withAsk(researchReq)); err != nil {
 		t.Fatal(err)
 	}
 	// 1 % of 6,000,000 is 60,000 tokens; each call spends 1,100: push past it with person's calls
@@ -290,7 +290,7 @@ func TestResearch_AutomaticHasItsSwitchAndShare(t *testing.T) {
 		}
 	}
 	n := len(la.calls)
-	if _, err := a.svc.Research(a.ctx(), "system", researchReq); err == nil || !strings.Contains(err.Error(), "research share") {
+	if _, err := a.svc.Research(a.ctx(), "system", withAsk(researchReq)); err == nil || !strings.Contains(err.Error(), "research share") {
 		t.Errorf("past the share: %v", err)
 	}
 	if len(la.calls) != n {
@@ -301,7 +301,7 @@ func TestResearch_AutomaticHasItsSwitchAndShare(t *testing.T) {
 		t.Errorf("config %v", m)
 	}
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":false}`, 200, "")
-	if _, err := a.svc.Research(a.ctx(), "system", researchReq); err == nil || !strings.Contains(err.Error(), "switched off") {
+	if _, err := a.svc.Research(a.ctx(), "system", withAsk(researchReq)); err == nil || !strings.Contains(err.Error(), "switched off") {
 		t.Errorf("switched off: %v", err)
 	}
 }
@@ -320,7 +320,7 @@ func TestResearch_PublicTextOnlyAndTheCustomersHooks(t *testing.T) {
 	req := researchReq
 	req.Pages = []ai.RefPage{{URL: "https://www.kb.cert.org/vuls/id/644655", Status: "ok", Text: page}}
 	req.Excerpts = []ai.RefExcerpt{{Source: 1, URL: req.Pages[0].URL, Text: page}}
-	if _, err := a.svc.Research(a.ctx(), "system", req); err != nil {
+	if _, err := a.svc.Research(a.ctx(), "system", withAsk(req)); err != nil {
 		t.Fatalf("a public page was refused: %v", err)
 	}
 	sent := a.fake.reqs[len(a.fake.reqs)-1]
@@ -338,11 +338,11 @@ func TestResearch_PublicTextOnlyAndTheCustomersHooks(t *testing.T) {
 	n := len(a.fake.reqs)
 	idReq := req
 	idReq.Product = "Widget 079201234567"
-	if _, err := a.svc.Research(a.ctx(), "system", idReq); err == nil || !strings.Contains(err.Error(), "ID number") {
+	if _, err := a.svc.Research(a.ctx(), "system", withAsk(idReq)); err == nil || !strings.Contains(err.Error(), "ID number") {
 		t.Errorf("an ID number in the product asked about: %v, want the call stopped", err)
 	}
 	a.addBlockHook("No VU notes", "before_ai", "VU#644655")
-	if _, err := a.svc.Research(a.ctx(), "system", req); err == nil || !strings.Contains(err.Error(), "hook") {
+	if _, err := a.svc.Research(a.ctx(), "system", withAsk(req)); err == nil || !strings.Contains(err.Error(), "hook") {
 		t.Errorf("a customer's hook matching the page: %v, want the call stopped", err)
 	}
 	if len(a.fake.reqs) != n {
@@ -359,7 +359,7 @@ func TestResearch_AutomaticPaceAndDailyNumber(t *testing.T) {
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":150000000,"redact_pii":true,"auto_read":true,"daily_reads":45,"repeat_limit":null}`, 200, "")
 	var at []time.Time
 	for i := range 45 {
-		if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
+		if _, err := a.svc.Research(a.ctx(), "system", withAsk(researchReq)); err != nil {
 			t.Fatalf("automatic call %d: %v", i+1, err)
 		}
 		at = append(at, a.clock.Now())
@@ -375,7 +375,7 @@ func TestResearch_AutomaticPaceAndDailyNumber(t *testing.T) {
 		}
 	}
 	n := len(la.calls)
-	if _, err := a.svc.Research(a.ctx(), "system", researchReq); err == nil || !strings.Contains(err.Error(), "used up") {
+	if _, err := a.svc.Research(a.ctx(), "system", withAsk(researchReq)); err == nil || !strings.Contains(err.Error(), "used up") {
 		t.Errorf("past the daily number: %v", err)
 	}
 	if len(la.calls) != n {
@@ -788,12 +788,12 @@ func TestResearch_AutomaticKeepsToItsShareOfTheHour(t *testing.T) {
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":150000000,"redact_pii":true,"repeat_limit":null,"hourly_limit":100000}`, 200, "")
 	start := a.clock.Now()
 	for i := range 4 {
-		if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
+		if _, err := a.svc.Research(a.ctx(), "system", withAsk(researchReq)); err != nil {
 			t.Fatalf("automatic research %d: %v", i+1, err)
 		}
 	}
 	n := calls
-	_, err := a.svc.Research(a.ctx(), "system", researchReq)
+	_, err := a.svc.Research(a.ctx(), "system", withAsk(researchReq))
 	e, ok := apierr.As(err)
 	if !ok || e.Code != "rate_limited" || !strings.Contains(e.Message, "hourly") {
 		t.Fatalf("past the hour's share: %v", err)
@@ -813,7 +813,7 @@ func TestResearch_AutomaticKeepsToItsShareOfTheHour(t *testing.T) {
 		t.Errorf("background jobs paused: %v", m["paused"])
 	}
 	a.clock.Add(time.Hour)
-	if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
+	if _, err := a.svc.Research(a.ctx(), "system", withAsk(researchReq)); err != nil {
 		t.Errorf("an hour later the automatic research is still refused: %v", err)
 	}
 }

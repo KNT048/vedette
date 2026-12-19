@@ -51,7 +51,7 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileRaisesANotice(t *testing.T
 	id := a.withProfile()
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":200}`, 200, "")
 	a.fake.setAnswer(`{"items":[{"index":1,"choice":"c1","match":"exact","reason":"Same publisher and name."}]}`)
-	if _, err := a.svc.IdentifyProducts(a.ctx(), "system", distinctItems(1)); err != nil {
+	if _, err := a.svc.IdentifyProducts(a.ctx(), "system", askItems(distinctItems(1))); err != nil {
 		t.Fatal(err)
 	}
 	health := func() map[string]any {
@@ -70,9 +70,10 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileRaisesANotice(t *testing.T
 	}
 	var alerts []sentAlert
 	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrServer, Status: 524, Message: "the gateway in front of the provider stopped waiting for its answer (HTTP 524)"})
-	for range 3 {
-		a.clock.Add(61 * time.Second) // a minute apart: the pace of the automatic work
-		if _, err := a.svc.IdentifyProducts(a.ctx(), "system", distinctItems(2)); err == nil {
+	// a minute apart (the pace of the automatic work), then past the hold a provider's refusal puts on the background calls
+	for _, gap := range []time.Duration{61 * time.Second, 16 * time.Minute, 61 * time.Minute} {
+		a.clock.Add(gap)
+		if _, err := a.svc.IdentifyProducts(a.ctx(), "system", askItems(distinctItems(2))); err == nil {
 			t.Fatal("the provider failed; the call must fail")
 		}
 	}
@@ -85,19 +86,20 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileRaisesANotice(t *testing.T
 	if last := rows[len(rows)-1]; last.Profile != "Claude" {
 		t.Fatalf("the failed call's row must name the profile that failed: %+v", last)
 	}
-	// the notice: a service with Alert wired, its own requests (a restart starts the health empty: nothing to tell yet)
+	// the notice: a service with Alert wired, its own requests (a restart starts the health empty: nothing to tell yet); a person's
+	// calls, which the hold a provider's refusal puts on the background calls does not stop
 	svc, watch := alertingService(t, a, &alerts)
 	if err := watch(a.ctx()); err != nil || len(alerts) != 0 {
 		t.Fatalf("no request since it started: no notice: %v %+v", err, alerts)
 	}
 	a.fake.failWith("Claude", nil)
-	if _, err := svc.IdentifyProducts(a.ctx(), "system", distinctItems(3)); err != nil {
+	if _, err := svc.IdentifyProducts(a.ctx(), "ops@example.com", distinctItems(3)); err != nil {
 		t.Fatal(err)
 	}
 	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrServer, Status: 524})
 	for range 3 {
 		a.clock.Add(61 * time.Second)
-		_, _ = svc.IdentifyProducts(a.ctx(), "system", distinctItems(4))
+		_, _ = svc.IdentifyProducts(a.ctx(), "ops@example.com", distinctItems(4))
 	}
 	if err := watch(a.ctx()); err != nil || len(alerts) != 0 {
 		t.Fatalf("an answer in the last hour: no notice: %v %+v", err, alerts)
@@ -105,7 +107,7 @@ func TestProfileHealthTellsRealCallsAndAFailingProfileRaisesANotice(t *testing.T
 	a.clock.Add(55 * time.Minute) // the answer leaves the hour
 	for range 3 {
 		a.clock.Add(61 * time.Second)
-		_, _ = svc.IdentifyProducts(a.ctx(), "system", distinctItems(5))
+		_, _ = svc.IdentifyProducts(a.ctx(), "ops@example.com", distinctItems(5))
 	}
 	if err := watch(a.ctx()); err != nil || len(alerts) != 1 {
 		t.Fatalf("every request of the hour failed: one notice: %v %+v", err, alerts)

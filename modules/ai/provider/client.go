@@ -195,7 +195,11 @@ func (h *httpClient) send(ctx context.Context, path, accept string, headers map[
 func (h *httpClient) readAll(ctx context.Context, resp *http.Response) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(resp.Body, h.maxBody+1))
 	if err != nil {
-		return nil, h.transportErr(ctx, err)
+		err = h.transportErr(ctx, err)
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			markStarted(err) // the answer had begun when the connection broke
+		}
+		return nil, err
 	}
 	if int64(len(data)) > h.maxBody {
 		return nil, newErr(ErrTooLarge, resp.StatusCode, fmt.Sprintf("more than %d bytes", h.maxBody), h.key)

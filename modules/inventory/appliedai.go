@@ -48,6 +48,26 @@ type DeviceReader interface {
 	Forget(ctx context.Context, keep []string) error
 }
 
+// AskQuery is one text's question in the ai module's ledger of the questions the box asks by itself: Item the text's hash, Print what
+// the reading reads beyond the text (textPrint), Have whether the kept reading was made for this print.
+type AskQuery struct {
+	Item, Print string
+	Have        bool
+}
+
+// AskState is how a text's question stands in the ledger: due, known (asked before, for any print), and whether to ask it alone.
+type AskState struct{ Known, Due, Alone bool }
+
+// AskLedger is the ledger as the AI layer uses it; a DeviceReader that has one implements it (the binary's adapter). Without it a text
+// is asked when it has no reading made for its print, and a failed call is not remembered.
+type AskLedger interface {
+	AskStates(ctx context.Context, qs []AskQuery) (map[string]AskState, error)
+	// AskAdopt records each text as answered by the reading kept for it, without asking (a reading from before the ledger).
+	AskAdopt(ctx context.Context, qs []AskQuery) error
+	// AskDone records that the readings of the texts were kept.
+	AskDone(ctx context.Context, qs []AskQuery) error
+}
+
 // ErrReadsUsedUp marks a Read refused because today's automatic AI reads, or the identifications' share of them, ran out (the reader
 // wraps it): the texts of the call stay pending. Any other stop (the AI unavailable or unreachable, the pass's time up) leaves none.
 var ErrReadsUsedUp = errors.New("inventory: today's automatic AI reads are used up")
@@ -60,6 +80,7 @@ type TextAsk struct {
 	Index      int
 	Kind, Text string
 	Candidates []TextCandidate
+	Ask        *AskQuery // the text's question in the ledger (never sent)
 }
 
 // TextReading is the AI's reading of one text, checked against it: Product is a candidate's id or "".
@@ -83,11 +104,9 @@ func (s *Service) SetDeviceReader(r DeviceReader) { s.reader = r }
 
 // The limits of the AI's reading of device texts.
 const (
-	readTextsPerCall = 5                   // the texts of one call
-	readCallsPerRun  = 4                   // the calls of one pass
-	readRecheck      = 30 * 24 * time.Hour // a reading that gives nothing is asked again after this
-	readFailedWait   = 24 * time.Hour      // the texts of a call that failed wait this long
-	readFailStreak   = 3                   // failed calls in a row that end the pass's asking
+	readTextsPerCall = 5 // the texts of one call
+	readCallsPerRun  = 4 // the calls of one pass
+	readFailStreak   = 3 // failed calls in a row that end the pass's asking
 	readCandidateMax = 20
 )
 
@@ -112,7 +131,8 @@ type readText struct {
 	hash, kind, text string
 	holders          []string
 	cands            []TextCandidate
-	set              string
+	q                AskQuery // the text's question (textPrint)
+	alone            bool     // a call of its own: a batch it was in was refused in a way one text may cause
 }
 
 // AIIdentityPass is the job "ai-identity". With the source switched off, or the AI's values not to be held (no AI layer, the AI module
@@ -319,23 +339,25 @@ func groupTexts(devs []readDevice) []*readText {
 	return out
 }
 
-// dueTexts are the texts to ask the AI about, the texts the most devices keep first. A text waits after a failed call, is never asked
-// again when every device that keeps it rejected every value its reading gives, and is not sent when today's redaction with the names
-// of a device that keeps it would change it.
+// dueTexts are the texts to ask the AI about, the texts the most devices keep first: a text is asked once for its print (textPrint: the
+// products every device that keeps it rejected), so a reading that told nothing is final until a person rejects or restores a value or
+// the text changes, and a failed call waits as the ai module's ledger says (a restart asks nothing again). A text is never asked again
+// when every device that keeps it rejected every value its reading gives, and is not sent when today's redaction with the names of a
+// device that keeps it would change it.
 func (s *Service) dueTexts(ctx context.Context, texts []*readText, kept map[string]KeptReading, rejected map[string]map[[2]string]bool) ([]*readText, error) {
-	now := s.clock().UTC()
 	var may []*readText
 	for _, t := range texts {
-		if s.readWaiting(t.hash, now) {
+		k, ok := kept[t.hash]
+		if ok && everyValueRejected(k, t, rejected) {
 			continue
 		}
-		if k, ok := kept[t.hash]; ok && everyValueRejected(k, t, rejected) {
-			continue
-		}
+		pr := textPrint(t.holders, rejected)
+		t.q = AskQuery{Item: t.hash, Print: pr, Have: ok && k.Set == textTag(pr)}
 		may = append(may, t)
 	}
-	if len(may) == 0 {
-		return nil, nil
+	may, err := s.askable(ctx, may, kept)
+	if err != nil || len(may) == 0 {
+		return nil, err
 	}
 	words := make([]string, len(may))
 	for i, t := range may {
@@ -350,9 +372,7 @@ func (s *Service) dueTexts(ctx context.Context, texts []*readText, kept map[stri
 		if i < len(cands) {
 			t.cands = withoutRejectedLines(cands[i], t.holders, rejected)
 		}
-		t.set = candidateSet(t.cands)
-		k, ok := kept[t.hash]
-		if !readDue(k, ok, t.set, now) || !s.sendable(ctx, t) {
+		if !s.sendable(ctx, t) {
 			continue
 		}
 		due = append(due, t)
@@ -363,13 +383,82 @@ func (s *Service) dueTexts(ctx context.Context, texts []*readText, kept map[stri
 	return due, nil
 }
 
+// askable is the texts of may the ledger lets the box ask now; a text with a reading kept before the ledger is adopted, not asked.
+// Without a ledger: the texts with no reading made for their print.
+func (s *Service) askable(ctx context.Context, may []*readText, kept map[string]KeptReading) ([]*readText, error) {
+	l, _ := s.reader.(AskLedger)
+	if l == nil {
+		return slices.DeleteFunc(may, func(t *readText) bool { return t.q.Have }), nil
+	}
+	qs := make([]AskQuery, len(may))
+	for i, t := range may {
+		qs[i] = t.q
+	}
+	states, err := l.AskStates(ctx, qs)
+	if err != nil {
+		return nil, err
+	}
+	var adopt []AskQuery
+	var tagged []KeptReading
+	out := may[:0]
+	for _, t := range may {
+		st := states[t.hash]
+		k, found := kept[t.hash]
+		switch {
+		case !st.Known && found && !strings.HasPrefix(k.Set, "p1:"):
+			// a reading from before the ledger stands for this text, and is tagged with its print so the next pass holds it as such
+			adopt = append(adopt, t.q)
+			k.Set = textTag(t.q.Print)
+			kept[t.hash] = k
+			tagged = append(tagged, k)
+		case st.Due:
+			t.alone = st.Alone
+			out = append(out, t)
+		}
+	}
+	if err := l.AskAdopt(ctx, adopt); err != nil {
+		return nil, err
+	}
+	if len(tagged) > 0 {
+		if err := s.reader.Keep(ctx, tagged); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// textPrint is the fingerprint of what the reading of a text reads beyond the text: the values every device that keeps it said "Not
+// this" of (an undone one gives the earlier print back). The catalogue's candidates moving with the feeds and the reading's age are
+// no new input.
+func textPrint(holders []string, rejected map[string]map[[2]string]bool) string {
+	var common []string
+	for i, h := range holders {
+		var mine []string
+		for k := range rejected[h] {
+			mine = append(mine, k[0]+"="+k[1])
+		}
+		if i == 0 {
+			common = mine
+			continue
+		}
+		common = slices.DeleteFunc(common, func(c string) bool { return !slices.Contains(mine, c) })
+	}
+	slices.Sort(common)
+	h := sha256.Sum256([]byte("dt1\x1f" + strings.Join(common, "\x1f")))
+	return hex.EncodeToString(h[:])
+}
+
+// textTag is how a kept reading names the print it was read for (KeptReading.Set).
+func textTag(input string) string { return "p1:" + input[:32] }
+
 // readCalls is the calls n texts due need, readTextsPerCall a call, at most one pass's (readCallsPerRun): a larger backlog is reported
 // again by every pass, so the reads held for it never exceed what the next pass can use.
 func readCalls(n int) int { return min((n+readTextsPerCall-1)/readTextsPerCall, readCallsPerRun) }
 
 // askTexts asks the AI about the texts due (dueTexts), at most readCallsPerRun calls of readTextsPerCall texts, and keeps each answer
 // (in kept too). A call refused for its text or answer is asked again one text a call in the same pass (the daily share still holds
-// every call), so one bad text does not hold the others back; a text of a call that failed otherwise waits a day. The AI unavailable, a
+// every call), so one bad text does not hold the others back; a text of a call that failed otherwise waits as the ai module's ledger
+// says (each text of a batch answered out of format: alone, a day later). The AI unavailable, a
 // budget reached or the pass's time up ends the asking; what was kept stays. At the end it reports the calls the texts not taken by a
 // call still need: none when the asking stopped for anything but today's reads (ErrReadsUsedUp), so an AI that cannot run holds no
 // read of the other jobs.
@@ -380,8 +469,18 @@ func (s *Service) askTexts(ctx context.Context, due []*readText, kept map[string
 		due = due[:readCallsPerRun*readTextsPerCall]
 	}
 	var queue [][]*readText
-	for i := 0; i < len(due); i += readTextsPerCall {
-		queue = append(queue, due[i:min(i+readTextsPerCall, len(due))])
+	var cur []*readText
+	for _, t := range due {
+		if t.alone { // a batch it was in was refused: it is asked alone, so one text does not hold the others back
+			queue = append(queue, []*readText{t})
+			continue
+		}
+		if cur = append(cur, t); len(cur) == readTextsPerCall {
+			queue, cur = append(queue, cur), nil
+		}
+	}
+	if len(cur) > 0 {
+		queue = append(queue, cur)
 	}
 	defer func() { // the texts no call took: still pending
 		left := beyond
@@ -396,7 +495,7 @@ func (s *Service) askTexts(ctx context.Context, due []*readText, kept map[string
 		queue = queue[1:]
 		items := make([]TextAsk, len(batch))
 		for j, t := range batch {
-			items[j] = TextAsk{Index: j + 1, Kind: t.kind, Text: t.text, Candidates: t.cands}
+			items[j] = TextAsk{Index: j + 1, Kind: t.kind, Text: t.text, Candidates: t.cands, Ask: &t.q}
 		}
 		readings, err := s.reader.Read(ctx, items)
 		if err != nil {
@@ -409,11 +508,11 @@ func (s *Service) askTexts(ctx context.Context, due []*readText, kept map[string
 				}
 				return nil
 			}
-			hook, refused := readRefused(err)
+			hook, _ := readRefused(err)
 			if !hook { // a hook's block says nothing of whether the AI can read: it does not count toward the streak
 				streak++
 			}
-			if refused && len(batch) > 1 { // one text may be the cause: each is asked alone, now, and only one refused alone waits
+			if hook && len(batch) > 1 { // one text may be the cause (nothing was sent): each is asked alone, now, and only one refused alone waits
 				s.log.InfoContext(ctx, "inventory: a reading of device texts was refused; its texts are asked one at a time", "texts", len(batch), "error", err)
 				singles := make([][]*readText, len(batch))
 				for j, t := range batch {
@@ -421,8 +520,8 @@ func (s *Service) askTexts(ctx context.Context, due []*readText, kept map[string
 				}
 				queue = append(singles, queue...)
 			} else {
-				s.readFail(batch, now.Add(readFailedWait))
-				s.log.WarnContext(ctx, "inventory: a reading of device texts failed; its texts wait a day", "texts", len(batch), "error", err)
+				// the ai module's ledger keeps when its texts are asked again (an answer out of format of a batch: each alone, a day later)
+				s.log.WarnContext(ctx, "inventory: a reading of device texts failed; the AI module keeps when its texts are asked again", "texts", len(batch), "error", err)
 			}
 			if streak >= readFailStreak {
 				return nil
@@ -434,6 +533,15 @@ func (s *Service) askTexts(ctx context.Context, due []*readText, kept map[string
 		if err := s.reader.Keep(ctx, got); err != nil {
 			return err
 		}
+		if l, ok := s.reader.(AskLedger); ok {
+			qs := make([]AskQuery, len(batch))
+			for j, t := range batch {
+				qs[j] = t.q
+			}
+			if err := l.AskDone(ctx, qs); err != nil {
+				s.log.WarnContext(ctx, "inventory: recording kept readings of device texts failed", "error", err)
+			}
+		}
 		for _, k := range got {
 			kept[k.Hash] = k
 		}
@@ -442,7 +550,7 @@ func (s *Service) askTexts(ctx context.Context, due []*readText, kept map[string
 }
 
 // keptFrom is what is kept of the readings of a batch: a text the answer has no reading of is kept as one that tells nothing (asked
-// again after readRecheck), a chosen product by the candidate's "vendor:product".
+// asked again only for a new input), a chosen product by the candidate's "vendor:product".
 func keptFrom(batch []*readText, readings []TextReading, now time.Time) []KeptReading {
 	by := map[int]TextReading{}
 	for _, r := range readings {
@@ -452,9 +560,9 @@ func keptFrom(batch []*readText, readings []TextReading, now time.Time) []KeptRe
 	}
 	out := make([]KeptReading, len(batch))
 	for j, t := range batch {
-		k := KeptReading{Hash: t.hash, Set: t.set, At: now, CannotTell: true, Confidence: "low"}
+		k := KeptReading{Hash: t.hash, Set: textTag(t.q.Print), At: now, CannotTell: true, Confidence: "low"}
 		if r, ok := by[j+1]; ok {
-			k = KeptReading{Hash: t.hash, Set: t.set, At: now, CannotTell: r.CannotTell, Maker: r.Maker, Model: r.Model, Version: r.Version, Confidence: r.Confidence}
+			k = KeptReading{Hash: t.hash, Set: textTag(t.q.Print), At: now, CannotTell: r.CannotTell, Maker: r.Maker, Model: r.Model, Version: r.Version, Confidence: r.Confidence}
 			if i := slices.IndexFunc(t.cands, func(c TextCandidate) bool { return c.ID == r.Product }); r.Product != "" && i >= 0 {
 				k.Product = t.cands[i].Product
 			}
@@ -467,22 +575,6 @@ func keptFrom(batch []*readText, readings []TextReading, now time.Time) []KeptRe
 // readUsable says a kept reading gives a value: it tells, it is sure enough (high or medium) and it holds a maker, a model or a product.
 func readUsable(k KeptReading) bool {
 	return !k.CannotTell && (k.Confidence == "high" || k.Confidence == "medium") && (k.Maker != "" || k.Model != "" || k.Product != "")
-}
-
-// readDue says a text is asked (again): never read, read with other candidates, or read as giving nothing readRecheck ago.
-func readDue(k KeptReading, found bool, set string, now time.Time) bool {
-	return !found || k.Set != set || (!readUsable(k) && now.Sub(k.At) >= readRecheck)
-}
-
-// candidateSet names a text's candidates: the same products give the same name, whatever their order or ids.
-func candidateSet(cs []TextCandidate) string {
-	ps := make([]string, len(cs))
-	for i, c := range cs {
-		ps[i] = c.Product
-	}
-	slices.Sort(ps)
-	h := sha256.Sum256([]byte(strings.Join(ps, "\n")))
-	return hex.EncodeToString(h[:8])
 }
 
 // withoutRejectedLines leaves out the candidates every device that keeps the text rejected as its system, so the AI is never asked
@@ -545,8 +637,8 @@ func readStops(ctx context.Context, err error) bool {
 		return false
 	}
 	switch ae.Code {
-	case "blocked_by_hook", "ai_bad_format", "ai_cut_off":
-		return false
+	case "blocked_by_hook", "ai_bad_format", "ai_cut_off", "run_limit", "repeat_limit", "already_asked":
+		return false // that call's text, answer or input alone: the pass goes on with the next texts
 	}
 	return ae.Status == http.StatusConflict || ae.Status == http.StatusTooManyRequests || ae.Code == "unreachable"
 }
@@ -565,29 +657,6 @@ func readRefused(err error) (hook, refused bool) {
 		return false, true
 	}
 	return false, false
-}
-
-func (s *Service) readWaiting(hash string, now time.Time) bool {
-	s.readMu.Lock()
-	defer s.readMu.Unlock()
-	until, ok := s.readFailed[hash]
-	return ok && now.Before(until)
-}
-
-func (s *Service) readFail(batch []*readText, until time.Time) {
-	s.readMu.Lock()
-	defer s.readMu.Unlock()
-	if s.readFailed == nil {
-		s.readFailed = map[string]time.Time{}
-	}
-	for h, t := range s.readFailed { // forget what no longer waits
-		if !t.After(until.Add(-readFailedWait)) {
-			delete(s.readFailed, h)
-		}
-	}
-	for _, t := range batch {
-		s.readFailed[t.hash] = until
-	}
 }
 
 // readCertainty is the certainty of a value of a reading of that confidence; 0 for one that applies nothing.

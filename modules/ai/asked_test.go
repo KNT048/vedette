@@ -1,0 +1,353 @@
+package ai_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/modules/ai"
+	"github.com/knt048/vedette/modules/ai/provider"
+)
+
+// planAsk is one question of the tests: item and print as given.
+func planAsk(item, input string, have bool) []ai.AskQuery {
+	return []ai.AskQuery{{Asked: ai.Asked{Kind: ai.AskSoftware, Item: item, Print: input}, Have: have}}
+}
+
+func askedPlanSpec(ask []ai.AskQuery) ai.JobSpec {
+	return ai.JobSpec{Job: ai.JobExplainFinding, Actor: "system", Ask: ask, Task: "Name the product.", Question: "Which product is it?", MaxTokens: 100}
+}
+
+func askState(t *testing.T, a *api, svc *ai.Service, q ai.AskQuery) ai.AskState {
+	t.Helper()
+	m, err := svc.AskStates(a.ctx(), []ai.AskQuery{q})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m[q.Asked]
+}
+
+func wantCode(t *testing.T, err error, code string) {
+	t.Helper()
+	if e, ok := apierr.As(err); !ok || e.Code != code {
+		t.Fatalf("err = %v, want %s", err, code)
+	}
+}
+
+// A background call must name the questions it asks: one without is a programming error and sends nothing.
+func TestRunJob_ABackgroundCallMustNameItsQuestion(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	_, err := a.svc.RunJob(a.ctx(), askedPlanSpec(nil))
+	if err == nil || !strings.Contains(err.Error(), "must name the questions") || len(a.fake.reqsSent()) != 0 || len(a.activity()) != 0 {
+		t.Fatalf("a background call without its question: %v, %d sent", err, len(a.fake.reqsSent()))
+	}
+}
+
+// A question is sent once for the same input, before and after the caller kept its answer; a new input is asked once, and an input
+// that comes back is not asked again. Nothing is sent and no activity row is written for a refused call.
+func TestAsked_TheSameQuestionIsSentOnceAndANewInputOnce(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	q := planAsk("finding-1", "A", true)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err != nil {
+		t.Fatal(err)
+	}
+	sent, rows := len(a.fake.reqsSent()), len(a.activity())
+	_, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	wantCode(t, err, "already_asked") // answered, the caller has not kept it yet: still not asked again
+	if err := a.svc.AskDone(a.ctx(), []ai.Asked{q[0].Asked}); err != nil {
+		t.Fatal(err)
+	}
+	if st := askState(t, a, a.svc, q[0]); st.Due || !st.Kept {
+		t.Fatalf("a kept answer: %+v", st)
+	}
+	a.clock.Add(40 * 24 * time.Hour) // age alone asks nothing
+	_, err = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	wantCode(t, err, "already_asked")
+	if len(a.fake.reqsSent()) != sent || len(a.activity()) != rows {
+		t.Fatal("a refused question was sent or left an activity row")
+	}
+	b := planAsk("finding-1", "B", true)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(b)); err != nil {
+		t.Fatalf("a new input is asked once: %v", err)
+	}
+	_ = a.svc.AskDone(a.ctx(), []ai.Asked{b[0].Asked})
+	_, err = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	wantCode(t, err, "already_asked") // the input flipped back: answered before
+	if len(a.fake.reqsSent()) != sent+1 {
+		t.Fatalf("%d sent, want %d", len(a.fake.reqsSent()), sent+1)
+	}
+}
+
+// A person's request always goes out, whatever the question's state, and its answer counts as the answer for that input.
+func TestAsked_APersonAlwaysAsks(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	q := planAsk("finding-2", "A", true)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err != nil {
+		t.Fatal(err)
+	}
+	_ = a.svc.AskDone(a.ctx(), []ai.Asked{q[0].Asked})
+	spec := askedPlanSpec(q)
+	spec.Actor = "ops@example.com"
+	sent := len(a.fake.reqsSent())
+	if _, err := a.svc.RunJob(a.ctx(), spec); err != nil || len(a.fake.reqsSent()) != sent+1 {
+		t.Fatalf("a person's request: %v", err)
+	}
+}
+
+// A provider that refuses before any answer (a server error) is the provider's state, not the question's: the question keeps no
+// failure, the background calls of the job wait (kept in the database), and a person's request still runs.
+func TestAsked_AProviderRefusalHoldsTheJobNotTheQuestion(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrServer, Status: 503})
+	q := planAsk("finding-3", "A", true)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+		t.Fatal("the provider failed")
+	}
+	if st := askState(t, a, a.svc, q[0]); !st.Due || st.Known {
+		t.Fatalf("the question after a provider refusal: %+v, want due with no row", st)
+	}
+	a.fake.failWith("Claude", nil)
+	sent := len(a.fake.reqsSent())
+	_, err := a.newService().RunJob(a.ctx(), askedPlanSpec(planAsk("finding-4", "A", true))) // a restart keeps the hold
+	if !errors.Is(err, ai.ErrAskHeld) || len(a.fake.reqsSent()) != sent {
+		t.Fatalf("a background call while the job is held: %v", err)
+	}
+	spec := askedPlanSpec(planAsk("finding-4", "A", true))
+	spec.Actor = "ops@example.com"
+	if _, err := a.svc.RunJob(a.ctx(), spec); err != nil {
+		t.Fatalf("a person's request while the job is held: %v", err)
+	}
+	a.clock.Add(16 * time.Minute)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err != nil {
+		t.Fatalf("after the hold: %v", err)
+	}
+}
+
+// An answer cut off at the output limit (also after the raised-limit retry) was paid for and is a deterministic failure: a
+// one-question call is final at once, and a restart does not ask it again.
+func TestAsked_AFailedQuestionWaitsAcrossARestart(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.setAnswer(`{"ok":true}`)
+	a.fake.setCaps(false, true)
+	a.fake.cutNext(2)
+	q := planAsk("finding-5", "A", true)
+	spec := askedPlanSpec(q)
+	spec.Schema = &provider.Schema{Name: "s", JSON: []byte(`{"type":"object"}`)}
+	_, err := a.svc.RunJob(a.ctx(), spec)
+	wantCode(t, err, "ai_cut_off")
+	svc := a.newService()
+	if st := askState(t, a, svc, q[0]); !st.Final || st.Due || st.Fail != "cut_off" {
+		t.Fatalf("after a restart: %+v", st)
+	}
+	sent := len(a.fake.reqsSent())
+	_, err = svc.RunJob(a.ctx(), spec)
+	wantCode(t, err, "already_asked")
+	if len(a.fake.reqsSent()) != sent {
+		t.Fatal("a final question was sent again after a restart")
+	}
+}
+
+// A paid transient failure (the provider timed out) waits 1 hour, then 6 hours, and is final at the third.
+func TestAsked_PaidTransientFailuresStopAtThree(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrTimeout})
+	q := planAsk("finding-6", "A", true)
+	for i, gap := range []time.Duration{0, time.Hour, 6 * time.Hour} {
+		a.clock.Add(gap)
+		if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+			t.Fatal("the provider timed out")
+		}
+		st := askState(t, a, a.svc, q[0])
+		if i < 2 && (st.Due || st.Until.IsZero() || st.Fail != "provider") || i == 2 && !st.Final {
+			t.Fatalf("after failure %d: %+v", i+1, st)
+		}
+	}
+	a.clock.Add(48 * time.Hour)
+	_, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	wantCode(t, err, "already_asked")
+}
+
+// A call the box gave up after its request was sent (the box stopping) counts as a try that failed: it is not sent again at once.
+func TestAsked_ACallCutAfterItWasSentCountsAsATry(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	ctx, cancel := context.WithCancel(a.ctx())
+	a.fake.setOnCall(cancel)
+	a.fake.failWith("Claude", context.Canceled)
+	q := planAsk("finding-7", "A", true)
+	if _, err := a.svc.RunJob(ctx, askedPlanSpec(q)); err == nil {
+		t.Fatal("the call was cancelled")
+	}
+	a.fake.setOnCall(nil)
+	if st := askState(t, a, a.svc, q[0]); st.Due || st.Until.IsZero() {
+		t.Fatalf("a call cut after it was sent: %+v", st)
+	}
+}
+
+// An answer the caller never kept (lost between the answer and the caller's write) is a paid try that failed once the claim is
+// stale, and an answer the caller holds for another input (an undo flipped the input back) is asked again once, never a third time.
+func TestAsked_AnAnswerLostTwiceIsNotAskedAThirdTime(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	q := planAsk("finding-8", "A", true)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err != nil {
+		t.Fatal(err)
+	}
+	a.clock.Add(3*time.Hour + time.Minute) // never kept: stale
+	if st := askState(t, a, a.svc, q[0]); st.Due || st.Until.IsZero() {
+		t.Fatalf("an answer the caller did not keep: %+v, want a held try", st)
+	}
+	a.clock.Add(2 * time.Hour)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err != nil {
+		t.Fatal(err)
+	}
+	_ = a.svc.AskDone(a.ctx(), []ai.Asked{q[0].Asked})
+	lost := planAsk("finding-8", "A", false)
+	if st := askState(t, a, a.svc, lost[0]); !st.Due {
+		t.Fatalf("the caller holds another input's answer: %+v, want due once", st)
+	}
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(lost)); err != nil {
+		t.Fatal(err)
+	}
+	_ = a.svc.AskDone(a.ctx(), []ai.Asked{q[0].Asked})
+	if st := askState(t, a, a.svc, lost[0]); st.Due {
+		t.Fatalf("lost a second time: %+v, want not asked again", st)
+	}
+}
+
+// A final question is asked once more when an administrator routes another model to its job, never again on the same model.
+func TestAsked_ANewModelForTheJobAsksAFinalQuestionOnce(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrRefused})
+	q := planAsk("finding-9", "A", true)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+		t.Fatal("the model declined")
+	}
+	if st := askState(t, a, a.svc, q[0]); !st.Final {
+		t.Fatalf("a model's refusal of a one-question call: %+v, want final", st)
+	}
+	other := a.addProfile(cloudBody("Other", keyB))["id"].(string)
+	a.want("PUT", "/ai/assignments", "admin", `{"internal_only":false,"jobs":{"explain-finding":{"primary":"`+other+`","fallback":null}}}`, 200, "")
+	if st := askState(t, a, a.svc, q[0]); !st.Due {
+		t.Fatalf("a new model for the job: %+v, want due once", st)
+	}
+	a.fake.failWith("Other", &provider.Error{Kind: provider.ErrRefused})
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+		t.Fatal("the new model declined too")
+	}
+	if st := askState(t, a, a.svc, q[0]); !st.Final {
+		t.Fatalf("the same new model: %+v, want final", st)
+	}
+}
+
+// A batch that failed in a way one item may cause (an answer out of format) is tried once more, each item alone, a day later.
+func TestAsked_ABatchFailureIsTriedOnceMoreAlone(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":50}`, 200, "")
+	a.fake.setAnswer(`{"items":[{"index":1,"choice":"c1","match":"maybe","reason":"x"}]}`)
+	items := askItems(append(distinctItems(2), distinctItems(3)...))
+	items[1].Index = 2
+	if _, err := a.svc.IdentifyProducts(a.ctx(), "system", items); err == nil {
+		t.Fatal("an answer outside the schema")
+	}
+	st := askState(t, a, a.svc, *items[0].Ask)
+	if st.Due || !st.Alone || st.Until.IsZero() {
+		t.Fatalf("an item of a batch out of format: %+v", st)
+	}
+	a.clock.Add(25 * time.Hour)
+	if st := askState(t, a, a.svc, *items[0].Ask); !st.Due || !st.Alone {
+		t.Fatalf("a day later: %+v", st)
+	}
+	if _, err := a.svc.IdentifyProducts(a.ctx(), "system", items[:1]); err == nil {
+		t.Fatal("still out of format")
+	}
+	if st := askState(t, a, a.svc, *items[0].Ask); !st.Final {
+		t.Fatalf("alone and out of format again: %+v, want final", st)
+	}
+}
+
+// A research a stop cut after the excerpts' answer was paid keeps that answer, and the next automatic research of the question runs
+// only the web call that was left.
+func TestResearch_AStopAfterAPaidAnswerKeepsItAndFinishesOnlyTheRestLater(t *testing.T) {
+	a := researchSetup(t, ai.ResearchEconomy, false)
+	var reqs []provider.Request
+	a.fake.research = func(_ context.Context, _ ai.Profile, r provider.Request) (provider.Response, error) {
+		reqs = append(reqs, r)
+		return provider.Response{Text: verdict("unsure", "low", ""), Usage: provider.Usage{InputTokens: 70000, OutputTokens: 100}, Stop: provider.StopEnd}, nil
+	}
+	// the share is 1 % of 6,000,000: the excerpts' call uses it up, so the web call after it is refused before it is sent
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"research_share":1}`, 200, "")
+	req := researchReq
+	req.Excerpts = []ai.RefExcerpt{{Source: 1, URL: "https://example.com/sa", Text: "Widget 4 is under investigation."}}
+	req.Ask = &ai.AskQuery{Asked: ai.Asked{Kind: ai.AskResearch, Item: "CVE-2099-81001|acme|4", Print: "record-1"}, Have: true}
+	ans, err := a.svc.Research(a.ctx(), "system", req)
+	if err == nil || ans.Verdict != "unsure" || ans.Partial != ai.LayerWeb || len(reqs) != 1 {
+		t.Fatalf("a stop after the excerpts' answer: %v, answer %+v, %d calls", err, ans, len(reqs))
+	}
+	_ = a.svc.AskDone(a.ctx(), []ai.Asked{req.Ask.Asked})
+	if st := askState(t, a, a.svc, *req.Ask); !st.Due || st.Resume != ai.LayerWeb {
+		t.Fatalf("the question after a partial research: %+v", st)
+	}
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"research_share":100}`, 200, "")
+	if ans, err = a.svc.Research(a.ctx(), "system", req); err != nil || ans.Partial != "" {
+		t.Fatalf("the rest of the research: %v %+v", err, ans)
+	}
+	if len(reqs) != 2 || reqs[1].Web == nil {
+		t.Fatalf("%d calls; the second must be the web call alone: %+v", len(reqs), reqs[len(reqs)-1].Web)
+	}
+	_ = a.svc.AskDone(a.ctx(), []ai.Asked{req.Ask.Asked})
+	if st := askState(t, a, a.svc, *req.Ask); st.Due {
+		t.Fatalf("a whole research: %+v, want not due", st)
+	}
+}
+
+// An answer cut mid-stream (a server or network error after the provider began its answer) may be billed: it is a paid try of the
+// question, never a free refusal of the provider that holds the job and leaves the question to be paid again every day.
+func TestAsked_AnAnswerCutMidStreamIsAPaidTry(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	for _, kind := range []error{provider.ErrServer, provider.ErrNetwork} {
+		q := planAsk("cut-"+kind.Error(), "A", true)
+		a.fake.failWith("Claude", &provider.Error{Kind: kind, Status: 200, Started: true})
+		if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+			t.Fatal("the answer was cut")
+		}
+		if st := askState(t, a, a.svc, q[0]); st.Due || st.Until.IsZero() || st.Fail != "provider" {
+			t.Fatalf("%v after the answer began: %+v, want a paid try that waits", kind, st)
+		}
+		a.fake.failWith("Claude", nil)
+		if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(planAsk("other-"+kind.Error(), "A", true))); err != nil {
+			t.Fatalf("%v after the answer began held the job: %v", kind, err)
+		}
+	}
+}
+
+// A gateway's rate limit sent as the stream's first event (a 200 status, nothing of the answer: not started) is a refusal before any
+// answer: the question keeps no try and the job's background calls are held.
+func TestAsked_ARateLimitEventBeforeAnyAnswerHoldsTheJob(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrRateLimited, Status: 200})
+	q := planAsk("gateway-limit", "A", true)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+		t.Fatal("the gateway refused")
+	}
+	if st := askState(t, a, a.svc, q[0]); !st.Due || st.Known {
+		t.Fatalf("the question after the gateway's refusal: %+v, want due with no try", st)
+	}
+	a.fake.failWith("Claude", nil)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(planAsk("gateway-next", "A", true))); !errors.Is(err, ai.ErrAskHeld) {
+		t.Fatalf("a background call after the refusal: %v, want the job held", err)
+	}
+}

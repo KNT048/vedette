@@ -44,7 +44,7 @@ func (a *api) addMemory(text string) map[string]any {
 func (a *api) planRequest(job ai.Job, id string) provider.Request {
 	a.t.Helper()
 	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{string(job): {id, ""}}), 200, "")
-	_, err := a.newService().RunJob(a.ctx(), ai.JobSpec{Job: job, Actor: "system", Task: "Do it.", Question: "Go.",
+	_, err := a.newService().RunJob(a.ctx(), ai.JobSpec{Job: job, Actor: "system", Ask: sysAsk(), Task: "Do it.", Question: "Go.",
 		Data: []ai.DataBlock{ai.Untrusted(ai.SourceLog, "x", "a log line")}, Schema: &provider.Schema{Name: "s", JSON: []byte(`{"type":"object"}`)}, MaxTokens: 100})
 	if err != nil {
 		a.t.Fatal(err)
@@ -501,7 +501,7 @@ func TestContract_INV8_LastUsedIsWrittenWhenTheProviderFailed(t *testing.T) {
 	a.addMemory("The camera VLAN is 192.168.20.0/24.")
 	a.fake.failWith("Claude", errors.New("boom"))
 	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"response-plan": {id, ""}}), 200, "")
-	if _, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Task: "x", Question: "Go.", Schema: &provider.Schema{Name: "s", JSON: []byte(`{"type":"object"}`)}, MaxTokens: 100}); err == nil {
+	if _, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Ask: sysAsk(), Task: "x", Question: "Go.", Schema: &provider.Schema{Name: "s", JSON: []byte(`{"type":"object"}`)}, MaxTokens: 100}); err == nil {
 		t.Fatal("the call should fail")
 	}
 	if a.fake.total() == 0 {

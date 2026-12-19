@@ -224,6 +224,23 @@ type Error struct {
 	Category string
 	// Usage is what the provider reported for a call that produced no answer (a refusal); zero otherwise.
 	Usage Usage
+	// Started: the provider had begun its answer (a 2xx status) when the call failed (a stream closed or a connection broken
+	// mid-answer): the tokens may be billed whatever Kind says, unlike a refusal before any answer.
+	Started bool
+}
+
+// markStarted marks a provider error as one raised after the answer began (Error.Started); other errors are left as they are.
+func markStarted(err error) {
+	var pe *Error
+	if errors.As(err, &pe) {
+		pe.Started = true
+	}
+}
+
+// Started says err is a provider error raised after the provider began its answer (Error.Started).
+func Started(err error) bool {
+	var pe *Error
+	return errors.As(err, &pe) && pe.Started
 }
 
 func (e *Error) Error() string {

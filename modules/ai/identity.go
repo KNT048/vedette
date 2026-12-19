@@ -34,6 +34,8 @@ type IdentifyItem struct {
 	Name       string              `json:"name"`
 	Version    string              `json:"version"`
 	Candidates []IdentifyCandidate `json:"candidates"`
+	// Ask is the program's question (asked.go, kind software-identity): required for the automatic identification. Never sent.
+	Ask *AskQuery `json:"-"`
 }
 
 // IdentifyChoice is the AI's answer for one program: a candidate's id, "none" or "unsure", whether the program is that product itself
@@ -166,7 +168,7 @@ func (s *Service) IdentifyProducts(ctx context.Context, actor string, items []Id
 		summary = tag + ": chose the product of " + programs + " among catalogue candidates"
 	}
 	res, err := s.RunJob(ctx, JobSpec{
-		Job: JobExplainFinding, Actor: actor, Task: identifyTask, publicOnly: true, countTag: tag,
+		Job: JobExplainFinding, Actor: actor, Task: identifyTask, publicOnly: true, countTag: tag, Ask: asksOf(items, func(it IdentifyItem) *AskQuery { return it.Ask }),
 		Question:  instructionf("Which candidate is each of these %s programs? Answer one item per program, by its index.", countArg(len(items))),
 		Data:      []DataBlock{Untrusted(SourceSoftware, "installed programs and their candidate products", data.String())},
 		Schema:    &provider.Schema{Name: "product_identity", JSON: json.RawMessage(identifySchema)},
@@ -182,4 +184,17 @@ func (s *Service) IdentifyProducts(ctx context.Context, actor string, items []Id
 		return IdentifyAnswer{}, err
 	}
 	return IdentifyAnswer{Choices: parsed.Items, Model: res.Model, Profile: res.Profile, ActivityID: res.ActivityID}, nil
+}
+
+// asksOf is the questions of a call's items, in order; nil when an item names none (a background call is then refused by RunJob).
+func asksOf[T any](items []T, ask func(T) *AskQuery) []AskQuery {
+	out := make([]AskQuery, 0, len(items))
+	for _, it := range items {
+		q := ask(it)
+		if q == nil {
+			return nil
+		}
+		out = append(out, *q)
+	}
+	return out
 }

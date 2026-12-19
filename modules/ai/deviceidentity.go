@@ -36,6 +36,8 @@ type DeviceTextItem struct {
 	Kind       string            `json:"kind"` // what the text is: mdns, sysdescr, ssdpserver, webua, ...
 	Text       string            `json:"text"`
 	Candidates []DeviceCandidate `json:"candidates,omitempty"`
+	// Ask is the text's question (asked.go, kind device-text): required for the automatic reading. Never sent.
+	Ask *AskQuery `json:"-"`
 }
 
 // DeviceReading is the AI's reading of one text, as the box kept it: a value the text does not hold is "" (Dropped names it).
@@ -277,7 +279,7 @@ func (s *Service) IdentifyDevices(ctx context.Context, actor string, items []Dev
 	}
 	var parsed deviceAnswer
 	res, err := s.RunJob(ctx, JobSpec{
-		Job: JobExplainFinding, Actor: actor, Task: deviceTask, publicOnly: true, countTag: tag,
+		Job: JobExplainFinding, Actor: actor, Task: deviceTask, publicOnly: true, countTag: tag, Ask: asksOf(items, func(it DeviceTextItem) *AskQuery { return it.Ask }),
 		Question:  instructionf("What does each of these %s texts say the device is? Answer one item per text, by its index.", countArg(len(items))),
 		Data:      []DataBlock{Untrusted(SourceDevice, "what devices say about themselves, and catalogue products of their makers", data.String())},
 		Schema:    &provider.Schema{Name: "device_identity", JSON: json.RawMessage(deviceSchema)},

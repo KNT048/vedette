@@ -9,6 +9,11 @@
 - **mitigation** (`mitigation-config`, "Ask my AI"), **logs** (`log-digest`): changing the "AI-generated" label → violates S-AI-6.
 - Adding a new job: add it to `AiJob`, the assignment table, write `data: internal|public` (the INV-3 decision), update the GUI.
 
+## Modifying: the ask-once ledger (`asked.go`: `AskStates`, `AskHeld`, `AskAdopt`, `AskDone`, `AskDiscard`, `AskMark`, `AskForget`, the outcome table, `JobSpec.Ask`; INV-4c) — callers: findings (research and identification, through `possibleChecker` and `softwareIdentifier` in `cmd/vedette/aipossible.go`), inventory (device texts, `deviceReader` in `cmd/vedette/aidevices.go`), response (plans, `responsePlanner` in `cmd/vedette/ai_plan.go`)
+- **Every background caller** must name its questions and call `AskDone` once it kept the answer: a caller that never does leaves the claim to go stale (a paid try that failed, 3 hours later). A new background job adds an `AskKind` (a Go list, no migration) and its own print (what counts as a new input for it).
+- **The prints are the callers'**: changing one (findings `researchPrint`, `identityPrint`; inventory `textPrint`; `planAsked`) asks every question of that kind once more: say so in the release notes.
+- **Changing the outcome table** (which failure is paid, transient, final) changes how often the box asks the paid AI again; keep the `TestAsked_*` tests and the provider hold (`ask_hold`) in step.
+
 ## Modifying: `refFetcher.one`, `checkQuote`, `foldedQuote`, `quoteIn` (the page reader and the quote check) — callers: research, possible findings, `NewPageReader`/`QuoteOnPage` (`cmd/vedette-feed`)
 - **The shared research feed's aggregator** (`cmd/vedette-feed`, run by the feed repository's workflow pinned to a commit) reads cited pages and checks shared quotes with exactly this code: a change to the fold, the line rule or the page text changes which submitted items enter the feed. Run `go test ./cmd/vedette-feed/` with the module's own tests; the aggregator picks the change up when the feed repository moves its pin.
 

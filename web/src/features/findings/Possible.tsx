@@ -83,6 +83,12 @@ const exploitedOf = (rows: PossibleRow[]) => rows.filter((r) => r.exploited).len
 const proposalsOf = (rows: PossibleRow[]) => rows.filter((r) => r.state === 'proposal').length
 export const nameOf = (sw: SoftwareRef | null, fallback: string) => (sw ? (sw.version ? `${sw.name} ${sw.version}` : sw.name) : fallback)
 
+// heldLine says when the automatic reading reads a held CVE again, or that it waits for a person (its tries are used up).
+export function heldLine(t: TFunction, held: { until: string | null; reason: string }): string {
+  const reason = t(`possible.held.reason.${held.reason}`)
+  return held.until ? t('possible.held.line', { when: fmtDateTime(held.until), reason }) : t('possible.held.linePerson', { reason })
+}
+
 export function useRoles() {
   const { t } = useTranslation('findings')
   const operator = useCan('operator')
@@ -512,7 +518,7 @@ export function PossibleCveRow({ r, settled = false }: { r: PossibleRow; settled
             { builds: older.tested.join(', '), year: older.year, version: r.software?.version ?? '' })}
         </span>,
         r.held ? <span key="cause" data-testid="possible-held" data-reason={r.held.reason}>
-          {t('possible.held.line', { when: fmtDateTime(r.held.until), reason: t(`possible.held.reason.${r.held.reason}`) })}</span>
+          {heldLine(t, r.held)}</span>
           : t('possible.olderBuild.vendor'),
       ] : [
         // a version_needed CVE: the line already says the version decides it
@@ -522,7 +528,7 @@ export function PossibleCveRow({ r, settled = false }: { r: PossibleRow; settled
           // held: the AI already tried, so until when and why it reads it again replaces the cause's default sentence
           : r.cause ? <Fragment key="cause"><span data-testid="possible-cause" data-cause={r.cause}>
             {r.held ? <span data-testid="possible-held" data-reason={r.held.reason}>
-              {t('possible.held.line', { when: fmtDateTime(r.held.until), reason: t(`possible.held.reason.${r.held.reason}`) })}</span> : cause(r)}
+              {heldLine(t, r.held)}</span> : cause(r)}
           </span><Tried r={r} /></Fragment> : null,
       ]}
       actions={r.state === 'proposal' && r.check ? <ProposalActions r={r} /> : settled ? <AnswerMenu r={r} only="affected" /> : perCve ? <AnswerMenu r={r} /> : null}>

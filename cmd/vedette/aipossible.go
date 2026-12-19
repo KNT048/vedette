@@ -352,11 +352,17 @@ func (c possibleChecker) Research(ctx context.Context, actor string, req finding
 	for _, e := range req.Excerpts {
 		r.Excerpts = append(r.Excerpts, ai.RefExcerpt{Source: e.Source, URL: e.URL, Text: e.Text})
 	}
+	if req.Ask != nil {
+		r.Ask = &ai.AskQuery{Asked: ai.Asked{Kind: ai.AskResearch, Item: req.Ask.Item, Print: req.Ask.Print}, Have: req.Ask.Have}
+	}
 	ans, err := c.ai.Research(ctx, actor, r)
-	if err != nil {
+	if err != nil && ans.Layer == "" {
 		return findings.ResearchAnswer{}, aiCallError(ctx, err)
 	}
-	out := findings.ResearchAnswer{Verdict: findings.ProposeVerdict{Status: ans.Verdict, Introduced: ans.Introduced, FixedIn: ans.FixedIn, LastAffected: ans.LastAffected,
+	if err != nil { // a stop after an answer was paid for: the answer comes back with the stop, findings keeps it
+		err = aiCallError(ctx, err)
+	}
+	out := findings.ResearchAnswer{Partial: ans.Partial, Verdict: findings.ProposeVerdict{Status: ans.Verdict, Introduced: ans.Introduced, FixedIn: ans.FixedIn, LastAffected: ans.LastAffected,
 		Line: ans.Line, Reason: ans.Reason, Quote: ans.Quote}, Confidence: ans.Confidence, Basis: ans.Basis, Trap: ans.Trap, URL: ans.URL,
 		QuoteCheck: ans.QuoteCheck, QuotedText: ans.QuotedText, Mode: ans.Mode, Layer: ans.Layer, Note: ans.Note, Model: ans.Model, Profile: ans.Profile,
 		ActivityID: ans.ActivityID, TokensIn: ans.TokensIn, TokensOut: ans.TokensOut, Fallback: ans.Fallback, Ground: ans.Ground,
@@ -375,7 +381,76 @@ func (c possibleChecker) Research(ctx context.Context, actor string, req finding
 	if ans.DefaultStatus == ai.ClaimAffected || ans.DefaultStatus == ai.ClaimUnaffected {
 		out.Default = findings.AnswerClaim{Status: ans.DefaultStatus, URL: ans.DefaultURL, Quote: ans.DefaultQuote, QuoteCheck: ans.DefaultCheck}
 	}
+	return out, err
+}
+
+// The ledger of the questions the box asks by itself (findings.AskLedger over the ai module's).
+
+var _ findings.AskLedger = possibleChecker{}
+
+func askedOf(kind string, qs []findings.AskQuery) []ai.AskQuery {
+	out := make([]ai.AskQuery, len(qs))
+	for i, q := range qs {
+		out[i] = ai.AskQuery{Asked: ai.Asked{Kind: ai.AskKind(kind), Item: q.Item, Print: q.Print}, Have: q.Have}
+	}
+	return out
+}
+
+func stateOf(st ai.AskState) findings.AskState {
+	return findings.AskState{Known: st.Known, Due: st.Due, Kept: st.Kept, Final: st.Final, Alone: st.Alone, Resume: st.Resume, Until: st.Until,
+		Fail: st.Fail, Mark: st.Mark}
+}
+
+func askStates(ctx context.Context, svc *ai.Service, kind string, qs []findings.AskQuery) (map[string]findings.AskState, error) {
+	got, err := svc.AskStates(ctx, askedOf(kind, qs))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]findings.AskState, len(got))
+	for a, st := range got {
+		out[a.Item] = stateOf(st)
+	}
 	return out, nil
+}
+
+func askHeld(ctx context.Context, svc *ai.Service, kind string, items []string) (map[string]findings.AskState, error) {
+	got, err := svc.AskHeld(ctx, ai.AskKind(kind), items)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]findings.AskState, len(got))
+	for it, st := range got {
+		out[it] = stateOf(st)
+	}
+	return out, nil
+}
+
+func asked(kind string, qs []findings.AskQuery) []ai.Asked {
+	out := make([]ai.Asked, len(qs))
+	for i, q := range qs {
+		out[i] = ai.Asked{Kind: ai.AskKind(kind), Item: q.Item, Print: q.Print}
+	}
+	return out
+}
+
+func (c possibleChecker) AskStates(ctx context.Context, kind string, qs []findings.AskQuery) (map[string]findings.AskState, error) {
+	return askStates(ctx, c.ai, kind, qs)
+}
+
+func (c possibleChecker) AskHeld(ctx context.Context, kind string, items []string) (map[string]findings.AskState, error) {
+	return askHeld(ctx, c.ai, kind, items)
+}
+
+func (c possibleChecker) AskAdopt(ctx context.Context, kind string, qs []findings.AskQuery) error {
+	return c.ai.AskAdopt(ctx, asked(kind, qs))
+}
+
+func (c possibleChecker) AskDone(ctx context.Context, kind string, qs []findings.AskQuery) error {
+	return c.ai.AskDone(ctx, asked(kind, qs))
+}
+
+func (c possibleChecker) AskMark(ctx context.Context, kind string, items []string, mark string) error {
+	return c.ai.AskMark(ctx, ai.AskKind(kind), items, mark)
 }
 
 // researchStepOf is one layer of a research as findings keeps it.
@@ -385,17 +460,14 @@ func researchStepOf(st ai.ResearchStep) findings.ResearchStep {
 		ExcerptChars: st.ExcerptChars, Refused: st.Refused}
 }
 
-// refusedRetry is how long a background run leaves the items of a refused call: the same text is refused again until the record,
-// the page, the names or the hooks change.
-const refusedRetry = 24 * time.Hour
-
 // aiCallError sorts the error of one call of a background AI run over items (the reading of advisories, the identification of
-// software), the same way for both: a refusal of that call's text or answer (a hook's decision, an answer outside the schema or cut off)
-// is that call's items alone (findings.ItemRefused) and the run goes on with the next items; an unusable answer is Systemic too (several
-// in a row stop the run: the model cannot do the reading). The AI unavailable (no profile, the skill or the reading switched off, the
-// provider unreachable), a budget reached, the runaway fuse or the run's own time up (ctx ended) stops the run (findings.CheckStop).
-// Anything else, hooks that could not finish in time among them (they decided nothing: retry_after), is that call's failure, and its
-// items wait for a later run.
+// software), the same way for both: a refusal of that call's text or answer (a hook's decision, an answer outside the schema or cut off),
+// a safety limit of that call's input (the run limit, the repeat limit) or a question the ai module's ledger does not let the box ask
+// again is that call's items alone (findings.ItemRefused) and the run goes on with the next items; an unusable answer is Systemic too
+// (several in a row stop the run: the model cannot do the reading). The AI unavailable (no profile, the skill or the reading switched
+// off, the provider unreachable or held after it refused), a budget reached, the runaway fuse or the run's own time up (ctx ended) stops
+// the run (findings.CheckStop). Anything else, hooks that could not finish in time among them (they decided nothing: retry_after), is
+// that call's failure. The ai module's ledger keeps when the items of a failed call are asked again.
 func aiCallError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return &findings.CheckStop{Reason: "The run took longer than it may and stopped; it goes on at the next run."}
@@ -406,13 +478,15 @@ func aiCallError(ctx context.Context, err error) error {
 		return err
 	case ae.Code == "blocked_by_hook" && ae.Extra["retry_after"] != nil:
 		return err
-	case ae.Code == "blocked_by_hook":
-		return &findings.ItemRefused{Reason: ae.Message, RetryAfter: refusedRetry}
-	case ae.Code == "ai_bad_format", ae.Code == "ai_cut_off":
-		return &findings.ItemRefused{Reason: ae.Message, RetryAfter: refusedRetry, Systemic: true}
+	case ae.Code == "blocked_by_hook", ae.Code == "already_asked":
+		// the call's own text, or a question the ai module's ledger does not let the box ask again: that line alone
+		return &findings.ItemRefused{Reason: ae.Message}
+	case ae.Code == "ai_bad_format", ae.Code == "ai_cut_off", ae.Code == "run_limit", ae.Code == "repeat_limit":
+		// that call's answer, or a safety limit of that call's input: its items alone (the ledger keeps when they are asked again)
+		return &findings.ItemRefused{Reason: ae.Message, Systemic: ae.Code == "ai_bad_format" || ae.Code == "ai_cut_off"}
 	case ae.Status == http.StatusConflict, ae.Status == http.StatusTooManyRequests, ae.Code == "unreachable":
 		stop := &findings.CheckStop{Reason: ae.Message, DailyReads: errors.Is(err, ai.ErrDailyReads)}
-		if n, ok := ae.Extra["retry_after"].(int); ok && n > 0 && errors.Is(err, ai.ErrResearchHour) {
+		if n, ok := ae.Extra["retry_after"].(int); ok && n > 0 && (errors.Is(err, ai.ErrResearchHour) || errors.Is(err, ai.ErrAskHeld)) {
 			stop.RetryAfter = time.Duration(n) * time.Second
 		}
 		return stop
@@ -463,6 +537,9 @@ func (c softwareIdentifier) Identify(ctx context.Context, actor string, req find
 	items := make([]ai.IdentifyItem, 0, len(req.Items))
 	for _, it := range req.Items {
 		x := ai.IdentifyItem{Index: it.Index, Publisher: it.Publisher, Name: it.Name, Version: it.Version}
+		if it.Ask != nil {
+			x.Ask = &askedOf(findings.AskKindSoftware, []findings.AskQuery{*it.Ask})[0]
+		}
 		for _, cand := range it.Candidates {
 			x.Candidates = append(x.Candidates, ai.IdentifyCandidate{ID: cand.ID, Title: cand.Title, Product: cand.Product, CVEs: cand.CVEs})
 		}

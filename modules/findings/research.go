@@ -56,6 +56,9 @@ type ResearchRequest struct {
 	// Researched: an earlier line's research of this CVE (a product of the same vendor) went to the web, and the pages it read are among
 	// Pages: this one does not search and fetch the same sources again (checkCVE).
 	Researched bool
+	// Ask is the line's question in the ai module's ledger (researchItem, researchPrint): the automatic research is refused when it is
+	// not due; a person's research is recorded.
+	Ask *AskQuery
 }
 
 // Excerpt is one passage cut from a page the box read: Source is the page's number in ResearchRequest.Pages (1-based).
@@ -152,6 +155,9 @@ type ResearchAnswer struct {
 	// looked up in what the research read (QuoteCheck). Findings keeps the ones it can share (researchClaims).
 	Claims  []AnswerClaim
 	Default AnswerClaim
+	// Partial is the layer a stop left to run after this answer was paid for ("" when the research ran whole): the answer stands, and
+	// the line is researched once more for that layer alone.
+	Partial string
 }
 
 // AnswerClaim is one statement of a research's sources about the product: Status affected or unaffected, the bounds as the page
@@ -225,6 +231,9 @@ type ResearchDetail struct {
 	// Claims are what the research's sources state about the product on every release train (researchClaims), as the shared research
 	// feed carries them: kept in fnd_line_research.detail only (storedDetail), never shown by the API.
 	Claims []ResearchClaim `json:"-"`
+	// Partial is the layer a stop left to run (ResearchAnswer.Partial): kept in fnd_line_research.detail only, the line stays due
+	// until a research runs it.
+	Partial string `json:"-"`
 }
 
 // ResearchClaim is one fact a research's sources state about the product, kept for the shared research feed: an affected or unaffected
@@ -301,7 +310,8 @@ func storedDetail(d ResearchDetail) ([]byte, error) {
 		ResearchDetail
 		Community *storedCommunity `json:"community,omitempty"` // shadows ResearchDetail.Community
 		Claims    []ResearchClaim  `json:"claims,omitempty"`
-	}{ResearchDetail: d, Claims: d.Claims}
+		Partial   string           `json:"partial,omitempty"`
+	}{ResearchDetail: d, Claims: d.Claims, Partial: d.Partial}
 	if d.Community != nil {
 		c := d.Community.stored()
 		out.Community = &c
@@ -329,7 +339,8 @@ func lineResearchOf(a ResearchAnswer) LineResearch {
 	}
 	return LineResearch{Layer: layer, QuoteCheck: qc, Tokens: max(0, a.TokensIn+a.TokensOut), Detail: ResearchDetail{Mode: oneLine(a.Mode, 20),
 		Verdict: oneLine(a.Verdict.Status, 20), Confidence: oneLine(a.Confidence, 10), Basis: oneLine(a.Basis, 10), FixedIn: oneLine(a.Verdict.FixedIn, 100),
-		Trap: oneLine(a.Trap, 300), Note: oneLine(a.Note, 300), Steps: steps, Reader: researchReader, Fallback: a.Fallback, Fetch: a.Fetch}}
+		Trap: oneLine(a.Trap, 300), Note: oneLine(a.Note, 300), Steps: steps, Reader: researchReader, Fallback: a.Fallback, Fetch: a.Fetch,
+		Partial: oneLine(a.Partial, 20)}}
 }
 
 func storeResearch(ctx context.Context, tx *sql.Tx, key string, r LineResearch) error {
@@ -359,11 +370,12 @@ func parseResearch(s string) *LineResearch {
 	}
 	var claims struct {
 		Detail struct {
-			Claims []ResearchClaim `json:"claims"`
+			Claims  []ResearchClaim `json:"claims"`
+			Partial string          `json:"partial"`
 		} `json:"detail"`
 	}
 	if json.Unmarshal([]byte(s), &claims) == nil {
-		r.Detail.Claims = claims.Detail.Claims
+		r.Detail.Claims, r.Detail.Partial = claims.Detail.Claims, claims.Detail.Partial
 	}
 	if r.Detail.Steps == nil {
 		r.Detail.Steps = []ResearchStep{}

@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/knt048/vedette/core/store"
 )
 
 // The DSM line 7.2.1 as the vendor's page states it in words the box's own reader does not parse (so the AI reads it).
@@ -23,6 +21,9 @@ func lineWorld(t *testing.T) (*env, *fakeChecker) {
 		Quote: "DSM 7.2.1 is affected; the fix is in DSM 7.2.1-69057-6 and later.", Source: 1}
 	return e, fc
 }
+
+// dsmMovedText is the advisory page after the vendor rewrote it: the fixed release moved, the reading's quote is gone.
+const dsmMovedText = "CVE-2026-82002. Synology DiskStation Manager (DSM). DSM 7.2.1 is affected; the fix is in DSM 7.2.1-69057-7 and later."
 
 func aiReadFindings(t *testing.T, e *env, device string) int {
 	t.Helper()
@@ -105,13 +106,21 @@ func TestLineReading_AffectedOpensAFindingAPersonCanReject(t *testing.T) {
 	if n := aiReadFindings(t, e, "nas-01"); n != 0 {
 		t.Error("the rejected reading was applied again")
 	}
-	// a page changed by its next fetch is read again; the rejected reading stays stored next to the new one
+	// a page whose other words changed still says what the person rejected: not asked; a page that no longer has the quote is read
+	// again once, and the rejected reading stays stored next to the new one
 	e.advance(31 * 24 * time.Hour)
 	fc.pages["CVE-2026-82002"][0].Text = dsmFixedText + " Updated advisory."
 	calls = len(fc.sent)
 	runCheck(t, e)
+	if slices.ContainsFunc(fc.sent[calls:], func(r ProposeRequest) bool { return r.CVE == "CVE-2026-82002" }) {
+		t.Fatal("a page whose quote still stands was read again")
+	}
+	e.advance(31 * 24 * time.Hour)
+	fc.pages["CVE-2026-82002"][0].Text = dsmMovedText
+	calls = len(fc.sent)
+	runCheck(t, e)
 	if !slices.ContainsFunc(fc.sent[calls:], func(r ProposeRequest) bool { return r.CVE == "CVE-2026-82002" }) {
-		t.Fatal("the changed page was not read again")
+		t.Fatal("the page whose quote is gone was not read again")
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = 'CVE-2026-82002' AND rejected_by IS NOT NULL`); n != 1 {
 		t.Errorf("%d rejected readings kept after a new reading of the line, want 1", n)
@@ -301,7 +310,7 @@ func TestLineReading_ReadAgainWhenTheRecordOrThePageChanges(t *testing.T) {
 		t.Errorf("a record re-read with the quote still on the page: asked %v, still due %v; want the reading kept", asked(calls), possibleItemDue(t, e))
 	}
 
-	// 31 days, a changed page: asked again
+	// 31 days, a page whose other words changed (a date, a counter) and still has the quote: fetched, not asked
 	e.advance(31 * 24 * time.Hour)
 	fc.pages["CVE-2026-82002"][0].Text = dsmFixedText + " Updated advisory."
 	if !possibleItemDue(t, e) {
@@ -309,11 +318,32 @@ func TestLineReading_ReadAgainWhenTheRecordOrThePageChanges(t *testing.T) {
 	}
 	calls = len(fc.sent)
 	runCheck(t, e)
-	if !asked(calls) {
-		t.Error("the AI was not asked again after the page changed")
+	if asked(calls) {
+		t.Error("the AI was asked again although the quote still stands on the page")
 	}
-	if n := e.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = 'CVE-2026-82002'`); n != 1 {
-		t.Errorf("%d readings kept, want the newest only", n)
+	// 31 days, the quote left the page: asked again, once
+	e.advance(31 * 24 * time.Hour)
+	fc.pages["CVE-2026-82002"][0].Text = dsmMovedText
+	if !possibleItemDue(t, e) {
+		t.Fatal("a reading 31 days old is not due")
+	}
+	calls = len(fc.sent)
+	runCheck(t, e)
+	if !asked(calls) {
+		t.Error("the AI was not asked again after the quote left the page")
+	}
+	// the new answer's quote is not on the page: it decides nothing, and the older reading the finding stands on is held beside it
+	// until a person confirms the newer one (P-12)
+	if n := e.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = 'CVE-2026-82002'`); n != 2 {
+		t.Errorf("%d readings kept, want the newer one beside the held one", n)
+	}
+	// the same page again a month later: the line was asked for it, so it is not asked again
+	e.advance(31 * 24 * time.Hour)
+	possibleItemDue(t, e)
+	calls = len(fc.sent)
+	runCheck(t, e)
+	if asked(calls) {
+		t.Error("the AI was asked a second time about the same page")
 	}
 }
 
@@ -593,12 +623,12 @@ func TestAutoRead_ARefusedItemDoesNotStopTheNext(t *testing.T) {
 	if n := sentFor(fc, "CVE-2026-82002"); n != 2 {
 		t.Errorf("a person's check did not read the refused item (%d calls)", n)
 	}
-	if len(e.svc.check.held) != 0 {
-		t.Errorf("held after an answer: %v", e.svc.check.held)
+	if st, _ := askedOf(fc, "CVE-2026-82002"); !st.Kept {
+		t.Errorf("not answered after an answer: %+v", st)
 	}
 }
 
-// A held item says on its row until when the automatic reading leaves it and why, as a label of a closed list (never the provider's
+// A held item says on its row until when the automatic reading leaves it (or that it waits for a person) and why, as a label of a closed list (never the provider's
 // words); an answer clears it.
 func TestPossible_AHeldItemSaysUntilWhenAndWhy(t *testing.T) {
 	t.Parallel()
@@ -619,8 +649,9 @@ func TestPossible_AHeldItemSaysUntilWhenAndWhy(t *testing.T) {
 	}
 	held := heldOf()
 	h := held["CVE-2026-82002"]
-	if h == nil || h.Reason != HeldAnswerUnusable || h.Until != store.FormatTS(e.svc.now().Add(24*time.Hour)) {
-		t.Fatalf("held %+v, want answer_unusable until a day from now", h)
+	// an unusable answer of the line's own call is final for the automatic reading: until null, a person's check reads it
+	if h == nil || h.Reason != HeldAnswerUnusable || h.Until != nil {
+		t.Fatalf("held %+v, want answer_unusable until a person checks it", h)
 	}
 	if held["CVE-2026-82003"] != nil {
 		t.Errorf("a CVE that was read is held: %+v", held["CVE-2026-82003"])
@@ -666,8 +697,8 @@ func TestPossibleCheck_TheAIFailingInARowStopsTheRun(t *testing.T) {
 	if run.Stopped == nil || !strings.Contains(*run.Stopped, "in a row") || !streakCalls(len(fc.sent), aiFailStreak) {
 		t.Fatalf("run %+v after %d calls: want it stopped after %d failures in a row", run, len(fc.sent), aiFailStreak)
 	}
-	if h, ok := e.svc.check.held["k-CVE-2026-91000"]; !ok || h.reason == "" || !h.until.After(e.svc.now()) {
-		t.Errorf("the failed item is not held with its reason and retry time: %+v", h)
+	if st, ok := askedOf(fc, "CVE-2026-91000"); !ok || st.Fail == "" || !st.Until.After(e.svc.now()) {
+		t.Errorf("the failed item is not held with its reason and retry time: %+v", st)
 	}
 }
 
@@ -698,8 +729,9 @@ func TestPossibleCheck_UnusableAnswersInARowStopTheRun(t *testing.T) {
 			if !streakCalls(len(fc.sent), c.calls) || (run.Stopped != nil) != c.systemic {
 				t.Fatalf("run %+v after %d calls: want %d calls, stopped %v", run, len(fc.sent), c.calls, c.systemic)
 			}
-			if h, ok := e.svc.check.held["k-CVE-2026-91200"]; !ok || h.until.Before(e.svc.now().Add(24*time.Hour)) {
-				t.Errorf("the refused item is not held for a day: %+v", h)
+			// an unusable answer of a one-line call is final (a person's check reads it); a hook's refusal waits a day
+			if st, ok := askedOf(fc, "CVE-2026-91200"); !ok || c.systemic && !st.Final || !c.systemic && st.Until.Before(e.svc.now().Add(24*time.Hour)) {
+				t.Errorf("the refused item is not held: %+v", st)
 			}
 		})
 	}

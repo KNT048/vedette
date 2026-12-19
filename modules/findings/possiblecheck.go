@@ -632,12 +632,13 @@ func (s *Service) markUnread(keys []string, unread bool, now time.Time) {
 // Why the automatic reading leaves an item for now (Held.Reason), a closed list a person reads as a label (never the provider's words).
 const (
 	HeldHookRefused    = "hook_refused"    // a hook stopped the text of its call
+	HeldRequestRefused = "request_refused" // the AI provider refused the request the box sent (tried again later, and after an update)
 	HeldAnswerUnusable = "answer_unusable" // the AI's answer was outside the format or cut off
 	HeldAIFailed       = "ai_failed"       // the AI provider failed, or the hooks could not finish in time
 )
 
 // HeldReasons is the closed list of Held.Reason.
-var HeldReasons = []string{HeldHookRefused, HeldAnswerUnusable, HeldAIFailed}
+var HeldReasons = []string{HeldHookRefused, HeldRequestRefused, HeldAnswerUnusable, HeldAIFailed}
 
 // Held is until when the automatic reading leaves an item, and why (one of HeldReasons); a zero Until: until a person checks it (the
 // ledger's final failure).

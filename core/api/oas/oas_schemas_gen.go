@@ -140345,9 +140345,10 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDistro) SetRelease(val string) {
 
 // The automatic AI reading leaves this CVE until a time, and why.
 type FindingsGetFindingsPossibleOKItemsItemHeld struct {
-	// Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), answer_unusable
-	// (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks
-	// could not finish in time).
+	// Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), request_refused
+	// (the AI provider refused the request the box sent; it is tried again after the wait, and once after
+	// the next update when the tries are used up), answer_unusable (the answer was outside the format or
+	// cut off), ai_failed (the AI provider failed, or the hooks could not finish in time).
 	Reason FindingsGetFindingsPossibleOKItemsItemHeldReason `json:"reason"`
 	// The automatic reading reads it again after this time; null: it does not read it again by itself (its
 	// tries are used up), until the input changes or another AI model is routed; a person's check reads it
@@ -140375,13 +140376,15 @@ func (s *FindingsGetFindingsPossibleOKItemsItemHeld) SetUntil(val NilDateTime) {
 	s.Until = val
 }
 
-// Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), answer_unusable
-// (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks
-// could not finish in time).
+// Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), request_refused
+// (the AI provider refused the request the box sent; it is tried again after the wait, and once after
+// the next update when the tries are used up), answer_unusable (the answer was outside the format or
+// cut off), ai_failed (the AI provider failed, or the hooks could not finish in time).
 type FindingsGetFindingsPossibleOKItemsItemHeldReason string
 
 const (
 	FindingsGetFindingsPossibleOKItemsItemHeldReasonHookRefused    FindingsGetFindingsPossibleOKItemsItemHeldReason = "hook_refused"
+	FindingsGetFindingsPossibleOKItemsItemHeldReasonRequestRefused FindingsGetFindingsPossibleOKItemsItemHeldReason = "request_refused"
 	FindingsGetFindingsPossibleOKItemsItemHeldReasonAnswerUnusable FindingsGetFindingsPossibleOKItemsItemHeldReason = "answer_unusable"
 	FindingsGetFindingsPossibleOKItemsItemHeldReasonAiFailed       FindingsGetFindingsPossibleOKItemsItemHeldReason = "ai_failed"
 )
@@ -140390,6 +140393,7 @@ const (
 func (FindingsGetFindingsPossibleOKItemsItemHeldReason) AllValues() []FindingsGetFindingsPossibleOKItemsItemHeldReason {
 	return []FindingsGetFindingsPossibleOKItemsItemHeldReason{
 		FindingsGetFindingsPossibleOKItemsItemHeldReasonHookRefused,
+		FindingsGetFindingsPossibleOKItemsItemHeldReasonRequestRefused,
 		FindingsGetFindingsPossibleOKItemsItemHeldReasonAnswerUnusable,
 		FindingsGetFindingsPossibleOKItemsItemHeldReasonAiFailed,
 	}
@@ -140399,6 +140403,8 @@ func (FindingsGetFindingsPossibleOKItemsItemHeldReason) AllValues() []FindingsGe
 func (s FindingsGetFindingsPossibleOKItemsItemHeldReason) MarshalText() ([]byte, error) {
 	switch s {
 	case FindingsGetFindingsPossibleOKItemsItemHeldReasonHookRefused:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemHeldReasonRequestRefused:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemHeldReasonAnswerUnusable:
 		return []byte(s), nil
@@ -140414,6 +140420,9 @@ func (s *FindingsGetFindingsPossibleOKItemsItemHeldReason) UnmarshalText(data []
 	switch FindingsGetFindingsPossibleOKItemsItemHeldReason(data) {
 	case FindingsGetFindingsPossibleOKItemsItemHeldReasonHookRefused:
 		*s = FindingsGetFindingsPossibleOKItemsItemHeldReasonHookRefused
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemHeldReasonRequestRefused:
+		*s = FindingsGetFindingsPossibleOKItemsItemHeldReasonRequestRefused
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemHeldReasonAnswerUnusable:
 		*s = FindingsGetFindingsPossibleOKItemsItemHeldReasonAnswerUnusable
@@ -145954,9 +145963,10 @@ func (s *FindingsGetFindingsReviewOKItemsItemDistro) SetRelease(val string) {
 
 // The automatic AI reading leaves this CVE until a time, and why.
 type FindingsGetFindingsReviewOKItemsItemHeld struct {
-	// Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), answer_unusable
-	// (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks
-	// could not finish in time).
+	// Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), request_refused
+	// (the AI provider refused the request the box sent; it is tried again after the wait, and once after
+	// the next update when the tries are used up), answer_unusable (the answer was outside the format or
+	// cut off), ai_failed (the AI provider failed, or the hooks could not finish in time).
 	Reason FindingsGetFindingsReviewOKItemsItemHeldReason `json:"reason"`
 	// The automatic reading reads it again after this time; null: it does not read it again by itself (its
 	// tries are used up), until the input changes or another AI model is routed; a person's check reads it
@@ -145984,13 +145994,15 @@ func (s *FindingsGetFindingsReviewOKItemsItemHeld) SetUntil(val NilDateTime) {
 	s.Until = val
 }
 
-// Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), answer_unusable
-// (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks
-// could not finish in time).
+// Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), request_refused
+// (the AI provider refused the request the box sent; it is tried again after the wait, and once after
+// the next update when the tries are used up), answer_unusable (the answer was outside the format or
+// cut off), ai_failed (the AI provider failed, or the hooks could not finish in time).
 type FindingsGetFindingsReviewOKItemsItemHeldReason string
 
 const (
 	FindingsGetFindingsReviewOKItemsItemHeldReasonHookRefused    FindingsGetFindingsReviewOKItemsItemHeldReason = "hook_refused"
+	FindingsGetFindingsReviewOKItemsItemHeldReasonRequestRefused FindingsGetFindingsReviewOKItemsItemHeldReason = "request_refused"
 	FindingsGetFindingsReviewOKItemsItemHeldReasonAnswerUnusable FindingsGetFindingsReviewOKItemsItemHeldReason = "answer_unusable"
 	FindingsGetFindingsReviewOKItemsItemHeldReasonAiFailed       FindingsGetFindingsReviewOKItemsItemHeldReason = "ai_failed"
 )
@@ -145999,6 +146011,7 @@ const (
 func (FindingsGetFindingsReviewOKItemsItemHeldReason) AllValues() []FindingsGetFindingsReviewOKItemsItemHeldReason {
 	return []FindingsGetFindingsReviewOKItemsItemHeldReason{
 		FindingsGetFindingsReviewOKItemsItemHeldReasonHookRefused,
+		FindingsGetFindingsReviewOKItemsItemHeldReasonRequestRefused,
 		FindingsGetFindingsReviewOKItemsItemHeldReasonAnswerUnusable,
 		FindingsGetFindingsReviewOKItemsItemHeldReasonAiFailed,
 	}
@@ -146008,6 +146021,8 @@ func (FindingsGetFindingsReviewOKItemsItemHeldReason) AllValues() []FindingsGetF
 func (s FindingsGetFindingsReviewOKItemsItemHeldReason) MarshalText() ([]byte, error) {
 	switch s {
 	case FindingsGetFindingsReviewOKItemsItemHeldReasonHookRefused:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemHeldReasonRequestRefused:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemHeldReasonAnswerUnusable:
 		return []byte(s), nil
@@ -146023,6 +146038,9 @@ func (s *FindingsGetFindingsReviewOKItemsItemHeldReason) UnmarshalText(data []by
 	switch FindingsGetFindingsReviewOKItemsItemHeldReason(data) {
 	case FindingsGetFindingsReviewOKItemsItemHeldReasonHookRefused:
 		*s = FindingsGetFindingsReviewOKItemsItemHeldReasonHookRefused
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemHeldReasonRequestRefused:
+		*s = FindingsGetFindingsReviewOKItemsItemHeldReasonRequestRefused
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemHeldReasonAnswerUnusable:
 		*s = FindingsGetFindingsReviewOKItemsItemHeldReasonAnswerUnusable

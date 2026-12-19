@@ -78902,6 +78902,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemHeldReason) Validate() error {
 	switch s {
 	case "hook_refused":
 		return nil
+	case "request_refused":
+		return nil
 	case "answer_unusable":
 		return nil
 	case "ai_failed":
@@ -81666,6 +81668,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemHeld) Validate() error {
 func (s FindingsGetFindingsReviewOKItemsItemHeldReason) Validate() error {
 	switch s {
 	case "hook_refused":
+		return nil
+	case "request_refused":
 		return nil
 	case "answer_unusable":
 		return nil

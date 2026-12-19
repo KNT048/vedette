@@ -71157,10 +71157,11 @@
                                     "type": "string",
                                     "enum": [
                                       "hook_refused",
+                                      "request_refused",
                                       "answer_unusable",
                                       "ai_failed"
                                     ],
-                                    "description": "Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), answer_unusable (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks could not finish in time)"
+                                    "description": "Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), request_refused (the AI provider refused the request the box sent; it is tried again after the wait, and once after the next update when the tries are used up), answer_unusable (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks could not finish in time)"
                                   }
                                 },
                                 "required": [
@@ -74576,10 +74577,11 @@
                                     "type": "string",
                                     "enum": [
                                       "hook_refused",
+                                      "request_refused",
                                       "answer_unusable",
                                       "ai_failed"
                                     ],
-                                    "description": "Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), answer_unusable (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks could not finish in time)"
+                                    "description": "Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), request_refused (the AI provider refused the request the box sent; it is tried again after the wait, and once after the next update when the tries are used up), answer_unusable (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks could not finish in time)"
                                   }
                                 },
                                 "required": [

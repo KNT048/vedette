@@ -697,8 +697,8 @@ export const Undecided = z.object({
 }).describe('Why a CVE stays possible and what blocked the decision')
 export const PossibleHeld = z.object({
   until: iso.nullable().describe('The automatic reading reads it again after this time; null: it does not read it again by itself (its tries are used up), until the input changes or another AI model is routed; a person\'s check reads it at once'),
-  reason: z.enum(['hook_refused', 'answer_unusable', 'ai_failed'])
-    .describe('Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), answer_unusable (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks could not finish in time)'),
+  reason: z.enum(['hook_refused', 'request_refused', 'answer_unusable', 'ai_failed'])
+    .describe('Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), request_refused (the AI provider refused the request the box sent; it is tried again after the wait, and once after the next update when the tries are used up), answer_unusable (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks could not finish in time)'),
 }).describe('The automatic AI reading leaves this CVE until a time, and why')
 export const PossibleOlderBuild = z.object({
   tested: z.array(z.string()).min(1).describe('The builds the third party reported, as its rows write them ("5.4.0"); each older than the release the device runs'),

@@ -73,6 +73,12 @@ var CWENames []byte
 //go:embed bulletin-sources.json
 var BulletinSources []byte
 
+// AdvisorySources is advisory-sources.json: the device makers' advisories the project's feed tool reads (cmd/vedette-feed
+// advisories-fetch, aggregate --advisories-dir), its default list of sources: CSAF providers and bulletin pages saved by hand.
+//
+//go:embed advisory-sources.json
+var AdvisorySources []byte
+
 // LineSources is line-sources.json: the vendor sources that state per release line whether a CVE affects it, with how each is read
 // (what a listed row states, what an unlisted line means), and the sources of line support, read by feeds.
 //

@@ -1,0 +1,388 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/advisoryfacts"
+)
+
+// csafDoc is a made-up CSAF 2.0 document in the shapes the makers write: a vendor > product name > version range tree with a
+// vendor_fix that names the fix (Siemens), exact versions with fixed versions of the same product (Palo Alto), a product with a CPE,
+// a range of every version with no fix, and a CVE not on the KEV catalogue.
+const csafDoc = `{
+ "document": {
+  "csaf_version": "2.0",
+  "distribution": {"tlp": {"label": "WHITE"}},
+  "tracking": {"id": "SSA-000001", "current_release_date": "2026-11-10T00:00:00Z", "initial_release_date": "2026-10-01T00:00:00Z"},
+  "references": [{"category": "self", "url": "https://cert.example.com/advisories/ssa-000001.html"}]
+ },
+ "product_tree": {
+  "branches": [{"category": "vendor", "name": "Example Electric", "branches": [
+   {"category": "product_family", "name": "SWITCH X-200", "branches": [
+    {"category": "product_name", "name": "SWITCH X204-2", "branches": [
+     {"category": "product_version_range", "name": "vers:intdot/<5.2.6", "product": {"product_id": "1", "name": "SWITCH X204-2 < V5.2.6"}}]},
+    {"category": "product_name", "name": "SWITCH X208", "branches": [
+     {"category": "product_version_range", "name": "All versions >= V4.0", "product": {"product_id": "2", "name": "SWITCH X208 >= V4.0"}}]}
+   ]},
+   {"category": "product_name", "name": "Example OS", "branches": [
+    {"category": "product_version", "name": "11.1.2", "product": {"product_id": "3", "name": "Example OS 11.1.2"}},
+    {"category": "product_version", "name": "11.1.4", "product": {"product_id": "4", "name": "Example OS 11.1.4"}},
+    {"category": "product_version", "name": "10.2.9", "product": {"product_id": "5", "name": "Example OS 10.2.9"}}]},
+   {"category": "product_name", "name": "Legacy Panel", "branches": [
+    {"category": "product_version_range", "name": "vers:all/*", "product": {"product_id": "6", "name": "Legacy Panel"}}]},
+   {"category": "product_name", "name": "Gateway", "branches": [
+    {"category": "product_version_range", "name": "vers:intdot/>=2.0|<2.81", "product": {"product_id": "7", "name": "Gateway",
+     "product_identification_helper": {"cpe": "cpe:2.3:o:example:gateway_firmware:*:*:*:*:*:*:*:*"}}}]}
+  ]}]
+ },
+ "vulnerabilities": [
+  {"cve": "CVE-2026-90031",
+   "product_status": {"known_affected": ["1", "2", "3", "5", "6", "7"], "fixed": ["4"]},
+   "remediations": [{"category": "vendor_fix", "details": "Update to V4.5 or later version", "product_ids": ["2"]},
+    {"category": "vendor_fix", "details": "Update to V5.2.6 or later version", "product_ids": ["1"]},
+    {"category": "no_fix_planned", "details": "Currently no fix is planned", "product_ids": ["6"]}]},
+  {"cve": "CVE-2026-90099", "product_status": {"known_affected": ["1"]}}
+ ]
+}`
+
+func csafSource() advisorySource {
+	s := advisorySource{ID: "example-csaf", Vendor: "Example Electric", Format: formatCSAF, TermsURL: "https://example.com/terms", Notice: "test"}
+	return s
+}
+
+func factsSet(fs []advisoryfacts.Fact) []string {
+	var out []string
+	for _, f := range fs {
+		out = append(out, f.CVE+" "+f.Product+" "+affectedText(f))
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestCSAFFacts_ReadsTheProductTreeAndStatuses(t *testing.T) {
+	t.Parallel()
+	st := &aStat{}
+	facts, kevSeen, err := csafFacts([]byte(csafDoc), csafSource(), "", map[string]bool{"CVE-2026-90031": true}, st)
+	if err != nil || !kevSeen {
+		t.Fatal(err, kevSeen)
+	}
+	got := factsSet(facts)
+	want := []string{
+		"CVE-2026-90031 example|gateway firmware >= 2.0, < 2.81",        // the CPE names the product as NVD does
+		"CVE-2026-90031 exampleelectric|example os 10.2.9",              // an exact affected version itself...
+		"CVE-2026-90031 exampleelectric|example os >= 10.2.9, < 11.1.4", // ...and up to the lowest fix stated above it (no 10.x fix)
+		"CVE-2026-90031 exampleelectric|example os 11.1.2",              // the exact version itself...
+		"CVE-2026-90031 exampleelectric|example os >= 11.1.2, < 11.1.4", // ...and up to the fixed version of the same product
+		"CVE-2026-90031 exampleelectric|switch x204-2 < 5.2.6",          // a range: its bounds, "V" dropped
+		"CVE-2026-90031 exampleelectric|switch x208 >= 4.0, < 4.5",      // an open range ends at the vendor_fix's release
+	}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("facts\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if st.allVersions != 1 { // Legacy Panel: every version, no fix: no fact
+		t.Errorf("every version, no fix: %d", st.allVersions)
+	}
+	for _, f := range facts {
+		if f.URL != "https://cert.example.com/advisories/ssa-000001.html" || f.Date != "2026-11-10" || f.Source != "example-csaf" {
+			t.Errorf("fact %+v", f)
+		}
+	}
+}
+
+func TestCSAFFacts_RefusesWhatIsNotPublicOrNotExploited(t *testing.T) {
+	t.Parallel()
+	st := &aStat{}
+	if facts, kevSeen, err := csafFacts([]byte(csafDoc), csafSource(), "", map[string]bool{}, st); err != nil || kevSeen || len(facts) != 0 {
+		t.Errorf("no exploited CVE: %v %v %d", err, kevSeen, len(facts))
+	}
+	amber := strings.Replace(csafDoc, `"WHITE"`, `"AMBER"`, 1)
+	if _, _, err := csafFacts([]byte(amber), csafSource(), "", map[string]bool{"CVE-2026-90031": true}, st); err == nil {
+		t.Error("a TLP:AMBER document was read")
+	}
+	if _, _, err := csafFacts([]byte(`{"document": {"csaf_version": "1.2"}}`), csafSource(), "", nil, st); err == nil {
+		t.Error("not CSAF 2 was read")
+	}
+	noSelf := strings.Replace(csafDoc, `"category": "self"`, `"category": "external"`, 1)
+	if _, _, err := csafFacts([]byte(noSelf), csafSource(), "", map[string]bool{"CVE-2026-90031": true}, st); err == nil {
+		t.Error("a document with no address was read")
+	}
+	if facts, _, err := csafFacts([]byte(noSelf), csafSource(), "https://cert.example.com/csaf/ssa-000001.json", map[string]bool{"CVE-2026-90031": true}, st); err != nil ||
+		len(facts) == 0 || facts[0].URL != "https://cert.example.com/csaf/ssa-000001.json" {
+		t.Errorf("the fetched document's address: %v", err)
+	}
+}
+
+func TestVersRanges(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		in   string
+		want []string
+		all  bool
+	}{
+		{"vers:intdot/<2.81", []string{"< 2.81"}, false},
+		{"vers:generic/>=1.0|<1.5|>=2.0|<=2.3", []string{">= 1.0, < 1.5", ">= 2.0, <= 2.3"}, false},
+		{"<V3.1", []string{"< 3.1"}, false},
+		{"All versions < V3.1 SP2", []string{"< 3.1"}, false},
+		{"=4.2.1", []string{"4.2.1"}, false},
+		{"vers:all/*", nil, true},
+		{"All versions", nil, true},
+		{">2.0", nil, false},
+	} {
+		rows, all := versRanges(c.in)
+		var got []string
+		for _, r := range rows {
+			got = append(got, affectedText(r))
+		}
+		if all != c.all || !slices.Equal(got, c.want) {
+			t.Errorf("%q: %v %v, want %v %v", c.in, got, all, c.want, c.all)
+		}
+	}
+}
+
+func TestRemediationRelease(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"Update to V2.5 or later version":                   "2.5",
+		"Upgrade the firmware to version 7.1.2":             "7.1.2",
+		"Update to V2.5 or later; update to V3.1 for the X": "",
+		"Currently no fix is available":                     "",
+	} {
+		if got, ok := remediationRelease(in); got != want || ok != (want != "") {
+			t.Errorf("%q: %q %v", in, got, ok)
+		}
+	}
+}
+
+// bulletinPage is a made-up bulletin in the layout of HPE's: one table, inline metadata, one list item a product.
+const bulletinPage = `<html><head><title>X</title><script>var t = "Prior to v9.99";</script></head><body><table><tr><td>
+<h1>EXSB0001 rev.3 - Example Lights-Out</h1>
+<span>Document ID:  exsb0001en_us</span><span>Last Updated:  2022-11-15</span><span>Release Date:  2022-09-15</span>
+<p>References: CVE-2022-0778, CVE-2022-99999</p>
+<ul>
+<li>Example Integrated Lights-Out 5 (iLO 5) for Example Gen10 Servers - Prior to v2.72</li>
+<li>Example Integrated Lights-Out 4 (iLO 4) - Prior to v2.81</li>
+<li>Example ConvergedSystem 700 - Varies, based on server platform</li>
+<li>Example ProLiant DL580 Gen10 Server -Prior to iLO 5 v2.72</li>
+<li>Example Switch 2930 - 16.10.0003 and earlier</li>
+</ul></td></tr></table></body></html>`
+
+func TestListFacts_ReadsTheAffectedList(t *testing.T) {
+	t.Parallel()
+	s := advisorySource{ID: "example-bulletins", Vendor: "Example", Format: formatAffectedList, TermsURL: "https://example.com/terms", Notice: "test"}
+	s.Page.URL = "https://support.example.com/doc?docId={id}"
+	s.Page.DateLabels = []string{"Last Updated", "Release Date"}
+	st := &aStat{}
+	facts, kevSeen, err := listFacts([]byte(bulletinPage), s, "exsb0001en_us", nil, st)
+	if err != nil || !kevSeen {
+		t.Fatal(err)
+	}
+	got := factsSet(facts)
+	want := []string{
+		"CVE-2022-0778 example|integrated lights-out 4 < 2.81",
+		"CVE-2022-0778 example|integrated lights-out 5 < 2.72", // named for its servers: the product is the iLO
+		"CVE-2022-0778 example|switch 2930 <= 16.10.0003",
+		"CVE-2022-99999 example|integrated lights-out 4 < 2.81", // every CVE the page names
+		"CVE-2022-99999 example|integrated lights-out 5 < 2.72",
+		"CVE-2022-99999 example|switch 2930 <= 16.10.0003",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("facts\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if facts[0].URL != "https://support.example.com/doc?docId=exsb0001en_us" || facts[0].Date != "2022-11-15" {
+		t.Errorf("address and date: %+v", facts[0])
+	}
+	if _, _, err := listFacts([]byte(bulletinPage), s, "../x", nil, st); err == nil {
+		t.Error("a file name that is no page id was read")
+	}
+	if _, _, err := listFacts([]byte(strings.ReplaceAll(bulletinPage, "Last Updated", "Changed")), advisorySource{ID: s.ID, Vendor: s.Vendor, Page: struct {
+		URL        string   `json:"url"`
+		DateLabels []string `json:"date_labels"`
+	}{s.Page.URL, []string{"Last Updated"}}}, "exsb0001en_us", nil, st); err == nil {
+		t.Error("a page with no date was read")
+	}
+}
+
+func TestAdvisorySources_BuiltIn(t *testing.T) {
+	t.Parallel()
+	srcs, err := loadAdvisorySources("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]advisorySource{}
+	for _, s := range srcs {
+		byID[s.ID] = s
+	}
+	if h := byID["hpe-bulletins"]; h.Format != formatAffectedList || h.fetched() {
+		t.Errorf("HPE's bulletins are saved by hand: %+v", h)
+	}
+	for _, id := range []string{"siemens-csaf", "cisa-csaf-ot", "schneider-csaf", "paloalto-csaf"} {
+		if s := byID[id]; s.Format != formatCSAF || !s.fetched() {
+			t.Errorf("%s: %+v", id, s)
+		}
+	}
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"two fetches":  `{"sources":[{"id":"x","vendor":"X","format":"csaf","fetch":{"provider_metadata":"https://x.example/p.json","directory":"https://x.example/d/"},"terms_url":"https://x.example/t","notice":"n"}]}`,
+		"no notice":    `{"sources":[{"id":"x","vendor":"X","format":"csaf","terms_url":"https://x.example/t"}]}`,
+		"list fetched": `{"sources":[{"id":"x","vendor":"X","format":"affected-list","fetch":{"directory":"https://x.example/d/"},"page":{"url":"https://x.example/{id}","date_labels":["Date"]},"terms_url":"https://x.example/t","notice":"n"}]}`,
+		"list no page": `{"sources":[{"id":"x","vendor":"X","format":"affected-list","terms_url":"https://x.example/t","notice":"n"}]}`,
+		"http":         `{"sources":[{"id":"x","vendor":"X","format":"csaf","fetch":{"directory":"http://x.example/d/"},"terms_url":"https://x.example/t","notice":"n"}]}`,
+		"unknown":      `{"sources":[{"id":"x","vendor":"X","format":"csaf","terms_url":"https://x.example/t","notice":"n","extra":1}]}`,
+	} {
+		p := filepath.Join(dir, strings.ReplaceAll(name, " ", "-")+".json")
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadAdvisorySources(p); err == nil {
+			t.Errorf("%s: read", name)
+		}
+	}
+}
+
+// TestRunAdvisories_WritesFactsAndReview: the aggregate step over a directory of a fetched CSAF document and a saved bulletin page,
+// then again with nothing changed (same version), then with the page gone (its facts withdrawn, a newer version).
+func TestRunAdvisories_WritesFactsAndReview(t *testing.T) {
+	t.Parallel()
+	dir, outDir := t.TempDir(), t.TempDir()
+	srcPath := filepath.Join(outDir, "sources.json")
+	srcs := `{"sources":[{"id":"example-csaf","vendor":"Example Electric","format":"csaf","fetch":{"directory":"https://cert.example.com/csaf/"},"terms_url":"https://x.example/t","notice":"n"},
+ {"id":"example-bulletins","vendor":"Example","format":"affected-list","page":{"url":"https://support.example.com/doc?docId={id}","date_labels":["Last Updated"]},"terms_url":"https://x.example/t","notice":"n"}]}`
+	for p, body := range map[string]string{
+		srcPath: srcs,
+		filepath.Join(dir, "example-csaf", "2026_ssa-000001.json"):    csafDoc,
+		filepath.Join(dir, "example-csaf", "broken.json"):             "{",
+		filepath.Join(dir, "example-bulletins", "exsb0001en_us.html"): bulletinPage,
+		filepath.Join(dir, "example-bulletins", "notes.txt"):          "not read",
+	} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := advisoriesRun{sources: srcPath, dir: dir, out: filepath.Join(outDir, "advisories.json"), summary: filepath.Join(outDir, "a.md"), kev: kevFile(t)}
+	now := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	var stdout, stderr bytes.Buffer
+	if err := runAdvisories(run, now, &stdout, &stderr); err != nil {
+		t.Fatalf("%v %s", err, stderr.String())
+	}
+	f := readAdvisories(t, run.out)
+	if f.Version != "2026.12.19.1" || len(f.Facts) != 13 { // 7 of the CSAF document, 6 of the page (it is read for every CVE it names)
+		t.Fatalf("version %s, %d facts: %v", f.Version, len(f.Facts), factsSet(f.Facts))
+	}
+	sum := mustRead(t, run.summary)
+	if !strings.Contains(sum, "| example-csaf | 1 | 1 | 1 | 7 | 1 |") || !strings.Contains(sum, "broken.json: not a JSON document") || !strings.Contains(sum, "## New (13)") {
+		t.Errorf("summary:\n%s", sum)
+	}
+	stdout.Reset()
+	if err := runAdvisories(run, now.Add(time.Hour), &stdout, &stderr); err != nil || !strings.Contains(stdout.String(), "(unchanged)") {
+		t.Fatalf("again: %v %s", err, stdout.String())
+	}
+	if err := os.Remove(filepath.Join(dir, "example-bulletins", "exsb0001en_us.html")); err != nil {
+		t.Fatal(err)
+	}
+	if err := runAdvisories(run, now.Add(2*time.Hour), &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if f := readAdvisories(t, run.out); f.Version != "2026.12.19.2" || len(f.Facts) != 7 || !strings.Contains(mustRead(t, run.summary), "## Withdrawn (6)") {
+		t.Errorf("after the page went: %s %d", f.Version, len(f.Facts))
+	}
+	bad := run
+	bad.kev = filepath.Join(outDir, "missing.json")
+	if err := runAdvisories(bad, now, &stdout, &stderr); !errors.Is(err, errAdvisories) {
+		t.Errorf("no KEV catalogue: %v", err)
+	}
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"aggregate", "--advisories-dir", dir, "--advisories-summary", "x.md", "--advisories-out", "x.json"}, // no --kev
+		{"aggregate", "--advisories-dir", dir, "--kev", run.kev, "--advisories-out", "x.json"},               // no summary
+		{"aggregate", "--openjdk-dir", dir, "--openjdk-out", "x.json", "--advisories-summary", "x.md"},       // no --advisories-dir
+		{"advisories-fetch", "--dir", dir, "--max-docs", "0"},
+	} {
+		if err := run2(t, args, &out, &errOut); !errors.Is(err, errUsage) {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+}
+
+func run2(t *testing.T, args []string, stdout, stderr *bytes.Buffer) error {
+	t.Helper()
+	return run(t.Context(), args, stdout, stderr, newAggregator())
+}
+
+func readAdvisories(t *testing.T, path string) advisoryfacts.Facts {
+	t.Helper()
+	f, err := advisoryfacts.Parse([]byte(mustRead(t, path)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// TestAdvisoriesFetch_ROLIEAndDirectory: a provider-metadata.json with a ROLIE feed of TLP WHITE (read), one of TLP AMBER (not read)
+// and a directory (its changes.csv); documents newer than since only, one a second per host, each saved once per change time, a
+// per-CVE document whose CVE is not exploited not fetched, a document on another host never fetched.
+func TestAdvisoriesFetch_ROLIEAndDirectory(t *testing.T) {
+	t.Parallel()
+	var srv *httptest.Server
+	asked := map[string]int{}
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked[r.URL.Path]++
+		b := srv.URL
+		switch r.URL.Path {
+		case "/.well-known/csaf/provider-metadata.json":
+			_, _ = w.Write([]byte(`{"distributions":[{"rolie":{"feeds":[{"tlp_label":"WHITE","url":"` + b + `/csaf/white/feed.json"},{"tlp_label":"AMBER","url":"` + b + `/csaf/amber/feed.json"}]}},{"directory_url":"` + b + `/csaf/dir"}]}`))
+		case "/csaf/white/feed.json":
+			_, _ = w.Write([]byte(`{"feed":{"entry":[{"updated":"2026-11-10T00:00:00Z","content":{"src":"` + b + `/csaf/white/2026/ssa-000001.json"}},
+{"updated":"2018-01-01T00:00:00Z","content":{"src":"` + b + `/csaf/white/2018/ssa-old.json"}},
+{"updated":"2026-11-10T00:00:00Z","content":{"src":"https://elsewhere.example/ssa-x.json"}}]}}`))
+		case "/csaf/dir/changes.csv":
+			_, _ = w.Write([]byte("\"2026/cve-2026-90031.json\",\"2026-11-11T00:00:00Z\"\n\"2026/cve-2026-11111.json\",\"2026-11-11T00:00:00Z\"\n\"../x.json\",\"2026-11-11T00:00:00Z\"\n"))
+		case "/csaf/white/2026/ssa-000001.json", "/csaf/dir/2026/cve-2026-90031.json":
+			_, _ = w.Write([]byte(csafDoc))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	var out bytes.Buffer
+	var slept time.Duration
+	f := &advFetch{fetchRun: &fetchRun{client: fetchClient(srv.Client()), now: time.Now, sleep: func(_ context.Context, d time.Duration) error { slept += d; return nil },
+		gap: time.Second, last: map[string]time.Time{}, dir: dir, out: &out}, maxDocs: 10, kev: map[string]bool{"CVE-2026-90031": true}}
+	s := advisorySource{ID: "example-csaf", Vendor: "Example", Format: formatCSAF, Since: "2019-01-01"}
+	s.Fetch.ProviderMetadata = srv.URL + "/.well-known/csaf/provider-metadata.json"
+	f.source(t.Context(), s)
+	for _, name := range []string{"white_2026_ssa-000001.json", "dir_2026_cve-2026-90031.json"} {
+		if !fileExists(filepath.Join(dir, "example-csaf", name)) {
+			t.Errorf("%s not saved: %s", name, out.String())
+		}
+	}
+	if asked["/csaf/amber/feed.json"] != 0 || asked["/csaf/white/2018/ssa-old.json"] != 0 || asked["/csaf/dir/2026/cve-2026-11111.json"] != 0 || slept == 0 {
+		t.Errorf("asked %v, slept %v", asked, slept)
+	}
+	idx, err := readFetchIndex(filepath.Join(dir, "example-csaf"))
+	if err != nil || idx.Docs["white_2026_ssa-000001.json"].Updated != "2026-11-10T00:00:00Z" {
+		t.Errorf("index %+v %v", idx, err)
+	}
+	f.source(t.Context(), s) // nothing changed: nothing fetched again
+	if asked["/csaf/white/2026/ssa-000001.json"] != 1 || asked["/csaf/dir/2026/cve-2026-90031.json"] != 1 {
+		t.Errorf("fetched again: %v", asked)
+	}
+	if u, _ := url.Parse(srv.URL); u.Host == "" {
+		t.Fatal("no host")
+	}
+}

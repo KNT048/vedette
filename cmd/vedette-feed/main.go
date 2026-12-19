@@ -45,6 +45,17 @@
 //
 // (bulletins_read.go: the project's reader on each page not read yet, under a hard cap of US$4 a run, the key from
 // ANTHROPIC_API_KEY only). Neither runs in the feed repository's workflow.
+//
+// With --advisories-dir DIR it also writes the facts of device makers' advisories (advisories.go: CSAF documents and bulletin pages
+// listing affected products) to --advisories-out (default: advisories.json next to --out) and their review to --advisories-summary,
+// from the documents saved in DIR and the sources built into the tool (content/catalog/advisory-sources.json; --advisories-sources
+// reads another file), with no network; --kev is required: only exploited CVEs become facts. A file that does not read writes no facts
+// file: every error is printed and the command exits 5. The CSAF documents of the sources whose terms allow it come from
+//
+//	vedette-feed advisories-fetch --dir DIR [--kev FILE] [--max-docs N] [--source ID]
+//
+// (advisories_fetch.go: each source's provider-metadata.json or directory, then its new documents, politely and under caps); a person
+// saves the others by hand.
 package main
 
 import (
@@ -61,6 +72,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
+	"github.com/knt048/vedette/core/advisoryfacts"
 	"github.com/knt048/vedette/core/bulletinfacts"
 	"github.com/knt048/vedette/core/openjdkfacts"
 )
@@ -79,6 +91,9 @@ func main() {
 		if errors.Is(err, errBulletins) {
 			os.Exit(exitBulletins)
 		}
+		if errors.Is(err, errAdvisories) {
+			os.Exit(exitAdvisories)
+		}
 		os.Exit(1)
 	}
 }
@@ -86,9 +101,11 @@ func main() {
 var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--maintainer DIR] --out FILE --summary FILE [--report FILE]] " +
 	"[--identity-submissions DIR [--identity-maintainer DIR] --identity-out FILE --identity-summary FILE [--identity-known FILE]] " +
 	"[--openjdk-dir DIR [--openjdk-out FILE]] " +
-	"[--bulletins-dir DIR --bulletins-summary FILE [--bulletins-out FILE] [--bulletins-sources FILE] [--kev FILE]]\n" +
+	"[--bulletins-dir DIR --bulletins-summary FILE [--bulletins-out FILE] [--bulletins-sources FILE] [--kev FILE]] " +
+	"[--advisories-dir DIR --advisories-summary FILE --kev FILE [--advisories-out FILE] [--advisories-sources FILE] [--advisories-keep FILE]]\n" +
 	"       vedette-feed bulletins-fetch --dir DIR [--sources FILE] [--max-pages N] [--source ID]\n" +
-	"       vedette-feed bulletins-read --dir DIR [--sources FILE] [--cap-usd X] [--max-pages N]")
+	"       vedette-feed bulletins-read --dir DIR [--sources FILE] [--cap-usd X] [--max-pages N]\n" +
+	"       vedette-feed advisories-fetch --dir DIR [--sources FILE] [--kev FILE] [--max-docs N] [--source ID]")
 
 func newAggregator() *aggregator {
 	return &aggregator{read: evidence.NewReader(), cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4,
@@ -102,6 +119,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 			return runBulletinsFetch(ctx, args[1:], stdout, stderr)
 		case "bulletins-read":
 			return runBulletinsRead(ctx, args[1:], stdout, stderr, os.Getenv)
+		case "advisories-fetch":
+			return runAdvisoriesFetch(ctx, args[1:], stdout, stderr)
 		}
 	}
 	if len(args) == 0 || args[0] != "aggregate" {
@@ -126,16 +145,24 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	bSources := fs.String("bulletins-sources", "", "a bulletin sources file (default: the copy built into the tool, content/catalog/bulletin-sources.json)")
 	bOut := fs.String("bulletins-out", "", "the bulletin facts file to read and update (default: bulletins.json next to --out)")
 	bSummary := fs.String("bulletins-summary", "", "where to write the bulletin facts' Markdown review")
-	kevFile := fs.String("kev", "", "a saved CISA KEV catalogue (JSON), for the bulletin review's KEV column (optional)")
+	kevFile := fs.String("kev", "", "a saved CISA KEV catalogue (JSON): the bulletin review's KEV column, and the CVEs the advisory facts are kept for")
+	aDir := fs.String("advisories-dir", "", "the directory of the makers' advisories (advisories-fetch, or saved by hand); read only")
+	aSources := fs.String("advisories-sources", "", "an advisory sources file (default: the copy built into the tool, content/catalog/advisory-sources.json)")
+	aOut := fs.String("advisories-out", "", "the advisory facts file to read and update (default: advisories.json next to --out)")
+	aSummary := fs.String("advisories-summary", "", "where to write the advisory facts' Markdown review")
+	aKeep := fs.String("advisories-keep", "", "more CVEs to keep the CSAF facts of, beside the KEV catalogue's: one CVE id a line (optional)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return errUsage
 	}
 	research, identity := *subs != "", *idSubs != ""
-	bulletins := *bDir != ""
-	if bulletins && (*bSummary == "" || *bOut == "" && *out == "") || !bulletins && (*bSources != "" || *bSummary != "" || *bOut != "" || *kevFile != "") {
+	bulletins, advisories := *bDir != "", *aDir != ""
+	if bulletins && (*bSummary == "" || *bOut == "" && *out == "") || !bulletins && (*bSources != "" || *bSummary != "" || *bOut != "" || *kevFile != "" && !advisories) {
 		return errUsage
 	}
-	if fs.NArg() > 0 || *maxTime <= 0 || research && (*out == "" || *summary == "") || !research && !identity && *ojDir == "" && !bulletins ||
+	if advisories && (*aSummary == "" || *kevFile == "" || *aOut == "" && *out == "") || !advisories && (*aSources != "" || *aSummary != "" || *aOut != "" || *aKeep != "") {
+		return errUsage
+	}
+	if fs.NArg() > 0 || *maxTime <= 0 || research && (*out == "" || *summary == "") || !research && !identity && *ojDir == "" && !bulletins && !advisories ||
 		*ojDir != "" && *ojOut == "" && *out == "" || identity && (*idOut == "" || *idSummary == "") ||
 		research && identity && (nested(*subs, *idSubs) || nested(*idSubs, *subs)) {
 		return errUsage
@@ -148,6 +175,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	}
 	if bulletins && *bOut == "" {
 		*bOut = filepath.Join(filepath.Dir(*out), bulletinfacts.File)
+	}
+	if advisories && *aOut == "" {
+		*aOut = filepath.Join(filepath.Dir(*out), advisoryfacts.File)
 	}
 	// --max-time bounds the whole run: the identity step gets what the research step left, so the job never outlives its own limit
 	// (a job cut by its runner writes nothing, not even the identity checks it made)
@@ -174,6 +204,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	}
 	if bulletins {
 		errs = append(errs, runBulletins(bulletinsRun{sources: *bSources, dir: *bDir, out: *bOut, summary: *bSummary, kev: *kevFile}, a.now(), stdout, stderr))
+	}
+	if advisories {
+		errs = append(errs, runAdvisories(advisoriesRun{sources: *aSources, dir: *aDir, out: *aOut, summary: *aSummary, kev: *kevFile, keep: *aKeep}, a.now(), stdout, stderr))
 	}
 	return errors.Join(errs...)
 }

@@ -4,6 +4,9 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -186,5 +189,33 @@ func TestReleaseHandlerLayout(t *testing.T) {
 	}
 	if err := cmdServe([]string{"-dir", dir, "-releases", dir, "-listen", "8.8.8.8:1"}); err == nil {
 		t.Fatal("a public address was accepted")
+	}
+}
+
+// The generated replacement defines every function the file it replaces defines, so a test build compiles whatever keys_prod.go gains
+// (a test build failed when keys_prod.go gained the feed keys and the replacement did not).
+func TestGeneratedKeysDefineWhatKeysProdDefines(t *testing.T) {
+	dir := t.TempDir()
+	if err := cmdKeys([]string{"-out", dir, "-repo", t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	funcs := func(path string) map[string]bool {
+		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, d := range f.Decls {
+			if fd, ok := d.(*ast.FuncDecl); ok {
+				out[fd.Name.Name] = true
+			}
+		}
+		return out
+	}
+	gen := funcs(filepath.Join(dir, "keys_prod.go"))
+	for name := range funcs(filepath.Join("..", "..", "internal", "release", "keys_prod.go")) {
+		if !gen[name] {
+			t.Errorf("the generated keys_prod.go does not define %s", name)
+		}
 	}
 }

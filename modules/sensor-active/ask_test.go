@@ -97,7 +97,7 @@ type askEnv struct {
 }
 
 func printer(i int) sa.AskCandidate {
-	return sa.AskCandidate{ID: fmt.Sprintf("p-%02d", i), MAC: fmt.Sprintf("00:1b:a9:12:34:%02x", i), IP: netip.MustParseAddr(fmt.Sprintf("192.168.18.%d", 100+i))}
+	return sa.AskCandidate{ID: fmt.Sprintf("p-%02d", i), MAC: fmt.Sprintf("00:1b:a9:12:34:%02x", i), IP: netip.MustParseAddr(fmt.Sprintf("10.0.18.%d", 100+i))}
 }
 
 func newAskEnv(t *testing.T, n int) *askEnv {
@@ -148,10 +148,10 @@ func TestAskObservationsOnlyOnOK(t *testing.T) {
 	e := newAskEnv(t, 2)
 	e.round()
 	jobs := e.rd.sent()
-	if len(jobs) != 1 || len(jobs[0].Targets) != 2 || jobs[0].Targets[0] != (sensorlink.IPPTarget{IP: "192.168.18.100", MAC: "00:1b:a9:12:34:00"}) {
+	if len(jobs) != 1 || len(jobs[0].Targets) != 2 || jobs[0].Targets[0] != (sensorlink.IPPTarget{IP: "10.0.18.100", MAC: "00:1b:a9:12:34:00"}) {
 		t.Fatalf("%+v", jobs)
 	}
-	if n := e.count(`SELECT count(*) FROM sa_probe WHERE shape = 'ipp' AND flags = 'POST ipp port 631' AND targets = '192.168.18.100' AND result = 'ok'`); n != 1 {
+	if n := e.count(`SELECT count(*) FROM sa_probe WHERE shape = 'ipp' AND flags = 'POST ipp port 631' AND targets = '10.0.18.100' AND result = 'ok'`); n != 1 {
 		t.Fatalf("%d probe rows", n)
 	}
 	got := e.askObs()
@@ -250,7 +250,7 @@ func TestAskPolicyReadAtDispatch(t *testing.T) {
 	e := newAskEnv(t, 2)
 	e.inv.dec["p-01"] = sa.UPnPDecision{Reason: "excluded"}
 	e.round()
-	if jobs := e.rd.sent(); len(jobs) != 1 || len(jobs[0].Targets) != 1 || jobs[0].Targets[0].IP != "192.168.18.100" {
+	if jobs := e.rd.sent(); len(jobs) != 1 || len(jobs[0].Targets) != 1 || jobs[0].Targets[0].IP != "10.0.18.100" {
 		t.Fatalf("%+v", jobs)
 	}
 	if n := e.count(`SELECT count(*) FROM sa_ask WHERE asset_id = 'p-01' AND refused = 'excluded' AND last_at IS NULL`); n != 1 {

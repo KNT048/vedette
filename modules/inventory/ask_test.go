@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	printerIP  = "192.168.18.200"
+	printerIP  = "10.0.18.200"
 	printerMAC = "aa:bb:cc:12:34:56" // the printer's Wi-Fi module: another maker's card (no card check applies to an answer)
 )
 

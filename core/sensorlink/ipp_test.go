@@ -8,7 +8,7 @@ import (
 
 func TestIPPJobGrammar(t *testing.T) {
 	t.Parallel()
-	ok := IPPTarget{IP: "192.168.18.200", MAC: "00:1b:a9:12:34:56"}
+	ok := IPPTarget{IP: "10.0.18.200", MAC: "00:1b:a9:12:34:56"}
 	if err := CheckIPPJob(&IPPJob{Targets: []IPPTarget{ok}}); err != nil {
 		t.Fatal(err)
 	}

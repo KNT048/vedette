@@ -822,6 +822,15 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: reading the catalogue: %w", err))...)
 	}
 	vulns := win.vulns
+	// The first data load has not ended: no device is matched (datawait.go), but feeds learns what the devices run, every one read, so
+	// the load keeps their older CVEs as it stores them.
+	if len(vulns) > 0 && s.holdForData(ctx) {
+		if len(failedIDs) == 0 {
+			s.reached(scope, vulns)
+		}
+		s.cfg.Log.InfoContext(ctx, "findings: the vulnerability data is still loading; the devices are matched once it has loaded", "devices", len(assets))
+		return res, errors.Join(failed...)
+	}
 	s.older.note(vulns, true)
 	in := passInput{set: win.set(), ok: true, shadow: s.gateShadow.Load()}
 	if s.cfg.HaveSince != nil {

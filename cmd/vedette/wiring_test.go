@@ -144,6 +144,13 @@ func stackOn(t *testing.T, db *store.DB, log *slog.Logger, tune func(*deps)) *st
 	if err := buildServices(t.Context(), d); err != nil {
 		t.Fatal(err)
 	}
+	// a box whose vulnerability data has loaded once: findings matches the devices (a test of the first load clears the row)
+	if err := db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `INSERT OR IGNORE INTO feeds_data_loaded (id, at, gave_up) VALUES ('data', '2026-01-01T00:00:00.000Z', '')`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	d.Bus.Start() // as main: the readers run once the services are built
 	api, err := server.New(server.Config{API: newHandler(t.Context(), *d), Auth: &servertest.Auth{Users: servertest.StandardUsers()}, Modules: reg, Log: log})
 	if err != nil {

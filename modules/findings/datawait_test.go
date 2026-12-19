@@ -1,0 +1,125 @@
+package findings
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/knt048/vedette/core/productid"
+)
+
+// fortiKEV is an exploited-list entry CISA names FortiOS for, with NVD's affected versions given (or none yet: ranges nil).
+func fortiKEV(cve string, ranges ...VersionRange) Vuln {
+	v := Vuln{CVE: cve, Vendor: "Fortinet", Product: "FortiOS", DateAdded: t0.AddDate(-1, 0, 0), HasTemplate: true}
+	for _, r := range ranges {
+		v.Affected = append(v.Affected, Affected{CPE: "cpe:2.3:o:fortinet:fortios:*:*:*:*:*:*:*:*", Range: r})
+	}
+	v.NVDAnswered = len(ranges) > 0
+	return v
+}
+
+// The first data load has not ended (the exploited list is in, NVD's affected versions are not): no match path opens a finding, not
+// even on the product's name, and the device waits for the data. Feeds still learns what the device runs. Once the load ended, the pass
+// opens exactly the findings the versions decide: the entry NVD's ranges leave 7.2.5 out of never opened, so nothing is left for the
+// closing gate to hold for good.
+func TestDataWait_NoFindingOpensBeforeTheFirstLoadEnds(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.approvedDevice("a-1", fortigate())
+	var mu sync.Mutex
+	waiting := []string{"nvd-kev", "nvd-recent"}
+	e.svc.cfg.DataLoad = func(context.Context) ([]string, []string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(waiting), nil, nil
+	}
+	var reached []Reach
+	e.svc.cfg.Reached = func(r Reach) { reached = append(reached, r) }
+	const out, in = "CVE-2019-5591", "CVE-2024-21762"
+	e.feeds.vulns = []Vuln{fortiKEV(out), fortiKEV(in)} // NVD has given no versions yet
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding`); n != 0 {
+		t.Fatalf("%d findings opened while the data loads, want none", n)
+	}
+	if ck := e.checks()["a-1"]; ck.State != CheckWaitingData || !slices.Equal(ck.MissingData, []string{"nvd-kev", "nvd-recent"}) {
+		t.Fatalf("while the data loads: %+v, want waiting_data naming the sources", ck)
+	}
+	if len(reached) != 1 || !slices.Contains(reached[0].Products, productid.NormKey("fortinet", "fortios")) {
+		t.Fatalf("feeds was not told what the devices run while the data loads: %+v", reached)
+	}
+
+	mu.Lock()
+	waiting = nil
+	mu.Unlock()
+	e.feeds.vulns = []Vuln{
+		fortiKEV(out, VersionRange{EndIncl: "6.2.0"}),                    // NVD: up to 6.2.0
+		fortiKEV(in, VersionRange{StartIncl: "7.2.0", EndExcl: "7.2.7"}), // NVD: 7.2.0 to before 7.2.7
+	}
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	fs, err := e.svc.Findings(t.Context(), "a-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range fs {
+		got = append(got, f.CVE)
+	}
+	if !slices.Equal(got, []string{in}) {
+		t.Fatalf("findings after the load %v, want only %s", got, in)
+	}
+	if ck := e.checks()["a-1"]; ck.State != CheckChecked {
+		t.Fatalf("after the load and the pass: %+v, want checked", ck)
+	}
+}
+
+// A match held for the first load starts one watch; the end of the load asks for the pass at once (NoteNews), not at the next hour.
+func TestDataWait_TheEndOfTheLoadRunsThePass(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex
+		loading := true
+		wakes := 0
+		s := &Service{cfg: ServiceConfig{Log: slog.New(slog.DiscardHandler), Life: t.Context(),
+			DataLoad: func(context.Context) ([]string, []string, error) {
+				mu.Lock()
+				defer mu.Unlock()
+				if loading {
+					return []string{"cve-org"}, nil, nil
+				}
+				return nil, nil, nil
+			},
+			Wake: func() { mu.Lock(); wakes++; mu.Unlock() }}}
+		if !s.holdForData(t.Context()) || !s.holdForData(t.Context()) {
+			t.Fatal("the match was not held while the data loads")
+		}
+		time.Sleep(10 * dataPoll) // the bubble's clock: the watch asks and finds the load still running
+		synctest.Wait()
+		mu.Lock()
+		if wakes != 0 {
+			t.Fatalf("%d wakes while the data loads, want none", wakes)
+		}
+		loading = false
+		mu.Unlock()
+		time.Sleep(dataPoll)
+		synctest.Wait()
+		mu.Lock()
+		n := wakes
+		mu.Unlock()
+		if n != 1 || !s.news.Load() || s.dataWatch.Load() {
+			t.Fatalf("after the load: %d wakes, news %v, watching %v; want one wake, the news mark, the watch ended", n, s.news.Load(), s.dataWatch.Load())
+		}
+		if s.holdForData(t.Context()) {
+			t.Fatal("a match after the load was held")
+		}
+	})
+}

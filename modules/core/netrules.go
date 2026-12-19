@@ -156,21 +156,9 @@ type staticSettings struct {
 // CIDR is the address with its prefix length, "10.0.0.5/24".
 func (s staticSettings) CIDR() string { return netip.PrefixFrom(s.Addr, s.Prefix).String() }
 
-// checkStatic is staticProblem of networkRules.ts: the sentences of the form for a static configuration. The
-// gateway outside the range is its own code.
-func checkStatic(address string, prefix *int, gateway string, dns []string) (staticSettings, *apierr.Error) {
-	out, err := checkStaticAddr(address, prefix, gateway)
-	if err != nil {
-		return out, err
-	}
-	if err := checkDNS(dns); err != nil {
-		return out, err
-	}
-	out.DNS = dns
-	return out, nil
-}
-
-// checkStaticAddr is the address, prefix and gateway half of checkStatic.
+// checkStaticAddr and checkDNS are staticProblem of networkRules.ts: the sentences of the form for a static configuration, the address,
+// prefix and gateway, then the DNS servers (not asked on a box whose /etc/resolv.conf sets them). The gateway outside the range is
+// its own code.
 func checkStaticAddr(address string, prefix *int, gateway string) (staticSettings, *apierr.Error) {
 	var out staticSettings
 	a, ok := bareIPv4(address)
@@ -200,7 +188,7 @@ func checkStaticAddr(address string, prefix *int, gateway string) (staticSetting
 	return staticSettings{Addr: a, Prefix: *prefix, Gateway: g}, nil
 }
 
-// checkDNS is the DNS half of checkStatic: 1 to 3 distinct IPv4 servers that can answer.
+// checkDNS is the DNS half of the static rules: 1 to 3 distinct IPv4 servers that can answer.
 func checkDNS(dns []string) *apierr.Error {
 	if len(dns) < 1 || len(dns) > 3 {
 		return invalid(CodeInvalidStatic, "Give 1 to 3 DNS servers.")

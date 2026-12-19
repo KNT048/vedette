@@ -841,7 +841,8 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 // person's own file for the card: a dhcp4: true there turns the static address into DHCP plus an address (NetworkManager 1.54). So
 // the netplan file this confirm wrote states the mode of the card itself (pinNetplanMode), netplan renders it again and
 // NetworkManager reads it again; when the profile still does not hold the settings, the files the confirm wrote go back and the
-// change is reverted (errToolConfirm). Whatever stays is recorded for the give-back.
+// change is reverted (errToolConfirm) after the files went back to this confirm's snapshot. Whatever stays is recorded for the
+// give-back.
 func (o *Ops) settleNMConfirm(ctx context.Context, p netPending, m NetplanMgmt, before map[string]snapFile) error {
 	record := func() {
 		if err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
@@ -872,13 +873,14 @@ func (o *Ops) settleNMConfirm(ctx context.Context, p netPending, m NetplanMgmt, 
 			return nil
 		}
 	}
-	// The profile on disk does not hold the settings: the box would not keep them. The confirm's files go back, then the caller
-	// reverts the card to the profile on disk, which is the old one again.
+	// The profile on disk does not hold the settings: the box would not keep them. The files go back to this confirm's snapshot
+	// (the settings before this change, an earlier confirmed change included), then the caller reverts the card to the profile on
+	// disk, which is the previous one again. Whatever could not go back is recorded for the uninstall.
 	o.log.ErrorContext(ctx, "confirm: NetworkManager's profile does not hold the new settings after the write", "card", p.Card, "pinned", pinned)
-	record()
-	if err := o.giveBackRun(p.RunID); err != nil {
-		o.log.ErrorContext(ctx, "confirm: the files the confirm wrote could not be put back", "error", err.Error())
+	if err := o.restoreNMBefore(before); err != nil {
+		o.log.ErrorContext(ctx, "confirm: the files the confirm wrote could not all be put back", "error", err.Error())
 	}
+	record()
 	_ = o.netplanGenerate(ctx)
 	_ = o.nmBounded(ctx, "connection", "reload")
 	o.note(api.CmdNetApply, "nm_profile_not_kept", map[string]any{"card": p.Card})

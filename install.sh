@@ -760,12 +760,12 @@ revert_trial() {
 		if [ -n "$c" ] && have ifdown; then
 			ifdown --force -i /run/vedette-net/interfaces.trial "$c" >/dev/null 2>&1 || ifdown "$c" >/dev/null 2>&1 || true
 			ifup "$c" >/dev/null 2>&1 || warn "ifup $c did not bring the card back: the next restart does"
-			resolv_back "$run/resolv.conf.before"
+			resolv_back "$run/resolv.conf.before" || rb_keep=1
 			say "network: the change of $c that waited for confirmation was undone"
 		fi
 		rm -f "$run/interfaces.trial"
 	fi
-	rm -f "$run/resolv.conf.before"
+	[ -n "${rb_keep:-}" ] || rm -f "$run/resolv.conf.before" # kept when it could not go back: the warning names it
 	if [ -f "$run/nm.trial" ] && [ ! -L "$run/nm.trial" ]; then
 		c=$(sed -n 's/^card=\([A-Za-z0-9][A-Za-z0-9_.@-]\{0,14\}\)$/\1/p' "$run/nm.trial" | head -n 1)
 		if [ -n "$c" ] && have nmcli; then
@@ -790,7 +790,8 @@ resolv_back() {
 		say "network: /etc/resolv.conf was put back as it was before the change (the DHCP client had emptied it)"
 	else
 		rm -f "$rc.vedette-tmp"
-		warn "/etc/resolv.conf could not be put back: copy $1 there to resolve names again"
+		warn "/etc/resolv.conf could not be put back: copy $1 there to resolve names again (it stays until the next restart)"
+		return 1
 	fi
 }
 

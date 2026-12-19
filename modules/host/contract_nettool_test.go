@@ -3,6 +3,7 @@ package host_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"os"
@@ -786,4 +787,46 @@ func TestContract_NetTool_NetworkManagerAProfileThatDoesNotHoldTheSettingsIsReve
 	if got := callsOf(e, "nmcli"); got[len(got)-1] != "device reapply eth0" {
 		t.Fatalf("nmcli %v", got)
 	}
+}
+
+// A second change whose profile does not hold the settings goes back to the first change, not to the box's own settings: the
+// netplan file keeps the bytes the first confirm left, its record for the uninstall stays, the card is back on the first change's
+// address (the run ends confirm_failed, not revert_failed), and the uninstall still gives the file back.
+func TestContract_NetTool_NetworkManagerASecondChangeThatDoesNotHoldGoesBackToTheFirst(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "nm-netplan")
+	nmYAML := "etc/netplan/90-NM-" + nmUUID + ".yaml"
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
+	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
+	first, given := e.read(nmYAML), e.given()
+	if !strings.Contains(first, "dhcp4: false") || !strings.Contains(given, " /"+nmYAML+"\n") {
+		t.Fatalf("after the first confirm: %q %q", first, given)
+	}
+	run = e.apply(t, toolArgs("192.168.1.61/24", "9.9.9.9"))
+	e.m.Mark("stuck", true) // from the second confirm's write on, the profile reads back as DHCP with an address
+	if _, err := e.h.Client.Run(context.Background(), "net.confirm", api.NetRunArgs{RunID: run.RunID}, e.id(), "admin@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if done := waitStatus(t, e.h, run.RunID, api.StatusReverted); done.Error == nil || done.Error.Code != api.CodeConfirmFailed {
+		t.Fatalf("run %+v %+v", done, done.Error)
+	}
+	if got := e.read(nmYAML); got != first {
+		t.Fatalf("the netplan file is not the first change's: %q", got)
+	}
+	if got := e.given(); got != given {
+		t.Fatalf("the record of the first change changed: %q, was %q", got, given)
+	}
+	// the revert applied the profile on disk again: the first change's static address
+	if got := callsOf(e, "nmcli"); got[len(got)-1] != "device reapply eth0" {
+		t.Fatalf("nmcli %v", got)
+	}
+	ifs, _ := e.box.interfaces()
+	if a := fmt.Sprint(ifs[1].Addrs); !strings.Contains(a, "192.168.1.60/24") || strings.Contains(a, "192.168.1.61") {
+		t.Fatalf("eth0 %s", a)
+	}
+	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e.noFile(t, nmYAML)
 }

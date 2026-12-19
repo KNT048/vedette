@@ -426,7 +426,7 @@ func TestNetChangedNeverCountsTheProfilesNetworkManagerAndNetplanGenerate(t *tes
 	}
 	var files []scannedFile
 	for _, n := range []string{"lo.nmconnection", "netplan-eth0.nmconnection", "Wired connection 1.nmconnection"} {
-		b, err := os.ReadFile(filepath.Join(root, rt+n))
+		b, err := os.ReadFile(filepath.Join(root, rt+n)) //nolint:gosec // a file of the test's own temp root
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -161,7 +161,7 @@ func (s *Service) AskCandidates(ctx context.Context, reader string) ([]AskCandid
 	return out, rows.Err()
 }
 
-// ErrCardRefused: LearnCard did not give the device the card (it has a card now, it moved, another device has that card, or the card is
+// ErrCardRefused means LearnCard did not give the device the card (it has a card now, it moved, another device has that card, or the card is
 // the box's own): what the read got is not the device's.
 var ErrCardRefused = errors.New("inventory: the card is not this device's")
 

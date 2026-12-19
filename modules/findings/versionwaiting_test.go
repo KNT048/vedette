@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/productid"
 )
 
 // A line without a version is one "add its version" item: nothing about it is told as a notice, not even an exploited CVE whose rows
@@ -116,5 +118,62 @@ func TestVersionWaiting_ADeviceWithAWaitingLineIsNeverClean(t *testing.T) {
 	}
 	if ck := e.checks()["a-1"]; ck.State != CheckChecked || ck.Muted {
 		t.Fatalf("after the version was added: %+v, want checked", ck)
+	}
+}
+
+// A CVE on no exploited list whose NVD rows bound the line's product is asked about on its own (no_range_data, undecided no_version:
+// no "add the version" item lists it). It too waits only for the line's version: it joins the line's one item and is no possible CVE.
+func TestVersionWaiting_ACatalogueCVEThatWaitsForTheVersionJoinsTheItem(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	waitingNAS(e)
+	catalogue := Vuln{CVE: "CVE-2026-0004", Published: t0.AddDate(0, -2, 0), Affected: []Affected{{CPE: qnapCPE, Range: VersionRange{StartIncl: "5.0", EndExcl: "5.4"}}}}
+	e.feeds.vulns = append(e.feeds.vulns, catalogue)
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_question WHERE asset_id = 'a-1' AND cve = 'CVE-2026-0004' AND kind = 'no_range_data'
+		AND json_extract(detail, '$.undecided.reason') = 'no_version'`); n != 1 {
+		t.Fatalf("%d questions, want the catalogue CVE asked about on its own (no_range_data, no_version)", n)
+	}
+	l, err := e.svc.Possible(t.Context(), PossibleFilter{}, Page{Limit: PageMax})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Items) != 0 || l.Counts.Possible != 0 {
+		t.Fatalf("rows %+v counts %+v: want no possible CVE", l.Items, l.Counts)
+	}
+	if w := l.Counts.VersionWaiting; len(w) != 1 || w[0].Count != 3 {
+		t.Fatalf("version waiting %+v, want one item for the line with its 3 CVEs", w)
+	}
+	dc, err := e.svc.deviceCounts(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := dc["a-1"]; c == nil || c.Possible != 0 || c.VersionWaiting != 1 {
+		t.Fatalf("device counts %+v, want no possible CVE and one line waiting", c)
+	}
+}
+
+// A CVE whose ranges are stated only in the product's own notation (Synology's DSM builds, read in its version scheme: Vuln.Schemed) is
+// decided by a version of the line as any other: on a line with no version it joins the line's one "add its version" item, whether
+// an exploited list names it or only the catalogue, and is never asked about on its own.
+func TestVersionWaiting_RangesInTheProductsNotationWaitForTheVersion(t *testing.T) {
+	t.Parallel()
+	dsmKey := productid.Key("Synology", "DiskStation Manager")
+	nasLine := Asset{ID: "nas-01", Name: "nas-01", Software: []Software{{ID: "s-nas", Display: "Synology DiskStation Manager", Vendor: "Synology",
+		Product: "DiskStation Manager", Source: "manual", KevKeys: []string{"synology|diskstation manager"}}}}
+	kev := Vuln{CVE: "CVE-2026-13639", Vendor: "Synology", Product: "DiskStation Manager", NVDAnswered: true, Origin: RangeCNA, Published: t0.AddDate(0, -1, 0),
+		Schemed: schemedRows(t, "synology-dsm", dsmKey, [3]string{"7.2.1", "7.2.1-69057-12", ""}, [3]string{"7.2.2", "7.2.2-72806-9", ""})}
+	catalogue := Vuln{CVE: "CVE-2026-13623", NVDAnswered: true, Origin: RangeCNA, Published: t0.AddDate(0, -1, 0),
+		Schemed: schemedRows(t, "synology-dsm", dsmKey, [3]string{"7.2.2", "7.2.2-72806-6", ""})}
+	res := MatchAsset(nasLine, []Vuln{kev, catalogue}, nil, t0)
+	var waiting []string
+	for _, n := range res.NeedVersion {
+		waiting = append(waiting, n.CVEs...)
+	}
+	slices.Sort(waiting)
+	if !slices.Equal(waiting, []string{catalogue.CVE, kev.CVE}) || len(res.Unchecked) != 0 || len(res.New) != 0 {
+		t.Fatalf("need version %v, unchecked %+v, new %+v: want both CVEs in the line's version item and nothing else", waiting, res.Unchecked, res.New)
 	}
 }

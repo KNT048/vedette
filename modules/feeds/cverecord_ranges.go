@@ -187,6 +187,16 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 					}
 				}
 			}
+			if !older && cnaDefault(a.DefaultStatus) == DefaultAffected && endsStated(a, reads) {
+				// "affected" for every version beside affected ranges with ends the reading above could not take whole (a version of
+				// unknown status listed beside them, Synology's "0" lessThan "7.2.1" unknown; ends in the product's own notation,
+				// "7.2.1" lessThan "7.2.1-69057-12", which only its version scheme reads): the ends are still the CNA's word on where
+				// the flaw stops. The listed ranges stand, and a version outside them is not stated either way: never every version,
+				// which would call each fixed release affected and ask about a versionless line as if no version could matter.
+				a.DefaultStatus = DefaultUnknown
+				a = unlistedBelow(a)            // the record's "affected" still stands below its lowest line, where it lists nothing
+				g.entries[len(g.entries)-1] = a // the vendor's stated rows (statedRows) read the entry so too
+			}
 			if cnaDefault(a.DefaultStatus) == DefaultUnaffected && (origin != OriginCNA || noVendor[productid.NormVendor(a.Vendor)]) {
 				// an ADP, or an entry that names no vendor, is never the vendor's own word; a CNA's other rows keep its word, read as
 				// the vendor's own or not when they are read (trustRow); g.entries keep its word
@@ -375,6 +385,116 @@ func endsAffected(a cnaAffected) bool {
 		}
 	}
 	return ends
+}
+
+// endsStated says every version entry a lists is affected or of unknown status, every affected one is a range that ends at a version,
+// and each such range reads, in the generic order (its start below its end) or in the product's version scheme (reads: Synology's
+// "7.2.1" lessThan "7.2.1-69057-12"): the entry states where the flaw stops, whatever its defaultStatus says of the versions it does
+// not list. Not for "all versions", a git range, a letter-release branch or any bound that does not read: such a list does not read
+// whole, and its defaultStatus stands (every version).
+func endsStated(a cnaAffected, reads func(start, end string, incl bool) bool) bool {
+	ends := false
+	for _, v := range a.Versions {
+		if !affectedVersion(v) {
+			if !strings.EqualFold(strings.TrimSpace(v.Status), "unknown") {
+				return false
+			}
+			continue
+		}
+		if strings.EqualFold(strings.TrimSpace(v.VersionType), "git") || len(v.Changes) > 0 || (v.LessThan == nil) == (v.LessThanOrEqual == nil) {
+			return false
+		}
+		end, incl := v.LessThan, false
+		if end == nil {
+			end, incl = v.LessThanOrEqual, true
+		}
+		start, e := withoutProduct(strings.TrimSpace(v.Version), a), withoutProduct(strings.TrimSpace(*end), a)
+		if !cnaVersionOK(e) {
+			return false
+		}
+		switch strings.ToLower(start) {
+		case "", "0", "*":
+		default:
+			if !cnaVersionOK(start) {
+				return false
+			}
+			if c, ok := cmpLead(start, e); (!ok || c >= 0) && (reads == nil || !reads(start, e, incl)) {
+				return false
+			}
+		}
+		ends = true
+	}
+	return ends
+}
+
+// unlistedBelow is entry a (read by endsStated) with one more affected version for what it leaves unlisted below its lowest affected
+// range, where the record's "defaultStatus: affected" still speaks, as belowStarts keeps it for a list read whole: from the end of the
+// highest "unknown" range below that range's start (from the oldest version when there is none) to that range's own end, which it
+// already states affected, so the row reads in the product's scheme as the vendor's ranges do (a DSM scheme reads no bare "7.1" end).
+// CVE-2024-10441's DSM entry: "0" lessThan "7.0" unknown, affected lines from 7.1, so 7.0 up to 7.1.1-42962-7 is affected. None when a
+// range starts at the oldest version, an unknown range reaches the lowest start, or the starts do not order.
+func unlistedBelow(a cnaAffected) cnaAffected {
+	low, typ := "", ""
+	var lowV cnaVersion
+	for _, v := range a.Versions {
+		if !affectedVersion(v) {
+			continue
+		}
+		s := withoutProduct(strings.TrimSpace(v.Version), a)
+		switch strings.ToLower(s) {
+		case "", "0", "*":
+			return a // the list reaches the oldest version
+		}
+		if low == "" {
+			low, typ, lowV = s, v.VersionType, v
+			continue
+		}
+		c, ok := cmpLead(s, low)
+		if !ok {
+			return a
+		}
+		if c < 0 {
+			low, typ, lowV = s, v.VersionType, v
+		}
+	}
+	if low == "" {
+		return a
+	}
+	from := ""
+	for _, v := range a.Versions {
+		if !strings.EqualFold(strings.TrimSpace(v.Status), "unknown") {
+			continue
+		}
+		end := v.LessThan
+		if end == nil {
+			end = v.LessThanOrEqual
+		}
+		if end == nil {
+			continue
+		}
+		e := withoutProduct(strings.TrimSpace(*end), a)
+		c, ok := cmpLead(e, low)
+		if !ok {
+			return a
+		}
+		if c >= 0 {
+			if c == 0 {
+				return a // the unknown range reaches the lowest start: nothing is left unlisted below it
+			}
+			continue // an unknown range above the lowest start says nothing of the versions below it
+		}
+		if from == "" {
+			from = e
+		} else if c, ok := cmpLead(e, from); ok && c > 0 {
+			from = e
+		}
+	}
+	if from == "" {
+		from = "0"
+	}
+	out := a
+	out.Versions = append(slices.Clone(a.Versions), cnaVersion{Version: from, Status: "affected", LessThan: lowV.LessThan, LessThanOrEqual: lowV.LessThanOrEqual, VersionType: typ})
+	return out
 }
 
 // unbounded says row r has no bound at all: every version.

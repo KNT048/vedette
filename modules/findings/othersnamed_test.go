@@ -85,7 +85,7 @@ func TestOthersNamed_HeldWithTheProductsTheRowsName(t *testing.T) {
 		{"a row names a shorter name the line's extends", stated, inside(widgetCPE),
 			[]Affected{{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: widgetOtherLines[0]}}},
 		{"a row names the line's product under another vendor", stated, inside(widgetCPE),
-			[]Affected{{CPE: "cpe:2.3:a:acmecorp:widget_server:*:*:*:*:*:*:*:*", Range: widgetOtherLines[0]}}},
+			[]Affected{{CPE: "cpe:2.3:a:globex:widget_server:*:*:*:*:*:*:*:*", Range: widgetOtherLines[0]}}},
 		{"the record has no rows", stated, inside(widgetCPE), nil},
 		{"the line's own names state no product", "", inside(widgetCPE), onlyGadget},
 	} {

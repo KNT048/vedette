@@ -211,3 +211,39 @@ func TestMatch_ATextOffTheNotationKeepsTheGenericMatch(t *testing.T) {
 		}
 	}
 }
+
+// Brother's CVE record rows write a printer's firmware with a letter in brackets ("1.20(L)" for the DCP-T720DW): the letter is fixed per
+// model, and Brother's own table orders the releases by the number alone (fixed in 1.21). The generic comparison read no such bound, so a
+// printer on 1.20 or earlier was never found; in Brother's notation 1.19 and 1.20 are inside "up to 1.20(L)", 1.21 and later are outside.
+func TestMatch_BrotherModelLetterIsNotABranch(t *testing.T) {
+	t.Parallel()
+	for _, row := range []Affected{
+		{CPE: "cpe:2.3:*:brother:dcpt720dw:*:*:*:*:*:*:*:*", CNARow: true, Range: VersionRange{EndIncl: "1.20(L)"}},
+		{CPE: "cpe:2.3:*:brotherindustries:dcpt720dw:*:*:*:*:*:*:*:*", CNARow: true, Range: VersionRange{EndIncl: "1.20(L)"}},
+	} {
+		v := notedVuln("CVE-2024-51978", row)
+		vendor := strings.Split(row.CPE, ":")[3]
+		for ver, found := range map[string]bool{"1.19": true, "1.20": true, "1.20(L)": true, "1.21": false, "1.23": false} {
+			res := MatchAsset(notedLine(vendor, "DCP-T720DW", "dcpt720dw", ver), []Vuln{v}, nil, t0)
+			if got := slices.Contains(newCVEs(res), v.CVE); got != found {
+				t.Errorf("%s on %s: finding %v, want %v (asked %v)", row.CPE, ver, got, found, askedOf(res))
+			}
+		}
+	}
+}
+
+// A printer whose firmware line comes from the device itself (a derived firmware line, read over the network) and its CVE record row
+// "up to 1.20(L)": the shapes differ ("1.20" against "1.20(L)"), which set the row aside as another notation's, so the printer was never
+// found. Brother's notation reads both, so the row is read: 1.20 is inside, 1.21 outside.
+func TestMatch_BrotherRecordRowReadsAgainstTheDevicesFirmware(t *testing.T) {
+	t.Parallel()
+	v := notedVuln("CVE-2024-51978", Affected{CPE: "cpe:2.3:*:brother:dcpt720dw:*:*:*:*:*:*:*:*", CNARow: true, Range: VersionRange{EndIncl: "1.20(L)"}})
+	for ver, found := range map[string]bool{"1.19": true, "1.20": true, "1.21": false} {
+		a := Asset{ID: "d", Model: "DCP-T720DW", SNMPOS: "Brother DCP-T720DW firmware " + ver, Software: []Software{{
+			ID: "s", Display: "DCP-T720DW firmware", Vendor: "Brother", Product: "DCP-T720DW firmware", Version: ver, Source: "snmp"}}}
+		res := MatchAsset(a, []Vuln{v}, nil, t0)
+		if got := slices.Contains(newCVEs(res), v.CVE); got != found {
+			t.Errorf("%s: finding %v, want %v (asked %v)", ver, got, found, askedOf(res))
+		}
+	}
+}

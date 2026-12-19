@@ -58,8 +58,9 @@ func TestMigration0016AddsThreeTablesOnly(t *testing.T) {
 		UNION ALL SELECT 'recog '||value||fp FROM inv_recog UNION ALL SELECT 'dismissed '||value||dismissed_by FROM inv_recog_dismissed
 		UNION ALL SELECT 'state '||key||value||updated_by FROM inv_recog_state ORDER BY 1`
 	beforeObjects, beforeData := read(objects), read(data)
-	// migrates on purpose: the test holds a database at 0015 and checks what 0016 does to it
-	if err := store.Migrate(ctx, db, "inventory", inventory.Migrations); err != nil {
+	// migrates on purpose: the test holds a database at 0015 and checks what 0016 does to it (and only it: a later migration rebuilds
+	// inv_observation and adds a column to inv_asset)
+	if err := store.MigrateTo(ctx, db, "inventory", inventory.Migrations, 16); err != nil {
 		t.Fatal(err)
 	}
 	afterObjects := read(objects)

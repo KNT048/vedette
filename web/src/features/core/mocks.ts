@@ -184,7 +184,7 @@ const generalHandlers = [
     return HttpResponse.json({
       disk: { free_bytes: 131_000_000_000, total_bytes: 256_000_000_000 },
       scheduled_backup: { last_at: daysAgo(0, 7), ok: true },
-      match: isOn('findings') ? { last_at: daysAgo(0, 1), running: matchPass.running } : null,
+      match: isOn('findings') ? { last_at: daysAgo(0, 1), running: matchPass.running, queued: matchPass.running && matchPass.queued } : null,
     } satisfies BoxStatus)
   }),
   http.put(`${API}/core/general`, async ({ request }) => {

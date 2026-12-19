@@ -42,6 +42,10 @@ const (
 	Nmap    Source = "nmap"
 	Scan    Source = "scan"
 	Passive Source = "passive"
+	// Ask is a device's own answer to a question the box asked it about itself because an admin allowed it (inventory INV-70): a
+	// printer's IPP attributes. It states the device's maker, model and firmware; it is the device's word, never verified, and it never
+	// states a kind or a service.
+	Ask Source = "ask"
 )
 
 // Field is the property of a device an observation is about.
@@ -109,7 +113,7 @@ func ClassOf(s Source) Source {
 // ValidSource reports whether s is one of the sources.
 func ValidSource(s Source) bool {
 	switch s {
-	case Manual, Agent, SNMP, Nmap, Scan, Passive:
+	case Manual, Agent, SNMP, Nmap, Scan, Passive, Ask:
 		return true
 	}
 	return false
@@ -319,6 +323,11 @@ func PortInstance(port int) string { return fmt.Sprintf("port-%d", port) }
 // an ESXi host's API), read by a scan's self-statement scripts: the device's own word, which the matcher trusts like an agent's. A
 // guess (Software.Guess) never carries it.
 const StatedInstance = "stated"
+
+// InstanceNTLM is the Software.Instance of the Windows build a device names in its anonymous NTLM CHALLENGE (a scan's rdp-ntlm-info or
+// http-ntlm-info): "10.0.<build>" without the monthly update revision. A scan that read it replaces it; a gentle look with titles
+// replaces only it. The agent's or a person's version of the same line outranks it (inventory Resolve rule 4a).
+const InstanceNTLM = "ntlm"
 
 // ServiceSink receives the list of open ports of one device from one source. The list replaces the rows
 // that source reported before inside its scope (rows of other sources are untouched); an empty list says that source saw none open.

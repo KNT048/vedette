@@ -37,7 +37,7 @@ import { useOutcomeWords } from '@/components/common/ActionResult'
 import { EditButton, Identity, KindDialog, OsDialog, OsValue, ResultLine } from './IdentityEdit'
 import { focusResult, useIdentityOutcome, type IdentityOutcome } from './identityOutcome'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
-import { CheckCard, CheckedWhen, NoFindings, pageBadge, useCheckEnded, type AddWith } from './CheckState'
+import { CheckCard, CheckedWhen, FirstMatchNote, NoFindings, pageBadge, useCheckEnded, type AddWith } from './CheckState'
 import { useScanning } from '@/features/scanning/api'
 import { factsOf, scanRefusal } from '@/features/scanning/canScan'
 import { DeviceScanning } from './DeviceScanning'
@@ -612,6 +612,8 @@ function FindingsTab({ id, summary, review, onOpen, activeId, check }: { id: str
           {reviewLink}</p>
         : none ? <EmptyState icon={ShieldCheck} title={t('findings:device.none')}>{t('detail.noFindingsBody')}</EmptyState>
         : <OpenList own pending={!params.get('status') && auto === undefined} state={{ group: 'device', status, q, device: id }} set={set} activeId={activeId} onOpen={onOpen} />}
+      {/* nothing open: the one AI check of a line whose first match found no CVE says where it stands */}
+      {none ? <FirstMatchNote device={id} /> : null}
       {handled ? <p className="text-meta"><TextLink to={`/findings?tab=closed&show=handled&device=${encodeURIComponent(id)}`}>{t('findings:device.handled', { count: handled })}</TextLink></p> : null}
     </section>
   )

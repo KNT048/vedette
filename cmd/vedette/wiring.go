@@ -405,6 +405,13 @@ func findingsAsset(d inventory.MatchDevice) findings.Asset {
 		}
 		out.StatedOS = append(out.StatedOS, st)
 	}
+	for _, a := range d.AskedOS { // the firmware the device stated in answer to the box's question (inventory askedOS)
+		st := findings.Announcement{OS: a.OS}
+		if t, err := time.Parse(time.RFC3339Nano, a.At); err == nil {
+			st.At = t
+		}
+		out.AskedOS = append(out.AskedOS, st)
+	}
 	if t, err := time.Parse(time.RFC3339Nano, d.SNMPOSAt); err == nil {
 		out.SNMPOSAt = t
 	}
@@ -807,7 +814,7 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 			vendorRows = append(vendorRows, v.CVE)
 		}
 	}
-	facts, err := a.matchFacts(ctx, ids, vendorRows)
+	facts, err := a.matchFacts(ctx, ids, vendorRows, ids)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1168,7 +1175,7 @@ func (a findingsFeeds) withLines(ctx context.Context, vulns []findings.Vuln) err
 			absent = append(absent, findings.LineAbsence{Build: a.Build, FromLine: a.FromLine, Refs: a.Refs})
 		}
 		vulns[i].LineCovers = append(vulns[i].LineCovers, findings.LineCover{Source: c.Source, Product: c.Product, Ref: c.Ref, Name: c.Name, StatedAt: c.StatedAt, Absent: c.Absent, Builds: c.Builds,
-			OnlyBuilds: c.OnlyBuilds, Parts: c.Parts, AbsentFrom: absent, Stale: c.Stale, Rank: c.Rank, Listed: c.Listed, NeedsRanges: c.NeedsRanges, RaiseOnly: c.RaiseOnly, Line: c.Line})
+			OnlyBuilds: c.OnlyBuilds, Parts: c.Parts, AbsentFrom: absent, Stale: c.Stale, Rank: c.Rank, Listed: c.Listed, NeedsRanges: c.NeedsRanges, RaiseOnly: c.RaiseOnly, Line: c.Line, ByName: c.ByName})
 		if !slices.ContainsFunc(vulns[i].LineSupport, func(l findings.LineSupport) bool { return l.Product == c.Product }) {
 			vulns[i].LineSupport = append(vulns[i].LineSupport, sup[c.Product]...)
 		}
@@ -1353,16 +1360,21 @@ func (a findingsFeeds) distroFresh(ctx context.Context) (map[string]findings.Dis
 // evidence of exploitation (feeds EvidenceAt). Neither depends on the clock: the entries keep them, and a change of a reference, a list
 // entry or a signal names its CVE in feeds' journal (feeds MatchChanges).
 type matchFacts struct {
-	fixRefs  map[string]feeds.FixRef
-	evidence map[string]time.Time
+	fixRefs     map[string]feeds.FixRef
+	evidence    map[string]time.Time
+	unsupported map[string]bool
 }
 
 // matchFacts reads the facts of cves; vendorRows are those of them with a row of a record the product's own vendor assigned, the only
-// ones whose fix references the matcher reads (findings fixKnown).
-func (a findingsFeeds) matchFacts(ctx context.Context, cves, vendorRows []string) (matchFacts, error) {
+// ones whose fix references the matcher reads (findings fixKnown); listed are those of them on an exploited list, the only ones whose
+// record's unsupported-when-assigned tag the matcher reads (findings endOfLife).
+func (a findingsFeeds) matchFacts(ctx context.Context, cves, vendorRows, listed []string) (matchFacts, error) {
 	var f matchFacts
 	var err error
 	if f.fixRefs, err = a.st.FixReferenced(ctx, vendorRows); err != nil {
+		return f, err
+	}
+	if f.unsupported, err = a.st.UnsupportedWhenAssigned(ctx, listed); err != nil {
 		return f, err
 	}
 	f.evidence, err = a.st.EvidenceAt(ctx, cves)
@@ -1372,6 +1384,7 @@ func (a findingsFeeds) matchFacts(ctx context.Context, cves, vendorRows []string
 // set puts f's facts of v's CVE on v.
 func (f matchFacts) set(v *findings.Vuln) {
 	v.FixRefs, v.FixAdvisory, v.EvidenceAt = f.fixRefs[v.CVE] == feeds.FixRefShipped, f.fixRefs[v.CVE] == feeds.FixRefAdvisory, f.evidence[v.CVE]
+	v.Unsupported = f.unsupported[v.CVE]
 }
 
 // distroState is the distributions' state every entry carries, read at one time (feeds' DistroLoading, DistroOn, DistroKept and
@@ -1438,7 +1451,7 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 			vendorRows = append(vendorRows, cve)
 		}
 	}
-	facts, err := a.matchFacts(ctx, cves, vendorRows)
+	facts, err := a.matchFacts(ctx, cves, vendorRows, nil) // no entry here is an exploited list's (endOfLife reads only those)
 	if err != nil {
 		return nil, nil, err
 	}

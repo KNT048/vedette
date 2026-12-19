@@ -2,13 +2,14 @@ import { useTranslation } from 'react-i18next'
 import type { Fix, StepRest } from './types'
 
 /** How a part of a step's rest reads (StepRest): another release, an upstream release of a distribution's package, a fixed release not
- *  named, no fix yet, no fixed package yet. */
-type RestKind = 'release' | 'upstream' | 'unknown' | 'noneYet' | 'noPackage'
+ *  named, no fix yet, no fix ever (the product is at its end of life), no fixed package yet. */
+type RestKind = 'release' | 'upstream' | 'unknown' | 'noneYet' | 'endOfLife' | 'noPackage'
 
 const PACKAGE = new Set(['distro_update', 'restart'])
 
 function restKind(step: Fix, fix: Fix): RestKind {
   if (fix.kind === 'none_yet') return 'noneYet'
+  if (fix.kind === 'end_of_life') return 'endOfLife'
   if (!fix.version) return fix.kind === 'distro_update' ? 'noPackage' : 'unknown'
   return PACKAGE.has(step.kind) && !PACKAGE.has(fix.kind) ? 'upstream' : 'release'
 }

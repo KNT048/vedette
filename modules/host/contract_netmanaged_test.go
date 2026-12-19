@@ -103,7 +103,7 @@ func TestContract_NetManaged_StartChangesNoNetworkFileAndRunsNoNetworkWrite(t *t
 			h.m.RemoveRoot("etc/netplan/00-installer-config.yaml")
 			h.m.WriteRoot("usr/sbin/ifup", "")
 			h.m.WriteRoot("etc/network/interfaces", "auto lo\niface lo inet loopback\n\nallow-hotplug eth0\niface eth0 inet dhcp\n")
-		}, api.NetManagementRecorded},
+		}, api.NetManagementRecorded}, // this box's lease is not one (the address is permanent): the card does not run the stanza
 		{"networkd files by hand", func(h *healEnv) {
 			h.m.RemoveRoot("etc/netplan/00-installer-config.yaml")
 			h.m.WriteRoot("etc/systemd/network/10-eth0.network", "[Match]\nName=eth0\n\n[Network]\nDHCP=yes\n")

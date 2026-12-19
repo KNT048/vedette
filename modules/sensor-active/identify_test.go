@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/winrel"
 	"github.com/knt048/vedette/modules/sensor-active/nmapargv"
 )
 
@@ -30,9 +31,9 @@ func TestIdentifiedFromRealOutputShapes(t *testing.T) {
 		// "Microsoft Windows RPC" and the other banners with no version are open services, not software.
 		{file: "windows.xml", kind: "pc", cpes: []string{"cpe:/o:microsoft:windows_10"},
 			found: []string{"Operating system: Microsoft Windows 10 1607", "Type: pc"}, why: WhyOSGuess},
-		// The versions shape (no -O) on a Windows 11 PC: RDP's NTLM answer names the release and the build; the row
-		// carries that version but no match keys (Guess), as the monthly update level is not in it.
-		{file: "windows11.xml", kind: "pc", cpes: []string{"cpe:/o:microsoft:windows"},
+		// The versions shape (no -O) on a Windows 11 PC: RDP's NTLM answer names the release and the build; the keyed line
+		// carries the build without its monthly update revision (findings: the patch level is unknown), so no software decides it.
+		{file: "windows11.xml", kind: "pc", cpes: []string{"cpe:2.3:o:microsoft:windows_11_23h2:10.0.22631:*:*:*:*:*:*:*"},
 			found: []string{"Operating system: Microsoft Windows 11 23H2 (build 22631)", "Type: pc"}, why: WhyOSNoPatch},
 		// Linux "general purpose" gives no kind (review H2): Linux also runs embedded and OT devices.
 		{file: "device.xml", cpes: []string{"cpe:/a:openbsd:openssh:8.9p1", "cpe:/a:apache:http_server:2.4.52", "", "cpe:/o:linux:linux_kernel"},
@@ -270,7 +271,9 @@ func TestNTLMNamesAreNotRead(t *testing.T) {
 
 // The Windows release a build names, and what each records. A build only a client or only Windows Server has gives that
 // release and its type; a build both share names both and gives no type (review M2), unless the device is a domain controller
-// (88 and 389 open); a build the table does not know is "Windows" with its build, no type.
+// (88 and 389 open); a build the table does not know is "Windows" with its build, no type. A 10.0 build is one keyed line, the build
+// without its revision (instance ntlm, never a guess): the release core/winrel decides with its NVD CPE, or "Windows (build N)" with
+// no CPE when the build is both releases or none; an older release (6.x) stays nmap's guess.
 func TestWindowsFromNTLM(t *testing.T) {
 	t.Parallel()
 	ports := func(ns ...int) []portInfo {
@@ -285,20 +288,23 @@ func TestWindowsFromNTLM(t *testing.T) {
 		ports   []int
 		display string
 		kind    string
+		// the software line: its product, display and CPE; guess for an older release's row
+		product, swDisplay, cpe string
+		guess                   bool
 	}{
-		{"10.0.22631", nil, "Microsoft Windows 11 23H2 (build 22631)", "pc"},
-		{"10.0.19045", nil, "Microsoft Windows 10 22H2 (build 19045)", "pc"},
-		{"10.0.20348", nil, "Microsoft Windows Server 2022 (build 20348)", "server"},
-		{"10.0.26100", nil, "Microsoft Windows 11 24H2 / Server 2025 (build 26100)", ""},
-		{"10.0.26100", []int{88, 389}, "Microsoft Windows Server 2025 (build 26100)", "server"},
-		{"10.0.17763", nil, "Microsoft Windows 10 1809 / Server 2019 (build 17763)", ""},
-		{"10.0.17763", []int{88, 389}, "Microsoft Windows Server 2019 (build 17763)", "server"},
-		{"10.0.14393", nil, "Microsoft Windows 10 1607 / Server 2016 (build 14393)", ""},
-		{"10.0.27000", nil, "Microsoft Windows (build 27000)", ""},
-		{"10.0.27000", []int{88, 389}, "Microsoft Windows Server (build 27000)", "server"},
-		{"6.1.7601", nil, "Microsoft Windows 7 / Server 2008 R2 (build 7601)", ""},
-		{"6.3.9600", []int{88, 389}, "Microsoft Windows Server 2012 R2 (build 9600)", "server"},
-		{"5.1.2600", nil, "Microsoft Windows (build 2600)", ""},
+		{"10.0.22631", nil, "Microsoft Windows 11 23H2 (build 22631)", "pc", "Windows 11 23H2", "Windows 11 23H2", "cpe:2.3:o:microsoft:windows_11_23h2:10.0.22631:*:*:*:*:*:*:*", false},
+		{"10.0.19045", nil, "Microsoft Windows 10 22H2 (build 19045)", "pc", "Windows 10 22H2", "Windows 10 22H2", "cpe:2.3:o:microsoft:windows_10_22h2:10.0.19045:*:*:*:*:*:*:*", false},
+		{"10.0.20348", nil, "Microsoft Windows Server 2022 (build 20348)", "server", "Windows Server 2022", "Windows Server 2022", "cpe:2.3:o:microsoft:windows_server_2022:10.0.20348:*:*:*:*:*:*:*", false},
+		{"10.0.26100", nil, "Microsoft Windows 11 24H2 / Server 2025 (build 26100)", "", "Windows (build 26100)", "Windows 11 24H2 / Server 2025", "", false},
+		{"10.0.26100", []int{88, 389}, "Microsoft Windows Server 2025 (build 26100)", "server", "Windows Server 2025", "Windows Server 2025", "cpe:2.3:o:microsoft:windows_server_2025:10.0.26100:*:*:*:*:*:*:*", false},
+		{"10.0.17763", nil, "Microsoft Windows 10 1809 / Server 2019 (build 17763)", "", "Windows (build 17763)", "Windows 10 1809 / Server 2019", "", false},
+		{"10.0.17763", []int{88, 389}, "Microsoft Windows Server 2019 (build 17763)", "server", "Windows Server 2019", "Windows Server 2019", "cpe:2.3:o:microsoft:windows_server_2019:10.0.17763:*:*:*:*:*:*:*", false},
+		{"10.0.14393", nil, "Microsoft Windows 10 1607 / Server 2016 (build 14393)", "", "Windows (build 14393)", "Windows 10 1607 / Server 2016", "", false},
+		{"10.0.27000", nil, "Microsoft Windows (build 27000)", "", "Windows (build 27000)", "Windows (build 27000)", "", false},
+		{"10.0.27000", []int{88, 389}, "Microsoft Windows Server (build 27000)", "server", "Windows (build 27000)", "Windows (build 27000)", "", false},
+		{"6.1.7601", nil, "Microsoft Windows 7 / Server 2008 R2 (build 7601)", "", "windows", "Microsoft Windows 7 / Server 2008 R2 (build 7601)", "cpe:/o:microsoft:windows", true},
+		{"6.3.9600", []int{88, 389}, "Microsoft Windows Server 2012 R2 (build 9600)", "server", "windows server", "Microsoft Windows Server 2012 R2 (build 9600)", "cpe:/o:microsoft:windows_server", true},
+		{"5.1.2600", nil, "Microsoft Windows (build 2600)", "", "windows", "Microsoft Windows (build 2600)", "cpe:/o:microsoft:windows", true},
 	} {
 		h := host{addr: netip.MustParseAddr("192.168.10.20"), ports: ports(c.ports...), ntlm: ntlmInfo{version: c.version, port: 3389}}
 		got := map[observe.Field]string{}
@@ -308,15 +314,36 @@ func TestWindowsFromNTLM(t *testing.T) {
 		if got[observe.OS] != c.display || got[observe.Kind] != c.kind || got[observe.Hostname] != "" {
 			t.Errorf("%s %v: observations %v, want %q %q", c.version, c.ports, got, c.display, c.kind)
 		}
-		product := "windows"
-		if c.kind == "server" {
-			product = "windows server"
-		}
 		sw := softwareOf(h)
-		if len(sw) != 1 || sw[0].Display != c.display || sw[0].Version != c.version || !sw[0].Guess || sw[0].Vendor != "microsoft" || sw[0].Product != product {
-			t.Errorf("%s: software %+v, want one Guess row %q with the version", c.version, sw, product)
+		if len(sw) != 1 || sw[0].Display != c.swDisplay || sw[0].Version != c.version || sw[0].Guess != c.guess || sw[0].Vendor != "microsoft" ||
+			sw[0].Product != c.product || sw[0].CPE != c.cpe {
+			t.Errorf("%s %v: software %+v, want %q %q %q guess %v", c.version, c.ports, sw, c.product, c.swDisplay, c.cpe, c.guess)
+			continue
+		}
+		if keyed := !c.guess; keyed && (sw[0].Instance != observe.InstanceNTLM || !slices.Equal(sw[0].KevKeys, []string{"microsoft|windows"})) {
+			t.Errorf("%s: the build line %+v is not the keyed ntlm reading", c.version, sw[0])
 		}
 	}
+}
+
+// The NTLM version is the build without its revision on every path: whatever the CHALLENGE says, a keyed line's version is exactly
+// what core/winrel reads as a build without its revision ("patch level unknown" in findings), or the line is nmap's guess.
+func FuzzNTLMVersionNeverHasARevision(f *testing.F) {
+	for _, v := range []string{"10.0.26100", "10.0.22631", "6.1.7601", "10.0.123", "10.0.26100.7092", "10.0.026100", "11.0.26100"} {
+		f.Add(v)
+	}
+	f.Fuzz(func(t *testing.T, v string) {
+		h := host{addr: netip.MustParseAddr("192.168.10.20"), ports: []portInfo{{number: 135, proto: "tcp"}, {number: 445, proto: "tcp"}, {number: 3389, proto: "tcp"}}}
+		h.setNTLM(3389, "Product_Version", v)
+		for _, s := range softwareOf(h) {
+			if s.Guess {
+				continue
+			}
+			if _, ok := winrel.ParseBuildVersion(s.Version); !ok || s.Instance != observe.InstanceNTLM {
+				t.Fatalf("%q: a keyed line %+v whose version is not a build without its revision", v, s)
+			}
+		}
+	})
 }
 
 // Review M1: an NTLM answer names the OS only when something else on the device says Windows. FreeRDP (gnome-remote-desktop) on

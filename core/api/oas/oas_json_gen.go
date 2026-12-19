@@ -40445,14 +40445,19 @@ func (s *CoreGetCoreStatusOKMatch) encodeFields(e *jx.Encoder) {
 		s.LastAt.Encode(e, json.EncodeDateTime)
 	}
 	{
+		e.FieldStart("queued")
+		e.Bool(s.Queued)
+	}
+	{
 		e.FieldStart("running")
 		e.Bool(s.Running)
 	}
 }
 
-var jsonFieldsNameOfCoreGetCoreStatusOKMatch = [2]string{
+var jsonFieldsNameOfCoreGetCoreStatusOKMatch = [3]string{
 	0: "last_at",
-	1: "running",
+	1: "queued",
+	2: "running",
 }
 
 // Decode decodes CoreGetCoreStatusOKMatch from json.
@@ -40474,8 +40479,20 @@ func (s *CoreGetCoreStatusOKMatch) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"last_at\"")
 			}
-		case "running":
+		case "queued":
 			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Queued = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"queued\"")
+			}
+		case "running":
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.Running = bool(v)
@@ -40496,7 +40513,7 @@ func (s *CoreGetCoreStatusOKMatch) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -202304,6 +202321,515 @@ func (s *FindingsGetFindingsCoverageOKUnjudgedNamedItem) UnmarshalJSON(data []by
 }
 
 // Encode implements json.Marshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("checks")
+		e.ArrStart()
+		for _, elem := range s.Checks {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsDevicesIDFirstMatchOK = [1]string{
+	0: "checks",
+}
+
+// Decode decodes FindingsGetFindingsDevicesIDFirstMatchOK from json.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsDevicesIDFirstMatchOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "checks":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Checks = make([]FindingsGetFindingsDevicesIDFirstMatchOKChecksItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsDevicesIDFirstMatchOKChecksItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Checks = append(s.Checks, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"checks\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsDevicesIDFirstMatchOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsDevicesIDFirstMatchOK) {
+					name = jsonFieldsNameOfFindingsGetFindingsDevicesIDFirstMatchOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at")
+		s.At.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("cves")
+		e.ArrStart()
+		for _, elem := range s.Cves {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("line")
+		e.Str(s.Line)
+	}
+	{
+		e.FieldStart("name")
+		s.Name.Encode(e)
+	}
+	{
+		e.FieldStart("said")
+		s.Said.Encode(e)
+	}
+	{
+		e.FieldStart("state")
+		s.State.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		e.Str(s.Version)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsDevicesIDFirstMatchOKChecksItem = [7]string{
+	0: "at",
+	1: "cves",
+	2: "line",
+	3: "name",
+	4: "said",
+	5: "state",
+	6: "version",
+}
+
+// Decode decodes FindingsGetFindingsDevicesIDFirstMatchOKChecksItem from json.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsDevicesIDFirstMatchOKChecksItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.At.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "cves":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Cves = make([]FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Cves = append(s.Cves, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cves\"")
+			}
+		case "line":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Line = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"line\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Name.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "said":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Said.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"said\"")
+			}
+		case "state":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.State.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"state\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.Version = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsDevicesIDFirstMatchOKChecksItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsDevicesIDFirstMatchOKChecksItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsDevicesIDFirstMatchOKChecksItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("cve")
+		e.Str(s.Cve)
+	}
+	{
+		e.FieldStart("state")
+		s.State.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem = [2]string{
+	0: "cve",
+	1: "state",
+}
+
+// Decode decodes FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem from json.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "cve":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Cve = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cve\"")
+			}
+		case "state":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.State.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"state\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState as json.
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState from json.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState(v) {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct
+	default:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState as json.
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState from json.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState(v) {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked
+	default:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *FindingsGetFindingsDevicesOK) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -203981,6 +204507,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind)
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown
 	default:
@@ -205189,6 +205717,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) Decode(d *jx.De
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindRestart
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown
 	default:
@@ -205580,6 +206110,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) Decode(
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown
 	default:
@@ -207559,6 +208091,8 @@ func (s *FindingsGetFindingsFixesOKItemsItemFixKind) Decode(d *jx.Decoder) error
 		*s = FindingsGetFindingsFixesOKItemsItemFixKindRestart
 	case FindingsGetFindingsFixesOKItemsItemFixKindNoneYet:
 		*s = FindingsGetFindingsFixesOKItemsItemFixKindNoneYet
+	case FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife:
+		*s = FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife
 	case FindingsGetFindingsFixesOKItemsItemFixKindUnknown:
 		*s = FindingsGetFindingsFixesOKItemsItemFixKindUnknown
 	default:
@@ -208722,6 +209256,8 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) Decode(d *
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown:
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown
 	default:
@@ -224774,6 +225310,8 @@ func (s *FindingsGetFindingsIDViewOKFixKind) Decode(d *jx.Decoder) error {
 		*s = FindingsGetFindingsIDViewOKFixKindRestart
 	case FindingsGetFindingsIDViewOKFixKindNoneYet:
 		*s = FindingsGetFindingsIDViewOKFixKindNoneYet
+	case FindingsGetFindingsIDViewOKFixKindEndOfLife:
+		*s = FindingsGetFindingsIDViewOKFixKindEndOfLife
 	case FindingsGetFindingsIDViewOKFixKindUnknown:
 		*s = FindingsGetFindingsIDViewOKFixKindUnknown
 	default:
@@ -233587,6 +234125,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) Dec
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown
 	default:
@@ -234795,6 +235335,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFixKind) Decode(d *jx.Decode
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindRestart
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet
+	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown
 	default:
@@ -235186,6 +235728,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) Decode(d *j
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown
 	default:
@@ -238266,6 +238810,10 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Encode(e *jx.E
 // encodeFields encodes fields.
 func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("build")
+		e.Str(s.Build)
+	}
+	{
 		e.FieldStart("count")
 		e.Int(s.Count)
 	}
@@ -238286,17 +238834,32 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) encodeFields(e
 		e.Int(s.Exploited)
 	}
 	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+	{
+		e.FieldStart("releases")
+		e.ArrStart()
+		for _, elem := range s.Releases {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("software")
 		s.Software.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItem = [5]string{
-	0: "count",
-	1: "device",
-	2: "every_version",
-	3: "exploited",
-	4: "software",
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossibleVersionWaitingItem = [8]string{
+	0: "build",
+	1: "count",
+	2: "device",
+	3: "every_version",
+	4: "exploited",
+	5: "reason",
+	6: "releases",
+	7: "software",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItem from json.
@@ -238308,8 +238871,20 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "count":
+		case "build":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Build = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"build\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Count = int(v)
@@ -238321,7 +238896,7 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"count\"")
 			}
 		case "device":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Device.Decode(d); err != nil {
 					return err
@@ -238331,7 +238906,7 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"device\"")
 			}
 		case "every_version":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.EveryVersion = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -238351,7 +238926,7 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 				return errors.Wrap(err, "decode field \"every_version\"")
 			}
 		case "exploited":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.Exploited = int(v)
@@ -238362,8 +238937,38 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"exploited\"")
 			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		case "releases":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				s.Releases = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Releases = append(s.Releases, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"releases\"")
+			}
 		case "software":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Software.Decode(d); err != nil {
 					return err
@@ -238382,7 +238987,7 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Decode(d *jx.D
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -239000,6 +239605,46 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind
 	return s.Decode(d)
 }
 
+// Encode encodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason as json.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason from json.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason(v) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision
+	default:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -239434,6 +240079,8 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) Decode(d *jx.Decode
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonAiUnsure
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherPackages:
@@ -241296,6 +241943,10 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Encode(e *jx.Enc
 // encodeFields encodes fields.
 func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("build")
+		e.Str(s.Build)
+	}
+	{
 		e.FieldStart("count")
 		e.Int(s.Count)
 	}
@@ -241316,17 +241967,32 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) encodeFields(e *
 		e.Int(s.Exploited)
 	}
 	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+	{
+		e.FieldStart("releases")
+		e.ArrStart()
+		for _, elem := range s.Releases {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("software")
 		s.Software.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItem = [5]string{
-	0: "count",
-	1: "device",
-	2: "every_version",
-	3: "exploited",
-	4: "software",
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCountsVersionWaitingItem = [8]string{
+	0: "build",
+	1: "count",
+	2: "device",
+	3: "every_version",
+	4: "exploited",
+	5: "reason",
+	6: "releases",
+	7: "software",
 }
 
 // Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItem from json.
@@ -241338,8 +242004,20 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "count":
+		case "build":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Build = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"build\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Count = int(v)
@@ -241351,7 +242029,7 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 				return errors.Wrap(err, "decode field \"count\"")
 			}
 		case "device":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Device.Decode(d); err != nil {
 					return err
@@ -241361,7 +242039,7 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 				return errors.Wrap(err, "decode field \"device\"")
 			}
 		case "every_version":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.EveryVersion = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -241381,7 +242059,7 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 				return errors.Wrap(err, "decode field \"every_version\"")
 			}
 		case "exploited":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.Exploited = int(v)
@@ -241392,8 +242070,38 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"exploited\"")
 			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		case "releases":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				s.Releases = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Releases = append(s.Releases, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"releases\"")
+			}
 		case "software":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Software.Decode(d); err != nil {
 					return err
@@ -241412,7 +242120,7 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Decode(d *jx.Dec
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -242026,6 +242734,46 @@ func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) M
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason as json.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason from json.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason(v) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision
+	default:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -245804,6 +246552,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferredKind) Decode(d *jx.Decode
 		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindRestart
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet:
 		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet
+	case FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife:
+		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown:
 		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown
 	default:
@@ -247456,6 +248206,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Decode(d *jx.Dec
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonAiUnsure
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherPackages:
@@ -252922,6 +253674,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferredKind) Decode(d *jx.Decoder)
 		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindRestart
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet:
 		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet
+	case FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife:
+		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown:
 		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown
 	default:
@@ -254574,6 +255328,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) Decode(d *jx.Decod
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonAiUnsure
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherPackages:
@@ -279095,6 +279851,8 @@ func (s *FindingsPostFindingsIDReopenOKFixKind) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDReopenOKFixKindRestart
 	case FindingsPostFindingsIDReopenOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDReopenOKFixKindNoneYet
+	case FindingsPostFindingsIDReopenOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDReopenOKFixKindEndOfLife
 	case FindingsPostFindingsIDReopenOKFixKindUnknown:
 		*s = FindingsPostFindingsIDReopenOKFixKindUnknown
 	default:
@@ -286389,6 +287147,8 @@ func (s *FindingsPostFindingsIDUnverifyOKFixKind) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDUnverifyOKFixKindRestart
 	case FindingsPostFindingsIDUnverifyOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDUnverifyOKFixKindNoneYet
+	case FindingsPostFindingsIDUnverifyOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDUnverifyOKFixKindEndOfLife
 	case FindingsPostFindingsIDUnverifyOKFixKindUnknown:
 		*s = FindingsPostFindingsIDUnverifyOKFixKindUnknown
 	default:
@@ -293587,6 +294347,8 @@ func (s *FindingsPostFindingsIDVerifyOKFixKind) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDVerifyOKFixKindRestart
 	case FindingsPostFindingsIDVerifyOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDVerifyOKFixKindNoneYet
+	case FindingsPostFindingsIDVerifyOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDVerifyOKFixKindEndOfLife
 	case FindingsPostFindingsIDVerifyOKFixKindUnknown:
 		*s = FindingsPostFindingsIDVerifyOKFixKindUnknown
 	default:
@@ -324150,6 +324912,12 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) encodeFields(e *jx.Enc
 		s.Refused.Encode(e)
 	}
 	{
+		if s.Said.Set {
+			e.FieldStart("said")
+			s.Said.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("source")
 		s.Source.Encode(e)
 	}
@@ -324165,19 +324933,27 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) encodeFields(e *jx.Enc
 		e.FieldStart("token")
 		s.Token.Encode(e)
 	}
+	{
+		if s.Why.Set {
+			e.FieldStart("why")
+			s.Why.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryDevicesIDSourcesOKRowsItem = [10]string{
-	0: "action",
-	1: "agent",
-	2: "dot",
-	3: "last_at",
-	4: "next_at",
-	5: "refused",
-	6: "source",
-	7: "state",
-	8: "switch",
-	9: "token",
+var jsonFieldsNameOfInventoryGetInventoryDevicesIDSourcesOKRowsItem = [12]string{
+	0:  "action",
+	1:  "agent",
+	2:  "dot",
+	3:  "last_at",
+	4:  "next_at",
+	5:  "refused",
+	6:  "said",
+	7:  "source",
+	8:  "state",
+	9:  "switch",
+	10: "token",
+	11: "why",
 }
 
 // Decode decodes InventoryGetInventoryDevicesIDSourcesOKRowsItem from json.
@@ -324249,8 +325025,18 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Decode(d *jx.Decoder) 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"refused\"")
 			}
+		case "said":
+			if err := func() error {
+				s.Said.Reset()
+				if err := s.Said.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"said\"")
+			}
 		case "source":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Source.Decode(d); err != nil {
 					return err
@@ -324260,7 +325046,7 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"source\"")
 			}
 		case "state":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -324270,7 +325056,7 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"state\"")
 			}
 		case "switch":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Switch.Decode(d); err != nil {
 					return err
@@ -324280,7 +325066,7 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"switch\"")
 			}
 		case "token":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Token.Decode(d); err != nil {
 					return err
@@ -324288,6 +325074,16 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Decode(d *jx.Decoder) 
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"token\"")
+			}
+		case "why":
+			if err := func() error {
+				s.Why.Reset()
+				if err := s.Why.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"why\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -324299,8 +325095,8 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Decode(d *jx.Decoder) 
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11111111,
-		0b00000011,
+		0b10111111,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -324380,6 +325176,8 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemAction) Decode(d *jx.Dec
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemActionCheck
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemActionBoxCheck:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemActionBoxCheck
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemActionTurnOnListener:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemActionTurnOnListener
 	default:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemAction(v)
 	}
@@ -324640,6 +325438,8 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemSource) Decode(d *jx.Dec
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceSnmp
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAgent:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAgent
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAsk
 	default:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemSource(v)
 	}
@@ -324710,6 +325510,16 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemState) Decode(d *jx.Deco
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateBox
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateIgnored:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateIgnored
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink
 	default:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemState(v)
 	}
@@ -325044,6 +325854,66 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind) MarshalJSON() 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy as json.
+func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy from json.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy(v) {
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter
+	default:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -342613,6 +343483,12 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) encodeFields(e *jx.Encoder) {
 		s.Refused.Encode(e)
 	}
 	{
+		if s.Said.Set {
+			e.FieldStart("said")
+			s.Said.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("source")
 		s.Source.Encode(e)
 	}
@@ -342628,19 +343504,27 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) encodeFields(e *jx.Encoder) {
 		e.FieldStart("token")
 		s.Token.Encode(e)
 	}
+	{
+		if s.Why.Set {
+			e.FieldStart("why")
+			s.Why.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfInventoryPostInventoryBoxCheckOKRowsItem = [10]string{
-	0: "action",
-	1: "agent",
-	2: "dot",
-	3: "last_at",
-	4: "next_at",
-	5: "refused",
-	6: "source",
-	7: "state",
-	8: "switch",
-	9: "token",
+var jsonFieldsNameOfInventoryPostInventoryBoxCheckOKRowsItem = [12]string{
+	0:  "action",
+	1:  "agent",
+	2:  "dot",
+	3:  "last_at",
+	4:  "next_at",
+	5:  "refused",
+	6:  "said",
+	7:  "source",
+	8:  "state",
+	9:  "switch",
+	10: "token",
+	11: "why",
 }
 
 // Decode decodes InventoryPostInventoryBoxCheckOKRowsItem from json.
@@ -342712,8 +343596,18 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"refused\"")
 			}
+		case "said":
+			if err := func() error {
+				s.Said.Reset()
+				if err := s.Said.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"said\"")
+			}
 		case "source":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Source.Decode(d); err != nil {
 					return err
@@ -342723,7 +343617,7 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"source\"")
 			}
 		case "state":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -342733,7 +343627,7 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"state\"")
 			}
 		case "switch":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Switch.Decode(d); err != nil {
 					return err
@@ -342743,7 +343637,7 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"switch\"")
 			}
 		case "token":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Token.Decode(d); err != nil {
 					return err
@@ -342751,6 +343645,16 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"token\"")
+			}
+		case "why":
+			if err := func() error {
+				s.Why.Reset()
+				if err := s.Why.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"why\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -342762,8 +343666,8 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11111111,
-		0b00000011,
+		0b10111111,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -342843,6 +343747,8 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemAction) Decode(d *jx.Decoder) e
 		*s = InventoryPostInventoryBoxCheckOKRowsItemActionCheck
 	case InventoryPostInventoryBoxCheckOKRowsItemActionBoxCheck:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemActionBoxCheck
+	case InventoryPostInventoryBoxCheckOKRowsItemActionTurnOnListener:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemActionTurnOnListener
 	default:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemAction(v)
 	}
@@ -343103,6 +344009,8 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemSource) Decode(d *jx.Decoder) e
 		*s = InventoryPostInventoryBoxCheckOKRowsItemSourceSnmp
 	case InventoryPostInventoryBoxCheckOKRowsItemSourceAgent:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemSourceAgent
+	case InventoryPostInventoryBoxCheckOKRowsItemSourceAsk:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemSourceAsk
 	default:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemSource(v)
 	}
@@ -343173,6 +344081,16 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemState) Decode(d *jx.Decoder) er
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateBox
 	case InventoryPostInventoryBoxCheckOKRowsItemStateIgnored:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateIgnored
+	case InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOn:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOn
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink
 	default:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemState(v)
 	}
@@ -343507,6 +344425,66 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemTokenKind) MarshalJSON() ([]byte
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryPostInventoryBoxCheckOKRowsItemTokenKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryPostInventoryBoxCheckOKRowsItemWhy as json.
+func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InventoryPostInventoryBoxCheckOKRowsItemWhy from json.
+func (s *InventoryPostInventoryBoxCheckOKRowsItemWhy) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryPostInventoryBoxCheckOKRowsItemWhy to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InventoryPostInventoryBoxCheckOKRowsItemWhy(v) {
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyBox:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyBox
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyByHand:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyByHand
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNever:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNever
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter
+	default:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhy(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryPostInventoryBoxCheckOKRowsItemWhy) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -349561,6 +350539,10 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) encodeFields(e *jx.Encoder) {
 		s.AgentSource.Encode(e)
 	}
 	{
+		e.FieldStart("ask_source")
+		s.AskSource.Encode(e)
+	}
+	{
 		if s.Outcome.Set {
 			e.FieldStart("outcome")
 			s.Outcome.Encode(e)
@@ -349576,11 +350558,12 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInventoryPutInventoryDevicesIDSourcesOK = [4]string{
+var jsonFieldsNameOfInventoryPutInventoryDevicesIDSourcesOK = [5]string{
 	0: "agent_source",
-	1: "outcome",
-	2: "scan_source",
-	3: "snmp_source",
+	1: "ask_source",
+	2: "outcome",
+	3: "scan_source",
+	4: "snmp_source",
 }
 
 // Decode decodes InventoryPutInventoryDevicesIDSourcesOK from json.
@@ -349602,6 +350585,16 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"agent_source\"")
 			}
+		case "ask_source":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.AskSource.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ask_source\"")
+			}
 		case "outcome":
 			if err := func() error {
 				s.Outcome.Reset()
@@ -349613,7 +350606,7 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"outcome\"")
 			}
 		case "scan_source":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.ScanSource.Decode(d); err != nil {
 					return err
@@ -349623,7 +350616,7 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"scan_source\"")
 			}
 		case "snmp_source":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.SnmpSource.Decode(d); err != nil {
 					return err
@@ -349642,7 +350635,7 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001101,
+		0b00011011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -349724,6 +350717,46 @@ func (s InventoryPutInventoryDevicesIDSourcesOKAgentSource) MarshalJSON() ([]byt
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryPutInventoryDevicesIDSourcesOKAgentSource) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryPutInventoryDevicesIDSourcesOKAskSource as json.
+func (s InventoryPutInventoryDevicesIDSourcesOKAskSource) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InventoryPutInventoryDevicesIDSourcesOKAskSource from json.
+func (s *InventoryPutInventoryDevicesIDSourcesOKAskSource) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryPutInventoryDevicesIDSourcesOKAskSource to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InventoryPutInventoryDevicesIDSourcesOKAskSource(v) {
+	case InventoryPutInventoryDevicesIDSourcesOKAskSourceOn:
+		*s = InventoryPutInventoryDevicesIDSourcesOKAskSourceOn
+	case InventoryPutInventoryDevicesIDSourcesOKAskSourceOff:
+		*s = InventoryPutInventoryDevicesIDSourcesOKAskSourceOff
+	default:
+		*s = InventoryPutInventoryDevicesIDSourcesOKAskSource(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InventoryPutInventoryDevicesIDSourcesOKAskSource) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryPutInventoryDevicesIDSourcesOKAskSource) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -349824,6 +350857,12 @@ func (s *InventoryPutInventoryDevicesIDSourcesReq) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Ask.Set {
+			e.FieldStart("ask")
+			s.Ask.Encode(e)
+		}
+	}
+	{
 		if s.Scan.Set {
 			e.FieldStart("scan")
 			s.Scan.Encode(e)
@@ -349837,10 +350876,11 @@ func (s *InventoryPutInventoryDevicesIDSourcesReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInventoryPutInventoryDevicesIDSourcesReq = [3]string{
+var jsonFieldsNameOfInventoryPutInventoryDevicesIDSourcesReq = [4]string{
 	0: "agent",
-	1: "scan",
-	2: "snmp",
+	1: "ask",
+	2: "scan",
+	3: "snmp",
 }
 
 // Decode decodes InventoryPutInventoryDevicesIDSourcesReq from json.
@@ -349860,6 +350900,16 @@ func (s *InventoryPutInventoryDevicesIDSourcesReq) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"agent\"")
+			}
+		case "ask":
+			if err := func() error {
+				s.Ask.Reset()
+				if err := s.Ask.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ask\"")
 			}
 		case "scan":
 			if err := func() error {
@@ -349941,6 +350991,48 @@ func (s InventoryPutInventoryDevicesIDSourcesReqAgent) MarshalJSON() ([]byte, er
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryPutInventoryDevicesIDSourcesReqAgent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryPutInventoryDevicesIDSourcesReqAsk as json.
+func (s InventoryPutInventoryDevicesIDSourcesReqAsk) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InventoryPutInventoryDevicesIDSourcesReqAsk from json.
+func (s *InventoryPutInventoryDevicesIDSourcesReqAsk) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryPutInventoryDevicesIDSourcesReqAsk to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InventoryPutInventoryDevicesIDSourcesReqAsk(v) {
+	case InventoryPutInventoryDevicesIDSourcesReqAskOn:
+		*s = InventoryPutInventoryDevicesIDSourcesReqAskOn
+	case InventoryPutInventoryDevicesIDSourcesReqAskOff:
+		*s = InventoryPutInventoryDevicesIDSourcesReqAskOff
+	case InventoryPutInventoryDevicesIDSourcesReqAskDefault:
+		*s = InventoryPutInventoryDevicesIDSourcesReqAskDefault
+	default:
+		*s = InventoryPutInventoryDevicesIDSourcesReqAsk(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InventoryPutInventoryDevicesIDSourcesReqAsk) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryPutInventoryDevicesIDSourcesReqAsk) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -417151,6 +418243,39 @@ func (s *OptInventoryPutInventoryDevicesIDSourcesReqAgent) UnmarshalJSON(data []
 	return s.Decode(d)
 }
 
+// Encode encodes InventoryPutInventoryDevicesIDSourcesReqAsk as json.
+func (o OptInventoryPutInventoryDevicesIDSourcesReqAsk) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes InventoryPutInventoryDevicesIDSourcesReqAsk from json.
+func (o *OptInventoryPutInventoryDevicesIDSourcesReqAsk) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptInventoryPutInventoryDevicesIDSourcesReqAsk to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptInventoryPutInventoryDevicesIDSourcesReqAsk) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptInventoryPutInventoryDevicesIDSourcesReqAsk) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes InventoryPutInventoryDevicesIDSourcesReqScan as json.
 func (o OptInventoryPutInventoryDevicesIDSourcesReqScan) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -417565,6 +418690,55 @@ func (s *OptNilInt) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy as json.
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy from json.
+func (o *OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious as json.
 func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -417610,6 +418784,55 @@ func (s OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) MarshalJSON
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryPostInventoryBoxCheckOKRowsItemWhy as json.
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes InventoryPostInventoryBoxCheckOKRowsItemWhy from json.
+func (o *OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v InventoryPostInventoryBoxCheckOKRowsItemWhy
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -421544,6 +422767,12 @@ func (s *ReportsGetReportsDocumentOKCoverage) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ReportsGetReportsDocumentOKCoverage) encodeFields(e *jx.Encoder) {
 	{
+		if s.CannotCheck.Set {
+			e.FieldStart("cannot_check")
+			s.CannotCheck.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("devices")
 		e.Int(s.Devices)
 	}
@@ -421573,12 +422802,13 @@ func (s *ReportsGetReportsDocumentOKCoverage) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKCoverage = [5]string{
-	0: "devices",
-	1: "feeds",
-	2: "not_added",
-	3: "sources",
-	4: "with_agent",
+var jsonFieldsNameOfReportsGetReportsDocumentOKCoverage = [6]string{
+	0: "cannot_check",
+	1: "devices",
+	2: "feeds",
+	3: "not_added",
+	4: "sources",
+	5: "with_agent",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKCoverage from json.
@@ -421590,8 +422820,18 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "cannot_check":
+			if err := func() error {
+				s.CannotCheck.Reset()
+				if err := s.CannotCheck.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cannot_check\"")
+			}
 		case "devices":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Devices = int(v)
@@ -421603,7 +422843,7 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"devices\"")
 			}
 		case "feeds":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Feeds = make([]ReportsGetReportsDocumentOKCoverageFeedsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -421621,7 +422861,7 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"feeds\"")
 			}
 		case "not_added":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.NotAdded = int(v)
@@ -421633,7 +422873,7 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"not_added\"")
 			}
 		case "sources":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Sources = make([]ReportsGetReportsDocumentOKCoverageSourcesItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -421651,7 +422891,7 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"sources\"")
 			}
 		case "with_agent":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.WithAgent = int(v)
@@ -421672,7 +422912,7 @@ func (s *ReportsGetReportsDocumentOKCoverage) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -425833,6 +427073,8 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemFixKind) Decode(d *jx.Decoder) e
 		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindRestart
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet
+	case ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown
 	default:
@@ -427617,6 +428859,8 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind) Decode(d *jx
 		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindRestart
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown
 	default:
@@ -429052,6 +430296,8 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) Decode(d *jx.Decod
 		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown
 	default:
@@ -431308,6 +432554,8 @@ func (s *ReportsGetReportsDocumentOKSummaryFirstItemFixKind) Decode(d *jx.Decode
 		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindRestart
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet
+	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown
 	default:
@@ -432642,6 +433890,12 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) encodeFields(e *jx.Encoder) {
 	{
+		if s.CannotCheck.Set {
+			e.FieldStart("cannot_check")
+			s.CannotCheck.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("devices")
 		e.Int(s.Devices)
 	}
@@ -432671,12 +433925,13 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) encodeFields(e *jx.Encode
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentCoverage = [5]string{
-	0: "devices",
-	1: "feeds",
-	2: "not_added",
-	3: "sources",
-	4: "with_agent",
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentCoverage = [6]string{
+	0: "cannot_check",
+	1: "devices",
+	2: "feeds",
+	3: "not_added",
+	4: "sources",
+	5: "with_agent",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentCoverage from json.
@@ -432688,8 +433943,18 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "cannot_check":
+			if err := func() error {
+				s.CannotCheck.Reset()
+				if err := s.CannotCheck.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cannot_check\"")
+			}
 		case "devices":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Devices = int(v)
@@ -432701,7 +433966,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"devices\"")
 			}
 		case "feeds":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Feeds = make([]ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -432719,7 +433984,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"feeds\"")
 			}
 		case "not_added":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.NotAdded = int(v)
@@ -432731,7 +433996,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"not_added\"")
 			}
 		case "sources":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Sources = make([]ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -432749,7 +434014,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"sources\"")
 			}
 		case "with_agent":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.WithAgent = int(v)
@@ -432770,7 +434035,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Decode(d *jx.Decoder) err
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -436931,6 +438196,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind) Decode(d *jx.D
 		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindRestart
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown
 	default:
@@ -438715,6 +439982,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind) Dec
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindRestart
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown
 	default:
@@ -440150,6 +441419,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) Decode(d 
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown
 	default:
@@ -442406,6 +443677,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind) Decode(d *
 		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindRestart
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown
 	default:

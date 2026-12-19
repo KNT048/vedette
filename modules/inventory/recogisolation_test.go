@@ -44,16 +44,16 @@ var recogReaders = []string{
 // recogUsers: "path" is every function of the file, "path:Func" one function ("(decl)": the declarations outside functions).
 var recogUsers = []string{
 	"modules/inventory/recog.go", "modules/inventory/says.go", "modules/inventory/upnpdesc.go", "modules/inventory/applied_recog.go",
-	"modules/inventory/upnppolicy.go:UPnPPolicy", // nothing is asked of a device while suggestions are off: nothing would read the answer
-	"modules/inventory/appliedai.go:sendable",    // a text goes to the AI only as today's redaction leaves it
-	"modules/inventory/reads.go:Detail",          // the suggestions of the page
-	"modules/inventory/types.go:(decl)",          // Detail.Suggestions
-	"modules/inventory/service.go:(decl)",        // the fingerprint data of the Service
-	"modules/inventory/service.go:New",           // loads it before the first write
-	"modules/inventory/join.go:joinAs",           // a merge moves the texts
-	"modules/inventory/observe.go:Record",        // a host name heard masks it in the texts kept before (remaskSays)
-	"modules/inventory/manual.go:patchTx",        // a name a person gives masks it in the texts kept before (remaskSays)
-	"modules/inventory/mergesplit.go:Split",      // a split gives back a card's texts
+	"modules/inventory/askpolicy.go:AskPolicy", // the UPnP read (UPnPPolicy goes through it) asks nothing while suggestions are off; the IPP read does not read the switch
+	"modules/inventory/appliedai.go:sendable",  // a text goes to the AI only as today's redaction leaves it
+	"modules/inventory/reads.go:Detail",        // the suggestions of the page
+	"modules/inventory/types.go:(decl)",        // Detail.Suggestions
+	"modules/inventory/service.go:(decl)",      // the fingerprint data of the Service
+	"modules/inventory/service.go:New",         // loads it before the first write
+	"modules/inventory/join.go:joinAs",         // a merge moves the texts
+	"modules/inventory/observe.go:Record",      // a host name heard masks it in the texts kept before (remaskSays)
+	"modules/inventory/manual.go:patchTx",      // a name a person gives masks it in the texts kept before (remaskSays)
+	"modules/inventory/mergesplit.go:Split",    // a split gives back a card's texts
 	"modules/inventory/handlers.go:InventoryPostInventoryDevicesIDSuggestionsKindDismiss",
 	"modules/inventory/handlers.go:InventoryGetInventoryRecog",
 	"modules/inventory/handlers.go:InventoryPutInventoryRecog",

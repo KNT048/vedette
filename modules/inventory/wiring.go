@@ -185,6 +185,10 @@ type MatchDevice struct {
 	// SNMPOS is the newest OS the device stated to Vedette's own SNMP read of its address (source snmp), "" when none (unlike
 	// LLDP, which any host can send with another device's MAC).
 	SNMPOS string
+	// AskedOS is the firmware the device stated in answer to a question an admin let the box ask it (source ask: a printer's IPP
+	// attributes, INV-71): its own maker's firmware of its record's model, the lowest version within askSpan of the newest answer, with
+	// when it last stated it; nil when none. The device's word, never verified; SNMPOS wins over it.
+	AskedOS []AnnouncedOS
 	// SNMPOSAt is when the device last stated SNMPOS (the observation's seen_at, RFC 3339), "" when none: findings says when the
 	// device gave the version of its network OS.
 	SNMPOSAt string
@@ -252,6 +256,9 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 	if d.SNMPOS, d.SNMPOSAt, err = osFromAt(ctx, q, id, "snmp"); err != nil {
 		return MatchDevice{}, false, err
 	}
+	if d.AskedOS, err = askedOS(ctx, q, id); err != nil {
+		return MatchDevice{}, false, err
+	}
 	if d.SNMPModel, d.SNMPModelAt, err = observedAt(ctx, q, id, "model", "snmp"); err != nil {
 		return MatchDevice{}, false, err
 	}
@@ -270,6 +277,9 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 		}
 		if len(d.StatedOS) > 0 { // one reading the person's OS stands for
 			d.StatedOS = []AnnouncedOS{{OS: v, At: d.StatedOS[0].At}}
+		}
+		if len(d.AskedOS) > 0 {
+			d.AskedOS = []AnnouncedOS{{OS: v, At: d.AskedOS[0].At}}
 		}
 	}
 	if d.Software, d.NotInstalled, err = matchSoftware(ctx, q, id, loc, dev); err != nil {
@@ -404,7 +414,7 @@ func observedAt(ctx context.Context, q querier, id, field, source string) (v, at
 // agent's and SNMP's OS, the OS a person set, and the card confirmed at its address (ip_mac). A write that changes any of it matches the device again
 // (TestDeviceViewCoversTheMatchInput keeps it in step with MatchDevice).
 type deviceView struct {
-	os, model, stated, agent, snmp, snmpModel, manual, mac string
+	os, model, stated, asked, agent, snmp, snmpModel, manual, mac string
 }
 
 // matchView reads the device's deviceView; the zero view when the device does not exist.
@@ -414,6 +424,10 @@ func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 		return deviceView{}, fmt.Errorf("inventory: read device OS: %w", err)
 	}
 	announced, err := announcedOS(ctx, q, id, mac.String)
+	if err != nil {
+		return deviceView{}, err
+	}
+	asked, err := askedOS(ctx, q, id)
 	if err != nil {
 		return deviceView{}, err
 	}
@@ -430,29 +444,43 @@ func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 		return deviceView{}, err
 	}
 	manual, _, _, _, err := manualOS(ctx, q, id) // a newer reading lapses it (INV-52), even one that leaves the shown OS as it was
-	return deviceView{os: osName.String, model: model.String, stated: announcedText(announced), agent: agent, snmp: snmp, snmpModel: snmpModel, manual: manual, mac: mac.String}, err
+	return deviceView{os: osName.String, model: model.String, stated: announcedText(announced), asked: announcedText(asked), agent: agent, snmp: snmp, snmpModel: snmpModel, manual: manual, mac: mac.String}, err
 }
 
 // HasDevice reports whether the inventory has a device of one of these kinds whose vendor (the device's own
-// or that of one of its software rows) is the given one, compared without case.
+// or that of one of its software rows) is the given maker, however each spells it (productid.SameMaker: "Fortinet, Inc." of a card
+// is "Fortinet").
 func (s *Service) HasDevice(ctx context.Context, kinds []string, vendor string) (bool, error) {
-	vendor = strings.ToLower(strings.TrimSpace(vendor))
+	vendor = strings.TrimSpace(vendor)
 	kinds = devicetypes.ActingAs(kinds) // every type that acts as one of the kinds
 	if vendor == "" || len(kinds) == 0 {
 		return false, nil
 	}
-	args := make([]any, 0, len(kinds)+2)
+	args := make([]any, 0, len(kinds))
 	for _, k := range kinds {
 		args = append(args, k)
 	}
-	args = append(args, vendor, vendor)
-	var n int
-	err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM inv_asset a WHERE a.kind IN (?`+strings.Repeat(`, ?`, len(kinds)-1)+`)
-		AND (lower(a.vendor) = ? OR EXISTS (SELECT 1 FROM inv_software s WHERE s.asset_id = a.id AND lower(s.vendor) = ? AND s.state <> 'removed' AND NOT `+hiddenGuess+`))`, args...).Scan(&n)
+	in := `(?` + strings.Repeat(`, ?`, len(kinds)-1) + `)`
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT a.vendor FROM inv_asset a WHERE a.kind IN `+in+` AND a.vendor IS NOT NULL
+		UNION SELECT s.vendor FROM inv_software s JOIN inv_asset a ON a.id = s.asset_id WHERE a.kind IN `+in+` AND s.state <> 'removed' AND NOT `+hiddenGuess,
+		append(args, args...)...)
 	if err != nil {
 		return false, fmt.Errorf("inventory: read vendors: %w", err)
 	}
-	return n > 0, nil
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return false, fmt.Errorf("inventory: read vendors: %w", err)
+		}
+		if productid.SameMaker(v, vendor) {
+			return true, nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("inventory: read vendors: %w", err)
+	}
+	return false, nil
 }
 
 // KindDevice is a device of one of the kinds asked for in DevicesOfKind: who it is and the addresses it answers on.
@@ -703,6 +731,7 @@ func (s *Service) DevicesRunning(ctx context.Context, products []ProductQuery) (
 	out := map[string][]DeviceMatch{}
 	var ignored map[string]bool
 	var lines []keyedLine
+	var makers []deviceMaker
 	for _, p := range products {
 		key := p.Key()
 		if _, done := out[key]; done {
@@ -714,16 +743,16 @@ func (s *Service) DevicesRunning(ctx context.Context, products []ProductQuery) (
 				return nil, err
 			}
 		}
-		vendor, product := strings.ToLower(p.Vendor), strings.ToLower(p.Product)
+		product := strings.ToLower(p.Product)
 		multi := strings.TrimSpace(product) == multiProducts
-		prefix := productid.Key(p.Vendor, "")
+		loose, maker := productid.LooseKey(p.Vendor, p.Product), productid.MakerKey(p.Vendor)
 		shown := map[string]string{}
 		var exact, byVendor []string
 		for _, l := range lines {
 			hit, vendorHit := false, false
-			for _, k := range l.keys {
-				hit = hit || k == key && (!multi || l.product == product)
-				vendorHit = vendorHit || multi && strings.HasPrefix(k, prefix)
+			for i, k := range l.keys { // one product of one maker however each list spells it (productid.LooseKey)
+				hit = hit || (k == key || !multi && loose != "" && l.loose[i] == loose) && (!multi || l.product == product)
+				vendorHit = vendorHit || multi && maker != "" && l.makers[i] == maker
 			}
 			switch {
 			case hit: // an exact match names its own line before a vendor-only one
@@ -744,13 +773,15 @@ func (s *Service) DevicesRunning(ctx context.Context, products []ProductQuery) (
 		}
 		byVendor = slices.DeleteFunc(byVendor, func(id string) bool { return slices.Contains(exact, id) })
 		if multi {
-			makers, err := s.assetIDs(ctx, `SELECT id FROM inv_asset WHERE lower(vendor) = ?`, vendor)
-			if err != nil {
-				return nil, err
+			if makers == nil {
+				var err error
+				if makers, err = s.deviceMakers(ctx); err != nil {
+					return nil, err
+				}
 			}
-			for _, id := range makers {
-				if !slices.Contains(byVendor, id) {
-					byVendor = append(byVendor, id)
+			for _, m := range makers { // the device's maker as any list spells it: "Fortinet, Inc." of its card is CISA's "Fortinet"
+				if productid.SameMaker(m.vendor, p.Vendor) && !slices.Contains(byVendor, m.id) {
+					byVendor = append(byVendor, m.id)
 				}
 			}
 		}
@@ -783,10 +814,31 @@ func (s *Service) DevicesRunning(ctx context.Context, products []ProductQuery) (
 	return out, nil
 }
 
-// keyedLine is a software line that counts for matching (liveSW) with its match keys.
+// keyedLine is a software line that counts for matching (liveSW) with its match keys, and each key's productid.LooseKey and MakerKey.
 type keyedLine struct {
 	assetID, product, display string // product lower case
-	keys                      []string
+	keys, loose, makers       []string
+}
+
+// deviceMaker is a device and the maker it states (its vendor), for a list entry that names only a maker.
+type deviceMaker struct{ id, vendor string }
+
+// deviceMakers reads every device with a vendor, ordered by id.
+func (s *Service) deviceMakers(ctx context.Context) ([]deviceMaker, error) {
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id, vendor FROM inv_asset WHERE vendor IS NOT NULL AND vendor <> '' ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: read device makers: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []deviceMaker{}
+	for rows.Next() {
+		var m deviceMaker
+		if err := rows.Scan(&m.id, &m.vendor); err != nil {
+			return nil, fmt.Errorf("inventory: read device makers: %w", err)
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
 
 // keyedLines reads every software line that counts for matching, with its match keys (matchKeys), ordered by device.
@@ -805,6 +857,10 @@ func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
 			return nil, fmt.Errorf("inventory: read match keys: %w", err)
 		}
 		if l.keys = matchKeys(key, guess); len(l.keys) > 0 {
+			for _, k := range l.keys {
+				v, _, _ := strings.Cut(k, "|")
+				l.loose, l.makers = append(l.loose, productid.LooseOfKey(k)), append(l.makers, productid.MakerKey(v))
+			}
 			out = append(out, l)
 		}
 	}

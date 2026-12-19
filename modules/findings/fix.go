@@ -22,20 +22,31 @@ import (
 //     distribution kernel whose fixed release is installed and not running yet, a restart into the installed kernel (restart, its
 //     package release: installedKernel);
 //   - otherwise the nearest release outside every range of the CVE that applies to the line (update);
+//   - an exploited entry that states its product end of life (Vuln.endOfLife), on a line its key or its own unbounded rows name: no
+//     fix will come, replace the product (end_of_life);
 //   - no range that applies has an end: no fix yet (none_yet);
 //   - anything else (the ranges do not say, the version cannot be read): unknown.
 //
 // It never guesses: a range's end that is itself listed affected (Junos' release-by-release lists) is no fix.
 func FixOf(a Asset, s Software, v Vuln) Fix {
+	in := swInfoOn(s, a)
+	if in.winOnly != 0 { // a Windows build without its update revision: no update is named from it (winBuildOnly)
+		return Fix{Kind: FixUnknown}
+	}
 	if f, ok := lineFix(a, s, v); ok { // the vendor's fixed release of the device's release line (M-13)
 		return f
 	}
 	if f, ok := schemeFix(a, s, v); ok {
 		return f
 	}
-	in := swInfoOn(s, a)
 	if f, ok := windowsFixedIn(in, v); ok {
 		return winFixOf(in, f)
+	}
+	for _, c := range winCandidateRows(s) { // a full build with no release CPE: the fix of a release it may be that has one
+		ci := swInfoOn(c, a)
+		if f, ok := windowsFixedIn(ci, v); ok && f != nil {
+			return winFixOf(ci, f)
+		}
 	}
 	var key []identity
 	if keyedTo(s, v) {
@@ -72,6 +83,11 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 	}
 	if fx, ok := exact(); ok {
 		return fx
+	}
+	// the exploited list states the product end of life, and the line is that product (the entry's key names it, or its own rows do
+	// with no bound): no fix will come (INV-4n)
+	if _, eol := v.endOfLife(); eol && (keyedTo(s, v) || eolUnbounded(in, v, nil)) {
+		return Fix{Kind: FixEndOfLife}
 	}
 	if noEnd(in, v, key) {
 		return Fix{Kind: FixNoneYet}

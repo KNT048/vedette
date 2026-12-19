@@ -104,6 +104,15 @@ func TestNetShapeEveryReason(t *testing.T) {
 			put(t, root, "usr/sbin/ifup", "")
 			put(t, root, "etc/network/interfaces", "auto lo\niface lo inet loopback\nallow-hotplug eth0\niface eth0 inet dhcp\n")
 		}, api.NetShapeIfupdown, "eth0"},
+		{"the box agreed; its ifupdown stanza sets an option the host does not carry", false, func(t *testing.T, root string) {
+			rm(t, root, "etc/netplan/50-cloud-init.yaml")
+			put(t, root, "usr/sbin/ifup", "")
+			put(t, root, "etc/network/interfaces", "auto lo\niface lo inet loopback\nallow-hotplug eth0\niface eth0 inet dhcp\n  mtu 9000\n")
+		}, api.NetShapeIfupdownOption, "mtu"},
+		{"the box agreed; NetworkManager runs a profile nmcli does not answer for", false, func(t *testing.T, root string) {
+			put(t, root, "proc/731/comm", "NetworkManager\n")
+			put(t, root, "run/NetworkManager/devices/2", "[device]\nmanaged=true\nconnection-uuid=7c5b8f4e-1b2a-4c3d-9e8f-0a1b2c3d4e5f\n")
+		}, api.NetShapeNMProfile, "nmcli"},
 		{"cloud-init's file in /run", false, func(t *testing.T, root string) { put(t, root, "run/netplan/50-cloud-init.yaml", shapeDHCP) }, api.NetShapeLibOrRun, ""},
 		{"a file in /usr/lib", false, func(t *testing.T, root string) { put(t, root, "usr/lib/netplan/00-network.yaml", shapeDHCP) }, api.NetShapeLibOrRun, ""},
 		{"no netplan file and nothing the host sees", false, func(t *testing.T, root string) { rm(t, root, "etc/netplan/50-cloud-init.yaml") }, api.NetShapeNoConfig, ""},
@@ -163,6 +172,11 @@ func TestNetShapeEveryReason(t *testing.T) {
 			o, root := shapeBox(t, c.static)
 			if c.box != nil {
 				c.box(t, root)
+			}
+			if strings.HasPrefix(c.name, "the box agreed") {
+				if err := o.writeNetOwn(netOwn{V: 1, Consent: &ownConsent{V: 2, Via: "install"}}); err != nil {
+					t.Fatal(err)
+				}
 			}
 			st := readState(t, o)
 			m := st.Management

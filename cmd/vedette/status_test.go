@@ -57,7 +57,7 @@ func TestCoreStatusForAViewer(t *testing.T) {
 	if at(b, "scheduled_backup", "last_at") != "2026-12-06T03:02:00Z" || at(b, "scheduled_backup", "ok") != false {
 		t.Errorf("a failed newest backup: %v", b["scheduled_backup"])
 	}
-	if got := keysOf(b["match"]); !slices.Equal(got, []string{"last_at", "running"}) || at(b, "match", "running") != false || at(b, "match", "last_at") != "2026-12-07T09:30:00Z" {
+	if got := keysOf(b["match"]); !slices.Equal(got, []string{"last_at", "queued", "running"}) || at(b, "match", "running") != false || at(b, "match", "queued") != false || at(b, "match", "last_at") != "2026-12-07T09:30:00Z" {
 		t.Errorf("match %v", b["match"])
 	}
 	if all := fmt.Sprint(b); strings.Contains(all, "run-") || strings.Contains(all, "/var/lib") || strings.Contains(all, dir) {

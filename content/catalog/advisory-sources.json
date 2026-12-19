@@ -1,0 +1,86 @@
+{
+ "_about": "Device makers' security advisories the project's feed tool reads (cmd/vedette-feed advisories-fetch, aggregate --advisories-dir) into the facts file advisories.json (core/advisoryfacts): per exploited CVE, the versions of a product the maker states affected. sources: id (the directory of its saved documents and a fact's source), vendor (the maker; a CSAF document's own vendor branch wins: a coordinator publishes many makers' advisories), format (csaf = CSAF 2.0 documents; affected-list = a bulletin page that lists each affected product with the release that fixes it, '<product> - Prior to <release>'), fetch (csaf: provider_metadata = the maker's provider-metadata.json, whose ROLIE feeds of TLP WHITE or CLEAR or directories' changes.csv list the documents; directory = one directory with its changes.csv; affected-list: sitemap = the site's sitemap index, page_id = the expression whose one group is a page's id in a listed address, document = the address with {id} a page is read from; none = the documents are saved by hand; every fetch honours robots.txt, one request a second per host, and stops on 429 or 403 until the next run), since (the first day, YYYY-MM-DD, of the documents fetched), page (affected-list only: url = the page's public address with {id} the saved file's name; date_labels = the labels of the page's date in its text, newest first), terms_url and notice (the maker's terms, or the document's own licence, and how each condition is met, checked by hand on the day given), hold (why the source's facts are not published yet: its documents are read and counted in the review, none of its facts is written to the file; set while a person has still to read or decide on the maker's terms). A maker whose terms allow no automated reading has no fetch: a person saves its documents by hand. One reader per format, none per maker: a maker is added as data.",
+ "sources": [
+  {
+   "id": "siemens-csaf",
+   "vendor": "Siemens",
+   "format": "csaf",
+   "fetch": {"provider_metadata": "https://cert-portal.siemens.com/productcert/csaf/provider-metadata.json"},
+   "since": "2019-01-01",
+   "terms_url": "https://www.siemens.com/productcert/terms-of-use",
+   "notice": "2026-12-19: every Siemens CSAF document says its use is subject to the Siemens ProductCERT terms of use (special provisions for Security Advisories, read 2026-12-19): use, redistribution and modification, commercial use included, are granted on conditions, met as follows. Modifications must be technically correct and in line with Siemens' recommendations: a fact states the versions the document lists as affected, never more (the reader only narrows a range, to the release the document states fixed), and a box tells the user to install that release or a later one. Purpose limited to informing one's own organisation or customers: a box tells its owner which of their devices an advisory names. Mandatory link to the original on the Siemens website: every fact carries the advisory's own address (its self reference), which the box shows with the finding. Revocable. Only facts are kept; documents are listed by its ROLIE feed of TLP:CLEAR documents, robots.txt disallows only PDF and text files. What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding."
+  },
+  {
+   "id": "cisa-csaf-ot",
+   "vendor": "CISA",
+   "format": "csaf",
+   "fetch": {"directory": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/"},
+   "since": "2019-01-01",
+   "terms_url": "https://www.cisa.gov/news-events/news/traffic-light-protocol-tlp-definitions-and-usage",
+   "notice": "2026-12-19: CISA's industrial control systems advisories (every maker's), as CSAF in CISA's public GitHub repository; each document is TLP:CLEAR ('Disclosure is not limited': no restriction on sharing) and a work of the US government (public domain). What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding."
+  },
+  {
+   "id": "cisa-csaf-it",
+   "vendor": "CISA",
+   "format": "csaf",
+   "fetch": {"directory": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/IT/white/"},
+   "since": "2019-01-01",
+   "terms_url": "https://www.cisa.gov/news-events/news/traffic-light-protocol-tlp-definitions-and-usage",
+   "notice": "2026-12-19: CISA's IT advisories as CSAF in CISA's public GitHub repository; TLP:CLEAR, a work of the US government (public domain). What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding."
+  },
+  {
+   "id": "schneider-csaf",
+   "vendor": "Schneider Electric",
+   "format": "csaf",
+   "fetch": {"directory": "https://www.se.com/.well-known/csaf/"},
+   "since": "2019-01-01",
+   "terms_url": "https://www.se.com/ww/en/about-us/legal/terms-of-use.jsp",
+   "notice": "2026-12-19: Schneider Electric CPCERT is a CSAF trusted provider (listed by the BSI's CSAF lister); its documents are marked TLP:WHITE ('Public'); robots.txt does not disallow the folder. Its site terms page refuses automated clients. Published by the owner's decision of 2026-12-19. What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding."
+  },
+  {
+   "id": "abb-csaf",
+   "vendor": "ABB",
+   "format": "csaf",
+   "fetch": {"provider_metadata": "https://psirt.abb.com/.well-known/csaf/provider-metadata.json"},
+   "since": "2019-01-01",
+   "terms_url": "https://new.abb.com/privacy-notice/terms-of-use",
+   "notice": "2026-12-19: ABB PSIRT is a CSAF trusted provider; its documents are TLP:WHITE and say '© ABB. All rights reserved.'; no robots.txt rule. Published by the owner's decision of 2026-12-19: the documents are not copied. What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding."
+  },
+  {
+   "id": "sick-csaf",
+   "vendor": "SICK",
+   "format": "csaf",
+   "fetch": {"provider_metadata": "https://www.sick.com/.well-known/csaf/provider-metadata.json"},
+   "since": "2019-01-01",
+   "terms_url": "https://www.sick.com/de/en/terms-of-use/w/terms-of-use/",
+   "notice": "2026-12-19: SICK PSIRT is a CSAF trusted provider; its documents are TLP:WHITE; robots.txt does not disallow the folder. SICK's site terms allow text and data mining in line with a content's intended purpose (CSAF is published for machine reading) and restrict reproducing its contents. Published by the owner's decision of 2026-12-19: the contents are not reproduced. What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding."
+  },
+  {
+   "id": "paloalto-csaf",
+   "vendor": "Palo Alto Networks",
+   "format": "csaf",
+   "fetch": {"provider_metadata": "https://security.paloaltonetworks.com/.well-known/csaf/provider-metadata.json"},
+   "since": "2019-01-01",
+   "terms_url": "https://www.paloaltonetworks.com/legal-notices/terms-of-use",
+   "notice": "2026-12-19: Palo Alto Networks is a CSAF publisher that asks to be listed on CSAF aggregators (list_on_CSAF_aggregators); robots.txt disallows its /json pages only. Its site terms forbid reproducing the site's information without permission. Published by the owner's decision of 2026-12-19: the information is not reproduced. What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding."
+  },
+  {
+   "id": "trendmicro-csaf",
+   "vendor": "Trend Micro",
+   "format": "csaf",
+   "fetch": {"provider_metadata": "https://www.trendmicro.com/.well-known/csaf/provider-metadata.json"},
+   "since": "2019-01-01",
+   "terms_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+   "notice": "2026-12-19: each Trend Micro CSAF document states its licence: Creative Commons Attribution 4.0, with attribution to Trend Micro, Inc. and a link to the original required. Met: THIRD_PARTY_NOTICES.md attributes Trend Micro, and every fact carries the document's own address, which the box shows with the finding. robots.txt does not disallow /.well-known/csaf. What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding."
+  },
+  {
+   "id": "hpe-bulletins",
+   "vendor": "HPE",
+   "format": "affected-list",
+   "page": {"url": "https://support.hpe.com/hpesc/public/docDisplay?docId={id}", "date_labels": ["Last Updated", "Release Date"]},
+   "terms_url": "https://www.hpe.com/us/en/about/legal/terms-of-use.html",
+   "notice": "2026-12-19: HPE publishes no CSAF. Its security bulletins are public pages: support.hpe.com/robots.txt allows the document pages and its sitemap index lists every bulletin, so advisories-fetch reads the bulletins the sitemap lists (one request a second, robots.txt honoured, stopped on 429 or 403 and resumed the next run); a fetched page gives facts of the kept CVEs only (on the KEV catalogue or with a qualifying public proof of concept, as for a CSAF document), while a page saved by hand as <docId>.html gives every CVE it names. HPE's terms of use page refuses automated clients. Published by the owner's decision of 2026-12-19. What the project takes is facts only (CVE id, product name, affected versions, fixed version) and the link to the original advisory, never the document's text; the box shows the link with each finding.",
+   "fetch": {"sitemap": "https://support.hpe.com/sitemap-index.xml", "page_id": "docId=(hpesb[a-z]{2}[0-9]{4,6}en_us)(?:&|$)", "document": "https://support.hpe.com/hpesc/public/api/document/{id}"}
+  }
+ ]
+}

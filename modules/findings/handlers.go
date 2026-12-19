@@ -261,7 +261,7 @@ func findingRow(a Asset, k KevInfo, v *Vuln) (Software, bool) {
 	if isMultiProduct(k.Product) {
 		return matchedRow(a, k, v)
 	}
-	trust := map[string]int{"agent": 4, "manual": 3, "snmp": 2, "scan": 1, "nmap": 1}
+	trust := map[string]int{"agent": 4, "manual": 3, "snmp": 2, "ask": 1, "scan": 1, "nmap": 1}
 	key := Vuln{Vendor: k.Vendor, Product: k.Product}
 	best, bestRank := Software{}, -1
 	for _, s := range sws {

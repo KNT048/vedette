@@ -222,7 +222,8 @@ func (o *Ops) scanOne(r *os.Root, src baselineSource, p, name string, withData b
 		if fst != fileOK {
 			return f, true // too large or gone in between: recorded without a hash
 		}
-		if hostHeaderRE.Match(b) || (src.Cloud && !cloudNetworkKeyRE.Match(b)) || o.isMovedSpanProfile(name, b) {
+		if hostHeaderRE.Match(b) || (src.Cloud && !cloudNetworkKeyRE.Match(b)) || o.isMovedSpanProfile(name, b) ||
+			(strings.HasSuffix(src.Dir, "/system-connections") && o.isVedetteNMProfile(b)) {
 			return scannedFile{}, false
 		}
 		f.SHA = shaHex(b)
@@ -273,6 +274,45 @@ func (o *Ops) isMovedSpanProfile(name string, b []byte) bool {
 	}
 	text := strings.ToLower(string(b))
 	return slices.ContainsFunc(in.Spans, func(s intentSpan) bool { return validMAC(s.MAC) && strings.Contains(text, strings.ToLower(s.MAC)) })
+}
+
+// vedetteLinkRE is a link Vedette creates on the box: the containers' bridge, a decoy's link.
+var vedetteLinkRE = regexp.MustCompile(`^(` + fwdBridge + `|` + linkNamePre + `[0-9a-f]{8})$`)
+
+// isVedetteNMProfile says whether a NetworkManager keyfile (in /etc or /run) is a profile of an object Vedette created, never a
+// person's setting: the one NetworkManager keeps for a link of Vedette's (interface-name vedette0, the podman bridge install.sh
+// names, or a decoy's vdh<8 hex>), or the host's SPAN profile wherever it is kept (connection id vedette-span on a card the host
+// keeps as the SPAN card: the keyfile the host writes, or the runtime twin netplan generates once NetworkManager moved it into
+// /etc/netplan/90-NM-<uuid>.yaml). A profile called vedette-span on another card is the person's.
+func (o *Ops) isVedetteNMProfile(b []byte) bool {
+	section, id, iface, mac := "", "", "", ""
+	for line := range strings.SplitSeq(string(b), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			section = line[1 : len(line)-1]
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		switch section + "." + strings.TrimSpace(k) {
+		case "connection.id":
+			id = strings.TrimSpace(v)
+		case "connection.interface-name":
+			iface = strings.TrimSpace(v)
+		case "ethernet.mac-address":
+			mac = strings.ToLower(strings.TrimSpace(v))
+		}
+	}
+	if iface != "" && vedetteLinkRE.MatchString(iface) {
+		return true
+	}
+	if id != nmProfile || !validMAC(mac) {
+		return false
+	}
+	in, st := o.readSpanIntent()
+	return st == intentOK && slices.ContainsFunc(in.Spans, func(s intentSpan) bool { return strings.ToLower(s.MAC) == mac })
 }
 
 // baselineExcluded are the files of an ifupdown take-over (net-own.json taken): the host's own edit, put back by its own path.
@@ -581,7 +621,7 @@ func (o *Ops) netChanged(state string) *api.NetChanged {
 	switch {
 	case state == api.NetManagementLeft:
 		c.Why = changedWhyLeft
-	case state != api.NetManagementRecorded:
+	case state != api.NetManagementRecorded && state != api.NetManagementTool:
 		c.Why = changedWhyState
 	case o.netPending():
 		c.Why = changedWhyPending
@@ -669,7 +709,7 @@ func (o *Ops) recordedCheck(a api.NetRecordedArgs) (*api.NetChanged, error) {
 	}
 	u, _ := o.netBackend()
 	state := o.netManagement(ifaces, u).State
-	if state != api.NetManagementRecorded {
+	if state != api.NetManagementRecorded && state != api.NetManagementTool {
 		return nil, refuse412(api.CodeNetBackendUnsupported, "Vedette's own network file sets this box's network: its own record applies.")
 	}
 	c := o.netChanged(state)

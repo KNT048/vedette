@@ -556,6 +556,29 @@ func (c softwareIdentifier) Identify(ctx context.Context, actor string, req find
 	return out, nil
 }
 
+var _ findings.FirstMatchChecker = softwareIdentifier{} // the identification's door is the first-match check's too
+
+// CheckFirstMatch is findings' FirstMatchChecker: the ai module's first-match check of the lines (INV-4d).
+func (c softwareIdentifier) CheckFirstMatch(ctx context.Context, actor string, req findings.FirstMatchRequest) (findings.FirstMatchAnswer, error) {
+	items := make([]ai.FirstMatchItem, 0, len(req.Items))
+	for _, it := range req.Items {
+		x := ai.FirstMatchItem{Index: it.Index, Maker: it.Maker, Product: it.Product, Version: it.Version, Kind: it.Kind, Compared: it.Compared}
+		if it.Ask != nil {
+			x.Ask = &askedOf(findings.AskKindFirstMatch, []findings.AskQuery{*it.Ask})[0]
+		}
+		items = append(items, x)
+	}
+	ans, err := c.ai.CheckFirstMatch(ctx, actor, items)
+	if err != nil {
+		return findings.FirstMatchAnswer{}, aiCallError(ctx, err)
+	}
+	out := findings.FirstMatchAnswer{Model: ans.Model, ActivityID: ans.ActivityID}
+	for _, r := range ans.Readings {
+		out.Readings = append(out.Readings, findings.FirstMatchReading{Index: r.Index, Vendor: r.Vendor, Name: r.Name, CVEs: r.CVEs, Reason: r.Reason})
+	}
+	return out, nil
+}
+
 // ExampleCVE is the catalogue's CVE for a shared identification's product key (feeds' ExampleCVE: the key kinds are the same words).
 func (c softwareIdentifier) ExampleCVE(ctx context.Context, kind, vendor, product string) (string, error) {
 	return c.feeds.ExampleCVE(ctx, kind, vendor, product)

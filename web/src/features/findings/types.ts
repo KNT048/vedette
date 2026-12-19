@@ -62,6 +62,8 @@ export type StatusCounts = z.infer<typeof C.StatusCounts>
 /** The device badge; null when the device has nothing open and no question. */
 export type DeviceStatus = z.infer<typeof C.DeviceStatus>
 export type DeviceCheck = z.infer<typeof C.DeviceCheck>
+/** The one AI check of a stated line whose first match found no CVE (GET /findings/devices/{id}/first-match). */
+export type FirstMatchCheck = z.infer<typeof C.FirstMatchCheck>
 export type FixBlock = z.infer<typeof C.FixBlock>
 export type DeviceCard = z.infer<typeof C.DeviceCard>
 export type DeviceCards = z.infer<typeof C.DeviceCards>

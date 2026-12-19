@@ -220,6 +220,7 @@ const (
 	FixFeatureUpdate FixKind = "feature_update" // no update of this release fixes it: move to release FixVersion
 	FixRestart       FixKind = "restart"        // the fixed kernel (package release FixVersion) is installed: restart the device to run it
 	FixNoneYet       FixKind = "none_yet"       // the vendor has no fix yet (FixRef: the advisory)
+	FixEndOfLife     FixKind = "end_of_life"    // the product is end of life (endOfLife): no fix will come, replace it
 	FixUnknown       FixKind = "unknown"        // no fix data
 )
 
@@ -530,6 +531,15 @@ type QuestionDetail struct {
 	// Identity: every_version, the product the AI or the package's metadata chose for the line (no person confirmed it), whose rows list
 	// every version (Unchecked.identity): the question rests on that choice. nil otherwise.
 	Identity *IdentityNote `json:"identity,omitempty"`
+	// Windows: windows_patch_level, the Windows build the line states without its update revision and the releases it may be
+	// (winBuildOnly): the line's one waiting entry names them (PossibleCounts.VersionWaiting, reason windows_revision). nil otherwise.
+	Windows *WindowsPatchWait `json:"windows,omitempty"`
+}
+
+// WindowsPatchWait is the Windows build a question waits for the update revision of (QuestionDetail.Windows).
+type WindowsPatchWait struct {
+	Build    string   `json:"build"`    // the version the line states, "10.0.26100"
+	Releases []string `json:"releases"` // the release it is ("Windows 11 24H2"), or the client and the server release of the build
 }
 
 // DistroWait is the distribution's build a question waits for the distribution's word on (QuestionDetail.Distro).
@@ -582,6 +592,7 @@ const (
 	UndecidedFetchFailed      = "fetch_failed"                // no reference page could be read
 	UndecidedUnparsedVendor   = "unparsed_vendor_text"        // the advisory was read, its ranges were not
 	UndecidedAIUnsure         = "ai_unsure"                   // the AI read the pages and could not tell
+	UndecidedWindowsPatch     = "windows_patch_level"         // a Windows build read without its update revision, which every Windows fix is stated by
 	// The distribution's package is judged by its distribution's word alone and its data has no word on it (distroSilence, cause
 	// distro_silent): DistroNotListed, DistroTriaging, DistroOtherPackages, DistroOtherReleases, DistroOtherBuild, DistroNoData
 	// (distroSilentReasons).
@@ -594,7 +605,7 @@ var distroSilentReasons = []string{DistroNotListed, DistroTriaging, DistroOtherP
 // UndecidedReasons lists every reason.
 var UndecidedReasons = []string{UndecidedNoVersion, UndecidedEveryVersion, UndecidedPlatform, UndecidedPackage, UndecidedAttribute, UndecidedSchemeMismatch, UndecidedNVDPending,
 	UndecidedNoRanges, UndecidedNotNamed, UndecidedPlatformOnly, UndecidedExactOnly, UndecidedListedNoFix, UndecidedRangesDoNotCover, UndecidedOtherCVEsRanges, UndecidedBranchOnly, UndecidedEOLUnlisted, UndecidedThirdPartyBuild, UndecidedNoReference, UndecidedFetchFailed,
-	UndecidedUnparsedVendor, UndecidedAIUnsure, UndecidedNetworkVersion, DistroNotListed, DistroOtherPackages, DistroOtherReleases, DistroOtherBuild,
+	UndecidedUnparsedVendor, UndecidedAIUnsure, UndecidedNetworkVersion, UndecidedWindowsPatch, DistroNotListed, DistroOtherPackages, DistroOtherReleases, DistroOtherBuild,
 	DistroNoData, DistroTriaging}
 
 // The most range rows and advisory bytes an Undecided keeps.

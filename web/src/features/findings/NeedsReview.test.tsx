@@ -149,7 +149,7 @@ describe('CVEs the distribution has not assessed', () => {
 
 describe('a line with no version', () => {
   const fortigate: PossibleCounts['version_waiting'][number] = {
-    device: { ...device, id: 'a-fw01', name: 'FW-01' }, software: { id: 'sw-fgt', name: 'FortiGate', version: null }, count: 52, exploited: 23,
+    device: { ...device, id: 'a-fw01', name: 'FW-01' }, software: { id: 'sw-fgt', name: 'FortiGate', version: null }, reason: 'version', build: '', releases: [], count: 52, exploited: 23,
     every_version: ['CVE-2024-21762', 'CVE-2023-27997'],
   }
 
@@ -178,6 +178,20 @@ describe('a line with no version', () => {
     const summary = { badge: null, open: 0, counts: null, possible: 0, olderBuild: 0, distroPending: 0, distroWaitingOn: [], versionWaiting: 2 }
     render(<MemoryRouter><DeviceFindingsLine summary={summary} /></MemoryRouter>)
     expect(screen.getByRole('link', { name: '2 lines need their version' })).toBeInTheDocument()
+  })
+
+  it('a Windows build without its monthly update: the build, both releases it may be, the exploited CVEs, the agent or the full build', async () => {
+    const pc: PossibleCounts['version_waiting'][number] = {
+      device: { ...device, id: 'a-pc02', name: 'PC-02' }, software: { id: 'sw-win', name: 'Windows (build 26100)', version: null }, reason: 'windows_revision',
+      build: '10.0.26100', releases: ['Windows 11 24H2', 'Windows Server 2025'], count: 47, exploited: 2, every_version: ['CVE-2025-62215', 'CVE-2025-33073'],
+    }
+    serve([], [], { version_waiting: [pc] })
+    renderApp('/findings?tab=review')
+    const item = await screen.findByTestId('version-waiting-line', {}, T)
+    expect(item).toHaveTextContent('Windows (build 26100) on PC-02: Vedette knows its Windows build (10.0.26100) but not its monthly update. This build is Windows 11 24H2 or Windows Server 2025. It cannot check 47 CVEs without it, exploited ones: CVE-2025-62215, CVE-2025-33073.')
+    expect(within(item).getByRole('link', { name: 'Install the agent' })).toHaveAttribute('href', '/devices/setup?tab=agents')
+    await userEvent.click(within(item).getByRole('button', { name: 'Type the full Windows build of PC-02' }))
+    expect(await screen.findByRole('dialog', {}, T)).toBeInTheDocument()
   })
 
   it('the Needs review badge counts each line once', () => {

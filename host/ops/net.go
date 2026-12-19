@@ -130,7 +130,7 @@ func validNetRunArgs(a *api.NetRunArgs) error {
 
 // checkNetApply is the read-only Check of net.apply (spec 6.5 step 1). A run that already waits is
 // answered by the framework (409 pending_confirm) before this runs.
-func (o *Ops) checkNetApply(_ context.Context, a api.NetApplyArgs) error {
+func (o *Ops) checkNetApply(ctx context.Context, a api.NetApplyArgs) error {
 	cfg, _, err := desiredNet(a)
 	if err != nil {
 		return invalidFromField(err)
@@ -147,6 +147,23 @@ func (o *Ops) checkNetApply(_ context.Context, a api.NetApplyArgs) error {
 	}
 	known := func(name string) bool {
 		return slices.ContainsFunc(ifaces, func(h HostIface) bool { return h.Name == name && !h.Loopback })
+	}
+	t, r := o.toolNow(ctx, ifaces)
+	switch {
+	case r != nil:
+		return r
+	case t != nil:
+		// A card another tool holds: the SPAN card is net.span's on this box, so only the management card counts here.
+		if !known(cfg.Mgmt.Iface) {
+			return refuse412(api.CodeIfaceUnknown, "That network card does not exist on this machine.")
+		}
+		if cfg.Mgmt.Iface != t.Card {
+			return refuse412(api.CodeNetBackendUnsupported, "Vedette changes the card the box reaches its network by ("+t.Card+"), not another one.")
+		}
+		if r := checkTool(t, cfg.Mgmt); r != nil {
+			return r
+		}
+		return nil
 	}
 	if !known(cfg.Mgmt.Iface) || (cfg.SPAN != "" && !known(cfg.SPAN)) {
 		return refuse412(api.CodeIfaceUnknown, "That network card does not exist on this machine.")
@@ -233,6 +250,20 @@ func (o *Ops) runNetApply(ctx context.Context, rc *server.RunContext, a api.NetA
 	want, window, err := desiredNet(a)
 	if err != nil {
 		return nil, invalidFromField(err)
+	}
+	if ifaces, ierr := o.d.Interfaces(); ierr == nil {
+		t, r := o.toolNow(ctx, ifaces)
+		switch {
+		case r != nil:
+			return nil, r
+		case t != nil && want.Mgmt.Iface != t.Card:
+			return nil, refuse412(api.CodeNetBackendUnsupported, "Vedette changes the card the box reaches its network by ("+t.Card+"), not another one.")
+		case t != nil:
+			if r := checkTool(t, want.Mgmt); r != nil {
+				return nil, r
+			}
+			return o.toolApply(ctx, rc, t, want, a.NTP, window, startedAt)
+		}
 	}
 	cur, curOK := o.readNetplanConfig()
 	curText := []byte(nil)
@@ -467,6 +498,14 @@ func (o *Ops) revertNow(ctx context.Context, rc *server.RunContext, g *overlayGu
 // file on disk is the old one). rc may be nil (the timer and Start have no run to log to).
 func (o *Ops) undoOverlay(ctx context.Context, rc *server.RunContext) error {
 	p, ps := o.loadPending()
+	if ps == pendOK && p.Tool != "" {
+		return o.undoTool(ctx, rc, p)
+	}
+	if ps != pendOK {
+		if t, ok := o.trialOfDisk(); ok {
+			return o.undoTool(ctx, rc, t) // a note the host cannot trust, with a tool's trial still in /run
+		}
+	}
 	_, ov := o.readNoFollowIn(netplanRunDir, overlayName(p), maxNetplan)
 	o.checkOldSHA(ctx, p, ps)
 	if err := o.removeIn(netplanRunDir, overlayName(p)); err != nil {
@@ -707,6 +746,23 @@ func (o *Ops) runNetConfirm(ctx context.Context, rc *server.RunContext, a api.Ne
 	p, st := o.loadPending()
 	if st != pendOK || p.RunID != a.RunID {
 		return revert(api.CodePendingInvalid, "The note about the pending change could not be trusted, so the previous network configuration was restored instead.")
+	}
+	if p.Tool != "" {
+		rc.Log("Saving the configuration.")
+		switch err := o.confirmTool(ctx, p); {
+		case errors.Is(err, errToolInvalid):
+			return revert(api.CodePendingInvalid, "The running configuration or the network file is not the one that was recorded, so the previous network configuration was restored instead.")
+		case err != nil:
+			return revert(api.CodeConfirmFailed, "The configuration could not be saved, so the previous network configuration was restored instead.")
+		}
+		if err := o.removeIn(trialLoc(p)); err != nil {
+			o.log.ErrorContext(ctx, "confirm: could not remove the trial", "error", err.Error())
+		}
+		if err := o.deletePending(); err != nil {
+			o.log.ErrorContext(ctx, "confirm: could not remove net/pending.json", "error", err.Error())
+		}
+		finish(api.StatusSucceeded, nil)
+		return api.NetRunArgs{RunID: a.RunID}, nil
 	}
 	text, fs := o.readNoFollowIn(netplanRunDir, overlayName(p), maxNetplan)
 	if cfg, perr := parseNetplan(text); fs != fileOK || perr != nil || shaHex(text) != p.NewSHA || cfg.Mgmt.Iface == "" {

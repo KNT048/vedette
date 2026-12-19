@@ -1,0 +1,433 @@
+package sensoractive_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/sensorlink"
+	sa "github.com/knt048/vedette/modules/sensor-active"
+)
+
+// askInv is the test inventory with the ask part: the printers an admin switched on and the decision for each.
+type askInv struct {
+	*fakeInv
+	mu    sync.Mutex
+	cands []sa.AskCandidate
+	dec   map[string]sa.UPnPDecision
+	asked []string // AskPolicy calls, by device
+}
+
+func (a *askInv) AskCandidates(context.Context, string) ([]sa.AskCandidate, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.cands), nil
+}
+
+func (a *askInv) AskPolicy(_ context.Context, id, reader string) (sa.UPnPDecision, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if reader != "ipp" {
+		return sa.UPnPDecision{}, fmt.Errorf("reader %q", reader)
+	}
+	a.asked = append(a.asked, id)
+	d, ok := a.dec[id]
+	if !ok {
+		d = sa.UPnPDecision{Allowed: true}
+	}
+	for _, c := range a.cands {
+		if c.ID == id {
+			d.MAC, d.IP = c.MAC, c.IP
+		}
+	}
+	return d, nil
+}
+
+// ippReader is the scan worker as a test stands it in.
+type ippReader struct {
+	mu      sync.Mutex
+	jobs    []sensorlink.IPPJob
+	answers map[string]sensorlink.IPPAnswer
+	ready   bool
+	err     error
+}
+
+func (r *ippReader) IPPReady() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.ready }
+
+func (r *ippReader) RunIPP(_ context.Context, job sensorlink.IPPJob) ([]sensorlink.IPPAnswer, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.jobs = append(r.jobs, job)
+	if r.err != nil {
+		return nil, r.err
+	}
+	var out []sensorlink.IPPAnswer
+	for _, t := range job.Targets {
+		a, ok := r.answers[t.IP]
+		if !ok {
+			a = sensorlink.IPPAnswer{Outcome: sensorlink.IPPTimeout}
+		}
+		a.Target = t.IP
+		out = append(out, a)
+	}
+	return out, nil
+}
+
+func (r *ippReader) sent() []sensorlink.IPPJob {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.jobs)
+}
+
+type askEnv struct {
+	*env
+	inv       *askInv
+	rd        *ippReader
+	now       time.Time
+	nowMu     sync.Mutex
+	discovery bool
+	svc       *sa.Service
+}
+
+func printer(i int) sa.AskCandidate {
+	return sa.AskCandidate{ID: fmt.Sprintf("p-%02d", i), MAC: fmt.Sprintf("00:1b:a9:12:34:%02x", i), IP: netip.MustParseAddr(fmt.Sprintf("10.0.18.%d", 100+i))}
+}
+
+func newAskEnv(t *testing.T, n int) *askEnv {
+	t.Helper()
+	e := &askEnv{env: bareEnv(t, fakeOpts{}), now: time.Date(2026, 12, 19, 14, 0, 0, 0, time.UTC), discovery: true}
+	e.inv = &askInv{fakeInv: e.env.inv, dec: map[string]sa.UPnPDecision{}}
+	for i := range n {
+		e.inv.cands = append(e.inv.cands, printer(i))
+	}
+	e.rd = &ippReader{ready: true, answers: map[string]sensorlink.IPPAnswer{
+		printer(0).IP.String(): {Outcome: sensorlink.IPPOK, Maker: "Brother", Model: "DCP-T720DW", Firmware: "1.23:7FC5"},
+	}}
+	svc, err := e.newService(sa.Config{DB: e.db, Inventory: e.inv, Observe: e.sink, Software: e.sink, NmapPath: e.nm.path, Audit: audit.New(nil),
+		IPP: e.rd, LANDiscovery: func() bool { e.nowMu.Lock(); defer e.nowMu.Unlock(); return e.discovery },
+		Clock: func() time.Time { e.nowMu.Lock(); defer e.nowMu.Unlock(); return e.now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc = svc
+	return e
+}
+
+func (e *askEnv) tick(d time.Duration) { e.nowMu.Lock(); e.now = e.now.Add(d); e.nowMu.Unlock() }
+
+func (e *askEnv) round() {
+	e.t.Helper()
+	if err := e.svc.AskRound(e.ctx()); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *askEnv) askObs() []observe.Observation {
+	e.sink.mu.Lock()
+	defer e.sink.mu.Unlock()
+	var out []observe.Observation
+	for _, o := range e.sink.obs {
+		if o.Source == observe.Ask {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// A printer an admin allowed is asked once: one target (its address and card), one probe row, its maker, model and the firmware line
+// the matcher reads (the build tag dropped) as observations of source ask on that device, never a kind; the raw version kept as it said.
+func TestAskObservationsOnlyOnOK(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 2)
+	e.round()
+	jobs := e.rd.sent()
+	if len(jobs) != 1 || len(jobs[0].Targets) != 2 || jobs[0].Targets[0] != (sensorlink.IPPTarget{IP: "10.0.18.100", MAC: "00:1b:a9:12:34:00"}) {
+		t.Fatalf("%+v", jobs)
+	}
+	if n := e.count(`SELECT count(*) FROM sa_probe WHERE shape = 'ipp' AND flags = 'POST ipp port 631' AND targets = '10.0.18.100' AND result = 'ok'`); n != 1 {
+		t.Fatalf("%d probe rows", n)
+	}
+	got := e.askObs()
+	want := []observe.Observation{
+		{AssetHint: observe.AssetHint{Device: "p-00"}, Field: observe.Vendor, Value: "Brother", Source: observe.Ask, Confidence: 0.9},
+		{AssetHint: observe.AssetHint{Device: "p-00"}, Field: observe.Model, Value: "DCP-T720DW", Source: observe.Ask, Confidence: 0.9},
+		{AssetHint: observe.AssetHint{Device: "p-00"}, Field: observe.OS, Value: "Brother DCP-T720DW firmware 1.23", Source: observe.Ask, Confidence: 0.9},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("observations\n got %+v\nwant %+v", got, want)
+	}
+	f, err := e.svc.AskOf(e.ctx(), "p-00")
+	if err != nil || f.State != "working" || f.Said != "1.23:7FC5" || f.AnsweredAt.IsZero() {
+		t.Fatalf("%v %+v", err, f)
+	}
+	if f, _ := e.svc.AskOf(e.ctx(), "p-01"); f.State != "waiting" { // a first timeout: not "not answering" yet
+		t.Fatalf("%+v", f)
+	}
+	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.ask_read'`); n != 1 {
+		t.Fatalf("%d audit rows", n)
+	}
+}
+
+// An answer without a readable firmware, or a version core's check refuses, keeps nothing of the device; it still counts as answered.
+func TestAskNoFirmwareWritesNothing(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 3)
+	e.rd.answers = map[string]sensorlink.IPPAnswer{
+		printer(0).IP.String(): {Outcome: sensorlink.IPPNoFirmware, Maker: "HP", Model: "Officejet Pro 6830"},
+		printer(1).IP.String(): {Outcome: sensorlink.IPPOK, Maker: "Xerox", Model: "B235", Firmware: "MXLSG.230.090"}, // letter first: no firmware reader reads it
+		printer(2).IP.String(): {Outcome: sensorlink.IPPOK, Maker: "Acme", Model: "P1", Firmware: "1.0"},
+	}
+	e.round()
+	got := e.askObs()
+	if len(got) != 3 || got[2].Value != "Acme P1 firmware 1.0" {
+		t.Fatalf("%+v", got)
+	}
+	for _, id := range []string{"p-00", "p-01"} {
+		if f, _ := e.svc.AskOf(e.ctx(), id); f.State != "no_version" {
+			t.Errorf("%s: %+v", id, f)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM sa_probe WHERE shape = 'ipp' AND result = 'no_firmware'`); n != 2 {
+		t.Fatalf("%d no_firmware rows", n)
+	}
+}
+
+// Every outcome and shape the module writes fits its migration's checks.
+func TestAskOutcomesFitTheMigration(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, len(sensorlink.IPPOutcomes))
+	e.rd.answers = map[string]sensorlink.IPPAnswer{}
+	for i, o := range sensorlink.IPPOutcomes {
+		a := sensorlink.IPPAnswer{Outcome: o}
+		if o == sensorlink.IPPOK {
+			a.Maker, a.Model, a.Firmware = "Brother", "DCP-T720DW", "1.23"
+		}
+		e.rd.answers[printer(i).IP.String()] = a
+	}
+	e.round()
+	if n := e.count(`SELECT count(DISTINCT outcome) FROM sa_ask`); n != len(sensorlink.IPPOutcomes) {
+		t.Fatalf("%d outcomes kept", n)
+	}
+}
+
+// Nothing is asked while the network listener is off, the worker cannot take the job, or the module is off.
+func TestAskNetworkListenerOff(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 1)
+	e.nowMu.Lock()
+	e.discovery = false
+	e.nowMu.Unlock()
+	e.round()
+	e.nowMu.Lock()
+	e.discovery = true
+	e.nowMu.Unlock()
+	e.rd.mu.Lock()
+	e.rd.ready = false
+	e.rd.mu.Unlock()
+	e.round()
+	if n := len(e.rd.sent()); n != 0 {
+		t.Fatalf("%d jobs", n)
+	}
+	e.rd.mu.Lock()
+	e.rd.ready = true
+	e.rd.mu.Unlock()
+	e.round()
+	if n := len(e.rd.sent()); n != 1 {
+		t.Fatalf("%d jobs once on", n)
+	}
+}
+
+// The inventory's policy is read for every device right before the job: a refused one is not sent, its reason kept once.
+func TestAskPolicyReadAtDispatch(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 2)
+	e.inv.dec["p-01"] = sa.UPnPDecision{Reason: "excluded"}
+	e.round()
+	if jobs := e.rd.sent(); len(jobs) != 1 || len(jobs[0].Targets) != 1 || jobs[0].Targets[0].IP != "10.0.18.100" {
+		t.Fatalf("%+v", jobs)
+	}
+	if n := e.count(`SELECT count(*) FROM sa_ask WHERE asset_id = 'p-01' AND refused = 'excluded' AND last_at IS NULL`); n != 1 {
+		t.Fatal("the refusal was not kept")
+	}
+	e.tick(time.Minute)
+	e.round()
+	if n := e.count(`SELECT count(*) FROM sa_ask WHERE asset_id = 'p-01' AND refused = 'excluded'`); n != 1 {
+		t.Fatal("the refusal went")
+	}
+}
+
+// 20 printers: the first round asks 16, the next the 4 never asked; none is starved by the ones asked before.
+func TestAskNoStarvationPast16(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 20)
+	e.round()
+	e.tick(time.Minute)
+	e.round()
+	jobs := e.rd.sent()
+	if len(jobs) != 2 || len(jobs[0].Targets) != 16 || len(jobs[1].Targets) != 4 {
+		t.Fatalf("%d jobs", len(jobs))
+	}
+	var all []string
+	for _, j := range jobs {
+		for _, t := range j.Targets {
+			all = append(all, t.IP)
+		}
+	}
+	slices.Sort(all)
+	if len(slices.Compact(all)) != 20 {
+		t.Fatalf("asked %v", all)
+	}
+}
+
+// At most askPerHour questions an hour for the whole box.
+func TestAskRateHour(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 70)
+	for range 6 {
+		e.round()
+		e.tick(time.Minute)
+	}
+	if n := e.count(`SELECT count(*) FROM sa_probe WHERE shape = 'ipp'`); n != 60 {
+		t.Fatalf("%d questions in an hour", n)
+	}
+}
+
+// A printer is asked at most once a day; after an answer again a week later; a failure waits a day, the third in a row a week.
+func TestAskDayFloorAndWeekRefresh(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 1)
+	e.round()
+	e.tick(25 * time.Hour)
+	e.round()
+	if n := len(e.rd.sent()); n != 1 {
+		t.Fatalf("asked again within a week of an answer: %d", n)
+	}
+	e.tick(6 * 24 * time.Hour)
+	e.round()
+	if n := len(e.rd.sent()); n != 2 {
+		t.Fatalf("not asked again after a week: %d", n)
+	}
+}
+
+func TestAskFailureBackoff(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 1)
+	e.rd.answers = map[string]sensorlink.IPPAnswer{}
+	for range 3 {
+		e.round()
+		e.tick(time.Hour)
+		e.round() // within the day: not again
+		e.tick(24 * time.Hour)
+	}
+	if n := len(e.rd.sent()); n != 3 {
+		t.Fatalf("%d questions", n)
+	}
+	e.round() // the third failure waits a week
+	if n := len(e.rd.sent()); n != 3 {
+		t.Fatalf("%d questions after three failures", n)
+	}
+	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); f.State != "not_answering" {
+		t.Fatalf("%+v", f)
+	}
+}
+
+// A job no worker took sent nothing: its probe rows say not sent and the devices' state is put back, so the next round asks them.
+func TestAskNotSentRestoresState(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 1)
+	e.rd.err = sa.ErrIPPUnavailable
+	e.round()
+	if n := e.count(`SELECT count(*) FROM sa_probe WHERE result LIKE 'not sent%'`); n != 1 {
+		t.Fatalf("%d not-sent rows", n)
+	}
+	if n := e.count(`SELECT count(*) FROM sa_ask`); n != 0 {
+		t.Fatal("a device never asked kept a state")
+	}
+	e.rd.err = nil
+	e.round()
+	if n := len(e.rd.sent()); n != 2 {
+		t.Fatalf("%d jobs", n)
+	}
+}
+
+// A job handed over that ended without a result still counts its devices as asked (an error each).
+func TestAskRecordedAtSend(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 1)
+	e.rd.err = errors.New("worker lost")
+	e.round()
+	if n := e.count(`SELECT count(*) FROM sa_ask WHERE outcome = 'error' AND failures = 1 AND next_at IS NOT NULL`); n != 1 {
+		t.Fatal("the device was not counted as asked")
+	}
+}
+
+// One printer whose observations the inventory refuses never loses the others' answers.
+func TestAskOneBadTargetKeepsTheRest(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 2)
+	e.rd.answers[printer(1).IP.String()] = sensorlink.IPPAnswer{Outcome: sensorlink.IPPOK, Maker: "Epson", Model: "XP-6000 Series", Firmware: "20.44.NU25M7"}
+	e.sink.mu.Lock()
+	e.sink.fail = errors.New("refused")
+	e.sink.mu.Unlock()
+	e.round()
+	if n := e.count(`SELECT count(*) FROM sa_ask WHERE outcome = 'ok'`); n != 2 {
+		t.Fatalf("%d answers kept", n)
+	}
+}
+
+// A TLS answer says so in the probe log.
+func TestAskProbeRowSaysIPPS(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 1)
+	a := e.rd.answers[printer(0).IP.String()]
+	a.TLS = true
+	e.rd.answers[printer(0).IP.String()] = a
+	e.round()
+	if n := e.count(`SELECT count(*) FROM sa_probe WHERE result = 'ok (ipps)'`); n != 1 {
+		t.Fatal("the probe row does not say ipps")
+	}
+}
+
+// Core's own check: values cleaned again, a version that does not read as its maker's firmware is no firmware.
+func TestCheckIPPAnswer(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		in   sensorlink.IPPAnswer
+		want string
+	}{
+		"brother":           {sensorlink.IPPAnswer{Outcome: "ok", Maker: "Brother", Model: "DCP-T720DW", Firmware: "1.23:7FC5"}, "ok"},
+		"kyocera":           {sensorlink.IPPAnswer{Outcome: "ok", Maker: "Kyocera", Model: "ECOSYS M2040dn", Firmware: "2S0_2000.001.828"}, "ok"},
+		"hp datecode":       {sensorlink.IPPAnswer{Outcome: "ok", Maker: "HP", Model: "LaserJet Pro M402dn", Firmware: "20160608"}, "ok"},
+		"no maker":          {sensorlink.IPPAnswer{Outcome: "ok", Model: "ECOSYS M2540dn", Firmware: "2.0"}, "ok"},
+		"nothing":           {sensorlink.IPPAnswer{Outcome: "ok", Firmware: "2.0"}, "no_firmware"},
+		"letter first":      {sensorlink.IPPAnswer{Outcome: "ok", Maker: "Xerox", Model: "B235", Firmware: "MXLSG.230.090"}, "no_firmware"},
+		"unknown outcome":   {sensorlink.IPPAnswer{Outcome: "weird"}, "error"},
+		"firmware on error": {sensorlink.IPPAnswer{Outcome: "timeout", Firmware: "1.0"}, "timeout"},
+	} {
+		got := sa.CheckIPPAnswer(c.in)
+		if got.Outcome != c.want || (got.Outcome != "ok" && got.Firmware != "") {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+// A printer the worker would not send to (its address is not on a network of the box's own cards) is said so, never "did not answer".
+func TestAskOffLinkIsNotNotAnswering(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 1)
+	e.rd.answers = map[string]sensorlink.IPPAnswer{printer(0).IP.String(): {Outcome: sensorlink.IPPOffLink}}
+	for range 3 {
+		e.round()
+		e.tick(25 * time.Hour)
+	}
+	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); f.State != "not_on_link" {
+		t.Fatalf("%+v", f)
+	}
+}

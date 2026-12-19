@@ -680,7 +680,7 @@ func deviceQuestions(a Asset, m MatchResult) []Question {
 // fingerprint guess (Asset.OS alone) is matched against nothing. Such a device has no finding whatever it runs (a firewall whose SNMP
 // read fails and whose scan sees an SSH port only), so its empty list must not read as safe: the queue asks for what runs there.
 func nothingToCheck(a Asset) bool {
-	return len(deviceLines(a)) == 0 && len(a.StatedOS) == 0 && a.SNMPOS == "" && a.AgentOS == "" && a.ManualOS == ""
+	return len(deviceLines(a)) == 0 && len(a.StatedOS) == 0 && len(a.AskedOS) == 0 && a.SNMPOS == "" && a.AgentOS == "" && a.ManualOS == ""
 }
 
 // questionsOfMatch is the device's questions as a match gives them: one version_needed per software line that has no version Vedette
@@ -700,7 +700,7 @@ func questionsOfMatch(m MatchResult) []Question {
 		switch {
 		case u.Line != "":
 			kind = QuestionOlderLine
-		case u.Reason == UncheckedNotComparable:
+		case u.Reason == UncheckedNotComparable, u.Reason == UncheckedWindowsPatch:
 			kind = QuestionNotComparable
 		case u.Reason == UncheckedPlatformUnknown:
 			kind = QuestionPlatform
@@ -713,7 +713,7 @@ func questionsOfMatch(m MatchResult) []Question {
 		}
 		q := Question{SoftwareID: storedLine(u.SoftwareID), CVE: u.CVE, Kind: kind, Cves: 1,
 			Detail: QuestionDetail{Software: u.Software, Version: u.Version, Source: u.Source, Reason: string(u.Reason), NVDPending: u.NVDPending, Choice: u.Answer,
-				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers, Distro: u.distro, Identity: u.identity}}
+				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers, Distro: u.distro, Identity: u.identity, Windows: u.windows}}
 		if kind == QuestionOlderLine {
 			q.Detail.Line, q.Detail.Fixes = u.Line, newestPerLine(u.fixes)
 		}

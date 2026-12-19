@@ -705,7 +705,7 @@ func (h *NetworkHandlers) composeNet(st api.NetState, rec *pendingRecord, sp Spa
 	for _, d := range st.Decoys {
 		v.DecoyIPs = append(v.DecoyIPs, d.IP)
 	}
-	if u := st.Unmanaged; u != nil {
+	if u := st.Unmanaged; u != nil && !managementByTool(st) {
 		v.Unmanaged = &netUnmanagedView{Reason: u.Reason, Files: append([]string{}, u.Files...)}
 	}
 	v.ManagementDrift = driftViewOf(st.NetDrift)
@@ -960,13 +960,21 @@ func errManagementUnknown() *apierr.Error {
 	return apierr.New(409, CodeManagementNotSet, "Vedette cannot tell which network card is the management card: several cards have an address and the box has no default route. Give the box a default route (or reinstall with the installer), then try again.")
 }
 
-// managementChangeable says whether the host lets the management card be changed: its management state is own_file. An older host
-// sends no state; then Unmanaged decides as before.
+// managementChangeable says whether the host lets the management card be changed: its management state is own_file, or tool (the
+// card's own ifupdown stanza or NetworkManager profile, changed through the same confirm window). An older host sends no state; then
+// Unmanaged decides as before.
 func managementChangeable(st api.NetState) bool {
 	if m := st.Management; m != nil {
-		return m.State == api.NetManagementOwnFile && st.Unmanaged == nil
+		return (m.State == api.NetManagementOwnFile && st.Unmanaged == nil) || managementByTool(st)
 	}
 	return st.Unmanaged == nil
+}
+
+// managementByTool says whether the host changes the management card through the tool that holds it (ifupdown's stanza or
+// NetworkManager's profile): the page then shows the form as on a box whose own file Vedette writes, though the host's unmanaged
+// (which an older core reads as "leave it alone") stays set.
+func managementByTool(st api.NetState) bool {
+	return st.Management != nil && st.Management.State == api.NetManagementTool
 }
 
 // managementLeft says whether the box carries the leave marker (a test machine).

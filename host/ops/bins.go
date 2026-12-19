@@ -238,13 +238,18 @@ func validateNetworkctl(args []string) error {
 	return errors.New("not one of the fixed networkctl command lines")
 }
 
-// validateNmcli accepts exactly the seven command lines of the SPAN card on NetworkManager (netnm.go): no variable part, so no
-// other profile name, option or verb ("modify" among them) can reach nmcli.
+// validateNmcli accepts exactly the seven command lines of the SPAN card on NetworkManager (netnm.go), which have no variable part,
+// and the four shapes of a change of the management card (validNmcliMgmt: the profile read, device modify, device reapply,
+// connection modify), whose every value is a card name, a uuid or a value netip reads back as itself. No other profile, option,
+// verb or setting can reach nmcli.
 func validateNmcli(args []string) error {
 	for _, a := range nmcliArgv {
 		if slices.Equal(args, a) {
 			return nil
 		}
+	}
+	if validNmcliMgmt(args) {
+		return nil
 	}
 	return errors.New("not one of the fixed nmcli command lines")
 }
@@ -264,9 +269,18 @@ func validateUdevadm(args []string) error {
 }
 
 // validateIfupdown accepts exactly one argument, a card name the host would put in a file (validIfaceName: it starts with a letter
-// or digit, so no option can be one, and has no space, glob, "=" or path).
+// or digit, so no option can be one, and has no space, glob, "=" or path), or "-i <the trial file> <card>" of a management change
+// (validIfupTrial: one fixed path, never another file).
 func validateIfupdown(args []string) error {
-	if len(args) == 1 && validIfaceName(args[0]) {
+	if (len(args) == 1 && validIfaceName(args[0])) || validIfupTrial(args) {
+		return nil
+	}
+	return errors.New("not one card name")
+}
+
+// validateIfdown is validateIfupdown for ifdown, plus "--force -i <the trial file> <card>" (validIfdownTrial).
+func validateIfdown(args []string) error {
+	if validateIfupdown(args) == nil || validIfdownTrial(args) {
 		return nil
 	}
 	return errors.New("not one card name")
@@ -309,7 +323,7 @@ func hostBinaries(stateDir, coreUnit string, paths map[string]string, streamLimi
 		{Name: binNmcli, Path: p(binNmcli), Validate: validateNmcli, MaxOutput: 1 << 16},
 		{Name: binUdevadm, Path: p(binUdevadm), Validate: validateUdevadm, MaxOutput: 1 << 16},
 		{Name: binIfup, Path: p(binIfup), Validate: validateIfupdown, MaxOutput: 1 << 16},
-		{Name: binIfdown, Path: p(binIfdown), Validate: validateIfupdown, MaxOutput: 1 << 16},
+		{Name: binIfdown, Path: p(binIfdown), Validate: validateIfdown, MaxOutput: 1 << 16},
 		{Name: binIP, Path: p(binIP), Validate: validateIP, MaxOutput: 1 << 20},
 		{Name: binPodman, Path: p(binPodman), Validate: validatePodmanIn(stateDir), MaxOutput: maxInspectOutput},
 		{Name: binIptables, Path: p(binIptables), Validate: validateIptables, MaxOutput: 1 << 20},

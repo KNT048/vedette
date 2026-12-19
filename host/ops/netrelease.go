@@ -75,16 +75,21 @@ func (o *Ops) runNetRelease(ctx context.Context, rc *server.RunContext, _ struct
 // An installer update (install.sh --uninstall --keep-data) leaves the keep-network marker just before it removes the package: the
 // host's own files (the networkd file, the NetworkManager profile and companion, the udev rule) then stay, so the card keeps its
 // settings while the package is away and the reinstall finds them. The marker is read and removed here, whatever it holds. The
-// stanzas of an ifupdown take-over are the customer's files: they are put back in every case, a reinstall takes them again.
+// stanzas of an ifupdown take-over are the customer's files: they are put back in every case, a reinstall takes them again. The
+// files a change of the management card wrote (the ifupdown stanza, NetworkManager's profile) are given back only without the
+// marker, by giveBackMgmt.
 func (o *Ops) ReleaseNetwork(ctx context.Context) error {
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
+	// A change of the management card that still waits for confirmation is reverted first, whatever else happens: an unconfirmed
+	// trial never outlives the host that would have reverted it.
+	trial := o.revertPendingTool(ctx)
 	kept := o.takeKeepNetworkMarker()
 	in, _ := o.readSpanIntent()
 	own, _ := o.readNetOwn()
 	if kept {
 		o.networkKept.Store(true)
-		return o.putBackIfupdown(context.WithValue(ctx, keepQuietKey{}, true), &own)
+		return errors.Join(trial, o.putBackIfupdown(context.WithValue(ctx, keepQuietKey{}, true), &own))
 	}
 	mac := ""
 	if len(in.Spans) > 0 {
@@ -92,7 +97,11 @@ func (o *Ops) ReleaseNetwork(ctx context.Context) error {
 	} else if own.Owner != nil {
 		mac = own.Owner.MAC
 	}
-	return o.releaseOS(ctx, &own, mac)
+	err := o.releaseOS(ctx, &own, mac)
+	// The files a management change wrote go back as they were, after the SPAN release took its marker out of them (the comparison
+	// ignores that marker either way): the box takes its own settings from its next restart. An installer update (the keep-network
+	// marker, above) keeps them: Vedette stays in charge.
+	return errors.Join(trial, err, o.giveBackMgmt(ctx))
 }
 
 // NetworkKept reports that the last ReleaseNetwork kept the host's own files for a reinstall.

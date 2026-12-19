@@ -366,11 +366,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   An administrator can ask for the pass now (`POST /findings/rematch`, `RequestRematch`, audit `findings.rematch_requested`): it wakes the
   same job, and that run (`runPass`) first has the inventory identify every device's software again (`ServiceConfig.Identify`, wired to
   inventory's `ReidentifyAll`, INV-58; findings never imports inventory), then drops every match stamp, so the same pass with the same
-  rules and gate matches every device in full; an identification that fails is logged and the match still runs. One pass runs at a time
-  (a request while one runs, identification included, or is asked for answers 409 `busy`), and `GET /core/status` says `match.running`
-  while it does; a panic or an error anywhere in the run still ends it. `TestRematch_OnePassAtATime`,
-  `TestRematch_TheHourlyJobMarksThePassRunning`, `TestRematch_APersonsPassIdentifiesThenMatchesEveryDevice`,
-  `TestRematch_BusyWhileIdentifying`, `TestRematch_AFailingIdentifyClearsThePass`, `TestWiringRematchNowIdentifiesEveryDeviceFirst`.
+  rules and gate matches every device in full; an identification that fails is logged and the match still runs. One pass runs at a time:
+  a request while one runs (identification included) is queued and runs right after it (`queued` true, `estimate_seconds` the last pass's
+  length), one request waits at most and a repeat is that request; `GET /core/status` says `match.running` while a pass runs or a request
+  waits to start, and `match.queued` while a request waits for the running pass (`MatchQueued`); a panic or an error anywhere in the run
+  still ends it. `TestRematch_OneRequestWaitsAtMost`, `TestRematch_TheHourlyJobMarksThePassRunning`,
+  `TestRematch_APersonsPassIdentifiesThenMatchesEveryDevice`, `TestRematch_ARequestWhileIdentifyingRunsRightAfter`,
+  `TestRematch_AFailingIdentifyClearsThePass`, `TestWiringRematchNowIdentifiesEveryDeviceFirst`.
 - **M-8 One fix resolver.** `FixOf(device, line, CVE)` is the only reading of what fixes a finding; the match write stores it with
   `fix_key` and `range_origin`. The fix carries its channel (`fix_channel`): `ubuntu_pro` when only Ubuntu Pro's archive has the
   distribution's fixed package (a public fix of the same package wins), `esu` when the Windows build comes only with Extended Security
@@ -616,6 +618,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`sourceLine`). `TestLineJudge_SourceLineRaisesBelowTheFix`, `TestLineJudge_SourceLineNeverClosesAtOrPastTheFix`,
   `TestLineJudge_SourceLineFactOfAnotherLineSaysNothing`, `TestLineJudge_NoTrainsNoSourceLineJudgesNothing`,
   `TestLineJudge_SourceLineDoesNotOverrideTrains`.
+  A by-name source (line-sources.json `by_name`, `LineCover.ByName`: the makers' advisories, feeds INV-64) names products as their
+  makers do ("hp|integrated lights-out 4"), not as catalogue keys, lists `ranges` (read as `osv_ranges` are: a version inside a range
+  is affected) and is raise-only. Its statement is read for a software line whose maker is the statement's (`productid.SameMaker` by
+  the line's vendor, the resolved product's or its CPE's) and whose name shares a name key with the statement's product
+  (`productid.NameKeys`: normalised, a trailing firmware, hardware or software word dropped, the catalogue's names; the maker's part
+  left aside) (`namedBy`); every statement of the source that names the line is read together. The candidate index reaches a row of
+  the statement's maker however its vendor spells it (`withNamedCandidates`). A loose name match only ever opens a finding.
+  `TestLineJudge_ByNameAdvisoryRaises`, `TestLineJudge_ByNameAdvisoryNeverClosesNorReachesOthers`,
+  `TestLineJudge_ByNameAdvisoryReadsEveryNamingStatement`, `TestWithNamedCandidates`.
 - **M-13a Source precedence.** For an upstream installation (a distribution's own build is decided by the distribution's data alone,
   INV-14; a package read as its upstream release, `judgedUpstream`, is compared like one, while no upstream source's proof closes it),
   the sources rank, highest first (`precedence.go`): (1) the vendor's own statements (a vendor's line source, line-sources.json
@@ -751,7 +762,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestVersionWaiting_ACatalogueCVEThatWaitsForTheVersionJoinsTheItem`). A CVE whose ranges of the line's product the vendor states only
   in its own notation (`Vuln.Schemed`, read in the product's version scheme: Synology's DSM builds) waits for the version the same way
   (`schemeDecides`), exploited or only in the catalogue (`TestVersionWaiting_RangesInTheProductsNotationWaitForTheVersion`). The decision
-  coverage still counts each of its pairs, under cause `version_needed` (a pair count, not a list of maybes).
+  coverage still counts each of its pairs, under cause `version_needed` (a pair count, not a list of maybes). A Windows line with its
+  build and no update revision waits the same way for the revision (INV-15w): its entry has reason `windows_revision`, the build and
+  the release(s), and names every exploited CVE of its count (`every_version`); a line with no version has reason `version`.
 - **P-2 Why undecided.** Every possible CVE carries a machine-readable `detail.undecided` (`UndecidedReasons`: the reason, the range rows
   read, the advisory text that blocked a decision with its address), also in the export (`fnd_question.detail`,
   `fnd_possible_check.detail`) and grouped by `GET /findings/possible/audit`. `TestPossible_Count_EveryPossibleCVEHasAReason`.
@@ -1007,6 +1020,26 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   package name and product and wins. `TestConfirmIdentity_*`. `TestMetadataIdentity_*` (synthetic vendor Acme),
   `TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched` (cmd/vedette: a vendor repository's database server package and its
   exploited CVE, end to end).
+- **P-9f A stated line whose first match found no CVE gets one AI check** (`firstmatch.go`). After a match pass, every line a device
+  or a person states (not an agent's program list, not a distribution's package, not a guess, not a Windows release; a version the
+  device or a person gave; no product the AI or a package's metadata chose) with no open finding and no unanswered question on it
+  (`silentLines`, at most 3 a device) is asked about (`AutoFirstMatch`, the same switch, readiness and identification share of the daily
+  reads as P-9) once per product and release line (`firstKey`: `productKey` and `releaseLine`, shared by every device with the pair;
+  ai ledger kind `first-match`, one print, so a pass, a restart or a feed update never asks again and a new version is one more
+  question; at most 25 lines a run, 5 a call; a line the identification of software placed is skipped). Sent: the line's maker,
+  product and version (device and account names, email addresses and user folders replaced, `scrubber`), its kind and the NVD names
+  it was compared under; the AI answers an NVD product name and the CVEs it believes affect the version (ai INV-4d). The box keeps the
+  name only when NVD's CPE dictionary has it (`content/cpenames`, every product name of the dictionary, embedded; exact or the one
+  loose spelling of the vendor's), stored per product and line in `fnd_first_check` (migration 0019, a new table so a rollback ignores
+  it): `linked`, or `compared` when it is a name the line was already compared under, `unknown`, `not_in_dictionary`. A linked name is
+  given to every line of the product (`identities.linkOf`): the product's first link stays for good (`readFirstLinks` keeps the oldest, `storeFirst` never overwrites a linked row), so a later check of another version that names another product never replaces it and never closes what the first link opened; the device page shows that answer as `already_linked` with the kept name (`TestFirstMatch_TheFirstLinkStaysTheProducts`) as its chosen product (`Software.AIProduct`
+  `Linked`, method `ai`, weak): it only opens through `devMatch.aiGuard` exactly as P-9 (suspected, labelled, the summary says the AI
+  linked the product to the NVD name), it puts the name in the match scope so the older CVEs of it are read (feeds' old tier) and later
+  CVEs come through the normal match, and "Not this product" drops it for the line's name for good. Each named CVE is kept with what
+  the catalogue says (`listed`: its record names the product or the kept name, either spelling of a kind word, one maker whatever
+  its spelling; `not_held`; `other_product`, dropped): the AI never opens a finding itself, the normal match decides and what it cannot
+  goes to the research. `GET /findings/devices/{id}/first-match` (viewer) says per silent line: `waiting` (only while an AI can run),
+  `failed`, or the outcome with the name and the CVEs. No AI: nothing is asked and nothing is said. Tests: `TestFirstMatch_*`.
 - **P-10 Reported only for an older build.** A possible CVE whose rows are only the exact builds a third party tested
   (`third_party_tested_build`), every one older than the release the line runs (`testedBuilds`: `laterThan`, or an older release line by
   `lineOrder`; a range, a row that does not read or a list `undecidedRows` may have cut reads none), on no exploited list and with no exploitation signal the reporting window keeps it for (`CVERecordText.Kept`, feeds `Store.Kept`: an
@@ -1237,7 +1270,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 **Matching**
 - **INV-1** One finding per (device, CVE, line) (M-1).
 - **INV-4** Exploited-list entries are keyed `vendor|product`; a "multiple products" entry yields a finding only through an NVD row
-  that names the software itself.
+  that names the software itself. A line's key matches an entry's key as written or as one product of one maker however each spells it
+  (`productid.LooseKey`: "Fortinet Technologies Inc|FortiOS" is CISA's "Fortinet|FortiOS"; for "Multiple Products" the maker alone,
+  `productid.MakerKey`; `keyedTo`, `keyedBy`, `rowKeys`). `TestKeyedTo_TheListsKeyUnderEverySpellingOfTheMaker`.
 - **INV-4a** Version ranges come from feeds' match set (NVD's with the CVE record's CNA rows beside them, else the record's). A record
   row beside NVD's that is not its vendor's complete list (`Affected.AffectedOnly`) only ever makes a version affected, and only a version
   it states: outside it, it neither applies nor proves "not affected" (`decide`, and `viaNVD` never closes on a reach only such a row
@@ -1357,7 +1392,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   version (INV-4k), and a CVE a safe check reads (`HasTemplate`: the scan plans its checks from the findings).
   `TestEveryVersion_ALineWithoutAReadableVersionOpensNoFinding`, `TestEveryVersion_AnEarlierFindingIsNameOnlyNow`,
   `TestEveryVersion_TypingAVersionMakesTheFinding`, `TestEveryVersion_AnOldCVEIsStillAsked`, `TestEveryVersion_EachLineIsAskedAbout`,
-  `TestEveryVersion_ConfirmingItRunsHereMakesTheFinding`.
+  `TestEveryVersion_ConfirmingItRunsHereMakesTheFinding`. Exception: an exploited entry that states its product end of life (INV-4n).
 - **INV-4g** A question is asked only when an answer can change the verdict. A CVE on no exploited list is compared only with a
   version the device or a person gives (its agent, its SNMP answer, the network OS release it states over SNMP or LLDP, also when
   another source recorded that very release, the firmware it states on its management interface (the reading's stated mark,
@@ -1417,7 +1452,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   no firmware of the ProLiant server the iLO sits in): a model that changes changes what is compared, never the line, so a finding the earlier
   model opened is held without a proof, never closed (`TestFirmware_AModelThatChangesClosesNothing`). It is the device's own word (`firmwareStated`, `statedRow`) when the statement it was read from is its answer to Vedette's
   SNMP read or an announcement on its maker's card (`Statement.OnCard`, `CardIsMaker`: the card's IEEE organisation and the maker are one maker by string
-  relation); on any other card it is a reading from the network and INV-4g asks. A row names the device (`fwName.applies`) when: its vendor is the line's
+  relation), or its answer to a question an admin let the box ask it (`Asset.AskedOS`, inventory INV-71: a printer's IPP attributes; no
+  card check, the box asked it at its own address and card; the lowest version within 15 days of its newest answer); every one of them is
+  the device's statement (the line is `stated`, its guide source `stated`, below an SNMP reading in `handlers.go`'s trust), never
+  `SNMPOS`, so nothing that trusts the SNMP answer reads it (`TestFirmwareStatedFromAsk`, `TestAskLineIsStatedNotVerified`,
+  `TestAskDatecodeNeverComparesWithDottedBound`); on any other card it is a reading from the network and INV-4g asks. A row names the device (`fwName.applies`) when: its vendor is the line's
   maker (`SameMaker`: equal brands, a short reviewed class such as hp/hpe, never a CVE assigner and never because two vendors share a product name); its
   part is o or a CVE record's (never h, never a); its product is the model itself, as NVD's "<model>_firmware" or a record's "<model>", read through the
   grammar NVD writes (`i\(w\)` is I and IW, `iu\/sl` is IU and SL; `MatchModel`), or the short name NVD's CPE dictionary title gives the
@@ -1431,12 +1470,19 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   grammar they are written in (`MatchScope.Keep`; one verdict per maker and catalogue vendor, each model once, so a site of many devices costs per
   maker and model), the candidates follow the maker's spellings (`withMakerCandidates`, `matchSet.vendorsOf`), and the
   device's stamp hashes the entries it reads, so a pull that adds a row for the model matches the device again. `TestFirmware_*`.
-- **INV-4l** A kind word does not split one product, for every maker by one rule. A line is also known by each of its names (its own,
-  the catalogue's NVD names of its product and its CPE's) without a trailing "firmware", "hardware" or "software" (`productid.WithoutKind`, `identity.fold`, `withFold`); such a name
+- **INV-4l** Spelling does not split one product, for every maker by one rule. A line is also known by each of its names (its own raw
+  and normalised, the catalogue's NVD names of its product and its CPE's) as a loose name (`identity.fold`, `withFold`): the maker by
+  `productid.MakerKey` (company and legal-form words, a certificate subject's other fields, a trailing version, places and kinds of
+  company dropped, the reviewed spellings of one maker one: "Fortinet, Inc.", "Fortinet Technologies Inc" and NVD's `fortinet`,
+  "Zabbix SIA" and `zabbix`, a record's `brotherindustries` and "Brother") and the product by `productid.ProductStem` (a parenthesised
+  note, a version or bitness word after the name, the maker's name in front (whole words of any spelling of the maker: "HPE OneView" is `hpe:oneview`) and a trailing "firmware", "hardware" or "software"
+  dropped: "Zabbix Agent (64-bit)" is `zabbix_agent`, "DBeaver 25.1.0" is `dbeaver`; another word stays another product: FortiClient
+  EMS is not FortiClient, "PCRE2" of PCRE stays `pcre2`). Such a name
   reaches a row whose product is that name with or without any kind word (NVD writes HPE's iLO 4 firmware `integrated_lights-out_4_firmware`
   until 2019 and `integrated_lights-out_4` from 2020 on; `x_firmware` and `x_software` are one product too), never the name it was made of
-  (a CPE's own name keeps its part, `CPE.SameProduct`). The match scope keeps a row under either spelling (`MatchScope.keep`), and
-  `Products` names the rule (`scopeRule`, `rule:names-2-<stamp>`: the kind fold and the dictionary's short model names, the stamp naming the alias data, `productid.ModelAliasesStamp`), so every box fills the older CVEs once more under it (feeds INV-34); a
+  (a CPE's own name keeps its part, `CPE.SameProduct`). The match scope keeps a row under any spelling (`MatchScope.keep`), the pass's
+  index and the candidate index reach a maker's rows under every spelling (`matchSet.byMaker`, `nvdCandidatesOf`, `rowVendors`), and
+  `Products` names the rule (`scopeRule`, `rule:names-3-<stamp>`: the loose name and the dictionary's short model names, the stamp naming the alias data, `productid.ModelAliasesStamp`), so every box fills the older CVEs once more under it (feeds INV-34); a
   change of the rule changes the name. A row only such a name reaches is read where every reader goes (`swInfo.owns`, `entryFor`;
   `foldReach`): a hardware row (part h), and any row of a line whose CPE is h, is not the line's; one vendor's stem may name an app and
   a device's firmware (`amazon:kindle` and `kindle_firmware`), so an installed program (the agent's line, or a CPE of part a) never reads
@@ -1445,15 +1491,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   version (or only a start of 0) says nothing; a row whose bounds are in another notation than the line's version (`otherNotation`, a
   start of 0 aside) is unread: no finding, no proof, and the closing gate proves nothing beside it (`rangeProofs`, cause `row_unread`).
   Every other such row opens and proves like a row of the line's own name, so a finding it opened closes when the version leaves the
-  range. The finding says how NVD writes the product (`foldNote`). CISA's keys are names, not folded (`keyedTo`).
+  range. The finding says how NVD writes the product (`foldNote`). CISA's keys match the same way (INV-4).
+  `TestMatch_ALooseNameReachesTheMakersRows`, `TestMatch_ALooseNameIsNoOtherProduct`, `TestFirmware_AMakerWrittenAsOneWordWithItsKindOfCompany`,
   `TestMatch_TheILO4FirmwareLineMeetsNVDsNameWithoutTheKindWord`, `TestMatch_TheFoldThatOpenedClosesOnUpdate`,
   `TestMatch_AKindFoldNeverReachesAHardwareRow`, `TestMatch_AKindFoldNeedsOneNotation`, `TestMatch_AFoldedEveryVersionRowSaysNothing`,
   `TestGate_AFoldRowInAnotherNotationBlocksProof`, `TestMatchScope_KeepsTheOtherSpelling`, `TestMatchScope_ProductsNameTheRule`,
   `TestMatch_AKindFoldNeverMakesAnAppADevicesFirmware`, `TestMatch_TheCataloguesNamesFoldToo`.
 - **INV-4m** A maker's version notation is data, ordered by one comparator for every reader. `content/catalog/notations.json` holds one
   row per notation the generic comparison reads wrongly or not at all (D-Link's and TRENDnet's build "1.14B06", which it read as a beta of
-  1.14; Check Point's "R81.20 Take 54"; SonicWall's "10.2.1.2-24sv"; Tenda's region "15.03.05.20_multi"), each with the maker's page and
-  test rows that load only when they hold (core/versionscheme `NotationFor`, a scheme `notation:<id>` each, never one of the catalogue's
+  1.14; Check Point's "R81.20 Take 54"; SonicWall's "10.2.1.2-24sv"; Tenda's region "15.03.05.20_multi"; the model letter of Brother's CVE
+  record, "1.20(L)", which only the number orders), each with the maker's page and test rows that load only when they hold (a row that
+  leaves some pairs unordered, by a variant or a missing build, shows one of them as a "?" test row) (core/versionscheme `NotationFor`, a scheme `notation:<id>` each, never one of the catalogue's
   `Names`). A row claims a pair when the row's maker (its CPE vendor, company words dropped) names the product and the line's version or
   one of the row's versions is written in the notation; a claimed pair is ordered only in it: by the release, inside one release by the
   build; two variants (regions) never; a version without its build never against a build of its release (unknown, never "not affected"),
@@ -1461,12 +1509,30 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   device's "1.14 B06", a bound "9.0.0") keeps the generic comparison's Yes, never its No. A fix proof ends at the next line's start; a
   next line written as bare numbers ("10.3") is that line's start, before every build of it in every variant, and a next line the notation
   cannot read at all gives no fix proof, never an open-ended one. The file is read strictly: an unknown key fails the load. The matcher (`evalAffected` through `notedEval`; `firmwareRow` leaves
-  such a row to it; `decide` takes a No read in the notation as a proof), the closing gate (`rangeProofs` states the row's versions and
+  such a row to it, and a device's derived firmware line reads a row the notation reads with its version as one notation, whatever the
+  two texts' shapes, `notedReads` in `otherNotation`; `decide` takes a No read in the notation as a proof), the closing gate (`rangeProofs` states the row's versions and
   the line's in the notation's scheme, which `compareIn` reads) and the fix it names (`fixedin` `boundOrder`, `notedBounds`) read it so;
   `listedNoFix` and a record row's start (`notedRowOrder`) too. Plain versions of the same makers stay with the generic comparison.
   `TestNotations_*` (core/versionscheme), `TestMatch_DLinkBuildIsNotABeta`, `TestMatch_CheckPointTakeOrdersInsideItsRelease`,
   `TestFixedIn_TheNotationOrdersTheFixChoice`, `TestGate_ANotationRowsProofUsesTheNotation`, `TestGate_AFixInANotationEndsAtTheNextLine`,
-  `TestMatch_AnIncludedEndWithoutItsBuildIsTheReleasesLastBuild`, `TestMatch_ATextOffTheNotationKeepsTheGenericMatch`.
+  `TestMatch_AnIncludedEndWithoutItsBuildIsTheReleasesLastBuild`, `TestMatch_ATextOffTheNotationKeepsTheGenericMatch`,
+  `TestMatch_BrotherModelLetterIsNotABranch`, `TestMatch_BrotherRecordRowReadsAgainstTheDevicesFirmware`.
+- **INV-4n** An exploited product at its end of life is a finding, its fix the replacement. An entry on an exploited list states its
+  product end of life when its required action has a sentence that begins with a wording of `content/catalog/end-of-life.json` (CISA's "The
+  impacted product is end-of-life ...", "... could be end-of-life ...", "All associated hardware revisions have reached their end-of-life";
+  data, one row per wording, never code per maker; a part of the entry, a condition or some releases only is no row), or its CVE record
+  carries the CVE Program's unsupported-when-assigned tag (`Vuln.Unsupported`, feeds `UnsupportedWhenAssigned`). When the rows that name the
+  line itself (`entryFor`'s own, never a row only the entry's key reaches) state no bound (every version, or no version at all on an
+  operating system or firmware row: NVD's "-" for a model's firmware it lists no releases of; an application's "-" row is no such
+  statement, Flash Player's entries list Edge so) and none decides (`decide` Unknown), the match is a finding (`Match.eol`,
+  `versionBacked`), on a line without a version too and through NVD's rows when the entry's key names no line (`eolReaches` in
+  `nvdReaches`): no version decides it and no fix will. It is the one exception to INV-4f's "no finding on the name alone" and to its
+  "nothing about a line without a version is told": the finding follows the finding rules (urgency, notices, the age rule's
+  `confirmedMatch`), never the reporting window's sure-only read (`Match.everyRow`). Its evidence quotes the statement and says to replace
+  the product (hedged when the list says "could be"). A row that bounds the versions leaves the version to decide, as on any entry. The fix
+  of every finding of such an entry on a line its key or its own unbounded rows name, that names no release, is `end_of_life` (`FixOf`:
+  a release that fixes it stays the fix).
+  `TestEndOfLife_*`, `TestWiringEndOfLifeOpensAFindingOnAVersionlessLine` (cmd/vedette).
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
   states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person
   set: `nothingToCheck`) has one `nothing_to_check` question. A passive family hint (a DHCP or browse "Microsoft Windows", an mDNS
@@ -2019,6 +2085,30 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestMatchAsset_ASettledListProvesNothing`, `TestMatchAsset_XPEraEntriesAreNeverClosedByTheirList`,
   `TestMatchAsset_NeitherTheCVEYearNorTheListingDateProves`, `TestMatchAsset_ShippedComparesWithTheFirstPublicBuildsUpdate`,
   `TestGateWindows_ReleasedAfterTheFixIsMicrosoftsReleaseData`.
+- **INV-15w** A Windows line with its build and no monthly update revision (version exactly `10.0.<build>`, `winBuildOnlyOf`: a
+  network read such as NTLM's version field, or a person who typed only the build) decides no CVE either way: every Windows fix is a
+  revision of a build, and the build alone may be any monthly update of it (24H2 and Server 2025 share 26100; 17763, 19044 and 26100
+  also ship as LTSC; a preview build may sit below the first public one). One gate at the start of every (line, CVE) reading
+  (`rowReader.row` -> `buildOnlyRow`), before NVD's or CVE.org's ranges, the Windows rules, the exploited list's key, a scan template or an
+  advisory check, makes each CVE that reaches the line (CISA's key; for an exploited entry a row naming Windows or a component its
+  update services; for any other a row of one of the build's releases, `winBuildOnlyReaches`) an undecided `windows_patch_level`
+  question: never a finding, never a proof the closing gate reads, no fix step (`FixOf`, `windowsFixedIn`), never checkable by an
+  advisory or the AI (`checkable`), never a reached line (`MatchResult.Reached`), never deferred. When the build is the client and the
+  server release (`core/winrel` `ByBuildBoth`), both releases' rows reach it. Beside a row of the full build (an agent's, or a person's
+  `10.0.B.R`) the build-only line is not read at all (`withoutCoveredWindows`). Its questions wait for the revision the way a line with
+  no version waits (P-1): one `version_waiting` entry per line, reason `windows_revision`, with the build, the release(s) and every
+  exploited CVE named; the device is `cannot_check` (`version_unknown`) while it waits.
+  `TestWindowsBuildOnlyLineNeverYesFromARevisionBound`, `TestWindowsBuildOnly_EveryPathIsOneQuestion`,
+  `TestWindowsBuildOnly_NoAdvisoryCheck`, `TestWindowsBuildOnly_NoFixStep`, `TestWindowsBuildOnly_NotReached`,
+  `TestWindowsBuildOnly_AnAgentLineBesideIsTheOnlyOneRead`, `TestWindowsPatchWaiting_OneEntryPerLine`, `TestWindowsPatchWaiting_Items`.
+- **INV-15x** A Windows line with its full build ("10.0.26100.1000") and no CPE naming its release (a network read's "Windows
+  (build 26100)" after a person typed the full build winver shows, or a person's "Windows 11" with its build) is read as every
+  release `core/winrel` says its build is (`withWindowsCandidates`, `winrel.ByBuildBoth`): one row per release with that release's CPE
+  and the line's ID. A CVE is a finding when it affects any of them (one finding per line; its evidence says the machine may be either
+  release and which one the CVE affects it as, `winAsNote`), proved not affected only when every release proves it, and a question
+  when none decides; the fix is the release's fixed build (`FixOf`). The client and the server release of a build take the same
+  monthly update revisions. A build `core/winrel` does not know stays `winUnknownBuild`.
+  `TestWindowsSharedBuild_TypedFullBuildIsReadAsEveryRelease`, `TestMatchAsset_ManualWindowsRowIsCovered`.
 - **INV-16** `content/catalog/platform-limits.json` lists CVEs that affect a product only on some platforms. The list is kept by hand,
   so it proves nothing: a row whose evidence names no platform, or names only platforms the list says the CVE does not affect (the
   device's own reading: agent OS, its SNMP answer, a `closed_platform` OS stated over SNMP or set by a person for every row

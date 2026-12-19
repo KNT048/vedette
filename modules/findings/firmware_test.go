@@ -429,3 +429,15 @@ func TestFirmware_EveryVersionFromAZeroInAnyGroups(t *testing.T) {
 		}
 	}
 }
+
+// A CVE record writes Brother as one word with its kind of company ("brotherindustries"); a printer that says "Brother" is that maker,
+// so the record's row of its model reaches its firmware line (productid.MakerKey).
+func TestFirmware_AMakerWrittenAsOneWordWithItsKindOfCompany(t *testing.T) {
+	t.Parallel()
+	a := fwDevice("Brother", "brother", "HL-L2350DW", "", "", "1.18")
+	a.SNMPOS = "Brother HL-L2350DW firmware 1.18"
+	row := Affected{CPE: "cpe:2.3:*:brotherindustries:hl-l2350dw:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "1.20"}, CNARow: true}
+	if got, asked := fwCVEs(t, a, fwVuln("CVE-2024-51978", row)); len(got)+len(asked) != 1 {
+		t.Errorf("findings %v, questions %v: want the record's row to reach the printer", got, asked)
+	}
+}

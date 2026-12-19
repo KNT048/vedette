@@ -369,6 +369,7 @@ func (o *Ops) readNet(ctx context.Context) (any, error) {
 	}
 	cfg, managed := o.readNetplanConfig()
 	route, routes6 := o.defaultRoute(), o.defaultRoutes6()
+	toolCfg, toolOK := NetplanMgmt{}, false
 	withGateway := []*api.NetRoute{route}
 	for i := range routes6 {
 		withGateway = append(withGateway, &routes6[i])
@@ -377,6 +378,11 @@ func (o *Ops) readNet(ctx context.Context) (any, error) {
 	st := api.NetState{Interfaces: []api.NetInterface{}, DefaultRoute: route, DefaultRoutes6: routes6, Decoys: o.readDecoyState(), Resolvers: o.resolvers()}
 	st.Unmanaged, _ = o.netBackend()
 	st.Management = o.netManagementView(ifaces, st.Unmanaged)
+	if st.Management.State == api.NetManagementTool {
+		tctx, cancel := context.WithTimeout(ctx, spanReadTimeout)
+		toolCfg, toolOK = o.toolConfig(tctx, ifaces, st.Management)
+		cancel()
+	}
 	byNetplan := o.spanByNetplan()
 	st.SpanVia = api.NetSpanViaSpan
 	if byNetplan {
@@ -397,6 +403,9 @@ func (o *Ops) readNet(ctx context.Context) (any, error) {
 		st.Pending = &api.NetPending{RunID: p.RunID, RevertAt: p.RevertAt, RebootAt: p.RebootAt}
 	}
 	mgmtName, spanName := "", ""
+	if toolOK {
+		managed, cfg = true, NetplanConfig{Mgmt: toolCfg} // the tool's settings; the SPAN card stays net.span's
+	}
 	if managed {
 		mgmtName, spanName = cfg.Mgmt.Iface, cfg.SPAN
 		m := &api.NetMgmt{Iface: cfg.Mgmt.Iface, Mode: cfg.Mgmt.Mode, DNS: addrStrings(cfg.Mgmt.DNS), Search: slices.Clone(cfg.Mgmt.Search)}

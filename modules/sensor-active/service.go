@@ -69,6 +69,9 @@ type Config struct {
 	// reads a description (INV-47).
 	UPnP         UPnPReader
 	LANDiscovery func() bool
+	// IPP sends the printer reads (nil: the Prober when it is one, the Dispatcher, else none). An Inventory that is no AskInventory never
+	// asks a device about itself (INV-48); the network listener's switch (LANDiscovery) governs them as it governs the UPnP reads.
+	IPP IPPReader
 	// Runs is the box's run manager (core/run): every sweep, device check, SNMP read and scan of every port is a run of it. The kinds
 	// are registered by New, before the manager starts. Nil (tests): the service builds and starts its own over DB.
 	Runs *run.Manager
@@ -113,6 +116,7 @@ type Service struct {
 	audit   *audit.Log
 	snmp    SNMPReader
 	upnpState
+	askState
 
 	ver atomic.Uint64 // bumped by every SettingsChanged; a run that sees it move before nmap starts stops
 	// stops is bumped by every Stop (the module turned off): a picked run that sees it move between two tries stops instead of
@@ -296,6 +300,13 @@ func New(cfg Config) (*Service, error) {
 	}
 	if ui, ok := cfg.Inventory.(UPnPInventory); ok {
 		s.upnpInv = ui
+	}
+	s.ipp = cfg.IPP
+	if r, ok := s.prober.(IPPReader); ok && s.ipp == nil {
+		s.ipp = r
+	}
+	if ai, ok := cfg.Inventory.(AskInventory); ok {
+		s.askInv = ai
 	}
 	s.runs = cfg.Runs
 	if s.runs == nil {
@@ -1301,7 +1312,7 @@ func (s *Service) recordHost(ctx context.Context, assetID string, ip netip.Addr,
 	case full: // both read nmap's top 1000 and nmapargv.ExtraPorts with -sV (probeDevice)
 		// the readings of the ports the weekly follow-up read (observe.PortInstance) are not this scan's to replace, except on the
 		// ports this scan found open and read itself: an older follow-up reading there must not stay next to this one
-		scope := []string{"", statedInstance}
+		scope := []string{"", statedInstance, observe.InstanceNTLM}
 		for _, p := range tcpPorts(h.ports) {
 			scope = append(scope, observe.PortInstance(p))
 		}
@@ -1314,8 +1325,18 @@ func (s *Service) recordHost(ctx context.Context, assetID string, ip netip.Addr,
 		// (only what such a look reads is replaced: the banners of the last normal scan stay); a build the table does not list is a
 		// guess, which only a full scan records (as nmap's guess): the stated mark is never on a guess, and a statement of a guess alone
 		// replaces the stated reading of an earlier build with none
+		// The Windows build the device names in its NTLM answer (rdp-ntlm-info on an open 3389, corroborated by 135 and 445) is
+		// recorded too, as the keyed build line (ntlmLine): it replaces only the NTLM reading of an earlier scan
+		var scope []string
+		list := statedSoftware(h)
 		if len(h.statedFirmware()) > 0 {
-			if err := s.sw.ReplaceSoftware(ctx, hint, observe.Nmap, []string{statedInstance}, statedSoftware(h)); err != nil {
+			scope = append(scope, statedInstance)
+		}
+		if w, ok := windowsOf(h); ok && w.build != 0 {
+			scope, list = append(scope, observe.InstanceNTLM), append(list, ntlmLine(w))
+		}
+		if len(scope) > 0 {
+			if err := s.sw.ReplaceSoftware(ctx, hint, observe.Nmap, scope, list); err != nil {
 				return fmt.Errorf("sensoractive: recording software: %w", err)
 			}
 		}

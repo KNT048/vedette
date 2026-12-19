@@ -427,8 +427,8 @@ func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, 
 		if a.Outcome == sensorlink.UPnPOK && a.Desc != nil {
 			text = upnpText(*a.Desc)
 		}
-		if err := s.fetched(wctx, r, a.Outcome, now); err != nil {
-			return err
+		if err := s.fetched(wctx, r, a.Outcome, now); err != nil { // one device's write never loses the others' answers
+			s.log.WarnContext(wctx, "sensoractive: the state of a UPnP description read was not kept", "device", r.id, "error", err)
 		}
 		words = append(words, t.IP+" "+a.Outcome)
 		if text != "" {

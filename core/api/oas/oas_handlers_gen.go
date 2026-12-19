@@ -26671,6 +26671,150 @@ func (s *Server) handleFindingsGetFindingsDevicesRequest(args [0]string, argsEsc
 	}
 }
 
+// handleFindingsGetFindingsDevicesIDFirstMatchRequest handles findings_get_findings_devices_id_first_match operation.
+//
+// The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck):
+// what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no
+// such line, and for a line never asked while no AI profile can run the automatic reading (the check
+// is skipped then).
+//
+// GET /findings/devices/{id}/first-match
+func (s *Server) handleFindingsGetFindingsDevicesIDFirstMatchRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsGetFindingsDevicesIDFirstMatchOperation,
+			ID:   "findings_get_findings_devices_id_first_match",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsGetFindingsDevicesIDFirstMatchOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsGetFindingsDevicesIDFirstMatchParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *FindingsGetFindingsDevicesIDFirstMatchOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsGetFindingsDevicesIDFirstMatchOperation,
+			OperationSummary: "The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck): what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no such line, and for a line never asked while no AI profile can run the automatic reading (the check is skipped then)",
+			OperationID:      "findings_get_findings_devices_id_first_match",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsGetFindingsDevicesIDFirstMatchParams
+			Response = *FindingsGetFindingsDevicesIDFirstMatchOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsGetFindingsDevicesIDFirstMatchParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsGetFindingsDevicesIDFirstMatch(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsGetFindingsDevicesIDFirstMatch(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsGetFindingsDevicesIDFirstMatchResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFindingsGetFindingsFixesRequest handles findings_get_findings_fixes operation.
 //
 // By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with
@@ -35388,8 +35532,9 @@ func (s *Server) handleInventoryGetInventoryDevicesIDMergePreviewRequest(args [1
 
 // handleInventoryGetInventoryDevicesIDSourcesRequest handles inventory_get_inventory_devices_id_sources operation.
 //
-// The device's sources as three rows (network scan, SNMP, agent): each with its state, colour, last
-// time it read the device, switch and one button, decided on the server. 404 not_found.
+// The device's sources as rows (network scan, SNMP, agent, and for a printer asking it about itself):
+// each with its state, colour, last time it read the device, switch and one button, decided on the
+// server. 404 not_found.
 //
 // GET /inventory/devices/{id}/sources
 func (s *Server) handleInventoryGetInventoryDevicesIDSourcesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35468,7 +35613,7 @@ func (s *Server) handleInventoryGetInventoryDevicesIDSourcesRequest(args [1]stri
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryGetInventoryDevicesIDSourcesOperation,
-			OperationSummary: "The device's sources as three rows (network scan, SNMP, agent): each with its state, colour, last time it read the device, switch and one button, decided on the server. 404 not_found",
+			OperationSummary: "The device's sources as rows (network scan, SNMP, agent, and for a printer asking it about itself): each with its state, colour, last time it read the device, switch and one button, decided on the server. 404 not_found",
 			OperationID:      "inventory_get_inventory_devices_id_sources",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -41313,19 +41458,19 @@ func (s *Server) handleInventoryPutInventoryAgentsWazuhRequest(args [0]string, a
 
 // handleInventoryPutInventoryDevicesIDSourcesRequest handles inventory_put_inventory_devices_id_sources operation.
 //
-// Turn the network scan, the SNMP reads or the agents' data of one device on or off. On is the
-// person's consent to that traffic: network scan on includes the device in the automatic scope, at
-// whatever address it has now, inside or outside the networks, inside every other safety rule
-// (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the
-// device for the next window. Off stops the automatic scans of it for any device, even inside a
-// network (the run on it stops); what the source found stays and manual values still win. Agent off:
-// every agent's data for the device is refused and what the agents read stops counting (their software
-// readings and open ports go); on: taken again, and an osquery agent is asked to send its software
-// now. Default (scan, snmp) clears the stored choice: the device leaves the devices included one by
-// one and is back to its default. One audit row per source changed ("network scan: default"). 400
-// bad_source: neither, or not on/off (or default for scan and snmp). 404 not_found. 409 box_device:
-// the Vedette box itself. 409 device_ignored: turning a source on, or back to its default, for an
-// ignored device.
+// Turn the network scan, the SNMP reads, the agents' data or asking the device about itself (ask: a
+// printer's IPP attributes) of one device on or off. On is the person's consent to that traffic:
+// network scan on includes the device in the automatic scope, at whatever address it has now, inside
+// or outside the networks, inside every other safety rule (exclusions, window, fragile, never scan,
+// the commitment); turning the network scan on queues the device for the next window. Off stops the
+// automatic scans of it for any device, even inside a network (the run on it stops); what the source
+// found stays and manual values still win. Agent off: every agent's data for the device is refused and
+// what the agents read stops counting (their software readings and open ports go); on: taken again,
+// and an osquery agent is asked to send its software now. Default (scan, snmp, ask) clears the stored
+// choice: the device leaves the devices included one by one and is back to its default. One audit row
+// per source changed ("network scan: default"). 400 bad_source: neither, or not on/off (or default for
+// scan and snmp). 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a
+// source on, or back to its default, for an ignored device.
 //
 // PUT /inventory/devices/{id}/sources
 func (s *Server) handleInventoryPutInventoryDevicesIDSourcesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -41419,7 +41564,7 @@ func (s *Server) handleInventoryPutInventoryDevicesIDSourcesRequest(args [1]stri
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPutInventoryDevicesIDSourcesOperation,
-			OperationSummary: "Turn the network scan, the SNMP reads or the agents' data of one device on or off. On is the person's consent to that traffic: network scan on includes the device in the automatic scope, at whatever address it has now, inside or outside the networks, inside every other safety rule (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the device for the next window. Off stops the automatic scans of it for any device, even inside a network (the run on it stops); what the source found stays and manual values still win. Agent off: every agent's data for the device is refused and what the agents read stops counting (their software readings and open ports go); on: taken again, and an osquery agent is asked to send its software now. Default (scan, snmp) clears the stored choice: the device leaves the devices included one by one and is back to its default. One audit row per source changed (\"network scan: default\"). 400 bad_source: neither, or not on/off (or default for scan and snmp). 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a source on, or back to its default, for an ignored device",
+			OperationSummary: "Turn the network scan, the SNMP reads, the agents' data or asking the device about itself (ask: a printer's IPP attributes) of one device on or off. On is the person's consent to that traffic: network scan on includes the device in the automatic scope, at whatever address it has now, inside or outside the networks, inside every other safety rule (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the device for the next window. Off stops the automatic scans of it for any device, even inside a network (the run on it stops); what the source found stays and manual values still win. Agent off: every agent's data for the device is refused and what the agents read stops counting (their software readings and open ports go); on: taken again, and an osquery agent is asked to send its software now. Default (scan, snmp, ask) clears the stored choice: the device leaves the devices included one by one and is back to its default. One audit row per source changed (\"network scan: default\"). 400 bad_source: neither, or not on/off (or default for scan and snmp). 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a source on, or back to its default, for an ignored device",
 			OperationID:      "inventory_put_inventory_devices_id_sources",
 			Body:             request,
 			RawBody:          rawBody,

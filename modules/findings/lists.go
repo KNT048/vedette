@@ -1015,7 +1015,9 @@ func (s *Service) markRansomware(ctx context.Context, cards []DeviceCardJS) {
 
 // noFix reports whether a fix names no release to install: the block says "No fix known yet" or "See the vendor advisory", and its link is the
 // vendor's advisory.
-func noFix(kind string) bool { return kind == string(FixNoneYet) || kind == string(FixUnknown) }
+func noFix(kind string) bool {
+	return kind == string(FixNoneYet) || kind == string(FixUnknown) || kind == string(FixEndOfLife)
+}
 
 // linkAdvisories gives each fix with no release and no link the vendor's advisory of its cause CVE (fixes[i] is caused by causes[i]),
 // as the exploited list links it: the same advisory the finding's page links. Best-effort: without the list a fix keeps no link.

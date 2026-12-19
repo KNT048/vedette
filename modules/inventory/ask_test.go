@@ -1,0 +1,387 @@
+package inventory_test
+
+import (
+	"context"
+	"database/sql"
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/store/storetest"
+	"github.com/knt048/vedette/modules/inventory"
+)
+
+const (
+	printerIP  = "10.0.18.200"
+	printerMAC = "aa:bb:cc:12:34:56" // the printer's Wi-Fi module: another maker's card (no card check applies to an answer)
+)
+
+// printerSeen is a printer the passive sensor heard: its card and mDNS model and type.
+func printerSeen(e *env) string {
+	e.t.Helper()
+	h := observe.AssetHint{IP: netip.MustParseAddr(printerIP), MAC: printerMAC}
+	e.record(observe.Observation{AssetHint: h, Field: observe.Kind, Value: "printer", Source: observe.Passive, Confidence: 0.6},
+		observe.Observation{AssetHint: h, Field: observe.Model, Value: "Brother DCP-T720DW", Source: observe.Passive, Confidence: 0.4},
+		observe.Observation{AssetHint: h, Field: observe.Vendor, Value: "Chongqing Fugui Electronics", Source: observe.Nmap, Confidence: 0.6})
+	return e.idOf(printerIP)
+}
+
+// answer records what a Brother DCP-T720DW stated in answer to the box's question (sensor-active's askObservations).
+func answer(e *env, id, fw string) {
+	e.t.Helper()
+	h := observe.AssetHint{Device: id}
+	e.record(observe.Observation{AssetHint: h, Field: observe.Vendor, Value: "Brother", Source: observe.Ask, Confidence: 0.9},
+		observe.Observation{AssetHint: h, Field: observe.Model, Value: "DCP-T720DW", Source: observe.Ask, Confidence: 0.9},
+		observe.Observation{AssetHint: h, Field: observe.OS, Value: "Brother DCP-T720DW firmware " + fw, Source: observe.Ask, Confidence: 0.9})
+}
+
+// askLines is the device's firmware lines of source ask in its matching input, as "product version".
+func askLines(e *env, id string) []string {
+	e.t.Helper()
+	m, ok, err := e.svc.MatchInput(e.ctx(), id)
+	if err != nil || !ok {
+		e.t.Fatalf("match input: %v %v", ok, err)
+	}
+	var out []string
+	for _, s := range m.Software {
+		if s.Source == "ask" {
+			out = append(out, s.Product+" "+s.Version)
+		}
+	}
+	return out
+}
+
+// A printer's answer names its maker and model and makes its firmware a line of its own (source ask), with no check of its card (the
+// Wi-Fi module's maker): the box asked it at its own address. The maker and model of the answer outrank the card's maker and mDNS.
+func TestAskOSLineWithoutCard(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	answer(e, id, "1.23")
+	if got := askLines(e, id); !slices.Equal(got, []string{"brother firmware 1.23"}) {
+		t.Fatalf("lines %v", got)
+	}
+	m, _, _ := e.svc.MatchInput(e.ctx(), id)
+	if m.Model != "DCP-T720DW" || len(m.AskedOS) != 1 || m.AskedOS[0].OS != "Brother DCP-T720DW firmware 1.23" {
+		t.Fatalf("model %q asked %+v", m.Model, m.AskedOS)
+	}
+	d, err := e.svc.Device(e.ctx(), id)
+	if err != nil || d.Vendor == nil || d.Vendor.Value != "Brother" {
+		t.Fatalf("%v vendor %+v", err, d.Vendor)
+	}
+}
+
+// An answer is read as the device's own firmware only: a text a row of network-os.json reads (another product's OS) is no line.
+func TestAskNeverReadsNetworkOSRows(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	e.record(observe.Observation{AssetHint: observe.AssetHint{Device: id}, Field: observe.OS, Value: "JUNOS 15.1R7.9", Source: observe.Ask, Confidence: 0.9})
+	if got := askLines(e, id); len(got) != 0 {
+		t.Fatalf("lines %v", got)
+	}
+}
+
+// The lowest version within 15 days of the newest answer counts: a forged or odd higher version closes nothing while the real one was
+// stated; a real upgrade counts once the older version has not been stated for 15 days.
+func TestAskLowestInWindow(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	answer(e, id, "1.20")
+	e.tick(7 * 24 * time.Hour)
+	answer(e, id, "1.23")
+	if got := askLines(e, id); !slices.Equal(got, []string{"brother firmware 1.20"}) {
+		t.Fatalf("a week on: %v", got)
+	}
+	e.tick(9 * 24 * time.Hour)
+	answer(e, id, "1.23")
+	if got := askLines(e, id); !slices.Equal(got, []string{"brother firmware 1.23"}) {
+		t.Fatalf("16 days on: %v", got)
+	}
+}
+
+func TestAskForgedHigherClosesNothing(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	answer(e, id, "1.07")
+	e.tick(time.Hour)
+	answer(e, id, "9.99")
+	if got := askLines(e, id); !slices.Equal(got, []string{"brother firmware 1.07"}) {
+		t.Fatalf("lines %v", got)
+	}
+}
+
+// The device's SNMP answer wins over its answer to the box's question; the answer wins over an announcement.
+func TestOrderSNMPBeforeAsk(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	answer(e, id, "1.20")
+	e.record(observe.Observation{AssetHint: observe.AssetHint{Device: id}, Field: observe.OS, Value: "Brother DCP-T720DW firmware 1.23", Source: observe.SNMP, Confidence: 0.9})
+	if got := askLines(e, id); len(got) != 0 {
+		t.Fatalf("an ask line beside the SNMP answer: %v", got)
+	}
+}
+
+func TestOrderAskBeforeAnnounced(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	e.record(obsv(printerMAC, observe.OS, "Brother DCP-T720DW firmware 1.30", observe.Passive, 0.5))
+	answer(e, id, "1.20")
+	if got := askLines(e, id); !slices.Equal(got, []string{"brother firmware 1.20"}) {
+		t.Fatalf("lines %v", got)
+	}
+}
+
+// A device's answer names the device it is about and states its maker, model and OS only: never a kind, and never without a device.
+func TestAskObservationsAreBounded(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	for name, o := range map[string]observe.Observation{
+		"a kind":       {AssetHint: observe.AssetHint{Device: id}, Field: observe.Kind, Value: "router", Source: observe.Ask, Confidence: 0.9},
+		"a host name":  {AssetHint: observe.AssetHint{Device: id}, Field: observe.Hostname, Value: "x", Source: observe.Ask, Confidence: 0.9},
+		"by address":   {AssetHint: observe.AssetHint{IP: netip.MustParseAddr(printerIP)}, Field: observe.OS, Value: "Brother firmware 1", Source: observe.Ask, Confidence: 0.9},
+		"by card only": {AssetHint: observe.AssetHint{MAC: printerMAC}, Field: observe.Vendor, Value: "Brother", Source: observe.Ask, Confidence: 0.9},
+	} {
+		if err := e.svc.Record(e.ctx(), []observe.Observation{o}); err == nil {
+			t.Errorf("%s: taken", name)
+		}
+	}
+	if err := e.svc.ReplaceServices(e.ctx(), observe.AssetHint{IP: netip.MustParseAddr(printerIP)}, observe.Ask, observe.ServiceScope{}, []observe.Service{{Port: 631, Proto: "tcp", Name: "ipp"}}); err == nil {
+		t.Error("services from an answer were taken")
+	}
+	if n := e.count(`SELECT count(*) FROM inv_source WHERE source = 'ask'`); n != 0 {
+		t.Fatalf("%d first contacts of ask", n)
+	}
+}
+
+// The ask switch: an admin's, audited, on, off or back to the default; an ignored device cannot be turned on; joins keep off and never
+// carry on from the row that goes.
+func TestSourcesPutAskAudited(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	r, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("on")})
+	if err != nil || r.Ask != "on" {
+		t.Fatalf("%v %+v", err, r)
+	}
+	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.set_source' AND detail = 'asking the device: on'`); n != 1 {
+		t.Fatalf("%d audit rows", n)
+	}
+	if r, err = e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("default")}); err != nil || r.Ask != "off" {
+		t.Fatalf("%v %+v", err, r)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND ask_source IS NULL`, id); n != 1 {
+		t.Fatal("default did not clear the switch")
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("maybe")}); err == nil {
+		t.Fatal("a bad value was taken")
+	}
+}
+
+// Inventory hands sensor-active every printer an admin switched on, and only those: never one left at the default, never another kind.
+func TestAskCandidatesOnlySwitchedPrinters(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	if c, err := e.svc.AskCandidates(e.ctx(), inventory.ReaderIPP); err != nil || len(c) != 0 {
+		t.Fatalf("%v %v", err, c)
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("on")}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := e.svc.AskCandidates(e.ctx(), inventory.ReaderIPP)
+	if err != nil || len(c) != 1 || c[0].ID != id || c[0].MAC != printerMAC || c[0].IP.String() != printerIP {
+		t.Fatalf("%v %+v", err, c)
+	}
+	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: netip.MustParseAddr(printerIP), MAC: printerMAC}, Field: observe.Kind, Value: "router", Source: observe.SNMP, Confidence: 0.9})
+	if c, _ := e.svc.AskCandidates(e.ctx(), inventory.ReaderIPP); len(c) != 0 {
+		t.Fatalf("a router is a candidate: %+v", c)
+	}
+}
+
+// A printer is never asked without an admin's switch, whatever an operator sets of its kind or fragile mark; on, it is asked even while
+// fragile; off refuses the UPnP description too. The switch changes no scan policy.
+func TestIPPNeverWithoutSwitch(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	fragile := false
+	if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{Fragile: &fragile}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := e.svc.AskPolicy(e.ctx(), id, inventory.ReaderIPP)
+	if err != nil || d.Allowed || d.Reason != inventory.AskReasonNotOn {
+		t.Fatalf("%v %+v", err, d)
+	}
+	fragile = true
+	if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{Fragile: &fragile}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := e.svc.ScanPolicy(e.ctx(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("on")}); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = e.svc.AskPolicy(e.ctx(), id, inventory.ReaderIPP); err != nil || !d.Allowed || d.MAC != printerMAC || d.IP.String() != printerIP {
+		t.Fatalf("on: %v %+v", err, d)
+	}
+	after, _ := e.svc.ScanPolicy(e.ctx(), id)
+	if after.Allowed != before.Allowed || after.Reason != before.Reason || after.Rate != before.Rate {
+		t.Fatalf("the scan policy moved: %+v -> %+v", before, after)
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("off")}); err != nil {
+		t.Fatal(err)
+	}
+	for _, reader := range []string{inventory.ReaderIPP, inventory.ReaderUPnP} {
+		if d, err := e.svc.AskPolicy(e.ctx(), id, reader); err != nil || d.Allowed || d.Reason != inventory.AskReasonOff {
+			t.Errorf("%s off: %v %+v", reader, err, d)
+		}
+	}
+}
+
+// TestMigration0018KeepsTheObservations: inv_observation is rebuilt for the ask source with every row, its indexes and its append-only
+// trigger; inv_asset gains the ask switch.
+func TestMigration0018KeepsTheObservations(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.New(t)
+	if err := store.MigrateTo(ctx, db, "inventory", inventory.Migrations, 17); err != nil {
+		t.Fatal(err)
+	}
+	const at = "2026-12-01T09:00:00.000Z"
+	if err := db.Write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_asset (id, kind, origin, first_seen, last_seen) VALUES ('a1', 'printer', 'discovered', ?1, ?1)`, at); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO inv_observation (id, asset_id, field, value, source, confidence, seen_at, first_seen) VALUES
+			('o1', 'a1', 'mac', 'aa:bb:cc:00:00:01', 'passive', 0.9, ?1, ?1), ('o2', 'a1', 'os', 'Brother firmware 1.20', 'snmp', 0.9, ?1, NULL)`, at)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MigrateTo(ctx, db, "inventory", inventory.Migrations, 18); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM inv_observation WHERE (id = 'o1' AND first_seen = ?1) OR (id = 'o2' AND first_seen IS NULL AND value = 'Brother firmware 1.20')`, at).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("rows: %d %v", n, err)
+	}
+	for _, name := range []string{"inv_observation_uq", "inv_observation_field_ix", "inv_observation_mac_ix", "inv_observation_append_only"} {
+		if err := db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE name = ?`, name).Scan(&n); err != nil || n != 1 {
+			t.Errorf("%s: %d %v", name, n, err)
+		}
+	}
+	err := db.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE inv_observation SET value = 'x' WHERE id = 'o2'`)
+		return err
+	})
+	if err == nil || !strings.Contains(err.Error(), "append-only") {
+		t.Fatalf("an update of a value: %v", err)
+	}
+	if err := db.Write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_observation (id, asset_id, field, value, source, confidence, seen_at) VALUES ('o3', 'a1', 'os', 'Brother DCP-T720DW firmware 1.23', 'ask', 0.9, ?1)`, at); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE inv_asset SET ask_source = 'on' WHERE id = 'a1'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The ask row says what the round will do: a printer the policy refuses is never "waiting"; it names why. A printer a person added by
+// hand is asked once an admin turns it on (the switch is the consent; its card binds the address).
+func TestAskRowSaysWhyItIsNotAsked(t *testing.T) {
+	t.Parallel()
+	row := func(e *env, id string) inventory.SourceRow {
+		t.Helper()
+		v, err := e.svc.DeviceSources(e.ctx(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(v.Rows, func(r inventory.SourceRow) bool { return r.Source == inventory.RowAsk })
+		if i < 0 {
+			t.Fatalf("no ask row: %+v", v.Rows)
+		}
+		return v.Rows[i]
+	}
+	why := func(r inventory.SourceRow) string {
+		if r.Why == nil {
+			return ""
+		}
+		return *r.Why
+	}
+	on := func(e *env, id string) {
+		t.Helper()
+		if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("on")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, c := range map[string]struct {
+		set        func(e *env, id string)
+		state, why string
+	}{
+		"allowed": {func(*env, string) {}, "waiting", ""},
+		"never": {func(e *env, id string) {
+			if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{RegularScan: ptr("never")}); err != nil {
+				t.Fatal(err)
+			}
+		}, "not_asked", "never"},
+		"network scan turned off": {func(e *env, id string) {
+			if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Scan: ptr("off")}); err != nil {
+				t.Fatal(err)
+			}
+		}, "not_asked", inventory.ScopeTurnedOff},
+		"no card": {func(e *env, id string) {
+			exec(e, `UPDATE inv_asset SET mac = NULL WHERE id = ?`, id)
+		}, "not_asked", inventory.AskReasonNoCard},
+		"added by hand": {func(e *env, id string) {
+			exec(e, `UPDATE inv_asset SET origin = 'manual' WHERE id = ?`, id)
+		}, "waiting", ""},
+	} {
+		e := newEnv(t, func(c *inventory.Config) {
+			c.AskOf = func(context.Context, string) (inventory.AskFact, error) {
+				return inventory.AskFact{State: "waiting"}, nil
+			}
+		})
+		id := printerSeen(e)
+		on(e, id)
+		c.set(e, id)
+		if r := row(e, id); r.State != c.state || why(r) != c.why {
+			t.Errorf("%s: %s %q, want %s %q", name, r.State, why(r), c.state, c.why)
+		}
+	}
+	// the default: a printer the policy would refuse anyway is not offered the switch's read either
+	e := newEnv(t)
+	id := printerSeen(e)
+	if r := row(e, id); r.State != "not_on" {
+		t.Fatalf("default: %+v", r)
+	}
+	if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{RegularScan: ptr("never")}); err != nil {
+		t.Fatal(err)
+	}
+	if r := row(e, id); r.State != "not_asked" || why(r) != "never" {
+		t.Fatalf("default, never: %+v", r)
+	}
+}
+
+func exec(e *env, q string, args ...any) {
+	e.t.Helper()
+	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.ctx(), q, args...)
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+}

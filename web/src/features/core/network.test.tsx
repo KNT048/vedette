@@ -512,13 +512,14 @@ describe('box network: what the host can refuse', () => {
   it.each([
     ['ifupdown', 'ifupdown', 'it is set in /etc/network/interfaces', 'by ifupdown (/etc/network/interfaces)'],
     ['network_manager', 'networkmanager', 'NetworkManager sets it', 'by NetworkManager'],
-  ] as const)('a box whose cards %s configures: managed by Vedette, the page says why changing the address comes later, and a management save is refused', async (reason, shape, why, where) => {
+  ] as const)('a box whose cards %s configures in a shape Vedette does not carry: managed by Vedette, the page says why without promising a later version, and a management save is refused', async (reason, shape, why, where) => {
     asAdmin()
     networkStore.update((s) => ({ ...s, unmanaged: { reason, files: [] }, managed: recorded(shape) }))
     await open()
     const note = screen.getByTestId('network-managed')
     expect(note).toHaveTextContent('Managed by Vedette')
-    expect(note).toHaveTextContent(`Changing the address here comes in a later version for this setup (${why}); until then use the server's own tools.`)
+    expect(note).toHaveTextContent(`It changes the address here for a card set by a plain ifupdown stanza or NetworkManager profile, and this one is not (${why}); use the server's own tools to change it.`)
+    expect(note).not.toHaveTextContent('later version')
     const r = await call('PUT', '/management', { mode: 'dhcp', confirm: true })
     expect(r.status).toBe(409)
     expect(r.json!.error.message).toContain(where)
@@ -550,6 +551,20 @@ describe('box network: what the host can refuse', () => {
     await open()
     expect(screen.getByTestId('network-managed')).toHaveTextContent("Managed by VedetteVedette's own network file sets this box's connection: change it below.")
     expect(screen.queryByTestId('network-changed')).toBeNull()
+  })
+
+  it.each([
+    ['ifupdown', 'enp1s0', ['/etc/network/interfaces'], "The card's own stanza in /etc/network/interfaces sets this box's connection (enp1s0): change it below."],
+    ['networkmanager', 'enp1s0', [], "NetworkManager's profile of enp1s0 sets this box's connection: change it below."],
+  ] as const)('a box whose card %s holds in a shape Vedette carries: the form below changes it, and the uninstall gives the files back', async (reason, detail, files, line) => {
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: null, managed: { ...recorded(reason, detail), state: 'changeable', files: [...files] } }))
+    await open()
+    const note = screen.getByTestId('network-managed')
+    expect(note).toHaveTextContent(line)
+    expect(note).toHaveTextContent('when Vedette is uninstalled')
+    await user().click(screen.getByRole('tab', { name: 'Management address' }))
+    expect(screen.getByRole('button', { name: 'Save management settings' })).toBeEnabled()
   })
 
   it('a box that never agreed (not installed with install.sh) says how to let Vedette manage it', async () => {

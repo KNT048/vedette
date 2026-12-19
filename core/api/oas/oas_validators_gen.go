@@ -60222,6 +60222,299 @@ func (s *FindingsGetFindingsCoverageOKUnjudgedNamedItem) Validate() error {
 	return nil
 }
 
+func (s *FindingsGetFindingsDevicesIDFirstMatchOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Checks == nil {
+			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    3,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Checks)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Checks {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "checks",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Cves == nil {
+			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    20,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Cves)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Cves {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cves",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     0,
+			MinLengthSet:  false,
+			MaxLength:     400,
+			MaxLengthSet:  true,
+			Email:         false,
+			Hostname:      false,
+			Regex:         nil,
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Line)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "line",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Name.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     301,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "name",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Said.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     301,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "said",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     0,
+			MinLengthSet:  false,
+			MaxLength:     200,
+			MaxLengthSet:  true,
+			Email:         false,
+			Hostname:      false,
+			Regex:         nil,
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Version)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "version",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     0,
+			MinLengthSet:  false,
+			MaxLength:     0,
+			MaxLengthSet:  false,
+			Email:         false,
+			Hostname:      false,
+			Regex:         regexMap["^CVE-\\d{4}-\\d{4,}$"],
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Cve)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cve",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) Validate() error {
+	switch s {
+	case "listed":
+		return nil
+	case "not_held":
+		return nil
+	case "other_product":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) Validate() error {
+	switch s {
+	case "waiting":
+		return nil
+	case "failed":
+		return nil
+	case "linked":
+		return nil
+	case "compared":
+		return nil
+	case "unknown":
+		return nil
+	case "not_in_dictionary":
+		return nil
+	case "already_linked":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s FindingsGetFindingsDevicesIgnored) Validate() error {
 	switch s {
 	case "true":
@@ -61179,6 +61472,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind) 
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -61637,6 +61932,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) Validate() error
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -61771,6 +62068,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) Validate
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -62781,6 +63080,8 @@ func (s FindingsGetFindingsFixesOKItemsItemFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -63269,6 +63570,8 @@ func (s FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) Validate() 
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -68671,6 +68974,8 @@ func (s FindingsGetFindingsIDViewOKFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -72534,6 +72839,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) Vali
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -72992,6 +73299,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -73126,6 +73435,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) Validate() e
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -75024,6 +75335,36 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) Validate() err
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Releases == nil {
+			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    2,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Releases)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "releases",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -75290,6 +75631,17 @@ func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind)
 	}
 }
 
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) Validate() error {
+	switch s {
+	case "version":
+		return nil
+	case "windows_revision":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *FindingsGetFindingsPossibleAuditOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -75430,6 +75782,8 @@ func (s FindingsGetFindingsPossibleAuditOKGroupsItemReason) Validate() error {
 	case "ai_unsure":
 		return nil
 	case "version_from_network":
+		return nil
+	case "windows_patch_level":
 		return nil
 	case "distro_not_listed":
 		return nil
@@ -76608,6 +76962,36 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) Validate() error
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Releases == nil {
+			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    2,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Releases)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "releases",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -76868,6 +77252,17 @@ func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) V
 	case "ip":
 		return nil
 	case "domain":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) Validate() error {
+	switch s {
+	case "version":
+		return nil
+	case "windows_revision":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -78211,6 +78606,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemDeferredKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -78776,6 +79173,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Validate() error 
 	case "ai_unsure":
 		return nil
 	case "version_from_network":
+		return nil
+	case "windows_patch_level":
 		return nil
 	case "distro_not_listed":
 		return nil
@@ -80972,6 +81371,8 @@ func (s FindingsGetFindingsReviewOKItemsItemDeferredKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -81537,6 +81938,8 @@ func (s FindingsGetFindingsReviewOKItemsItemUndecidedReason) Validate() error {
 	case "ai_unsure":
 		return nil
 	case "version_from_network":
+		return nil
+	case "windows_patch_level":
 		return nil
 	case "distro_not_listed":
 		return nil
@@ -89202,6 +89605,8 @@ func (s FindingsPostFindingsIDReopenOKFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -91918,6 +92323,8 @@ func (s FindingsPostFindingsIDUnverifyOKFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -94598,6 +95005,8 @@ func (s FindingsPostFindingsIDVerifyOKFixKind) Validate() error {
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -105858,6 +106267,36 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Said.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "said",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Source.Validate(); err != nil {
 			return err
 		}
@@ -105915,6 +106354,24 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Why.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "why",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -105940,6 +106397,8 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemAction) Validate() error 
 	case "check":
 		return nil
 	case "box_check":
+		return nil
+	case "turn_on_listener":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -106017,6 +106476,8 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemSource) Validate() error 
 		return nil
 	case "agent":
 		return nil
+	case "ask":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -106057,6 +106518,16 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemState) Validate() error {
 	case "box":
 		return nil
 	case "ignored":
+		return nil
+	case "listener_off":
+		return nil
+	case "not_on":
+		return nil
+	case "no_version":
+		return nil
+	case "not_asked":
+		return nil
+	case "not_on_link":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -106121,6 +106592,37 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemToken) Validate() error 
 func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind) Validate() error {
 	switch s {
 	case "osquery":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Validate() error {
+	switch s {
+	case "box":
+		return nil
+	case "ignored":
+		return nil
+	case "no_ip":
+		return nil
+	case "not_local":
+		return nil
+	case "excluded":
+		return nil
+	case "turned_off":
+		return nil
+	case "by_hand":
+		return nil
+	case "address_doubt":
+		return nil
+	case "agent_address":
+		return nil
+	case "no_card":
+		return nil
+	case "never":
+		return nil
+	case "not_printer":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -113977,6 +114479,36 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Said.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "said",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Source.Validate(); err != nil {
 			return err
 		}
@@ -114034,6 +114566,24 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Why.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "why",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -114059,6 +114609,8 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemAction) Validate() error {
 	case "check":
 		return nil
 	case "box_check":
+		return nil
+	case "turn_on_listener":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -114136,6 +114688,8 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemSource) Validate() error {
 		return nil
 	case "agent":
 		return nil
+	case "ask":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -114176,6 +114730,16 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemState) Validate() error {
 	case "box":
 		return nil
 	case "ignored":
+		return nil
+	case "listener_off":
+		return nil
+	case "not_on":
+		return nil
+	case "no_version":
+		return nil
+	case "not_asked":
+		return nil
+	case "not_on_link":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -114240,6 +114804,37 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemToken) Validate() error {
 func (s InventoryPostInventoryBoxCheckOKRowsItemTokenKind) Validate() error {
 	switch s {
 	case "osquery":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) Validate() error {
+	switch s {
+	case "box":
+		return nil
+	case "ignored":
+		return nil
+	case "no_ip":
+		return nil
+	case "not_local":
+		return nil
+	case "excluded":
+		return nil
+	case "turned_off":
+		return nil
+	case "by_hand":
+		return nil
+	case "address_doubt":
+		return nil
+	case "agent_address":
+		return nil
+	case "no_card":
+		return nil
+	case "never":
+		return nil
+	case "not_printer":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -116556,6 +117151,17 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.AskSource.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ask_source",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Outcome.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -116602,6 +117208,17 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) Validate() error {
 }
 
 func (s InventoryPutInventoryDevicesIDSourcesOKAgentSource) Validate() error {
+	switch s {
+	case "on":
+		return nil
+	case "off":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryPutInventoryDevicesIDSourcesOKAskSource) Validate() error {
 	switch s {
 	case "on":
 		return nil
@@ -116659,6 +117276,24 @@ func (s *InventoryPutInventoryDevicesIDSourcesReq) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Ask.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ask",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Scan.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -116705,6 +117340,19 @@ func (s InventoryPutInventoryDevicesIDSourcesReqAgent) Validate() error {
 	case "on":
 		return nil
 	case "off":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryPutInventoryDevicesIDSourcesReqAsk) Validate() error {
+	switch s {
+	case "on":
+		return nil
+	case "off":
+		return nil
+	case "default":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -126402,6 +127050,34 @@ func (s *ReportsGetReportsDocumentOKCoverage) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.CannotCheck.Get(); ok {
+			if err := func() error {
+				if err := (validate.Int{
+					MinSet:        true,
+					Min:           1,
+					MaxSet:        true,
+					Max:           9007199254740991,
+					MinExclusive:  false,
+					MaxExclusive:  false,
+					MultipleOfSet: false,
+					MultipleOf:    0,
+					Pattern:       nil,
+				}).Validate(int64(value)); err != nil {
+					return errors.Wrap(err, "int")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cannot_check",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
 			Min:           -9007199254740991,
@@ -128390,6 +129066,8 @@ func (s ReportsGetReportsDocumentOKNewItemsItemFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -129200,6 +129878,8 @@ func (s ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind) Validate() er
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -129795,6 +130475,8 @@ func (s ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) Validate() error {
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -130734,6 +131416,8 @@ func (s ReportsGetReportsDocumentOKSummaryFirstItemFixKind) Validate() error {
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -131335,6 +132019,34 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) Validate() error {
 	}
 
 	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.CannotCheck.Get(); ok {
+			if err := func() error {
+				if err := (validate.Int{
+					MinSet:        true,
+					Min:           1,
+					MaxSet:        true,
+					Max:           9007199254740991,
+					MinExclusive:  false,
+					MaxExclusive:  false,
+					MultipleOfSet: false,
+					MultipleOf:    0,
+					Pattern:       nil,
+				}).Validate(int64(value)); err != nil {
+					return errors.Wrap(err, "int")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cannot_check",
+			Error: err,
+		})
+	}
 	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
@@ -133324,6 +134036,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind) Validate() erro
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -134134,6 +134848,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind) Vali
 		return nil
 	case "none_yet":
 		return nil
+	case "end_of_life":
+		return nil
 	case "unknown":
 		return nil
 	default:
@@ -134729,6 +135445,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) Validate()
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil
@@ -135667,6 +136385,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind) Validate() 
 	case "restart":
 		return nil
 	case "none_yet":
+		return nil
+	case "end_of_life":
 		return nil
 	case "unknown":
 		return nil

@@ -468,7 +468,7 @@ func cpeProductID(c CPE) string {
 // withStated is rows with every row that holds the release the device states (statedRow) marked as its own word (Software.stated).
 // rows itself is never changed: a marked copy comes back when one is marked.
 func withStated(a Asset, rows []Software) []Software {
-	if a.SNMPOS == "" && len(a.StatedOS) == 0 {
+	if a.SNMPOS == "" && len(a.StatedOS) == 0 && len(a.AskedOS) == 0 {
 		return rows
 	}
 	var out []Software
@@ -495,7 +495,7 @@ func withStated(a Asset, rows []Software) []Software {
 func deviceSoftware(a Asset) []Software {
 	// The agent's Windows release row covers a person's "Windows 11"; a distribution kernel's parts are its Kernel row's (kernelPart); the
 	// unnamed binaries of one source package are the one that stands for them (sourceParts)
-	return withoutSourceParts(a, withoutKernelParts(a, withoutCoveredWindows(deviceOSSoftware(a))))
+	return withWindowsCandidates(withoutSourceParts(a, withoutKernelParts(a, withoutCoveredWindows(deviceOSSoftware(a)))))
 }
 
 func deviceOSSoftware(a Asset) []Software {

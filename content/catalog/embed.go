@@ -50,6 +50,13 @@ var ESXiBuilds []byte
 //go:embed notations.json
 var Notations []byte
 
+// EndOfLife is end-of-life.json: the wordings by which an exploited list's entry states that the product it names is end of life (no
+// fix will come), read by findings (endoflife.go): an exploited CVE whose rows list every version then opens a finding with the
+// replacement as its fix, on a line without a version too.
+//
+//go:embed end-of-life.json
+var EndOfLife []byte
+
 // ModelAliases is model-aliases.json: the short names NVD's CPE dictionary titles give a device's firmware ("iLO 4" for
 // integrated_lights-out_4), made by scripts/modelaliases, read by core/productid (MatchModelOf).
 //
@@ -72,6 +79,12 @@ var CWENames []byte
 //
 //go:embed bulletin-sources.json
 var BulletinSources []byte
+
+// AdvisorySources is advisory-sources.json: the device makers' advisories the project's feed tool reads (cmd/vedette-feed
+// advisories-fetch, aggregate --advisories-dir), its default list of sources: CSAF providers and bulletin pages saved by hand.
+//
+//go:embed advisory-sources.json
+var AdvisorySources []byte
 
 // LineSources is line-sources.json: the vendor sources that state per release line whether a CVE affects it, with how each is read
 // (what a listed row states, what an unlisted line means), and the sources of line support, read by feeds.

@@ -1325,7 +1325,7 @@ func productCPE(key string, rec CVERecordText) string {
 	}
 	v, pr, _ := strings.Cut(key, "|")
 	for _, r := range rec.Rows {
-		if productid.Norm(r.Vendor) != "" && productid.Norm(r.Vendor) == productid.Norm(v) && productid.Norm(r.Product) == productid.Norm(pr) {
+		if productid.Norm(r.Vendor) != "" && productid.SameName(r.Vendor, r.Product, v, pr) {
 			if cpe := "cpe:2.3:a:" + cpeWord(r.Vendor) + ":" + cpeWord(r.Product); communityfeed.ValidCPE(cpe) {
 				return cpe
 			}

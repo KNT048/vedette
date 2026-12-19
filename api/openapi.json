@@ -60,10 +60,10 @@
               "left",
               "none"
             ],
-            "description": "changeable = Vedette's own network file sets the management card: Box network changes it through the confirmation window; recorded = another setup holds it (reason says which): Vedette keeps a record of the box's network files and leaves them as they are, and changing the address here comes in a later version for that setup; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette manages its network (run install.sh)"
+            "description": "changeable = Vedette's own network file sets the management card, or (reason ifupdown or networkmanager) the card's own ifupdown stanza or NetworkManager profile in a shape Vedette carries: Box network changes it through the confirmation window, and the uninstall gives back the files a change wrote; recorded = another setup holds it (reason says which): Vedette keeps a record of the box's network files and leaves them as they are; left = the machine carries /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette manages its network (run install.sh)"
           },
           "reason": {
-            "description": "While recorded: the host's reason (netplan_file, networkmanager, ifupdown, several_files, lib_or_run_netplan, no_netplan_config, networkd_files, several_cards, renamed, renderer, other_kinds, has_option, waiting, ipv6_only, card_mismatch, not_wired, card_role, cmdline, cloud_init, no_netplan, not_plain, unreadable); a later release may add one. null otherwise",
+            "description": "While recorded, or changeable through a tool (ifupdown, networkmanager): the host's reason (netplan_file, networkmanager, ifupdown, ifupdown_option, nm_profile, several_files, lib_or_run_netplan, no_netplan_config, networkd_files, several_cards, renamed, renderer, other_kinds, has_option, waiting, ipv6_only, card_mismatch, not_wired, card_role, cmdline, cloud_init, no_netplan, not_plain, unreadable); a later release may add one. null otherwise",
             "type": [
               "string",
               "null"
@@ -25414,11 +25414,16 @@
                             "running": {
                               "type": "boolean",
                               "description": "A match pass runs now, or one a person asked for waits to start"
+                            },
+                            "queued": {
+                              "type": "boolean",
+                              "description": "A person asked to match again while a pass runs: the request waits for that pass and runs right after it"
                             }
                           },
                           "required": [
                             "last_at",
-                            "running"
+                            "running",
+                            "queued"
                           ],
                           "additionalProperties": false
                         },
@@ -50584,7 +50589,7 @@
                                 "scan",
                                 "manual"
                               ],
-                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on the network (LLDP), a network scan, or a person on the Devices page"
+                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the Devices page"
                             },
                             "seen_at": {
                               "anyOf": [
@@ -52484,7 +52489,7 @@
                                 "scan",
                                 "manual"
                               ],
-                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on the network (LLDP), a network scan, or a person on the Devices page"
+                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the Devices page"
                             },
                             "seen_at": {
                               "anyOf": [
@@ -54386,7 +54391,7 @@
                                 "scan",
                                 "manual"
                               ],
-                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on the network (LLDP), a network scan, or a person on the Devices page"
+                              "description": "Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the Devices page"
                             },
                             "seen_at": {
                               "anyOf": [
@@ -56706,9 +56711,10 @@
                             "feature_update",
                             "restart",
                             "none_yet",
+                            "end_of_life",
                             "unknown"
                           ],
-                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                         },
                         "product": {
                           "type": "string",
@@ -58546,9 +58552,10 @@
                             "feature_update",
                             "restart",
                             "none_yet",
+                            "end_of_life",
                             "unknown"
                           ],
-                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                         },
                         "product": {
                           "type": "string",
@@ -60407,9 +60414,10 @@
                             "feature_update",
                             "restart",
                             "none_yet",
+                            "end_of_life",
                             "unknown"
                           ],
-                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                         },
                         "product": {
                           "type": "string",
@@ -62248,9 +62256,10 @@
                             "feature_update",
                             "restart",
                             "none_yet",
+                            "end_of_life",
                             "unknown"
                           ],
-                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                         },
                         "product": {
                           "type": "string",
@@ -65004,9 +65013,10 @@
                                         "feature_update",
                                         "restart",
                                         "none_yet",
+                                        "end_of_life",
                                         "unknown"
                                       ],
-                                      "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                      "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                     },
                                     "product": {
                                       "type": "string",
@@ -65588,9 +65598,10 @@
                                                   "feature_update",
                                                   "restart",
                                                   "none_yet",
+                                                  "end_of_life",
                                                   "unknown"
                                                 ],
-                                                "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                                "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                               },
                                               "product": {
                                                 "type": "string",
@@ -65745,9 +65756,10 @@
                                               "feature_update",
                                               "restart",
                                               "none_yet",
+                                              "end_of_life",
                                               "unknown"
                                             ],
-                                            "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                            "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                           },
                                           "product": {
                                             "type": "string",
@@ -65972,6 +65984,168 @@
         }
       }
     },
+    "/findings/devices/{id}/first-match": {
+      "get": {
+        "operationId": "findings_get_findings_devices_id_first_match",
+        "summary": "The AI check of each product line of the device whose last match found no CVE (FirstMatchCheck): what the AI was asked once per product and version, what Vedette kept of its answer. Empty when no such line, and for a line never asked while no AI profile can run the automatic reading (the check is skipped then)",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-MIT-1",
+          "S-INV-1"
+        ],
+        "x-min-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checks": {
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "type": "string",
+                            "maxLength": 400,
+                            "description": "The line as the device states it (\"Grandstream Desk Phone Firmware\")"
+                          },
+                          "version": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "Its version"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "waiting",
+                              "failed",
+                              "linked",
+                              "compared",
+                              "unknown",
+                              "not_in_dictionary",
+                              "already_linked"
+                            ],
+                            "description": "waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared under that name too (only opens findings, labelled as the AI's, undone by Not this product); compared = the AI named a name Vedette already compared the line under; unknown = the AI named no product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing was kept; already_linked = the AI linked this version to the name in said, but an earlier check already linked the product to the name in name, which stays: a later answer never replaces or closes what the first link opened"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 301
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "linked, compared, already_linked: the NVD name kept (vendor:product as a CPE writes them); null otherwise"
+                          },
+                          "said": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 301
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "not_in_dictionary, already_linked: the name the AI gave; null otherwise"
+                          },
+                          "cves": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "cve": {
+                                  "type": "string",
+                                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "listed",
+                                    "not_held",
+                                    "other_product"
+                                  ],
+                                  "description": "listed = the catalogue holds it and its record names the product: Vedette's normal check compares the version with its ranges; not_held = the catalogue does not hold it (yet); other_product = its record names other products only, so it was dropped"
+                                }
+                              },
+                              "required": [
+                                "cve",
+                                "state"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "The CVEs the AI named for this version, with what Vedette made of each; the AI never opens a finding itself"
+                          },
+                          "at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "When the AI answered; null while it has not"
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "version",
+                          "state",
+                          "name",
+                          "said",
+                          "cves",
+                          "at"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The one AI check of a product and version line a device states whose first match found no CVE: asked once per product and version, shared by every device with the same pair, never again for a feed update"
+                      }
+                    }
+                  },
+                  "required": [
+                    "checks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/findings/fixes": {
       "get": {
         "operationId": "findings_get_findings_fixes",
@@ -66057,9 +66231,10 @@
                                   "feature_update",
                                   "restart",
                                   "none_yet",
+                                  "end_of_life",
                                   "unknown"
                                 ],
-                                "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                               },
                               "product": {
                                 "type": "string",
@@ -66497,9 +66672,10 @@
                                               "feature_update",
                                               "restart",
                                               "none_yet",
+                                              "end_of_life",
                                               "unknown"
                                             ],
-                                            "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                            "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                           },
                                           "product": {
                                             "type": "string",
@@ -68373,6 +68549,26 @@
                                 ],
                                 "description": "The line with no version (version null); null for the device's own firmware, whose version is set on the device"
                               },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "version",
+                                  "windows_revision"
+                                ],
+                                "description": "What the line waits for: version, it has none; windows_revision, a Windows line whose build a network read gave without its monthly update revision (\"10.0.26100\"): every Windows fix is stated by that revision, so no CVE that reaches the line is decided either way until the agent or a person gives the full build"
+                              },
+                              "build": {
+                                "type": "string",
+                                "description": "windows_revision: the build the line states (\"10.0.26100\"); empty otherwise"
+                              },
+                              "releases": {
+                                "maxItems": 2,
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "windows_revision: the release the build is (\"Windows 11 24H2\"), or its client and its server release when the read cannot tell them apart; empty otherwise or when Vedette knows none"
+                              },
                               "count": {
                                 "type": "integer",
                                 "minimum": 1,
@@ -68391,18 +68587,21 @@
                                   "type": "string",
                                   "pattern": "^CVE-\\d{4}-\\d{4,}$"
                                 },
-                                "description": "Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
+                                "description": "Of count, the exploited CVEs whose rows list every version of the product as affected (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
                               }
                             },
                             "required": [
                               "device",
                               "software",
+                              "reason",
+                              "build",
+                              "releases",
                               "count",
                               "exploited",
                               "every_version"
                             ],
                             "additionalProperties": false,
-                            "description": "One software line with no version: one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
+                            "description": "One software line waiting for its version (or a Windows line for its monthly update revision): one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
                           },
                           "description": "The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown)"
                         },
@@ -68943,9 +69142,10 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ],
-                                    "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                    "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                   },
                                   "product": {
                                     "type": "string",
@@ -69527,9 +69727,10 @@
                                                 "feature_update",
                                                 "restart",
                                                 "none_yet",
+                                                "end_of_life",
                                                 "unknown"
                                               ],
-                                              "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                              "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                             },
                                             "product": {
                                               "type": "string",
@@ -69684,9 +69885,10 @@
                                             "feature_update",
                                             "restart",
                                             "none_yet",
+                                            "end_of_life",
                                             "unknown"
                                           ],
-                                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data"
+                                          "description": "update = install `version` of the software or later; distro_update = install the distribution's package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix will come: replace it; unknown = no fix data"
                                         },
                                         "product": {
                                           "type": "string",
@@ -70309,6 +70511,7 @@
                                   "unparsed_vendor_text",
                                   "ai_unsure",
                                   "version_from_network",
+                                  "windows_patch_level",
                                   "distro_not_listed",
                                   "distro_other_packages",
                                   "distro_other_releases",
@@ -70316,7 +70519,7 @@
                                   "distro_no_data",
                                   "distro_triage"
                                 ],
-                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
+                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its line's version_waiting entry (reason windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
                               },
                               "ranges": {
                                 "description": "The range rows that were read and did not decide it (\"<cpe> [start, end)\"), at most 20",
@@ -71058,6 +71261,7 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ],
                                     "description": "The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix); feature_update for unsupported_line"
@@ -71458,6 +71662,26 @@
                                 ],
                                 "description": "The line with no version (version null); null for the device's own firmware, whose version is set on the device"
                               },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "version",
+                                  "windows_revision"
+                                ],
+                                "description": "What the line waits for: version, it has none; windows_revision, a Windows line whose build a network read gave without its monthly update revision (\"10.0.26100\"): every Windows fix is stated by that revision, so no CVE that reaches the line is decided either way until the agent or a person gives the full build"
+                              },
+                              "build": {
+                                "type": "string",
+                                "description": "windows_revision: the build the line states (\"10.0.26100\"); empty otherwise"
+                              },
+                              "releases": {
+                                "maxItems": 2,
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "windows_revision: the release the build is (\"Windows 11 24H2\"), or its client and its server release when the read cannot tell them apart; empty otherwise or when Vedette knows none"
+                              },
                               "count": {
                                 "type": "integer",
                                 "minimum": 1,
@@ -71476,18 +71700,21 @@
                                   "type": "string",
                                   "pattern": "^CVE-\\d{4}-\\d{4,}$"
                                 },
-                                "description": "Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
+                                "description": "Of count, the exploited CVEs whose rows list every version of the product as affected (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then VulnCheck KEV's, each by id; empty when none"
                               }
                             },
                             "required": [
                               "device",
                               "software",
+                              "reason",
+                              "build",
+                              "releases",
                               "count",
                               "exploited",
                               "every_version"
                             ],
                             "additionalProperties": false,
-                            "description": "One software line with no version: one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
+                            "description": "One software line waiting for its version (or a Windows line for its monthly update revision): one item (\"add its version\"), never one possible CVE per CVE its version would decide. Derived when read, nothing stored"
                           },
                           "description": "The lines with no version, one entry each, the most exploited first: their CVEs are in none of the counts here. While one waits its device cannot be checked (DeviceCheck reason version_unknown)"
                         },
@@ -71877,6 +72104,7 @@
                               "unparsed_vendor_text",
                               "ai_unsure",
                               "version_from_network",
+                              "windows_patch_level",
                               "distro_not_listed",
                               "distro_other_packages",
                               "distro_other_releases",
@@ -71884,7 +72112,7 @@
                               "distro_no_data",
                               "distro_triage"
                             ],
-                            "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
+                            "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its line's version_waiting entry (reason windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
                           },
                           "count": {
                             "type": "integer",
@@ -73702,6 +73930,7 @@
                                   "unparsed_vendor_text",
                                   "ai_unsure",
                                   "version_from_network",
+                                  "windows_patch_level",
                                   "distro_not_listed",
                                   "distro_other_packages",
                                   "distro_other_releases",
@@ -73709,7 +73938,7 @@
                                   "distro_no_data",
                                   "distro_triage"
                                 ],
-                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
+                                "description": "Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. every_version: the line has no version Vedette can read and the CVE's rows list every version of the product as affected, so only whether it runs there is missing (an affected answer confirms it; a version typed on the line decides it). version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from the network with its build and no monthly update revision (\"10.0.26100\"), which no Windows fix is stated without: never a finding or a proof, counted in its line's version_waiting entry (reason windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only under other CVEs, none in what it says of this one. The distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)"
                               },
                               "ranges": {
                                 "description": "The range rows that were read and did not decide it (\"<cpe> [start, end)\"), at most 20",
@@ -74451,6 +74680,7 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ],
                                     "description": "The action for the line: the anchor's fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix); feature_update for unsupported_line"
@@ -79906,7 +80136,8 @@
                             "enum": [
                               "scan",
                               "snmp",
-                              "agent"
+                              "agent",
+                              "ask"
                             ]
                           },
                           "state": {
@@ -79928,9 +80159,14 @@
                               "cert_changed",
                               "unavailable",
                               "box",
-                              "ignored"
+                              "ignored",
+                              "listener_off",
+                              "not_on",
+                              "no_version",
+                              "not_asked",
+                              "not_on_link"
                             ],
-                            "description": "module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
+                            "description": "Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask it, whatever the switch says (why says which); not_on_link = its address is not on a network of the box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a minute); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer. module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
                           },
                           "dot": {
                             "type": "string",
@@ -79983,9 +80219,10 @@
                                   "create_token",
                                   "show_setup",
                                   "check",
-                                  "box_check"
+                                  "box_check",
+                                  "turn_on_listener"
                                 ],
-                                "description": "The one button of the row. box_check: the box's own agent reads its packages and ports now (POST /inventory/box/check). turn_on_module: the module is off. scan_now: check the device now instead of at the next window. approve: approve the device (SNMP reads approved devices only). set_up: set up SNMP for this device (PUT /inventory/snmp/devices/{id}). check_now: SNMP Check now (POST /inventory/snmp/devices/{id}/check). create_token: no agent reads the device and no token was made for it: create an agent token for it (POST /inventory/agents/tokens with device_id). show_setup: a token was made for this device and no agent reads it yet, or its agent enrolled and never reported: show the token (the row's token) and the install command again. check: the agent reported at least once: the troubleshooting steps"
+                                "description": "The one button of the row. turn_on_listener: the ask row while the network listener is off (turn the sensor-passive module on). box_check: the box's own agent reads its packages and ports now (POST /inventory/box/check). turn_on_module: the module is off. scan_now: check the device now instead of at the next window. approve: approve the device (SNMP reads approved devices only). set_up: set up SNMP for this device (PUT /inventory/snmp/devices/{id}). check_now: SNMP Check now (POST /inventory/snmp/devices/{id}/check). create_token: no agent reads the device and no token was made for it: create an agent token for it (POST /inventory/agents/tokens with device_id). show_setup: a token was made for this device and no agent reads it yet, or its agent enrolled and never reported: show the token (the row's token) and the install command again. check: the agent reported at least once: the troubleshooting steps"
                               },
                               {
                                 "type": "null"
@@ -80059,6 +80296,43 @@
                               }
                             ],
                             "description": "Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since the box started; null otherwise (and when cert_changed was decided from the silence alone)"
+                          },
+                          "why": {
+                            "description": "Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to never be scanned, not a printer); null or absent otherwise",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "box",
+                                  "ignored",
+                                  "no_ip",
+                                  "not_local",
+                                  "excluded",
+                                  "turned_off",
+                                  "by_hand",
+                                  "address_doubt",
+                                  "agent_address",
+                                  "no_card",
+                                  "never",
+                                  "not_printer"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "said": {
+                            "description": "Ask row: the firmware version as the printer last stated it (\"1.23:7FC5\"), never verified; null or absent otherwise",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "token": {
                             "anyOf": [
@@ -80165,7 +80439,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Always three rows: scan, snmp, agent, in this order"
+                      "description": "scan, snmp, agent, in this order, and a fourth, ask, for a device whose type acts as a printer (asking it about itself, INV-70)"
                     },
                     "only": {
                       "anyOf": [
@@ -86127,7 +86401,7 @@
     "/inventory/devices/{id}/sources": {
       "get": {
         "operationId": "inventory_get_inventory_devices_id_sources",
-        "summary": "The device's sources as three rows (network scan, SNMP, agent): each with its state, colour, last time it read the device, switch and one button, decided on the server. 404 not_found",
+        "summary": "The device's sources as rows (network scan, SNMP, agent, and for a printer asking it about itself): each with its state, colour, last time it read the device, switch and one button, decided on the server. 404 not_found",
         "tags": [
           "inventory"
         ],
@@ -86164,7 +86438,8 @@
                             "enum": [
                               "scan",
                               "snmp",
-                              "agent"
+                              "agent",
+                              "ask"
                             ]
                           },
                           "state": {
@@ -86186,9 +86461,14 @@
                               "cert_changed",
                               "unavailable",
                               "box",
-                              "ignored"
+                              "ignored",
+                              "listener_off",
+                              "not_on",
+                              "no_version",
+                              "not_asked",
+                              "not_on_link"
                             ],
-                            "description": "module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
+                            "description": "Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask it, whatever the switch says (why says which); not_on_link = its address is not on a network of the box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the network listener (whose switch governs every question the box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a minute); working = it answered with a firmware version; no_version = it answered without a firmware version the box can read; not_answering = the last question got no answer. module_off: the module behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a reinstall or a data purge made a new one), so it cannot report until it is installed again: the box heard it refuse the certificate within the last two hours (refused), or the osquery agent has been silent since before the box's certificate authority began; the button is show_setup (the token exists) or create_token. unavailable: the module could not say just now. box: the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no button)"
                           },
                           "dot": {
                             "type": "string",
@@ -86241,9 +86521,10 @@
                                   "create_token",
                                   "show_setup",
                                   "check",
-                                  "box_check"
+                                  "box_check",
+                                  "turn_on_listener"
                                 ],
-                                "description": "The one button of the row. box_check: the box's own agent reads its packages and ports now (POST /inventory/box/check). turn_on_module: the module is off. scan_now: check the device now instead of at the next window. approve: approve the device (SNMP reads approved devices only). set_up: set up SNMP for this device (PUT /inventory/snmp/devices/{id}). check_now: SNMP Check now (POST /inventory/snmp/devices/{id}/check). create_token: no agent reads the device and no token was made for it: create an agent token for it (POST /inventory/agents/tokens with device_id). show_setup: a token was made for this device and no agent reads it yet, or its agent enrolled and never reported: show the token (the row's token) and the install command again. check: the agent reported at least once: the troubleshooting steps"
+                                "description": "The one button of the row. turn_on_listener: the ask row while the network listener is off (turn the sensor-passive module on). box_check: the box's own agent reads its packages and ports now (POST /inventory/box/check). turn_on_module: the module is off. scan_now: check the device now instead of at the next window. approve: approve the device (SNMP reads approved devices only). set_up: set up SNMP for this device (PUT /inventory/snmp/devices/{id}). check_now: SNMP Check now (POST /inventory/snmp/devices/{id}/check). create_token: no agent reads the device and no token was made for it: create an agent token for it (POST /inventory/agents/tokens with device_id). show_setup: a token was made for this device and no agent reads it yet, or its agent enrolled and never reported: show the token (the row's token) and the install command again. check: the agent reported at least once: the troubleshooting steps"
                               },
                               {
                                 "type": "null"
@@ -86317,6 +86598,43 @@
                               }
                             ],
                             "description": "Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since the box started; null otherwise (and when cert_changed was decided from the silence alone)"
+                          },
+                          "why": {
+                            "description": "Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to never be scanned, not a printer); null or absent otherwise",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "box",
+                                  "ignored",
+                                  "no_ip",
+                                  "not_local",
+                                  "excluded",
+                                  "turned_off",
+                                  "by_hand",
+                                  "address_doubt",
+                                  "agent_address",
+                                  "no_card",
+                                  "never",
+                                  "not_printer"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "said": {
+                            "description": "Ask row: the firmware version as the printer last stated it (\"1.23:7FC5\"), never verified; null or absent otherwise",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "token": {
                             "anyOf": [
@@ -86423,7 +86741,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Always three rows: scan, snmp, agent, in this order"
+                      "description": "scan, snmp, agent, in this order, and a fourth, ask, for a device whose type acts as a printer (asking it about itself, INV-70)"
                     },
                     "only": {
                       "anyOf": [
@@ -86478,7 +86796,7 @@
       },
       "put": {
         "operationId": "inventory_put_inventory_devices_id_sources",
-        "summary": "Turn the network scan, the SNMP reads or the agents' data of one device on or off. On is the person's consent to that traffic: network scan on includes the device in the automatic scope, at whatever address it has now, inside or outside the networks, inside every other safety rule (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the device for the next window. Off stops the automatic scans of it for any device, even inside a network (the run on it stops); what the source found stays and manual values still win. Agent off: every agent's data for the device is refused and what the agents read stops counting (their software readings and open ports go); on: taken again, and an osquery agent is asked to send its software now. Default (scan, snmp) clears the stored choice: the device leaves the devices included one by one and is back to its default. One audit row per source changed (\"network scan: default\"). 400 bad_source: neither, or not on/off (or default for scan and snmp). 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a source on, or back to its default, for an ignored device",
+        "summary": "Turn the network scan, the SNMP reads, the agents' data or asking the device about itself (ask: a printer's IPP attributes) of one device on or off. On is the person's consent to that traffic: network scan on includes the device in the automatic scope, at whatever address it has now, inside or outside the networks, inside every other safety rule (exclusions, window, fragile, never scan, the commitment); turning the network scan on queues the device for the next window. Off stops the automatic scans of it for any device, even inside a network (the run on it stops); what the source found stays and manual values still win. Agent off: every agent's data for the device is refused and what the agents read stops counting (their software readings and open ports go); on: taken again, and an osquery agent is asked to send its software now. Default (scan, snmp, ask) clears the stored choice: the device leaves the devices included one by one and is back to its default. One audit row per source changed (\"network scan: default\"). 400 bad_source: neither, or not on/off (or default for scan and snmp). 404 not_found. 409 box_device: the Vedette box itself. 409 device_ignored: turning a source on, or back to its default, for an ignored device",
         "tags": [
           "inventory"
         ],
@@ -86529,6 +86847,15 @@
                       "on",
                       "off"
                     ]
+                  },
+                  "ask": {
+                    "description": "Asking the device about itself (inventory INV-70): on lets the box ask a printer for its maker, model and firmware version in the printing protocol (IPP: one request to port 631, while the network listener is on), and read the UPnP description of a fragile device or one of unknown type; it stays fragile and is never scanned because of it. off: never asked, not even for its UPnP description. default: no printer is asked; the UPnP description of a device that is not fragile is read as before",
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "default"
+                    ]
                   }
                 },
                 "additionalProperties": false,
@@ -86567,6 +86894,14 @@
                       ],
                       "description": "Default on"
                     },
+                    "ask_source": {
+                      "type": "string",
+                      "enum": [
+                        "on",
+                        "off"
+                      ],
+                      "description": "on only when an admin turned it on"
+                    },
                     "outcome": {
                       "description": "What came of the write for the findings of the devices it changed",
                       "$ref": "#/components/schemas/Outcome"
@@ -86575,7 +86910,8 @@
                   "required": [
                     "scan_source",
                     "snmp_source",
-                    "agent_source"
+                    "agent_source",
+                    "ask_source"
                   ],
                   "additionalProperties": false
                 }
@@ -98289,6 +98625,7 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ]
                                   },
@@ -98992,6 +99329,7 @@
                                             "feature_update",
                                             "restart",
                                             "none_yet",
+                                            "end_of_life",
                                             "unknown"
                                           ]
                                         },
@@ -99353,6 +99691,7 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ]
                                   },
@@ -99714,6 +100053,7 @@
                                       "feature_update",
                                       "restart",
                                       "none_yet",
+                                      "end_of_life",
                                       "unknown"
                                     ]
                                   },
@@ -100172,6 +100512,12 @@
                         "not_added": {
                           "type": "integer",
                           "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "cannot_check": {
+                          "description": "Added devices Vedette can't check yet: matched, and nothing it knows of them has a version to match (Home's count, a hidden marker left out); absent when none and in reports sent before it existed",
+                          "type": "integer",
+                          "minimum": 1,
                           "maximum": 9007199254740991
                         },
                         "sources": {
@@ -100860,6 +101206,7 @@
                                           "feature_update",
                                           "restart",
                                           "none_yet",
+                                          "end_of_life",
                                           "unknown"
                                         ]
                                       },
@@ -101563,6 +101910,7 @@
                                                 "feature_update",
                                                 "restart",
                                                 "none_yet",
+                                                "end_of_life",
                                                 "unknown"
                                               ]
                                             },
@@ -101924,6 +102272,7 @@
                                           "feature_update",
                                           "restart",
                                           "none_yet",
+                                          "end_of_life",
                                           "unknown"
                                         ]
                                       },
@@ -102285,6 +102634,7 @@
                                           "feature_update",
                                           "restart",
                                           "none_yet",
+                                          "end_of_life",
                                           "unknown"
                                         ]
                                       },
@@ -102743,6 +103093,12 @@
                             "not_added": {
                               "type": "integer",
                               "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "cannot_check": {
+                              "description": "Added devices Vedette can't check yet: matched, and nothing it knows of them has a version to match (Home's count, a hidden marker left out); absent when none and in reports sent before it existed",
+                              "type": "integer",
+                              "minimum": 1,
                               "maximum": 9007199254740991
                             },
                             "sources": {

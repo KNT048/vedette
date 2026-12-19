@@ -53,7 +53,7 @@ function Interfaces({ d }: { d: NetworkState }) {
   const roleControl = (row: { original: NetInterface }) => {
     const r = row.original.role
     // #824: the why is behind ⓘ (reachable by keyboard and touch), not a hover-only title.
-    if (r === 'management') return <span className="flex items-center gap-1"><Tag>{t('network.role.management')}</Tag><InfoTip topic={t('network.role.management')}>{t(d.unmanaged ? 'network.managed.mgmtTip' : 'network.interfaces.mgmtLocked')}</InfoTip></span>
+    if (r === 'management') return <span className="flex items-center gap-1"><Tag>{t('network.role.management')}</Tag><InfoTip topic={t('network.role.management')}>{t(d.unmanaged ? (toolReason(d.managed?.reason) ? 'network.managed.mgmtTipTool' : 'network.managed.mgmtTip') : 'network.interfaces.mgmtLocked')}</InfoTip></span>
     if (!SPAN_IN_UI && r !== 'span') return <Tag>{t('network.role.unused')}</Tag>
     // A card that cannot be the SPAN port (a default route goes through it, it has an address, the box's own settings give it one…)
     // keeps its role but cannot be switched to SPAN: the reason is its title. The SPAN card itself can always be set back to unused.
@@ -187,7 +187,7 @@ function ManagementForm({ d }: { d: NetworkState }) {
           </>
         )}
         {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
-        <div><Button type="submit" variant="primary" disabled={locked || management.isPending} busy={management.isPending && !ask} busyLabel={t('common:busy.applying')} title={d.unmanaged ? t('network.managed.short') : gate.title}>{t('network.management.save')}</Button></div>
+        <div><Button type="submit" variant="primary" disabled={locked || management.isPending} busy={management.isPending && !ask} busyLabel={t('common:busy.applying')} title={d.unmanaged ? t(toolReason(d.managed?.reason) ? 'network.managed.shortTool' : 'network.managed.short') : gate.title}>{t('network.management.save')}</Button></div>
         <BusyNote busy={management.isPending && !ask}>{t('network.applyWaiting')}</BusyNote>
         {d.unmanaged ? null : <p className="max-w-lg text-meta text-muted">{t('network.management.restartNote')}</p>}
       </form>
@@ -299,6 +299,9 @@ function BoxAddressForm({ d }: { d: NetworkState }) {
   )
 }
 
+/** The reasons of a box whose card ifupdown or NetworkManager holds in a shape Vedette does not carry: no later version is promised. */
+const toolReason = (r: string | null | undefined) => r === 'ifupdown' || r === 'networkmanager' || r === 'ifupdown_option' || r === 'nm_profile'
+
 /** What Vedette does with the box's own connection, said once above the tabs. Every box installed with install.sh is managed by
  *  Vedette; where its own file sets the card the form below changes it, elsewhere Vedette keeps a record of the files and says when an
  *  address change comes for that setup. A test machine (the leave marker) and a box that never agreed say so instead. */
@@ -307,13 +310,15 @@ function ManagedNote({ d }: { d: NetworkState }) {
   const m = d.managed
   const state = m?.state ?? (d.unmanaged ? (d.unmanaged.reason === 'left' ? 'left' : 'recorded') : 'changeable')
   if (state === 'changeable') {
-    return <p className="mb-4 flex items-center gap-2 text-meta text-muted" data-testid="network-managed"><Tag tone="ok">{t('network.managed.chip')}</Tag>{t('network.managed.changeable')}</p>
+    const tool = m?.reason === 'ifupdown' || m?.reason === 'networkmanager' ? m.reason : null
+    const text = tool ? t(`network.managed.changeableTool.${tool}`, { detail: m?.detail ?? '', files: (m?.files ?? []).join(', ') || '/etc/network/interfaces' }) : t('network.managed.changeable')
+    return <p className="mb-4 flex items-center gap-2 text-meta text-muted" data-testid="network-managed"><Tag tone="ok">{t('network.managed.chip')}</Tag>{text}</p>
   }
   const reason = m?.reason ?? 'other'
   const why = t(`network.managed.why.${reason}`, { defaultValue: t('network.managed.why.other'), detail: m?.detail ?? '', files: (m?.files ?? []).join(', ') })
   const [title, text] = state === 'left' ? ['network.managed.leftTitle', t('network.managed.left')]
     : state === 'none' ? ['network.managed.noneTitle', t('network.managed.none')]
-      : ['network.managed.chip', t('network.managed.recorded', { why })]
+      : ['network.managed.chip', t(toolReason(reason) ? 'network.managed.recordedTool' : 'network.managed.recorded', { why })]
   return (
     <Notice tone="off" role="note" className="mb-4" title={t(title)} info={state === 'recorded' ? t('network.managed.recordedInfo') : undefined} data-testid="network-managed">
       <p className="text-ink">{text}</p>

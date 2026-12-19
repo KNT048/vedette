@@ -770,6 +770,7 @@ func inventoryStub(t *testing.T, db *store.DB) {
 			`CREATE TRIGGER inv_asset_stub_ins BEFORE INSERT ON sa_snmp_device BEGIN INSERT OR IGNORE INTO inv_asset (id) VALUES (NEW.asset_id); END`,
 			`CREATE TRIGGER inv_asset_stub_upd BEFORE UPDATE OF asset_id ON sa_snmp_device BEGIN INSERT OR IGNORE INTO inv_asset (id) VALUES (NEW.asset_id); END`,
 			`CREATE TRIGGER inv_asset_stub_upnp BEFORE INSERT ON sa_upnp BEGIN INSERT OR IGNORE INTO inv_asset (id) VALUES (NEW.asset_id); END`,
+			`CREATE TRIGGER inv_asset_stub_ask BEFORE INSERT ON sa_ask BEGIN INSERT OR IGNORE INTO inv_asset (id) VALUES (NEW.asset_id); END`,
 		} {
 			if _, err := tx.ExecContext(t.Context(), q); err != nil {
 				return err

@@ -698,3 +698,20 @@ func TestSignalDate_StarQualifiedKeepsFirstQualifyingDate(t *testing.T) {
 		t.Errorf("qualifying again: %v, want %v", got, d(13))
 	}
 }
+
+// PoCInGitHubCVEs gives the CVEs whose claim passes the quality rule only: a repository of pocStars stars counts, one of 3 stars by an
+// unknown author does not.
+func TestPoCInGitHubCVEs_QualifyingOnly(t *testing.T) {
+	t.Parallel()
+	arch := pocArchive(t, map[string]string{
+		"2022/CVE-2022-0778.json":  "[" + repoJSON("someone", "openssl-loop", "2022-03-16T00:00:00Z", 120, false) + "]",
+		"2023/CVE-2023-99991.json": "[" + repoJSON("nobody", "maybe", "2023-01-01T00:00:00Z", 3, false) + "]",
+	})
+	got, err := PoCInGitHubCVEs(bytes.NewReader(arch))
+	if err != nil || !got["CVE-2022-0778"] || got["CVE-2023-99991"] || len(got) != 1 {
+		t.Errorf("%v %v", got, err)
+	}
+	if _, err := PoCInGitHubCVEs(strings.NewReader("not gzip")); err == nil {
+		t.Error("a broken archive was read")
+	}
+}

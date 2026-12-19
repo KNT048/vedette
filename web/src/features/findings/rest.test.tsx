@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import '@/lib/i18n'
 import { useStepWords } from './rest'
+import { useFixTitle } from './parts'
 import type { Fix } from './types'
 
 const fix = (kind: Fix['kind'], version: string | null, channel: Fix['channel'] = 'public'): Fix =>
@@ -33,5 +34,14 @@ describe('useStepWords', () => {
     const { result } = renderHook(() => useStepWords())
     expect(result.current.line(fix('none_yet', null), [{ fix: fix('unknown', null), findings: 1 }]))
       .toBe('Also on this software: 1 CVE names no fixed release (see the vendor advisory).')
+  })
+
+  it('says a product at its end of life gets no fix and is replaced', () => {
+    const { result } = renderHook(() => useStepWords())
+    expect(result.current.line(fix('update', '7.2'), [{ fix: fix('end_of_life', null), findings: 2 }]))
+      .toBe('Not fixed by this update: 2 CVEs will get no fix (end of life).')
+    expect(result.current.tag(fix('update', '7.2'), fix('end_of_life', null))).toBe('End of life')
+    const title = renderHook(() => useFixTitle()).result.current
+    expect(title(fix('end_of_life', null))).toBe('Replace Juniper Junos OS: end of life, no fix will come')
   })
 })

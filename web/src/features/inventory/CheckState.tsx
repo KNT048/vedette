@@ -7,25 +7,27 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { BellOff, CircleDashed, Clock, Hourglass, LoaderCircle, Pencil, Plus } from 'lucide-react'
+import { BellOff, CircleDashed, Clock, Hourglass, LoaderCircle, Pencil, Plus, Sparkles } from 'lucide-react'
 import { Notice } from '@/components/common/PageHeader'
 import { EmptyState } from '@/components/common/States'
 import { Slot } from '@/components/common/Slot'
 import { Button } from '@/components/ui/button'
-import { categoryOf } from '@/lib/deviceTypes'
+import { InfoTip } from '@/components/common/InfoTip'
+import { useOutcomeWords } from '@/components/common/ActionResult'
+import { categoryOf, kindLabel } from '@/lib/deviceTypes'
 import { errorText } from '@/lib/errorText'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { useCheckMute } from '@/features/findings/api'
+import { useCheckMute, useFirstMatch } from '@/features/findings/api'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { appliedSourceWords } from './AppliedLine'
 import { OsDialog } from './IdentityEdit'
 import { useIdentityOutcome } from './identityOutcome'
 import { shownKind } from './kinds'
-import { declaredSoftwareOnly, hasSourcesCard } from './nameOf'
+import { declaredSoftwareOnly, hasSourcesCard, nameOf } from './nameOf'
 import { badgeOfRisk, type DeviceBadgeValue, type DeviceCheckValue } from './RiskMarker'
 import { VersionDialog } from './VersionDialog'
-import { useDeviceSnmp, useSourceRows } from './api'
+import { useDeviceSnmp, useDeviceSources, useSourceRows } from './api'
 import type { AppliedValue, DeviceDetail, DeviceRisk, DeviceSourceRow, SoftwareLine } from './types'
 
 type Check = NonNullable<DeviceCheckValue>
@@ -167,6 +169,29 @@ export function NoFindings({ check, fallback }: { check: DeviceCheckValue; fallb
   return <>{fallback}</>
 }
 
+/** Under the Findings tab's empty state: the one AI check of each line the device states whose first match found no CVE (findings
+ *  P-9f). One line each, in plain words: waiting for the AI, what it linked, or that it knew nothing, and what became of the CVEs it
+ *  named. Nothing while the device has no such line or no AI profile can run the check. */
+export function FirstMatchNote({ device }: { device: string }) {
+  const { t } = useTranslation('inventory')
+  const checks = useFirstMatch(device).data?.checks ?? []
+  if (!checks.length) return null
+  return (
+    <div className="grid gap-1.5 text-sm text-muted" data-testid="first-match">
+      {checks.map((c) => (
+        <p key={`${c.line}|${c.version}`} className="flex gap-2">
+          <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-faint" />
+          <span>
+            {t(`check.firstMatch.${c.state}`, { line: c.line, version: c.version, name: c.name ?? '', said: c.said ?? '' })}
+            {c.cves.length ? <> {t('check.firstMatch.cves')} {c.cves.map((x) => `${x.cve} (${t(`check.firstMatch.cve.${x.state}`)})`).join(', ')}.</> : null}
+            {c.state === 'linked' || c.cves.length ? <> {t('check.firstMatch.note')}</> : null}
+          </span>
+        </p>
+      ))}
+    </div>
+  )
+}
+
 /**
  * The card under the page header for a device Vedette cannot check yet (amber: its version is unknown; grey: nothing says what runs
  * there), a hidden one (one quiet line, Show again), and a check that is late. One card, short words, the actions that fit the device;
@@ -211,6 +236,8 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   const snmpAsk = check?.state === 'cannot_check' && !check.muted && hasIp(a) && hasSourcesCard(a)
   const sources = useSourceRows(a.id, snmpAsk)
   const snmpRow = sources.q.data?.rows.find((r) => r.source === 'snmp')
+  // a printer: the box may ask it for its firmware version (its Sources card's ask row, one reading)
+  const askRow = sources.q.data?.rows.find((r) => r.source === 'ask')
   const admin = useCan('admin')
   const snmpBlocked = useDeviceSnmp(a.id, snmpAsk && admin && sources.snmpOn && snmpRow?.state === 'waiting').data?.blocked
   if (!check) return null
@@ -284,6 +311,7 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
           {t(reading.source === 'ai' ? 'check.readingAi' : 'check.reading', { value: reading.value, source: appliedSourceWords(t, reading) })}
         </p>
       ) : null}
+      {askRow ? <AskLine d={d} row={askRow} /> : null}
       {snmp || ways.includes('agent') ? (
         <p className="mt-1">
           {snmp ? <span data-testid="check-snmp">{t(`check.snmp.${snmp}`)} <Link to="?tab=checks#sources" className="link">{t(`check.snmp.${snmp}Link`)}</Link>{ways.includes('agent') ? ' ' : ''}</span> : null}
@@ -292,6 +320,41 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
       ) : null}
     </Notice>
   )
+}
+
+/** The card's line about asking a printer for its firmware version, from its Sources card's ask row. It never offers what cannot run:
+ *  while the network listener is off it says so and links to its switch; an administrator allows the read in one click (Undo goes back
+ *  to the default); once allowed, where it stands. Nothing while the row says the read cannot work (module off, no address, ignored). */
+export function AskLine({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
+  const { t } = useTranslation('inventory')
+  const admin = useCan('admin')
+  const set = useDeviceSources(d.asset.id)
+  const say = useOutcomeWords()
+  const name = nameOf(d.asset, kindLabel(d.asset.kind))
+  const allow = () => set.mutate({ ask: 'on' }, {
+    onSuccess: (r) => say.toast(r.outcome, { said: t('check.ask.allowed', { name }), device: { id: d.asset.id, name }, here: true },
+      { action: { label: t('applied.undo'), onClick: () => set.mutate({ ask: 'default' }) } }),
+    onError: (e) => toast.error(errorText(e)),
+  })
+  switch (row.state) {
+    case 'listener_off':
+      return <p className="mt-1" data-testid="check-ask">{t('check.ask.listenerOff')} <Link to="/settings/modules#module-sensor-passive" className="link">{t('check.ask.listenerOffLink')}</Link></p>
+    case 'not_on': case 'off':
+      return (
+        <p className="mt-1 flex flex-wrap items-center gap-x-1" data-testid="check-ask">
+          <Button size="sm" variant="link" disabled={!admin} busy={set.isPending} busyLabel={t('common:busy.saving')}
+            title={admin ? undefined : t('common:needRole', { role: t('common:role.admin') })} onClick={allow}>{t('check.ask.allow')}</Button>
+          <InfoTip>{t('check.ask.allowInfo')}</InfoTip>
+        </p>
+      )
+    case 'waiting': return <p className="mt-1" data-testid="check-ask">{t('check.ask.waiting')}</p>
+    case 'not_answering': return <p className="mt-1" data-testid="check-ask">{t('check.ask.notAnswering')}</p>
+    case 'no_version': return <p className="mt-1" data-testid="check-ask">{t('check.ask.noVersion')}</p>
+    // the rules will not let the box ask it, whatever the switch says: say why, offer nothing that cannot run
+    case 'not_asked': return row.why ? <p className="mt-1" data-testid="check-ask">{t('check.ask.notAsked', { why: t(`sources.askWhy.${row.why}`) })}</p> : null
+    case 'not_on_link': return <p className="mt-1" data-testid="check-ask">{t('check.ask.notOnLink')}</p>
+    default: return null
+  }
 }
 
 /** What the card says of SNMP, from the device's SNMP row (the Sources card's): offer to turn it on only when the row says it is not

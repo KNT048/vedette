@@ -73,7 +73,7 @@ func (d *Dispatcher) RunUPnP(ctx context.Context, job sensorlink.UPnPJob) ([]sen
 	case res.Status == "refused":
 		d.log.ErrorContext(ctx, "sensor_active_worker_refused_job", "reason", res.Reason) // core and worker disagree on the grammar
 		return nil, fmt.Errorf("%w (%s)", ErrWorkerRefused, res.Reason)
-	case res.XML() != nil || res.XMLB64 != "" || res.JSONL() != nil || res.JSONLB64 != "" || len(res.HostErrors) > 0 || len(res.SNMP) > 0:
+	case res.XML() != nil || res.XMLB64 != "" || res.JSONL() != nil || res.JSONLB64 != "" || len(res.HostErrors) > 0 || len(res.SNMP) > 0 || len(res.IPP) > 0:
 		return nil, fmt.Errorf("%w: nmap, nuclei or snmp output on a upnp job", ErrResultRejected)
 	case res.Status != "done":
 		return nil, fmt.Errorf("sensoractive: the worker reported %s (%s)", res.Status, res.Reason)

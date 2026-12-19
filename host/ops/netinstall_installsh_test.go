@@ -1,6 +1,8 @@
 package ops_test
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -221,9 +223,10 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 	for _, p := range []string{"networkctl", "nmcli", "udevadm"} {
 		fakeProgram(t, bin, p, `echo "`+p+` $*" >>"`+calls+`"`+"\n")
 	}
+	hostState := t.TempDir() // no list of a management change: nothing more goes back
 	run := func(env ...string) {
 		t.Helper()
-		out, err := runInstallShFns(t, bin, append([]string{"IFUP_ROOT=" + root}, env...), []string{"release_network_files", "own_file_header"}, "release_network_files\nprintf 'released=%s\\n' \"$released\"")
+		out, err := runInstallShFns(t, bin, append([]string{"IFUP_ROOT=" + root, "HOST_STATE=" + hostState, "NET_ROOT=" + t.TempDir()}, env...), []string{"release_network_files", "own_file_header", "give_back_mgmt", "revert_trial"}, "release_network_files\nprintf 'released=%s\\n' \"$released\"")
 		if err != nil {
 			t.Fatalf("%v\n%s", err, out)
 		}
@@ -511,5 +514,151 @@ func TestInstallSh_TheKeptNetworkFileSaysNetplanStays(t *testing.T) {
 		if err != nil || !strings.Contains(out, tc.want) {
 			t.Fatalf("netplan=%v: %q %v", tc.netplan, out, err)
 		}
+	}
+}
+
+// The files a change of the management card wrote go back by shell when the package is already gone: each file whose bytes are still
+// the host's last write gets the copy of its first bytes (a file the change created goes), a file someone changed since stays, a path
+// outside the network folders or a missing copy is left alone, and the list is emptied so a second run changes nothing.
+func TestInstallSh_GiveBackMgmtPutsBackTheFilesAManagementChangeWrote(t *testing.T) {
+	root, state := t.TempDir(), t.TempDir()
+	sha := func(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
+	write := func(p, text string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const (
+		orig     = "auto lo\niface lo inet loopback\n\nallow-hotplug enp1s0\niface enp1s0 inet dhcp\n"
+		ours     = "auto lo\niface lo inet loopback\n\nallow-hotplug enp1s0\niface enp1s0 inet static\n\taddress 192.168.1.50/24\n"
+		profile  = "[connection]\nid=Wired connection 1\n[ipv4]\nmethod=auto\n"
+		profile2 = "[connection]\nid=Wired connection 1\n[ipv4]\nmethod=manual\naddress1=192.168.1.50/24\n"
+		created  = "network:\n  version: 2\n"
+		edited   = "# the person's own edit\n"
+	)
+	// The SPAN card's stanza was commented before the change (the copy and the host's write carry the marker) and put back since (an
+	// --uninstall --keep-data release): the comparison and the copy go without the marker.
+	const span = "allow-hotplug enp2s0\niface enp2s0 inet dhcp\n"
+	marked := "#vedette-taken# allow-hotplug enp2s0\n#vedette-taken# iface enp2s0 inet dhcp\n"
+	write(filepath.Join(root, "etc/network/interfaces"), ours+span, 0o644)
+	write(filepath.Join(root, "etc/NetworkManager/system-connections/Wired connection 1.nmconnection"), profile2, 0o600)
+	write(filepath.Join(root, "etc/netplan/90-NM-x.yaml"), created, 0o600)
+	write(filepath.Join(root, "etc/netplan/edited.yaml"), edited, 0o600)
+	write(filepath.Join(root, "etc/hosts"), "127.0.0.1 localhost\n", 0o644)
+	given := filepath.Join(state, "net", "given")
+	write(filepath.Join(given, sha(orig+marked)), orig+marked, 0o600)
+	write(filepath.Join(given, sha(orig)), orig, 0o600)
+	write(filepath.Join(given, sha(profile)), profile, 0o600)
+	index := sha(ours+span) + " " + sha(orig+marked) + " 644 /etc/network/interfaces\n" +
+		sha(profile2) + " " + sha(profile) + " 600 /etc/NetworkManager/system-connections/Wired connection 1.nmconnection\n" +
+		sha(created) + " - 600 /etc/netplan/90-NM-x.yaml\n" +
+		sha("not the edit") + " " + sha(orig) + " 600 /etc/netplan/edited.yaml\n" +
+		sha("127.0.0.1 localhost\n") + " " + sha(orig) + " 644 /etc/hosts\n" +
+		sha(created) + " " + sha("no copy") + " 600 /etc/network/interfaces.d/gone\n"
+	write(filepath.Join(given, "index"), index, 0o600)
+	call := "given_back=\nreload_nm=\ngive_back_mgmt\nprintf 'back=%s|nm=%s\\n' \"$given_back\" \"$reload_nm\""
+	out, err := runInstallShFns(t, t.TempDir(), []string{"HOST_STATE=" + state, "NET_ROOT=" + root}, []string{"give_back_mgmt"}, call)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if strings.Count(out, "edited.yaml changed after Vedette wrote it") != 1 || strings.Count(out, "changed after Vedette wrote it") != 2 {
+		t.Fatalf("warnings: %s", out)
+	}
+	// NetworkManager is not told: the running connection stays until the next restart, even where its profile's file went
+	if !strings.Contains(out, "back= /etc/network/interfaces /etc/NetworkManager/system-connections/Wired connection 1.nmconnection /etc/netplan/90-NM-x.yaml|nm=\n") {
+		t.Fatalf("output: %s", out)
+	}
+	read := func(rel string) string {
+		b, _ := os.ReadFile(filepath.Join(root, rel)) //nolint:gosec // a test path
+		return string(b)
+	}
+	if read("etc/network/interfaces") != orig+span || read("etc/NetworkManager/system-connections/Wired connection 1.nmconnection") != profile {
+		t.Fatalf("not given back: %q %q", read("etc/network/interfaces"), read("etc/NetworkManager/system-connections/Wired connection 1.nmconnection"))
+	}
+	if st, err := os.Stat(filepath.Join(root, "etc/network/interfaces")); err != nil || st.Mode().Perm() != 0o644 {
+		t.Fatalf("mode %v %v", st, err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "etc/netplan/90-NM-x.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("the file the change created stayed: %v", err)
+	}
+	if read("etc/netplan/edited.yaml") != edited || read("etc/hosts") != "127.0.0.1 localhost\n" {
+		t.Fatal("a changed file or a path outside the network folders was touched")
+	}
+	if !strings.Contains(out, "edited.yaml changed after Vedette wrote it") {
+		t.Fatalf("no warning for the changed file: %s", out)
+	}
+	if left, _ := filepath.Glob(filepath.Join(root, "etc/network/.vedette-restore.*")); len(left) != 0 {
+		t.Fatalf("temp files stayed: %v", left)
+	}
+	if b, _ := os.ReadFile(filepath.Join(given, "index")); len(b) != 0 { //nolint:gosec // a test path
+		t.Fatalf("the list stayed: %s", b)
+	}
+}
+
+// A change of the management card still waiting for confirmation when the package went (its trial in /run/vedette-net) is undone by
+// the shell uninstall too: ifupdown takes the card down as the trial had it (forced) and up from /etc, NetworkManager applies the
+// profile on disk again; the trial goes.
+func TestInstallSh_RevertTrialUndoesAChangeThatWaitsForConfirmation(t *testing.T) {
+	root, bin := t.TempDir(), t.TempDir()
+	calls := filepath.Join(bin, "calls")
+	for _, p := range []string{"ifdown", "ifup", "nmcli"} {
+		fakeProgram(t, bin, p, `echo "`+p+` $*" >>"`+calls+`"`+"\n")
+	}
+	run := filepath.Join(root, "run/vedette-net")
+	if err := os.MkdirAll(run, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for n, text := range map[string]string{"interfaces.trial": "# Written by vedette-host\niface enp1s0 inet static\n\taddress 10.0.0.5/24\n", "nm.trial": "card=enp2s0\nuuid=x\n"} {
+		if err := os.WriteFile(filepath.Join(run, n), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := runInstallShFns(t, bin, []string{"NET_ROOT=" + root}, []string{"revert_trial"}, "revert_trial")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	got, _ := os.ReadFile(calls) //nolint:gosec // a test path
+	if string(got) != "ifdown --force -i /run/vedette-net/interfaces.trial enp1s0\nifup enp1s0\nnmcli device reapply enp2s0\n" {
+		t.Fatalf("calls %q", got)
+	}
+	if left, _ := filepath.Glob(filepath.Join(run, "*")); len(left) != 0 {
+		t.Fatalf("trials stayed: %v", left)
+	}
+}
+
+// A 90-vedette.yaml of the host's that no hand-over recorded (an earlier release wrote it without the installer's marker): the full
+// uninstall keeps it, and says so in one line with the card and why; a box without such a file hears nothing.
+func TestInstallSh_AnUnrecordedVedetteNetplanFileIsKeptWithOneLine(t *testing.T) {
+	dir, bin := t.TempDir(), t.TempDir()
+	fakeProgram(t, bin, "netplan", "exit 0\n")
+	run := func() string {
+		t.Helper()
+		out, err := runInstallShFns(t, bin, []string{"NETPLAN_DIR=" + dir, "HOST_HEADER=# Written by vedette-host. Do not edit: the host rewrites this file."},
+			[]string{"unrecorded90_note", "own_file_header", "vedette_card"}, "unrecorded90_note")
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return out
+	}
+	if out := run(); out != "" {
+		t.Fatalf("no file, yet: %q", out)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "90-vedette.yaml"), []byte(hostNetplanDHCP), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := run()
+	if !strings.Contains(out, "network: "+dir+"/90-vedette.yaml stays: Vedette wrote it, but no record of a hand-over says what it replaced, so removing it could leave eth0 without an address") ||
+		!strings.Contains(out, "netplan.io stays installed") || strings.Count(out, "\n") != 1 {
+		t.Fatalf("%q", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "90-vedette.yaml")); err != nil {
+		t.Fatal("the file went")
+	}
+	if !strings.Contains(installShFunc(t, "do_uninstall"), "\t\telse\n\t\t\tunrecorded90_note\n") {
+		t.Fatal("the full uninstall does not say it")
 	}
 }

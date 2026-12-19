@@ -201,6 +201,7 @@ const (
 	FindingsGetFindingsAnsweredOperation                             OperationName = "FindingsGetFindingsAnswered"
 	FindingsGetFindingsCoverageOperation                             OperationName = "FindingsGetFindingsCoverage"
 	FindingsGetFindingsDevicesOperation                              OperationName = "FindingsGetFindingsDevices"
+	FindingsGetFindingsDevicesIDFirstMatchOperation                  OperationName = "FindingsGetFindingsDevicesIDFirstMatch"
 	FindingsGetFindingsFixesOperation                                OperationName = "FindingsGetFindingsFixes"
 	FindingsGetFindingsHandledOperation                              OperationName = "FindingsGetFindingsHandled"
 	FindingsGetFindingsIDOperation                                   OperationName = "FindingsGetFindingsID"

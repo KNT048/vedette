@@ -22,8 +22,9 @@ func checkable(q Question) bool {
 		return false
 	}
 	if u := q.Detail.Undecided; u != nil && (u.Reason == UndecidedNetworkVersion || u.Reason == UndecidedPackage || u.Reason == UndecidedEveryVersion ||
-		slices.Contains(distroSilentReasons, u.Reason)) {
-		// the version the device or a person states decides it, or the distribution's word, or (every version listed) whether the
+		u.Reason == UndecidedWindowsPatch || slices.Contains(distroSilentReasons, u.Reason)) {
+		// the version the device or a person states decides it (a Windows build's update revision too: the advisory states fixed builds,
+		// which a build without its revision is never compared with), or the distribution's word, or (every version listed) whether the
 		// product runs there: not the vendor's advisory
 		return false
 	}

@@ -49,6 +49,14 @@ type netPending struct {
 	NewSHA    string    `json:"new_sha"` // sha256 of the new file
 	// RebootAt is set when a revert could not be applied and the host scheduled a reboot.
 	RebootAt *time.Time `json:"reboot_at,omitempty"`
+	// Tool is set for a change of a card another tool holds (netmgmttool.go): toolIfupdown or toolNM, with the card, the profile's
+	// uuid (NetworkManager), the settings before and after. OldSHA is then the hash of the stanza's file (ifupdown, "" for
+	// NetworkManager) and NewSHA the hash of the trial in /run. An older host reads such a note as not its own and reverts.
+	Tool string    `json:"tool,omitempty"`
+	Card string    `json:"card,omitempty"`
+	UUID string    `json:"uuid,omitempty"`
+	Old  *pendMgmt `json:"old,omitempty"`
+	New  *pendMgmt `json:"new,omitempty"`
 }
 
 type pendState int
@@ -71,7 +79,7 @@ func shaHex(b []byte) string {
 
 func (p netPending) valid() bool {
 	return runIDRE.MatchString(p.RunID) && !p.StartedAt.IsZero() && !p.RevertAt.IsZero() && bootIDRE.MatchString(p.BootID) &&
-		(p.OldSHA == "" || shaRE.MatchString(p.OldSHA)) && shaRE.MatchString(p.NewSHA)
+		(p.OldSHA == "" || shaRE.MatchString(p.OldSHA)) && shaRE.MatchString(p.NewSHA) && p.validTool()
 }
 
 func (o *Ops) pendingDir() string { return o.stateFile("net") }
@@ -242,7 +250,12 @@ func (o *Ops) recoverNet(ctx context.Context) {
 	o.resumed = ""
 	o.netMu.Unlock()
 	p, st := o.loadPending()
-	_, overlay := o.readNoFollowIn(netplanRunDir, overlayName(p), maxNetplan)
+	dir, name := trialLoc(p)
+	_, overlay := o.readNoFollowIn(dir, name, maxNetplan)
+	if st != pendOK && overlay == fileAbsent {
+		overlay = o.toolTrialOnDisk() // a tool's trial in /run with no note the host can read
+	}
+	defer o.recoverGiven()
 	switch {
 	case id != "":
 		o.recoverResumed(id, p, st, overlay != fileAbsent) //nolint:contextcheck // start-up has no request: a revert has a context of its own
@@ -253,14 +266,13 @@ func (o *Ops) recoverNet(ctx context.Context) {
 
 func (o *Ops) recoverResumed(id string, p netPending, st pendState, overlay bool) {
 	boot := o.bootID()
-	if st == pendOK && p.RunID == id && o.confirmReachedEtc(p) {
+	if st == pendOK && p.RunID == id && o.confirmReached(context.Background(), p) {
 		// The host died inside net.confirm after /etc was written: the confirm is done (review of 3-4, L-1).
 		c, err := o.claim(id)
 		if err != nil {
 			return
 		}
-		o.promoteConfirmedFile()
-		_ = o.removeIn(netplanRunDir, overlayName(p))
+		o.finishConfirmAtStart(p)
 		_ = o.deletePending()
 		o.note(api.CmdNetApply, "confirm_completed_at_start", map[string]any{"run_id": id})
 		_ = c.Finish(api.StatusSucceeded, nil)
@@ -286,7 +298,7 @@ func (o *Ops) recoverResumed(id string, p netPending, st pendState, overlay bool
 		if err != nil {
 			return
 		}
-		_ = o.removeIn(netplanRunDir, overlayName(p))
+		_ = o.removeIn(trialLoc(p))
 		_ = o.deletePending()
 		_ = c.Finish(api.StatusReverted, &api.RunError{Code: api.CodeRevertedByReboot, Message: "The box restarted before the change was confirmed, so it came back on the previous network configuration."})
 	default:
@@ -309,11 +321,9 @@ const maxAwaitWindow = 660 * time.Second
 func (o *Ops) recoverOrphan(ctx context.Context, p netPending, st pendState, overlay bool) {
 	rctx, cancel := context.WithTimeout(ctx, netRevertTimeout)
 	defer cancel()
-	etc, es := o.readNoFollowIn(netplanEtcDir, netplanName, maxNetplan)
 	switch {
-	case st == pendOK && es == fileOK && shaHex(etc) == p.NewSHA:
-		o.recordConfirmedBytes(etc)
-		_ = o.removeIn(netplanRunDir, overlayName(p))
+	case st == pendOK && o.confirmReached(ctx, p):
+		o.finishConfirmAtStart(p)
 		_ = o.deletePending()
 		o.note(api.CmdNetApply, "confirm_completed_at_start", map[string]any{"run_id": p.RunID})
 	case st == pendOK && !overlay && o.bootID() != "" && p.BootID != o.bootID():
@@ -329,10 +339,37 @@ func (o *Ops) recoverOrphan(ctx context.Context, p netPending, st pendState, ove
 	}
 }
 
-// confirmReachedEtc reports whether /etc/netplan/90-vedette.yaml is already the file of the note.
-func (o *Ops) confirmReachedEtc(p netPending) bool {
+// confirmReached reports whether the confirm of the note already reached /etc: /etc/netplan/90-vedette.yaml is the file of the
+// note, or the tool's files hold the new settings (toolConfirmReached).
+func (o *Ops) confirmReached(ctx context.Context, p netPending) bool {
+	if p.Tool != "" {
+		ctx, cancel := context.WithTimeout(ctx, spanReadTimeout)
+		defer cancel()
+		return o.toolConfirmReached(ctx, p)
+	}
 	etc, es := o.readNoFollowIn(netplanEtcDir, netplanName, maxNetplan)
 	return es == fileOK && shaHex(etc) == p.NewSHA
+}
+
+// finishConfirmAtStart ends a confirm the host died inside of, once confirmReached: the record of what it wrote, the overlay or the
+// trial gone.
+func (o *Ops) finishConfirmAtStart(p netPending) {
+	if p.Tool != "" {
+		o.finishToolConfirm(p)
+	} else {
+		o.promoteConfirmedFile()
+	}
+	_ = o.removeIn(trialLoc(p))
+}
+
+// toolTrialOnDisk says whether a tool's trial is in /run (the note that goes with it may be unreadable).
+func (o *Ops) toolTrialOnDisk() fileState {
+	for _, n := range []string{ifupTrialName, nmTrialName} {
+		if _, st := o.readNoFollowIn(trialDirRel, n, maxIfupFile); st != fileAbsent {
+			return st
+		}
+	}
+	return fileAbsent
 }
 
 // promoteConfirmedFile makes the bytes of /etc/netplan/90-vedette.yaml the confirmed baseline of the network record: a recovery found

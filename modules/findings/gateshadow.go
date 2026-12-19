@@ -345,7 +345,7 @@ func shadowSchemed(v Vuln, in swInfo, lr lineRead, sr schemeRead, install string
 // line's build does not ship (lineRead.parts) are a proof about this one installation (install, its key): its build is the one the
 // line's own name names, which a sibling line of the same product may not share.
 func shadowLine(v Vuln, in swInfo, lr lineRead, install string) *gateShadow {
-	if lr.cover.Listed == ListedOSVRanges {
+	if lr.cover.ranges() {
 		return shadowRangeSource(v, in, lr)
 	}
 	g := &gateShadow{line: lr.line, ver: lr.ver}

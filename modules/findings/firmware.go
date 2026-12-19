@@ -35,13 +35,14 @@ type fwName struct {
 
 // ownFirmware says line s is the firmware a device states about itself that no row of network-os.json reads, as inventory writes it
 // (productid ReadOwnFirmware): the maker's brand and its firmware product ("grandstream", "grandstream firmware"), no CPE, read from the
-// device's statement (an announcement or its SNMP answer; a person's correction of it keeps that source as the one it replaces).
+// device's statement (an announcement, its SNMP answer or its answer to the box's question; a person's correction of it keeps that
+// source as the one it replaces).
 func ownFirmware(s Software) bool {
 	src := s.Source
 	if src == "manual" {
 		src = s.ReportedSource
 	}
-	return s.CPE == "" && (src == "passive" || src == "snmp") && productid.IsOwnFirmware(s.Vendor, s.Product)
+	return s.CPE == "" && (src == "passive" || src == "snmp" || src == "ask") && productid.IsOwnFirmware(s.Vendor, s.Product)
 }
 
 // firmwareName is the names of line s of device a when s is the firmware the device states about itself (ownFirmware): its maker and
@@ -73,12 +74,13 @@ func modelStated(a Asset, s Software) bool {
 		st, ok := productid.DeriveStatement(s.Vendor, a.Model, text)
 		return ok && strings.EqualFold(st.Product.Product, strings.TrimSpace(s.Product))
 	}
-	return a.SNMPOS != "" && reads(a.SNMPOS) || slices.ContainsFunc(a.StatedOS, func(st Announcement) bool { return reads(st.OS) })
+	return a.SNMPOS != "" && reads(a.SNMPOS) || slices.ContainsFunc(a.StatedOS, func(st Announcement) bool { return reads(st.OS) }) ||
+		slices.ContainsFunc(a.AskedOS, func(st Announcement) bool { return reads(st.OS) })
 }
 
 // firmwareStated says whether line s is the very firmware device a states about itself: a statement the device made that reads as s
-// (same maker, the record's model, same version), either its answer to Vedette's own SNMP read or an announcement on the card of its
-// maker.
+// (same maker, the record's model, same version): its answer to Vedette's own SNMP read, its answer to a question an admin let the box
+// ask it (AskedOS), or an announcement on the card of its maker. Each is the device's word: the line is stated, never a trusted reading.
 func firmwareStated(a Asset, s Software) bool {
 	if firmwareName(a, s) == nil {
 		return false
@@ -98,6 +100,11 @@ func firmwareStated(a Asset, s Software) bool {
 	}
 	for _, st := range a.StatedOS {
 		if d, ok := reads(st.OS); ok && d.OnCard(a.MAC) {
+			return true
+		}
+	}
+	for _, st := range a.AskedOS { // its answer to the box's question at its own address and card (inventory INV-71): no card check
+		if _, ok := reads(st.OS); ok {
 			return true
 		}
 	}
@@ -209,9 +216,13 @@ func (f *fwName) unread(c CPE, af Affected, ver string) bool {
 }
 
 // otherNotation says a bound of row af (parsed c), or the one version it names, is written in another notation than ver
-// (versionscheme.SameShape): the row cannot be read against the line, though it may be about it.
+// (versionscheme.SameShape) and no notation of the row's maker reads them both (notedReads): the row cannot be read against the line,
+// though it may be about it.
 func otherNotation(c CPE, af Affected, ver string) bool {
 	r := af.Range
+	if notedReads(c, r, ver) { // the maker's notation reads both (notation.go): one notation, whatever the shapes
+		return false
+	}
 	if r.IsZero() {
 		lit, ok := c.Version.Literal()
 		return c.Version.Kind == Value && ok && !versionscheme.SameShape(ver, lit)

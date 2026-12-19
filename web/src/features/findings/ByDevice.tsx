@@ -44,7 +44,7 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
   return (
     <ListRow label={what} rank={rank} title={what}
       toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('byDevice.toggleFix', { fix: what }) }}
-      sub={block.fix.kind === 'none_yet' || block.fix.kind === 'unknown' ? t('byDevice.affects', { count: block.findings.length }) : t('byDevice.fixes', { count: rows.length })}
+      sub={block.fix.kind === 'none_yet' || block.fix.kind === 'end_of_life' || block.fix.kind === 'unknown' ? t('byDevice.affects', { count: block.findings.length }) : t('byDevice.fixes', { count: rows.length })}
       badges={<><StatusBadge code={block.status} /><FixLink fix={block.fix} cve={block.cause} /><AiFoundCount count={block.ai_found} community={block.community_found} /><OlderCount count={block.older} /></>}
       meta={[block.findings.length > 1 || block.cause_rest ? t(block.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: block.cause }) : null,
         [block.line_change ? words.lineChange(block.fix, block.software?.version) : '', words.line(block.fix, block.rest, block.findings.length)].filter(Boolean).join(' ') || null]}

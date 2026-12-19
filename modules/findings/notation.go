@@ -29,6 +29,36 @@ func notedScheme(c CPE, r VersionRange, ver string) (*versionscheme.Scheme, bool
 	return versionscheme.NotationFor(productid.NormVendor(vn), texts...)
 }
 
+// notedReads says the notation of row c's maker that claims the line's version ver or one of the row's versions (notedScheme) reads ver
+// and every bound of r (a start of 0 aside), or the one version c names when r is empty: the row is written in the line's notation though
+// the two texts' shapes differ (a Brother printer's "1.20" and its CVE record's "1.20(L)"), so it is read, not set aside as another notation's.
+func notedReads(c CPE, r VersionRange, ver string) bool {
+	sc, ok := notedScheme(c, r, ver)
+	if !ok {
+		return false
+	}
+	if _, ok := sc.Parse(ver); !ok {
+		return false
+	}
+	if r.IsZero() {
+		lit, ok := c.Version.Literal()
+		if c.Version.Kind != Value || !ok {
+			return false
+		}
+		_, ok = sc.Parse(lit)
+		return ok
+	}
+	for i, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+		if b == "" || i < 2 && zeroStart(b) {
+			continue
+		}
+		if _, ok := sc.Bound(b); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // notedEval decides row c (range r) for version ver in the notation that claims them (notedScheme): Yes inside, No outside, Unknown when
 // a version is not ordered against the other (a region, a missing build). A text the notation does not read ("1.14 B06", a bound
 // "9.0.0") leaves the generic comparison's Yes standing, never its No: the notation exists because the generic reading misorders its

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/advisoryfacts"
 	"github.com/knt048/vedette/core/bulletinfacts"
 	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/core/openjdkfacts"
@@ -441,7 +442,7 @@ func TestStatementHeadersAreDistinct(t *testing.T) {
 	// which start with "{"
 	headers := map[string]string{
 		"bulletins": bulletinfacts.StatementHeader, "openjdk": openjdkfacts.StatementHeader, "identity": communityfeed.IdentityStatementHeader,
-		"research": communityfeed.FeedStatementHeader, "mitigation": mitigation.StatementHeader,
+		"research": communityfeed.FeedStatementHeader, "mitigation": mitigation.StatementHeader, "advisories": advisoryfacts.StatementHeader,
 	}
 	for a, ha := range headers {
 		for b, hb := range headers {

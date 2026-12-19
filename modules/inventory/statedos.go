@@ -15,8 +15,9 @@ import (
 // The operating system a network device states about itself (a switch's or firewall's SNMP system description, its own LLDP, CDP or
 // MNDP announcement on its vendor's card) is a software line of the device like any other (core/productid ReadStatement): it has an
 // id, a history, findings and a fix, and no reader needs a made-up software row for it. Its reading has the instance "os" and the
-// source of the statement (snmp, or passive for an announcement). Vedette's own SNMP read of the device's address always counts; an
-// announcement only when no SNMP answer reads one, as announcedOS reads it (the card a sighting confirmed at the device's address,
+// source of the statement (snmp, ask for the device's answer to the box's question, or passive for an announcement). Vedette's own
+// SNMP read of the device's address always counts; then the device's answer to a question an admin let the box ask it (readAsked: its
+// own firmware only, the lowest within askSpan); an announcement only when neither reads one, as announcedOS reads it (the card a sighting confirmed at the device's address,
 // ip_mac, INV-64, is that OS vendor's; the lowest version announced within a day of the newest). When the device's own agent reports
 // another OS, the agent's reading wins and the statement is no line. While a person's OS stands (INV-41), it replaces the statement:
 // the line is the person's product and version (a reading of source manual, instance "os": the line's entry), or no line when the
@@ -38,6 +39,10 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 		return false, err
 	}
 	announced, err := readAnnounced(ctx, tx, assetID, mac.String) // the announcements and the stored floors only, never a line
+	if err != nil {
+		return false, err
+	}
+	asked, err := readAsked(ctx, tx, assetID) // the device's answers to the box's question (INV-71)
 	if err != nil {
 		return false, err
 	}
@@ -69,6 +74,12 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 			w := statedReading(st.Product, st.Version, "snmp", snmpAt)
 			w.derived = st.Derived()
 			wants = append(wants, w)
+		} else if len(asked) > 0 { // the device's answer to the box's question: below its SNMP answer, above an announcement (INV-71)
+			for _, a := range asked {
+				w := statedReading(a.st.Product, a.st.Version, "ask", a.seenAt)
+				w.derived = a.st.Derived()
+				wants = append(wants, w)
+			}
 		} else {
 			for _, a := range announced.entries { // readAnnounced read the card and the guard
 				if st, ok := productid.ReadStatementFor(maker, model, a.OS); ok {
@@ -89,7 +100,7 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 		return false, err
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.source, r.instance, ifnull(r.version, '') FROM inv_software_reading r JOIN inv_software w ON w.id = r.software_id
-		WHERE w.asset_id = ? AND (r.instance = ?2 OR r.instance LIKE ?2 || ' %') AND r.source IN ('snmp', 'passive', 'manual')`, assetID, instanceOS)
+		WHERE w.asset_id = ? AND (r.instance = ?2 OR r.instance LIKE ?2 || ' %') AND r.source IN ('snmp', 'ask', 'passive', 'manual')`, assetID, instanceOS)
 	if err != nil {
 		return false, fmt.Errorf("inventory: read the stated OS: %w", err)
 	}

@@ -119,12 +119,16 @@ func checkHint(h observe.AssetHint) (ip netip.Addr, mac string, err error) {
 	return ip, mac, nil
 }
 
-// checkDevice validates AssetHint.Device: only an SNMP observation names a device, and then nothing else.
+// checkDevice validates AssetHint.Device: only an SNMP read or a device's answer to the box's question (ask) names a device, and then
+// nothing else. An ask observation must name one: it is about the device the box asked, never one found by its address.
 func checkDevice(h observe.AssetHint, source observe.Source) (string, error) {
 	if h.Device == "" {
+		if source == observe.Ask {
+			return "", invalid("hint: a device's answer names the device it is about")
+		}
 		return "", nil
 	}
-	if source != observe.SNMP || h.IP.IsValid() || h.MAC != "" || h.Agent != "" || h.From.IsValid() || len(h.Device) > 64 || !cleanText(h.Device) {
+	if (source != observe.SNMP && source != observe.Ask) || h.IP.IsValid() || h.MAC != "" || h.Agent != "" || h.From.IsValid() || len(h.Device) > 64 || !cleanText(h.Device) {
 		return "", invalid("hint: only an SNMP read names a device, and alone")
 	}
 	return h.Device, nil
@@ -205,6 +209,9 @@ func (s *Service) checkOne(i int, o observe.Observation) (cleanObs, error) {
 	}
 	if device != "" && o.Field == observe.MAC { // a read address answers for the device, not for a card of it
 		return cleanObs{}, invalid("observation %d: a device hint carries no MAC", i)
+	}
+	if o.Source == observe.Ask && o.Field != observe.Vendor && o.Field != observe.Model && o.Field != observe.OS { // never a kind (INV-70)
+		return cleanObs{}, invalid("observation %d: a device's answer states its maker, model and OS only", i)
 	}
 	if !observe.ValidField(o.Field) {
 		return cleanObs{}, invalid("observation %d: field %q is unknown", i, o.Field)
@@ -319,6 +326,9 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 		}
 		learn := map[string]bool{} // source → still learning; every source of the batch has made contact
 		for _, c := range clean {
+			if c.source == string(observe.Ask) {
+				continue // a device's answer to the box's question is no discovery source: it never makes a device (checkDevice)
+			}
 			if _, ok := learn[c.source]; !ok {
 				if learn[c.source], err = s.learning(ctx, tx, c.source); err != nil {
 					return err

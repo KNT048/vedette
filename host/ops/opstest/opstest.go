@@ -246,6 +246,10 @@ func (m *Machine) Marked(name string) bool {
 
 func (m *Machine) writeFake(name string) { m.writeFakeWith(name, "") }
 
+// FakeWithTail makes the fake binary name run tail (shell text, "$*" holds the arguments) after it recorded the call, when no rule
+// answered it: a tool that writes its own files (nmcli connection modify rewriting a profile).
+func (m *Machine) FakeWithTail(name, tail string) { m.writeFakeWith(name, tail) }
+
 // writeFakeWith writes a fake binary: record the call, answer by the rules, then run tail (shell text) and succeed.
 func (m *Machine) writeFakeWith(name, tail string) {
 	script := `#!/bin/sh

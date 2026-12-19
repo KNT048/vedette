@@ -110,15 +110,19 @@ function useRows(): { rows: Row[]; loading: boolean } {
       detail: kev?.error ? kev.error : newest ? t('system.feeds.detail', { ago: fmtAgo(kev?.checked_at ?? newest), count: f.sources.length }) : undefined })
   }
 
-  // Matching: the last pass, from the box's status (the findings module off: no row)
+  // Matching: the last pass, from the box's status (the findings module off: no row). Rematch while a pass runs queues one request
+  // that runs right after it; the row says so until that pass ends.
   if (findingsOn && st) {
     const at = st.match?.last_at
     const running = serverRunning || rematch.isPending
+    const queued = serverRunning && !!st.match?.queued
     const late = age(at) > 3 * 3_600_000
+    const eta = rematch.data?.queued ? rematch.data.estimate_seconds : 0
     rows.push({ id: 'match', name: t('system.match.name'), tone: running ? 'accent' : !at || late ? 'warn' : 'ok', to: admin ? '/settings/diagnostics' : undefined,
       state: running ? t('system.match.running') : !at ? t('system.match.never') : t(late ? 'system.match.late' : 'system.match.last', { ago: fmtAgo(at) }), title: at ? fmtDateTime(at) : undefined,
-      detail: rematch.isError && !running ? t(rematch.error instanceof ApiError && rematch.error.code === 'busy' ? 'system.match.busy' : rematch.error instanceof ApiError && rematch.error.code === 'not_started' ? 'system.match.notStarted' : 'system.match.failed') : undefined,
-      action: admin ? <Button size="sm" disabled={serverRunning} busy={rematch.isPending} busyLabel={t('common:busy.starting')} onClick={() => rematch.mutate()}>{t('system.match.rematch')}</Button> : undefined })
+      detail: queued ? (eta > 0 ? t('system.match.queuedEta', { n: Math.max(1, Math.round(eta / 60)) }) : t('system.match.queued'))
+        : rematch.isError && !running ? t(rematch.error instanceof ApiError && rematch.error.code === 'not_started' ? 'system.match.notStarted' : 'system.match.failed') : undefined,
+      action: admin ? <Button size="sm" disabled={queued} busy={rematch.isPending} busyLabel={t('common:busy.starting')} onClick={() => rematch.mutate()}>{t('system.match.rematch')}</Button> : undefined })
   }
 
   // The network sensor (the mirror port)

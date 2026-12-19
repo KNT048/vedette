@@ -123,6 +123,8 @@ func reportFixWords(f reports.Fix, from string) string {
 		return "Restart to run the installed " + f.Product
 	case "none_yet":
 		return "No fix known yet for " + f.Product
+	case "end_of_life":
+		return "Replace " + f.Product + ": it is at its end of life and no fix will come"
 	}
 	return "See the vendor advisory for the fixed release of " + f.Product
 }
@@ -421,6 +423,10 @@ func reportCoverageSection(c *reports.ReportCoverage, loc *time.Location) channe
 	if no := c.Devices - c.WithAgent; no > 0 {
 		sec.Paragraphs = append(sec.Paragraphs, reportPlural(no, "device has no agent: Vedette knows its software only from scans.",
 			"devices have no agent: Vedette knows their software only from scans."))
+	}
+	if c.CannotCheck > 0 {
+		sec.Paragraphs = append(sec.Paragraphs, reportPlural(c.CannotCheck, "device can't be checked yet: add its version on the Devices page.",
+			"devices can't be checked yet: add their versions on the Devices page."))
 	}
 	src := channel.DocTable{Caption: "What Vedette watches", Head: []string{"Source", "State"}}
 	for _, s := range c.Sources {

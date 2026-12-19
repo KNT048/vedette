@@ -23,6 +23,9 @@ var makerClasses = [][]string{
 	{"dlink", "dlinksystems"},
 	{"zyxel", "zyxelcommunications"},
 	{"netgear"},
+	{"mikrotik", "routerboard", "routerboardcom"},
+	{"zoom", "zoomvideo", "zoomvideocommunications"},
+	{"amd", "advancedmicrodevices"},
 }
 
 // notBrand are the words of a maker's legal name that say where it is or what kind of company it is, not which one: "Hangzhou Hikvision
@@ -93,14 +96,14 @@ func withoutCompanySuffix(n string) string {
 }
 
 // SameMaker says whether a device's maker (the name its card or its own text gives) and a vendor of a product list are one maker:
-// their brands are equal (MakerBrand), or they share a reviewed class, or the list's vendor is a whole word run of five characters
+// their brands are equal (MakerBrand) or their comparison keys are (MakerKey), or they share a reviewed class, or the list's vendor is a whole word run of five characters
 // or more of the maker's name that is not a place or a kind of company ("hikvision" in "Hangzhou Hikvision Digital Technology").
 func SameMaker(maker, listVendor string) bool {
 	a, b := MakerBrand(maker), MakerBrand(listVendor)
 	if a == "" || b == "" {
 		return false
 	}
-	if a == b {
+	if a == b || SameMakerName(maker, listVendor) {
 		return true
 	}
 	nb := Norm(listVendor)
@@ -174,4 +177,52 @@ var moduleCardMakers = []string{
 func WholeDeviceCard(mac string) bool {
 	c := MakerOfCard(mac)
 	return c != "" && !slices.ContainsFunc(moduleCardMakers, func(m string) bool { return SameMaker(c, m) })
+}
+
+// MakerProductKey is the "brand|product" key of a product as its maker names it (a maker's advisory, not a catalogue entry): the
+// maker's brand (MakerBrand), and the product's words without the maker's name in front (its longest run of first words that spells
+// the maker: "Hewlett Packard Enterprise"), a part in round brackets ("(iLO 4)": another name of the same product) or the space around
+// them, lower case, cut at a word so the key is at most maxLen bytes. "" when either is empty or the maker's name alone is the product.
+func MakerProductKey(maker, product string, maxLen int) string {
+	brand := MakerBrand(maker)
+	words := strings.Fields(strings.ReplaceAll(withoutBrackets(product), "|", " "))
+	spellings := append(MakerSpellings(maker), Norm(maker), NormVendor(maker))
+	for k := len(words) - 1; k >= 1; k-- {
+		if n := Norm(strings.Join(words[:k], " ")); n != "" && slices.Contains(spellings, n) {
+			words = words[k:]
+			break
+		}
+	}
+	name := strings.ToLower(strings.Join(words, " "))
+	if slices.Contains(spellings, Norm(name)) {
+		return ""
+	}
+	for len(brand)+1+len(name) > maxLen { // a long name is cut at a word: a name key of its first words still names the product
+		i := strings.LastIndexByte(name, ' ')
+		if i <= 0 {
+			return ""
+		}
+		name = name[:i]
+	}
+	if brand == "" || name == "" {
+		return ""
+	}
+	return brand + "|" + name
+}
+
+// withoutBrackets is s without its parts in round brackets.
+func withoutBrackets(s string) string {
+	var b strings.Builder
+	depth := 0
+	for _, r := range s {
+		switch {
+		case r == '(':
+			depth++
+		case r == ')' && depth > 0:
+			depth--
+		case depth == 0:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }

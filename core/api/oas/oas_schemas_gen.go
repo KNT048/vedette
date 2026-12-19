@@ -19971,6 +19971,9 @@ func (s *CoreGetCoreStatusOKDisk) SetTotalBytes(val int) {
 type CoreGetCoreStatusOKMatch struct {
 	// When the last match pass ran; null before the first one.
 	LastAt NilDateTime `json:"last_at"`
+	// A person asked to match again while a pass runs: the request waits for that pass and runs right
+	// after it.
+	Queued bool `json:"queued"`
 	// A match pass runs now, or one a person asked for waits to start.
 	Running bool `json:"running"`
 }
@@ -19978,6 +19981,11 @@ type CoreGetCoreStatusOKMatch struct {
 // GetLastAt returns the value of LastAt.
 func (s *CoreGetCoreStatusOKMatch) GetLastAt() NilDateTime {
 	return s.LastAt
+}
+
+// GetQueued returns the value of Queued.
+func (s *CoreGetCoreStatusOKMatch) GetQueued() bool {
+	return s.Queued
 }
 
 // GetRunning returns the value of Running.
@@ -19988,6 +19996,11 @@ func (s *CoreGetCoreStatusOKMatch) GetRunning() bool {
 // SetLastAt sets the value of LastAt.
 func (s *CoreGetCoreStatusOKMatch) SetLastAt(val NilDateTime) {
 	s.LastAt = val
+}
+
+// SetQueued sets the value of Queued.
+func (s *CoreGetCoreStatusOKMatch) SetQueued(val bool) {
+	s.Queued = val
 }
 
 // SetRunning sets the value of Running.
@@ -108677,6 +108690,284 @@ func (s *FindingsGetFindingsCoverageOKUnjudgedNamedItem) SetSoftware(val string)
 	s.Software = val
 }
 
+type FindingsGetFindingsDevicesIDFirstMatchOK struct {
+	Checks []FindingsGetFindingsDevicesIDFirstMatchOKChecksItem `json:"checks"`
+}
+
+// GetChecks returns the value of Checks.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOK) GetChecks() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItem {
+	return s.Checks
+}
+
+// SetChecks sets the value of Checks.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOK) SetChecks(val []FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) {
+	s.Checks = val
+}
+
+// The one AI check of a product and version line a device states whose first match found no CVE: asked
+// once per product and version, shared by every device with the same pair, never again for a feed
+// update.
+type FindingsGetFindingsDevicesIDFirstMatchOKChecksItem struct {
+	// When the AI answered; null while it has not.
+	At NilDateTime `json:"at"`
+	// The CVEs the AI named for this version, with what Vedette made of each; the AI never opens a finding
+	// itself.
+	Cves []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem `json:"cves"`
+	// The line as the device states it ("Grandstream Desk Phone Firmware").
+	Line string `json:"line"`
+	// Linked, compared, already_linked: the NVD name kept (vendor:product as a CPE writes them); null
+	// otherwise.
+	Name NilString `json:"name"`
+	// Not_in_dictionary, already_linked: the name the AI gave; null otherwise.
+	Said NilString `json:"said"`
+	// Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed
+	// = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD
+	// product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared
+	// under that name too (only opens findings, labelled as the AI's, undone by Not this product);
+	// compared = the AI named a name Vedette already compared the line under; unknown = the AI named no
+	// product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing
+	// was kept; already_linked = the AI linked this version to the name in said, but an earlier check
+	// already linked the product to the name in name, which stays: a later answer never replaces or closes
+	// what the first link opened.
+	State FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState `json:"state"`
+	// Its version.
+	Version string `json:"version"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetAt() NilDateTime {
+	return s.At
+}
+
+// GetCves returns the value of Cves.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetCves() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem {
+	return s.Cves
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetLine() string {
+	return s.Line
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetName() NilString {
+	return s.Name
+}
+
+// GetSaid returns the value of Said.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetSaid() NilString {
+	return s.Said
+}
+
+// GetState returns the value of State.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetState() FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState {
+	return s.State
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) GetVersion() string {
+	return s.Version
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetAt(val NilDateTime) {
+	s.At = val
+}
+
+// SetCves sets the value of Cves.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetCves(val []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) {
+	s.Cves = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetLine(val string) {
+	s.Line = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetName(val NilString) {
+	s.Name = val
+}
+
+// SetSaid sets the value of Said.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetSaid(val NilString) {
+	s.Said = val
+}
+
+// SetState sets the value of State.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetState(val FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) {
+	s.State = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItem) SetVersion(val string) {
+	s.Version = val
+}
+
+type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem struct {
+	Cve string `json:"cve"`
+	// Listed = the catalogue holds it and its record names the product: Vedette's normal check compares
+	// the version with its ranges; not_held = the catalogue does not hold it (yet); other_product = its
+	// record names other products only, so it was dropped.
+	State FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState `json:"state"`
+}
+
+// GetCve returns the value of Cve.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) GetCve() string {
+	return s.Cve
+}
+
+// GetState returns the value of State.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) GetState() FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState {
+	return s.State
+}
+
+// SetCve sets the value of Cve.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) SetCve(val string) {
+	s.Cve = val
+}
+
+// SetState sets the value of State.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem) SetState(val FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) {
+	s.State = val
+}
+
+// Listed = the catalogue holds it and its record names the product: Vedette's normal check compares
+// the version with its ranges; not_held = the catalogue does not hold it (yet); other_product = its
+// record names other products only, so it was dropped.
+type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState string
+
+const (
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed       FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState = "listed"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld      FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState = "not_held"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState = "other_product"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState values.
+func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) AllValues() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState {
+	return []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState{
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState(data) {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateListed
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateNotHeld
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemStateOtherProduct
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed
+// = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD
+// product name is in NVD's CPE dictionary and is kept for the product: every line of it is compared
+// under that name too (only opens findings, labelled as the AI's, undone by Not this product);
+// compared = the AI named a name Vedette already compared the line under; unknown = the AI named no
+// product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing
+// was kept; already_linked = the AI linked this version to the name in said, but an earlier check
+// already linked the product to the name in name, which stays: a later answer never replaces or closes
+// what the first link opened.
+type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState string
+
+const (
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting         FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "waiting"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed          FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "failed"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked          FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "linked"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared        FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "compared"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown         FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "unknown"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "not_in_dictionary"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked   FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "already_linked"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState values.
+func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) AllValues() []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState {
+	return []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState{
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState(data) {
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateWaiting
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateFailed
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateLinked
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // True: only ignored devices (the Ignored devices tab); default false: none of them.
 type FindingsGetFindingsDevicesIgnored string
 
@@ -109708,7 +109999,8 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -109848,7 +110140,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixChann
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind string
 
 const (
@@ -109858,6 +110151,7 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindFeatureUpdate FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "feature_update"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "restart"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "none_yet"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "end_of_life"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind = "unknown"
 )
 
@@ -109870,6 +110164,7 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind) Al
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindFeatureUpdate,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown,
 	}
 }
@@ -109888,6 +110183,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind) 
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown:
 		return []byte(s), nil
@@ -109916,6 +110213,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKind)
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindNoneYet
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFixKindUnknown
@@ -110604,7 +110904,8 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -110744,7 +111045,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFixChannel) UnmarshalTex
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind string
 
 const (
@@ -110754,6 +111056,7 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindFeatureUpdate FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind = "feature_update"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindRestart       FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind = "restart"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet       FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind = "none_yet"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife     FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind = "end_of_life"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown       FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind = "unknown"
 )
 
@@ -110766,6 +111069,7 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) AllValues() []Find
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindFeatureUpdate,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindRestart,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown,
 	}
 }
@@ -110784,6 +111088,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) MarshalText() ([
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown:
 		return []byte(s), nil
@@ -110812,6 +111118,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKind) UnmarshalText(d
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFixKindUnknown
@@ -110866,7 +111175,8 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -111006,7 +111316,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixChannel) Unma
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind string
 
 const (
@@ -111016,6 +111327,7 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindFeatureUpdate FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "feature_update"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart       FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "restart"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet       FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "none_yet"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife     FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "end_of_life"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown       FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind = "unknown"
 )
 
@@ -111028,6 +111340,7 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) AllValues(
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindFeatureUpdate,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown,
 	}
 }
@@ -111046,6 +111359,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) MarshalT
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown:
 		return []byte(s), nil
@@ -111074,6 +111389,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKind) Unmarsh
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItemFixKindUnknown
@@ -112455,7 +112773,8 @@ type FindingsGetFindingsFixesOKItemsItemFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsFixesOKItemsItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -112595,7 +112914,8 @@ func (s *FindingsGetFindingsFixesOKItemsItemFixChannel) UnmarshalText(data []byt
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsFixesOKItemsItemFixKind string
 
 const (
@@ -112605,6 +112925,7 @@ const (
 	FindingsGetFindingsFixesOKItemsItemFixKindFeatureUpdate FindingsGetFindingsFixesOKItemsItemFixKind = "feature_update"
 	FindingsGetFindingsFixesOKItemsItemFixKindRestart       FindingsGetFindingsFixesOKItemsItemFixKind = "restart"
 	FindingsGetFindingsFixesOKItemsItemFixKindNoneYet       FindingsGetFindingsFixesOKItemsItemFixKind = "none_yet"
+	FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife     FindingsGetFindingsFixesOKItemsItemFixKind = "end_of_life"
 	FindingsGetFindingsFixesOKItemsItemFixKindUnknown       FindingsGetFindingsFixesOKItemsItemFixKind = "unknown"
 )
 
@@ -112617,6 +112938,7 @@ func (FindingsGetFindingsFixesOKItemsItemFixKind) AllValues() []FindingsGetFindi
 		FindingsGetFindingsFixesOKItemsItemFixKindFeatureUpdate,
 		FindingsGetFindingsFixesOKItemsItemFixKindRestart,
 		FindingsGetFindingsFixesOKItemsItemFixKindNoneYet,
+		FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife,
 		FindingsGetFindingsFixesOKItemsItemFixKindUnknown,
 	}
 }
@@ -112635,6 +112957,8 @@ func (s FindingsGetFindingsFixesOKItemsItemFixKind) MarshalText() ([]byte, error
 	case FindingsGetFindingsFixesOKItemsItemFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsFixesOKItemsItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsFixesOKItemsItemFixKindUnknown:
 		return []byte(s), nil
@@ -112663,6 +112987,9 @@ func (s *FindingsGetFindingsFixesOKItemsItemFixKind) UnmarshalText(data []byte) 
 		return nil
 	case FindingsGetFindingsFixesOKItemsItemFixKindNoneYet:
 		*s = FindingsGetFindingsFixesOKItemsItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife:
+		*s = FindingsGetFindingsFixesOKItemsItemFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsFixesOKItemsItemFixKindUnknown:
 		*s = FindingsGetFindingsFixesOKItemsItemFixKindUnknown
@@ -113620,7 +113947,8 @@ type FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -113760,7 +114088,8 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixChannel) Unmarsh
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind string
 
 const (
@@ -113770,6 +114099,7 @@ const (
 	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindFeatureUpdate FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "feature_update"
 	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart       FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "restart"
 	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet       FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "none_yet"
+	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife     FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "end_of_life"
 	FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown       FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind = "unknown"
 )
 
@@ -113782,6 +114112,7 @@ func (FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) AllValues() [
 		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindFeatureUpdate,
 		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart,
 		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet,
+		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife,
 		FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown,
 	}
 }
@@ -113800,6 +114131,8 @@ func (s FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) MarshalText
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown:
 		return []byte(s), nil
@@ -113828,6 +114161,9 @@ func (s *FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKind) UnmarshalT
 		return nil
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown:
 		*s = FindingsGetFindingsFixesOKItemsItemItemsItemRestItemFixKindUnknown
@@ -119344,8 +119680,9 @@ type FindingsGetFindingsIDOKKnownVersion struct {
 	SeenAt NilDateTime `json:"seen_at"`
 	// Display name of the software the finding was matched on.
 	Software string `json:"software"`
-	// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on
-	// the network (LLDP), a network scan, or a person on the Devices page.
+	// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on
+	// the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the
+	// Devices page.
 	Source  FindingsGetFindingsIDOKKnownVersionSource `json:"source"`
 	Version string                                    `json:"version"`
 }
@@ -119390,8 +119727,9 @@ func (s *FindingsGetFindingsIDOKKnownVersion) SetVersion(val string) {
 	s.Version = val
 }
 
-// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on
-// the network (LLDP), a network scan, or a person on the Devices page.
+// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on
+// the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the
+// Devices page.
 type FindingsGetFindingsIDOKKnownVersionSource string
 
 const (
@@ -123745,7 +124083,8 @@ type FindingsGetFindingsIDViewOKFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsIDViewOKFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -123885,7 +124224,8 @@ func (s *FindingsGetFindingsIDViewOKFixChannel) UnmarshalText(data []byte) error
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsIDViewOKFixKind string
 
 const (
@@ -123895,6 +124235,7 @@ const (
 	FindingsGetFindingsIDViewOKFixKindFeatureUpdate FindingsGetFindingsIDViewOKFixKind = "feature_update"
 	FindingsGetFindingsIDViewOKFixKindRestart       FindingsGetFindingsIDViewOKFixKind = "restart"
 	FindingsGetFindingsIDViewOKFixKindNoneYet       FindingsGetFindingsIDViewOKFixKind = "none_yet"
+	FindingsGetFindingsIDViewOKFixKindEndOfLife     FindingsGetFindingsIDViewOKFixKind = "end_of_life"
 	FindingsGetFindingsIDViewOKFixKindUnknown       FindingsGetFindingsIDViewOKFixKind = "unknown"
 )
 
@@ -123907,6 +124248,7 @@ func (FindingsGetFindingsIDViewOKFixKind) AllValues() []FindingsGetFindingsIDVie
 		FindingsGetFindingsIDViewOKFixKindFeatureUpdate,
 		FindingsGetFindingsIDViewOKFixKindRestart,
 		FindingsGetFindingsIDViewOKFixKindNoneYet,
+		FindingsGetFindingsIDViewOKFixKindEndOfLife,
 		FindingsGetFindingsIDViewOKFixKindUnknown,
 	}
 }
@@ -123925,6 +124267,8 @@ func (s FindingsGetFindingsIDViewOKFixKind) MarshalText() ([]byte, error) {
 	case FindingsGetFindingsIDViewOKFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKFixKindUnknown:
 		return []byte(s), nil
@@ -123953,6 +124297,9 @@ func (s *FindingsGetFindingsIDViewOKFixKind) UnmarshalText(data []byte) error {
 		return nil
 	case FindingsGetFindingsIDViewOKFixKindNoneYet:
 		*s = FindingsGetFindingsIDViewOKFixKindNoneYet
+		return nil
+	case FindingsGetFindingsIDViewOKFixKindEndOfLife:
+		*s = FindingsGetFindingsIDViewOKFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsIDViewOKFixKindUnknown:
 		*s = FindingsGetFindingsIDViewOKFixKindUnknown
@@ -130240,7 +130587,8 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -130380,7 +130728,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixChannel) 
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind string
 
 const (
@@ -130390,6 +130739,7 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindFeatureUpdate FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "feature_update"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "restart"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "none_yet"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "end_of_life"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind = "unknown"
 )
 
@@ -130402,6 +130752,7 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) AllVal
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindFeatureUpdate,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown,
 	}
 }
@@ -130420,6 +130771,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) Mars
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown:
 		return []byte(s), nil
@@ -130448,6 +130801,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKind) Unm
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindNoneYet
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFixKindUnknown
@@ -131136,7 +131492,8 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsOverviewOKFirstItemBlockFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -131276,7 +131633,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFixChannel) UnmarshalText(da
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsOverviewOKFirstItemBlockFixKind string
 
 const (
@@ -131286,6 +131644,7 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockFixKindFeatureUpdate FindingsGetFindingsOverviewOKFirstItemBlockFixKind = "feature_update"
 	FindingsGetFindingsOverviewOKFirstItemBlockFixKindRestart       FindingsGetFindingsOverviewOKFirstItemBlockFixKind = "restart"
 	FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet       FindingsGetFindingsOverviewOKFirstItemBlockFixKind = "none_yet"
+	FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife     FindingsGetFindingsOverviewOKFirstItemBlockFixKind = "end_of_life"
 	FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown       FindingsGetFindingsOverviewOKFirstItemBlockFixKind = "unknown"
 )
 
@@ -131298,6 +131657,7 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockFixKind) AllValues() []Findings
 		FindingsGetFindingsOverviewOKFirstItemBlockFixKindFeatureUpdate,
 		FindingsGetFindingsOverviewOKFirstItemBlockFixKindRestart,
 		FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet,
+		FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife,
 		FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown,
 	}
 }
@@ -131316,6 +131676,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFixKind) MarshalText() ([]byt
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown:
 		return []byte(s), nil
@@ -131344,6 +131706,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFixKind) UnmarshalText(data 
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindNoneYet
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFixKindUnknown
@@ -131398,7 +131763,8 @@ type FindingsGetFindingsOverviewOKFirstItemBlockRestItemFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -131538,7 +131904,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixChannel) Unmarsha
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind string
 
 const (
@@ -131548,6 +131915,7 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindFeatureUpdate FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "feature_update"
 	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart       FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "restart"
 	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet       FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "none_yet"
+	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife     FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "end_of_life"
 	FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown       FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind = "unknown"
 )
 
@@ -131560,6 +131928,7 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) AllValues() []
 		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindFeatureUpdate,
 		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart,
 		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet,
+		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife,
 		FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown,
 	}
 }
@@ -131578,6 +131947,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) MarshalText(
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown:
 		return []byte(s), nil
@@ -131606,6 +131977,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKind) UnmarshalTe
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindNoneYet
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindEndOfLife
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockRestItemFixKindUnknown
@@ -133626,21 +134000,38 @@ func (s *FindingsGetFindingsOverviewOKPossibleDistroWaitingItemPackagesItem) Set
 	s.Name = val
 }
 
-// One software line with no version: one item ("add its version"), never one possible CVE per CVE its
-// version would decide. Derived when read, nothing stored.
+// One software line waiting for its version (or a Windows line for its monthly update revision): one
+// item ("add its version"), never one possible CVE per CVE its version would decide. Derived when
+// read, nothing stored.
 type FindingsGetFindingsOverviewOKPossibleVersionWaitingItem struct {
+	// Windows_revision: the build the line states ("10.0.26100"); empty otherwise.
+	Build string `json:"build"`
 	// The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not
 	// in possible, its causes, the device badge or the audit).
 	Count  int                                                           `json:"count"`
 	Device FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevice `json:"device"`
-	// Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV's
-	// first, then VulnCheck KEV's, each by id; empty when none.
+	// Of count, the exploited CVEs whose rows list every version of the product as affected
+	// (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then
+	// VulnCheck KEV's, each by id; empty when none.
 	EveryVersion []string `json:"every_version"`
 	// How many of count are on an exploited list.
 	Exploited int `json:"exploited"`
+	// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+	// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+	// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+	// gives the full build.
+	Reason FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason `json:"reason"`
+	// Windows_revision: the release the build is ("Windows 11 24H2"), or its client and its server release
+	// when the read cannot tell them apart; empty otherwise or when Vedette knows none.
+	Releases []string `json:"releases"`
 	// The line with no version (version null); null for the device's own firmware, whose version is set on
 	// the device.
 	Software NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware `json:"software"`
+}
+
+// GetBuild returns the value of Build.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetBuild() string {
+	return s.Build
 }
 
 // GetCount returns the value of Count.
@@ -133663,9 +134054,24 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetExploited()
 	return s.Exploited
 }
 
+// GetReason returns the value of Reason.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetReason() FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason {
+	return s.Reason
+}
+
+// GetReleases returns the value of Releases.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetReleases() []string {
+	return s.Releases
+}
+
 // GetSoftware returns the value of Software.
 func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) GetSoftware() NilFindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware {
 	return s.Software
+}
+
+// SetBuild sets the value of Build.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetBuild(val string) {
+	s.Build = val
 }
 
 // SetCount sets the value of Count.
@@ -133686,6 +134092,16 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetEveryVersio
 // SetExploited sets the value of Exploited.
 func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetExploited(val int) {
 	s.Exploited = val
+}
+
+// SetReason sets the value of Reason.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetReason(val FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) {
+	s.Reason = val
+}
+
+// SetReleases sets the value of Releases.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItem) SetReleases(val []string) {
+	s.Releases = val
 }
 
 // SetSoftware sets the value of Software.
@@ -134511,6 +134927,51 @@ func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemDevicePublicKind
 	}
 }
 
+// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+// gives the full build.
+type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason string
+
+const (
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion         FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason = "version"
+	FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason = "windows_revision"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason values.
+func (FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) AllValues() []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason {
+	return []FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason{
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion,
+		FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReason(data) {
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonVersion
+		return nil
+	case FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision:
+		*s = FindingsGetFindingsOverviewOKPossibleVersionWaitingItemReasonWindowsRevision
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type FindingsGetFindingsOverviewOKPossibleVersionWaitingItemSoftware struct {
 	// The software line of the device (inventory).
 	ID string `json:"id"`
@@ -134572,13 +135033,16 @@ type FindingsGetFindingsPossibleAuditOKGroupsItem struct {
 	// every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 	// product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 	// version typed on the line decides it). version_from_network: only a version read from the network,
-	// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-	// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-	// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-	// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-	// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-	// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-	// security data of that distribution).
+	// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+	// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+	// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+	// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+	// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+	// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+	// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+	// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+	// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+	// distribution).
 	Reason FindingsGetFindingsPossibleAuditOKGroupsItemReason `json:"reason"`
 }
 
@@ -134616,13 +135080,16 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItem) SetReason(val FindingsGet
 // every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 // product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 // version typed on the line decides it). version_from_network: only a version read from the network,
-// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-// security data of that distribution).
+// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+// distribution).
 type FindingsGetFindingsPossibleAuditOKGroupsItemReason string
 
 const (
@@ -134648,6 +135115,7 @@ const (
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonUnparsedVendorText      FindingsGetFindingsPossibleAuditOKGroupsItemReason = "unparsed_vendor_text"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonAiUnsure                FindingsGetFindingsPossibleAuditOKGroupsItemReason = "ai_unsure"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork      FindingsGetFindingsPossibleAuditOKGroupsItemReason = "version_from_network"
+	FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel       FindingsGetFindingsPossibleAuditOKGroupsItemReason = "windows_patch_level"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed         FindingsGetFindingsPossibleAuditOKGroupsItemReason = "distro_not_listed"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherPackages     FindingsGetFindingsPossibleAuditOKGroupsItemReason = "distro_other_packages"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherReleases     FindingsGetFindingsPossibleAuditOKGroupsItemReason = "distro_other_releases"
@@ -134681,6 +135149,7 @@ func (FindingsGetFindingsPossibleAuditOKGroupsItemReason) AllValues() []Findings
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonUnparsedVendorText,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonAiUnsure,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork,
+		FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherPackages,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroOtherReleases,
@@ -134736,6 +135205,8 @@ func (s FindingsGetFindingsPossibleAuditOKGroupsItemReason) MarshalText() ([]byt
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonAiUnsure:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed:
 		return []byte(s), nil
@@ -134822,6 +135293,9 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) UnmarshalText(data 
 		return nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonVersionFromNetwork
+		return nil
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonWindowsPatchLevel
 		return nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonDistroNotListed
@@ -135636,21 +136110,38 @@ func (s *FindingsGetFindingsPossibleOKCountsDistroWaitingItemPackagesItem) SetNa
 	s.Name = val
 }
 
-// One software line with no version: one item ("add its version"), never one possible CVE per CVE its
-// version would decide. Derived when read, nothing stored.
+// One software line waiting for its version (or a Windows line for its monthly update revision): one
+// item ("add its version"), never one possible CVE per CVE its version would decide. Derived when
+// read, nothing stored.
 type FindingsGetFindingsPossibleOKCountsVersionWaitingItem struct {
+	// Windows_revision: the build the line states ("10.0.26100"); empty otherwise.
+	Build string `json:"build"`
 	// The CVEs the line's version would decide, each once: none of them is a possible CVE of its own (not
 	// in possible, its causes, the device badge or the audit).
 	Count  int                                                         `json:"count"`
 	Device FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevice `json:"device"`
-	// Of count, the exploited CVEs whose rows list every version of the product as affected: CISA KEV's
-	// first, then VulnCheck KEV's, each by id; empty when none.
+	// Of count, the exploited CVEs whose rows list every version of the product as affected
+	// (windows_revision: every exploited CVE of count, which the revision decides): CISA KEV's first, then
+	// VulnCheck KEV's, each by id; empty when none.
 	EveryVersion []string `json:"every_version"`
 	// How many of count are on an exploited list.
 	Exploited int `json:"exploited"`
+	// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+	// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+	// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+	// gives the full build.
+	Reason FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason `json:"reason"`
+	// Windows_revision: the release the build is ("Windows 11 24H2"), or its client and its server release
+	// when the read cannot tell them apart; empty otherwise or when Vedette knows none.
+	Releases []string `json:"releases"`
 	// The line with no version (version null); null for the device's own firmware, whose version is set on
 	// the device.
 	Software NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware `json:"software"`
+}
+
+// GetBuild returns the value of Build.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetBuild() string {
+	return s.Build
 }
 
 // GetCount returns the value of Count.
@@ -135673,9 +136164,24 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetExploited() i
 	return s.Exploited
 }
 
+// GetReason returns the value of Reason.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetReason() FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason {
+	return s.Reason
+}
+
+// GetReleases returns the value of Releases.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetReleases() []string {
+	return s.Releases
+}
+
 // GetSoftware returns the value of Software.
 func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) GetSoftware() NilFindingsGetFindingsPossibleOKCountsVersionWaitingItemSoftware {
 	return s.Software
+}
+
+// SetBuild sets the value of Build.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetBuild(val string) {
+	s.Build = val
 }
 
 // SetCount sets the value of Count.
@@ -135696,6 +136202,16 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetEveryVersion(
 // SetExploited sets the value of Exploited.
 func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetExploited(val int) {
 	s.Exploited = val
+}
+
+// SetReason sets the value of Reason.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetReason(val FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) {
+	s.Reason = val
+}
+
+// SetReleases sets the value of Releases.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItem) SetReleases(val []string) {
+	s.Releases = val
 }
 
 // SetSoftware sets the value of Software.
@@ -136515,6 +137031,51 @@ func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKind) 
 		return nil
 	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain:
 		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemDevicePublicKindDomain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What the line waits for: version, it has none; windows_revision, a Windows line whose build a
+// network read gave without its monthly update revision ("10.0.26100"): every Windows fix is stated by
+// that revision, so no CVE that reaches the line is decided either way until the agent or a person
+// gives the full build.
+type FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason string
+
+const (
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion         FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason = "version"
+	FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason = "windows_revision"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason values.
+func (FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) AllValues() []FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason {
+	return []FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason{
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion,
+		FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKCountsVersionWaitingItemReason(data) {
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonVersion
+		return nil
+	case FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision:
+		*s = FindingsGetFindingsPossibleOKCountsVersionWaitingItemReasonWindowsRevision
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -138862,6 +139423,7 @@ const (
 	FindingsGetFindingsPossibleOKItemsItemDeferredKindFeatureUpdate FindingsGetFindingsPossibleOKItemsItemDeferredKind = "feature_update"
 	FindingsGetFindingsPossibleOKItemsItemDeferredKindRestart       FindingsGetFindingsPossibleOKItemsItemDeferredKind = "restart"
 	FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet       FindingsGetFindingsPossibleOKItemsItemDeferredKind = "none_yet"
+	FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife     FindingsGetFindingsPossibleOKItemsItemDeferredKind = "end_of_life"
 	FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown       FindingsGetFindingsPossibleOKItemsItemDeferredKind = "unknown"
 )
 
@@ -138874,6 +139436,7 @@ func (FindingsGetFindingsPossibleOKItemsItemDeferredKind) AllValues() []Findings
 		FindingsGetFindingsPossibleOKItemsItemDeferredKindFeatureUpdate,
 		FindingsGetFindingsPossibleOKItemsItemDeferredKindRestart,
 		FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet,
+		FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife,
 		FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown,
 	}
 }
@@ -138892,6 +139455,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemDeferredKind) MarshalText() ([]byt
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown:
 		return []byte(s), nil
@@ -138920,6 +139485,9 @@ func (s *FindingsGetFindingsPossibleOKItemsItemDeferredKind) UnmarshalText(data 
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet:
 		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindNoneYet
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife:
+		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindEndOfLife
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown:
 		*s = FindingsGetFindingsPossibleOKItemsItemDeferredKindUnknown
@@ -140228,13 +140796,16 @@ type FindingsGetFindingsPossibleOKItemsItemUndecided struct {
 	// every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 	// product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 	// version typed on the line decides it). version_from_network: only a version read from the network,
-	// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-	// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-	// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-	// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-	// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-	// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-	// security data of that distribution).
+	// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+	// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+	// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+	// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+	// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+	// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+	// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+	// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+	// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+	// distribution).
 	Reason FindingsGetFindingsPossibleOKItemsItemUndecidedReason `json:"reason"`
 	// Up to 500 characters of advisory text the box could not read as ranges.
 	Text OptString `json:"text"`
@@ -140286,13 +140857,16 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecided) SetURL(val OptString) 
 // every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 // product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 // version typed on the line decides it). version_from_network: only a version read from the network,
-// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-// security data of that distribution).
+// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+// distribution).
 type FindingsGetFindingsPossibleOKItemsItemUndecidedReason string
 
 const (
@@ -140318,6 +140892,7 @@ const (
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonUnparsedVendorText      FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "unparsed_vendor_text"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonAiUnsure                FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "ai_unsure"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork      FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "version_from_network"
+	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel       FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "windows_patch_level"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed         FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "distro_not_listed"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherPackages     FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "distro_other_packages"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherReleases     FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "distro_other_releases"
@@ -140351,6 +140926,7 @@ func (FindingsGetFindingsPossibleOKItemsItemUndecidedReason) AllValues() []Findi
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonUnparsedVendorText,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonAiUnsure,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork,
+		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherPackages,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroOtherReleases,
@@ -140406,6 +140982,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemUndecidedReason) MarshalText() ([]
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonAiUnsure:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed:
 		return []byte(s), nil
@@ -140492,6 +141070,9 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecidedReason) UnmarshalText(da
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonVersionFromNetwork
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonWindowsPatchLevel
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonDistroNotListed
@@ -144451,6 +145032,7 @@ const (
 	FindingsGetFindingsReviewOKItemsItemDeferredKindFeatureUpdate FindingsGetFindingsReviewOKItemsItemDeferredKind = "feature_update"
 	FindingsGetFindingsReviewOKItemsItemDeferredKindRestart       FindingsGetFindingsReviewOKItemsItemDeferredKind = "restart"
 	FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet       FindingsGetFindingsReviewOKItemsItemDeferredKind = "none_yet"
+	FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife     FindingsGetFindingsReviewOKItemsItemDeferredKind = "end_of_life"
 	FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown       FindingsGetFindingsReviewOKItemsItemDeferredKind = "unknown"
 )
 
@@ -144463,6 +145045,7 @@ func (FindingsGetFindingsReviewOKItemsItemDeferredKind) AllValues() []FindingsGe
 		FindingsGetFindingsReviewOKItemsItemDeferredKindFeatureUpdate,
 		FindingsGetFindingsReviewOKItemsItemDeferredKindRestart,
 		FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet,
+		FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife,
 		FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown,
 	}
 }
@@ -144481,6 +145064,8 @@ func (s FindingsGetFindingsReviewOKItemsItemDeferredKind) MarshalText() ([]byte,
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindRestart:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown:
 		return []byte(s), nil
@@ -144509,6 +145094,9 @@ func (s *FindingsGetFindingsReviewOKItemsItemDeferredKind) UnmarshalText(data []
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet:
 		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindNoneYet
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife:
+		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindEndOfLife
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown:
 		*s = FindingsGetFindingsReviewOKItemsItemDeferredKindUnknown
@@ -145817,13 +146405,16 @@ type FindingsGetFindingsReviewOKItemsItemUndecided struct {
 	// every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 	// product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 	// version typed on the line decides it). version_from_network: only a version read from the network,
-	// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-	// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-	// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-	// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-	// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-	// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-	// security data of that distribution).
+	// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+	// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+	// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+	// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+	// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+	// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+	// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+	// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+	// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+	// distribution).
 	Reason FindingsGetFindingsReviewOKItemsItemUndecidedReason `json:"reason"`
 	// Up to 500 characters of advisory text the box could not read as ranges.
 	Text OptString `json:"text"`
@@ -145875,13 +146466,16 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecided) SetURL(val OptString) {
 // every_version: the line has no version Vedette can read and the CVE's rows list every version of the
 // product as affected, so only whether it runs there is missing (an affected answer confirms it; a
 // version typed on the line decides it). version_from_network: only a version read from the network,
-// which a CVE on no exploited list is not compared with. ranges_of_other_cves: the advisory page is
-// about several CVEs and states ranges only under other CVEs, none in what it says of this one. The
-// distribution's silence on its own package (cause distro_silent): distro_not_listed (no row of the
-// CVE), distro_triage (the distribution states it is still triaging the CVE for this package and
-// release), distro_other_packages (rows for other packages only), distro_other_releases (rows for
-// other releases only), distro_other_build (its row is about another build), distro_no_data (no
-// security data of that distribution).
+// which a CVE on no exploited list is not compared with. windows_patch_level: a Windows line read from
+// the network with its build and no monthly update revision ("10.0.26100"), which no Windows fix is
+// stated without: never a finding or a proof, counted in its line's version_waiting entry (reason
+// windows_revision) instead of listed. ranges_of_other_cves: the advisory page is about several CVEs
+// and states ranges only under other CVEs, none in what it says of this one. The distribution's
+// silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE),
+// distro_triage (the distribution states it is still triaging the CVE for this package and release),
+// distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases
+// only), distro_other_build (its row is about another build), distro_no_data (no security data of that
+// distribution).
 type FindingsGetFindingsReviewOKItemsItemUndecidedReason string
 
 const (
@@ -145907,6 +146501,7 @@ const (
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonUnparsedVendorText      FindingsGetFindingsReviewOKItemsItemUndecidedReason = "unparsed_vendor_text"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonAiUnsure                FindingsGetFindingsReviewOKItemsItemUndecidedReason = "ai_unsure"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork      FindingsGetFindingsReviewOKItemsItemUndecidedReason = "version_from_network"
+	FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel       FindingsGetFindingsReviewOKItemsItemUndecidedReason = "windows_patch_level"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed         FindingsGetFindingsReviewOKItemsItemUndecidedReason = "distro_not_listed"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherPackages     FindingsGetFindingsReviewOKItemsItemUndecidedReason = "distro_other_packages"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherReleases     FindingsGetFindingsReviewOKItemsItemUndecidedReason = "distro_other_releases"
@@ -145940,6 +146535,7 @@ func (FindingsGetFindingsReviewOKItemsItemUndecidedReason) AllValues() []Finding
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonUnparsedVendorText,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonAiUnsure,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork,
+		FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherPackages,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroOtherReleases,
@@ -145995,6 +146591,8 @@ func (s FindingsGetFindingsReviewOKItemsItemUndecidedReason) MarshalText() ([]by
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonAiUnsure:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed:
 		return []byte(s), nil
@@ -146081,6 +146679,9 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) UnmarshalText(data
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonVersionFromNetwork
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel:
+		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonWindowsPatchLevel
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonDistroNotListed
@@ -149980,8 +150581,9 @@ type FindingsPostFindingsIDAiOKKnownVersion struct {
 	SeenAt NilDateTime `json:"seen_at"`
 	// Display name of the software the finding was matched on.
 	Software string `json:"software"`
-	// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on
-	// the network (LLDP), a network scan, or a person on the Devices page.
+	// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on
+	// the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the
+	// Devices page.
 	Source  FindingsPostFindingsIDAiOKKnownVersionSource `json:"source"`
 	Version string                                       `json:"version"`
 }
@@ -150026,8 +150628,9 @@ func (s *FindingsPostFindingsIDAiOKKnownVersion) SetVersion(val string) {
 	s.Version = val
 }
 
-// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on
-// the network (LLDP), a network scan, or a person on the Devices page.
+// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on
+// the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the
+// Devices page.
 type FindingsPostFindingsIDAiOKKnownVersionSource string
 
 const (
@@ -155031,8 +155634,9 @@ type FindingsPostFindingsIDAppliedOKKnownVersion struct {
 	SeenAt NilDateTime `json:"seen_at"`
 	// Display name of the software the finding was matched on.
 	Software string `json:"software"`
-	// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on
-	// the network (LLDP), a network scan, or a person on the Devices page.
+	// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on
+	// the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the
+	// Devices page.
 	Source  FindingsPostFindingsIDAppliedOKKnownVersionSource `json:"source"`
 	Version string                                            `json:"version"`
 }
@@ -155077,8 +155681,9 @@ func (s *FindingsPostFindingsIDAppliedOKKnownVersion) SetVersion(val string) {
 	s.Version = val
 }
 
-// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement on
-// the network (LLDP), a network scan, or a person on the Devices page.
+// Who gave the version: the device's agent, its answer to Vedette's SNMP read, its own statement (on
+// the network over LLDP, or its answer to the box's IPP question), a network scan, or a person on the
+// Devices page.
 type FindingsPostFindingsIDAppliedOKKnownVersionSource string
 
 const (
@@ -159586,7 +160191,8 @@ type FindingsPostFindingsIDReopenOKFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsPostFindingsIDReopenOKFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -159726,7 +160332,8 @@ func (s *FindingsPostFindingsIDReopenOKFixChannel) UnmarshalText(data []byte) er
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsPostFindingsIDReopenOKFixKind string
 
 const (
@@ -159736,6 +160343,7 @@ const (
 	FindingsPostFindingsIDReopenOKFixKindFeatureUpdate FindingsPostFindingsIDReopenOKFixKind = "feature_update"
 	FindingsPostFindingsIDReopenOKFixKindRestart       FindingsPostFindingsIDReopenOKFixKind = "restart"
 	FindingsPostFindingsIDReopenOKFixKindNoneYet       FindingsPostFindingsIDReopenOKFixKind = "none_yet"
+	FindingsPostFindingsIDReopenOKFixKindEndOfLife     FindingsPostFindingsIDReopenOKFixKind = "end_of_life"
 	FindingsPostFindingsIDReopenOKFixKindUnknown       FindingsPostFindingsIDReopenOKFixKind = "unknown"
 )
 
@@ -159748,6 +160356,7 @@ func (FindingsPostFindingsIDReopenOKFixKind) AllValues() []FindingsPostFindingsI
 		FindingsPostFindingsIDReopenOKFixKindFeatureUpdate,
 		FindingsPostFindingsIDReopenOKFixKindRestart,
 		FindingsPostFindingsIDReopenOKFixKindNoneYet,
+		FindingsPostFindingsIDReopenOKFixKindEndOfLife,
 		FindingsPostFindingsIDReopenOKFixKindUnknown,
 	}
 }
@@ -159766,6 +160375,8 @@ func (s FindingsPostFindingsIDReopenOKFixKind) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDReopenOKFixKindRestart:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKFixKindUnknown:
 		return []byte(s), nil
@@ -159794,6 +160405,9 @@ func (s *FindingsPostFindingsIDReopenOKFixKind) UnmarshalText(data []byte) error
 		return nil
 	case FindingsPostFindingsIDReopenOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDReopenOKFixKindNoneYet
+		return nil
+	case FindingsPostFindingsIDReopenOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDReopenOKFixKindEndOfLife
 		return nil
 	case FindingsPostFindingsIDReopenOKFixKindUnknown:
 		*s = FindingsPostFindingsIDReopenOKFixKindUnknown
@@ -164924,7 +165538,8 @@ type FindingsPostFindingsIDUnverifyOKFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsPostFindingsIDUnverifyOKFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -165064,7 +165679,8 @@ func (s *FindingsPostFindingsIDUnverifyOKFixChannel) UnmarshalText(data []byte) 
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsPostFindingsIDUnverifyOKFixKind string
 
 const (
@@ -165074,6 +165690,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKFixKindFeatureUpdate FindingsPostFindingsIDUnverifyOKFixKind = "feature_update"
 	FindingsPostFindingsIDUnverifyOKFixKindRestart       FindingsPostFindingsIDUnverifyOKFixKind = "restart"
 	FindingsPostFindingsIDUnverifyOKFixKindNoneYet       FindingsPostFindingsIDUnverifyOKFixKind = "none_yet"
+	FindingsPostFindingsIDUnverifyOKFixKindEndOfLife     FindingsPostFindingsIDUnverifyOKFixKind = "end_of_life"
 	FindingsPostFindingsIDUnverifyOKFixKindUnknown       FindingsPostFindingsIDUnverifyOKFixKind = "unknown"
 )
 
@@ -165086,6 +165703,7 @@ func (FindingsPostFindingsIDUnverifyOKFixKind) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDUnverifyOKFixKindFeatureUpdate,
 		FindingsPostFindingsIDUnverifyOKFixKindRestart,
 		FindingsPostFindingsIDUnverifyOKFixKindNoneYet,
+		FindingsPostFindingsIDUnverifyOKFixKindEndOfLife,
 		FindingsPostFindingsIDUnverifyOKFixKindUnknown,
 	}
 }
@@ -165104,6 +165722,8 @@ func (s FindingsPostFindingsIDUnverifyOKFixKind) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDUnverifyOKFixKindRestart:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKFixKindUnknown:
 		return []byte(s), nil
@@ -165132,6 +165752,9 @@ func (s *FindingsPostFindingsIDUnverifyOKFixKind) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDUnverifyOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDUnverifyOKFixKindNoneYet
+		return nil
+	case FindingsPostFindingsIDUnverifyOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDUnverifyOKFixKindEndOfLife
 		return nil
 	case FindingsPostFindingsIDUnverifyOKFixKindUnknown:
 		*s = FindingsPostFindingsIDUnverifyOKFixKindUnknown
@@ -170248,7 +170871,8 @@ type FindingsPostFindingsIDVerifyOKFix struct {
 	// number) or build `version`; feature_update = no update of this release fixes it, move to release
 	// `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 	// still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-	// advisory); unknown = no fix data.
+	// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+	// will come: replace it; unknown = no fix data.
 	Kind FindingsPostFindingsIDVerifyOKFixKind `json:"kind"`
 	// The product the fix is for, as people name it ("OpenSSH").
 	Product string `json:"product"`
@@ -170388,7 +171012,8 @@ func (s *FindingsPostFindingsIDVerifyOKFixChannel) UnmarshalText(data []byte) er
 // number) or build `version`; feature_update = no update of this release fixes it, move to release
 // `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device
 // still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the
-// advisory); unknown = no fix data.
+// advisory); end_of_life = the CVE's exploited list states the product at its end of life, so no fix
+// will come: replace it; unknown = no fix data.
 type FindingsPostFindingsIDVerifyOKFixKind string
 
 const (
@@ -170398,6 +171023,7 @@ const (
 	FindingsPostFindingsIDVerifyOKFixKindFeatureUpdate FindingsPostFindingsIDVerifyOKFixKind = "feature_update"
 	FindingsPostFindingsIDVerifyOKFixKindRestart       FindingsPostFindingsIDVerifyOKFixKind = "restart"
 	FindingsPostFindingsIDVerifyOKFixKindNoneYet       FindingsPostFindingsIDVerifyOKFixKind = "none_yet"
+	FindingsPostFindingsIDVerifyOKFixKindEndOfLife     FindingsPostFindingsIDVerifyOKFixKind = "end_of_life"
 	FindingsPostFindingsIDVerifyOKFixKindUnknown       FindingsPostFindingsIDVerifyOKFixKind = "unknown"
 )
 
@@ -170410,6 +171036,7 @@ func (FindingsPostFindingsIDVerifyOKFixKind) AllValues() []FindingsPostFindingsI
 		FindingsPostFindingsIDVerifyOKFixKindFeatureUpdate,
 		FindingsPostFindingsIDVerifyOKFixKindRestart,
 		FindingsPostFindingsIDVerifyOKFixKindNoneYet,
+		FindingsPostFindingsIDVerifyOKFixKindEndOfLife,
 		FindingsPostFindingsIDVerifyOKFixKindUnknown,
 	}
 }
@@ -170428,6 +171055,8 @@ func (s FindingsPostFindingsIDVerifyOKFixKind) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDVerifyOKFixKindRestart:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKFixKindNoneYet:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKFixKindEndOfLife:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKFixKindUnknown:
 		return []byte(s), nil
@@ -170456,6 +171085,9 @@ func (s *FindingsPostFindingsIDVerifyOKFixKind) UnmarshalText(data []byte) error
 		return nil
 	case FindingsPostFindingsIDVerifyOKFixKindNoneYet:
 		*s = FindingsPostFindingsIDVerifyOKFixKindNoneYet
+		return nil
+	case FindingsPostFindingsIDVerifyOKFixKindEndOfLife:
+		*s = FindingsPostFindingsIDVerifyOKFixKindEndOfLife
 		return nil
 	case FindingsPostFindingsIDVerifyOKFixKindUnknown:
 		*s = FindingsPostFindingsIDVerifyOKFixKindUnknown
@@ -193447,7 +194079,8 @@ type InventoryGetInventoryDevicesIDSourcesOK struct {
 	// What feeds the device when none of the rows does: passive = only heard on the network ("Seen
 	// passively"), manual = only what a person entered ("Added by hand"); null otherwise.
 	Only NilInventoryGetInventoryDevicesIDSourcesOKOnly `json:"only"`
-	// Always three rows: scan, snmp, agent, in this order.
+	// Scan, snmp, agent, in this order, and a fourth, ask, for a device whose type acts as a printer
+	// (asking it about itself, INV-70).
 	Rows []InventoryGetInventoryDevicesIDSourcesOKRowsItem `json:"rows"`
 }
 
@@ -193541,25 +194174,36 @@ type InventoryGetInventoryDevicesIDSourcesOKRowsItem struct {
 	// Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since
 	// the box started; null otherwise (and when cert_changed was decided from the silence alone).
 	Refused NilInventoryGetInventoryDevicesIDSourcesOKRowsItemRefused `json:"refused"`
-	Source  InventoryGetInventoryDevicesIDSourcesOKRowsItemSource     `json:"source"`
-	// Module_off: the module behind the source is off. no_address: the device has no address to send to
-	// (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet
-	// (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read
-	// the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP
-	// settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this
-	// box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by
-	// its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than
-	// three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting
-	// = a token was made for this device and no agent reads it yet; off = a person turned the agent off
-	// for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the
-	// same machine took over. cert_changed: the agent of this device pins a certificate authority the box
-	// no longer has (a reinstall or a data purge made a new one), so it cannot report until it is
-	// installed again: the box heard it refuse the certificate within the last two hours (refused), or the
-	// osquery agent has been silent since before the box's certificate authority began; the button is
-	// show_setup (the token exists) or create_token. unavailable: the module could not say just now. box:
-	// the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP
-	// (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until
-	// they stop ignoring it (no switch, no button).
+	// Ask row: the firmware version as the printer last stated it ("1.23:7FC5"), never verified; null or
+	// absent otherwise.
+	Said   OptNilString                                          `json:"said"`
+	Source InventoryGetInventoryDevicesIDSourcesOKRowsItemSource `json:"source"`
+	// Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the
+	// default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask
+	// it, whatever the switch says (why says which); not_on_link = its address is not on a network of the
+	// box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the
+	// network listener (whose switch governs every question the box asks devices) is off, so nothing is
+	// sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a
+	// minute); working = it answered with a firmware version; no_version = it answered without a firmware
+	// version the box can read; not_answering = the last question got no answer. module_off: the module
+	// behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a
+	// person turned the source off for this device. waiting: on, nothing read yet (scan: the first check
+	// is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP
+	// answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this
+	// device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the
+	// device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the
+	// box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its
+	// own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was
+	// made for this device and no agent reads it yet; off = a person turned the agent off for this device.
+	// never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took
+	// over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a
+	// reinstall or a data purge made a new one), so it cannot report until it is installed again: the box
+	// heard it refuse the certificate within the last two hours (refused), or the osquery agent has been
+	// silent since before the box's certificate authority began; the button is show_setup (the token
+	// exists) or create_token. unavailable: the module could not say just now. box: the Vedette box
+	// itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no
+	// button). ignored: a person ignored the device: the box does not scan or read it until they stop
+	// ignoring it (no switch, no button).
 	State InventoryGetInventoryDevicesIDSourcesOKRowsItemState `json:"state"`
 	// The person's switch of this source for this device (PUT /inventory/devices/{id}/sources); null when
 	// the row has none: SNMP before it is set up, an agent row with no agent (unless it is off), the box
@@ -193570,6 +194214,9 @@ type InventoryGetInventoryDevicesIDSourcesOKRowsItem struct {
 	// when the token is made); administrators only (the tokens list is theirs): null for the other roles,
 	// and on the other rows.
 	Token NilInventoryGetInventoryDevicesIDSourcesOKRowsItemToken `json:"token"`
+	// Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to
+	// never be scanned, not a printer); null or absent otherwise.
+	Why OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy `json:"why"`
 }
 
 // GetAction returns the value of Action.
@@ -193602,6 +194249,11 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) GetRefused() NilInvent
 	return s.Refused
 }
 
+// GetSaid returns the value of Said.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) GetSaid() OptNilString {
+	return s.Said
+}
+
 // GetSource returns the value of Source.
 func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) GetSource() InventoryGetInventoryDevicesIDSourcesOKRowsItemSource {
 	return s.Source
@@ -193620,6 +194272,11 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) GetSwitch() NilInvento
 // GetToken returns the value of Token.
 func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) GetToken() NilInventoryGetInventoryDevicesIDSourcesOKRowsItemToken {
 	return s.Token
+}
+
+// GetWhy returns the value of Why.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) GetWhy() OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy {
+	return s.Why
 }
 
 // SetAction sets the value of Action.
@@ -193652,6 +194309,11 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) SetRefused(val NilInve
 	s.Refused = val
 }
 
+// SetSaid sets the value of Said.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) SetSaid(val OptNilString) {
+	s.Said = val
+}
+
 // SetSource sets the value of Source.
 func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) SetSource(val InventoryGetInventoryDevicesIDSourcesOKRowsItemSource) {
 	s.Source = val
@@ -193672,7 +194334,13 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) SetToken(val NilInvent
 	s.Token = val
 }
 
-// The one button of the row. box_check: the box's own agent reads its packages and ports now (POST
+// SetWhy sets the value of Why.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) SetWhy(val OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) {
+	s.Why = val
+}
+
+// The one button of the row. turn_on_listener: the ask row while the network listener is off (turn the
+// sensor-passive module on). box_check: the box's own agent reads its packages and ports now (POST
 // /inventory/box/check). turn_on_module: the module is off. scan_now: check the device now instead of
 // at the next window. approve: approve the device (SNMP reads approved devices only). set_up: set up
 // SNMP for this device (PUT /inventory/snmp/devices/{id}). check_now: SNMP Check now (POST
@@ -193684,15 +194352,16 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItem) SetToken(val NilInvent
 type InventoryGetInventoryDevicesIDSourcesOKRowsItemAction string
 
 const (
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionTurnOnModule InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "turn_on_module"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionScanNow      InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "scan_now"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionApprove      InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "approve"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionSetUp        InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "set_up"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionCheckNow     InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "check_now"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionCreateToken  InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "create_token"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionShowSetup    InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "show_setup"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionCheck        InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "check"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionBoxCheck     InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "box_check"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionTurnOnModule   InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "turn_on_module"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionScanNow        InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "scan_now"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionApprove        InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "approve"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionSetUp          InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "set_up"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionCheckNow       InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "check_now"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionCreateToken    InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "create_token"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionShowSetup      InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "show_setup"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionCheck          InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "check"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionBoxCheck       InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "box_check"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemActionTurnOnListener InventoryGetInventoryDevicesIDSourcesOKRowsItemAction = "turn_on_listener"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDSourcesOKRowsItemAction values.
@@ -193707,6 +194376,7 @@ func (InventoryGetInventoryDevicesIDSourcesOKRowsItemAction) AllValues() []Inven
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemActionShowSetup,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemActionCheck,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemActionBoxCheck,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemActionTurnOnListener,
 	}
 }
 
@@ -193730,6 +194400,8 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemAction) MarshalText() ([]
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemActionCheck:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemActionBoxCheck:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemActionTurnOnListener:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -193765,6 +194437,9 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemAction) UnmarshalText(da
 		return nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemActionBoxCheck:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemActionBoxCheck
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemActionTurnOnListener:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemActionTurnOnListener
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -193928,6 +194603,7 @@ const (
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceScan  InventoryGetInventoryDevicesIDSourcesOKRowsItemSource = "scan"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceSnmp  InventoryGetInventoryDevicesIDSourcesOKRowsItemSource = "snmp"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAgent InventoryGetInventoryDevicesIDSourcesOKRowsItemSource = "agent"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAsk   InventoryGetInventoryDevicesIDSourcesOKRowsItemSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDSourcesOKRowsItemSource values.
@@ -193936,6 +194612,7 @@ func (InventoryGetInventoryDevicesIDSourcesOKRowsItemSource) AllValues() []Inven
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceScan,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceSnmp,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAgent,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAsk,
 	}
 }
 
@@ -193947,6 +194624,8 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemSource) MarshalText() ([]
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceSnmp:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAgent:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -193965,29 +194644,40 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemSource) UnmarshalText(da
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAgent:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAgent
 		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemSourceAsk
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
-// Module_off: the module behind the source is off. no_address: the device has no address to send to
-// (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet
-// (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read
-// the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP
-// settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this
-// box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by
-// its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than
-// three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting
-// = a token was made for this device and no agent reads it yet; off = a person turned the agent off
-// for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the
-// same machine took over. cert_changed: the agent of this device pins a certificate authority the box
-// no longer has (a reinstall or a data purge made a new one), so it cannot report until it is
-// installed again: the box heard it refuse the certificate within the last two hours (refused), or the
-// osquery agent has been silent since before the box's certificate authority began; the button is
-// show_setup (the token exists) or create_token. unavailable: the module could not say just now. box:
-// the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP
-// (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until
-// they stop ignoring it (no switch, no button).
+// Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the
+// default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask
+// it, whatever the switch says (why says which); not_on_link = its address is not on a network of the
+// box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the
+// network listener (whose switch governs every question the box asks devices) is off, so nothing is
+// sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a
+// minute); working = it answered with a firmware version; no_version = it answered without a firmware
+// version the box can read; not_answering = the last question got no answer. module_off: the module
+// behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a
+// person turned the source off for this device. waiting: on, nothing read yet (scan: the first check
+// is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP
+// answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this
+// device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the
+// device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the
+// box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its
+// own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was
+// made for this device and no agent reads it yet; off = a person turned the agent off for this device.
+// never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took
+// over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a
+// reinstall or a data purge made a new one), so it cannot report until it is installed again: the box
+// heard it refuse the certificate within the last two hours (refused), or the osquery agent has been
+// silent since before the box's certificate authority began; the button is show_setup (the token
+// exists) or create_token. unavailable: the module could not say just now. box: the Vedette box
+// itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no
+// button). ignored: a person ignored the device: the box does not scan or read it until they stop
+// ignoring it (no switch, no button).
 type InventoryGetInventoryDevicesIDSourcesOKRowsItemState string
 
 const (
@@ -194008,6 +194698,11 @@ const (
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUnavailable   InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "unavailable"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateBox           InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "box"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateIgnored       InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "ignored"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff   InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "listener_off"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn         InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "not_on"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion     InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "no_version"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked      InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "not_asked"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink     InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "not_on_link"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDSourcesOKRowsItemState values.
@@ -194030,6 +194725,11 @@ func (InventoryGetInventoryDevicesIDSourcesOKRowsItemState) AllValues() []Invent
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUnavailable,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateBox,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateIgnored,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink,
 	}
 }
 
@@ -194069,6 +194769,16 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemState) MarshalText() ([]b
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateBox:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateIgnored:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -194128,6 +194838,21 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemState) UnmarshalText(dat
 		return nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateIgnored:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateIgnored
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -194321,6 +195046,117 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind) UnmarshalText
 	switch InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind(data) {
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKindOsquery:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKindOsquery
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy string
+
+const (
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox          InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "box"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored      InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "ignored"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP         InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "no_ip"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal     InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "not_local"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded     InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "excluded"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff    InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "turned_off"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand       InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "by_hand"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "address_doubt"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "agent_address"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard       InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "no_card"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever        InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "never"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter   InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "not_printer"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy values.
+func (InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) AllValues() []InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy {
+	return []InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy{
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy(data) {
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -206908,7 +207744,8 @@ type InventoryPostInventoryBoxCheckOK struct {
 	Only NilInventoryPostInventoryBoxCheckOKOnly `json:"only"`
 	// What came of the write for the findings of the devices it changed.
 	Outcome OptOutcome `json:"outcome"`
-	// Always three rows: scan, snmp, agent, in this order.
+	// Scan, snmp, agent, in this order, and a fourth, ask, for a device whose type acts as a printer
+	// (asking it about itself, INV-70).
 	Rows []InventoryPostInventoryBoxCheckOKRowsItem `json:"rows"`
 }
 
@@ -207012,25 +207849,36 @@ type InventoryPostInventoryBoxCheckOKRowsItem struct {
 	// Agent row of state cert_changed: how the box heard the device's agent refuse its certificate since
 	// the box started; null otherwise (and when cert_changed was decided from the silence alone).
 	Refused NilInventoryPostInventoryBoxCheckOKRowsItemRefused `json:"refused"`
-	Source  InventoryPostInventoryBoxCheckOKRowsItemSource     `json:"source"`
-	// Module_off: the module behind the source is off. no_address: the device has no address to send to
-	// (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet
-	// (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read
-	// the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP
-	// settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this
-	// box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by
-	// its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than
-	// three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting
-	// = a token was made for this device and no agent reads it yet; off = a person turned the agent off
-	// for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the
-	// same machine took over. cert_changed: the agent of this device pins a certificate authority the box
-	// no longer has (a reinstall or a data purge made a new one), so it cannot report until it is
-	// installed again: the box heard it refuse the certificate within the last two hours (refused), or the
-	// osquery agent has been silent since before the box's certificate authority began; the button is
-	// show_setup (the token exists) or create_token. unavailable: the module could not say just now. box:
-	// the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP
-	// (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until
-	// they stop ignoring it (no switch, no button).
+	// Ask row: the firmware version as the printer last stated it ("1.23:7FC5"), never verified; null or
+	// absent otherwise.
+	Said   OptNilString                                   `json:"said"`
+	Source InventoryPostInventoryBoxCheckOKRowsItemSource `json:"source"`
+	// Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the
+	// default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask
+	// it, whatever the switch says (why says which); not_on_link = its address is not on a network of the
+	// box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the
+	// network listener (whose switch governs every question the box asks devices) is off, so nothing is
+	// sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a
+	// minute); working = it answered with a firmware version; no_version = it answered without a firmware
+	// version the box can read; not_answering = the last question got no answer. module_off: the module
+	// behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a
+	// person turned the source off for this device. waiting: on, nothing read yet (scan: the first check
+	// is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP
+	// answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this
+	// device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the
+	// device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the
+	// box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its
+	// own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was
+	// made for this device and no agent reads it yet; off = a person turned the agent off for this device.
+	// never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took
+	// over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a
+	// reinstall or a data purge made a new one), so it cannot report until it is installed again: the box
+	// heard it refuse the certificate within the last two hours (refused), or the osquery agent has been
+	// silent since before the box's certificate authority began; the button is show_setup (the token
+	// exists) or create_token. unavailable: the module could not say just now. box: the Vedette box
+	// itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no
+	// button). ignored: a person ignored the device: the box does not scan or read it until they stop
+	// ignoring it (no switch, no button).
 	State InventoryPostInventoryBoxCheckOKRowsItemState `json:"state"`
 	// The person's switch of this source for this device (PUT /inventory/devices/{id}/sources); null when
 	// the row has none: SNMP before it is set up, an agent row with no agent (unless it is off), the box
@@ -207041,6 +207889,9 @@ type InventoryPostInventoryBoxCheckOKRowsItem struct {
 	// when the token is made); administrators only (the tokens list is theirs): null for the other roles,
 	// and on the other rows.
 	Token NilInventoryPostInventoryBoxCheckOKRowsItemToken `json:"token"`
+	// Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to
+	// never be scanned, not a printer); null or absent otherwise.
+	Why OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy `json:"why"`
 }
 
 // GetAction returns the value of Action.
@@ -207073,6 +207924,11 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) GetRefused() NilInventoryPost
 	return s.Refused
 }
 
+// GetSaid returns the value of Said.
+func (s *InventoryPostInventoryBoxCheckOKRowsItem) GetSaid() OptNilString {
+	return s.Said
+}
+
 // GetSource returns the value of Source.
 func (s *InventoryPostInventoryBoxCheckOKRowsItem) GetSource() InventoryPostInventoryBoxCheckOKRowsItemSource {
 	return s.Source
@@ -207091,6 +207947,11 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) GetSwitch() NilInventoryPostI
 // GetToken returns the value of Token.
 func (s *InventoryPostInventoryBoxCheckOKRowsItem) GetToken() NilInventoryPostInventoryBoxCheckOKRowsItemToken {
 	return s.Token
+}
+
+// GetWhy returns the value of Why.
+func (s *InventoryPostInventoryBoxCheckOKRowsItem) GetWhy() OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy {
+	return s.Why
 }
 
 // SetAction sets the value of Action.
@@ -207123,6 +207984,11 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) SetRefused(val NilInventoryPo
 	s.Refused = val
 }
 
+// SetSaid sets the value of Said.
+func (s *InventoryPostInventoryBoxCheckOKRowsItem) SetSaid(val OptNilString) {
+	s.Said = val
+}
+
 // SetSource sets the value of Source.
 func (s *InventoryPostInventoryBoxCheckOKRowsItem) SetSource(val InventoryPostInventoryBoxCheckOKRowsItemSource) {
 	s.Source = val
@@ -207143,7 +208009,13 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) SetToken(val NilInventoryPost
 	s.Token = val
 }
 
-// The one button of the row. box_check: the box's own agent reads its packages and ports now (POST
+// SetWhy sets the value of Why.
+func (s *InventoryPostInventoryBoxCheckOKRowsItem) SetWhy(val OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) {
+	s.Why = val
+}
+
+// The one button of the row. turn_on_listener: the ask row while the network listener is off (turn the
+// sensor-passive module on). box_check: the box's own agent reads its packages and ports now (POST
 // /inventory/box/check). turn_on_module: the module is off. scan_now: check the device now instead of
 // at the next window. approve: approve the device (SNMP reads approved devices only). set_up: set up
 // SNMP for this device (PUT /inventory/snmp/devices/{id}). check_now: SNMP Check now (POST
@@ -207155,15 +208027,16 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItem) SetToken(val NilInventoryPost
 type InventoryPostInventoryBoxCheckOKRowsItemAction string
 
 const (
-	InventoryPostInventoryBoxCheckOKRowsItemActionTurnOnModule InventoryPostInventoryBoxCheckOKRowsItemAction = "turn_on_module"
-	InventoryPostInventoryBoxCheckOKRowsItemActionScanNow      InventoryPostInventoryBoxCheckOKRowsItemAction = "scan_now"
-	InventoryPostInventoryBoxCheckOKRowsItemActionApprove      InventoryPostInventoryBoxCheckOKRowsItemAction = "approve"
-	InventoryPostInventoryBoxCheckOKRowsItemActionSetUp        InventoryPostInventoryBoxCheckOKRowsItemAction = "set_up"
-	InventoryPostInventoryBoxCheckOKRowsItemActionCheckNow     InventoryPostInventoryBoxCheckOKRowsItemAction = "check_now"
-	InventoryPostInventoryBoxCheckOKRowsItemActionCreateToken  InventoryPostInventoryBoxCheckOKRowsItemAction = "create_token"
-	InventoryPostInventoryBoxCheckOKRowsItemActionShowSetup    InventoryPostInventoryBoxCheckOKRowsItemAction = "show_setup"
-	InventoryPostInventoryBoxCheckOKRowsItemActionCheck        InventoryPostInventoryBoxCheckOKRowsItemAction = "check"
-	InventoryPostInventoryBoxCheckOKRowsItemActionBoxCheck     InventoryPostInventoryBoxCheckOKRowsItemAction = "box_check"
+	InventoryPostInventoryBoxCheckOKRowsItemActionTurnOnModule   InventoryPostInventoryBoxCheckOKRowsItemAction = "turn_on_module"
+	InventoryPostInventoryBoxCheckOKRowsItemActionScanNow        InventoryPostInventoryBoxCheckOKRowsItemAction = "scan_now"
+	InventoryPostInventoryBoxCheckOKRowsItemActionApprove        InventoryPostInventoryBoxCheckOKRowsItemAction = "approve"
+	InventoryPostInventoryBoxCheckOKRowsItemActionSetUp          InventoryPostInventoryBoxCheckOKRowsItemAction = "set_up"
+	InventoryPostInventoryBoxCheckOKRowsItemActionCheckNow       InventoryPostInventoryBoxCheckOKRowsItemAction = "check_now"
+	InventoryPostInventoryBoxCheckOKRowsItemActionCreateToken    InventoryPostInventoryBoxCheckOKRowsItemAction = "create_token"
+	InventoryPostInventoryBoxCheckOKRowsItemActionShowSetup      InventoryPostInventoryBoxCheckOKRowsItemAction = "show_setup"
+	InventoryPostInventoryBoxCheckOKRowsItemActionCheck          InventoryPostInventoryBoxCheckOKRowsItemAction = "check"
+	InventoryPostInventoryBoxCheckOKRowsItemActionBoxCheck       InventoryPostInventoryBoxCheckOKRowsItemAction = "box_check"
+	InventoryPostInventoryBoxCheckOKRowsItemActionTurnOnListener InventoryPostInventoryBoxCheckOKRowsItemAction = "turn_on_listener"
 )
 
 // AllValues returns all InventoryPostInventoryBoxCheckOKRowsItemAction values.
@@ -207178,6 +208051,7 @@ func (InventoryPostInventoryBoxCheckOKRowsItemAction) AllValues() []InventoryPos
 		InventoryPostInventoryBoxCheckOKRowsItemActionShowSetup,
 		InventoryPostInventoryBoxCheckOKRowsItemActionCheck,
 		InventoryPostInventoryBoxCheckOKRowsItemActionBoxCheck,
+		InventoryPostInventoryBoxCheckOKRowsItemActionTurnOnListener,
 	}
 }
 
@@ -207201,6 +208075,8 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemAction) MarshalText() ([]byte, e
 	case InventoryPostInventoryBoxCheckOKRowsItemActionCheck:
 		return []byte(s), nil
 	case InventoryPostInventoryBoxCheckOKRowsItemActionBoxCheck:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemActionTurnOnListener:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -207236,6 +208112,9 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemAction) UnmarshalText(data []by
 		return nil
 	case InventoryPostInventoryBoxCheckOKRowsItemActionBoxCheck:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemActionBoxCheck
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemActionTurnOnListener:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemActionTurnOnListener
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -207399,6 +208278,7 @@ const (
 	InventoryPostInventoryBoxCheckOKRowsItemSourceScan  InventoryPostInventoryBoxCheckOKRowsItemSource = "scan"
 	InventoryPostInventoryBoxCheckOKRowsItemSourceSnmp  InventoryPostInventoryBoxCheckOKRowsItemSource = "snmp"
 	InventoryPostInventoryBoxCheckOKRowsItemSourceAgent InventoryPostInventoryBoxCheckOKRowsItemSource = "agent"
+	InventoryPostInventoryBoxCheckOKRowsItemSourceAsk   InventoryPostInventoryBoxCheckOKRowsItemSource = "ask"
 )
 
 // AllValues returns all InventoryPostInventoryBoxCheckOKRowsItemSource values.
@@ -207407,6 +208287,7 @@ func (InventoryPostInventoryBoxCheckOKRowsItemSource) AllValues() []InventoryPos
 		InventoryPostInventoryBoxCheckOKRowsItemSourceScan,
 		InventoryPostInventoryBoxCheckOKRowsItemSourceSnmp,
 		InventoryPostInventoryBoxCheckOKRowsItemSourceAgent,
+		InventoryPostInventoryBoxCheckOKRowsItemSourceAsk,
 	}
 }
 
@@ -207418,6 +208299,8 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemSource) MarshalText() ([]byte, e
 	case InventoryPostInventoryBoxCheckOKRowsItemSourceSnmp:
 		return []byte(s), nil
 	case InventoryPostInventoryBoxCheckOKRowsItemSourceAgent:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -207436,29 +208319,40 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemSource) UnmarshalText(data []by
 	case InventoryPostInventoryBoxCheckOKRowsItemSourceAgent:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemSourceAgent
 		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemSourceAsk:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemSourceAsk
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
-// Module_off: the module behind the source is off. no_address: the device has no address to send to
-// (scan, snmp). off: a person turned the source off for this device. waiting: on, nothing read yet
-// (scan: the first check is the next scan window's; snmp: set up, no read yet). working: the scan read
-// the device, or SNMP answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP
-// settings for this device. not_answering: the last SNMP read got no answer. none: no agent of this
-// box reads the device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by
-// its pull, the box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than
-// three of its own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting
-// = a token was made for this device and no agent reads it yet; off = a person turned the agent off
-// for this device. never_reported: enrolled, never sent its data. replaced: a newer enrolment of the
-// same machine took over. cert_changed: the agent of this device pins a certificate authority the box
-// no longer has (a reinstall or a data purge made a new one), so it cannot report until it is
-// installed again: the box heard it refuse the certificate within the last two hours (refused), or the
-// osquery agent has been silent since before the box's certificate authority began; the button is
-// show_setup (the token exists) or create_token. unavailable: the module could not say just now. box:
-// the Vedette box itself, which reads its own packages and ports and is not scanned or read over SNMP
-// (no switch, no button). ignored: a person ignored the device: the box does not scan or read it until
-// they stop ignoring it (no switch, no button).
+// Ask row (a printer: the box asks it for its maker, model and firmware version): not_on = the
+// default, nothing asked until an admin turns it on; not_asked = the rules will not let the box ask
+// it, whatever the switch says (why says which); not_on_link = its address is not on a network of the
+// box's own cards, so the question was not sent; off = an admin turned it off; listener_off = the
+// network listener (whose switch governs every question the box asks devices) is off, so nothing is
+// sent whatever the switch says (the switch is shown as it is); waiting = on, not asked yet (within a
+// minute); working = it answered with a firmware version; no_version = it answered without a firmware
+// version the box can read; not_answering = the last question got no answer. module_off: the module
+// behind the source is off. no_address: the device has no address to send to (scan, snmp). off: a
+// person turned the source off for this device. waiting: on, nothing read yet (scan: the first check
+// is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP
+// answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this
+// device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the
+// device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the
+// box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its
+// own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was
+// made for this device and no agent reads it yet; off = a person turned the agent off for this device.
+// never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took
+// over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a
+// reinstall or a data purge made a new one), so it cannot report until it is installed again: the box
+// heard it refuse the certificate within the last two hours (refused), or the osquery agent has been
+// silent since before the box's certificate authority began; the button is show_setup (the token
+// exists) or create_token. unavailable: the module could not say just now. box: the Vedette box
+// itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no
+// button). ignored: a person ignored the device: the box does not scan or read it until they stop
+// ignoring it (no switch, no button).
 type InventoryPostInventoryBoxCheckOKRowsItemState string
 
 const (
@@ -207479,6 +208373,11 @@ const (
 	InventoryPostInventoryBoxCheckOKRowsItemStateUnavailable   InventoryPostInventoryBoxCheckOKRowsItemState = "unavailable"
 	InventoryPostInventoryBoxCheckOKRowsItemStateBox           InventoryPostInventoryBoxCheckOKRowsItemState = "box"
 	InventoryPostInventoryBoxCheckOKRowsItemStateIgnored       InventoryPostInventoryBoxCheckOKRowsItemState = "ignored"
+	InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff   InventoryPostInventoryBoxCheckOKRowsItemState = "listener_off"
+	InventoryPostInventoryBoxCheckOKRowsItemStateNotOn         InventoryPostInventoryBoxCheckOKRowsItemState = "not_on"
+	InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion     InventoryPostInventoryBoxCheckOKRowsItemState = "no_version"
+	InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked      InventoryPostInventoryBoxCheckOKRowsItemState = "not_asked"
+	InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink     InventoryPostInventoryBoxCheckOKRowsItemState = "not_on_link"
 )
 
 // AllValues returns all InventoryPostInventoryBoxCheckOKRowsItemState values.
@@ -207501,6 +208400,11 @@ func (InventoryPostInventoryBoxCheckOKRowsItemState) AllValues() []InventoryPost
 		InventoryPostInventoryBoxCheckOKRowsItemStateUnavailable,
 		InventoryPostInventoryBoxCheckOKRowsItemStateBox,
 		InventoryPostInventoryBoxCheckOKRowsItemStateIgnored,
+		InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff,
+		InventoryPostInventoryBoxCheckOKRowsItemStateNotOn,
+		InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion,
+		InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked,
+		InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink,
 	}
 }
 
@@ -207540,6 +208444,16 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemState) MarshalText() ([]byte, er
 	case InventoryPostInventoryBoxCheckOKRowsItemStateBox:
 		return []byte(s), nil
 	case InventoryPostInventoryBoxCheckOKRowsItemStateIgnored:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOn:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -207599,6 +208513,21 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemState) UnmarshalText(data []byt
 		return nil
 	case InventoryPostInventoryBoxCheckOKRowsItemStateIgnored:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateIgnored
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOn:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOn
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -207792,6 +208721,117 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemTokenKind) UnmarshalText(data [
 	switch InventoryPostInventoryBoxCheckOKRowsItemTokenKind(data) {
 	case InventoryPostInventoryBoxCheckOKRowsItemTokenKindOsquery:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemTokenKindOsquery
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type InventoryPostInventoryBoxCheckOKRowsItemWhy string
+
+const (
+	InventoryPostInventoryBoxCheckOKRowsItemWhyBox          InventoryPostInventoryBoxCheckOKRowsItemWhy = "box"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored      InventoryPostInventoryBoxCheckOKRowsItemWhy = "ignored"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP         InventoryPostInventoryBoxCheckOKRowsItemWhy = "no_ip"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal     InventoryPostInventoryBoxCheckOKRowsItemWhy = "not_local"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded     InventoryPostInventoryBoxCheckOKRowsItemWhy = "excluded"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff    InventoryPostInventoryBoxCheckOKRowsItemWhy = "turned_off"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyByHand       InventoryPostInventoryBoxCheckOKRowsItemWhy = "by_hand"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt InventoryPostInventoryBoxCheckOKRowsItemWhy = "address_doubt"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress InventoryPostInventoryBoxCheckOKRowsItemWhy = "agent_address"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard       InventoryPostInventoryBoxCheckOKRowsItemWhy = "no_card"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNever        InventoryPostInventoryBoxCheckOKRowsItemWhy = "never"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter   InventoryPostInventoryBoxCheckOKRowsItemWhy = "not_printer"
+)
+
+// AllValues returns all InventoryPostInventoryBoxCheckOKRowsItemWhy values.
+func (InventoryPostInventoryBoxCheckOKRowsItemWhy) AllValues() []InventoryPostInventoryBoxCheckOKRowsItemWhy {
+	return []InventoryPostInventoryBoxCheckOKRowsItemWhy{
+		InventoryPostInventoryBoxCheckOKRowsItemWhyBox,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyByHand,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyNever,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyBox:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyByHand:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNever:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPostInventoryBoxCheckOKRowsItemWhy) UnmarshalText(data []byte) error {
+	switch InventoryPostInventoryBoxCheckOKRowsItemWhy(data) {
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyBox:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyBox
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyByHand:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyByHand
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNever:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNever
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -211547,6 +212587,8 @@ func (s *InventoryPutInventoryAgentsWazuhReq) SetUsername(val string) {
 type InventoryPutInventoryDevicesIDSourcesOK struct {
 	// Default on.
 	AgentSource InventoryPutInventoryDevicesIDSourcesOKAgentSource `json:"agent_source"`
+	// On only when an admin turned it on.
+	AskSource InventoryPutInventoryDevicesIDSourcesOKAskSource `json:"ask_source"`
 	// What came of the write for the findings of the devices it changed.
 	Outcome    OptOutcome                                        `json:"outcome"`
 	ScanSource InventoryPutInventoryDevicesIDSourcesOKScanSource `json:"scan_source"`
@@ -211556,6 +212598,11 @@ type InventoryPutInventoryDevicesIDSourcesOK struct {
 // GetAgentSource returns the value of AgentSource.
 func (s *InventoryPutInventoryDevicesIDSourcesOK) GetAgentSource() InventoryPutInventoryDevicesIDSourcesOKAgentSource {
 	return s.AgentSource
+}
+
+// GetAskSource returns the value of AskSource.
+func (s *InventoryPutInventoryDevicesIDSourcesOK) GetAskSource() InventoryPutInventoryDevicesIDSourcesOKAskSource {
+	return s.AskSource
 }
 
 // GetOutcome returns the value of Outcome.
@@ -211576,6 +212623,11 @@ func (s *InventoryPutInventoryDevicesIDSourcesOK) GetSnmpSource() InventoryPutIn
 // SetAgentSource sets the value of AgentSource.
 func (s *InventoryPutInventoryDevicesIDSourcesOK) SetAgentSource(val InventoryPutInventoryDevicesIDSourcesOKAgentSource) {
 	s.AgentSource = val
+}
+
+// SetAskSource sets the value of AskSource.
+func (s *InventoryPutInventoryDevicesIDSourcesOK) SetAskSource(val InventoryPutInventoryDevicesIDSourcesOKAskSource) {
+	s.AskSource = val
 }
 
 // SetOutcome sets the value of Outcome.
@@ -211629,6 +212681,48 @@ func (s *InventoryPutInventoryDevicesIDSourcesOKAgentSource) UnmarshalText(data 
 		return nil
 	case InventoryPutInventoryDevicesIDSourcesOKAgentSourceOff:
 		*s = InventoryPutInventoryDevicesIDSourcesOKAgentSourceOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// On only when an admin turned it on.
+type InventoryPutInventoryDevicesIDSourcesOKAskSource string
+
+const (
+	InventoryPutInventoryDevicesIDSourcesOKAskSourceOn  InventoryPutInventoryDevicesIDSourcesOKAskSource = "on"
+	InventoryPutInventoryDevicesIDSourcesOKAskSourceOff InventoryPutInventoryDevicesIDSourcesOKAskSource = "off"
+)
+
+// AllValues returns all InventoryPutInventoryDevicesIDSourcesOKAskSource values.
+func (InventoryPutInventoryDevicesIDSourcesOKAskSource) AllValues() []InventoryPutInventoryDevicesIDSourcesOKAskSource {
+	return []InventoryPutInventoryDevicesIDSourcesOKAskSource{
+		InventoryPutInventoryDevicesIDSourcesOKAskSourceOn,
+		InventoryPutInventoryDevicesIDSourcesOKAskSourceOff,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPutInventoryDevicesIDSourcesOKAskSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPutInventoryDevicesIDSourcesOKAskSourceOn:
+		return []byte(s), nil
+	case InventoryPutInventoryDevicesIDSourcesOKAskSourceOff:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPutInventoryDevicesIDSourcesOKAskSource) UnmarshalText(data []byte) error {
+	switch InventoryPutInventoryDevicesIDSourcesOKAskSource(data) {
+	case InventoryPutInventoryDevicesIDSourcesOKAskSourceOn:
+		*s = InventoryPutInventoryDevicesIDSourcesOKAskSourceOn
+		return nil
+	case InventoryPutInventoryDevicesIDSourcesOKAskSourceOff:
+		*s = InventoryPutInventoryDevicesIDSourcesOKAskSourceOff
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -211723,6 +212817,12 @@ type InventoryPutInventoryDevicesIDSourcesReq struct {
 	// they read stops counting (its software readings and open ports of the agents go); on: taken again,
 	// and an osquery agent is asked to send its software now.
 	Agent OptInventoryPutInventoryDevicesIDSourcesReqAgent `json:"agent"`
+	// Asking the device about itself (inventory INV-70): on lets the box ask a printer for its maker,
+	// model and firmware version in the printing protocol (IPP: one request to port 631, while the network
+	// listener is on), and read the UPnP description of a fragile device or one of unknown type; it stays
+	// fragile and is never scanned because of it. off: never asked, not even for its UPnP description.
+	// default: no printer is asked; the UPnP description of a device that is not fragile is read as before.
+	Ask OptInventoryPutInventoryDevicesIDSourcesReqAsk `json:"ask"`
 	// Default: the device leaves the devices included one by one (Scans › Policy) and is back to its
 	// default: still scanned by itself when its address is inside a network and it was found by a sensor.
 	Scan OptInventoryPutInventoryDevicesIDSourcesReqScan `json:"scan"`
@@ -211733,6 +212833,11 @@ type InventoryPutInventoryDevicesIDSourcesReq struct {
 // GetAgent returns the value of Agent.
 func (s *InventoryPutInventoryDevicesIDSourcesReq) GetAgent() OptInventoryPutInventoryDevicesIDSourcesReqAgent {
 	return s.Agent
+}
+
+// GetAsk returns the value of Ask.
+func (s *InventoryPutInventoryDevicesIDSourcesReq) GetAsk() OptInventoryPutInventoryDevicesIDSourcesReqAsk {
+	return s.Ask
 }
 
 // GetScan returns the value of Scan.
@@ -211748,6 +212853,11 @@ func (s *InventoryPutInventoryDevicesIDSourcesReq) GetSnmp() OptInventoryPutInve
 // SetAgent sets the value of Agent.
 func (s *InventoryPutInventoryDevicesIDSourcesReq) SetAgent(val OptInventoryPutInventoryDevicesIDSourcesReqAgent) {
 	s.Agent = val
+}
+
+// SetAsk sets the value of Ask.
+func (s *InventoryPutInventoryDevicesIDSourcesReq) SetAsk(val OptInventoryPutInventoryDevicesIDSourcesReqAsk) {
+	s.Ask = val
 }
 
 // SetScan sets the value of Scan.
@@ -211798,6 +212908,59 @@ func (s *InventoryPutInventoryDevicesIDSourcesReqAgent) UnmarshalText(data []byt
 		return nil
 	case InventoryPutInventoryDevicesIDSourcesReqAgentOff:
 		*s = InventoryPutInventoryDevicesIDSourcesReqAgentOff
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Asking the device about itself (inventory INV-70): on lets the box ask a printer for its maker,
+// model and firmware version in the printing protocol (IPP: one request to port 631, while the network
+// listener is on), and read the UPnP description of a fragile device or one of unknown type; it stays
+// fragile and is never scanned because of it. off: never asked, not even for its UPnP description.
+// default: no printer is asked; the UPnP description of a device that is not fragile is read as before.
+type InventoryPutInventoryDevicesIDSourcesReqAsk string
+
+const (
+	InventoryPutInventoryDevicesIDSourcesReqAskOn      InventoryPutInventoryDevicesIDSourcesReqAsk = "on"
+	InventoryPutInventoryDevicesIDSourcesReqAskOff     InventoryPutInventoryDevicesIDSourcesReqAsk = "off"
+	InventoryPutInventoryDevicesIDSourcesReqAskDefault InventoryPutInventoryDevicesIDSourcesReqAsk = "default"
+)
+
+// AllValues returns all InventoryPutInventoryDevicesIDSourcesReqAsk values.
+func (InventoryPutInventoryDevicesIDSourcesReqAsk) AllValues() []InventoryPutInventoryDevicesIDSourcesReqAsk {
+	return []InventoryPutInventoryDevicesIDSourcesReqAsk{
+		InventoryPutInventoryDevicesIDSourcesReqAskOn,
+		InventoryPutInventoryDevicesIDSourcesReqAskOff,
+		InventoryPutInventoryDevicesIDSourcesReqAskDefault,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryPutInventoryDevicesIDSourcesReqAsk) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryPutInventoryDevicesIDSourcesReqAskOn:
+		return []byte(s), nil
+	case InventoryPutInventoryDevicesIDSourcesReqAskOff:
+		return []byte(s), nil
+	case InventoryPutInventoryDevicesIDSourcesReqAskDefault:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryPutInventoryDevicesIDSourcesReqAsk) UnmarshalText(data []byte) error {
+	switch InventoryPutInventoryDevicesIDSourcesReqAsk(data) {
+	case InventoryPutInventoryDevicesIDSourcesReqAskOn:
+		*s = InventoryPutInventoryDevicesIDSourcesReqAskOn
+		return nil
+	case InventoryPutInventoryDevicesIDSourcesReqAskOff:
+		*s = InventoryPutInventoryDevicesIDSourcesReqAskOff
+		return nil
+	case InventoryPutInventoryDevicesIDSourcesReqAskDefault:
+		*s = InventoryPutInventoryDevicesIDSourcesReqAskDefault
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -219659,19 +220822,21 @@ type NetworkManaged struct {
 	Detail NilString `json:"detail"`
 	// The network files the reason is about (full paths).
 	Files []string `json:"files"`
-	// While recorded: the host's reason (netplan_file, networkmanager, ifupdown, several_files,
+	// While recorded, or changeable through a tool (ifupdown, networkmanager): the host's reason
+	// (netplan_file, networkmanager, ifupdown, ifupdown_option, nm_profile, several_files,
 	// lib_or_run_netplan, no_netplan_config, networkd_files, several_cards, renamed, renderer,
 	// other_kinds, has_option, waiting, ipv6_only, card_mismatch, not_wired, card_role, cmdline,
 	// cloud_init, no_netplan, not_plain, unreadable); a later release may add one. null otherwise.
 	Reason NilString `json:"reason"`
 	// Vedette's record of the box's network files; null before it made one.
 	Record NilNetworkManagedRecord `json:"record"`
-	// Changeable = Vedette's own network file sets the management card: Box network changes it through the
-	// confirmation window; recorded = another setup holds it (reason says which): Vedette keeps a record
-	// of the box's network files and leaves them as they are, and changing the address here comes in a
-	// later version for that setup; left = the machine carries /etc/vedette-leave-network (a test
-	// machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette
-	// manages its network (run install.sh).
+	// Changeable = Vedette's own network file sets the management card, or (reason ifupdown or
+	// networkmanager) the card's own ifupdown stanza or NetworkManager profile in a shape Vedette carries:
+	// Box network changes it through the confirmation window, and the uninstall gives back the files a
+	// change wrote; recorded = another setup holds it (reason says which): Vedette keeps a record of the
+	// box's network files and leaves them as they are; left = the machine carries
+	// /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card; none =
+	// the box has not agreed that Vedette manages its network (run install.sh).
 	State NetworkManagedState `json:"state"`
 }
 
@@ -220063,12 +221228,13 @@ func (s *NetworkManagedRecord) SetTruncated(val bool) {
 	s.Truncated = val
 }
 
-// Changeable = Vedette's own network file sets the management card: Box network changes it through the
-// confirmation window; recorded = another setup holds it (reason says which): Vedette keeps a record
-// of the box's network files and leaves them as they are, and changing the address here comes in a
-// later version for that setup; left = the machine carries /etc/vedette-leave-network (a test
-// machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette
-// manages its network (run install.sh).
+// Changeable = Vedette's own network file sets the management card, or (reason ifupdown or
+// networkmanager) the card's own ifupdown stanza or NetworkManager profile in a shape Vedette carries:
+// Box network changes it through the confirmation window, and the uninstall gives back the files a
+// change wrote; recorded = another setup holds it (reason says which): Vedette keeps a record of the
+// box's network files and leaves them as they are; left = the machine carries
+// /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card; none =
+// the box has not agreed that Vedette manages its network (run install.sh).
 type NetworkManagedState string
 
 const (
@@ -272007,6 +273173,52 @@ func (o OptInventoryPutInventoryDevicesIDSourcesReqAgent) Or(d InventoryPutInven
 	return d
 }
 
+// NewOptInventoryPutInventoryDevicesIDSourcesReqAsk returns new OptInventoryPutInventoryDevicesIDSourcesReqAsk with value set to v.
+func NewOptInventoryPutInventoryDevicesIDSourcesReqAsk(v InventoryPutInventoryDevicesIDSourcesReqAsk) OptInventoryPutInventoryDevicesIDSourcesReqAsk {
+	return OptInventoryPutInventoryDevicesIDSourcesReqAsk{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryPutInventoryDevicesIDSourcesReqAsk is optional InventoryPutInventoryDevicesIDSourcesReqAsk.
+type OptInventoryPutInventoryDevicesIDSourcesReqAsk struct {
+	Value InventoryPutInventoryDevicesIDSourcesReqAsk
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryPutInventoryDevicesIDSourcesReqAsk was set.
+func (o OptInventoryPutInventoryDevicesIDSourcesReqAsk) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryPutInventoryDevicesIDSourcesReqAsk) Reset() {
+	var v InventoryPutInventoryDevicesIDSourcesReqAsk
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryPutInventoryDevicesIDSourcesReqAsk) SetTo(v InventoryPutInventoryDevicesIDSourcesReqAsk) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryPutInventoryDevicesIDSourcesReqAsk) Get() (v InventoryPutInventoryDevicesIDSourcesReqAsk, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryPutInventoryDevicesIDSourcesReqAsk) Or(d InventoryPutInventoryDevicesIDSourcesReqAsk) InventoryPutInventoryDevicesIDSourcesReqAsk {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInventoryPutInventoryDevicesIDSourcesReqScan returns new OptInventoryPutInventoryDevicesIDSourcesReqScan with value set to v.
 func NewOptInventoryPutInventoryDevicesIDSourcesReqScan(v InventoryPutInventoryDevicesIDSourcesReqScan) OptInventoryPutInventoryDevicesIDSourcesReqScan {
 	return OptInventoryPutInventoryDevicesIDSourcesReqScan{
@@ -272623,6 +273835,74 @@ func (o OptNilInt) Or(d int) int {
 	return d
 }
 
+// NewOptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy returns new OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy with value set to v.
+func NewOptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy(v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy {
+	return OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy is optional nullable InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy.
+type OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy struct {
+	Value InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy was set.
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Reset() {
+	var v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) SetTo(v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Get() (v InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Or(d InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious returns new OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious with value set to v.
 func NewOptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious(v InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious {
 	return OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious{
@@ -272685,6 +273965,74 @@ func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Get() (v In
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilInventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) Or(d InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious) InventoryPatchInventoryDevicesIDSoftwareSidOKPrevious {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilInventoryPostInventoryBoxCheckOKRowsItemWhy returns new OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy with value set to v.
+func NewOptNilInventoryPostInventoryBoxCheckOKRowsItemWhy(v InventoryPostInventoryBoxCheckOKRowsItemWhy) OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy {
+	return OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy is optional nullable InventoryPostInventoryBoxCheckOKRowsItemWhy.
+type OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy struct {
+	Value InventoryPostInventoryBoxCheckOKRowsItemWhy
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy was set.
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) Reset() {
+	var v InventoryPostInventoryBoxCheckOKRowsItemWhy
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) SetTo(v InventoryPostInventoryBoxCheckOKRowsItemWhy) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v InventoryPostInventoryBoxCheckOKRowsItemWhy
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) Get() (v InventoryPostInventoryBoxCheckOKRowsItemWhy, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy) Or(d InventoryPostInventoryBoxCheckOKRowsItemWhy) InventoryPostInventoryBoxCheckOKRowsItemWhy {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -275916,11 +277264,19 @@ func (s *ReportsGetReportsDocumentOKAiSummaryTokens) SetOutput(val float64) {
 }
 
 type ReportsGetReportsDocumentOKCoverage struct {
-	Devices   int                                              `json:"devices"`
-	Feeds     []ReportsGetReportsDocumentOKCoverageFeedsItem   `json:"feeds"`
-	NotAdded  int                                              `json:"not_added"`
-	Sources   []ReportsGetReportsDocumentOKCoverageSourcesItem `json:"sources"`
-	WithAgent int                                              `json:"with_agent"`
+	// Added devices Vedette can't check yet: matched, and nothing it knows of them has a version to match
+	// (Home's count, a hidden marker left out); absent when none and in reports sent before it existed.
+	CannotCheck OptInt                                           `json:"cannot_check"`
+	Devices     int                                              `json:"devices"`
+	Feeds       []ReportsGetReportsDocumentOKCoverageFeedsItem   `json:"feeds"`
+	NotAdded    int                                              `json:"not_added"`
+	Sources     []ReportsGetReportsDocumentOKCoverageSourcesItem `json:"sources"`
+	WithAgent   int                                              `json:"with_agent"`
+}
+
+// GetCannotCheck returns the value of CannotCheck.
+func (s *ReportsGetReportsDocumentOKCoverage) GetCannotCheck() OptInt {
+	return s.CannotCheck
 }
 
 // GetDevices returns the value of Devices.
@@ -275946,6 +277302,11 @@ func (s *ReportsGetReportsDocumentOKCoverage) GetSources() []ReportsGetReportsDo
 // GetWithAgent returns the value of WithAgent.
 func (s *ReportsGetReportsDocumentOKCoverage) GetWithAgent() int {
 	return s.WithAgent
+}
+
+// SetCannotCheck sets the value of CannotCheck.
+func (s *ReportsGetReportsDocumentOKCoverage) SetCannotCheck(val OptInt) {
+	s.CannotCheck = val
 }
 
 // SetDevices sets the value of Devices.
@@ -278187,6 +279548,7 @@ const (
 	ReportsGetReportsDocumentOKNewItemsItemFixKindFeatureUpdate ReportsGetReportsDocumentOKNewItemsItemFixKind = "feature_update"
 	ReportsGetReportsDocumentOKNewItemsItemFixKindRestart       ReportsGetReportsDocumentOKNewItemsItemFixKind = "restart"
 	ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet       ReportsGetReportsDocumentOKNewItemsItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife     ReportsGetReportsDocumentOKNewItemsItemFixKind = "end_of_life"
 	ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown       ReportsGetReportsDocumentOKNewItemsItemFixKind = "unknown"
 )
 
@@ -278199,6 +279561,7 @@ func (ReportsGetReportsDocumentOKNewItemsItemFixKind) AllValues() []ReportsGetRe
 		ReportsGetReportsDocumentOKNewItemsItemFixKindFeatureUpdate,
 		ReportsGetReportsDocumentOKNewItemsItemFixKindRestart,
 		ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife,
 		ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown,
 	}
 }
@@ -278217,6 +279580,8 @@ func (s ReportsGetReportsDocumentOKNewItemsItemFixKind) MarshalText() ([]byte, e
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown:
 		return []byte(s), nil
@@ -278245,6 +279610,9 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemFixKind) UnmarshalText(data []by
 		return nil
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKNewItemsItemFixKindUnknown
@@ -279258,6 +280626,7 @@ const (
 	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindFeatureUpdate ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind = "feature_update"
 	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindRestart       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind = "restart"
 	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife     ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind = "end_of_life"
 	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind = "unknown"
 )
 
@@ -279270,6 +280639,7 @@ func (ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind) AllValues() []R
 		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindFeatureUpdate,
 		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindRestart,
 		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife,
 		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown,
 	}
 }
@@ -279288,6 +280658,8 @@ func (s ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind) MarshalText()
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown:
 		return []byte(s), nil
@@ -279316,6 +280688,9 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKind) UnmarshalTex
 		return nil
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixKindUnknown
@@ -280227,6 +281602,7 @@ const (
 	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindFeatureUpdate ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "feature_update"
 	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart       ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "restart"
 	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet       ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife     ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "end_of_life"
 	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown       ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "unknown"
 )
 
@@ -280239,6 +281615,7 @@ func (ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) AllValues() []Reports
 		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindFeatureUpdate,
 		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart,
 		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife,
 		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown,
 	}
 }
@@ -280257,6 +281634,8 @@ func (s ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) MarshalText() ([]by
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown:
 		return []byte(s), nil
@@ -280285,6 +281664,9 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) UnmarshalText(data
 		return nil
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown
@@ -281570,6 +282952,7 @@ const (
 	ReportsGetReportsDocumentOKSummaryFirstItemFixKindFeatureUpdate ReportsGetReportsDocumentOKSummaryFirstItemFixKind = "feature_update"
 	ReportsGetReportsDocumentOKSummaryFirstItemFixKindRestart       ReportsGetReportsDocumentOKSummaryFirstItemFixKind = "restart"
 	ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet       ReportsGetReportsDocumentOKSummaryFirstItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife     ReportsGetReportsDocumentOKSummaryFirstItemFixKind = "end_of_life"
 	ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown       ReportsGetReportsDocumentOKSummaryFirstItemFixKind = "unknown"
 )
 
@@ -281582,6 +282965,7 @@ func (ReportsGetReportsDocumentOKSummaryFirstItemFixKind) AllValues() []ReportsG
 		ReportsGetReportsDocumentOKSummaryFirstItemFixKindFeatureUpdate,
 		ReportsGetReportsDocumentOKSummaryFirstItemFixKindRestart,
 		ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife,
 		ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown,
 	}
 }
@@ -281600,6 +282984,8 @@ func (s ReportsGetReportsDocumentOKSummaryFirstItemFixKind) MarshalText() ([]byt
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown:
 		return []byte(s), nil
@@ -281628,6 +283014,9 @@ func (s *ReportsGetReportsDocumentOKSummaryFirstItemFixKind) UnmarshalText(data 
 		return nil
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet:
 		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown:
 		*s = ReportsGetReportsDocumentOKSummaryFirstItemFixKindUnknown
@@ -282326,11 +283715,19 @@ func (s *ReportsGetReportsHistoryIDOKDocumentAiSummaryTokens) SetOutput(val floa
 }
 
 type ReportsGetReportsHistoryIDOKDocumentCoverage struct {
-	Devices   int                                                       `json:"devices"`
-	Feeds     []ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem   `json:"feeds"`
-	NotAdded  int                                                       `json:"not_added"`
-	Sources   []ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem `json:"sources"`
-	WithAgent int                                                       `json:"with_agent"`
+	// Added devices Vedette can't check yet: matched, and nothing it knows of them has a version to match
+	// (Home's count, a hidden marker left out); absent when none and in reports sent before it existed.
+	CannotCheck OptInt                                                    `json:"cannot_check"`
+	Devices     int                                                       `json:"devices"`
+	Feeds       []ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem   `json:"feeds"`
+	NotAdded    int                                                       `json:"not_added"`
+	Sources     []ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem `json:"sources"`
+	WithAgent   int                                                       `json:"with_agent"`
+}
+
+// GetCannotCheck returns the value of CannotCheck.
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) GetCannotCheck() OptInt {
+	return s.CannotCheck
 }
 
 // GetDevices returns the value of Devices.
@@ -282356,6 +283753,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) GetSources() []ReportsGet
 // GetWithAgent returns the value of WithAgent.
 func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) GetWithAgent() int {
 	return s.WithAgent
+}
+
+// SetCannotCheck sets the value of CannotCheck.
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverage) SetCannotCheck(val OptInt) {
+	s.CannotCheck = val
 }
 
 // SetDevices sets the value of Devices.
@@ -284597,6 +285999,7 @@ const (
 	ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind = "feature_update"
 	ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind = "restart"
 	ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind = "end_of_life"
 	ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind = "unknown"
 )
 
@@ -284609,6 +286012,7 @@ func (ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind) AllValues() []Rep
 		ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindFeatureUpdate,
 		ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindRestart,
 		ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife,
 		ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown,
 	}
 }
@@ -284627,6 +286031,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind) MarshalText() (
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown:
 		return []byte(s), nil
@@ -284655,6 +286061,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKind) UnmarshalText(
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemFixKindUnknown
@@ -285668,6 +287077,7 @@ const (
 	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind = "feature_update"
 	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind = "restart"
 	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind = "end_of_life"
 	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind = "unknown"
 )
 
@@ -285680,6 +287090,7 @@ func (ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind) AllVal
 		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindFeatureUpdate,
 		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindRestart,
 		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife,
 		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown,
 	}
 }
@@ -285698,6 +287109,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind) Mars
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown:
 		return []byte(s), nil
@@ -285726,6 +287139,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKind) Unm
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixKindUnknown
@@ -286637,6 +288053,7 @@ const (
 	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "feature_update"
 	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "restart"
 	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "end_of_life"
 	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "unknown"
 )
 
@@ -286649,6 +288066,7 @@ func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) AllValues() 
 		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindFeatureUpdate,
 		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart,
 		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife,
 		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown,
 	}
 }
@@ -286667,6 +288085,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) MarshalTex
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown:
 		return []byte(s), nil
@@ -286695,6 +288115,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) Unmarshal
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown
@@ -287980,6 +289403,7 @@ const (
 	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind = "feature_update"
 	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind = "restart"
 	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind = "end_of_life"
 	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind = "unknown"
 )
 
@@ -287992,6 +289416,7 @@ func (ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind) AllValues() [
 		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindFeatureUpdate,
 		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindRestart,
 		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife,
 		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown,
 	}
 }
@@ -288010,6 +289435,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind) MarshalText
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindRestart:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown:
 		return []byte(s), nil
@@ -288038,6 +289465,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKind) UnmarshalT
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet:
 		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindEndOfLife
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown:
 		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFixKindUnknown

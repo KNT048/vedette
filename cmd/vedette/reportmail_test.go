@@ -1,7 +1,10 @@
 package main
 
 import (
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/modules/reports"
 )
@@ -69,6 +72,25 @@ func TestReportMailCountsBeyondTheListedRows(t *testing.T) {
 	for k, seen := range want {
 		if !seen {
 			t.Errorf("mail lacks %q (captions %q, paragraphs %q)", k, caps, paras)
+		}
+	}
+}
+
+// The mail's coverage says how many added devices Vedette can't check yet, as the page does, and nothing when there are none.
+func TestReportMailCoverageSaysWhatCannotBeChecked(t *testing.T) {
+	t.Parallel()
+	has := func(c reports.ReportCoverage, want string) bool {
+		return slices.Contains(reportCoverageSection(&c, time.UTC).Paragraphs, want)
+	}
+	if !has(reports.ReportCoverage{Devices: 3, WithAgent: 3, CannotCheck: 2}, "2 devices can't be checked yet: add their versions on the Devices page.") {
+		t.Error("two devices that can't be checked are not said")
+	}
+	if !has(reports.ReportCoverage{Devices: 3, WithAgent: 3, CannotCheck: 1}, "1 device can't be checked yet: add its version on the Devices page.") {
+		t.Error("one device that can't be checked is not said")
+	}
+	for _, p := range reportCoverageSection(&reports.ReportCoverage{Devices: 3, WithAgent: 3}, time.UTC).Paragraphs {
+		if strings.Contains(p, "can't be checked") {
+			t.Errorf("a line with none: %q", p)
 		}
 	}
 }

@@ -1,4 +1,4 @@
-// A device's Sources: SNMP and the agents, each decided on the server (GET /inventory/devices/{id}/sources; its network scan row is the
+// A device's Sources: SNMP, the agents and, for a printer, asking it about itself, each decided on the server (GET /inventory/devices/{id}/sources; its network scan row is the
 // device's Scanning block):
 // a coloured dot, the name, its state in words, when it last read the device, its switch, and its one button. Passive listening and
 // what a person entered are not rows: when they are all that feeds the device, one quiet line says so. What each button opens (the
@@ -28,7 +28,7 @@ import type { AgentReport, DeviceDetail, DeviceSourceRow } from './types'
 import { errorText } from '@/lib/errorText'
 
 const DOT: Record<DeviceSourceRow['dot'], string> = { green: 'bg-ok', amber: 'bg-warn', red: 'bg-danger', grey: 'bg-off' }
-const MODULE = { scan: 'sensor-active', snmp: 'sensor-active', agent: 'agent-intake' } as const
+const MODULE = { scan: 'sensor-active', snmp: 'sensor-active', agent: 'agent-intake', ask: 'sensor-active' } as const
 
 function When({ at, text }: { at: string; text: string }) {
   return <time className="text-caption text-muted" dateTime={at} title={fmtDateTime(at)}>{text}</time>
@@ -42,6 +42,9 @@ function StateWords({ row, program }: { row: DeviceSourceRow; program?: AgentRep
   // an osquery-endpoint agent is named by what runs on the machine: osquery, or the Vedette reporter
   if (row.state === 'reporting' && row.agent && row.agent !== 'none') return <>{t('sources.state.reportingBy', { agent: row.agent === 'osquery' && program ? programLabel(program) : t(`sources.agentKind.${row.agent}`) })}</>
   if (row.state === 'box') return <>{t(`sources.state.boxRow.${row.source}`)}</>
+  // the printer's own answer, as it wrote it: its word, not verified
+  if (row.source === 'ask' && row.state === 'working' && row.said) return <>{t('sources.state.answered', { version: row.said })}</>
+  if (row.state === 'not_asked' && row.why) return <>{t('sources.state.not_asked', { why: t(`sources.askWhy.${row.why}`) })}</>
   // a short state; why and what to do is its hover text
   if (row.state === 'cert_changed') {
     return <span title={row.refused ? t('sources.state.certChangedSince', { when: fmtRelative(row.refused.since), count: row.refused.count }) : t('sources.state.certChangedHint')}>{t('sources.state.cert_changed')}</span>
@@ -57,8 +60,10 @@ function SourceSwitch({ d, row, onSwitchedOn }: { d: DeviceDetail; row: DeviceSo
   const say = useOutcomeWords()
   const which = row.source
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
-  // the switch says it once the box shows it, with what the change did to the findings (the agents' data off drops what they read)
-  const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : 'off' }, { onSuccess: () => { if (v) onSwitchedOn?.() }, onError: (e) => toast.error(errorText(e)) })
+  // the switch says it once the box shows it, with what the change did to the findings (the agents' data off drops what they read).
+  // Asking the device off goes back to the default (no printer is asked; a non-fragile device's UPnP description is read as before)
+  const off = which === 'ask' ? 'default' : 'off'
+  const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : off }, { onSuccess: () => { if (v) onSwitchedOn?.() }, onError: (e) => toast.error(errorText(e)) })
   const saved = (v: boolean) => say.text(set.data?.outcome, { said: t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name }), device: { id: d.asset.id, name }, here: true, quiet: true }).text
   return (
     <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError} saved={saved}
@@ -77,6 +82,8 @@ function Row({ d, row, onAction, onSwitchedOn, busy, refused = false, report }: 
   const need = role ? undefined : t('common:needRole', { role: t(byOperator ? 'common:role.operator' : 'common:role.admin') })
   const button = !a ? null
     : a === 'turn_on_module' ? <TurnOnModule id={MODULE[row.source]} reason={t(`sources.moduleOff.${row.source}`)} />
+    // asking a device about itself follows the network listener's switch: the row says it is off and turns it on in place
+    : a === 'turn_on_listener' ? <TurnOnModule id="sensor-passive" reason={t('sources.moduleOff.listener')} />
     : <Button size="sm" disabled={!role || refused} title={need} aria-describedby={refused ? 'snmp-forecast' : undefined} busy={busy} busyLabel={(a === 'approve' ? t('inventory:pending.adding') : t('common:busy.checking'))} onClick={() => onAction(row)}>{t(`sources.action.${a}`)}</Button>
   const info = row.source === 'agent' ? t('sources.what.agent') : t(`sources.what.${row.source}`)
   return (

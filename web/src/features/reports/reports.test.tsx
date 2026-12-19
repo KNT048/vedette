@@ -69,6 +69,12 @@ describe('reports: the security report (S-REP-1)', () => {
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Security report' })).toBeNull()) // the finding's page opened
   })
 
+  it("coverage says how many added devices Vedette can't check yet", async () => {
+    renderApp('/reports')
+    const cov = within(await report()).getByRole('region', { name: 'Coverage' })
+    expect(within(cov).getByText("2 can't be checked yet: add their versions.")).toBeInTheDocument()
+  })
+
   it('a long period: each list shows its ten largest groups and says how many more, with thousands separators', async () => {
     sessionStore.set({ userId: 'u-admin' })
     const doc0 = await (await api('/reports/document')).json() as ReportDocument

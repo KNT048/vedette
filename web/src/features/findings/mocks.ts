@@ -15,7 +15,7 @@ import { fmtDate } from '@/lib/format'
 import { displayName } from '@/features/inventory/nameOf'
 import { metaStore } from '@/features/inventory/mocks'
 import { BAD_REVIEW, deviceBadge, exploitedFindings, MEASURE_REQUIRED, modelHandlers, records } from './modelMocks'
-import { setCheckMuted } from './checkMocks'
+import { deviceCheckOf, setCheckMuted } from './checkMocks'
 import { possibleHandlers } from './possibleMocks'
 import type { DeviceStatusCode } from '@/lib/statusCodes'
 import { SAMPLE_SEVERITY, type FindingRecord } from '@/mocks/seed/findings'
@@ -426,10 +426,25 @@ export const handlers = [
   http.post(`${API}/findings/rematch`, () => {
     const denied = guard('admin')
     if (denied) return denied
-    if (matchPass.running) return HttpResponse.json({ running: true, queued: true, estimate_seconds: 3 })
-    matchPass.running = true
-    setTimeout(() => { matchPass.running = false }, 2500)
+    if (matchPass.running) {
+      matchPass.queued = true // one request waits at most; it runs right after the pass that runs
+      return HttpResponse.json({ running: true, queued: true, estimate_seconds: 150 })
+    }
+    const pass = () => {
+      matchPass.running = true
+      setTimeout(() => {
+        if (matchPass.queued) { matchPass.queued = false; pass() } else matchPass.running = false
+      }, 2500)
+    }
+    pass()
     return HttpResponse.json({ running: true, queued: false, estimate_seconds: 0 })
+  }),
+  // the sample's devices Vedette cannot match: their line waits for the AI's one check (a box with an AI profile)
+  http.get(`${API}/findings/devices/:id/first-match`, ({ params }) => {
+    const a = assetsStore.get().find((x) => x.id === String(params.id))
+    const line = deviceCheckOf(String(params.id))?.reason === 'not_matched' ? a?.software?.find((s) => /\d/.test(s.version ?? '')) : undefined
+    const checks = line && aiAvailable('explain-finding') ? [{ line: line.display, version: line.version ?? '', state: 'waiting', name: null, said: null, cves: [], at: null }] : []
+    return HttpResponse.json({ checks })
   }),
   http.post(`${API}/findings/devices/:id/check-mute`, async ({ request, params }) => {
     const denied = guard('operator')

@@ -613,9 +613,10 @@
       ]
     },
     "coverage": {
-      "devices": 4,
+      "devices": 5,
       "with_agent": 3,
       "not_added": 1,
+      "cannot_check": 1,
       "sources": [
         {
           "id": "sensor-passive",

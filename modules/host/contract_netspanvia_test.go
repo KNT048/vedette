@@ -37,7 +37,7 @@ func TestContract_NetSpanVia_AnEmptyNetplanBoxIsSetThroughTheCardsOwner(t *testi
 		t.Fatalf("unmanaged %+v span_via %q management %+v", st.Unmanaged, st.SpanVia, st.Management)
 	}
 	e.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
-	if got, err := e.m.ReadRoot(spanFile); err != nil || got != spanFileEth1 {
+	if got, err := e.m.ReadRoot(spanFile); err != nil || got != spanWrittenEth1MAC {
 		t.Fatalf("the networkd file = %q, %v", got, err)
 	}
 	e.final(t, "net.release", struct{}{}, api.StatusSucceeded, "")

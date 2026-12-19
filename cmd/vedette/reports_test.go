@@ -30,6 +30,11 @@ func TestWiringReportsDocumentFromRealModules(t *testing.T) {
 	s.setModule("reports", true)
 	s.kev("CVE-2026-4001", "Fortinet", "FortiOS")
 	fw := s.addFortiGate()
+	// a device Vedette knows nothing of: matched, it can't be checked (Home's count, and the coverage line of the report)
+	if _, err := s.d.Inventory.AddDevice(ctx, "it@acme.example", inventory.AddInput{Vendor: "Hikvision", Name: "cam-lobby", IP: "192.168.30.9"}); err != nil {
+		t.Fatal(err)
+	}
+	s.idle()
 
 	// the WinRAR case on real modules: an agent reports the update, the match pass credits it
 	const cve = "CVE-2026-7101"
@@ -85,7 +90,7 @@ func TestWiringReportsDocumentFromRealModules(t *testing.T) {
 		t.Fatalf("handled item = %v", item)
 	}
 	cov, _ := doc["coverage"].(map[string]any)
-	if cov["devices"] != float64(2) || cov["with_agent"] != float64(1) {
+	if cov["devices"] != float64(3) || cov["with_agent"] != float64(1) || cov["cannot_check"] != float64(1) {
 		t.Fatalf("coverage = %v", cov)
 	}
 

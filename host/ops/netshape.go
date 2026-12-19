@@ -21,8 +21,11 @@ import (
 //
 //   - left: the leave marker is there (a test machine). Nothing of the management card changes, on any setup.
 //   - own_file: the host's own 90-vedette.yaml sets the card (netBackend is nil): net.apply changes it through the confirm window.
-//   - recorded: another setup holds the card. Reason is the first rule of netShape that does not hold. A box whose one netplan file
-//     the host could carry into its own (netplan_file) is recorded too, until a release can move that file inside a confirmed change.
+//   - tool: ifupdown's stanza or NetworkManager's profile holds the card in a shape the host carries (toolHolds, netmgmttool.go):
+//     net.apply changes the card in that tool through the confirm window.
+//   - recorded: another setup holds the card. Reason is the first rule of netShape (or of the tool's own reader) that does not hold.
+//     A box whose one netplan file the host could carry into its own (netplan_file) is recorded too, until a release can move that
+//     file inside a confirmed change.
 
 const (
 	cloudDirRel   = "etc/cloud/cloud.cfg.d"
@@ -52,6 +55,15 @@ func (o *Ops) netManagement(ifaces []HostIface, u *api.NetUnmanaged) *api.NetMan
 		m.State = api.NetManagementOwnFile
 	default:
 		s := o.netShape(ifaces)
+		t, rs, ok := o.toolHolds(ifaces, s)
+		if ok {
+			m.State, m.Reason, m.Detail = api.NetManagementTool, s.Reason, t.Card
+			if t.File != "" {
+				m.Files = []string{t.File}
+			}
+			break
+		}
+		s = rs
 		m.State, m.Reason, m.Detail = api.NetManagementRecorded, s.Reason, s.Detail
 		if s.Files != nil {
 			m.Files = s.Files

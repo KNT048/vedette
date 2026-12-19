@@ -661,15 +661,36 @@ network_note() {
 }
 
 # drop_span removes the SPAN file vedette-host writes on a box whose network was not handed over (net.span); a symlink there is
-# not the host's and stays. span_dropped says whether it went, span_card is the card it named.
+# not the host's and stays. span_dropped says whether it went, span_card is the card it applies to: the Name= of format 0, or for
+# format 1 the card that holds its MACAddress= or PermanentMACAddress= now (span_card_by_mac), else the name the file was written for.
 drop_span() {
 	span_dropped=
 	span_card=
 	if [ -f "$SPAN_FILE" ] && [ ! -L "$SPAN_FILE" ]; then
 		span_card=$(sed -n 's/^Name=\([A-Za-z0-9][A-Za-z0-9_.@-]\{0,14\}\)$/\1/p' "$SPAN_FILE" | head -n 1)
+		if [ -z "$span_card" ]; then
+			span_mac=$(sed -n 's/^\(Permanent\)\{0,1\}MACAddress=\([0-9a-f][0-9a-f]\(:[0-9a-f][0-9a-f]\)\{5\}\)$/\2/p' "$SPAN_FILE" | head -n 1)
+			span_card=$(span_card_by_mac "$span_mac")
+			[ -n "$span_card" ] || span_card=$(sed -n 's/^# The SPAN port (\([A-Za-z0-9][A-Za-z0-9_.@-]\{0,14\}\) when written).*$/\1/p' "$SPAN_FILE" | head -n 1)
+		fi
 		rm -f "$SPAN_FILE"
 		span_dropped=1
 	fi
+}
+
+# span_card_by_mac prints the one physical card whose address is $1 (the burned-in address of a card is its address unless something
+# changed it); nothing when none or several are.
+span_card_by_mac() {
+	[ -n "$1" ] || return 0
+	found=
+	for d in "${SYS_NET:-/sys/class/net}"/*; do
+		[ -e "$d/device" ] || continue
+		if [ "$(cat "$d/address" 2>/dev/null)" = "$1" ]; then
+			[ -z "$found" ] || return 0
+			found=${d##*/}
+		fi
+	done
+	printf '%s' "$found"
 }
 
 # own_file_header: file $1 is a plain file (no link) whose first line is $2, or, with $3 set, starts with $2
@@ -689,6 +710,8 @@ own_file_header() {
 # released lists what it did.
 release_network_files() {
 	released=
+	given_back=
+	revert_trial
 	for f in "$IFUP_ROOT/interfaces" "$IFUP_ROOT/interfaces.d"/*; do
 		{ [ -f "$f" ] && [ ! -L "$f" ]; } || continue
 		grep -q '^#vedette-taken# ' "$f" 2>/dev/null || continue
@@ -721,6 +744,83 @@ release_network_files() {
 	if [ -n "$reload_net" ] && have networkctl; then networkctl reload >/dev/null 2>&1 || true; fi
 	if [ -n "$reload_nm" ] && have nmcli; then nmcli connection reload >/dev/null 2>&1 || true; fi
 	if [ -n "$reload_udev" ] && have udevadm; then udevadm control --reload >/dev/null 2>&1 || true; fi
+	# last, and with no reload after it: NetworkManager does not watch its files, so the running connection stays as it is until the
+	# next restart, even when the profile's file goes
+	give_back_mgmt
+	[ -z "$given_back" ] || released="$released$given_back"
+}
+
+# revert_trial brings back from /etc a change of the management card that was still waiting for confirmation when the host went
+# (its trial in /run/vedette-net): ifupdown takes the card down as the trial brought it up (--force: also what a trial that failed
+# half way left) and up from /etc; NetworkManager applies the profile on disk again. The host's release does the same first.
+revert_trial() {
+	run=${NET_ROOT:-}/run/vedette-net
+	if [ -f "$run/interfaces.trial" ] && [ ! -L "$run/interfaces.trial" ]; then
+		c=$(sed -n 's/^iface \([A-Za-z0-9][A-Za-z0-9_.@-]\{0,14\}\) inet .*/\1/p' "$run/interfaces.trial" | head -n 1)
+		if [ -n "$c" ] && have ifdown; then
+			ifdown --force -i /run/vedette-net/interfaces.trial "$c" >/dev/null 2>&1 || ifdown "$c" >/dev/null 2>&1 || true
+			ifup "$c" >/dev/null 2>&1 || warn "ifup $c did not bring the card back: the next restart does"
+			say "network: the change of $c that waited for confirmation was undone"
+		fi
+		rm -f "$run/interfaces.trial"
+	fi
+	if [ -f "$run/nm.trial" ] && [ ! -L "$run/nm.trial" ]; then
+		c=$(sed -n 's/^card=\([A-Za-z0-9][A-Za-z0-9_.@-]\{0,14\}\)$/\1/p' "$run/nm.trial" | head -n 1)
+		if [ -n "$c" ] && have nmcli; then
+			nmcli device reapply "$c" >/dev/null 2>&1 || warn "NetworkManager did not apply $c's profile again: the next restart does"
+			say "network: the change of $c that waited for confirmation was undone"
+		fi
+		rm -f "$run/nm.trial"
+	fi
+}
+
+# give_back_mgmt puts back, by shell, the files a change of the management card wrote (an ifupdown stanza, NetworkManager's profile)
+# when the host package is already gone: what vedette-host -release-network does by itself. The host's list
+# ($HOST_STATE/net/given/index, one line "<sha after|-> <sha before|-> <mode> <path>") names each file and the copy of its bytes
+# before the first change ($HOST_STATE/net/given/<sha before>). An ifupdown file is compared and written without the SPAN take-over's
+# marker (the hash in the list is of the host's write without it), so a SPAN stanza put back before or after does not hide the
+# host's write. A file the change created goes; nothing is applied and NetworkManager is not told: the box takes its own settings
+# from its next restart. Only paths under /etc/network, /etc/NetworkManager/system-connections and /etc/netplan are touched. A file
+# someone changed after the host's last write stays as it is, with a warning. given_back lists what went back.
+give_back_mgmt() {
+	idx=$HOST_STATE/net/given/index
+	{ [ -f "$idx" ] && [ ! -L "$idx" ]; } || return 0
+	r=${NET_ROOT:-}
+	while read -r after before mode f; do
+		case $f in
+		/etc/network/?* | /etc/NetworkManager/system-connections/?* | /etc/netplan/?*) ;;
+		*) continue ;;
+		esac
+		case $f in *..* | */.*) continue ;; esac
+		case $mode in [0-7][0-7][0-7] | [0-7][0-7][0-7][0-7]) ;; *) continue ;; esac
+		p=$r$f
+		[ ! -L "$p" ] || continue
+		cur=-
+		if [ -f "$p" ]; then cur=$(sed 's/^#vedette-taken# //' "$p" | sha256sum | cut -d' ' -f1); fi
+		if [ "$cur" != "$after" ]; then
+			warn "$f changed after Vedette wrote it: it stays as it is"
+			continue
+		fi
+		if [ "$before" = - ]; then
+			rm -f "$p"
+		else
+			copy=$HOST_STATE/net/given/$before
+			if [ ! -f "$copy" ] || [ "$(sha256sum <"$copy" | cut -d' ' -f1)" != "$before" ]; then
+				warn "the copy of $f is missing: it stays as Vedette wrote it"
+				continue
+			fi
+			# the temp file of an ifupdown file is made in /etc/network itself: "source interfaces.d/*" would read one beside it
+			case $f in /etc/network/*) tdir=$r/etc/network ;; *) tdir=${p%/*} ;; esac
+			t=$(mktemp "$tdir/.vedette-restore.XXXXXX") || continue
+			if sed 's/^#vedette-taken# //' "$copy" >"$t" && chmod "$mode" "$t" && mv -f "$t" "$p"; then :; else
+				rm -f "$t"
+				warn "could not put $f back"
+				continue
+			fi
+		fi
+		given_back="$given_back $f"
+	done <"$idx"
+	: >"$idx"
 }
 
 # own_span_files: one of the host's own files for the SPAN card is in place (by path)
@@ -833,6 +933,18 @@ netplan_needed() {
 	set -- $(vedette_card "$NETPLAN_DIR/90-vedette.yaml")
 	if other_owner "${1:-}"; then return 1; fi
 	return 0
+}
+
+# unrecorded90_note: a 90-vedette.yaml of the host's that no hand-over recorded (an earlier release wrote it without the installer's
+# marker) is not removed by the uninstall, which cannot tell whether it is the only setting of its card: one line says so, and why.
+unrecorded90_note() {
+	ours="$NETPLAN_DIR/90-vedette.yaml"
+	own_file_header "$ours" "$HOST_HEADER" || return 0
+	# shellcheck disable=SC2046 # two words: the card and its address
+	set -- $(vedette_card "$ours")
+	msg="network: $ours stays: Vedette wrote it, but no record of a hand-over says what it replaced, so removing it could leave ${1:-the management card} without an address after the next restart. Remove it yourself once something else sets the card."
+	if have netplan; then msg="$msg netplan.io stays installed: it reads that file at every start."; fi
+	say "$msg"
 }
 
 # netplan_message says what restore_netplan did.
@@ -1773,6 +1885,11 @@ do_uninstall() {
 	for d in /etc/apparmor.d /etc/apparmor.d/disable /etc/apparmor.d/force-complain /etc/apparmor.d/local; do
 		if [ -d "$d" ] && [ ! -L "$d" ]; then aa_dirs="$aa_dirs $(stat -c %a "$d"):$d"; fi
 	done
+	# the files a change of the management card wrote (named by the host's list): the package's release gives them back
+	mgmt_given=
+	if [ -z "$KEEP_DATA" ] && [ -f "$HOST_STATE/net/given/index" ]; then
+		mgmt_given=$(sed -n 's/^[^ ]* [^ ]* [0-7]* \(\/etc\/.*\)$/ \1/p' "$HOST_STATE/net/given/index" 2>/dev/null | tr -d '\n')
+	fi
 	# --keep-data leaves a marker just before the package goes: its prerm then keeps the SPAN card's settings for the reinstall (the
 	# host reads and removes it). A full uninstall removes any leftover one first, so a package removal puts everything back.
 	if [ -n "$KEEP_DATA" ]; then
@@ -1824,9 +1941,14 @@ do_uninstall() {
 		# the package is gone: whatever its release did not reach (it was removed earlier with --keep-data, or its prerm did not run)
 		release_network_files
 		[ -z "$released" ] || say "network: put back what Vedette changed:$released"
+		if [ -n "$mgmt_given$given_back" ]; then
+			say "network: the box's own settings for its address are back in${mgmt_given:-$given_back}; it takes them from the next restart (nothing was applied now), so the address set in Vedette ends then."
+		fi
 		if netplan_changed; then
 			restore_netplan
 			netplan_message
+		else
+			unrecorded90_note
 		fi
 		rm -f "$CLOUD_FILE"
 	else

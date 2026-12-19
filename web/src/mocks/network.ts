@@ -27,7 +27,7 @@ export interface NetStore {
   span_os?: SpanOSMock | null
   /** Set by a test to play the one-time notice that an update made the box keep its network cards (dismissed through POST /core/network/notice/dismiss). */
   update_notice?: boolean
-  unmanaged?: { reason: 'foreign_netplan' | 'no_netplan' | 'unreadable'; files: string[] } | null
+  unmanaged?: { reason: 'foreign_netplan' | 'no_netplan' | 'unreadable' | 'ifupdown' | 'network_manager'; files: string[] } | null
   /** Set by a test to play a box whose network file Vedette keeps is missing or edited (core INV-25); Restore clears it when both shas match. */
   management_drift?: ManagementDriftMock | null
 }

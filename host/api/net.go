@@ -300,6 +300,8 @@ const (
 	NetUnmanagedNoNetplan      = "no_netplan"      // netplan is not installed (ifupdown, NetworkManager without netplan)
 	NetUnmanagedForeignNetplan = "foreign_netplan" // netplan holds files that are not the host's: the installer did not hand it over
 	NetUnmanagedUnreadable     = "unreadable"      // a netplan directory or the host's own file is not plain
+	NetUnmanagedIfupdown       = "ifupdown"        // ifupdown is installed and its files configure a card of the box
+	NetUnmanagedNetworkManager = "network_manager" // NetworkManager runs or is enabled
 )
 
 // NetState.SpanVia values.

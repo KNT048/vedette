@@ -29,7 +29,7 @@ const ubuntu = (over: Partial<PossibleCounts['distro_waiting'][number]> = {}): P
   return { rows: g.count - g.exploited, exploited_rows: g.exploited, ...g }
 }
 const serve = (items: PossibleRow[], groups: PossibleCounts['distro_waiting'], counts: Partial<PossibleCounts> = {}) => server.use(
-  http.get('*/api/v1/findings/possible', () => HttpResponse.json({ items, total: items.length, counts: { ...possibleCounts(), distro_pending: groups.reduce((n, g) => n + g.count, 0), distro_waiting: groups, ...counts } })),
+  http.get('*/api/v1/findings/possible', () => HttpResponse.json({ items, total: items.length, counts: { ...possibleCounts(), distro_pending: groups.reduce((n, g) => n + g.count, 0), distro_waiting: groups, version_waiting: [], ...counts } })),
   http.get('*/api/v1/findings/review', () => HttpResponse.json({ items: [], total: 0 })),
 )
 const waitingRows = [row('CVE-2026-9001'), row('CVE-2026-9002'), row('CVE-2026-9003', { exploited: true })]
@@ -101,7 +101,7 @@ describe('CVEs the distribution has not assessed', () => {
     await waitFor(() => expect(chip(/^Waiting for data/)).toHaveAttribute('aria-checked', 'true'), T)
     // two exploited rows, one count line
     expect(chip(/^Waiting for data/)).toHaveTextContent(/3$/)
-    expect(reviewRows({ ...possibleCounts(), ...counts, distro_waiting: [group] })).toBe(3)
+    expect(reviewRows({ ...possibleCounts(), ...counts, distro_waiting: [group], version_waiting: [] })).toBe(3)
   })
 
   it('a triage row whose distribution was not recorded yet stays a row: no count line stands for it', async () => {
@@ -133,7 +133,7 @@ describe('CVEs the distribution has not assessed', () => {
   })
 
   it('the device\'s findings line says which release the CVEs wait on', () => {
-    const summary = { badge: null, open: 0, counts: null, possible: 0, olderBuild: 0, distroPending: 603, distroWaitingOn: [{ distribution: 'Ubuntu', release: '26.04' }] }
+    const summary = { badge: null, open: 0, counts: null, possible: 0, olderBuild: 0, distroPending: 603, distroWaitingOn: [{ distribution: 'Ubuntu', release: '26.04' }], versionWaiting: 0 }
     render(<MemoryRouter><DeviceFindingsLine summary={summary} /></MemoryRouter>)
     expect(screen.getByRole('link', { name: '603 CVEs waiting on Ubuntu 26.04' })).toBeInTheDocument()
   })
@@ -141,8 +141,47 @@ describe('CVEs the distribution has not assessed', () => {
   it('the Needs review badge counts items, not CVEs: three devices sharing triage CVEs, an exploited one among them', () => {
     // 3 devices x 600 shared triage CVEs and 1 exploited CVE on all three: 603 CVEs by the group, 1803 items by distro_pending
     const g = ubuntu({ count: 601, exploited: 1, device_count: 3, rows: 1800, exploited_rows: 3 })
-    const c: PossibleCounts = { ...possibleCounts(), possible: 10, older_build: 1, deferred: 2, distro_pending: 1803 + 7, distro_waiting: [g] }
+    const c: PossibleCounts = { ...possibleCounts(), possible: 10, older_build: 1, deferred: 2, distro_pending: 1803 + 7, distro_waiting: [g], version_waiting: [] }
     // 10 + 1 + 2, the 3 exploited rows, the 7 other waiting items, one count line
     expect(reviewRows(c)).toBe(10 + 1 + 2 + 3 + 7 + 1)
+  })
+})
+
+describe('a line with no version', () => {
+  const fortigate: PossibleCounts['version_waiting'][number] = {
+    device: { ...device, id: 'a-fw01', name: 'FW-01' }, software: { id: 'sw-fgt', name: 'FortiGate', version: null }, count: 52, exploited: 23,
+    every_version: ['CVE-2024-21762', 'CVE-2023-27997'],
+  }
+
+  it('Needs review: one item per line, never its CVEs one by one, with the count, the every-version CVEs and the version to add', async () => {
+    serve([], [], { version_waiting: [fortigate] })
+    renderApp('/findings?tab=review')
+    const item = await screen.findByTestId('version-waiting-line', {}, T)
+    expect(item).toHaveTextContent('FortiGate on FW-01: add its version. Vedette cannot check 52 CVEs without it; exploited ones that affect every version: CVE-2024-21762, CVE-2023-27997.')
+    expect(within(item).getByRole('link', { name: 'CVE-2024-21762' })).toHaveAttribute('href', '/cve/CVE-2024-21762')
+    // the item is under Needs you and the chip counts it once
+    expect(chip(/^Needs you/)).toHaveAttribute('aria-checked', 'true')
+    expect(chip(/^Needs you/)).toHaveTextContent(/1$/)
+    expect(screen.queryByText('Nothing needs you')).toBeNull()
+    await userEvent.click(within(item).getByRole('button', { name: 'Add the version of FortiGate on FW-01' }))
+    expect(await screen.findByRole('dialog', {}, T)).toBeInTheDocument()
+  })
+
+  it('the device page says it for its own line, without the device name; no every-version CVE, no list', async () => {
+    serve([], [], { version_waiting: [{ ...fortigate, device, count: 1, exploited: 0, every_version: [] }] })
+    renderApp('/devices/a-web01?tab=possible')
+    const item = await screen.findByTestId('version-waiting-line', {}, T)
+    expect(item).toHaveTextContent(/^FortiGate: add its version\. Vedette cannot check 1 CVE without it\.Add its version$/)
+  })
+
+  it('the device\'s findings line says how many lines need their version', () => {
+    const summary = { badge: null, open: 0, counts: null, possible: 0, olderBuild: 0, distroPending: 0, distroWaitingOn: [], versionWaiting: 2 }
+    render(<MemoryRouter><DeviceFindingsLine summary={summary} /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: '2 lines need their version' })).toBeInTheDocument()
+  })
+
+  it('the Needs review badge counts each line once', () => {
+    const base = { ...possibleCounts(), version_waiting: [] }
+    expect(reviewRows({ ...base, version_waiting: [fortigate, { ...fortigate, software: { id: 'sw-2', name: 'FortiClient EMS', version: null } }] }) - reviewRows(base)).toBe(2)
   })
 })

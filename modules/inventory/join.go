@@ -324,6 +324,16 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 	if err := tx.QueryRowContext(ctx, `SELECT coalesce(i.scan_source, ''), coalesce(f.scan_source, '') FROM inv_asset i, inv_asset f WHERE i.id = ? AND f.id = ?`, into, from).Scan(&intoScan, &fromScan); err != nil {
 		return "", fmt.Errorf("inventory: read device: %w", err)
 	}
+	// Asking the device (INV-69): off on either row wins; on stays only when the kept row had it (an admin's consent is for the device
+	// they saw, it never travels from a row that goes).
+	var intoAsk, fromAsk string
+	if err := tx.QueryRowContext(ctx, `SELECT coalesce(i.ask_source, ''), coalesce(f.ask_source, '') FROM inv_asset i, inv_asset f WHERE i.id = ? AND f.id = ?`, into, from).Scan(&intoAsk, &fromAsk); err != nil {
+		return "", fmt.Errorf("inventory: read device: %w", err)
+	}
+	askSrc := intoAsk
+	if fromAsk == SourceOff {
+		askSrc = SourceOff
+	}
 	person := actor != systemActor
 	scanSrc := intoScan
 	switch {
@@ -371,7 +381,7 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 			return "", fmt.Errorf("inventory: join devices: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET scan_source = NULLIF(?, '') WHERE id = ?`, scanSrc, into); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET scan_source = NULLIF(?1, ''), ask_source = NULLIF(?2, '') WHERE id = ?3`, scanSrc, askSrc, into); err != nil {
 		return "", fmt.Errorf("inventory: join devices: %w", err)
 	}
 	if droppedOn {

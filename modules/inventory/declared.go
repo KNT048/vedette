@@ -106,7 +106,7 @@ func declaredCandidates(sw []Software) []*Software {
 // LLDP statement) or the agent, or a row of the agent (its Windows release row covers a person's Windows row). Only then is the
 // matcher asked; otherwise it keeps the newest candidate, as findings.DeclaredOSRow would.
 func outranking(d *Device) bool {
-	if d.OS != nil && (d.OS.Source == "snmp" || d.OS.Source == "passive" || d.OS.Source == "agent") {
+	if d.OS != nil && (d.OS.Source == "snmp" || d.OS.Source == "ask" || d.OS.Source == "passive" || d.OS.Source == "agent") {
 		return true
 	}
 	return slices.ContainsFunc(d.Software, func(sw Software) bool { return sw.Source == "agent" })

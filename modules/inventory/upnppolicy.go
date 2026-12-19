@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/knt048/vedette/core/store"
 )
 
 // The policy of the UPnP description reads (sensor-active INV-47): which device the box may ask for the description its root device
@@ -36,29 +35,12 @@ type UPnPDecision struct {
 // kind of the fragile kinds). A device of unknown kind waits UPnPSettle in the inventory. Suggestions off refuse it (nothing would
 // read the answer). The LAN ranges, the active-scanning switch and the scan window do not apply: the request follows the device's
 // own announcement on the box's own network (sensor-active INV-3's discovery exception).
+//
+// An admin's ask switch (INV-69) comes first: off refuses, on lets a fragile device or one of unknown kind be asked; the default is the
+// rule above (AskPolicy with reader upnp).
 func (s *Service) UPnPPolicy(ctx context.Context, assetID string) (UPnPDecision, error) {
-	f, st, err := s.scanFacts(ctx, assetID)
-	if err != nil {
-		return UPnPDecision{}, err
-	}
-	box, err := s.BoxIPs(ctx)
-	if err != nil {
-		return UPnPDecision{}, err
-	}
-	var mac sql.NullString
-	var first string
-	if err := s.db.Reader().QueryRowContext(ctx, `SELECT mac, first_seen FROM inv_asset WHERE id = ?`, assetID).Scan(&mac, &first); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return UPnPDecision{}, ErrNotFound
-		}
-		return UPnPDecision{}, fmt.Errorf("inventory: read device: %w", err)
-	}
-	on, err := s.recogEnabled(ctx, s.db.Reader())
-	if err != nil {
-		return UPnPDecision{}, err
-	}
-	d := decideUPnP(f, st, box, mac.String, first, on, store.FormatTS(s.clock().UTC().Add(-UPnPSettle)))
-	return d, nil
+	d, err := s.AskPolicy(ctx, assetID, ReaderUPnP)
+	return UPnPDecision(d), err
 }
 
 // decideUPnP is UPnPPolicy's rule over the device row: settled is the first_seen a device of unknown kind must be at or before.

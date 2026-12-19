@@ -186,9 +186,10 @@ func readDeviceFacts(ctx context.Context, q querier, id string) (deviceFacts, er
 	return deviceFacts{exists: true, vendor: v.String, vendorSource: vs.String, ipMAC: ipMAC.String}, nil
 }
 
-// makerHeld says the device's maker is held by a source that states it (a person, an agent, its SNMP answer), not by a card's maker.
+// makerHeld says the device's maker is held by a source that states it (a person, an agent, its SNMP answer, its answer to the box's
+// question), not by a card's maker.
 func (f deviceFacts) makerHeld() bool {
-	return f.vendor != "" && slices.Contains([]string{"manual", "declared", "agent", "snmp"}, f.vendorSource)
+	return f.vendor != "" && slices.Contains([]string{"manual", "declared", "agent", "snmp", "ask"}, f.vendorSource)
 }
 
 // contradicts says why a reading whose maker is maker is about another machine than the device ("" when it is not): the device's own

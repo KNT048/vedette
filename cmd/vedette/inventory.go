@@ -45,7 +45,7 @@ func newInventory(d *deps) *inventory.Service {
 	}
 	cfg := inventory.Config{Zone: orgTimeZone(d), DB: d.DB, Audit: d.Audit, Modules: d.Reg, Clock: d.Clock, Log: d.Log, Events: pub, KEV: feedsKEV{d}, BoxOwnedIPs: owned,
 		Findings: findingCounts{d}, Risk: findingCounts{d}, WazuhAgents: wazuhAgents{d}.addresses, DeclaredOS: declaredOS, OSVersion: findings.OSVersion,
-		SNMPOf: sourceFacts{d}.snmp, AgentOf: sourceFacts{d}.agent, AskAgent: sourceFacts{d}.askAgent, Lifecycle: d.Lifecycle, TrustSince: d.BoxCASince,
+		SNMPOf: sourceFacts{d}.snmp, AskOf: sourceFacts{d}.ask, AgentOf: sourceFacts{d}.agent, AskAgent: sourceFacts{d}.askAgent, Lifecycle: d.Lifecycle, TrustSince: d.BoxCASince,
 		MatchOutcome: matchOutcome(d)}
 	if d.Handshakes != nil {
 		cfg.TLSRefusals = d.Handshakes.Refusals
@@ -389,6 +389,18 @@ func (f sourceFacts) snmp(ctx context.Context, id string) (inventory.SNMPFact, e
 		return inventory.SNMPFact{}, err
 	}
 	return inventory.SNMPFact{State: s.State, LastAnswerAt: s.LastAnswerAt}, nil
+}
+
+func (f sourceFacts) ask(ctx context.Context, id string) (inventory.AskFact, error) {
+	sa, err := sensorActiveService(ctx, *f.d)
+	if err != nil {
+		return inventory.AskFact{}, err
+	}
+	a, err := sa.AskOf(ctx, id)
+	if err != nil {
+		return inventory.AskFact{}, err
+	}
+	return inventory.AskFact{State: a.State, AnsweredAt: a.AnsweredAt, Said: a.Said}, nil
 }
 
 func (f sourceFacts) agent(ctx context.Context, id string) (inventory.AgentFact, error) {

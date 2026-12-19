@@ -512,6 +512,7 @@ type Sources struct {
 	Scan  string `json:"scan_source"`
 	SNMP  string `json:"snmp_source"`
 	Agent string `json:"agent_source"` // the agents' data of the device: on unless a person turned it off
+	Ask   string `json:"ask_source"`   // asking the device about itself (INV-69): on only when an admin turned it on
 }
 
 // SetSources turns the network scan and the SNMP reads of one device on or off; a nil value is left alone, and at least one is
@@ -524,29 +525,31 @@ func (s *Service) SetSources(ctx context.Context, actor, id string, scan, snmp *
 }
 
 // SourcesChange is what PUT /inventory/devices/{id}/sources changes: nil leaves a source alone.
-type SourcesChange struct{ Scan, SNMP, Agent *string }
+type SourcesChange struct{ Scan, SNMP, Agent, Ask *string }
 
 // ChangeSources is SetSources with the agent switch too. Turning the agent off refuses every agent's data for the device from then on
 // (the sinks drop it: ReplaceSoftware, ReplaceServices, Record) and what the agents read stops counting at once: their software readings
 // go (each line is settled again, so a line only an agent read is removed and the history says so) and so do their open ports.
 // Turning it on takes their data again; the agent's next report brings it back, and Config.AskAgent asks an osquery agent for it now.
+// The ask switch (INV-69) is an admin's consent to the box asking the device about itself (a printer's IPP attributes, a fragile
+// device's UPnP description): on, off, or default (no printer is asked; the UPnP rule of before). It changes no scan setting.
 func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch SourcesChange) (Sources, error) {
-	scan, snmp, agent := ch.Scan, ch.SNMP, ch.Agent
-	for _, v := range []*string{scan, snmp, agent} {
+	scan, snmp, agent, ask := ch.Scan, ch.SNMP, ch.Agent, ch.Ask
+	for _, v := range []*string{scan, snmp, agent, ask} {
 		if v != nil && *v != SourceOn && *v != SourceOff && (*v != SourceDefault || v == agent) {
-			return Sources{}, badRequest("bad_source", "Each source is on or off; the network scan and SNMP may also go back to their default.")
+			return Sources{}, badRequest("bad_source", "Each source is on or off; the network scan, SNMP and asking the device may also go back to their default.")
 		}
 	}
-	if scan == nil && snmp == nil && agent == nil {
-		return Sources{}, badRequest("bad_source", "Say which source to turn on or off: scan, snmp, agent or more than one.")
+	if scan == nil && snmp == nil && agent == nil && ask == nil {
+		return Sources{}, badRequest("bad_source", "Say which source to turn on or off: scan, snmp, agent, ask or more than one.")
 	}
 	var out Sources
 	agentOn := false
 	err := s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-		var origin, curScan, curSNMP, curAgent, ip string
+		var origin, curScan, curSNMP, curAgent, curAsk, ip string
 		var box, ignored bool
-		err := tx.QueryRowContext(ctx, `SELECT origin, is_box, coalesce(scan_source, ''), coalesce(snmp_source, ''), coalesce(agent_source, ''), coalesce(ip, ''), ignored_at IS NOT NULL FROM inv_asset WHERE id = ?`, id).
-			Scan(&origin, &box, &curScan, &curSNMP, &curAgent, &ip, &ignored)
+		err := tx.QueryRowContext(ctx, `SELECT origin, is_box, coalesce(scan_source, ''), coalesce(snmp_source, ''), coalesce(agent_source, ''), coalesce(ask_source, ''), coalesce(ip, ''), ignored_at IS NOT NULL FROM inv_asset WHERE id = ?`, id).
+			Scan(&origin, &box, &curScan, &curSNMP, &curAgent, &curAsk, &ip, &ignored)
 		if errors.Is(err, sql.ErrNoRows) {
 			return notFoundDevice()
 		} else if err != nil {
@@ -555,7 +558,7 @@ func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch Source
 		if box {
 			return conflict("box_device", "This is the Vedette box itself: Vedette never scans or reads it on its own, and it reads its own packages.")
 		}
-		if ignored && (deref(scan) == SourceOn || deref(snmp) == SourceOn || deref(scan) == SourceDefault || deref(snmp) == SourceDefault) { // An ignored device is not watched
+		if ignored && (deref(scan) == SourceOn || deref(snmp) == SourceOn || deref(scan) == SourceDefault || deref(snmp) == SourceDefault || deref(ask) == SourceOn) { // An ignored device is not watched
 			return conflict("device_ignored", "This device is ignored, so Vedette does not scan or read it. Stop ignoring it first.")
 		}
 		name := deviceName(ctx, tx, id)
@@ -564,7 +567,7 @@ func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch Source
 			col, label string
 			cur        *string
 			next       *string
-		}{{"scan_source", "network scan", &curScan, scan}, {"snmp_source", "SNMP", &curSNMP, snmp}, {"agent_source", "agent", &curAgent, agent}} {
+		}{{"scan_source", "network scan", &curScan, scan}, {"snmp_source", "SNMP", &curSNMP, snmp}, {"agent_source", "agent", &curAgent, agent}, {"ask_source", "asking the device", &curAsk, ask}} {
 			if c.next == nil {
 				continue
 			}
@@ -602,7 +605,7 @@ func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch Source
 		if err != nil {
 			return err
 		}
-		out = Sources{Scan: sourceState(curScan, origin), SNMP: snmpState(st, curSNMP, origin, ip), Agent: agentState(curAgent)}
+		out = Sources{Scan: sourceState(curScan, origin), SNMP: snmpState(st, curSNMP, origin, ip), Agent: agentState(curAgent), Ask: askState(curAsk)}
 		if changed { // a PUT that changes nothing stops nothing (review r1 L3)
 			o.add(EventAssetUpdated, AssetEvent{AssetID: id, ScanOn: scanOn})
 		}

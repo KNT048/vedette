@@ -76,6 +76,9 @@ type Config struct {
 	// SNMPOf is what sensor-active says of a device's SNMP (its state and last answer), for the device's source rows. nil: not known
 	// (the row says unavailable); an error is logged and says the same.
 	SNMPOf func(ctx context.Context, id string) (SNMPFact, error)
+	// AskOf is what sensor-active says of the box's questions to a device about itself (INV-69: a printer's IPP read), for its ask row.
+	// nil: not known (the row says unavailable once the switch is on).
+	AskOf func(ctx context.Context, id string) (AskFact, error)
 	// AgentOf is what agent-intake says of the agent that reads a device, for the device's source rows. nil: not known.
 	AgentOf func(ctx context.Context, id string) (AgentFact, error)
 	// TLSRefusals is what the box heard from an address since its start: handshakes that ended because the client pins another
@@ -123,6 +126,7 @@ type Service struct {
 	declared     func(d MatchDevice, candidates []string) (id, version string, err error)
 	readVersion  func(v string) string
 	snmpOf       func(ctx context.Context, id string) (SNMPFact, error)
+	askOf        func(ctx context.Context, id string) (AskFact, error)
 	agentOf      func(ctx context.Context, id string) (AgentFact, error)
 	tlsRefusals  func(ip string) TLSRefusal
 	trustSince   func(ctx context.Context) time.Time
@@ -173,7 +177,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.DB == nil || cfg.Audit == nil {
 		return nil, errors.New("inventory: New needs DB and Audit")
 	}
-	s := &Service{db: cfg.DB, audit: cfg.Audit, events: cfg.Events, kev: cfg.KEV, box: cfg.Box, boxPorts: cfg.BoxPorts, findings: cfg.Findings, risk: cfg.Risk, modules: cfg.Modules, boxOwned: cfg.BoxOwnedIPs, boxMACs: cfg.BoxOwnedMACs, decoyMAC: cfg.BoxDecoyMACs, gateway: cfg.Gateway, wazuh: cfg.WazuhAgents, declared: cfg.DeclaredOS, readVersion: cfg.OSVersion, snmpOf: cfg.SNMPOf, agentOf: cfg.AgentOf, tlsRefusals: cfg.TLSRefusals, trustSince: cfg.TrustSince, askAgent: cfg.AskAgent, lifecycle: cfg.Lifecycle, matchOutcome: cfg.MatchOutcome, recog: cfg.Recog, clock: cfg.Clock, zone: cfg.Zone, log: cfg.Log}
+	s := &Service{db: cfg.DB, audit: cfg.Audit, events: cfg.Events, kev: cfg.KEV, box: cfg.Box, boxPorts: cfg.BoxPorts, findings: cfg.Findings, risk: cfg.Risk, modules: cfg.Modules, boxOwned: cfg.BoxOwnedIPs, boxMACs: cfg.BoxOwnedMACs, decoyMAC: cfg.BoxDecoyMACs, gateway: cfg.Gateway, wazuh: cfg.WazuhAgents, declared: cfg.DeclaredOS, readVersion: cfg.OSVersion, snmpOf: cfg.SNMPOf, askOf: cfg.AskOf, agentOf: cfg.AgentOf, tlsRefusals: cfg.TLSRefusals, trustSince: cfg.TrustSince, askAgent: cfg.AskAgent, lifecycle: cfg.Lifecycle, matchOutcome: cfg.MatchOutcome, recog: cfg.Recog, clock: cfg.Clock, zone: cfg.Zone, log: cfg.Log}
 	if s.clock == nil {
 		s.clock = time.Now
 	}

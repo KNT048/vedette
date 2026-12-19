@@ -58,10 +58,12 @@ async function moreItem(user: ReturnType<typeof userEvent.setup>, name: string) 
 }
 
 describe('inventory: device list (S-INV-1, S-INV-3)', () => {
-  it('the first sentence says "N devices, 2 not added", with a table and no a11y violations', async () => {
+  it('the first sentence says "N devices, 2 not added" (N the rows the Devices tab lists), with a table and no a11y violations', async () => {
     renderApp('/devices')
     expect(await screen.findByRole('heading', { level: 1, name: 'Devices' }, T)).toBeInTheDocument()
-    expect(await screen.findByText(new RegExp(`^${assetsStore.get().length} devices, 2 not added`), undefined, T)).toBeInTheDocument() // the toolbar's small line
+    const added = assetsStore.get().filter((a) => a.approved).length
+    expect(added).toBeLessThan(assetsStore.get().length) // the sample has devices not added: they are not in N
+    expect(await screen.findByText(new RegExp(`^${added} devices, 2 not added`), undefined, T)).toBeInTheDocument() // the toolbar's small line
     const table = await deviceTable()
     expect(within(table).getAllByRole('row').length).toBeGreaterThan(10)
     expect(within(table).getByText('NAS-PHOTOS')).toBeInTheDocument()
@@ -189,7 +191,7 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect(assetsStore.get()).toHaveLength(before)
   })
 
-  it('free entry: "Can\'t find it?" switches to Maker and Product inputs; incomplete input says what is missing; the toast names the device', async () => {
+  it('free entry: "Can\'t find it?" switches to Maker and Product inputs; a product with no maker says what is missing; the toast names the device', async () => {
     const user = userEvent.setup()
     const before = assetsStore.get().length
     renderApp('/devices')
@@ -198,18 +200,39 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     await user.click(await screen.findByRole('button', { name: "Can't find it? Enter the maker and product yourself" }, T))
     expect(within(screen.getByRole('dialog')).queryByRole('combobox')).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Host name'), 'branch-fw')
-    await user.type(screen.getByLabelText('Maker'), 'Fortinet')
-    // Add is never off without a reason: sent with the product still empty, the form says what is missing and adds nothing
+    await user.type(screen.getByLabelText('Product'), 'FortiGate')
+    // Add is never off without a reason: sent with the maker still empty, the form says what is missing and adds nothing
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(await screen.findByText(/Pick the product this device runs, or enter its maker and product yourself/, undefined, T)).toBeInTheDocument()
     expect(assetsStore.get()).toHaveLength(before)
-    await user.type(screen.getByLabelText('Product'), 'FortiGate')
+    await user.type(screen.getByLabelText('Maker'), 'Fortinet')
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(await screen.findByText(/^Added branch-fw, running Fortinet FortiGate\./, undefined, T)).toBeInTheDocument()
     expect(assetsStore.get()).toHaveLength(before + 1)
     const sw = assetsStore.get()[0]!.software[0]!
     expect(sw).toMatchObject({ vendor: 'Fortinet', product: 'FortiGate', source: 'manual' })
     expect(sw.kev.length).toBeGreaterThan(0) // matched by maker
+  })
+
+  it('free entry: a maker alone adds the device with that maker and no software; the form and the toast say it is checked once what it runs is added', async () => {
+    const user = userEvent.setup()
+    const before = assetsStore.get().length
+    renderApp('/devices')
+    await deviceTable()
+    await user.click(screen.getByRole('button', { name: 'Add a device' }))
+    await user.click(await screen.findByRole('button', { name: "Can't find it? Enter the maker and product yourself" }, T))
+    const dialog = screen.getByRole('dialog')
+    await user.type(screen.getByLabelText('Host name'), 'nas-office')
+    await user.type(screen.getByLabelText('Maker'), 'Synology')
+    // no promise that alerts match by maker: they do not; the note says what happens instead
+    expect(dialog).toHaveTextContent('Leave it empty: the device is added with its maker and checked once you add what it runs.')
+    expect(dialog).not.toHaveTextContent(/match by maker/i)
+    expect(within(dialog).queryByLabelText(/^Version/)).toBeNull() // a version needs the product it is of
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(await screen.findByText(/^Added nas-office, made by Synology\. Add what it runs so Vedette can check it\./, undefined, T)).toBeInTheDocument()
+    expect(assetsStore.get()).toHaveLength(before + 1)
+    const a = assetsStore.get()[0]!
+    expect([a.hostname, a.vendor?.value, a.vendor?.source, a.software]).toEqual(['nas-office', 'Synology', 'manual', []])
   })
 
   it('free entry: "Back to the list" returns to the product search', async () => {
@@ -455,13 +478,14 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect(screen.getByRole('combobox', { name: 'Search devices' })).toHaveValue('')
   })
 
-  it('one count line: every device without a search, "N of M shown" for this list with one; one Clear filters clears the whole query', async () => {
+  it('one count line: the rows the tab lists without a search, "N of M shown" for this list with one; one Clear filters clears the whole query', async () => {
     const user = userEvent.setup()
     renderApp('/devices')
-    await deviceTable()
-    const total = assetsStore.get().length
+    const table = await deviceTable()
     const approved = assetsStore.get().filter((a) => a.approved).length
-    await waitFor(() => expect(countLine()).toHaveTextContent(`${total} devices, 2 not added`), T)
+    // the count heads the rows shown (a header row aside), never every device found ("44 devices" over 29 rows)
+    await waitFor(() => expect(countLine()).toHaveTextContent(`${approved} devices, 2 not added`), T)
+    expect(within(table).getAllByRole('row')).toHaveLength(approved + 1)
     await toggleFilter(user, /^Fragile/)
     const fragile = assetsStore.get().filter((a) => a.fragile && a.approved).length
     await waitFor(() => expect(countLine()).toHaveTextContent(`${fragile} of ${approved} devices shown · 2 not added`), T)

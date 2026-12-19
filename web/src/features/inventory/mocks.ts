@@ -511,7 +511,7 @@ function sourcesOf(a: Asset): DeviceSource[] {
 const csvRisk = (r: DeviceRow['risk']) => {
   if (!r) return ''
   const words: Record<string, string> = { under_attack: `${r.count} active attack${r.count === 1 ? '' : 's'}`, exploited: `${r.count} exploited`, public_exploit: `${r.count} public exploit${r.count === 1 ? '' : 's'}`,
-    critical_edge: `${r.count} critical on edge`, update_recommended: 'No known exploit', possible: `${r.count} maybe affected` }
+    critical_edge: `${r.count} critical on edge`, update_recommended: `${r.count} to update · none exploited`, possible: `${r.count} maybe affected` }
   return words[r.code] ?? ''
 }
 /** The asks of "I updated it: ask the agent now" by device (agent-intake INV-23), and how the backend times them. */
@@ -756,14 +756,14 @@ function includeAdded(a: Asset): boolean {
   audit('inventory.set_source', a.hostname ?? a.id, 'network scan: on')
   return true
 }
-function createManual(entry: CatalogEntry | null, o: { version?: string; name?: string; ip?: string; kind?: AssetKind; userName?: string; also?: { entry: CatalogEntry; version: string }[] }): Asset {
+function createManual(entry: CatalogEntry | null, o: { version?: string; name?: string; ip?: string; kind?: AssetKind; userName?: string; maker?: string; also?: { entry: CatalogEntry; version: string }[] }): Asset {
   const now = nowIso()
   const suggested = o.kind ?? entry?.kind ?? 'unknown'
   // A product with neither an IP nor a name is only a product ("(no device)"): no computer type for it; an appliance keeps its type.
   const kind: AssetKind = !o.ip && !o.name && ['pc', 'server', 'web'].includes(actsAs(suggested)) ? 'unknown' : suggested
   const a: Asset = {
     id: newId('a'), site: 'hq', ip: o.ip || '—', mac: null, hostname: o.name || null, name: o.userName || null, kind,
-    vendor: entry ? { value: entry.vendor, source: 'manual', confidence: 1, seen_at: now } : null,
+    vendor: entry || o.maker ? { value: entry?.vendor ?? o.maker!, source: 'manual', confidence: 1, seen_at: now } : null,
     model: null, os: null, services: [], first_seen: now, last_seen: now, approved: true, fragile: policyFragile(kind), origin: 'manual',
     software: entry ? [{ entry, version: o.version }, ...(o.also ?? [])].map((x) => ({ ...softwareOf(x.entry, x.version), set_at: now })) : [],
   }
@@ -1292,13 +1292,21 @@ export const handlers = [
     const input = await body<AddDeviceInput>(request)
     // scan=true includes the device in the automatic scans: administrators only, checked before anything is added
     if (input.scan === true && currentUser()?.role !== 'admin') return fail(403, 'forbidden', 'Only an administrator can turn on scanning for a device.')
-    const v = validateAdd(request, input, true)
+    // only a maker (no catalogue pick, no product): the device gets that maker and no software line (inventory checkMakerOnly)
+    const maker = !input.catalog_id && typeof input.vendor === 'string' && input.vendor.trim() && !(typeof input.product === 'string' && input.product.trim()) ? input.vendor.trim() : ''
+    if (maker) {
+      if (!LABEL_RE.test(maker)) return fail(400, 'bad_product', 'Vendor and product are at most 64 characters each and cannot contain < or >.')
+      if (typeof input.version === 'string' && input.version.trim()) return fail(400, 'incomplete_product', 'A version needs the product it is of: enter the product too, or leave the version empty.')
+    }
+    const v = validateAdd(request, maker ? { name: input.name, ip: input.ip } : input, !maker)
     if (v.err) return fail(v.err.status, v.err.code, v.err.message)
+    if (maker && !v.name && !v.ip) return fail(400, 'incomplete_product', 'Enter both the vendor and the product, for example vendor "Fortinet" and product "FortiGate", or give the device an address or a name.')
     const done = startOutcome([])
-    const a = createManual(v.entry!, v)
-    audit('inventory.add_manual', v.entry!.display, v.ip || undefined)
+    const a = createManual(v.entry ?? null, { ...v, maker })
+    const display = v.entry?.display ?? maker
+    audit('inventory.add_manual', display, v.ip || undefined)
     if (input.scan === true) includeAdded(a)
-    return HttpResponse.json({ id: a.id, display: v.entry!.display, kev_cves: v.entry!.kev_count, outcome: done() } satisfies WithOutcome<AddDeviceResult>, { status: 201 })
+    return HttpResponse.json({ id: a.id, display, kev_cves: v.entry?.kev_count ?? 0, outcome: done() } satisfies WithOutcome<AddDeviceResult>, { status: 201 })
   }),
 
   http.get(`${API}/inventory/devices/:id`, ({ params, request }) => {

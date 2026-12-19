@@ -25,8 +25,9 @@ function cards(byDevice: Record<string, Act[]>) {
       const status = a.status ?? 'exploited'
       return {
         fix: { key: `k-${i}`, kind: 'update', product: 'It', version: '9.9', ref: null, url: null }, software: { id: a.sid, name: a.sid, version: '1.0' }, status,
-        cause: 'CVE-2026-1000', severity: { critical: 0, high: a.cves, medium: 0, low: 0, none: 0, unscored: 0 },
-        findings: Array.from({ length: a.cves }, (_, j) => ({ id: `f-${i}-${j}`, cve: `CVE-2026-${1000 + j}`, status, severity: null, verified: 'device', safe_check: false })),
+        // the release fixes every finding of the block: no rest, as the API sends it (FixBlock.rest is always there)
+        cause: 'CVE-2026-1000', rest: [], cause_rest: false, line_change: false, severity: { critical: 0, high: a.cves, medium: 0, low: 0, none: 0, unscored: 0 },
+        findings: Array.from({ length: a.cves }, (_, j) => ({ id: `f-${i}-${j}`, cve: `CVE-2026-${1000 + j}`, status, severity: null, verified: 'device', safe_check: false, rest_fix: null })),
       }
     })
     const counts = { under_attack: 0, exploited: 0, public_exploit: 0, critical_edge: 0, update_recommended: 0 }

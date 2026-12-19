@@ -315785,6 +315785,8 @@ func (s *InventoryGetInventoryDevicesIDOKCheckReason) Decode(d *jx.Decoder) erro
 		*s = InventoryGetInventoryDevicesIDOKCheckReasonVersionUnknown
 	case InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown:
 		*s = InventoryGetInventoryDevicesIDOKCheckReasonNothingKnown
+	case InventoryGetInventoryDevicesIDOKCheckReasonNotMatched:
+		*s = InventoryGetInventoryDevicesIDOKCheckReasonNotMatched
 	default:
 		*s = InventoryGetInventoryDevicesIDOKCheckReason(v)
 	}
@@ -321166,6 +321168,8 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheckReason) Decode(d *jx.Decode
 		*s = InventoryGetInventoryDevicesOKItemsItemCheckReasonVersionUnknown
 	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown:
 		*s = InventoryGetInventoryDevicesOKItemsItemCheckReasonNothingKnown
+	case InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched:
+		*s = InventoryGetInventoryDevicesOKItemsItemCheckReasonNotMatched
 	default:
 		*s = InventoryGetInventoryDevicesOKItemsItemCheckReason(v)
 	}

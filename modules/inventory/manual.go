@@ -41,6 +41,7 @@ type AddResult struct {
 
 type addChecked struct {
 	entry    *catEntry
+	maker    string // a device a person names by its maker alone (no entry): the maker it gets, and no software line
 	version  string
 	name     string
 	ip       string
@@ -136,8 +137,11 @@ func (s *Service) createManual(ctx context.Context, tx *sql.Tx, o *outbox, actor
 		VALUES (?1, ?2, CASE WHEN ?2 IS NULL THEN NULL ELSE ?3 END, 'unknown', 'manual', 1, 0, ?3, ?3, ?4)`, id, nullStr(a.ip), now, nullStr(a.userName)); err != nil {
 		return "", fmt.Errorf("inventory: create device: %w", err)
 	}
-	if a.entry != nil {
-		if err := insertObs(ctx, tx, id, "vendor", a.entry.vendor, "manual", 1, now); err != nil {
+	if maker := a.maker; a.entry != nil || maker != "" {
+		if a.entry != nil {
+			maker = a.entry.vendor
+		}
+		if err := insertObs(ctx, tx, id, "vendor", maker, "manual", 1, now); err != nil {
 			return "", err
 		}
 	}
@@ -163,8 +167,32 @@ func (s *Service) createManual(ctx context.Context, tx *sql.Tx, o *outbox, actor
 		}
 		o.add(EventSoftwareChanged, AssetEvent{AssetID: id})
 	}
-	o.add(EventAssetUpdated, AssetEvent{AssetID: id})
+	// a device added by its maker alone gets no software event: it is matched at once all the same, so its check state says it cannot
+	// be checked instead of "checking" until the next pass
+	o.add(EventAssetUpdated, AssetEvent{AssetID: id, Match: a.entry == nil && a.maker != ""})
 	return id, nil
+}
+
+// checkMakerOnly validates a device a person names by its maker alone (no catalogue pick, no product typed; S-INV-2): the maker is kept
+// as the person's (INV-66), with no software line, so nothing is matched until what it runs is added. Something must still name the
+// device (an address or a name), and a version needs the product it is of.
+func checkMakerOnly(c *Catalog, in AddInput) (addChecked, *apierr.Error) {
+	maker := strings.TrimSpace(in.Vendor)
+	if !label(maker) {
+		return addChecked{}, badRequest("bad_product", "Vendor and product are at most 64 characters each and cannot contain < or >.")
+	}
+	if strings.TrimSpace(in.Version) != "" {
+		return addChecked{}, badRequest("incomplete_product", "A version needs the product it is of: enter the product too, or leave the version empty.")
+	}
+	a, err := checkAdd(c, AddInput{Name: in.Name, IP: in.IP, UserName: in.UserName}, false)
+	if err != nil {
+		return addChecked{}, err
+	}
+	if a.ip == "" && a.name == "" {
+		return addChecked{}, badRequest("incomplete_product", `Enter both the vendor and the product, for example vendor "Fortinet" and product "FortiGate", or give the device an address or a name.`)
+	}
+	a.maker = maker
+	return a, nil
 }
 
 // suggestedKind is the type a catalog entry or feeds suggests for a declared product. A product with neither an IP nor
@@ -197,7 +225,13 @@ func (s *Service) AddDevice(ctx context.Context, actor string, in AddInput) (Add
 	if err != nil {
 		return AddResult{}, err
 	}
-	a, aerr := checkAdd(c, in, true)
+	var a addChecked
+	var aerr *apierr.Error
+	if in.CatalogID == "" && strings.TrimSpace(in.Vendor) != "" && strings.TrimSpace(in.Product) == "" {
+		a, aerr = checkMakerOnly(c, in) // only a maker: Add device alone takes it (AddSoftware and the import still need the product)
+	} else {
+		a, aerr = checkAdd(c, in, true)
+	}
 	if aerr != nil {
 		return AddResult{}, aerr
 	}
@@ -207,8 +241,11 @@ func (s *Service) AddDevice(ctx context.Context, actor string, in AddInput) (Add
 		if err != nil {
 			return err
 		}
-		res = AddResult{ID: id, Display: a.entry.display, KevCVEs: a.entry.kevCount}
-		if err := s.auditTx(ctx, tx, actor, "inventory.add_manual", a.entry.display, a.ip); err != nil {
+		res = AddResult{ID: id, Display: a.maker}
+		if a.entry != nil {
+			res = AddResult{ID: id, Display: a.entry.display, KevCVEs: a.entry.kevCount}
+		}
+		if err := s.auditTx(ctx, tx, actor, "inventory.add_manual", res.Display, a.ip); err != nil {
 			return err
 		}
 		if in.Scan {

@@ -102683,6 +102683,8 @@ func (s InventoryGetInventoryDevicesIDOKCheckReason) Validate() error {
 		return nil
 	case "nothing_known":
 		return nil
+	case "not_matched":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -105069,6 +105071,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemCheckReason) Validate() error {
 	case "version_unknown":
 		return nil
 	case "nothing_known":
+		return nil
+	case "not_matched":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

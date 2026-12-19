@@ -121,9 +121,17 @@
       "checking_one": "Vedette is still checking {{formatted}} device.",
       "checking_other": "Vedette is still checking {{formatted}} devices.",
       "show": "Show them",
-      "line_one": "{{checked}} of {{formatted}} device checked",
-      "line_other": "{{checked}} of {{formatted}} devices checked",
-      "lineTitle": "Devices you added, the Vedette box aside (it reads its own packages). A device is checked once Vedette knows a version it runs."
+      "part": {
+        "checked_one": "{{formatted}} checked",
+        "checked_other": "{{formatted}} checked",
+        "checking_one": "{{formatted}} checking",
+        "checking_other": "{{formatted}} checking",
+        "cannotCheck_one": "{{formatted}} can't check yet",
+        "cannotCheck_other": "{{formatted}} can't check yet",
+        "muted_one": "{{formatted}} not asked",
+        "muted_other": "{{formatted}} not asked"
+      },
+      "lineTitle": "The devices you added. The Vedette box is not among them: it reads its own software. A device is checked once Vedette knows a version it runs."
     }
   },
   "search": {

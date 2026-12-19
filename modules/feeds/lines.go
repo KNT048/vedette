@@ -1010,6 +1010,38 @@ WHERE c.product IN (SELECT value FROM json_each(?)) ORDER BY c.cve`, string(ps))
 	return out, q.Err()
 }
 
+// LineNamedCVEs is the CVEs a by-name line source that is on (the makers' advisories) states rows for, of the products keep says the
+// devices run: the match set compares them even when no range of NVD or the CVE record names the maker, as a CVE only the maker's
+// bulletin ties to a product (an HPE iLO 4's OpenSSL CVE, which NVD lists for OpenSSL alone) would never be compared. A statement's
+// product is "brand|product" as the maker names it; keep reads vendor and product as they stand there.
+func (s *Store) LineNamedCVEs(ctx context.Context, keep func(vendor, product string) bool) ([]string, error) {
+	ids := keepingSources()
+	if len(ids) == 0 || keep == nil {
+		return nil, nil
+	}
+	list, _ := json.Marshal(ids)
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT c.product FROM feeds_line_cve c JOIN feeds_source s ON s.id = c.source_id AND s.enabled = 1
+WHERE c.source_id IN (SELECT value FROM json_each(?))`, string(list))
+	if err != nil {
+		return nil, fmt.Errorf("feeds: line statements by name: %w", err)
+	}
+	var kept []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("feeds: line statements by name: %w", err)
+		}
+		if v, name, ok := strings.Cut(p, "|"); ok && keep(v, name) {
+			kept = append(kept, p)
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("feeds: line statements by name: %w", err)
+	}
+	return s.LineCVEs(ctx, kept)
+}
+
 // lineHeld is the held note of a line source: how many catalogue CVEs it speaks about, for which products.
 func lineHeld(ctx context.Context, tx *sql.Tx, id string) (string, error) {
 	var n, lines int

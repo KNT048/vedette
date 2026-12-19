@@ -33,6 +33,8 @@ const (
 	oldReachGrace = 7 * 24 * time.Hour
 	// oldFloorYears is the age past which an older CVE is not kept (findings INV-14z reads none older than that).
 	oldFloorYears = 10
+	// scopeRulePrefix starts the name Reach.Products gives the rule the devices' products are read by (findings scopeRule).
+	scopeRulePrefix = "rule:"
 	// selectorOldTier is the row of feeds_nvd_cursor of the fill: mode fill while the CVE Program's list is read, walk while NVD's copy
 	// is, done at the end (win_from the start, win_to the end).
 	selectorOldTier = "old_tier"
@@ -262,7 +264,7 @@ func (s *Service) oldFeedsOn(ctx context.Context) (bool, error) {
 // oldTierOwed says a fill of the tier is due now: a pass counted every device since the start (Deps.Reach ok), no fill is under way, and
 // the tier was never filled, or a product the devices run is not in the scope of the last fill (a package never is one), or the
 // tier is empty though the last fill kept some (a rollback's prune emptied it through the foreign key). Not within everyAgeCooldown of the
-// last fill's start. A gap longer than recentMaxSpan has already dropped the tier and the fill's mark (dropOldTier).
+// last fill's start, except for a rule named by a release the last fill did not read under (scopeRulePrefix). A gap longer than recentMaxSpan has already dropped the tier and the fill's mark (dropOldTier).
 func (s *Service) oldTierOwed(ctx context.Context, now time.Time) (bool, error) {
 	r, ok, err := s.reach(ctx)
 	if err != nil || !ok {
@@ -275,9 +277,7 @@ func (s *Service) oldTierOwed(ctx context.Context, now time.Time) (bool, error) 
 	if c != nil && c.Mode != modeDone {
 		return false, nil // under way: its own phases go on
 	}
-	if c != nil && !now.Before(c.From) && now.Sub(c.From) < everyAgeCooldown {
-		return false, nil
-	}
+	cooling := c != nil && !now.Before(c.From) && now.Sub(c.From) < everyAgeCooldown
 	if c == nil {
 		return true, nil
 	}
@@ -285,10 +285,16 @@ func (s *Service) oldTierOwed(ctx context.Context, now time.Time) (bool, error) 
 	if err != nil {
 		return false, err
 	}
+	// a new rule (findings scopeRule: the release reads older CVEs by other names) is owed at once: an upgrade within a day of the last
+	// fill would otherwise show the new rule's CVEs only tomorrow. A product a device gained waits out the cooldown, as a flapping
+	// device must not refill every pass.
 	for _, p := range r.Products {
-		if !scope[clipScope(p)] {
+		if !scope[clipScope(p)] && (!cooling || strings.HasPrefix(p, scopeRulePrefix)) {
 			return true, nil
 		}
+	}
+	if cooling {
+		return false, nil
 	}
 	if c.Total > 0 { // the last fill kept some, and none is left: a prune of an older release emptied the tier through the foreign key
 		n, err := s.st.OldTierCount(ctx)

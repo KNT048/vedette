@@ -15,10 +15,12 @@ type Device struct {
 	Kind     string
 	OS       string // "" = unknown
 	Approved bool   // false = "Not added yet"
-	Fragile  bool
-	Ports    []int // open TCP/UDP service ports
-	Box      bool  // this Vedette box: counted like the Devices page counts it; not in the PDPL inventory
-	Agent    bool  // an agent on the device reports its software (osquery, Wazuh, the box's own host agent)
+	// Brief: not added and only seen briefly (the Devices page's Seen briefly group): in no count of the Devices page, so in none of a report's coverage
+	Brief   bool
+	Fragile bool
+	Ports   []int // open TCP/UDP service ports
+	Box     bool  // this Vedette box: counted like the Devices page counts it; not in the PDPL inventory
+	Agent   bool  // an agent on the device reports its software (osquery, Wazuh, the box's own host agent)
 	// CannotCheck: the device was matched and nothing Vedette knows of it has a version to match (Home's "can't check yet"), and
 	// nobody hid that marker; only an added device can be in that state.
 	CannotCheck bool

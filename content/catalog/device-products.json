@@ -1,0 +1,125 @@
+{
+  "_about": "The products the short model names of model-aliases.json stand for, in the shape of curated.json, so the product picker finds a device by the name it states (\"iLO 4\") whether or not an exploited list names it (scripts/modelaliases, `make model-aliases`). NVD data is public domain; this product uses NVD data but is not endorsed or certified by the NVD.",
+  "source": "local copy of https://nvd.nist.gov/feeds/json/cpe/2.0/nvdcpe-2.0.tar.gz",
+  "source_sha256": "74ad415a8c9c70b39d750eddb6f5df459fd3812cf8e73b837f1583600b702077",
+  "source_timestamp": "2026-12-18T23:52:48.4755352",
+  "rows": [
+    {
+      "display": "Cisco ASR 900 Route Switch Processor 2 (RSP2)",
+      "category": "Network device",
+      "kind": "router",
+      "vendor": "cisco",
+      "product": "asr_900_route_switch_processor_2_(rsp2)",
+      "aliases": "RSP2, rsp2",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "Cisco ASR 900 Route Switch Processor 3 (RSP3)",
+      "category": "Network device",
+      "kind": "router",
+      "vendor": "cisco",
+      "product": "asr_900_route_switch_processor_3_(rsp3)",
+      "aliases": "RSP3, rsp3",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "Dell Integrated Dell Remote Access Controller 8 (iDRAC8)",
+      "category": "Server management",
+      "kind": "bmc",
+      "vendor": "dell",
+      "product": "integrated_dell_remote_access_controller_8_firmware",
+      "aliases": "iDRAC8, idrac8",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "Dell Integrated Dell Remote Access Controller 9 (iDRAC9)",
+      "category": "Server management",
+      "kind": "bmc",
+      "vendor": "dell",
+      "product": "integrated_dell_remote_access_controller_9_firmware",
+      "aliases": "iDRAC9, idrac9",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "HP Integrated Lights-Out 2 (iLO 2)",
+      "category": "Server management",
+      "kind": "bmc",
+      "vendor": "hp",
+      "product": "integrated_lights-out_2_firmware",
+      "aliases": "iLO 2, ilo2",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "HP Integrated Lights-Out 3 (iLO 3)",
+      "category": "Server management",
+      "kind": "bmc",
+      "vendor": "hp",
+      "product": "integrated_lights-out_3_firmware",
+      "aliases": "iLO 3, ilo3",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "HP Integrated Lights-Out 4 (iLO 4)",
+      "category": "Server management",
+      "kind": "bmc",
+      "vendor": "hp",
+      "product": "integrated_lights-out_4_firmware",
+      "aliases": "iLO 4, ilo4",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "Juniper Secure Access 2000 appliance (SA2000)",
+      "category": "Network device",
+      "kind": "vpn_gateway",
+      "vendor": "juniper",
+      "product": "secure_access_2000",
+      "aliases": "SA2000, sa2000",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "Juniper Secure Access 2500 appliance (SA2500)",
+      "category": "Network device",
+      "kind": "vpn_gateway",
+      "vendor": "juniper",
+      "product": "secure_access_2500",
+      "aliases": "SA2500, sa2500",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "Juniper Secure Access 4500 appliance (SA4500)",
+      "category": "Network device",
+      "kind": "vpn_gateway",
+      "vendor": "juniper",
+      "product": "secure_access_4500",
+      "aliases": "SA4500, sa4500",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "Juniper Secure Access 6500 appliance (SA6500)",
+      "category": "Network device",
+      "kind": "vpn_gateway",
+      "vendor": "juniper",
+      "product": "secure_access_6500",
+      "aliases": "SA6500, sa6500",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "Juniper Secure Access 700 appliance (SA700)",
+      "category": "Network device",
+      "kind": "vpn_gateway",
+      "vendor": "juniper",
+      "product": "secure_access_700",
+      "aliases": "SA700, sa700",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    },
+    {
+      "display": "Ubiquiti UniFi Dream Router 7 Firmware (UDR7)",
+      "category": "Network device",
+      "kind": "router",
+      "vendor": "ui",
+      "product": "unifi_dream_router_7_firmware",
+      "aliases": "UDR7, udr7",
+      "version_hint": "The firmware version shown on the device's own web page or its About screen."
+    }
+  ]
+}

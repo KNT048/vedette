@@ -6,6 +6,7 @@
 // Stable ids: a curated entry has a fixed id; a KEV entry has the id `kev:<vendor>:<product>` (a slug).
 import kevProducts from '../../../../content/catalog/kev-products.json'
 import curatedData from '../../../../content/catalog/curated.json'
+import deviceProductData from '../../../../content/catalog/device-products.json'
 import type { AssetKind } from '@/lib/types'
 
 export interface CatalogEntry {
@@ -110,7 +111,20 @@ for (const [i, r] of KEV.entries()) {
 }
 const auto = [...autoById.values()]
 
-export const CATALOG: CatalogEntry[] = [...curated, ...auto]
+// The products the short model names of NVD's CPE dictionary stand for (content/catalog/device-products.json, `make model-aliases`): found by the name
+// a device states ("iLO 4"), whether or not an exploited list names them. Written the same in modules/inventory/catalog.go.
+const deviceProducts: CatalogEntry[] = []
+for (const [i, r] of (deviceProductData as { rows: CuratedRow[] }).rows.entries()) {
+  const id = slug(r.display)
+  const key = `${r.vendor}|${r.product}`.toLowerCase().trim()
+  if (curated.some((e) => e.id === id) || autoById.has(id) || coveredBy.has(key)) continue
+  deviceProducts.push({
+    id, display: r.display, category: r.category, hint: `${r.vendor} ${r.product}`, vendor: r.vendor, product: r.product, kind: r.kind, kev: [key],
+    aliases: r.aliases.split(',').map((s) => s.trim()).filter(Boolean), version_hint: r.version_hint, kev_count: kevCountOf.get(key) ?? 0, curated: false, order: 2000 + i,
+  })
+}
+
+export const CATALOG: CatalogEntry[] = [...curated, ...auto, ...deviceProducts]
 export const findById = (id: string | undefined) => (id ? CATALOG.find((e) => e.id === id) ?? folded.get(id) : undefined)
 
 const HAY = new Map(CATALOG.map((e) => [e.id, {

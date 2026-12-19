@@ -162,7 +162,7 @@ describe('the check card\'s SNMP line reads the SNMP row the Sources card shows'
     snmpOn({ secret_lost: true })
     renderApp(`/devices/${CAM.id}`, { role: 'admin' })
     const card = await screen.findByTestId('check-card', undefined, T)
-    await waitFor(() => expect(within(card).getByTestId('check-snmp')).toHaveTextContent('SNMP is set up, but Vedette does not read this device now. see why'), T)
+    await waitFor(() => expect(within(card).getByTestId('check-snmp')).toHaveTextContent('SNMP is set up, but Vedette does not read this device now. See why'), T)
     expect(within(card).getByTestId('check-snmp')).not.toHaveTextContent('no read yet')
   })
 
@@ -205,7 +205,7 @@ describe('the check card\'s SNMP line reads the SNMP row the Sources card shows'
       // the read comes back with no answer: the card follows the same row, with no reload
       set('no_answer')
       await waitFor(() => expect(within(card).getByTestId('check-snmp')).toHaveTextContent('SNMP is on, but the device does not answer.'), T)
-      expect(within(card).getByRole('link', { name: 'check its SNMP settings' })).toHaveAttribute('href', expect.stringContaining('#sources'))
+      expect(within(card).getByRole('link', { name: 'Check its SNMP settings' })).toHaveAttribute('href', expect.stringContaining('#sources'))
     } finally {
       snmpStore.update((l) => l.filter((x) => x.device_id !== CAM.id))
       metaStore.update((m) => ({ ...m, [CAM.id]: { ...m[CAM.id], snmp_source: undefined } }))

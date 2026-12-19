@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/store"
@@ -21,9 +22,13 @@ const (
 	CVEWordClear = "clear"
 )
 
-// CVEWords is the findings' word on cve for each of ids; a device with none (a line waiting for its version, or no line with a version
-// that decides this CVE) is absent. decides is DecidesClear of the device as the match reads it, for the CVE's entry as the match reads
-// it (cmd reads both); nil decides nothing.
+// CVEWordDecideMax is how many devices one read of CVEWords runs the matcher on (decides), in the order of ids: a page view's work stays
+// bounded when a vendor's "Multiple Products" entry ties every device it made to the CVE; the rest have no word and stay a maybe.
+const CVEWordDecideMax = 50
+
+// CVEWords is the findings' word on cve for each of ids; a device with none (a line waiting for its version, no line with a version
+// that decides this CVE, or past CVEWordDecideMax) is absent. decides is DecidesClear of the device as the match reads it, for the
+// CVE's entry as the match reads it (cmd reads both); nil decides nothing.
 func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string, decides func(ctx context.Context, id string) (bool, error)) (map[string]string, error) {
 	out := map[string]string{}
 	if len(ids) == 0 || !ValidCVE(cve) {
@@ -43,6 +48,7 @@ func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string, decid
 			out[f.AssetID] = CVEWordFinding
 		}
 	}
+	decided := 0
 	for _, id := range ids {
 		qs, err := questionsOf(ctx, q, id)
 		if err != nil {
@@ -58,9 +64,10 @@ func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string, decid
 			}
 			waits = waits || versionWaitingQuestion(x)
 		}
-		if out[id] != "" || waits || decides == nil {
+		if out[id] != "" || waits || decides == nil || decided >= CVEWordDecideMax {
 			continue
 		}
+		decided++
 		ok, err := decides(ctx, id)
 		if err != nil {
 			return nil, err
@@ -74,10 +81,15 @@ func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string, decid
 
 // DecidesClear says the matcher, run now on device a for entry v alone, reaches a line of it with a version (the entry names its
 // product: MatchResult.Reached) and leaves nothing open: no finding, no question, no version to add, no product-name match. A device
-// whose lines the entry does not name (a maker's name alone ties it to the CVE, a CVE the catalogue does not have) is never clear.
+// whose lines the entry does not name (a maker's name alone ties it to the CVE, a CVE the catalogue does not have) is never clear, nor
+// is any device for an entry whose evidence aged (evidenceAged: the match no longer opens it, which says nothing of the version). A
+// device with no line that has a version is answered before the matcher runs.
 func DecidesClear(a Asset, v Vuln, now time.Time) bool {
-	if !ValidCVE(v.CVE) {
+	if !ValidCVE(v.CVE) || evidenceAged(v, now) {
 		return false
+	}
+	if !slices.ContainsFunc(deviceSoftware(a.atNow(now)), func(s Software) bool { return strings.TrimSpace(s.Version) != "" }) {
+		return false // Reached needs a row with a version
 	}
 	r := MatchAsset(a, []Vuln{v}, nil, now)
 	return len(r.Reached) > 0 && len(r.New) == 0 && len(r.Existing) == 0 && len(r.NeedVersion) == 0 && len(r.Unchecked) == 0 &&

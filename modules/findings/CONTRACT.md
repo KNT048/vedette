@@ -2158,9 +2158,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   one CVE (`CVEWords`, through cmd's `feedsInventoryWord`, feeds INV-11): `finding` (open, or handled as still affected), `question`
   (unanswered, a version-waiting one included) or `clear`: neither of the others, no line waiting for its version, and the matcher run
   now on the device for this CVE's entry alone reaches a line with a version and leaves nothing open (`DecidesClear`); a device-wide
-  "checked" is never enough (a camera tied to a CVE by its maker, whose only versioned line is another product, has no word). No word
-  otherwise, also for a CVE the catalogue does not have (`TestCVEWords_WhatTheFindingsDecidedForEachDevice`,
-  `TestCVEWords_AMakerOnlyDeviceWithAnUnrelatedLineHasNoWord`).
+  "checked" is never enough (a camera tied to a CVE by its maker, whose only versioned line is another product, has no word), nor is
+  an entry whose evidence aged (INV-14z: silenced, not proved). No word otherwise, also for a CVE the catalogue does not have, for a
+  device with no line that has a version (answered before the matcher runs), and past the first `CVEWordDecideMax` (50) devices of one
+  read, which stay a maybe so a page view's work is bounded (`TestCVEWords_WhatTheFindingsDecidedForEachDevice`,
+  `TestCVEWords_AMakerOnlyDeviceWithAnUnrelatedLineHasNoWord`, `TestCVEWords_AnAgedEntryOrAnUnversionedDeviceIsNeverClear`,
+  `TestCVEWords_TheMatcherRunsOnABoundedNumberOfDevices`).
 - **INV-65** **A request to match every device again never fails because a pass runs**: it is queued and the job runs it right after
   (`RequestRematch`, `Jobs`); one waits at most, a second is the first. After a start, the first pass and the first event matches
   wait for the catalogue job's identification of the stored lines (`Config.StartGate`, bounded by cmd's gate), only when the catalogue

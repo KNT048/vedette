@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -80,5 +81,45 @@ func TestCVEWords_AMakerOnlyDeviceWithAnUnrelatedLineHasNoWord(t *testing.T) {
 	// its own product's CVE is decided on that line
 	if got, err := CVEWords(t.Context(), e.db, dropbear.CVE, []string{"a-cam"}, decidesFrom(e, dropbear.CVE)); err != nil || got["a-cam"] != CVEWordClear {
 		t.Fatalf("words of the Dropbear CVE %v %v, want clear", got, err)
+	}
+}
+
+// An entry whose evidence aged (evidenceAged) is silenced by the match, the version inside its range all the same: the device was not
+// found "not affected", so it has no word. A device with no line that has a version has none either, before the matcher runs.
+func TestCVEWords_AnAgedEntryOrAnUnversionedDeviceIsNeverClear(t *testing.T) {
+	t.Parallel()
+	v := qnapVuln(Affected{CPE: qnapCPE, Range: VersionRange{StartIncl: "6.0", EndExcl: "6.1.2"}})
+	if !DecidesClear(nas("6.2.0"), v, t0) || DecidesClear(nas("6.1.1"), v, t0) {
+		t.Fatal("a fresh entry: 6.2.0 outside its range is clear, 6.1.1 inside it is not")
+	}
+	old := t0.AddDate(-EvidenceAge-1, 0, 0)
+	aged := v
+	aged.Published, aged.EvidenceAt = old, old
+	if !evidenceAged(aged, t0) {
+		t.Fatal("the entry's evidence should be aged")
+	}
+	if DecidesClear(nas("6.1.1"), aged, t0) {
+		t.Fatal("an aged entry with the version inside its range: clear, want no word (the match only chose not to open it)")
+	}
+	if DecidesClear(nas(""), v, t0) || DecidesClear(Asset{ID: "a-1", Model: "TS-453D"}, v, t0) {
+		t.Fatal("a device with no line that has a version: clear, want no word")
+	}
+}
+
+// One read runs the matcher on at most CVEWordDecideMax devices, in the order asked: the rest have no word and stay a maybe.
+func TestCVEWords_TheMatcherRunsOnABoundedNumberOfDevices(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ids := make([]string, CVEWordDecideMax+7)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("a-%03d", i)
+	}
+	calls := 0
+	got, err := CVEWords(t.Context(), e.db, "CVE-2022-27593", ids, func(context.Context, string) (bool, error) { calls++; return true, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != CVEWordDecideMax || len(got) != CVEWordDecideMax || got[ids[0]] != CVEWordClear || got[ids[CVEWordDecideMax-1]] != CVEWordClear || got[ids[CVEWordDecideMax]] != "" {
+		t.Fatalf("%d calls, words %v: want the first %d devices decided, the rest without a word", calls, got, CVEWordDecideMax)
 	}
 }

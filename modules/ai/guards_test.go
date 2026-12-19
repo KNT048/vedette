@@ -16,7 +16,7 @@ import (
 
 // planSpec is one background run of the response-plan job on a fixed input; other inputs differ by the question.
 func planSpec(q string) ai.JobSpec {
-	return ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Task: "Write a plan.", Question: ai.Instruction(q), MaxTokens: 100}
+	return ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Ask: sysAsk(), Task: "Write a plan.", Question: ai.Instruction(q), MaxTokens: 100}
 }
 
 func apiCode(err error) string {

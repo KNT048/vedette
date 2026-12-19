@@ -26,7 +26,7 @@ func TestIdentifyDevices_KeepsOnlyWhatTheTextHolds(t *testing.T) {
 		`{"index":1,"cannot_tell":false,"maker":"Brother","model":"DCP-T720DW","version":"1.10","product":"c1","confidence":"high","reason":"The record names it."},` +
 		`{"index":2,"cannot_tell":false,"maker":"Xiaomi","model":"AX3600","version":"2.1","product":"","confidence":"low","reason":"A common router."}]}`)
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":4}`, 200, "")
-	ans, err := a.svc.IdentifyDevices(a.ctx(), "system", deviceItems())
+	ans, err := a.svc.IdentifyDevices(a.ctx(), "system", askDevices(deviceItems()))
 	if err != nil {
 		t.Fatal(err)
 	}

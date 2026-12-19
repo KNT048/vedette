@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/knt048/vedette/core/orgtime"
 )
@@ -81,15 +82,13 @@ func (s *Service) plannerStatus() PlannerStatus {
 	return st
 }
 
-// backoffReason says when a backed-off finding is asked again.
-func (s *Service) backoffReason(ctx context.Context, id string) string {
-	s.limitMu.Lock()
-	defer s.limitMu.Unlock()
-	f := s.planFails[id]
-	if f.n > len(planBackoff) {
-		return "Not asked again: the AI's last 4 plans for it failed or were refused (the reasons are in the Response log)."
+// backoffReason says when a finding whose plan failed or was refused is asked again (the ai module's ledger): after until, or, when
+// zero, not by itself any more.
+func (s *Service) backoffReason(ctx context.Context, until time.Time) string {
+	if until.IsZero() {
+		return "Not asked again by itself: the AI's plans for it failed or were refused (the reasons are in the Response log). It is asked again when its device, CVE or the actions offered change, or when another AI model is routed to response plans."
 	}
-	return "The AI's last plan for it failed or was refused; it is asked again after " + orgtime.Stamp(f.at.Add(planBackoff[max(f.n, 1)-1]), orgtime.At(ctx, s.cfg.Zone)) + "."
+	return "The AI's last plan for it failed or was refused; it is asked again after " + orgtime.Stamp(until, orgtime.At(ctx, s.cfg.Zone)) + "."
 }
 
 // notSentReason is why the proposals of a stored plan were not sent.

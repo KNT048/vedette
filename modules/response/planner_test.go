@@ -24,6 +24,65 @@ type fakePlanner struct {
 	asked []string
 	acts  [][]response.AIAction
 	sent  map[string][]response.SentProposal // by finding: what the plan job sent through Propose
+	now   func() time.Time
+	asks  map[string]*planAsked // the ai module's ledger by finding (nil map: no ledger)
+}
+
+// planAsked is a finding's plan question as the ai module's ledger keeps it (ai asked.go): a failure waits 1 h, then 6 h, and is final
+// at the third; a refused plan is final; a kept plan is not asked again.
+type planAsked struct {
+	tries      int
+	until      time.Time
+	final      bool
+	kept, lost bool
+}
+
+// planKey is the plan's question as the ledger keys it: the finding, its device, its CVE and the actions offered.
+func planKey(a response.PlanAsk) string {
+	k := a.Target.FindingID + "|" + a.Target.AssetID + "|" + a.Target.CVE
+	for _, x := range a.Actions {
+		k += "|" + x.ID
+	}
+	return k
+}
+
+var _ response.PlanLedger = (*fakePlanner)(nil)
+
+func (f *fakePlanner) PlanState(_ context.Context, a response.PlanAsk) (bool, time.Time, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	q := f.asks[planKey(a)]
+	switch {
+	case f.asks == nil || q == nil:
+		return true, time.Time{}, nil
+	case q.kept && !q.lost: // asked only when the finding has no plan: the plan kept for this input was lost, asked once more
+		q.lost = true
+		return true, time.Time{}, nil
+	case q.kept || q.final:
+		return false, time.Time{}, nil
+	case f.now().Before(q.until):
+		return false, q.until, nil
+	}
+	return true, time.Time{}, nil
+}
+
+func (f *fakePlanner) PlanKept(_ context.Context, a response.PlanAsk) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.asks != nil {
+		lost := f.asks[planKey(a)] != nil && f.asks[planKey(a)].lost
+		f.asks[planKey(a)] = &planAsked{kept: true, lost: lost}
+	}
+	return nil
+}
+
+func (f *fakePlanner) PlanDiscarded(_ context.Context, a response.PlanAsk) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.asks != nil {
+		f.asks[planKey(a)] = &planAsked{final: true}
+	}
+	return nil
 }
 
 func (f *fakePlanner) Available(context.Context) bool { f.mu.Lock(); defer f.mu.Unlock(); return f.on }
@@ -43,6 +102,19 @@ func (f *fakePlanner) Plan(_ context.Context, a response.PlanAsk) (response.Plan
 	f.asked = append(f.asked, a.Target.FindingID)
 	f.acts = append(f.acts, a.Actions)
 	if f.err != nil {
+		if f.asks != nil && !errors.Is(f.err, response.ErrPlanUnavailable) {
+			q := f.asks[planKey(a)]
+			if q == nil {
+				q = &planAsked{}
+				f.asks[planKey(a)] = q
+			}
+			q.tries++
+			if q.tries >= 3 {
+				q.final = true
+			} else {
+				q.until = f.now().Add([]time.Duration{time.Hour, 6 * time.Hour}[q.tries-1])
+			}
+		}
 		return response.PlanDraft{}, f.err
 	}
 	return response.PlanDraft{Model: "fake-model", Profile: "Fake profile", Steps: f.steps(a.Target)}, nil
@@ -65,6 +137,7 @@ func aiPlanEnv(t *testing.T) (*env, *fakePlanner, *[]response.PlanTarget) {
 		c.Planner = fp
 		c.Critical = func(context.Context) ([]response.PlanTarget, error) { return *targets, nil }
 	})
+	fp.now, fp.asks = e.clock.Now, map[string]*planAsked{}
 	e.dir.devices["a1"] = response.DeviceInfo{ID: "a1", Name: "NAS", IP: "198.51.100.21", Approved: true}
 	for _, id := range []string{"f1", "f2", "f3"} {
 		e.dir.findings[id] = response.FindingInfo{ID: id, AssetID: "a1", CVE: "CVE-2024-000" + id[1:], Severity: "critical", Status: "confirmed"}
@@ -392,11 +465,8 @@ func TestPlanBackoffAndNoDailyCap(t *testing.T) {
 	if step(5*time.Hour) != 0 || step(2*time.Hour) != 1 { // 6 h after the 2nd
 		t.Fatal("second back-off is not six hours")
 	}
-	if step(23*time.Hour) != 0 || step(2*time.Hour) != 1 { // 24 h after the 3rd
-		t.Fatal("third back-off is not 24 hours")
-	}
-	if step(1000*time.Hour) != 0 {
-		t.Fatal("a finding that failed four times is asked again")
+	if step(1000*time.Hour) != 0 { // the ai module's ledger: final at the third failed try (a restart does not ask it again either)
+		t.Fatal("a finding that failed three times is asked again")
 	}
 	// no daily cap of the job: every waiting finding is asked within the day, at most 3 a run (the burst fuse); the monthly
 	// AI budget of the ai module is the only limit on the total

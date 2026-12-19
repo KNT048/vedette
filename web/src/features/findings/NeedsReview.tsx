@@ -32,7 +32,7 @@ import { CheckWithAiButton } from './CheckWithAi'
 import { asAsset, shortLine } from './parts'
 import { NotAdded, NotAddedChip } from './NotAdded'
 import { MitigateDialog } from './Mitigate'
-import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, ProposalActions, rowKey, Settled, useCause, useCoveredWhy, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
+import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, heldLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, ProposalActions, rowKey, Settled, useCause, useCoveredWhy, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
 import { ConfirmDialog, HowItDecided, ReviewFacts } from './ReviewTab'
 import { PlatformAskHost, platformChoices, PlatformSummary, usePlatformAsk } from './PlatformQuestion'
 import { PublicReview } from './PublicReview'
@@ -97,7 +97,7 @@ function useShortReason() {
     if (r.distro_pending) return t('nr.why.distro')
     if (r.deferred) return r.deferred.kind === 'feature_update' ? t('nr.why.coveredMove') : r.deferred.version ? t('nr.why.coveredTo', { version: r.deferred.version }) : t('nr.why.covered')
     if (r.older_build) return t('nr.why.olderBuild', { builds: r.older_build.tested.join(', ') })
-    if (r.held) return t('nr.why.held', { when: fmtDateTime(r.held.until) })
+    if (r.held) return r.held.until ? t('nr.why.held', { when: fmtDateTime(r.held.until) }) : t('nr.why.heldPerson')
     if (r.cause === 'needs_reading') return t(aiReady ? 'nr.why.needs_reading' : 'nr.why.needs_readingNoAi')
     if (r.cause === 'version_needed') {
       const need = inputOf({ key: '', device: r.device, software: r.software, rows: [r] })
@@ -198,7 +198,7 @@ function RowDrawer({ it, onClose, onConfirm }: { it: Item | null; onClose: () =>
               <p>{r.kind === 'version_needed' ? t('possible.cause.version_needed') : reason(r)}</p>
               {r.deferred ? <p data-testid="possible-covered">{covered(r)}</p> : null}
               {r.older_build ? <p data-testid="possible-older-build">{t(r.software?.version ? 'possible.olderBuild.tested' : 'possible.olderBuild.testedNoVersion', { builds: r.older_build.tested.join(', '), year: r.older_build.year, version: r.software?.version ?? '' })}</p> : null}
-              {r.held ? <p data-testid="possible-held" data-reason={r.held.reason}>{t('possible.held.line', { when: fmtDateTime(r.held.until), reason: t(`possible.held.reason.${r.held.reason}`) })}</p>
+              {r.held ? <p data-testid="possible-held" data-reason={r.held.reason}>{heldLine(t, r.held)}</p>
                 : cause(r) && it.state !== 'confirm' ? <p className="text-meta text-muted" data-testid="possible-cause" data-cause={r.cause}>{cause(r)}</p> : null}
             </div>
           </DrawerSection>

@@ -240107,7 +240107,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemHeld) encodeFields(e *jx.Encoder)
 	}
 	{
 		e.FieldStart("until")
-		json.EncodeDateTime(e, s.Until)
+		s.Until.Encode(e, json.EncodeDateTime)
 	}
 }
 
@@ -240138,9 +240138,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemHeld) Decode(d *jx.Decoder) error
 		case "until":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeDateTime(d)
-				s.Until = v
-				if err != nil {
+				if err := s.Until.Decode(d, json.DecodeDateTime); err != nil {
 					return err
 				}
 				return nil
@@ -247227,7 +247225,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemHeld) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("until")
-		json.EncodeDateTime(e, s.Until)
+		s.Until.Encode(e, json.EncodeDateTime)
 	}
 }
 
@@ -247258,9 +247256,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemHeld) Decode(d *jx.Decoder) error {
 		case "until":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := json.DecodeDateTime(d)
-				s.Until = v
-				if err != nil {
+				if err := s.Until.Decode(d, json.DecodeDateTime); err != nil {
 					return err
 				}
 				return nil

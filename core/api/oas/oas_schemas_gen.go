@@ -136024,8 +136024,10 @@ type FindingsGetFindingsPossibleOKItemsItemHeld struct {
 	// (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks
 	// could not finish in time).
 	Reason FindingsGetFindingsPossibleOKItemsItemHeldReason `json:"reason"`
-	// The automatic reading reads it again after this time; a person's check reads it at once.
-	Until time.Time `json:"until"`
+	// The automatic reading reads it again after this time; null: it does not read it again by itself (its
+	// tries are used up), until the input changes or another AI model is routed; a person's check reads it
+	// at once.
+	Until NilDateTime `json:"until"`
 }
 
 // GetReason returns the value of Reason.
@@ -136034,7 +136036,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemHeld) GetReason() FindingsGetFind
 }
 
 // GetUntil returns the value of Until.
-func (s *FindingsGetFindingsPossibleOKItemsItemHeld) GetUntil() time.Time {
+func (s *FindingsGetFindingsPossibleOKItemsItemHeld) GetUntil() NilDateTime {
 	return s.Until
 }
 
@@ -136044,7 +136046,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemHeld) SetReason(val FindingsGetFi
 }
 
 // SetUntil sets the value of Until.
-func (s *FindingsGetFindingsPossibleOKItemsItemHeld) SetUntil(val time.Time) {
+func (s *FindingsGetFindingsPossibleOKItemsItemHeld) SetUntil(val NilDateTime) {
 	s.Until = val
 }
 
@@ -141611,8 +141613,10 @@ type FindingsGetFindingsReviewOKItemsItemHeld struct {
 	// (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks
 	// could not finish in time).
 	Reason FindingsGetFindingsReviewOKItemsItemHeldReason `json:"reason"`
-	// The automatic reading reads it again after this time; a person's check reads it at once.
-	Until time.Time `json:"until"`
+	// The automatic reading reads it again after this time; null: it does not read it again by itself (its
+	// tries are used up), until the input changes or another AI model is routed; a person's check reads it
+	// at once.
+	Until NilDateTime `json:"until"`
 }
 
 // GetReason returns the value of Reason.
@@ -141621,7 +141625,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemHeld) GetReason() FindingsGetFindin
 }
 
 // GetUntil returns the value of Until.
-func (s *FindingsGetFindingsReviewOKItemsItemHeld) GetUntil() time.Time {
+func (s *FindingsGetFindingsReviewOKItemsItemHeld) GetUntil() NilDateTime {
 	return s.Until
 }
 
@@ -141631,7 +141635,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemHeld) SetReason(val FindingsGetFind
 }
 
 // SetUntil sets the value of Until.
-func (s *FindingsGetFindingsReviewOKItemsItemHeld) SetUntil(val time.Time) {
+func (s *FindingsGetFindingsReviewOKItemsItemHeld) SetUntil(val NilDateTime) {
 	s.Until = val
 }
 

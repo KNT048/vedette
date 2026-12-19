@@ -59,6 +59,11 @@ type JobSpec struct {
 	Check func(text string) error
 	// Store runs in the same transaction as the activity row, so a result and its record commit together.
 	Store func(ctx context.Context, tx *sql.Tx, r JobResult) error
+	// Ask names the questions the call asks (asked.go): required for a background call (Actor "system"), which is refused when one of
+	// them is not due; a person's call with Ask is recorded the same way. The caller keeps the answer and then calls AskDone.
+	Ask []AskQuery
+	// askInner marks a call that is one layer of a research: the research claims and settles its question, the call reports to it.
+	askInner bool
 }
 
 // JobResult is the answer of one call.
@@ -283,9 +288,12 @@ func dedupe(in []string) []string {
 // activity row for the call, written with the result in one transaction. Errors that a person should see are *apierr.Error:
 // 409 ai_unavailable (also when a hook stopped the request or the answer was not usable) and 429 budget_reached (this month's budget,
 // or a scheduled job past scheduledPausePct) or rate_limited (the runaway fuse, or calls in flight holding the rest of the budget).
-func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
+func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err error) {
 	if !spec.Job.Valid() || spec.Actor == "" || spec.MaxTokens <= 0 {
 		return JobResult{}, fmt.Errorf("ai: run job: invalid spec")
+	}
+	if spec.Actor == "system" && len(spec.Ask) == 0 && !spec.askInner {
+		return JobResult{}, fmt.Errorf("ai: run job: a background %s call must name the questions it asks", spec.Job)
 	}
 	if spec.tools != nil && len(jobPowers[spec.Job].classes) == 0 {
 		return JobResult{}, fmt.Errorf("ai: run job: %s may not use tools", spec.Job)
@@ -304,9 +312,37 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 	if err := s.checkFuse(ctx, spec.Job); err != nil {
 		return JobResult{}, err // the runaway fuse: nothing was attempted, the trip is in the audit log
 	}
+	// The questions the call asks are claimed before anything is sent (asked.go): a background call whose question is not due is
+	// refused here; the outcome of the call settles them on every way out (a call that sent nothing gives them back).
+	cl, err := s.claim(ctx, spec.Job, spec.Ask, spec.Actor != "system")
+	if err != nil {
+		return JobResult{}, err
+	}
+	var res CallResult
+	outcome := askOutcome{v: askRelease}
+	defer func() {
+		if cl == nil || cl.done {
+			return
+		}
+		if err != nil && outcome.v == askRelease && len(res.Attempts) > 0 {
+			outcome = callOutcome(err, res)
+		}
+		if serr := s.settle(ctx, nil, cl, spec.Job, outcome); serr != nil {
+			s.cfg.Log.WarnContext(ctx, "ai: could not record the outcome of a question", "job", spec.Job, "error", serr)
+		}
+	}()
+	report := func(o askOutcome, answered bool) { // a research layer reports to its research instead
+		if spec.askInner {
+			askTallyOf(ctx).note(o, answered)
+		}
+		outcome = o
+	}
 	if spec.Actor == "system" {
 		if err := s.checkRepeat(ctx, spec); err != nil {
-			return JobResult{}, err // the same input again past the day's limit: nothing attempted, the first refusal is in the audit log
+			report(askOutcome{v: askRepeat, fail: failRepeat}, false)
+			// the same input again past the day's limit: nothing attempted, the first refusal is in the audit log; a question is held
+			// for the rest of the day, the run goes on with the next one
+			return JobResult{}, err
 		}
 	}
 	ctx = withRunMeter(ctx, s.snap.Load().cfg.RunLimit) // every request of this run, together, stays under the run limit
@@ -354,6 +390,9 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 		data = append([]DataBlock{mem.block}, data...)
 	}
 	if stop != "" {
+		if !late {
+			report(askOutcome{v: askFree, fail: failHookAsk}, false) // a hook stopped this question's text: free, and the question's own
+		}
 		entry.Result, entry.Summary, entry.InputHash = ResultBlockedByHook, "Not sent: "+stop, HashContent(stop)
 		if err := s.record(ctx, entry); err != nil {
 			return JobResult{}, err
@@ -374,7 +413,6 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 	entry.InputHash = HashContent(prompt.System + "\n" + prompt.User)
 	req := provider.Request{System: prompt.System, Messages: []provider.Message{{Role: provider.RoleUser, Text: prompt.User}}, Schema: spec.Schema, MaxTokens: spec.MaxTokens}
 
-	var res CallResult
 	if spec.call != nil {
 		res, err = spec.call(ctx, hooks, prompt, req)
 		if spec.callTools != nil {
@@ -397,6 +435,12 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 	}
 	if err != nil {
 		s.touchSent(ctx, mem.ids, res)
+		o := callOutcome(err, res)
+		if ctx.Err() != nil && o.v != askRelease {
+			o.v = askTransient // the caller gave up after a request was sent: a try that may have been paid
+			o.fail = cmpStr(o.fail, failTimeout)
+		}
+		report(o, false)
 		return JobResult{}, s.capNote(s.failed(ctx, spec, entry, res, err), res)
 	}
 	if spec.tools != nil && spec.Schema != nil {
@@ -431,8 +475,10 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 	text := after.Text
 	var bad error
 	blocked := false
+	failKind := ""
 	switch {
 	case cut:
+		failKind = failCutOff
 		limit := spec.MaxTokens
 		if res.Retried && res.Limit > 0 {
 			limit = res.Limit
@@ -440,12 +486,15 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 		entry.Result, entry.Summary = ResultError, fmt.Sprintf("The answer was cut off at the output limit (%s tokens) and was discarded.", number(limit))
 		bad = apiCutOff(fmt.Sprintf("The AI's answer was cut off at the output limit (%s tokens), so it was not used. Try again; if it keeps happening, use a model for %s that writes shorter answers.", number(limit), spec.Job.Name()))
 	case herr != nil:
+		failKind = failHooksLate
 		entry.Result, entry.Summary, bad = ResultBlockedByHook, "The answer was not used: it could not be checked against the hooks.", apiHooksLate("The AI answered, but the answer could not be checked against the hooks in time, so it was not used. Try again.")
 	case (after.Outcome == OutcomeBlocked || after.Outcome == OutcomeHeld) && spec.AnswerWhenBlocked:
 		entry.Result, entry.Summary, blocked = ResultBlockedByHook, "The answer was not used: "+after.Text, true
 	case after.Outcome == OutcomeBlocked || after.Outcome == OutcomeHeld:
+		failKind = failHookAnswer
 		entry.Result, entry.Summary, bad = ResultBlockedByHook, "The answer was not used: "+after.Text, apiBlocked("The AI answered, but a hook stopped the answer: "+after.Text+hooksHint)
 	case spec.Check != nil && spec.Check(text) != nil:
+		failKind = failBadFormat
 		entry.Result, entry.Summary, bad = ResultError, "The answer did not match the expected format and was discarded.", apiBadFormat("The AI answered, but not in the format Vedette needs, so the answer was discarded. Try again, or use a stronger model for this job.")
 	}
 	var id string
@@ -466,6 +515,11 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 		if err := touchMemory(ctx, tx, mem.ids, store.FormatTS(s.cfg.Clock())); err != nil {
 			return err
 		}
+		if bad == nil && cl != nil { // the answer and its question commit with the row: the caller's AskDone keeps it
+			if err := s.settle(ctx, tx, cl, spec.Job, askOutcome{v: askAnswered, profile: res.ProfileID, activity: id}); err != nil {
+				return err
+			}
+		}
 		if bad == nil && spec.Store != nil {
 			if err := spec.Store(ctx, tx, JobResult{Text: text, Model: res.Model, Profile: res.Profile, TokensIn: entry.TokensIn, TokensOut: entry.TokensOut, Fallback: res.Fallback, ActivityID: id,
 				Hits: after.Hits, Blocked: blocked, Documents: know.docs}); err != nil {
@@ -476,6 +530,10 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 		return nil
 	})
 	if werr != nil {
+		if cl != nil {
+			cl.done = false // rolled back with the row
+		}
+		report(askOutcome{v: askTransient, fail: failNotKept, profile: res.ProfileID}, false)
 		if storeFailed {
 			// The result and the row commit together, so both were rolled back; the call happened, so it still gets a row that says
 			// the answer was not kept.
@@ -485,8 +543,14 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 		return JobResult{}, werr
 	}
 	if bad != nil {
+		o := askOutcome{v: askDeterministic, fail: failKind, profile: res.ProfileID, activity: id}
+		if failKind == failHooksLate {
+			o.v = askTransient
+		}
+		report(o, false)
 		return JobResult{}, s.capNote(bad, res)
 	}
+	report(askOutcome{v: askAnswered, profile: res.ProfileID, activity: id}, true)
 	return JobResult{Text: text, Model: res.Model, Profile: res.Profile, TokensIn: entry.TokensIn, TokensOut: entry.TokensOut, Fallback: res.Fallback, ActivityID: id,
 		Hits: after.Hits, Blocked: blocked, Documents: know.docs}, nil
 }

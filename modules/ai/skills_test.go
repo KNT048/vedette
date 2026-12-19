@@ -62,7 +62,7 @@ func TestSkillOffStopsItsJob(t *testing.T) {
 	a := newAPI(t)
 	id := a.withProfile()
 	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"log-digest": {id, ""}, "weekly-report": {id, ""}}), 200, "")
-	spec := ai.JobSpec{Job: ai.JobLogDigest, Actor: "system", Task: "Do it.", Question: "Go.", Schema: &provider.Schema{Name: "s", JSON: []byte(`{"type":"object"}`)}, MaxTokens: 100}
+	spec := ai.JobSpec{Job: ai.JobLogDigest, Actor: "system", Ask: sysAsk(), Task: "Do it.", Question: "Go.", Schema: &provider.Schema{Name: "s", JSON: []byte(`{"type":"object"}`)}, MaxTokens: 100}
 	if !a.svc.Available(ai.JobLogDigest) {
 		t.Fatal("the job is not available with its skill on")
 	}
@@ -79,12 +79,12 @@ func TestSkillOffStopsItsJob(t *testing.T) {
 	if len(a.activity()) != 0 {
 		t.Fatal("a refused job left an activity row")
 	}
-	spec.Job = ai.JobWeeklyReport // another skill is untouched
+	spec.Job, spec.Ask = ai.JobWeeklyReport, sysAsk() // another skill is untouched
 	if _, err := a.svc.RunJob(a.ctx(), spec); err != nil {
 		t.Fatal(err)
 	}
 	a.want("PUT", "/ai/skills/log-digest", "admin", `{"enabled":true}`, 200, "")
-	spec.Job = ai.JobLogDigest
+	spec.Job, spec.Ask = ai.JobLogDigest, sysAsk()
 	if _, err := a.svc.RunJob(a.ctx(), spec); err != nil {
 		t.Fatal(err)
 	}

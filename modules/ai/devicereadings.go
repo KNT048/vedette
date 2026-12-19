@@ -144,19 +144,23 @@ func (s *Service) ForgetDeviceReadings(ctx context.Context, keep []string) (int,
 			held[k] = true
 		}
 	}
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT key FROM ai_setting WHERE substr(key, 1, ?) = ?`, len(deviceKeyPrefix), deviceKeyPrefix)
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT key, value FROM ai_setting WHERE substr(key, 1, ?) = ?`, len(deviceKeyPrefix), deviceKeyPrefix)
 	if err != nil {
 		return 0, fmt.Errorf("ai: read kept device readings: %w", err)
 	}
-	var gone []string
+	var gone, hashes []string
 	for rows.Next() {
-		var k string
-		if err := rows.Scan(&k); err != nil {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
 			_ = rows.Close()
 			return 0, err
 		}
 		if !held[k] {
 			gone = append(gone, k)
+			var r KeptDeviceReading
+			if json.Unmarshal([]byte(v), &r) == nil && r.Hash != "" {
+				hashes = append(hashes, r.Hash)
+			}
 		}
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil || len(gone) == 0 {
@@ -168,7 +172,8 @@ func (s *Service) ForgetDeviceReadings(ctx context.Context, keep []string) (int,
 				return fmt.Errorf("ai: forget a device reading: %w", err)
 			}
 		}
-		return nil
+		// the text's questions go with its reading: a text that comes back is a new question, not an answer the box lost
+		return forgetAsk(ctx, tx, AskDeviceText, hashes)
 	})
 	return len(gone), err
 }

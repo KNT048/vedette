@@ -116,7 +116,7 @@ func (s *Service) possibleItemsOf(ctx context.Context, device string, review boo
 	if err != nil {
 		return nil, err
 	}
-	in := causeInputs{checks: checks, readings: readings, exploited: exploited, unread: s.unreadKeys(), held: s.heldKeys(s.now()), now: s.now()}
+	in := causeInputs{checks: checks, readings: readings, exploited: exploited, unread: s.unreadKeys(), held: s.heldKeys(ctx, qs, s.now()), now: s.now()}
 	var out []PossibleItem
 	add := func(q Question, cve string) {
 		if cve == "" || had[lineKey(cve, q.SoftwareID)] && (!review || !q.Detail.Review) {
@@ -598,8 +598,8 @@ func deferredJS(d *Deferred) *DeferredJS {
 
 // HeldJS is contract.ts PossibleHeld.
 type HeldJS struct {
-	Until  string `json:"until"`
-	Reason string `json:"reason"` // one of HeldReasons
+	Until  *string `json:"until"`  // null: the automatic reading does not ask it again by itself; a person's check does
+	Reason string  `json:"reason"` // one of HeldReasons
 }
 
 // CheckJS is contract.ts PossibleCheck: a check's verdict as the lists show it, with the pages it read.
@@ -739,7 +739,11 @@ func possibleRow(it PossibleItem, ref refs, rs ReadState) PossibleRowJS {
 		r.Cause = &c
 		// it says when the automatic reading reads it again: only while that reading can run (otherwise the cause says what waits)
 		if it.Held != nil && rs.Ready && rs.Auto && !rs.BudgetReached {
-			r.Held = &HeldJS{Until: store.FormatTS(it.Held.Until), Reason: it.Held.Reason}
+			r.Held = &HeldJS{Reason: it.Held.Reason}
+			if !it.Held.Until.IsZero() {
+				u := store.FormatTS(it.Held.Until)
+				r.Held.Until = &u
+			}
 		}
 	}
 	if r.Undecided == nil {

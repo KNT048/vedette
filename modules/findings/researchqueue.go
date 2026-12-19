@@ -28,9 +28,6 @@ const (
 // ResearchJob is the name of the research worker's job (Jobs).
 const ResearchJob = "research"
 
-// retryBackoff is how long a line whose call failed or timed out waits before it is asked again: 1 h, then 6 h, then a day.
-var retryBackoff = []time.Duration{time.Hour, 6 * time.Hour, 24 * time.Hour}
-
 // researchQueue is the worker's state beside the check's (guarded by checkState.mu).
 type researchQueue struct {
 	wake     chan struct{}        // a pending wake of the worker (capacity 1)
@@ -38,6 +35,8 @@ type researchQueue struct {
 	inflight map[string]bool      // check keys being checked now
 	tried    map[string]time.Time // check keys the worker took, when (researchSettle)
 	pause    time.Time            // the worker rests until then (researchPause); a person's request still runs
+	// heldUntil is the soonest time a line the ledger holds may be asked again, as the last look found it (nextLook)
+	heldUntil time.Time
 }
 
 // pushedUnit is a unit a person asked for, with who asked (a person's research is not the automatic one: no daily number, no share).
@@ -73,7 +72,6 @@ func (s *Service) push(units []checkUnit, actor string) CheckRun {
 		if s.check.rq.inflight[u.key] || slices.ContainsFunc(s.check.rq.pushed, func(p pushedUnit) bool { return p.unit.key == u.key }) {
 			continue
 		}
-		delete(s.check.held, u.key)
 		delete(s.check.rq.tried, u.key)
 		s.check.rq.pushed = append(s.check.rq.pushed, pushedUnit{unit: u, actor: actor})
 	}
@@ -160,6 +158,7 @@ func (s *Service) dueUnits(ctx context.Context) []checkUnit {
 	// the reporting window (its pages are fetched by its id)
 	units = slices.DeleteFunc(units, func(u checkUnit) bool { return s.waiting(u.key, now) || recent(u.key) || older[u.cve] })
 	s.check.mu.Unlock()
+	units = s.ledgerHeld(ctx, units, now)
 	if len(units) > possibleAutoMax {
 		units = units[:possibleAutoMax]
 	}
@@ -170,12 +169,45 @@ func (s *Service) dueUnits(ctx context.Context) []checkUnit {
 	return units
 }
 
-// waiting says a key is not to be taken now: its retry time has not come, or the worker took it a moment ago. Called with
-// checkState.mu held.
-func (s *Service) waiting(key string, now time.Time) bool {
-	if h, ok := s.check.held[key]; ok && now.Before(h.until) {
-		return true
+// ledgerHeld leaves out of units the lines the ai module's ledger holds (a failed call's wait, kept in the database, so a restart does
+// not ask again) and those it does not let the automatic research ask for the record the line has now (researchMark: answered for this
+// input, or final): they are taken again when the record moves on. It notes the soonest wait for nextLook.
+func (s *Service) ledgerHeld(ctx context.Context, units []checkUnit, now time.Time) []checkUnit {
+	l := s.ledger()
+	if l == nil || len(units) == 0 {
+		return units
 	}
+	items := make([]string, 0, len(units))
+	for _, u := range units {
+		items = append(items, researchItem(u.cve, u.id))
+	}
+	held, err := l.AskHeld(ctx, AskKindResearch, items)
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "findings: reading the research questions failed", "error", err)
+		return nil // nothing is taken blind: the next look reads it again
+	}
+	var soonest time.Time
+	out := slices.DeleteFunc(units, func(u checkUnit) bool {
+		st, ok := held[researchItem(u.cve, u.id)]
+		switch {
+		case !ok || st.Due:
+			return false
+		case st.Until.After(now):
+			if soonest.IsZero() || st.Until.Before(soonest) {
+				soonest = st.Until
+			}
+			return true
+		}
+		return st.Mark == researchMark(u.id)
+	})
+	s.check.mu.Lock()
+	s.check.rq.heldUntil = soonest
+	s.check.mu.Unlock()
+	return out
+}
+
+// waiting says a key is not to be taken now: the worker took it a moment ago. Called with checkState.mu held.
+func (s *Service) waiting(key string, now time.Time) bool {
 	at, ok := s.check.rq.tried[key]
 	return ok && now.Sub(at) < researchSettle
 }
@@ -191,24 +223,12 @@ func (s *Service) nextLook() time.Duration {
 			next = t
 		}
 	}
-	for _, h := range s.check.held {
-		soonest(h.until)
-	}
+	soonest(s.check.rq.heldUntil)
 	for _, at := range s.check.rq.tried {
 		soonest(at.Add(researchSettle))
 	}
 	soonest(s.check.rq.pause)
 	return max(next.Sub(now), time.Second)
-}
-
-// retryWait is how long the keys of a failed call wait: the next step of retryBackoff after the failures they had in a row. Called
-// with checkState.mu held.
-func (s *Service) retryWait(keys []string) time.Duration {
-	tries := 0
-	for _, k := range keys {
-		tries = max(tries, s.check.held[k].tries)
-	}
-	return retryBackoff[min(tries, len(retryBackoff)-1)]
 }
 
 // groupJob is one CVE's units checked together, with who asked.

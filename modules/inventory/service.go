@@ -148,11 +148,8 @@ type Service struct {
 	says  saysCounters
 	// gates is the gate table of the identity applier (appliedgate.go): appliedGates; a test stands in its own.
 	gates gateTable
-	// reader is the AI layer's reading of what devices say (SetDeviceReader; nil: none, and its values are withdrawn); readFailed the
-	// texts of a call that failed, until when they wait (appliedai.go).
-	reader     DeviceReader
-	readMu     sync.Mutex
-	readFailed map[string]time.Time
+	// reader is the AI layer's reading of what devices say (SetDeviceReader; nil: none, and its values are withdrawn).
+	reader DeviceReader
 	// reapply is each applying source's hook for "derive its values again now" (OnReapply), set while wiring.
 	reapply map[AppliedSource]func(ctx context.Context, assetID string)
 

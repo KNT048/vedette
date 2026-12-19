@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/internal/release"
 )
 
@@ -260,7 +261,7 @@ func TestCheckBinaries(t *testing.T) {
 		}
 	}
 	notGo := filepath.Join(t.TempDir(), "x")
-	must(t, os.WriteFile(notGo, []byte("#!/bin/sh\n"), 0o700))
+	must(t, exectest.Write(notGo, []byte("#!/bin/sh\n")))
 	if CheckBinary(notGo, BinaryRules{}) == nil || CheckBinary(filepath.Join(t.TempDir(), "missing"), BinaryRules{}) == nil {
 		t.Error("a file without build information passed")
 	}

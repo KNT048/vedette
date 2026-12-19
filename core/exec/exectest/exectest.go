@@ -20,3 +20,10 @@ func WriteScript(t testing.TB, path, body string) {
 		t.Fatal(err)
 	}
 }
+
+// Write is WriteScript for callers that return the error themselves (and for bytes): the same lock, mode 0o700.
+func Write(path string, body []byte) error {
+	syscall.ForkLock.Lock()
+	defer syscall.ForkLock.Unlock()
+	return os.WriteFile(path, body, 0o700) //nolint:gosec // a fake program must be executable
+}

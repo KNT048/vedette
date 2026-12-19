@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/internal/release"
 )
 
@@ -381,7 +382,7 @@ func fakeMinisign(t *testing.T) (bin, argvFile string) {
 	argvFile = filepath.Join(work, "argv")
 	bin = filepath.Join(work, "minisign")
 	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > " + argvFile + "\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -x ]; then echo sig > \"$2\"; fi; shift; done\n"
-	must(t, os.WriteFile(bin, []byte(script), 0o755))
+	must(t, exectest.Write(bin, []byte(script)))
 	return bin, argvFile
 }
 

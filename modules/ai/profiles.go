@@ -394,6 +394,15 @@ func (s *Service) EditProfile(ctx context.Context, who, id string, in ProfileInp
 				return err
 			}
 		}
+		var jobs []Job // the jobs the profile runs: an administrator's save is what can end their provider's refusals
+		for _, j := range Jobs() {
+			if slot := cur.assign.Jobs[j]; slot.Primary == id || slot.Fallback == id {
+				jobs = append(jobs, j)
+			}
+		}
+		if err := adminRearm(ctx, tx, jobs, now); err != nil {
+			return err
+		}
 		detail := fmt.Sprintf("%s, %s, model=%s, host=%s", p.Kind, p.Location, p.Model, hostOf(p.BaseURL))
 		if newKey {
 			detail += ", key changed"

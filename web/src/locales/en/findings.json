@@ -773,8 +773,10 @@
     "held": {
       "line": "The AI reads this again after {{when}}: {{reason}}.",
       "linePerson": "The AI does not read this again by itself: {{reason}}. Check it yourself, or route another AI model to research.",
+      "lineRefused": "Your AI provider refused the request Vedette sent, so Vedette tries again after the next Vedette update. Check it yourself, or route another AI model to research.",
       "reason": {
         "hook_refused": "a hook in Settings, AI stopped the text it would send",
+        "request_refused": "your AI provider refused the request Vedette sent",
         "answer_unusable": "its last answer was not in the format Vedette needs or was cut off",
         "ai_failed": "the AI provider did not answer"
       }

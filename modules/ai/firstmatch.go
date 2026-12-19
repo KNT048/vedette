@@ -69,9 +69,11 @@ const firstMatchSchema = `{"type":"object","additionalProperties":false,"require
 
 // The limits of a first-match call.
 const (
-	firstMatchMaxItems  = 5
-	firstMatchMaxCVEs   = 20
-	firstMatchReasonMax = 400 // twice the 200 characters the task asks for
+	firstMatchMaxItems   = 5
+	firstMatchMaxCVEs    = 20
+	firstMatchVendorMax  = 100 // the bytes of a CPE vendor field the box keeps
+	firstMatchProductMax = 200
+	firstMatchReasonMax  = 400 // twice the 200 characters the task asks for
 )
 
 var (
@@ -85,7 +87,8 @@ type firstMatchAnswer struct {
 }
 
 // check validates the readings: at most one per item asked about, a name of CPE characters (both fields or neither), CVE IDs of the
-// CVE format (at most 20, each once, upper case), a reason within its cap.
+// CVE format (each once, upper case, the first 20 kept), a reason within its cap. The answer schema states no bound (no provider's
+// structured output takes them all), so every bound is this check's.
 func (a *firstMatchAnswer) check(asked map[int]bool) error {
 	seen := map[int]bool{}
 	for i := range a.Items {
@@ -103,8 +106,8 @@ func (a *firstMatchAnswer) check(asked map[int]bool) error {
 		if r.Vendor != "" && (!firstMatchName.MatchString(r.Vendor) || !firstMatchName.MatchString(r.Name)) {
 			return fmt.Errorf("item %d: %q is not a CPE product name", r.Index, clipRunes(r.Vendor+":"+r.Name, 60))
 		}
-		if len(r.CVEs) > firstMatchMaxCVEs {
-			return fmt.Errorf("item %d names more than %d CVEs", r.Index, firstMatchMaxCVEs)
+		if len(r.Vendor) > firstMatchVendorMax || len(r.Name) > firstMatchProductMax {
+			return fmt.Errorf("item %d: the product name is longer than a CPE field", r.Index)
 		}
 		var cves []string
 		for _, c := range r.CVEs {
@@ -112,7 +115,7 @@ func (a *firstMatchAnswer) check(asked map[int]bool) error {
 			if !firstMatchCVE.MatchString(c) {
 				return fmt.Errorf("item %d: %q is not a CVE ID", r.Index, clipRunes(c, 30))
 			}
-			if !slices.Contains(cves, c) {
+			if !slices.Contains(cves, c) && len(cves) < firstMatchMaxCVEs { // the first 20: the schema does not bound the list
 				cves = append(cves, c)
 			}
 		}

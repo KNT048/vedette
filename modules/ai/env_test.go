@@ -54,6 +54,9 @@ type fakeProviders struct {
 	adversary func(req provider.Request) provider.Response
 	// research, when set, answers every request of the research of a CVE (its schema, or its fetch_page tool).
 	research func(ctx context.Context, p ai.Profile, req provider.Request) (provider.Response, error)
+	// answerFor, when set, answers every request with a schema that is not a probe: what the request says decides (a provider that
+	// refuses one item's content).
+	answerFor func(req provider.Request) (provider.Response, error)
 }
 
 func (f *fakeProviders) factory(p ai.Profile) (provider.Provider, error) {
@@ -103,6 +106,9 @@ func (p fakeProvider) Complete(ctx context.Context, req provider.Request) (provi
 	}
 	if err := p.f.fail[p.p.Name]; err != nil {
 		return provider.Response{}, err
+	}
+	if p.f.answerFor != nil && req.Schema != nil && req.Schema.Name != "probe" {
+		return p.f.answerFor(req)
 	}
 	if p.f.research != nil && (req.Schema != nil && req.Schema.Name == "cve_research" || len(req.Tools) == 1 && req.Tools[0].Name == "fetch_page") {
 		return p.f.research(ctx, p.p, req)
@@ -185,6 +191,7 @@ type env struct {
 	identity    []ai.IdentifyItem // the programs an attack case identifies
 	logs        *fakeLogs
 	logBuf      *logBuffer // what the service logged
+	build       string     // the build the service runs (Config.Build)
 }
 
 // logBuffer is the service log of a test, safe for the goroutines that write to it.
@@ -225,7 +232,7 @@ func newEnv(t *testing.T) *env {
 func (e *env) newService() *ai.Service {
 	e.t.Helper()
 	svc, err := ai.New(e.ctx(), ai.Config{DB: e.db, Secrets: e.sec, Audit: audit.New(e.clock.Now), Log: slog.New(slog.NewTextHandler(e.logBuf, nil)), Clock: e.clock.Now, Factory: e.fake.factory, Facts: e.facts, ChainPruner: e.pruner, HookTimeout: e.hookTimeout, Data: e.data, Updates: e.data, Conns: e.conns, ConnTargets: e.conns.targets, AskTimeout: e.askTimeout, LogDigest: e.logs.read, LogAround: e.logs.readAround,
-		Sleep: e.clock.sleep})
+		Sleep: e.clock.sleep, Build: e.build})
 	if err != nil {
 		e.t.Fatal(err)
 	}

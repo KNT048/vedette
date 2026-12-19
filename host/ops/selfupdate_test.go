@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/host/ops"
@@ -65,9 +66,7 @@ func startSU(t *testing.T, version string, muts ...func(*ops.Config, *ops.Deps))
 	t.Cleanup(func() { close(release) })
 	e.free.Store(100 << 30)
 	exe := filepath.Join(m.Rec, "self-exe")
-	if err := os.WriteFile(exe, e.applier, 0o700); err != nil { //nolint:gosec // test: a fake binary
-		t.Fatal(err)
-	}
+	exectest.WriteScript(t, exe, string(e.applier)) // under syscall.ForkLock: no ETXTBSY when parallel tests fork
 	m.KeepPackage(suFrom, opstest.HostPackage(suFrom))
 	m.KeptDebFields(suFrom)
 	m.HostInstalled(suFrom, "installed")

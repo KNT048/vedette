@@ -486,7 +486,7 @@ func aiCallError(ctx context.Context, err error) error {
 		return &findings.ItemRefused{Reason: ae.Message, Systemic: ae.Code == "ai_bad_format" || ae.Code == "ai_cut_off"}
 	case ae.Status == http.StatusConflict, ae.Status == http.StatusTooManyRequests, ae.Code == "unreachable":
 		stop := &findings.CheckStop{Reason: ae.Message, DailyReads: errors.Is(err, ai.ErrDailyReads)}
-		if n, ok := ae.Extra["retry_after"].(int); ok && n > 0 && (errors.Is(err, ai.ErrResearchHour) || errors.Is(err, ai.ErrAskHeld)) {
+		if n, ok := ae.Extra["retry_after"].(int); ok && n > 0 && (errors.Is(err, ai.ErrResearchHour) || errors.Is(err, ai.ErrResearchSlot) || errors.Is(err, ai.ErrAskHeld)) {
 			stop.RetryAfter = time.Duration(n) * time.Second
 		}
 		return stop

@@ -247388,6 +247388,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemHeldReason) Decode(d *jx.Decoder)
 	switch FindingsGetFindingsPossibleOKItemsItemHeldReason(v) {
 	case FindingsGetFindingsPossibleOKItemsItemHeldReasonHookRefused:
 		*s = FindingsGetFindingsPossibleOKItemsItemHeldReasonHookRefused
+	case FindingsGetFindingsPossibleOKItemsItemHeldReasonRequestRefused:
+		*s = FindingsGetFindingsPossibleOKItemsItemHeldReasonRequestRefused
 	case FindingsGetFindingsPossibleOKItemsItemHeldReasonAnswerUnusable:
 		*s = FindingsGetFindingsPossibleOKItemsItemHeldReasonAnswerUnusable
 	case FindingsGetFindingsPossibleOKItemsItemHeldReasonAiFailed:
@@ -254510,6 +254512,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemHeldReason) Decode(d *jx.Decoder) e
 	switch FindingsGetFindingsReviewOKItemsItemHeldReason(v) {
 	case FindingsGetFindingsReviewOKItemsItemHeldReasonHookRefused:
 		*s = FindingsGetFindingsReviewOKItemsItemHeldReasonHookRefused
+	case FindingsGetFindingsReviewOKItemsItemHeldReasonRequestRefused:
+		*s = FindingsGetFindingsReviewOKItemsItemHeldReasonRequestRefused
 	case FindingsGetFindingsReviewOKItemsItemHeldReasonAnswerUnusable:
 		*s = FindingsGetFindingsReviewOKItemsItemHeldReasonAnswerUnusable
 	case FindingsGetFindingsReviewOKItemsItemHeldReasonAiFailed:

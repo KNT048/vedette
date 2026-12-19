@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/ops"
 	"github.com/knt048/vedette/internal/release"
@@ -33,7 +34,7 @@ func runInstallShFns(t *testing.T, bin string, env []string, fns []string, call 
 
 func fakeProgram(t *testing.T, dir, name, body string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body), 0o755); err != nil { //nolint:gosec // a fake program of the test
+	if err := exectest.Write(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body)); err != nil {
 		t.Fatal(err)
 	}
 }

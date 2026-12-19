@@ -36,6 +36,12 @@ describe('the first-match note', () => {
     expect(note.textContent).toContain('Vedette will ask your AI once')
   })
 
+  it('says a later name for another version is not the one kept', async () => {
+    show([{ line: 'Acme Cam', version: '2.0', state: 'already_linked', name: 'acme:cam_x_firmware', said: 'acme:cam_y_firmware', at, cves: [] }])
+    const note = await screen.findByTestId('first-match')
+    expect(note.textContent).toContain("Your AI named acme:cam_y_firmware for this version, but Vedette keeps NVD's acme:cam_x_firmware")
+  })
+
   it('shows nothing when no line waits for or had the check', async () => {
     show([])
     await new Promise((r) => setTimeout(r, 50))

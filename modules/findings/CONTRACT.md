@@ -1032,7 +1032,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   name only when NVD's CPE dictionary has it (`content/cpenames`, every product name of the dictionary, embedded; exact or the one
   loose spelling of the vendor's), stored per product and line in `fnd_first_check` (migration 0019, a new table so a rollback ignores
   it): `linked`, or `compared` when it is a name the line was already compared under, `unknown`, `not_in_dictionary`. A linked name is
-  given to every line of the product (`identities.linkOf`, newest check of the product) as its chosen product (`Software.AIProduct`
+  given to every line of the product (`identities.linkOf`): the product's first link stays for good (`readFirstLinks` keeps the oldest, `storeFirst` never overwrites a linked row), so a later check of another version that names another product never replaces it and never closes what the first link opened; the device page shows that answer as `already_linked` with the kept name (`TestFirstMatch_TheFirstLinkStaysTheProducts`) as its chosen product (`Software.AIProduct`
   `Linked`, method `ai`, weak): it only opens through `devMatch.aiGuard` exactly as P-9 (suspected, labelled, the summary says the AI
   linked the product to the NVD name), it puts the name in the match scope so the older CVEs of it are read (feeds' old tier) and later
   CVEs come through the normal match, and "Not this product" drops it for the line's name for good. Each named CVE is kept with what

@@ -108715,9 +108715,10 @@ type FindingsGetFindingsDevicesIDFirstMatchOKChecksItem struct {
 	Cves []FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItem `json:"cves"`
 	// The line as the device states it ("Grandstream Desk Phone Firmware").
 	Line string `json:"line"`
-	// Linked, compared: the NVD name kept (vendor:product as a CPE writes them); null otherwise.
+	// Linked, compared, already_linked: the NVD name kept (vendor:product as a CPE writes them); null
+	// otherwise.
 	Name NilString `json:"name"`
-	// Not_in_dictionary: the name the AI gave; null otherwise.
+	// Not_in_dictionary, already_linked: the name the AI gave; null otherwise.
 	Said NilString `json:"said"`
 	// Waiting = the AI will be asked once (only while an AI profile can run the automatic reading); failed
 	// = its answer could not be used (the AI module decides when it is asked again); linked = the AI's NVD
@@ -108725,7 +108726,9 @@ type FindingsGetFindingsDevicesIDFirstMatchOKChecksItem struct {
 	// under that name too (only opens findings, labelled as the AI's, undone by Not this product);
 	// compared = the AI named a name Vedette already compared the line under; unknown = the AI named no
 	// product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing
-	// was kept.
+	// was kept; already_linked = the AI linked this version to the name in said, but an earlier check
+	// already linked the product to the name in name, which stays: a later answer never replaces or closes
+	// what the first link opened.
 	State FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState `json:"state"`
 	// Its version.
 	Version string `json:"version"`
@@ -108886,7 +108889,9 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemCvesItemState) Unmars
 // under that name too (only opens findings, labelled as the AI's, undone by Not this product);
 // compared = the AI named a name Vedette already compared the line under; unknown = the AI named no
 // product; not_in_dictionary = NVD's CPE dictionary has no product of the name the AI gave, so nothing
-// was kept.
+// was kept; already_linked = the AI linked this version to the name in said, but an earlier check
+// already linked the product to the name in name, which stays: a later answer never replaces or closes
+// what the first link opened.
 type FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState string
 
 const (
@@ -108896,6 +108901,7 @@ const (
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared        FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "compared"
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown         FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "unknown"
 	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "not_in_dictionary"
+	FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked   FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState = "already_linked"
 )
 
 // AllValues returns all FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState values.
@@ -108907,6 +108913,7 @@ func (FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) AllValues() []Fin
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateCompared,
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown,
 		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary,
+		FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked,
 	}
 }
 
@@ -108924,6 +108931,8 @@ func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) MarshalText() (
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -108950,6 +108959,9 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) UnmarshalText(
 		return nil
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary
+		return nil
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

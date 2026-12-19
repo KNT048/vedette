@@ -166,6 +166,7 @@
       "compared": "No CVE matched {{line}} {{version}}. Your AI named {{name}}, a name Vedette already checks.",
       "unknown": "No CVE matched {{line}} {{version}}. Your AI doesn't know which product NVD lists it as.",
       "not_in_dictionary": "No CVE matched {{line}} {{version}}. Your AI named {{said}}, but NVD lists no such product, so nothing was kept.",
+      "already_linked": "No CVE matched {{line}} {{version}}. Your AI named {{said}} for this version, but Vedette keeps NVD's {{name}}, the name an earlier check linked this product to.",
       "cves": "CVEs your AI named:",
       "cve": {
         "listed": "checked against this version",

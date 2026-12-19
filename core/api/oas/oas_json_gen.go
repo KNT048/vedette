@@ -202807,6 +202807,8 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) Decode(d *jx.D
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateUnknown
 	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateNotInDictionary
+	case FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked:
+		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemStateAlreadyLinked
 	default:
 		*s = FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState(v)
 	}

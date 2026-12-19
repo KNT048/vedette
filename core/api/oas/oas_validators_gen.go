@@ -60508,6 +60508,8 @@ func (s FindingsGetFindingsDevicesIDFirstMatchOKChecksItemState) Validate() erro
 		return nil
 	case "not_in_dictionary":
 		return nil
+	case "already_linked":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

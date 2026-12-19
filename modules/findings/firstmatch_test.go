@@ -253,3 +253,49 @@ func TestFirstMatch_TheDevicePageSaysWhereItStands(t *testing.T) {
 		t.Errorf("after the check: %+v %v, want linked with the CVE the catalogue does not hold", got, err)
 	}
 }
+
+// The first name a check links a product to stays the product's: a later check of another version that names another product never
+// replaces it, so it never closes a finding the first name opened on a device it was not asked about; the device page says which name
+// is kept. A stored link is never overwritten either.
+func TestFirstMatch_TheFirstLinkStaysTheProducts(t *testing.T) {
+	t.Parallel()
+	e, _, ff := phoneWorld(t)
+	runFirst(t, e)
+	if n := phoneFindings(e); n != 2 {
+		t.Fatalf("%d open findings after the first link, want one per phone", n)
+	}
+	// a third phone of the product, past the fix: no CVE of the linked name holds its version, so its line is asked once
+	e.inv.assets["phone-03"] = AssetView{ID: "phone-03", Name: "phone-03", Hostname: ptr("phone-03"), IP: "192.0.2.21", Kind: "voip", Approved: true}
+	e.inv.match["phone-03"] = Asset{ID: "phone-03", Name: "phone-03", Software: []Software{{ID: "sw-phone-03", Display: "Grandstream Desk Phone Firmware",
+		Vendor: "Grandstream", Product: "Desk Phone Firmware", Version: "1.0.8.1", Source: "snmp"}}}
+	e.svc.stamps.clear()
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ff.read = func(FirstMatchItem) FirstMatchReading {
+		return FirstMatchReading{Vendor: "grandstream", Name: "gxp1625_firmware", Reason: "Another model, as the AI reads it."}
+	}
+	runFirst(t, e)
+	if items := ff.items(); len(items) != 2 || items[1].Version != "1.0.8.1" {
+		t.Fatalf("items %+v: want the new version asked once", items)
+	}
+	e.svc.stamps.clear()
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := phoneFindings(e); n != 2 {
+		t.Fatalf("%d open findings of the first link: the later answer about another version closed what the first link opened", n)
+	}
+	got, err := e.svc.FirstMatchChecks(t.Context(), "phone-03")
+	if err != nil || len(got) != 1 || got[0].State != FirstAlreadyLinked || got[0].Name == nil || *got[0].Name != "grandstream:gxp1610_firmware" ||
+		got[0].Said == nil || *got[0].Said != "grandstream:gxp1625_firmware" {
+		t.Errorf("phone-03's page: %+v %v, want the later name said and the first one kept", got, err)
+	}
+	key := firstKey{product: productKey(e.inv.match["phone-01"].Software[0]), line: "1.0.4.152"}
+	if err := e.svc.storeFirst(t.Context(), []firstRow{{key: key, outcome: FirstLinked, vendor: "grandstream", name: "gxp1625_firmware", at: e.svc.now()}}); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_first_check WHERE line = '1.0.4.152' AND name = 'gxp1610_firmware'`); n != 1 {
+		t.Error("a stored link was overwritten")
+	}
+}

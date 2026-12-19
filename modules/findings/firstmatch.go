@@ -62,6 +62,9 @@ const (
 	FirstCompared        = "compared"          // the AI's NVD name is one the box already compared the line under
 	FirstUnknown         = "unknown"           // the AI named no product
 	FirstNotInDictionary = "not_in_dictionary" // NVD's CPE dictionary has no product of that name
+	// FirstAlreadyLinked is how the device page shows a linked answer whose name is not the product's: an earlier check of the product
+	// linked it to another name, which stays (readFirstLinks). Never stored.
+	FirstAlreadyLinked = "already_linked"
 )
 
 // The states of a CVE the AI named.
@@ -279,7 +282,10 @@ func (s *Service) firstChecks(ctx context.Context, q querier) (map[firstKey]firs
 	return out, rows.Err()
 }
 
-// firstLinks is, by product key, the NVD name the newest linked check of the product kept (read with the identities).
+// readFirstLinks is, by product key, the NVD name the first linked check of the product kept (read with the identities). The first
+// name stays the product's for good: a later check of another version that names another product is kept as an answer
+// (FirstAlreadyLinked on the device page) but never replaces it, so the AI's later word can never close what its first word opened on
+// devices it was not asked about.
 func readFirstLinks(ctx context.Context, q querier) (map[string]firstRow, error) {
 	rows, err := q.QueryContext(ctx, `SELECT product, line, vendor, name, at FROM fnd_first_check WHERE outcome = 'linked' ORDER BY at, line`)
 	if err != nil {
@@ -295,7 +301,9 @@ func readFirstLinks(ctx context.Context, q querier) (map[string]firstRow, error)
 		}
 		r.at, _ = parseTS(at)
 		r.outcome = FirstLinked
-		out[r.key.product] = r // the newest last
+		if _, ok := out[r.key.product]; !ok { // the oldest first: the first link wins
+			out[r.key.product] = r
+		}
 	}
 	return out, rows.Err()
 }
@@ -605,7 +613,7 @@ func (s *Service) storeFirst(ctx context.Context, rows []firstRow) error {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO fnd_first_check (product, line, outcome, vendor, name, said, cves, reason, model, activity_id, at)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?) ON CONFLICT (product, line) DO UPDATE SET outcome = excluded.outcome,
 				vendor = excluded.vendor, name = excluded.name, said = excluded.said, cves = excluded.cves, reason = excluded.reason,
-				model = excluded.model, activity_id = excluded.activity_id, at = excluded.at`, r.key.product, r.key.line, r.outcome, r.vendor, r.name,
+				model = excluded.model, activity_id = excluded.activity_id, at = excluded.at WHERE fnd_first_check.outcome <> 'linked'`, r.key.product, r.key.line, r.outcome, r.vendor, r.name,
 				r.said, string(cves), clipRunes(r.reason, 400), clipRunes(r.model, 200), clipRunes(r.actv, 96), store.FormatTS(r.at)); err != nil {
 				return fmt.Errorf("findings: storing a first-match check: %w", err)
 			}
@@ -629,7 +637,8 @@ type FirstMatchCheck struct {
 	Line    string `json:"line"`
 	Version string `json:"version"`
 	// State: waiting (the AI will be asked once), failed (the AI's answer could not be used; the box tries again only as its AI module
-	// allows), or the outcome (FirstLinked, FirstCompared, FirstUnknown, FirstNotInDictionary).
+	// allows), or the outcome (FirstLinked, FirstCompared, FirstUnknown, FirstNotInDictionary; FirstAlreadyLinked: the AI linked
+	// it to Said, but an earlier check linked the product to Name, which stays).
 	State string `json:"state"`
 	// Name is the NVD name kept (linked, compared), nil otherwise; Said the name the AI gave when the dictionary has none.
 	Name *string `json:"name"`
@@ -668,6 +677,10 @@ func (s *Service) FirstMatchChecks(ctx context.Context, id string) ([]FirstMatch
 		}
 	}
 	ready := s.firstReady(ctx)
+	ids, err := s.identities(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for _, a := range asks {
 		c := FirstMatchCheck{Line: strings.TrimSpace(cmpNonEmpty(a.display, strings.TrimSpace(a.maker+" "+a.product))), Version: a.version, CVEs: []FirstMatchCVE{}}
 		r, ok := stored[a.key]
@@ -683,6 +696,10 @@ func (s *Service) FirstMatchChecks(ctx context.Context, id string) ([]FirstMatch
 			if r.outcome == FirstNotInDictionary && r.said != "" {
 				said := r.said
 				c.Said = &said
+			}
+			if l, ok := ids.links[a.key.product]; ok && r.outcome == FirstLinked && (l.vendor != r.vendor || l.name != r.name) { // another name is the product's
+				said, kept := r.vendor+":"+r.name, l.vendor+":"+l.name
+				c.State, c.Name, c.Said = FirstAlreadyLinked, &kept, &said
 			}
 		case states[a.key.item()].Fail != "":
 			c.State = "failed"

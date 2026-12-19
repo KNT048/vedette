@@ -15,7 +15,8 @@ import (
 // Notations: the version notations of makers whose releases the generic comparison reads wrongly or not at all, as data
 // (content/catalog/notations.json), never code per maker. D-Link writes a build after its version ("1.14B06"), which the generic reading
 // takes for a beta of 1.14 and so orders before 1.14; Check Point counts its hotfix Takes inside each release ("R81.20 Take 54");
-// SonicWall writes the build after four numbers ("10.2.1.2-24sv"); Tenda names the region build ("15.03.05.20_multi"). A row claims a
+// SonicWall writes the build after four numbers ("10.2.1.2-24sv"); Tenda names the region build ("15.03.05.20_multi"); Brother's CVE
+// record adds its model's letter to a firmware release ("1.20(L)"), which only the number orders. A row claims a
 // pair of versions of its maker's products when one of the two is written in its notation (NotationFor), and the pair is then ordered
 // only in it: by the release, then by the build inside one release; two variants (regions) never; a text without its build never against
 // a build of the same release. Every row carries the maker's page its meaning comes from and test rows that prove it.
@@ -100,8 +101,11 @@ func readNotation(r notationRow) (*notation, error) {
 		return nil, errors.New("id, vendors, re and line are required")
 	case !strings.HasPrefix(r.Proof.URL, "https://") || strings.TrimSpace(r.Proof.Why) == "":
 		return nil, errors.New("no proof: the maker's page (https) and why the notation means this")
-	case len(r.Tests) < 2 || !slices.ContainsFunc(r.Tests, func(t [3]string) bool { return t[1] == "?" }):
-		return nil, errors.New("at least two test rows, one of them \"?\"")
+	case len(r.Tests) < 2:
+		return nil, errors.New("at least two test rows")
+	case (len(r.Variant) > 0 || len(r.Build) > 0 && r.Missing == "unknown") && !slices.ContainsFunc(r.Tests, func(t [3]string) bool { return t[1] == "?" }):
+		// a row that leaves some pairs unordered (two variants, a release without its build) proves it with one of them
+		return nil, errors.New("a row that leaves pairs unordered needs a \"?\" test row")
 	case r.Missing != "" && r.Missing != "unknown":
 		return nil, fmt.Errorf("missing %q: \"\" or \"unknown\"", r.Missing)
 	}

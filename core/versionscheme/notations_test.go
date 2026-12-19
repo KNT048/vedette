@@ -22,7 +22,7 @@ func TestNotations_EveryRowsOwnExamples(t *testing.T) {
 			t.Errorf("%s: no scheme of its name", n.id)
 		}
 	}
-	if want := []string{"dlink-build", "checkpoint-take", "sonicwall-sv", "tenda-region"}; !slices.Equal(ids, want) {
+	if want := []string{"dlink-build", "checkpoint-take", "sonicwall-sv", "tenda-region", "brother-model-letter"}; !slices.Equal(ids, want) {
 		t.Errorf("rows %v, want %v", ids, want)
 	}
 }
@@ -52,6 +52,12 @@ func TestNotations_ARowWithoutProofOrTestsFailsToLoad(t *testing.T) {
 			t.Errorf("%s: loaded", name)
 		}
 	}
+	// a row that orders every pair it reads (no build, no variant) has no unordered pair to show: it loads without a "?" row
+	whole := `{"id":"y","vendors":["acme"],"re":"^(?P<line>[0-9]+\\.[0-9]+)(?:\\((?P<tag>[A-Z])\\))?$","line":"line","claims":["tag"],
+		"proof":{"url":"https://example.test/notes","why":"Acme adds the model's letter."},"tests":[["1.2(A)","<","1.3"],["1.2","=","1.2(A)"]]}`
+	if _, err := parseNotations([]byte(`{"notations":[` + whole + `]}`)); err != nil {
+		t.Errorf("a row that orders every pair: %v", err)
+	}
 	if _, err := parseNotations([]byte(`{"notations":[` + good + `]}{"notations":[]}`)); err == nil {
 		t.Error("data after the table: loaded")
 	}
@@ -76,6 +82,10 @@ func TestNotations_GenericVersionsUnchanged(t *testing.T) {
 		{"SonicWall", []string{"10.2.1.2-24sv"}, "notation:sonicwall-sv"},
 		{"Tenda", []string{"15.03.05.18"}, ""},
 		{"Tenda", []string{"15.03.05.20_multi"}, "notation:tenda-region"},
+		{"Brother", []string{"1.20", "1.21"}, ""},
+		{"Brother Industries", []string{"1.21", "1.20(L)"}, "notation:brother-model-letter"},
+		{"brotherindustries", []string{"1.74(ZE)"}, "notation:brother-model-letter"},
+		{"Acme", []string{"1.20(L)"}, ""},
 	} {
 		s, ok := NotationFor(c.vendor, c.texts...)
 		got := ""

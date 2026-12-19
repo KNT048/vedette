@@ -2721,6 +2721,9 @@ type swInfo struct {
 	// coverage (which counts only the gate's decisions) and the report (Service.ShadowGate); off in a match that only lists, and then
 	// they build nothing.
 	shadow bool
+	// program: the line is a program installed on a computer (the agent's line, or one whose CPE is an application); firmwareLine: the
+	// line is a device's firmware (its CPE is an operating system, or its name ends in "firmware"). A kind fold reads rows by them (foldReach).
+	program, firmwareLine bool
 }
 
 // pkgBuilt says the row is a distribution's package: an agent read it from the package database (packaged), or a person gave a
@@ -2824,12 +2827,18 @@ func newSWInfo(s Software, osName string) swInfo {
 			in.ids = append(in.ids, r)
 		}
 		in.ids = withFold(in.ids, n.vendor, n.product)
+		for _, a := range cpeAliases[n] { // the catalogue's NVD names of the product fold too
+			if !a.prefix && !a.record {
+				in.ids = withFold(in.ids, a.vendor, a.product)
+			}
+		}
 	}
 	if in.hasCPE {
 		if v, p, ok := in.cpe.normNames(); ok {
 			in.ids = withFold(in.ids, v, p)
 		}
 	}
+	in.program, in.firmwareLine = programLine(s, in), firmwareLine(s, in)
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one
 	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream && slices.Contains(in.ids, linuxKernel)

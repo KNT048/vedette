@@ -11,8 +11,10 @@ import (
 // (HPE's iLO 4 firmware is "integrated_lights-out_4_firmware" until 2019 and "integrated_lights-out_4" from 2020 on), and a device's
 // line carries whichever spelling its source wrote. Every line is also known by each of its names without the kind word (identity.fold),
 // for every maker alike: the match scope keeps a catalogue row under either spelling (MatchScope.keep), and the matcher reads a row
-// that only such a name reaches as the line's own (owns, entryFor), with three guards: a hardware row is never the line's (NVD's
-// "firmware o: vulnerable, hardware h: not" pairs, and its older style with a vulnerable h row); a row that states every version says
+// that only such a name reaches as the line's own (owns, entryFor), with these guards: a hardware row is never the line's (NVD's
+// "firmware o: vulnerable, hardware h: not" pairs, and its older style with a vulnerable h row); an installed program never reads a
+// firmware or hardware row and a firmware line never reads an application row built for a platform (one stem of one vendor may name an app
+// and a device: amazon:kindle and kindle_firmware); a row that states every version says
 // nothing (no finding from a name alone); and a row whose bounds are in another notation than the line's version is not read
 // (otherNotation), which also keeps the closing gate from proving anything beside it (rangeProofs). A row read is read exactly like a
 // row of the line's own name, so what opened a finding also closes it once the version leaves the range.
@@ -69,10 +71,46 @@ func (in swInfo) foldReach(c CPE, af Affected) foldRead {
 	if partIs(c.Part, "h") || in.hasCPE && partIs(in.cpe.Part, "h") || !boundedRow(c, af) {
 		return foldApart
 	}
+	// one vendor's stem may name two products, an app and a device's firmware (amazon:kindle and kindle_firmware, westerndigital:my_cloud
+	// and my_cloud_firmware): an installed program never reads a firmware or hardware row, and a firmware line never reads an application
+	// row built for a platform (target_sw one system or "-")
+	if k := kindOf(cp); in.program && (k == "firmware" || k == "hardware") {
+		return foldApart
+	}
+	if in.firmwareLine && partIs(c.Part, "a") && (c.TargetSW.Kind == Value || c.TargetSW.Kind == NA) {
+		return foldApart
+	}
 	if otherNotation(c, af, in.ver) {
 		return foldUnread
 	}
 	return foldOwn
+}
+
+// kindOf is the kind word a normalised product ends in (productid.WithoutKind), "" for none.
+func kindOf(p string) string {
+	if w := productid.WithoutKind(p); w != p {
+		return p[len(w):]
+	}
+	return ""
+}
+
+// programLine says line s (read as in) is a program installed on a computer: the agent read it (or a person corrected the agent's row),
+// or its CPE is an application.
+func programLine(s Software, in swInfo) bool {
+	return s.builtBy() == "agent" || in.hasCPE && partIs(in.cpe.Part, "a")
+}
+
+// firmwareLine says line s (read as in) is a device's firmware: its CPE is an operating system, or its name ends in "firmware".
+func firmwareLine(s Software, in swInfo) bool {
+	if in.hasCPE && partIs(in.cpe.Part, "o") || kindOf(productid.Norm(s.Product)) == "firmware" {
+		return true
+	}
+	if in.hasCPE {
+		if _, p, ok := in.cpe.normNames(); ok {
+			return kindOf(p) == "firmware"
+		}
+	}
+	return false
 }
 
 // partIs says a CPE's part is the literal p ("h", "o", "a").

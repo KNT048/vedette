@@ -288,3 +288,60 @@ func TestMatch_TheGXP1610KeepsItsFinding(t *testing.T) {
 		t.Errorf("findings %v, want CVE-2026-2329", got)
 	}
 }
+
+// One stem of one vendor can name two products: an app installed on a computer and a device's firmware (NVD writes the Kindle app
+// amazon:kindle and the e-reader's amazon:kindle_firmware, WD's My Cloud app westerndigital:my_cloud and the NAS's my_cloud_firmware). An
+// installed program (the agent's line, or a line whose CPE is an application) never reads a row of firmware or hardware its own name does
+// not carry, and a firmware line never reads an application row built for a platform (target_sw pinned, one system or "-").
+func TestMatch_AKindFoldNeverMakesAnAppADevicesFirmware(t *testing.T) {
+	t.Parallel()
+	line := func(vendor, product, ver, cpe, source string) Asset {
+		return Asset{ID: "a-x", Name: "x", Software: []Software{{ID: "s-x", Display: product + " " + ver, Vendor: vendor, Product: product,
+			Version: ver, CPE: cpe, Source: source}}}
+	}
+	// CVE-2021-30354 (NVD): the Kindle e-reader's firmware before 5.13.4
+	kindle := fwVuln("CVE-2021-30354", Affected{CPE: "cpe:2.3:o:amazon:kindle_firmware:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "5.13.4"}})
+	if got := newCVEs(MatchAsset(line("amazon", "kindle", "1.40.65535", "", "agent"), []Vuln{kindle}, nil, t0)); len(got) != 0 {
+		t.Errorf("the Kindle app on a PC (agent) took the e-reader's firmware row: %v", got)
+	}
+	if got := newCVEs(MatchAsset(line("amazon", "kindle", "1.40.65535", "cpe:2.3:a:amazon:kindle:1.40.65535:*:*:*:*:*:*:*", "manual"), []Vuln{kindle}, nil, t0)); len(got) != 0 {
+		t.Errorf("an application line took the e-reader's firmware row: %v", got)
+	}
+	// CVE-2023-22813 (NVD): WD's My Cloud app, every platform ("-"), before 4.26.0-6126
+	app := fwVuln("CVE-2023-22813", Affected{CPE: "cpe:2.3:a:westerndigital:my_cloud:*:*:*:*:*:-:*:*", Range: VersionRange{EndExcl: "4.26.0-6126"}})
+	for _, ver := range []string{"04.05.00-320", "2.31.183"} {
+		nas := line("westerndigital", "my_cloud_firmware", ver, "cpe:2.3:o:westerndigital:my_cloud_firmware:"+ver+":*:*:*:*:*:*:*", "manual")
+		if got := newCVEs(MatchAsset(nas, []Vuln{app}, nil, t0)); len(got) != 0 {
+			t.Errorf("the My Cloud NAS's firmware %s took the app's row: %v", ver, got)
+		}
+	}
+	android := fwVuln("CVE-2026-0420", Affected{CPE: "cpe:2.3:a:samsung:smartthings:*:*:*:*:*:android:*:*", Range: VersionRange{EndIncl: "1.7.73.22"}})
+	hub := line("samsung", "smartthings_firmware", "1.7.64.21", "cpe:2.3:o:samsung:smartthings_firmware:1.7.64.21:*:*:*:*:*:*:*", "manual")
+	if got := newCVEs(MatchAsset(hub, []Vuln{android}, nil, t0)); len(got) != 0 {
+		t.Errorf("the SmartThings hub's firmware took the Android app's row: %v", got)
+	}
+	// one product under two spellings still meets: a firmware line and an application row with no platform pin (Storwize, NetScaler)
+	storwize := fwVuln("CVE-2026-0421", Affected{CPE: "cpe:2.3:a:ibm:storwize_v7000:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "8.4.0"}})
+	sw := line("ibm", "storwize_v7000_firmware", "8.3.1", "cpe:2.3:o:ibm:storwize_v7000_firmware:8.3.1:*:*:*:*:*:*:*", "manual")
+	if got := newCVEs(MatchAsset(sw, []Vuln{storwize}, nil, t0)); !slices.Equal(got, []string{"CVE-2026-0421"}) {
+		t.Errorf("Storwize firmware against the product's application row: %v, want one finding", got)
+	}
+	// an installed program meets its own _software spelling
+	prog := fwVuln("CVE-2026-0422", Affected{CPE: "cpe:2.3:a:acme:widget_software:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "3.0"}})
+	if got := newCVEs(MatchAsset(line("acme", "widget", "2.1", "", "agent"), []Vuln{prog}, nil, t0)); !slices.Equal(got, []string{"CVE-2026-0422"}) {
+		t.Errorf("an installed program against its _software spelling: %v, want one finding", got)
+	}
+}
+
+// The catalogue's NVD names of a product fold too: a Citrix NetScaler line, whose catalogue names include
+// netscaler_application_delivery_controller, meets NVD's netscaler_application_delivery_controller_firmware.
+func TestMatch_TheCataloguesNamesFoldToo(t *testing.T) {
+	t.Parallel()
+	v := fwVuln("CVE-2026-0423", Affected{CPE: "cpe:2.3:o:citrix:netscaler_application_delivery_controller_firmware:*:*:*:*:*:*:*:*",
+		Range: VersionRange{StartIncl: "13.1", EndExcl: "13.1.60"}})
+	a := Asset{ID: "a-ns", Name: "adc", Software: []Software{{ID: "s-ns", Display: "Citrix NetScaler", Vendor: "Citrix", Product: "NetScaler",
+		Version: "13.1.50", Source: "manual"}}}
+	if got := newCVEs(MatchAsset(a, []Vuln{v}, nil, t0)); !slices.Equal(got, []string{"CVE-2026-0423"}) {
+		t.Errorf("findings %v, want the NetScaler firmware row through the catalogue's name", got)
+	}
+}

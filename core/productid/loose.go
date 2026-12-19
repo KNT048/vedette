@@ -158,7 +158,8 @@ var noteWords = map[string]bool{
 // ProductStem is the comparison form of a product of vendor: Norm of the name without a parenthesised note ("(64-bit)", "(R)"), the
 // trademark signs, a version or build written after the name ("DBeaver 25.1.0", "Alloy v1.12.2"), bitness words, the maker's name in
 // front ("Zabbix Agent" of Zabbix is "agent", as NVD's zabbix_agent of zabbix is) and a trailing firmware/hardware/software word.
-// A product named only by its maker's name keeps it ("Zalo" of Zalo is "zalo").
+// A product named only by its maker's name keeps it ("Zalo" of Zalo is "zalo"), and so does one whose rest is a number or shorter
+// than three characters ("PCRE2" of PCRE is "pcre2").
 func ProductStem(product, vendor string) string {
 	p := product
 	if !normalised(p) {
@@ -178,9 +179,18 @@ func ProductStem(product, vendor string) string {
 		}
 		p = Norm(strings.Join(fs, " "))
 	}
-	for _, v := range []string{MakerKey(vendor), NormVendor(vendor), Norm(vendor)} {
-		if v != "" && len(p) > len(v) && strings.HasPrefix(p, v) {
-			p = p[len(v):]
+	for i, v := range [3]string{MakerKey(vendor), vendor} {
+		switch {
+		case i == 1 && !normalised(vendor):
+			v = NormVendor(vendor)
+		case i == 2 && !normalised(vendor):
+			v = Norm(vendor)
+		case i == 2:
+			continue // a normalised vendor is its own NormVendor and Norm: no copy on the matcher's path
+		}
+		// the rest must still be a name: "pcre2" of PCRE stays "pcre2" (another product than PCRE), never "2"
+		if rest, ok := strings.CutPrefix(p, v); v != "" && ok && len(rest) >= 3 && !allDigits(rest) {
+			p = rest
 			break
 		}
 	}
@@ -215,6 +225,15 @@ func SameProductKey(a, b string) bool {
 	}
 	la := LooseOfKey(a)
 	return la != "" && la == LooseOfKey(b)
+}
+
+// SameName says whether two vendor and product pairs name one product of one maker: equal normalised (NormKey), or one LooseKey.
+func SameName(vendor1, product1, vendor2, product2 string) bool {
+	if NormKey(vendor1, product1) == NormKey(vendor2, product2) {
+		return true
+	}
+	l := LooseKey(vendor1, product1)
+	return l != "" && l == LooseKey(vendor2, product2)
 }
 
 // KeyOfMaker says whether a "vendor|product" key is of maker (any spelling): their MakerKeys are equal.

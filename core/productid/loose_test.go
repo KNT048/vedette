@@ -70,6 +70,11 @@ func TestLooseKey_OneProductHoweverEachListWritesIt(t *testing.T) {
 		{"WireGuard LLC", "WireGuard", "wireguard", "wireguard"},
 		{"hp", "integrated lights-out 4 firmware", "hp", "integrated_lights-out_4"},
 		{"Net-SNMP 5.7.0", "Net-SNMP 5.7.0", "net-snmp", "net-snmp"},
+		{"PCRE", "PCRE2", "pcre", "pcre2"},
+		{"Python Software Foundation", "Python 3.13", "python", "python"},
+		{"kernel.org", "util-linux", "kernel", "util-linux"},
+		{"Microsoft Corporation", "Microsoft.WindowsNotepad", "microsoft", "windows_notepad"},
+		{"Brother Industries, Ltd.", "Brother iPrint&Scan", "brother", "iprint\\&scan"},
 	} {
 		a, b := LooseKey(tc.v1, tc.p1), LooseKey(tc.v2, tc.p2)
 		if a == "" || a != b {
@@ -85,6 +90,8 @@ func TestLooseKey_AnotherWordIsAnotherProduct(t *testing.T) {
 		{"Microsoft", "SQL Server 2019", "Microsoft", "SQL Server 2022"},
 		{"Zabbix SIA", "Zabbix Agent", "zabbix", "zabbix_server"},
 		{"Fortinet", "FortiOS", "Fortra", "FortiOS"},
+		{"PCRE", "PCRE2", "pcre", "pcre"},
+		{"PCRE", "PCRE2", "pcre", "2"},
 	} {
 		if a, b := LooseKey(tc.v1, tc.p1), LooseKey(tc.v2, tc.p2); a == b {
 			t.Errorf("%q %q and %q %q are both %q: want two", tc.v1, tc.p1, tc.v2, tc.p2, a)
@@ -101,5 +108,14 @@ func TestSameProductKey(t *testing.T) {
 	}
 	if !KeyOfMaker("fortinet technologies inc|forticlient vpn", "Fortinet") {
 		t.Error("a key of a maker's legal name is not the maker's")
+	}
+}
+
+func TestSameName(t *testing.T) {
+	if !SameName("Zoom Communications, Inc.", "Zoom Workplace", "zoom", "workplace") || !SameName("acme", "widget", "Acme", "Widget") {
+		t.Error("one product under two spellings is two")
+	}
+	if SameName("zoom", "workplace", "zoom", "rooms") {
+		t.Error("two products are one")
 	}
 }

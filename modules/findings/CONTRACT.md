@@ -1220,7 +1220,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 **Matching**
 - **INV-1** One finding per (device, CVE, line) (M-1).
 - **INV-4** Exploited-list entries are keyed `vendor|product`; a "multiple products" entry yields a finding only through an NVD row
-  that names the software itself.
+  that names the software itself. A line's key matches an entry's key as written or as one product of one maker however each spells it
+  (`productid.LooseKey`: "Fortinet Technologies Inc|FortiOS" is CISA's "Fortinet|FortiOS"; for "Multiple Products" the maker alone,
+  `productid.MakerKey`; `keyedTo`, `keyedBy`, `rowKeys`). `TestKeyedTo_TheListsKeyUnderEverySpellingOfTheMaker`.
 - **INV-4a** Version ranges come from feeds' match set (NVD's with the CVE record's CNA rows beside them, else the record's). A record
   row beside NVD's that is not its vendor's complete list (`Affected.AffectedOnly`) only ever makes a version affected, and only a version
   it states: outside it, it neither applies nor proves "not affected" (`decide`, and `viaNVD` never closes on a reach only such a row
@@ -1414,12 +1416,19 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   grammar they are written in (`MatchScope.Keep`; one verdict per maker and catalogue vendor, each model once, so a site of many devices costs per
   maker and model), the candidates follow the maker's spellings (`withMakerCandidates`, `matchSet.vendorsOf`), and the
   device's stamp hashes the entries it reads, so a pull that adds a row for the model matches the device again. `TestFirmware_*`.
-- **INV-4l** A kind word does not split one product, for every maker by one rule. A line is also known by each of its names (its own,
-  the catalogue's NVD names of its product and its CPE's) without a trailing "firmware", "hardware" or "software" (`productid.WithoutKind`, `identity.fold`, `withFold`); such a name
+- **INV-4l** Spelling does not split one product, for every maker by one rule. A line is also known by each of its names (its own raw
+  and normalised, the catalogue's NVD names of its product and its CPE's) as a loose name (`identity.fold`, `withFold`): the maker by
+  `productid.MakerKey` (company and legal-form words, a certificate subject's other fields, a trailing version, places and kinds of
+  company dropped, the reviewed spellings of one maker one: "Fortinet, Inc.", "Fortinet Technologies Inc" and NVD's `fortinet`,
+  "Zabbix SIA" and `zabbix`, a record's `brotherindustries` and "Brother") and the product by `productid.ProductStem` (a parenthesised
+  note, a version or bitness word after the name, the maker's name in front and a trailing "firmware", "hardware" or "software"
+  dropped: "Zabbix Agent (64-bit)" is `zabbix_agent`, "DBeaver 25.1.0" is `dbeaver`; another word stays another product: FortiClient
+  EMS is not FortiClient, "PCRE2" of PCRE stays `pcre2`). Such a name
   reaches a row whose product is that name with or without any kind word (NVD writes HPE's iLO 4 firmware `integrated_lights-out_4_firmware`
   until 2019 and `integrated_lights-out_4` from 2020 on; `x_firmware` and `x_software` are one product too), never the name it was made of
-  (a CPE's own name keeps its part, `CPE.SameProduct`). The match scope keeps a row under either spelling (`MatchScope.keep`), and
-  `Products` names the rule (`scopeRule`, `rule:names-2-<stamp>`: the kind fold and the dictionary's short model names, the stamp naming the alias data, `productid.ModelAliasesStamp`), so every box fills the older CVEs once more under it (feeds INV-34); a
+  (a CPE's own name keeps its part, `CPE.SameProduct`). The match scope keeps a row under any spelling (`MatchScope.keep`), the pass's
+  index and the candidate index reach a maker's rows under every spelling (`matchSet.byMaker`, `nvdCandidatesOf`, `rowVendors`), and
+  `Products` names the rule (`scopeRule`, `rule:names-3-<stamp>`: the loose name and the dictionary's short model names, the stamp naming the alias data, `productid.ModelAliasesStamp`), so every box fills the older CVEs once more under it (feeds INV-34); a
   change of the rule changes the name. A row only such a name reaches is read where every reader goes (`swInfo.owns`, `entryFor`;
   `foldReach`): a hardware row (part h), and any row of a line whose CPE is h, is not the line's; one vendor's stem may name an app and
   a device's firmware (`amazon:kindle` and `kindle_firmware`), so an installed program (the agent's line, or a CPE of part a) never reads
@@ -1428,7 +1437,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   version (or only a start of 0) says nothing; a row whose bounds are in another notation than the line's version (`otherNotation`, a
   start of 0 aside) is unread: no finding, no proof, and the closing gate proves nothing beside it (`rangeProofs`, cause `row_unread`).
   Every other such row opens and proves like a row of the line's own name, so a finding it opened closes when the version leaves the
-  range. The finding says how NVD writes the product (`foldNote`). CISA's keys are names, not folded (`keyedTo`).
+  range. The finding says how NVD writes the product (`foldNote`). CISA's keys match the same way (INV-4).
+  `TestMatch_ALooseNameReachesTheMakersRows`, `TestMatch_ALooseNameIsNoOtherProduct`, `TestFirmware_AMakerWrittenAsOneWordWithItsKindOfCompany`,
   `TestMatch_TheILO4FirmwareLineMeetsNVDsNameWithoutTheKindWord`, `TestMatch_TheFoldThatOpenedClosesOnUpdate`,
   `TestMatch_AKindFoldNeverReachesAHardwareRow`, `TestMatch_AKindFoldNeedsOneNotation`, `TestMatch_AFoldedEveryVersionRowSaysNothing`,
   `TestGate_AFoldRowInAnotherNotationBlocksProof`, `TestMatchScope_KeepsTheOtherSpelling`, `TestMatchScope_ProductsNameTheRule`,

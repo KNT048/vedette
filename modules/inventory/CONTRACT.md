@@ -572,7 +572,9 @@ detail is in its doc comment.
 - **INV-10** A product added by hand is matched against the exploited lists at once (`KEV` port); `inventory.match.changed` is
   emitted only for a newly matched CVE.
 - **INV-15** `DevicesRunning` answers "yes" for an exact product key and "maybe" for a vendor-only match of a "multiple products"
-  entry.
+  entry. Both read one maker and one product however each list spells them (`productid.LooseKey`, `productid.MakerKey`,
+  `productid.SameMaker` for the device's own maker: "Fortinet, Inc." of its card is CISA's "Fortinet"); `HasDevice` reads the maker
+  the same way. `TestDevicesRunning_AMakersLegalNameIsTheListsMaker`.
 - **INV-30** `MatchInput` also gives the newest agent-reported and SNMP-reported OS, even when a person's value wins the field. Each
   software row names the person who entered its version (`MatchSoftware.SetBy`, "" for a source's reading). It gives the newest model
   the device stated to Vedette's own SNMP read (`SNMPModel`, with `SNMPModelAt`: source `snmp`, never a passive LLDP, mDNS or SSDP

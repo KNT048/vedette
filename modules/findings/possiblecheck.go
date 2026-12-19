@@ -186,7 +186,7 @@ func readRecordRows(rec CVERecordText, product string, q Question) []string {
 	}
 	vendor, name, _ := strings.Cut(product, "|")
 	own := func(r RecordRow) bool {
-		return productid.Norm(r.Vendor) == productid.Norm(vendor) && productid.Norm(r.Product) == productid.Norm(name)
+		return productid.SameName(r.Vendor, r.Product, vendor, name)
 	}
 	var mine, others []string
 	for _, r := range rec.Rows {
@@ -210,7 +210,7 @@ func ownRowOnLine(rec CVERecordText, product, line string) bool {
 	}
 	vendor, name, _ := strings.Cut(product, "|")
 	for _, r := range rec.Rows {
-		if productid.Norm(r.Vendor) != productid.Norm(vendor) || productid.Norm(r.Product) != productid.Norm(name) {
+		if !productid.SameName(r.Vendor, r.Product, vendor, name) {
 			continue
 		}
 		for _, tok := range reVersionToken.FindAllString(r.Text, -1) {
@@ -238,7 +238,7 @@ func otherProductsRow(rec CVERecordText, product, quote, edition string) string 
 			continue
 		}
 		label := strings.TrimSpace(r.Vendor + " " + r.Product)
-		if productid.Norm(r.Vendor) == productid.Norm(vendor) && productid.Norm(r.Product) == productid.Norm(name) {
+		if productid.SameName(r.Vendor, r.Product, vendor, name) {
 			if r.forEdition(edition) {
 				return ""
 			}
@@ -1550,7 +1550,7 @@ func ownNames(rec CVERecordText, product string) []string {
 		}
 	}
 	for _, r := range rec.Rows {
-		if productid.Norm(r.Vendor) == productid.Norm(vendor) && productid.Norm(r.Product) == productid.Norm(name) {
+		if productid.SameName(r.Vendor, r.Product, vendor, name) {
 			add(r.Product)
 		}
 	}

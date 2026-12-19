@@ -477,7 +477,8 @@ func rowFix(r Range, times [2]string) (fix string, at time.Time, ok bool) {
 // vendor ("AcmeCorp" and "acmecorp") or the product without the vendor's name in front ("Widget Server" and "widget_server"),
 // whether it names them by a CPE of its own spelling or by the record's words.
 func fixAttributed(rv, rp, vendor, product string) bool {
-	return productid.NormVendor(rv) == productid.NormVendor(vendor) || productid.NormProduct(rp, rv) == productid.NormProduct(product, vendor)
+	return productid.NormVendor(rv) == productid.NormVendor(vendor) || productid.SameMakerName(rv, vendor) ||
+		productid.NormProduct(rp, rv) == productid.NormProduct(product, vendor)
 }
 
 // fixNames is the product a row names as the matcher reads it: its CPE's vendor and product, or for a record row without a CPE the

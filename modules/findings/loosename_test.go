@@ -75,3 +75,12 @@ func TestKeyedTo_TheListsKeyUnderEverySpellingOfTheMaker(t *testing.T) {
 		t.Errorf("row keys %q lost the line's own key", keys)
 	}
 }
+
+// The AI's research reads the rows of the product a question is about under any spelling of its maker.
+func TestKeyProduct_ARowOfTheMakersOtherSpelling(t *testing.T) {
+	t.Parallel()
+	own := keyProduct("fortinet technologies inc|forticlient vpn")
+	if !own(ProductRef{Vendor: "fortinet", Product: "forticlient_vpn"}) || own(ProductRef{Vendor: "fortinet", Product: "forticlient_ems"}) {
+		t.Error("the research reads another product, or misses the product under NVD's spelling")
+	}
+}

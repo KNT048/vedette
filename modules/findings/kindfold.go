@@ -163,5 +163,6 @@ func foldNote(in swInfo, v Vuln) string {
 	if named == "" {
 		return ""
 	}
-	return fmt.Sprintf("NVD writes this product as %s; Vedette reads a product name with or without a trailing \"firmware\", \"hardware\" or \"software\" as one product.", clean(named))
+	return fmt.Sprintf("NVD writes this product as %s; Vedette reads one maker's product as one however each list spells it: "+
+		"the maker's legal-form words, a version or note after the name, and a trailing \"firmware\", \"hardware\" or \"software\" aside.", clean(named))
 }

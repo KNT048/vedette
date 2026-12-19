@@ -44,17 +44,29 @@ var (
 // netManagement is NetState.Management; u is what netBackend says now (it decides own_file, so the state and the Check of net.apply
 // never disagree).
 func (o *Ops) netManagement(ifaces []HostIface, u *api.NetUnmanaged) *api.NetManagement {
+	m := &api.NetManagement{Files: []string{}}
 	switch {
 	case u != nil && u.Reason == api.NetUnmanagedLeft:
-		return &api.NetManagement{State: api.NetManagementLeft, Files: []string{}}
+		m.State = api.NetManagementLeft
 	case u == nil:
-		return &api.NetManagement{State: api.NetManagementOwnFile, Files: []string{}}
+		m.State = api.NetManagementOwnFile
+	default:
+		s := o.netShape(ifaces)
+		m.State, m.Reason, m.Detail = api.NetManagementRecorded, s.Reason, s.Detail
+		if s.Files != nil {
+			m.Files = s.Files
+		}
 	}
-	s := o.netShape(ifaces)
-	if s.Files == nil {
-		s.Files = []string{}
-	}
-	return &api.NetManagement{State: api.NetManagementRecorded, Reason: s.Reason, Detail: s.Detail, Files: s.Files}
+	return m
+}
+
+// netManagementView is netManagement with the record of the network files and what changed since (GET state/net only: it reads the
+// files).
+func (o *Ops) netManagementView(ifaces []HostIface, u *api.NetUnmanaged) *api.NetManagement {
+	m := o.netManagement(ifaces, u)
+	m.Record = o.netRecordView()
+	m.Changed = o.netChanged(m.State)
+	return m
 }
 
 // netShapeOf is the first rule of netShape that does not hold, or NetShapeNetplanFile with the file the host read.

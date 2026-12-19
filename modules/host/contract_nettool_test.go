@@ -146,7 +146,8 @@ case "$*" in
   [ ! -e '`+e.m.Rec+`/mark.modfail' ] || exit 1 ;;
 "-t -g "*" connection show "*)
   m=$(sed -n 's/^method=//p' "$k"); a=$(sed -n 's/^address1=//p' "$k"); g=$(sed -n 's/^gateway=//p' "$k"); d=$(sed -n 's/^dns=//p' "$k")
-  printf '802-3-ethernet\n%s\n%s\n%s\n%s\n\n\n%s\n' "$m" "$a" "$g" "$d" "$6" ;;
+  ac=yes; [ ! -e '`+e.m.Rec+`/mark.noauto' ] || ac=no
+  printf '802-3-ethernet\n%s\n%s\n%s\n%s\n\n\n%s\n%s\n' "$m" "$a" "$g" "$d" "$ac" "$6" ;;
 esac`)
 	}
 	if kind == "nm-netplan" {
@@ -171,7 +172,8 @@ case "$*" in
     if grep -q 'dhcp4: false' "$f" || ! grep -q 'dhcp4: true' '`+cloud+`'; then m=manual; fi
   fi
   [ ! -e '`+e.m.Rec+`/mark.stuck' ] || m=auto
-  printf '802-3-ethernet\n%s\n%s\n%s\n%s\n\n\n%s\n' "$m" "$a" "$g" "$d" "$6" ;;
+  ac=yes; [ ! -e '`+e.m.Rec+`/mark.noauto' ] || ac=no
+  printf '802-3-ethernet\n%s\n%s\n%s\n%s\n\n\n%s\n%s\n' "$m" "$a" "$g" "$d" "$ac" "$6" ;;
 esac`)
 	}
 	te := &toolEnv{sysEnv: e, box: box, probe: probe}
@@ -847,4 +849,28 @@ func TestContract_NetTool_NetworkManagerASecondChangeThatDoesNotHoldGoesBackToTh
 		t.Fatal(err)
 	}
 	e.noFile(t, nmYAML)
+}
+
+// A profile that does not connect by itself (connection.autoconnect no): NetworkManager would leave the card down at its start once
+// told not to keep what the start-up set, so the confirm writes no setting for the card (audited nm_keep_skipped) and the box keeps
+// the behaviour it had; the change itself is confirmed.
+func TestContract_NetTool_NetworkManagerAProfileThatDoesNotAutoconnectGetsNoSetting(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "nm-netplan")
+	e.m.Mark("noauto", true)
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
+	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
+	e.noFile(t, nmKeepRel)
+	if got := e.given(); strings.Contains(got, nmKeep) || !strings.Contains(got, "/etc/netplan/90-NM-"+nmUUID+".yaml") {
+		t.Fatalf("the given list %q", got)
+	}
+	// it connects by itself again: the next confirm writes the setting
+	e.m.Mark("noauto", false)
+	run = e.apply(t, toolArgs("192.168.1.61/24", "9.9.9.9"))
+	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
+	if !strings.Contains(e.read(nmKeepRel), "interface-name:eth0") {
+		t.Fatal("no setting after a confirm of a profile that connects by itself")
+	}
 }

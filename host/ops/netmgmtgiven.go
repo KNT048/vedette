@@ -128,14 +128,25 @@ func (o *Ops) writeNMKeep(run, card string) error {
 			it.ShaBefore, it.Mode, it.UID, it.GID = sha, uint32(mode), uid, gid
 		}
 	}
-	it.ShaAfter, it.AfterBare, it.State, it.Run, it.Prev = shaHex(want), shaHex(want), takenPending, run, ""
+	// Prev is the host's last write when the item was there (the card changed): a write that never lands leaves the item as it was,
+	// so the uninstall still removes or restores the file the host wrote before. AfterBare is the hash itself (no marker in this
+	// file), left empty so a settle back to Prev stays consistent.
+	it.Prev = ""
+	if had {
+		it.Prev = it.ShaAfter
+	}
+	it.ShaAfter, it.AfterBare, it.State, it.Run = shaHex(want), "", takenPending, run
 	own.putGiven(it)
 	if err := o.storeGiven(&own); err != nil {
+		return err
+	}
+	if err := o.fault("keep-write"); err != nil {
 		return err
 	}
 	if err := writeAtomicAs(r, nmKeepName, want, fs.FileMode(it.Mode)&fs.ModePerm, it.UID, it.GID); err != nil {
 		return err // the item stays pending: the start settles it by the file's bytes (settleGiven)
 	}
+	it.Prev = ""
 	it.State = takenDone
 	own.putGiven(it)
 	return o.storeGiven(&own)

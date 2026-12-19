@@ -567,6 +567,25 @@ type snapQuestion struct {
 	asset string
 	kind  QuestionKind
 	open  bool // not answered, and asked in Needs your input (a question held for Review AI answers is not)
+	// line is the software line the question is about; waits says it waits for that line's version (versionWaitingQuestion): the
+	// line's questions are ONE item to the person (PossibleItem.VersionWaiting), so they count once (unit).
+	line  string
+	waits bool
+}
+
+// unit is what a person sees of the question: the line it waits for the version of (one item for every CVE the version would decide),
+// else the question itself.
+func (q snapQuestion) unit(id string) string {
+	if q.open && q.waits {
+		return "wait|" + q.asset + "|" + q.line
+	}
+	return id
+}
+
+// questionWaits is versionWaitingQuestion of an unanswered question as the question table keeps it: its kind, and the version and the
+// undecided reason of its detail.
+func questionWaits(kind QuestionKind, version, reason string) bool {
+	return versionWaitingQuestion(Question{Kind: kind, Detail: QuestionDetail{Version: version, Undecided: &Undecided{Reason: reason}}})
 }
 
 func (s *Service) snapshot(ctx context.Context, devices []string) (snapshot, error) {
@@ -592,18 +611,20 @@ func (s *Service) snapshot(ctx context.Context, devices []string) (snapshot, err
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return out, fmt.Errorf("findings: reading the devices' findings: %w", err)
 	}
-	rows, err = q.QueryContext(ctx, `SELECT id, asset_id, kind, answer IS NULL AND coalesce(json_extract(detail, '$.review'), 0) = 0 FROM fnd_question
-		WHERE asset_id IN (SELECT value FROM json_each(?))`, string(ids))
+	rows, err = q.QueryContext(ctx, `SELECT id, asset_id, kind, answer IS NULL AND coalesce(json_extract(detail, '$.review'), 0) = 0,
+		coalesce(software_id, ''), coalesce(json_extract(detail, '$.version'), ''), coalesce(json_extract(detail, '$.undecided.reason'), '')
+		FROM fnd_question WHERE asset_id IN (SELECT value FROM json_each(?))`, string(ids))
 	if err != nil {
 		return out, fmt.Errorf("findings: reading the devices' questions: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		var id string
+		var id, version, reason string
 		var x snapQuestion
-		if err := rows.Scan(&id, &x.asset, &x.kind, &x.open); err != nil {
+		if err := rows.Scan(&id, &x.asset, &x.kind, &x.open, &x.line, &version, &reason); err != nil {
 			return out, fmt.Errorf("findings: reading the devices' questions: %w", err)
 		}
+		x.waits = questionWaits(x.kind, version, reason)
 		out.questions[id] = x
 	}
 	return out, rows.Err()
@@ -698,28 +719,48 @@ func diffSnapshots(out *oc.Outcome, before, after snapshot, named []string, gone
 			out.Closed.Add("", c)
 		}
 	}
-	removed := 0
+	// what a person sees is counted: a line waiting for its version is one question however many CVEs it would decide (snapQuestion.unit)
 	asked, open = map[QuestionKind]int{}, map[QuestionKind]int{}
+	openBefore, openAfter, told := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for id, b := range before.questions {
+		if b.open {
+			openBefore[b.unit(id)] = true
+		}
+	}
 	for id, a := range after.questions {
+		if a.open {
+			openAfter[a.unit(id)] = true
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(after.questions)) {
+		a := after.questions[id]
 		b, had := before.questions[id]
+		u := a.unit(id)
 		switch {
 		case !had && !slices.Contains(named, a.asset):
-		case a.open && !had:
+		case !a.open || told[u] || openBefore[u]:
+		case !had:
+			told[u] = true
 			out.Questions.Added++
 			asked[a.kind]++
-		case a.open && had && !b.open:
+		case !b.open:
+			told[u] = true
 			out.Questions.AskedAgain++
 			asked[a.kind]++
 		}
 	}
-	for id, b := range before.questions {
-		if a, ok := after.questions[id]; b.open && (!ok || !a.open) {
+	removed := 0
+	for u := range openBefore {
+		if !openAfter[u] {
 			removed++
 		}
 	}
 	out.Questions.Removed = &removed
-	for id, a := range after.questions {
-		if _, had := before.questions[id]; a.open && (had || slices.Contains(named, a.asset)) { // the others' are counted from their rows
+	counted := map[string]bool{}
+	for _, id := range slices.Sorted(maps.Keys(after.questions)) {
+		a := after.questions[id]
+		if _, had := before.questions[id]; a.open && (had || slices.Contains(named, a.asset)) && !counted[a.unit(id)] { // the others' are counted from their rows
+			counted[a.unit(id)] = true
 			out.Questions.Open++
 			open[a.kind]++
 		}
@@ -881,28 +922,41 @@ func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []str
 func (s *Service) questionsSince(ctx context.Context, out *oc.Outcome, devices []string, since time.Time, asked, open map[QuestionKind]int,
 	counted map[string]snapQuestion) error {
 	ids, _ := json.Marshal(devices)
-	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT id, kind, asked_at >= ? FROM fnd_question
+	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT id, asset_id, kind, asked_at >= ?, coalesce(software_id, ''),
+		coalesce(json_extract(detail, '$.version'), ''), coalesce(json_extract(detail, '$.undecided.reason'), '') FROM fnd_question
 		WHERE asset_id IN (SELECT value FROM json_each(?)) AND answer IS NULL AND coalesce(json_extract(detail, '$.review'), 0) = 0`,
 		store.FormatTS(since), string(ids))
 	if err != nil {
 		return fmt.Errorf("findings: reading the devices' questions: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
+	seenOpen, seenAsked := map[string]bool{}, map[string]bool{}
+	for id, c := range counted { // a line counted there is not counted again by another of its questions
+		if c.open {
+			seenOpen[c.unit(id)] = true
+		}
+	}
 	for rows.Next() {
-		var id string
-		var k QuestionKind
+		var id, version, reason string
+		q := snapQuestion{open: true}
 		var recent bool
-		if err := rows.Scan(&id, &k, &recent); err != nil {
+		if err := rows.Scan(&id, &q.asset, &q.kind, &recent, &q.line, &version, &reason); err != nil {
 			return fmt.Errorf("findings: reading the devices' questions: %w", err)
 		}
 		if _, ok := counted[id]; ok {
 			continue
 		}
-		out.Questions.Open++
-		open[k]++
-		if recent {
+		q.waits = questionWaits(q.kind, version, reason)
+		u := q.unit(id)
+		if !seenOpen[u] {
+			seenOpen[u] = true
+			out.Questions.Open++
+			open[q.kind]++
+		}
+		if recent && !seenAsked[u] {
+			seenAsked[u] = true
 			out.Questions.Added++
-			asked[k]++
+			asked[q.kind]++
 		}
 	}
 	return rows.Err()

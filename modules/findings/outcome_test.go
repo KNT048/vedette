@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -786,5 +787,57 @@ func TestRematch_APanickingMatchLeavesNothingQueued(t *testing.T) {
 	}()
 	if e.svc.matches.busy([]string{"a-1"}) {
 		t.Fatal("the device stays queued after its match panicked")
+	}
+}
+
+// A line with no version is ONE item to the person however many CVEs its version would decide: the toast of adding such a device says
+// one new question, not one for each CVE, and says one question gone when the line gets its version.
+func TestDiffSnapshots_ALineWaitingForItsVersionIsOneQuestion(t *testing.T) {
+	t.Parallel()
+	waiting := func(n int) map[string]snapQuestion {
+		qs := map[string]snapQuestion{}
+		for i := range n {
+			qs[fmt.Sprintf("q-%02d", i)] = snapQuestion{asset: "a-1", kind: QuestionNoRangeData, open: true, line: "s-1", waits: true}
+		}
+		return qs
+	}
+	added := waiting(30)
+	added["q-other"] = snapQuestion{asset: "a-1", kind: QuestionPlatform, open: true, line: "s-2"}
+	var o oc.Outcome
+	asked, open := diffSnapshots(&o, snapshot{questions: map[string]snapQuestion{}}, snapshot{questions: added}, []string{"a-1"}, nil)
+	if o.Questions.Added != 2 || o.Questions.Open != 2 || *o.Questions.Removed != 0 || asked[QuestionNoRangeData] != 1 || open[QuestionNoRangeData] != 1 {
+		t.Fatalf("30 CVEs waiting for one version and one platform question: %+v asked %v open %v", o.Questions, asked, open)
+	}
+	// the version arrives: the line's questions go, one question gone
+	o = oc.Outcome{}
+	diffSnapshots(&o, snapshot{questions: waiting(30)}, snapshot{questions: map[string]snapQuestion{}}, []string{"a-1"}, nil)
+	if o.Questions.Added != 0 || *o.Questions.Removed != 1 || o.Questions.Open != 0 {
+		t.Fatalf("the version came: %+v", o.Questions)
+	}
+	// more CVEs of the same waiting line are no new question
+	o = oc.Outcome{}
+	diffSnapshots(&o, snapshot{questions: waiting(3)}, snapshot{questions: waiting(30)}, []string{"a-1"}, nil)
+	if o.Questions.Added != 0 || *o.Questions.Removed != 0 || o.Questions.Open != 1 {
+		t.Fatalf("27 more CVEs of the waiting line: %+v", o.Questions)
+	}
+}
+
+// questionWaits reads the question row the way the item list does (versionWaitingQuestion).
+func TestQuestionWaits_ReadsAWaitingLineAsTheItemListDoes(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		kind            QuestionKind
+		version, reason string
+		want            bool
+	}{
+		{QuestionVersionNeeded, "", "", true},
+		{QuestionNoRangeData, "", UndecidedNoVersion, true},
+		{QuestionNoRangeData, "", UndecidedEveryVersion, true},
+		{QuestionNoRangeData, "7.2", UndecidedNoVersion, false},
+		{QuestionPlatform, "", "", false},
+	} {
+		if got := questionWaits(c.kind, c.version, c.reason); got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
 	}
 }

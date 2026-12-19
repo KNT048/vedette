@@ -2,7 +2,7 @@
  "search": [
   {
    "q": "",
-   "total": 646,
+   "total": 659,
    "items": [
     {
      "id": "fortigate",
@@ -1581,7 +1581,7 @@
   },
   {
    "q": "a",
-   "total": 268,
+   "total": 280,
    "items": [
     {
      "id": "aruba-hpe-procurve-switch",
@@ -1824,6 +1824,86 @@
      "kev_count": 7,
      "kev": [
       "juniper|junos os"
+     ]
+    }
+   ]
+  },
+  {
+   "q": "ilo",
+   "total": 3,
+   "items": [
+    {
+     "id": "hp-integrated-lights-out-2-ilo-2",
+     "kev_count": 0,
+     "kev": [
+      "hp|integrated_lights-out_2_firmware"
+     ]
+    },
+    {
+     "id": "hp-integrated-lights-out-3-ilo-3",
+     "kev_count": 0,
+     "kev": [
+      "hp|integrated_lights-out_3_firmware"
+     ]
+    },
+    {
+     "id": "hp-integrated-lights-out-4-ilo-4",
+     "kev_count": 0,
+     "kev": [
+      "hp|integrated_lights-out_4_firmware"
+     ]
+    }
+   ]
+  },
+  {
+   "q": "iLO 4",
+   "total": 3,
+   "items": [
+    {
+     "id": "hp-integrated-lights-out-4-ilo-4",
+     "kev_count": 0,
+     "kev": [
+      "hp|integrated_lights-out_4_firmware"
+     ]
+    },
+    {
+     "id": "hp-integrated-lights-out-2-ilo-2",
+     "kev_count": 0,
+     "kev": [
+      "hp|integrated_lights-out_2_firmware"
+     ]
+    },
+    {
+     "id": "hp-integrated-lights-out-3-ilo-3",
+     "kev_count": 0,
+     "kev": [
+      "hp|integrated_lights-out_3_firmware"
+     ]
+    }
+   ]
+  },
+  {
+   "q": "idrac9",
+   "total": 1,
+   "items": [
+    {
+     "id": "dell-integrated-dell-remote-access-controller-9-idrac9",
+     "kev_count": 0,
+     "kev": [
+      "dell|integrated_dell_remote_access_controller_9_firmware"
+     ]
+    }
+   ]
+  },
+  {
+   "q": "sa2500",
+   "total": 1,
+   "items": [
+    {
+     "id": "juniper-secure-access-2500-appliance-sa2500",
+     "kev_count": 0,
+     "kev": [
+      "juniper|secure_access_2500"
      ]
     }
    ]

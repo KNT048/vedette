@@ -46,10 +46,14 @@ func TestNotations_ARowWithoutProofOrTestsFailsToLoad(t *testing.T) {
 		"a test it cannot read": strings.Replace(good, `["1.2b3","<","1.2b4"]`, `["one","<","1.2b4"]`, 1),
 		"a group it lacks":      strings.Replace(good, `"claims":["build"]`, `"claims":["region"]`, 1),
 		"not anchored":          strings.Replace(good, `"re":"^(`, `"re":"(`, 1),
+		"a misspelt key":        strings.Replace(good, `"claims":`, `"claim":`, 1),
 	} {
 		if _, err := parseNotations([]byte(`{"notations":[` + row + `]}`)); err == nil {
 			t.Errorf("%s: loaded", name)
 		}
+	}
+	if _, err := parseNotations([]byte(`{"notations":[` + good + `]}{"notations":[]}`)); err == nil {
+		t.Error("data after the table: loaded")
 	}
 }
 

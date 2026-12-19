@@ -490,12 +490,17 @@ func (r Span) contains(scheme, v string) Tri {
 // variants never compare.
 func compareIn(scheme, a, b string) (int, bool) {
 	sc, ok := versionscheme.Lookup(scheme) // a vendor's notation (core/versionscheme): "java", "juniper-junos"
+	noted := false
 	if !ok {
 		sc, ok = versionscheme.NotationScheme(scheme) // a maker's notation (notation.go): "notation:dlink-build"
+		noted = ok
 	}
 	if ok {
 		va, okA := vendorRelease(sc, a)
 		vb, okB := vendorRelease(sc, b)
+		if !okB && noted {
+			vb, okB = sc.Bound(b) // the next line's start as rangeProofs bounds a fix ("10.3"): before every build of that line
+		}
 		if !okA || !okB || va.LineStart { // a line's start is a bound, never a version compared with one
 			return 0, false
 		}

@@ -1,6 +1,8 @@
 package findings
 
 import (
+	"math"
+
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/versionscheme"
 )
@@ -28,8 +30,9 @@ func notedScheme(c CPE, r VersionRange, ver string) (*versionscheme.Scheme, bool
 }
 
 // notedEval decides row c (range r) for version ver in the notation that claims them (notedScheme): Yes inside, No outside, Unknown when
-// the version or a bound is not read in it or is not ordered against the other (a region, a missing build). ok is false when no notation
-// claims them.
+// a version is not ordered against the other (a region, a missing build). A text the notation does not read ("1.14 B06", a bound
+// "9.0.0") leaves the generic comparison's Yes standing, never its No: the notation exists because the generic reading misorders its
+// texts, so only a match the generic reading finds is kept (offGrammar). ok is false when no notation claims them.
 func notedEval(c CPE, r VersionRange, ver string) (t Tri, within VersionRange, ok bool) {
 	sc, ok := notedScheme(c, r, ver)
 	if !ok {
@@ -37,7 +40,7 @@ func notedEval(c CPE, r VersionRange, ver string) (t Tri, within VersionRange, o
 	}
 	v, okV := sc.Parse(ver)
 	if !okV {
-		return Unknown, r, true
+		return offGrammar(c, r, ver), r, true
 	}
 	if r.IsZero() {
 		if c.Update.Kind != Any && c.Update.Kind != NA {
@@ -53,7 +56,7 @@ func notedEval(c CPE, r VersionRange, ver string) (t Tri, within VersionRange, o
 		lit, _ := c.Version.Literal()
 		b, okB := sc.Parse(lit)
 		if !okB {
-			return Unknown, r, true
+			return offGrammar(c, r, ver), r, true
 		}
 		o, known := sc.Order(v, b)
 		switch {
@@ -67,18 +70,22 @@ func notedEval(c CPE, r VersionRange, ver string) (t Tri, within VersionRange, o
 	if c.Version.Kind != Any {
 		return Unknown, r, true // a range next to a concrete version: contradictory data
 	}
-	unknown := false
-	inside := func(bound string, start bool, holds func(int) bool) bool {
+	unknown, unread := false, false
+	inside := func(bound string, start, incl bool, holds func(int) bool) bool {
 		if bound == "" || start && zeroStart(bound) {
 			return true
 		}
 		b, okB := sc.Parse(bound)
 		if !okB {
-			unknown = true
+			unknown, unread = true, true
 			return true
 		}
-		if start && b.Partial && !v.Partial { // a start written without its build is the release's first build: every build is from it
+		switch { // a bound written without its build: an included start is the release's first build, an included end its last
+		case !b.Partial || v.Partial || !incl:
+		case start:
 			b.Build, b.Partial = []int{-1}, false
+		default:
+			b.Build, b.Partial = []int{math.MaxInt}, false
 		}
 		o, known := sc.Order(v, b)
 		if !known {
@@ -87,14 +94,44 @@ func notedEval(c CPE, r VersionRange, ver string) (t Tri, within VersionRange, o
 		}
 		return holds(o)
 	}
-	if !inside(r.StartIncl, true, func(o int) bool { return o >= 0 }) || !inside(r.StartExcl, true, func(o int) bool { return o > 0 }) ||
-		!inside(r.EndIncl, false, func(o int) bool { return o <= 0 }) || !inside(r.EndExcl, false, func(o int) bool { return o < 0 }) {
+	if !inside(r.StartIncl, true, true, func(o int) bool { return o >= 0 }) || !inside(r.StartExcl, true, false, func(o int) bool { return o > 0 }) ||
+		!inside(r.EndIncl, false, true, func(o int) bool { return o <= 0 }) || !inside(r.EndExcl, false, false, func(o int) bool { return o < 0 }) {
 		return No, r, true
 	}
-	if unknown {
+	switch {
+	case unread:
+		return offGrammar(c, r, ver), r, true
+	case unknown:
 		return Unknown, r, true
 	}
 	return Yes, r, true
+}
+
+// offGrammar decides row c (range r) for ver when its maker's notation does not read one of their texts: the generic comparison's Yes
+// (evalAffected's reading of a range, or the one version the row names), else Unknown.
+func offGrammar(c CPE, r VersionRange, ver string) Tri {
+	if c.Update.Kind != Any || !versionKnown(ver) {
+		return Unknown
+	}
+	if r.IsZero() {
+		if c.Version.Kind == Any {
+			return Yes
+		}
+		lit, ok := c.Version.Literal()
+		if c.Version.Kind != Value || !ok {
+			return Unknown
+		}
+		if sameVersionText(lit, ver) {
+			return Yes
+		}
+		r = VersionRange{StartIncl: lit, EndIncl: lit}
+	} else if c.Version.Kind != Any {
+		return Unknown
+	}
+	if schemeClash(r, ver) || r.Contains(ver) != Yes {
+		return Unknown
+	}
+	return Yes
 }
 
 // notedOrder orders a and b in the notation of vendor that claims one of them; claimed is false when none does (the generic order then

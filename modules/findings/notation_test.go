@@ -2,14 +2,19 @@ package findings
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
 
 // notedLine is a maker's firmware line a person entered (a trusted reading), with its CPE.
 func notedLine(vendor, product, cpeProduct, ver string) Asset {
+	cpeVer := ver
+	if strings.Contains(ver, " ") {
+		cpeVer = "*" // a CPE has no space: the line states its version in Version alone
+	}
 	return Asset{ID: "a-1", Name: "router", Software: []Software{{ID: "s-n", Display: product + " " + ver, Vendor: vendor, Product: product,
-		Version: ver, CPE: "cpe:2.3:o:" + vendor + ":" + cpeProduct + ":" + ver + ":*:*:*:*:*:*:*", Source: "manual"}}}
+		Version: ver, CPE: "cpe:2.3:o:" + vendor + ":" + cpeProduct + ":" + cpeVer + ":*:*:*:*:*:*:*", Source: "manual"}}}
 }
 
 func notedVuln(cve string, rows ...Affected) Vuln {
@@ -111,6 +116,98 @@ func TestGate_ANotationRowsProofUsesTheNotation(t *testing.T) {
 		f := e.only(t)
 		if closed := f.State != StateOpen; closed != c.closed {
 			t.Errorf("on %s: state %s via %s (held %s), want closed %v", c.to, f.State, f.Via, f.Evidence.Held, c.closed)
+		}
+	}
+}
+
+// A fix row's proof ends where the next line starts. In SonicWall's and Tenda's notations the next line is written as bare numbers ("10.3",
+// "15.04") the grammar does not read; that start was dropped, so the fix proved every later version not affected and a device moved to an
+// unlisted line (10.3.0.1-1sv, 15.04.01.1_multi) closed its finding. The bare line is now the start of that line, before every build of it,
+// so those hold, while a move to a later build of the fixed line still closes.
+func TestGate_AFixInANotationEndsAtTheNextLine(t *testing.T) {
+	t.Parallel()
+	sonicwall := func(r VersionRange) Affected {
+		return Affected{CPE: "cpe:2.3:o:sonicwall:sonicos:*:*:*:*:*:*:*:*", Range: r}
+	}
+	tenda := func(r VersionRange) Affected {
+		return Affected{CPE: "cpe:2.3:o:tenda:ac15_firmware:*:*:*:*:*:*:*:*", Range: r}
+	}
+	swRows := []Affected{sonicwall(VersionRange{StartIncl: "10.2.0.0", EndExcl: "10.2.0.8-37sv"}),
+		sonicwall(VersionRange{StartIncl: "10.2.1.0", EndExcl: "10.2.1.1-19sv"}), sonicwall(VersionRange{EndExcl: "9.0.0.11-31sv"})}
+	tdRows := []Affected{tenda(VersionRange{EndExcl: "15.03.05.20_multi"}),
+		tenda(VersionRange{StartIncl: "16.03.0.0_multi", EndExcl: "16.03.13.11_multi"})}
+	for _, c := range []struct {
+		vendor, product, cpeProduct string
+		rows                        []Affected
+		from, to                    string
+		closed                      bool
+	}{
+		{"sonicwall", "SonicOS", "sonicos", swRows, "10.2.1.0-17sv", "10.3.0.1-1sv", false},
+		{"sonicwall", "SonicOS", "sonicos", swRows, "9.0.0.10-28sv", "9.0.0.12-33sv", true},
+		{"tenda", "AC15 firmware", "ac15_firmware", tdRows, "15.03.05.19_multi", "15.04.01.1_multi", false},
+		{"tenda", "AC15 firmware", "ac15_firmware", tdRows, "15.03.05.19_multi", "15.03.05.21_multi", true},
+	} {
+		e := newEnv(t)
+		e.feeds.vulns = []Vuln{notedVuln("CVE-2026-0432", c.rows...)}
+		e.inv.match = map[string]Asset{"a-1": notedLine(c.vendor, c.product, c.cpeProduct, c.from)}
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if n := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'a-1' AND state = 'open'`); n != 1 {
+			t.Fatalf("%s: %d findings open, want 1", c.from, n)
+		}
+		e.advance(ReconcileEvery)
+		e.inv.match = map[string]Asset{"a-1": notedLine(c.vendor, c.product, c.cpeProduct, c.to)}
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		f := e.only(t)
+		if closed := f.State != StateOpen; closed != c.closed {
+			t.Errorf("%s to %s: state %s via %s (held %s), want closed %v", c.from, c.to, f.State, f.Via, f.Evidence.Held, c.closed)
+		}
+	}
+}
+
+// A bound written without its build: "up to and including 1.15" covers every build of 1.15, so 1.15B03 is a finding; "before 1.12" does not
+// say whether 1.12B03 is before it, so it is asked, never dropped.
+func TestMatch_AnIncludedEndWithoutItsBuildIsTheReleasesLastBuild(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		r            VersionRange
+		ver          string
+		found, asked bool
+	}{
+		{VersionRange{EndIncl: "1.15"}, "1.15B03", true, false},
+		{VersionRange{EndIncl: "1.15"}, "1.16B01", false, false},
+		{VersionRange{EndExcl: "1.12"}, "1.12B03", false, true},
+		{VersionRange{StartIncl: "1.12", EndIncl: "1.15"}, "1.12B01", true, false},
+	} {
+		v := notedVuln("CVE-2026-0433", Affected{CPE: "cpe:2.3:o:dlink:dir-605l_firmware:*:*:*:*:*:*:*:*", Range: c.r})
+		res := MatchAsset(notedLine("dlink", "DIR-605L firmware", "dir-605l_firmware", c.ver), []Vuln{v}, nil, t0)
+		found := slices.Contains(newCVEs(res), v.CVE)
+		asked := slices.Contains(askedOf(res), v.CVE)
+		if found != c.found || asked != c.asked {
+			t.Errorf("%s against %+v: finding %v, asked %v; want %v, %v", c.ver, c.r, found, asked, c.found, c.asked)
+		}
+	}
+}
+
+// A text the maker's notation does not read (a device's "1.14 B06" with a space, a bound "1.14.01" or "9.0.0") keeps the generic
+// comparison's match: it used to turn a finding into a question.
+func TestMatch_ATextOffTheNotationKeepsTheGenericMatch(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		vendor, product, cpeProduct, ver string
+		r                                VersionRange
+	}{
+		{"dlink", "DIR-605L firmware", "dir-605l_firmware", "1.14 B06", VersionRange{EndIncl: "1.14b06"}},
+		{"dlink", "DIR-605L firmware", "dir-605l_firmware", "1.14b06", VersionRange{EndExcl: "1.14.01"}},
+		{"sonicwall", "SonicOS", "sonicos", "10.2.0.8-37sv", VersionRange{StartIncl: "9.0.0", EndIncl: "10.2.1.2-24sv"}},
+	} {
+		v := notedVuln("CVE-2026-0434", Affected{CPE: "cpe:2.3:o:" + c.vendor + ":" + c.cpeProduct + ":*:*:*:*:*:*:*:*", Range: c.r})
+		res := MatchAsset(notedLine(c.vendor, c.product, c.cpeProduct, c.ver), []Vuln{v}, nil, t0)
+		if !slices.Contains(newCVEs(res), v.CVE) {
+			t.Errorf("%s against %+v: no finding (asked %v)", c.ver, c.r, slices.Contains(askedOf(res), v.CVE))
 		}
 	}
 }

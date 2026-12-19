@@ -785,8 +785,12 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		fix := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysNotAffected, Producer: prodRanges, Scope: base}
 		to := fixEnd(span.To, starts[ref], branched[ref], majors[ref])
 		if scheme != SchemeGeneric && to != "" {
-			if _, ok := compareIn(scheme, to, to); !ok {
-				to = "" // a next line the notation does not read: the fix proves up to the next row's start no more than generically
+			sc, ok := versionscheme.NotationScheme(scheme)
+			if ok {
+				_, ok = sc.Bound(to)
+			}
+			if !ok {
+				continue // a next line the notation does not read: no fix proof, never one open past that line
 			}
 		}
 		fix.Scope.Versions = VersionSet{Scheme: scheme, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: to}}}

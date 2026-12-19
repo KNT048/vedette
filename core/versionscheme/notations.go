@@ -1,6 +1,7 @@
 package versionscheme
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -66,10 +67,16 @@ var notations, notationSchemes = func() ([]*notation, map[string]*Scheme) {
 // own grammar does not read or order as stated is an error.
 func parseNotations(data []byte) ([]*notation, error) {
 	var f struct {
+		About     string        `json:"_about"` // the file's note to its maintainers
 		Notations []notationRow `json:"notations"`
 	}
-	if err := json.Unmarshal(data, &f); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields() // a misspelt key ("claim") would silently drop what the row says
+	if err := dec.Decode(&f); err != nil {
 		return nil, err
+	}
+	if dec.More() {
+		return nil, errors.New("data after the table")
 	}
 	var out []*notation
 	seen := map[string]bool{}
@@ -138,7 +145,7 @@ func readNotation(r notationRow) (*notation, error) {
 	if n.claims, err = groups(r.Claims); err != nil {
 		return nil, err
 	}
-	n.scheme = &Scheme{Name: notationPrefix + r.ID, About: r.Proof.Why + " (" + r.Proof.URL + ")", parse: n.parse, compare: n.order}
+	n.scheme = &Scheme{Name: notationPrefix + r.ID, About: r.Proof.Why + " (" + r.Proof.URL + ")", parse: n.parse, bound: n.bound, compare: n.order}
 	for _, t := range r.Tests {
 		a, okA := n.parse(t[0])
 		b, okB := n.parse(t[2])
@@ -192,9 +199,38 @@ func (n *notation) parse(text string) (Version, bool) {
 	return v, true
 }
 
-// order orders two versions of the notation: two variants never; by the release; inside one release by the build, a version without its
-// build never against one with it.
+// bareLine is a range bound written as a line's numbers only ("10.3", "9.1"): the start of the line the generic reading names next.
+var bareLine = regexp.MustCompile(`^[0-9]{1,4}(?:\.[0-9]{1,4}){0,5}$`)
+
+// bound reads a range bound the grammar does not read but written as bare line numbers ("10.3" for SonicWall's four-number releases):
+// the start of that line, before every release and build of it, in every variant (Bound).
+func (n *notation) bound(text string) (Version, bool) {
+	if _, ok := n.parse(text); ok || !bareLine.MatchString(text) {
+		return Version{}, false
+	}
+	line, ok := nums(text)
+	if !ok {
+		return Version{}, false
+	}
+	return Version{Line: line, LineStart: true, Train: lineName(line), Label: text, Display: text}, true
+}
+
+// order orders two versions of the notation: a bare line's start (bound) before every release of its line and after every earlier one,
+// whatever the variant; else two variants never; by the release; inside one release by the build, a version without its build never
+// against one with it.
 func (n *notation) order(a, b Version) (int, bool) {
+	if a.LineStart || b.LineStart {
+		if c := cmpNums(a.Line, b.Line); c != 0 {
+			return c, true
+		}
+		switch {
+		case a.LineStart && b.LineStart:
+			return 0, true
+		case a.LineStart:
+			return -1, true
+		}
+		return 1, true
+	}
 	if a.Variant != b.Variant {
 		return 0, false
 	}
@@ -258,6 +294,11 @@ func (s *Scheme) Order(v, bound Version) (int, bool) {
 		return s.compare(v, bound)
 	}
 	return ComparePatch(v, bound)
+}
+
+// Bound reads text as a range bound of s: its bound-only forms (a notation's bare line start, "10.3"), else what Parse reads.
+func (s *Scheme) Bound(text string) (Version, bool) {
+	return s.parseBound(text)
 }
 
 // OrderTexts reads a and b in s and orders them (Order); ok is false when either does not read.

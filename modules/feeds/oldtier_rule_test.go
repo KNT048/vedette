@@ -14,7 +14,9 @@ func TestOldTier_TheRuleMarkerRefetchesOnce(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
 	products := []string{"acme:box"}
-	e.svc.Reach = func(context.Context) (Reach, bool, error) { return Reach{Keep: acmeOnly, Products: products}, true, nil }
+	e.svc.Reach = func(context.Context) (Reach, bool, error) {
+		return Reach{Keep: acmeOnly, Products: products}, true, nil
+	}
 	owed := func() bool {
 		t.Helper()
 		got, err := e.svc.oldTierOwed(ctx, e.clock())

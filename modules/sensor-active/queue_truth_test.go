@@ -384,15 +384,23 @@ func snmpRunSummary(t *testing.T, w *snmpWorld) string {
 
 // Two people asking at the same moment get one run: the same device asked by several at once is checked once, and "Scan the LAN
 // now" pressed by several at once queues one sweep (the others are told a sweep is going on).
+//
+// Both slots of the nmap lane are held first (slot 0 and the person slot), so every ask below stays queued until the end: with the
+// person slot free, the first check of a-web (or the first sweep) would start there at once and could end before a later ask's
+// transaction, which then rightly queues a new run.
 func TestQueueAsksAtTheSameMomentMakeOneRun(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t, fakeOpts{}, outsideWindow)
-	held := newHeld(1)
+	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) { e.inv.assets["a-third"] = netip.MustParseAddr("192.168.10.31") })
+	held := newHeld(1, 2)
 	e.withProber(held)
 	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	held.wait(t, 1) // the scanner is busy: every ask below is queued
+	held.wait(t, 1)
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-third"}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	held.wait(t, 2) // both slots are busy: every ask below is queued
 	const people = 8
 	ask := func(targets []string) []error {
 		var wg sync.WaitGroup
@@ -416,6 +424,9 @@ func TestQueueAsksAtTheSameMomentMakeOneRun(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM core_run WHERE kind = 'device_check' AND subject_id = 'a-web'`); n != 1 {
 		t.Fatalf("%d checks of the same device asked at the same moment, want 1", n)
 	}
+	if n := e.count(`SELECT count(*) FROM core_run WHERE kind = 'device_check' AND subject_id = 'a-web' AND status = 'queued'`); n != 1 {
+		t.Fatal("the check of a-web is not queued behind the busy scanner")
+	}
 	for _, err := range ask(nil) {
 		if err != nil && !errors.Is(err, sa.ErrSlotBusy) {
 			t.Fatalf("Scan the LAN now pressed by several at once: %v", err)
@@ -423,6 +434,9 @@ func TestQueueAsksAtTheSameMomentMakeOneRun(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM core_run WHERE kind = 'lan_sweep'`); n != 1 {
 		t.Fatalf("%d LAN sweeps queued by people pressing at the same moment, want 1", n)
+	}
+	if n := e.count(`SELECT count(*) FROM core_run WHERE kind = 'lan_sweep' AND status = 'queued'`); n != 1 {
+		t.Fatal("the LAN sweep is not queued behind the busy scanner")
 	}
 	close(held.release)
 	waitManual(t, e)

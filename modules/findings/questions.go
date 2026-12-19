@@ -307,7 +307,7 @@ func listedNoFix(own []Affected, ver string) bool {
 		}
 		for _, fix := range []string{af.LineFix, af.Range.EndExcl} {
 			if f := majorMinor(fix); f != nil && *f == *train {
-				if o, ok := compareBound(fix, ver); ok && o > 0 {
+				if o, ok := notedRowOrder(c, fix, ver); ok && o > 0 {
 					return false
 				}
 			}
@@ -317,7 +317,7 @@ func listedNoFix(own []Affected, ver string) bool {
 			lit, _ = c.Version.Literal()
 		}
 		if lit != "" && exactRowAt(c, af, lit) {
-			if o, ok := compareBound(ver, lit); ok && o == 0 {
+			if o, ok := notedRowOrder(c, ver, lit); ok && o == 0 {
 				listed = true
 			}
 		}

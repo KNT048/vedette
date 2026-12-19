@@ -1427,6 +1427,19 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestMatch_AKindFoldNeverReachesAHardwareRow`, `TestMatch_AKindFoldNeedsOneNotation`, `TestMatch_AFoldedEveryVersionRowSaysNothing`,
   `TestGate_AFoldRowInAnotherNotationBlocksProof`, `TestMatchScope_KeepsTheOtherSpelling`, `TestMatchScope_ProductsNameTheRule`,
   `TestMatch_AKindFoldNeverMakesAnAppADevicesFirmware`, `TestMatch_TheCataloguesNamesFoldToo`.
+- **INV-4m** A maker's version notation is data, ordered by one comparator for every reader. `content/catalog/notations.json` holds one
+  row per notation the generic comparison reads wrongly or not at all (D-Link's and TRENDnet's build "1.14B06", which it read as a beta of
+  1.14; Check Point's "R81.20 Take 54"; SonicWall's "10.2.1.2-24sv"; Tenda's region "15.03.05.20_multi"), each with the maker's page and
+  test rows that load only when they hold (core/versionscheme `NotationFor`, a scheme `notation:<id>` each, never one of the catalogue's
+  `Names`). A row claims a pair when the row's maker (its CPE vendor, company words dropped) names the product and the line's version or
+  one of the row's versions is written in the notation; a claimed pair is ordered only in it: by the release, inside one release by the
+  build; two variants (regions) never; a version without its build never against a build of its release (unknown, never "not affected"),
+  except as a range's start, which is the release's first build. The matcher (`evalAffected` through `notedEval`; `firmwareRow` leaves
+  such a row to it; `decide` takes a No read in the notation as a proof), the closing gate (`rangeProofs` states the row's versions and
+  the line's in the notation's scheme, which `compareIn` reads) and the fix it names (`fixedin` `boundOrder`, `notedBounds`) read it so;
+  `listedNoFix` and a record row's start (`notedRowOrder`) too. Plain versions of the same makers stay with the generic comparison.
+  `TestNotations_*` (core/versionscheme), `TestMatch_DLinkBuildIsNotABeta`, `TestMatch_CheckPointTakeOrdersInsideItsRelease`,
+  `TestFixedIn_TheNotationOrdersTheFixChoice`, `TestGate_ANotationRowsProofUsesTheNotation`.
 - **INV-4h** A device a person added (not the box) that the matcher has nothing to match by (no software line, no network OS it
   states as a line, no OS its agent or SNMP states, no announcement of a network OS that counts (`StatedOS`, INV-4c), no OS a person
   set: `nothingToCheck`) has one `nothing_to_check` question. A passive family hint (a DHCP or browse "Microsoft Windows", an mDNS

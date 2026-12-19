@@ -742,8 +742,9 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		aff := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysAffected, Producer: prodRanges, Scope: base}
 		c, _ := x.af.cpe()
 		scheme := SchemeGeneric
-		if sc, ok := notedScheme(c, r, in.ver); ok { // the row's maker's notation (notation.go): its versions are read only in it
+		if sc, ok := notedScheme(c, r, in.ver); ok { // the row's maker's notation (notation.go): its versions, and the line's, are read only in it
 			scheme = sc.Name
+			g.scheme, g.ver = sc.Name, in.ver
 		}
 		var span *Span
 		switch {

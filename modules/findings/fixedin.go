@@ -255,7 +255,7 @@ func fixedPartsOf(in swInfo, v Vuln, key []identity) fixedParts {
 	var usable []fixedEntry
 	for _, e := range ents {
 		// update NA is the release without an update: its range reads as one whose update is ANY
-		if !e.r.IsZero() && e.c.Version.Kind == Any && (e.c.Update.Kind == Any || e.c.Update.Kind == NA) && boundsReadable(e.r) {
+		if !e.r.IsZero() && e.c.Version.Kind == Any && (e.c.Update.Kind == Any || e.c.Update.Kind == NA) && (boundsReadable(e.r) || notedBounds(e.c, e.r)) {
 			usable = append(usable, e)
 		}
 	}
@@ -292,7 +292,7 @@ func fixedInSoftware(in swInfo, v Vuln, key []identity) *FixedIn {
 	// says so. A row whose origin is not known keeps the upstream answer with the condition (Distro below).
 	distro := in.given && (in.pkgBuilt() || distroMarked(in.ver) && distroName(in) != "")
 	var f *FixedIn
-	if in.given && versionKnown(in.ver) {
+	if in.given && (versionKnown(in.ver) || notedVersion(usable, in.ver)) {
 		f = fixedForVersion(in, usable, outside, distro)
 		if f != nil && f.Kind == "end_listed" && !p.listed(f.Fixed) {
 			f = nil // the end is not proved affected (an entry Vedette cannot judge): say nothing rather than "not the fix"
@@ -334,9 +334,10 @@ func fixedForVersion(in swInfo, usable []fixedEntry, outside func(string) bool, 
 	if len(excl)+len(incl) == 0 {
 		return nil // inside no range, or inside only ranges with no end
 	}
+	order := boundOrder(usable)
 	asc := func(l []string) []string {
 		slices.SortStableFunc(l, func(a, b string) int {
-			if c, ok := compareBound(a, b); ok {
+			if c, ok := order(a, b); ok {
 				return c
 			}
 			return 0
@@ -383,8 +384,9 @@ func fixedBranches(in swInfo, usable []fixedEntry, outside func(string) bool) *F
 			noFix[label+"|"+e.r.EndIncl] = true
 		}
 	}
+	order := boundOrder(usable)
 	slices.SortStableFunc(fixes, func(a, b line) int {
-		if c, ok := compareBound(a.fixed, b.fixed); ok {
+		if c, ok := order(a.fixed, b.fixed); ok {
 			return -c
 		}
 		return 0
@@ -402,7 +404,7 @@ func fixedBranches(in swInfo, usable []fixedEntry, outside func(string) bool) *F
 	}
 	for _, l := range fixes {
 		if k := len(all) - 1; k >= 0 && all[k].Fixed == clean(l.fixed) {
-			if c, ok := compareBound(strings.ReplaceAll(l.label, ".x", ".0"), strings.ReplaceAll(all[k].Branch, ".x", ".0")); ok && c < 0 || all[k].Branch != "" && l.label == "" {
+			if c, ok := order(strings.ReplaceAll(l.label, ".x", ".0"), strings.ReplaceAll(all[k].Branch, ".x", ".0")); ok && c < 0 || all[k].Branch != "" && l.label == "" {
 				all[k].Branch = l.label
 			}
 			continue
@@ -470,4 +472,50 @@ func lineOf(r VersionRange) string {
 		return parts[0] + ".x" // "17.0" is the whole 17 line, not release 17.0
 	}
 	return parts[0] + "." + parts[1]
+}
+
+// boundOrder orders two versions of usable's rows: in the notation of a row's maker that claims one of them (notation.go: D-Link's
+// "1.14B07" is after "1.14B06"), else as the generic comparison does.
+func boundOrder(usable []fixedEntry) func(a, b string) (int, bool) {
+	var vendors []string
+	for _, e := range usable {
+		if v, ok := e.c.Vendor.Literal(); ok && !slices.Contains(vendors, v) {
+			vendors = append(vendors, v)
+		}
+	}
+	return func(a, b string) (int, bool) {
+		for _, v := range vendors {
+			if c, ok, claimed := notedOrder(v, a, b); claimed {
+				return c, ok
+			}
+		}
+		return compareBound(a, b)
+	}
+}
+
+// notedBounds says every bound of range r of row c reads in the notation of c's maker that claims one of them (notation.go): Check Point's
+// "R81.20 Take 43", which the generic comparison does not read.
+func notedBounds(c CPE, r VersionRange) bool {
+	sc, ok := notedScheme(c, r, "")
+	if !ok {
+		return false
+	}
+	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+		if _, ok := sc.Parse(b); b != "" && !ok && !zeroStart(b) {
+			return false
+		}
+	}
+	return true
+}
+
+// notedVersion says ver reads in the notation of a usable row's maker that claims it.
+func notedVersion(usable []fixedEntry, ver string) bool {
+	for _, e := range usable {
+		if sc, ok := notedScheme(e.c, VersionRange{}, ver); ok {
+			if _, ok := sc.Parse(ver); ok {
+				return true
+			}
+		}
+	}
+	return false
 }

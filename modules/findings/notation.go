@@ -77,6 +77,9 @@ func notedEval(c CPE, r VersionRange, ver string) (t Tri, within VersionRange, o
 			unknown = true
 			return true
 		}
+		if start && b.Partial && !v.Partial { // a start written without its build is the release's first build: every build is from it
+			b.Build, b.Partial = []int{-1}, false
+		}
 		o, known := sc.Order(v, b)
 		if !known {
 			unknown = true
@@ -103,4 +106,15 @@ func notedOrder(vendor, a, b string) (c int, ok, claimed bool) {
 	}
 	c, ok = sc.OrderTexts(a, b)
 	return c, ok, true
+}
+
+// notedRowOrder orders a and b, versions of row c's product: in the notation of c's maker that claims one of them, else as the generic
+// comparison does (compareBound).
+func notedRowOrder(c CPE, a, b string) (int, bool) {
+	if vn, ok := c.Vendor.Literal(); ok {
+		if o, known, claimed := notedOrder(vn, a, b); claimed {
+			return o, known
+		}
+	}
+	return compareBound(a, b)
 }

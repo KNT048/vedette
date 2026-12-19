@@ -11,6 +11,9 @@
 // The scheme of a product is declared in the product catalogue (content/catalog/products, field "scheme"; core/productid). The
 // registry is here so that every reader (the CVE brief, the matcher) uses the same rules. Nothing here guesses: a version the scheme
 // cannot place (an unknown build, another notation) is not comparable.
+//
+// A maker's notation that is not one product's scheme (D-Link's build "1.14B06", Check Point's Take) is a row of
+// content/catalog/notations.json (notations.go): it claims a pair of its maker's versions written in it (NotationFor).
 package versionscheme
 
 import (

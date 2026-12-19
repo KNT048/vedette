@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, 
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import { api, isPreparing } from '@/lib/api'
 import { PAGE_MAX } from './contract'
-import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleCounts, PossibleList, PublicReview, Resolution, ReviewConfirmed, ReviewList, View } from './types'
+import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FirstMatchCheck, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleCounts, PossibleList, PublicReview, Resolution, ReviewConfirmed, ReviewList, View } from './types'
 
 /** GET /findings?asset=: one device's findings in every state, each with its history (what a version entry, "I updated it" or
  *  "Not installed" changed). */
@@ -272,5 +272,9 @@ export const useCoverage = (enabled = true) => useQuery({ queryKey: ['findings',
 
 /** Hide (true) or show again the "can't check yet" marker of a device and its count on Home (POST …/check-mute, operator): a light
  *  mute, matching is untouched; it clears itself when a version or another software line arrives. The device lists and Home read again. */
+/** GET /findings/devices/{id}/first-match: the AI check of each line of the device whose first match found no CVE (empty when none). */
+export const useFirstMatch = (device: string, enabled = true) =>
+  useQuery({ queryKey: ['findings', 'first-match', device], enabled, queryFn: () => api.get<{ checks: FirstMatchCheck[] }>(`/findings/devices/${encodeURIComponent(device)}/first-match`) })
+
 export const useCheckMute = (device: string) =>
   useModelWrite((muted: boolean) => api.post<{ muted: boolean }>(`/findings/devices/${encodeURIComponent(device)}/check-mute`, { muted }))

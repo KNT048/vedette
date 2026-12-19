@@ -126,7 +126,7 @@ func TestContract_NetManaged_StartChangesNoNetworkFileAndRunsNoNetworkWrite(t *t
 		}, api.NetManagementRecorded},
 	}
 	for _, c := range cases {
-		for _, consent := range []string{"fresh install", "restart"} {
+		for _, consent := range []string{"fresh install", "restart", "consent version 2"} {
 			t.Run(c.name+", "+consent, func(t *testing.T) {
 				t.Parallel()
 				var before map[string]string
@@ -136,6 +136,10 @@ func TestContract_NetManaged_StartChangesNoNetworkFileAndRunsNoNetworkWrite(t *t
 						h.m.WriteRoot("var/lib/vedette-install/network-consent", "")
 					case "restart":
 						h.putNetOwn(t)
+					case "consent version 2": // the first start that records the network files
+						if err := os.WriteFile(filepath.Join(h.m.State, "net-own.json"), []byte(consentV2Text), 0o600); err != nil {
+							t.Fatal(err)
+						}
 					}
 					c.pre(h)
 					before = treeState(t, h.m.Root)
@@ -157,6 +161,9 @@ func TestContract_NetManaged_StartChangesNoNetworkFileAndRunsNoNetworkWrite(t *t
 				st := spanState(t, h.sysEnv)
 				if st.Management == nil || st.Management.State != c.state {
 					t.Fatalf("management %+v, want %s", st.Management, c.state)
+				}
+				if recorded := st.Management.Record != nil; recorded != (consent == "consent version 2") {
+					t.Fatalf("record %+v with %s", st.Management.Record, consent)
 				}
 				// The management state is read from files and the kernel's lists only. The SPAN part of the same answer may list
 				// NetworkManager's devices (read-only, cached) where NetworkManager runs; nothing else runs.

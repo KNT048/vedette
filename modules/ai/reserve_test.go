@@ -27,7 +27,7 @@ func reserveSetup(t *testing.T) *api {
 func researchUntilHeld(t *testing.T, a *api) int {
 	t.Helper()
 	for n := 0; n < 1000; n++ {
-		if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
+		if _, err := a.svc.Research(a.ctx(), "system", withAsk(researchReq)); err != nil {
 			if !strings.Contains(err.Error(), "used up") && !strings.Contains(err.Error(), "kept for identifying software and devices") {
 				t.Fatalf("automatic research %d: %v, want today's reads used up or kept", n+1, err)
 			}
@@ -50,7 +50,7 @@ func TestAutoRead_ResearchLeavesTheIdentificationsTheirPendingReads(t *testing.T
 	if n := researchUntilHeld(t, a); n != 7 {
 		t.Errorf("%d automatic researches ran, want 7: the last 3 reads are held for the identifications", n)
 	}
-	if _, err := a.svc.Research(a.ctx(), "system", researchReq); err == nil || !strings.Contains(err.Error(), "kept for identifying software and devices") {
+	if _, err := a.svc.Research(a.ctx(), "system", withAsk(researchReq)); err == nil || !strings.Contains(err.Error(), "kept for identifying software and devices") {
 		t.Errorf("the research held by the reserve: %v, want it to say the reads are kept, not used up", err)
 	}
 	st := a.svc.AutoReadState(a.ctx())
@@ -58,7 +58,7 @@ func TestAutoRead_ResearchLeavesTheIdentificationsTheirPendingReads(t *testing.T
 		t.Fatalf("state %+v: want nothing left for the research and 3 for the identifications", st)
 	}
 	for i := range 3 {
-		if _, err := a.svc.IdentifyProducts(a.ctx(), "system", identifyItems()); err != nil {
+		if _, err := a.svc.IdentifyProducts(a.ctx(), "system", askItems(identifyItems())); err != nil {
 			t.Fatalf("identification %d after the research stopped: %v", i+1, err)
 		}
 	}
@@ -84,7 +84,7 @@ func TestAutoRead_NothingPendingHoldsNothing(t *testing.T) {
 func TestAutoRead_ReserveIsCappedByTheShareLeft(t *testing.T) {
 	a := reserveSetup(t)
 	for i := range 5 {
-		if _, err := a.svc.IdentifyProducts(a.ctx(), "system", identifyItems()); err != nil {
+		if _, err := a.svc.IdentifyProducts(a.ctx(), "system", askItems(identifyItems())); err != nil {
 			t.Fatalf("identification %d: %v", i+1, err)
 		}
 	}

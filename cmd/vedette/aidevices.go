@@ -28,7 +28,10 @@ type deviceReader struct {
 	cands *deviceCandidates
 }
 
-var _ inventory.DeviceReader = deviceReader{}
+var (
+	_ inventory.DeviceReader = deviceReader{}
+	_ inventory.AskLedger    = deviceReader{}
+)
 
 func (c deviceReader) State(ctx context.Context) (hold, ask bool) {
 	if c.ai == nil || c.reg != nil && !c.reg.Enabled("ai") {
@@ -55,6 +58,9 @@ func (c deviceReader) Read(ctx context.Context, items []inventory.TextAsk) ([]in
 	xs := make([]ai.DeviceTextItem, len(items))
 	for i, it := range items {
 		x := ai.DeviceTextItem{Index: it.Index, Kind: it.Kind, Text: it.Text}
+		if it.Ask != nil {
+			x.Ask = &ai.AskQuery{Asked: ai.Asked{Kind: ai.AskDeviceText, Item: it.Ask.Item, Print: it.Ask.Print}, Have: it.Ask.Have}
+		}
 		for _, cand := range it.Candidates {
 			x.Candidates = append(x.Candidates, ai.DeviceCandidate{ID: cand.ID, Title: cand.Title, Product: cand.Product})
 		}
@@ -95,6 +101,46 @@ func (c deviceReader) Keep(ctx context.Context, rs []inventory.KeptReading) erro
 			Product: r.Product, Confidence: r.Confidence}
 	}
 	return c.ai.KeepDeviceReadings(ctx, out)
+}
+
+// The ledger of the texts' questions (inventory.AskLedger over the ai module's).
+
+func deviceAsked(qs []inventory.AskQuery) []ai.AskQuery {
+	out := make([]ai.AskQuery, len(qs))
+	for i, q := range qs {
+		out[i] = ai.AskQuery{Asked: ai.Asked{Kind: ai.AskDeviceText, Item: q.Item, Print: q.Print}, Have: q.Have}
+	}
+	return out
+}
+
+func (c deviceReader) AskStates(ctx context.Context, qs []inventory.AskQuery) (map[string]inventory.AskState, error) {
+	got, err := c.ai.AskStates(ctx, deviceAsked(qs))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]inventory.AskState, len(got))
+	for a, st := range got {
+		out[a.Item] = inventory.AskState{Known: st.Known, Due: st.Due, Alone: st.Alone}
+	}
+	return out, nil
+}
+
+func (c deviceReader) AskAdopt(ctx context.Context, qs []inventory.AskQuery) error {
+	as := deviceAsked(qs)
+	out := make([]ai.Asked, len(as))
+	for i, a := range as {
+		out[i] = a.Asked
+	}
+	return c.ai.AskAdopt(ctx, out)
+}
+
+func (c deviceReader) AskDone(ctx context.Context, qs []inventory.AskQuery) error {
+	as := deviceAsked(qs)
+	out := make([]ai.Asked, len(as))
+	for i, a := range as {
+		out[i] = a.Asked
+	}
+	return c.ai.AskDone(ctx, out)
 }
 
 func (c deviceReader) Forget(ctx context.Context, keep []string) error {

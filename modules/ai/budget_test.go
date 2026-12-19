@@ -194,7 +194,7 @@ func TestScheduledJobsPauseAt80AndWriteNoRowWhenUsedUp(t *testing.T) {
 	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"response-plan": {id, ""}, "explain-finding": {id, ""}}), 200, "")
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":10000,"redact_pii":true}`, 200, "")
 	plan := func() error {
-		_, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100})
+		_, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Ask: sysAsk(), Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100})
 		return err
 	}
 	a.fake.setUsage(4000, 4000)
@@ -236,7 +236,7 @@ func TestScheduledJobsWriteNoRowWhenTheProfileBudgetIsUsedUp(t *testing.T) {
 	a.explain("CVE-2022-27593", 200, "")
 	rows, calls := len(a.activity()), a.fake.total()
 	for range 3 {
-		_, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100})
+		_, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Ask: sysAsk(), Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100})
 		e, ok := apierr.As(err)
 		if !ok || e.Code != "budget_reached" || !strings.Contains(e.Message, "The AI model Claude has used its own monthly limit") || e.Extra["retry_after"] == nil {
 			t.Fatalf("scheduled plan: %v", err)
@@ -247,11 +247,11 @@ func TestScheduledJobsWriteNoRowWhenTheProfileBudgetIsUsedUp(t *testing.T) {
 	}
 	// the reasons alternate (the shared budget used up, then raised again): each is logged once for the month
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":1500,"redact_pii":true}`, 200, "")
-	if _, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100}); err == nil {
+	if _, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Ask: sysAsk(), Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100}); err == nil {
 		t.Fatal("the shared budget is used up")
 	}
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true}`, 200, "")
-	if _, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100}); err == nil {
+	if _, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Ask: sysAsk(), Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100}); err == nil {
 		t.Fatal("the profile budget is used up")
 	}
 	if n := a.logBuf.count("scheduled AI jobs stop"); n != 2 {
@@ -280,7 +280,7 @@ func TestScheduledJobsUseTheFallbackOfAUsedUpProfile(t *testing.T) {
 	a.fake.setUsage(1200, 300) // the primary passes its own budget
 	a.explain("CVE-2022-27593", 200, "")
 	plan := func() error {
-		_, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100})
+		_, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Ask: sysAsk(), Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100})
 		return err
 	}
 	release := a.svc.HoldProfileBudget(p2, 1000, 1200)

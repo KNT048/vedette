@@ -21,10 +21,37 @@ type fakeReader struct {
 	cands     map[string][]TextCandidate
 	err       error
 	refuse    string // a call that holds this text is refused by a hook
+	limit     string // a call that holds this text is stopped by the run limit of the ai module
 	calls     [][]TextAsk
 	candAsks  int
 	kept      map[string]KeptReading
-	reports   []int // every ReportPending, in order
+	reports   []int     // every ReportPending, in order
+	asks      *fakeAsks // the ai module's ledger the calls go through (nil: none)
+}
+
+func (f *fakeReader) AskStates(ctx context.Context, qs []AskQuery) (map[string]AskState, error) {
+	if f.asks == nil {
+		out := map[string]AskState{}
+		for _, q := range qs {
+			out[q.Item] = AskState{Due: !q.Have}
+		}
+		return out, nil
+	}
+	return f.asks.AskStates(ctx, qs)
+}
+
+func (f *fakeReader) AskAdopt(ctx context.Context, qs []AskQuery) error {
+	if f.asks == nil {
+		return nil
+	}
+	return f.asks.AskAdopt(ctx, qs)
+}
+
+func (f *fakeReader) AskDone(ctx context.Context, qs []AskQuery) error {
+	if f.asks == nil {
+		return nil
+	}
+	return f.asks.AskDone(ctx, qs)
 }
 
 func (f *fakeReader) ReportPending(calls int) { f.reports = append(f.reports, calls) }
@@ -44,10 +71,25 @@ func (f *fakeReader) Candidates(_ context.Context, texts []string) ([][]TextCand
 	return out, nil
 }
 
-func (f *fakeReader) Read(_ context.Context, items []TextAsk) ([]TextReading, error) {
+func (f *fakeReader) Read(ctx context.Context, items []TextAsk) (out []TextReading, err error) {
+	if f.asks == nil {
+		return f.read(ctx, items)
+	}
+	err = f.asks.call(items, func() error {
+		var rerr error
+		out, rerr = f.read(ctx, items)
+		return rerr
+	})
+	return out, err
+}
+
+func (f *fakeReader) read(_ context.Context, items []TextAsk) ([]TextReading, error) {
 	f.calls = append(f.calls, items)
 	if f.err != nil {
 		return nil, f.err
+	}
+	if f.limit != "" && slices.ContainsFunc(items, func(it TextAsk) bool { return it.Text == f.limit }) {
+		return nil, apierr.New(http.StatusConflict, "run_limit", "The AI did not finish: this run used its limit.")
 	}
 	if f.refuse != "" && slices.ContainsFunc(items, func(it TextAsk) bool { return it.Text == f.refuse }) {
 		return nil, apierr.New(http.StatusConflict, "blocked_by_hook", "A hook blocked the data from device.")
@@ -124,6 +166,7 @@ func (e *applierEnv) pass() {
 func readerEnv(t *testing.T) (*applierEnv, *fakeReader) {
 	e := newApplierEnv(t)
 	f := newFakeReader()
+	f.asks = newFakeAsks(func() time.Time { return e.now })
 	e.svc.SetDeviceReader(f)
 	return e, f
 }
@@ -212,8 +255,8 @@ func TestAIOSOnlyFromSysdescrWithACandidate(t *testing.T) {
 	}
 }
 
-// A value a person rejected is never passed again, and a text whose every value every device that keeps it rejected is not asked
-// again when its candidates change; a product rejected as the system is not offered again.
+// A value a person rejected is never passed again, the text is asked once more without it, and an undo asks once more with it; the
+// catalogue's candidates changing asks nothing; a text whose every value every device that keeps it rejected is not asked again.
 func TestAIRejectedValueNeverPassedNorAskedAgain(t *testing.T) {
 	t.Parallel()
 	e, f := readerEnv(t)
@@ -236,15 +279,24 @@ func TestAIRejectedValueNeverPassedNorAskedAgain(t *testing.T) {
 	if n := len(f.calls); n != 2 || len(f.calls[1][0].Candidates) != 0 {
 		t.Fatalf("calls %+v: asked once more, the rejected system not offered", f.calls)
 	}
+	// the catalogue's candidates moving with the feeds is no new input: asked nothing
 	f.cands[switchText] = append(f.cands[switchText], TextCandidate{ID: "c2", Title: "Juniper Junos Space", Product: "juniper:junos_space"})
 	e.pass()
-	if n := len(f.calls); n != 3 {
-		t.Fatalf("calls %d: the changed candidates ask once more", n)
+	if n := len(f.calls); n != 2 {
+		t.Fatalf("calls %d: changed candidates ask nothing", n)
 	}
-	if c := f.calls[2][0].Candidates; len(c) != 1 || c[0].Product != "juniper:junos_space" {
-		t.Errorf("offered %+v: a rejected system is never offered again", c)
+	// a person's undo of a rejection is a new input: asked once more, the product offered again
+	if err := e.svc.UndoRejectApplied(t.Context(), "op@example.test", "a1", "os", "juniper|junos os", SourceAI); err != nil {
+		t.Fatal(err)
+	}
+	e.pass()
+	if n := len(f.calls); n != 3 || !slices.ContainsFunc(f.calls[2][0].Candidates, func(c TextCandidate) bool { return c.Product == "Juniper:Junos OS" }) {
+		t.Fatalf("calls %d: an undone rejection asks once more with the product offered", n)
 	}
 	// every value rejected: a change of the candidates asks nothing
+	if err := e.svc.RejectApplied(t.Context(), "op@example.test", "a1", "os", "juniper|junos os", SourceAI); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.svc.RejectApplied(t.Context(), "op@example.test", "a1", "vendor", "Juniper Networks", SourceAI); err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +311,7 @@ func TestAIRejectedValueNeverPassedNorAskedAgain(t *testing.T) {
 }
 
 // A device's AI values are the union of the readings of its texts: one text lapsing withdraws its own value only, and a kept reading of
-// nothing is asked again after 30 days.
+// nothing is not asked again by its age.
 func TestAIUnionPerDeviceAndExpiry(t *testing.T) {
 	t.Parallel()
 	e, f := readerEnv(t)
@@ -279,22 +331,18 @@ func TestAIUnionPerDeviceAndExpiry(t *testing.T) {
 	if got := e.applied("a1", SourceAI); !slices.Equal(got, []string{"vendor=Brother"}) {
 		t.Errorf("applied %v: the lapsed text's model goes, the maker stays", got)
 	}
-	// a reading of nothing waits 30 days
+	// a reading of nothing stands: its age asks nothing (only a person's rejection or a changed text is a new input)
 	e.device("a2", "", "", "")
 	e.say("a2", "mdns", "ty=unknown thing", e.now)
 	e.pass()
 	n := len(f.calls)
-	e.now = e.now.Add(29 * 24 * time.Hour)
-	e.exec(`UPDATE inv_says SET last_seen = ?`, e.ts())
-	e.pass()
-	if len(f.calls) != n {
-		t.Errorf("a reading of nothing was asked again within 30 days")
+	for range 2 {
+		e.now = e.now.Add(31 * 24 * time.Hour)
+		e.exec(`UPDATE inv_says SET last_seen = ?`, e.ts())
+		e.pass()
 	}
-	e.now = e.now.Add(2 * 24 * time.Hour)
-	e.exec(`UPDATE inv_says SET last_seen = ?`, e.ts())
-	e.pass()
-	if len(f.calls) != n+1 || f.calls[n][0].Text != "ty=unknown thing" {
-		t.Errorf("calls %+v: asked again after 30 days", f.calls[n:])
+	if len(f.calls) != n {
+		t.Errorf("calls %+v: a reading of nothing was asked again by its age", f.calls[n:])
 	}
 }
 
@@ -707,5 +755,22 @@ func TestAIRefusedBatchRetriesOneByOne(t *testing.T) {
 	e.pass()
 	if len(f.calls) != 6 || len(f.calls[5]) != 1 || f.calls[5][0].Text != "ty=bad text" {
 		t.Errorf("calls %+v: after a day it is asked again, alone", f.calls[5:])
+	}
+}
+
+// A safety limit of the ai module that stops one call (the run limit, the repeat limit, a question asked before) is that call's: the
+// pass goes on with the next texts instead of ending at the same text every hour.
+func TestAIIdentityPass_ARefusedTextDoesNotStopThePass(t *testing.T) {
+	t.Parallel()
+	e, f := readerEnv(t)
+	for i := range 7 { // two calls' worth of texts
+		id := string(rune('a' + i))
+		e.device(id, "", "", "")
+		e.say(id, "mdns", "mfg=Maker"+id, e.now)
+	}
+	f.limit = "mfg=Makera"
+	e.pass()
+	if len(f.calls) != 2 || len(f.kept) < 2 {
+		t.Fatalf("calls %d, kept %d: the pass stopped at the call the run limit stopped", len(f.calls), len(f.kept))
 	}
 }

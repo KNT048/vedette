@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -49,18 +51,18 @@ func TestPossibleChecker_ARefusedCallIsTheItemsAlone(t *testing.T) {
 	req := findings.ResearchRequest{CVE: "CVE-2099-72003", Description: "A flaw in Widget.", Digest: "CVE-2099-72003\nDescription: A flaw in Widget.",
 		Item:  findings.ProposeItem{Vendor: "acme", Product: "Widget", Version: "3.4.1", Line: "3.4"},
 		Pages: []findings.FetchedPage{{URL: "https://www.kb.cert.org/vuls/id/644655", Status: "ok", Text: page}}}
-	if ans, err := c.Research(ctx, findings.SystemUser, req); err != nil || ans.Verdict.Status != "unsure" || len(ans.Steps) != 1 {
+	if ans, err := c.Research(ctx, findings.SystemUser, asking(req)); err != nil || ans.Verdict.Status != "unsure" || len(ans.Steps) != 1 {
 		t.Fatalf("the CERT/CC page was not read: %+v %v", ans, err)
 	}
 
 	refused := req
 	refused.Item = findings.ProposeItem{Vendor: "acme", Product: "Widget 079201234567", Version: "3.4.1", Line: "3.4"}
-	_, err := c.Research(ctx, findings.SystemUser, refused)
+	_, err := c.Research(ctx, findings.SystemUser, asking(refused))
 	var item *findings.ItemRefused
-	if !errors.As(err, &item) || item.RetryAfter < time.Hour || !strings.Contains(item.Reason, "hook") {
-		t.Fatalf("a call a hook stopped: %#v, want the item refused with a retry time", err)
+	if !errors.As(err, &item) || !strings.Contains(item.Reason, "hook") {
+		t.Fatalf("a call a hook stopped: %#v, want the item refused (the ai module's ledger keeps its wait)", err)
 	}
-	if _, err := c.Research(ctx, findings.SystemUser, req); err != nil {
+	if _, err := c.Research(ctx, findings.SystemUser, asking(req)); err != nil {
 		t.Fatalf("the call after a refused one: %v", err)
 	}
 
@@ -68,7 +70,7 @@ func TestPossibleChecker_ARefusedCallIsTheItemsAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stop *findings.CheckStop
-	if _, err := c.Research(ctx, findings.SystemUser, req); !errors.As(err, &stop) {
+	if _, err := c.Research(ctx, findings.SystemUser, asking(req)); !errors.As(err, &stop) {
 		t.Fatalf("the reading switched off: %#v, want the check stopped", err)
 	}
 	// the run's own time is up (its context ended while it waited for its pace): the run stops, the item is not held as failed
@@ -77,9 +79,19 @@ func TestPossibleChecker_ARefusedCallIsTheItemsAlone(t *testing.T) {
 	}
 	done, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := c.Research(done, findings.SystemUser, req); !errors.As(err, &stop) {
+	if _, err := c.Research(done, findings.SystemUser, asking(req)); !errors.As(err, &stop) {
 		t.Fatalf("a call after the run's time was up: %#v, want the check stopped", err)
 	}
+}
+
+// askN numbers the research questions of the tests: every call is a new question.
+var askN atomic.Int64
+
+// asking is r as a new research question (the automatic research names its question: the ai module asks it once).
+func asking(r findings.ResearchRequest) findings.ResearchRequest {
+	n := strconv.FormatInt(askN.Add(1), 10)
+	r.Ask = &findings.AskQuery{Item: "line-" + n, Print: "print-" + n, Have: true}
+	return r
 }
 
 // researchService is an ai module whose research job answers through rp, which keeps what it was sent.
@@ -126,7 +138,7 @@ func TestPossibleChecker_TheResearchFactsReachTheProviderCleaned(t *testing.T) {
 		rp.mu.Lock()
 		n := len(rp.reqs)
 		rp.mu.Unlock()
-		if _, err := c.Research(t.Context(), findings.SystemUser, r); err != nil {
+		if _, err := c.Research(t.Context(), findings.SystemUser, asking(r)); err != nil {
 			t.Fatal(err)
 		}
 		rp.mu.Lock()
@@ -179,6 +191,11 @@ func TestAICallError_SortsRefusalsStopsAndFailures(t *testing.T) {
 		{apierr.New(http.StatusBadGateway, "provider_error", "HTTP 500"), other},
 		{apierr.New(http.StatusGatewayTimeout, "ai_timeout", "slow"), other},
 		{errors.New("plain"), other},
+		// a safety limit that stopped one call's input, or a question the ai module's ledger does not let the box ask again, is that
+		// line's: the run goes on with the next one
+		{apierr.New(http.StatusConflict, "run_limit", "this run used its limit"), refused},
+		{apierr.New(http.StatusTooManyRequests, "repeat_limit", "the same input too often today"), refused},
+		{apierr.New(http.StatusConflict, "already_asked", "asked before"), refused},
 	} {
 		got := aiCallError(t.Context(), tc.err)
 		var r *findings.ItemRefused
@@ -372,6 +389,11 @@ func TestAICallError_AStopKeepsItsRetryTime(t *testing.T) {
 	if err := aiCallError(t.Context(), apierr.New(http.StatusConflict, "ai_unavailable", "no profile")); !errors.As(err, &s) || s.RetryAfter != 0 {
 		t.Fatalf("%#v, want a stop with no retry time", err)
 	}
+	// the job held after its provider refused before any answer: the worker rests as long as the hold
+	held := fmt.Errorf("%w: %w", ai.ErrAskHeld, apierr.New(http.StatusTooManyRequests, "rate_limited", "held").With("retry_after", 900))
+	if err := aiCallError(t.Context(), held); !errors.As(err, &s) || s.RetryAfter != 15*time.Minute {
+		t.Fatalf("%#v, want a stop with a retry time of 15 minutes", err)
+	}
 }
 
 // Records (the lists' older-build group reads several hundred at once) gives each CVE what Record gives it: a read record kept for a
@@ -466,14 +488,16 @@ func TestAIDoors_TodaysReadsUsedUpIsTheOnlyStopThatKeepsWorkPending(t *testing.T
 		t.Fatal(err)
 	}
 	ident := softwareIdentifier{ai: svc}
+	// the automatic paths name their questions (findings identify, inventory askTexts): the test's calls do as they do
 	req := findings.IdentifyRequest{Items: []findings.IdentifyItem{{Index: 1, Publisher: "Acme", Name: "Widget Studio", Version: "3.2.1",
-		Candidates: []findings.IdentifyCandidate{{ID: "c1", Title: "acme widget studio", Product: "acme:widget_studio", CVEs: 1}}}}}
+		Candidates: []findings.IdentifyCandidate{{ID: "c1", Title: "acme widget studio", Product: "acme:widget_studio", CVEs: 1}},
+		Ask:        &findings.AskQuery{Item: "acme\x1fwidget studio", Print: "if1", Have: true}}}}
 	_, _ = ident.Identify(ctx, findings.SystemUser, req) // the one read of the day, answered or not
 	var stop *findings.CheckStop
 	if _, err := ident.Identify(ctx, findings.SystemUser, req); !errors.As(err, &stop) || !stop.DailyReads {
 		t.Errorf("past today's reads: %#v, want a stop that keeps the names pending", err)
 	}
-	items := []inventory.TextAsk{{Index: 1, Kind: "mdns", Text: "ty=Brother DCP-T720DW"}}
+	items := []inventory.TextAsk{{Index: 1, Kind: "mdns", Text: "ty=Brother DCP-T720DW", Ask: &inventory.AskQuery{Item: "text-1", Print: "dt1", Have: true}}}
 	if _, err := (deviceReader{ai: svc}).Read(ctx, items); !errors.Is(err, inventory.ErrReadsUsedUp) {
 		t.Errorf("past today's reads: %v, want the inventory's ErrReadsUsedUp", err)
 	}

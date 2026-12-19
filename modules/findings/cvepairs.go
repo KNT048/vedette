@@ -80,8 +80,9 @@ func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string, decid
 }
 
 // DecidesClear says the matcher, run now on device a for entry v alone, compared a line of it that has a version with the ranges the
-// entry states for that line's product and proved it outside every one (outNotAffected), and leaves nothing open: no finding, no
-// question, no version to add, no product-name match. A line the entry only reaches by its vendor (a "Multiple Products" entry and a
+// entry states for that line's product and proved it outside every one (outNotAffected), or a person answered that the line runs on
+// another system than the rows name (outSaid), and leaves nothing open: no finding, no question, no version to add, no product-name
+// match. A line the entry only reaches by its vendor (a "Multiple Products" entry and a
 // product its rows do not name: FortiClient beside rows of FortiOS) proves nothing, nor does a maker's name alone or a CVE the catalogue
 // does not have; and no device is clear for an entry whose evidence aged (evidenceAged: the match no longer opens it, which says nothing
 // of the version). A device with no line that has a version is answered before the matcher runs.
@@ -99,6 +100,7 @@ func DecidesClear(a Asset, v Vuln, now time.Time) bool {
 		return false
 	}
 	return slices.ContainsFunc(d.read(0).outs, func(o rowOut) bool {
-		return o.out == outNotAffected && strings.TrimSpace(d.sws[o.row].Version) != ""
+		// a proof of the version, or a person's answer that the line runs on another system than the rows name (outSaid)
+		return (o.out == outNotAffected || o.out == outSaid) && strings.TrimSpace(d.sws[o.row].Version) != ""
 	})
 }

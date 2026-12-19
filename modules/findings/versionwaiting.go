@@ -9,7 +9,7 @@ import (
 
 // A software line with no version is one item, never one possible CVE per CVE its version would decide (INV-4f, P-1): its version_needed
 // question, the every_version questions asked on it and the CVEs asked about on it only for want of its version (undecided no_version: a
-// CVE on no exploited list whose NVD rows name the line, which no version_needed question lists) are read as waiting for the version
+// CVE that reaches the line through NVD's rows, not an exploited list's key, which no version_needed question lists) are read as waiting for the version
 // (PossibleItem.VersionWaiting). They are
 // counted nowhere as possible CVEs (the device badge, Home, Needs review, the audit), and the line is listed once in
 // PossibleCounts.VersionWaiting: the CVEs its version would decide, and the exploited ones whose rows list every version. Derived when

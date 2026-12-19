@@ -147,3 +147,16 @@ func TestCVEWords_AVendorLineTheRowsDoNotNameIsNeverClear(t *testing.T) {
 		t.Fatal("FortiOS 7.6.6, past every range of the entry: want clear")
 	}
 }
+
+// A person's own answer that the line runs on another system than the CVE's rows name (Platform "Another system": outSaid) decided the
+// CVE for that line: the CVE page counts the device not affected, as the device page does, and never asks again.
+func TestCVEWords_APersonsAnotherSystemAnswerIsClear(t *testing.T) {
+	t.Parallel()
+	row := Software{ID: "c", Display: "Acme Agent", Vendor: "Acme", Product: "Agent", Version: "5.1", Source: "nmap", KevKeys: []string{"acme|agent"},
+		CPE: "cpe:2.3:a:acme:agent:5.1:*:*:*:*:*:*:*", Platform: PlatformSaid{Not: []string{"windows"}}}
+	v := Vuln{CVE: "CVE-2099-0100", Vendor: "Acme", Product: "Agent", Published: t0.AddDate(0, -1, 0),
+		Affected: []Affected{{CPE: "cpe:2.3:a:acme:agent:*:*:*:*:*:windows:*:*", Range: VersionRange{EndExcl: "6.0"}}}}
+	if !DecidesClear(Asset{ID: "a", Name: "srv", Software: []Software{row}}, v, t0) {
+		t.Fatal("a line a person said runs on another system than the CVE's: want clear")
+	}
+}

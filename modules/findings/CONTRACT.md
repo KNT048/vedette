@@ -743,7 +743,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`possibleItems`). The device badge `possible` counts a device's possible CVEs when nothing open is more urgent; a device with nothing
   to check gets no badge. **A line with no version is one item, never one possible CVE per CVE its version decides**: the CVEs of its
   `version_needed` question, the every-version CVEs asked about on it (INV-4f) and the CVEs asked about on it only for want of its version
-  (undecided `no_version`: a CVE on no exploited list whose rows name the line) are marked when read (`PossibleItem.VersionWaiting`,
+  (undecided `no_version`: a CVE that reaches the line through NVD's rows, not through an exploited list's key) are marked when read (`PossibleItem.VersionWaiting`,
   `versionWaitingQuestion`, nothing stored), left out of the possible rows, every count, the badge and the audit, and listed once per line
   in `counts.version_waiting` (device, line, how many CVEs its version decides, the exploited every-version CVEs named, CISA KEV first).
   While a line waits for its version its device is `cannot_check` (`version_unknown`, INV-64), never checked and clean, whatever its other
@@ -2188,7 +2188,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   one CVE (`CVEWords`, through cmd's `feedsInventoryWord`, feeds INV-11): `finding` (open, or handled as still affected), `question`
   (unanswered, a version-waiting one included) or `clear`: neither of the others, no line waiting for its version, and the matcher run
   now on the device for this CVE's entry alone compared a line's version with the ranges the entry states for that line's own product
-  and proved it outside every one (`outNotAffected`), leaving nothing open (`DecidesClear`). A line ruled out because the entry's rows
+  and proved it outside every one (`outNotAffected`), or a person answered that the line runs on another system than the rows name
+  (`outSaid`, `TestCVEWords_APersonsAnotherSystemAnswerIsClear`), leaving nothing open (`DecidesClear`). A line ruled out because the entry's rows
   name other products or models only (a "Multiple Products" entry beside FortiClient; a camera model NVD does not list: "check the
   vendor advisory") is no such proof: the device has no word and stays a maybe (`TestCVEWords_AVendorLineTheRowsDoNotNameIsNeverClear`).
   A device-wide "checked" is never enough (a camera tied to a CVE by its maker, whose only versioned line is another product, has no word), nor is

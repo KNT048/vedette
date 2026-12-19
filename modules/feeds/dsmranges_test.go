@@ -120,3 +120,39 @@ func TestDSMRanges_DefaultAffectedBesideStatedBuildsKeepsThem(t *testing.T) {
 		t.Fatalf("7.2.2-72806-8 against the stated builds: %+v", v)
 	}
 }
+
+// A gap the record leaves unlisted between its "unknown" range and its lowest affected line keeps the record's "defaultStatus:
+// affected", as the older lines of a list read whole do (belowStarts): CVE-2024-10441's DSM entry lists "0" lessThan "7.0" unknown and
+// affected lines from 7.1, so DSM 7.0.1 is affected. A list whose unknown range reaches its lowest line (CVE-2026-13639) gets no such row.
+func TestDSMRanges_AnUnlistedGapBelowTheLinesStaysAffected(t *testing.T) {
+	t.Parallel()
+	entry := `{"vendor":"Synology","product":"DiskStation Manager (DSM)","defaultStatus":"affected","versions":[` +
+		`{"version":"7.2.2","status":"affected","lessThan":"7.2.2-72806-1","versionType":"semver"},` +
+		`{"version":"7.2.1","status":"affected","lessThan":"7.2.1-69057-6","versionType":"semver"},` +
+		`{"version":"7.2","status":"affected","lessThan":"7.2-64570-4","versionType":"semver"},` +
+		`{"version":"7.1","status":"affected","lessThan":"7.1.1-42962-7","versionType":"semver"},` +
+		`{"version":"0","status":"unknown","lessThan":"7.0","versionType":"semver"}]}`
+	rec, err := ParseCVERecord(record(entry), "CVE-2026-1000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	judge := func(ver string) versionscheme.State {
+		installed, ok := versionscheme.SynologyDSM.Installed(ver, "")
+		if !ok {
+			t.Fatalf("%s does not read", ver)
+		}
+		var spans []versionscheme.Span
+		for _, r := range rec.Ranges {
+			if _, sp, _, ok := RangeScheme(r); ok {
+				spans = append(spans, sp)
+			}
+		}
+		return versionscheme.Judge(installed, spans).State
+	}
+	for ver, want := range map[string]versionscheme.State{"7.0.1-42218": versionscheme.Affected, "7.1.1-42962-6": versionscheme.Affected,
+		"7.1.1-42962-8": versionscheme.NotAffected, "7.2.2-72806-1": versionscheme.NotAffected} {
+		if got := judge(ver); got != want {
+			t.Errorf("DSM %s: %v, want %v (rows %+v)", ver, got, want, rec.Ranges)
+		}
+	}
+}

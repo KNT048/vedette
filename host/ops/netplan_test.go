@@ -333,11 +333,15 @@ func newNetOps(t *testing.T) (*Ops, string) {
 
 func put(t *testing.T, root, rel, content string) {
 	t.Helper()
-	p := filepath.Join(root, rel)
-	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+	r, err := os.OpenRoot(root)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(p, []byte(content), 0o600); err != nil { //nolint:gosec // G703: a path under the test's temp folder, named by the test
+	defer func() { _ = r.Close() }()
+	if err := r.MkdirAll(filepath.Dir(rel), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.WriteFile(rel, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

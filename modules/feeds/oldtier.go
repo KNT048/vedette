@@ -49,7 +49,8 @@ type Reach struct {
 	// a CVE record's row without a CPE. Windows rows are kept only for the devices' own releases.
 	Keep func(vendor, product string, record bool) bool
 	// Products are the names of the products the devices run, one string each (CPE products, record names, firmware lines, Windows
-	// releases), never a distribution's package: a package the devices gain starts no read of the lists.
+	// releases), never a distribution's package: a package the devices gain starts no read of the lists. One name is the rule Keep reads
+	// them by (findings scopeRule): a new rule asks every box for one fill.
 	Products []string
 }
 

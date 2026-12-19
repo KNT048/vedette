@@ -113,7 +113,7 @@ func (sc MatchScope) keep(vendor, product string, record, narrow bool) bool {
 	if record && sc.records[productid.NormKey(v, p)] {
 		return true
 	}
-	if sc.keys[productid.NormKey(v, p)] {
+	if sc.keys[productid.NormKey(v, p)] || sc.keys[productid.NormKey(v, productid.WithoutKind(p))] { // either spelling of a kind word (kindfold.go)
 		return true
 	}
 	if sc.windows && v == "microsoft" && strings.HasPrefix(p, "windows") && (!narrow || sc.winRels[p]) {
@@ -148,11 +148,15 @@ func oldTierSkips(vendor, product string) bool {
 	return linuxOSKeys[productid.NormKey(vendor, product)]
 }
 
+// scopeRule names the rule Keep reads a row's product by. Products holds it, so every box whose last fill of the older CVEs read under an
+// earlier rule fills once more (feeds reads a fill for a name its last fill's scope lacks); a change of Keep's rule changes the name.
+const scopeRule = "rule:kindfold-1"
+
 // Products are the names of the products the scope's devices run, one string each and sorted: a catalogue product (its key), a name a CVE
-// record writes, a Windows release, a firmware line's model, an alias that matches a prefix. Never a distribution's package. feeds reads
-// the first fill of the older CVEs for them (Reach.Products).
+// record writes, a Windows release, a firmware line's model, an alias that matches a prefix, and the rule Keep reads them by (scopeRule).
+// Never a distribution's package. feeds reads the first fill of the older CVEs for them (Reach.Products).
 func (sc MatchScope) Products() []string {
-	var out []string
+	out := []string{scopeRule}
 	for k := range sc.keys {
 		if !linuxOSKeys[k] {
 			out = append(out, k)

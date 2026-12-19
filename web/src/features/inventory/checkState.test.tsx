@@ -5,12 +5,12 @@ import userEvent from '@testing-library/user-event'
 import { server } from '@/test/server'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { toggleFilter } from '@/test/filters'
-import { assetsStore, sessionStore } from '@/mocks/stores'
+import { assetsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import type { Asset } from '@/lib/types'
 import { checkMuted, checkWindow } from '@/features/findings/checkMocks'
-import { appliedStore, ensureBox } from './mocks'
-import { checkPoll } from './api'
-import { pageBadge, unmatchedLine, versionTarget, waysOf } from './CheckState'
+import { appliedStore, ensureBox, metaStore, snmpStore } from './mocks'
+import { checkPoll, snmpWaitPoll } from './api'
+import { pageBadge, snmpWay, unmatchedLine, versionTarget, waysOf } from './CheckState'
 import { clearsOf } from '@/features/findings/rest'
 import type { StepRest } from '@/features/findings/types'
 import type { DeviceDetail, DeviceRow } from './types'
@@ -109,6 +109,108 @@ describe('what to do, by what the device is', () => {
     expect(unmatchedLine(os('Ubiquiti UniFi AP firmware 6.7.57.15670', 'passive'))).toEqual({ display: 'Ubiquiti UniFi AP firmware', version: '6.7.57.15670' })
     expect(unmatchedLine(os('Linux 4.15', 'nmap'))).toBeUndefined()
     expect(unmatchedLine(os('Linux', 'passive'))).toBeUndefined()
+  })
+})
+
+describe('the check card\'s SNMP line reads the SNMP row the Sources card shows', () => {
+  it.each([
+    ['not set up: offer it', 'not_set_up', 'turnOn'],
+    ['turned off: offer it again', 'off', 'turnOn'],
+    ['set up, no read yet: waiting, never "turn on SNMP"', 'waiting', 'waiting'],
+    ['set up, no answer: says so', 'not_answering', 'notAnswering'],
+    ['answers with no version: says so', 'working', 'answers'],
+    ['cannot work (no address): no SNMP line', 'no_address', null],
+    ['module off: no SNMP line', 'module_off', null],
+  ] as const)('%s', (_, state, way) => {
+    expect(snmpWay({ state })).toBe(way)
+  })
+  it('no SNMP line while the row is not known (loading, or its read failed): never "turn on SNMP" by default; blocked when the box will not read it', () => {
+    expect(snmpWay(undefined)).toBeNull()
+    expect(snmpWay({ state: 'waiting' }, true)).toBe('blocked')
+    expect(snmpWay({ state: 'not_answering' }, true)).toBe('notAnswering') // blocked speaks only while nothing was read
+  })
+
+  const snmpOn = (extra: Partial<Parameters<typeof snmpStore.set>[0][number]> = {}) => {
+    modulesStore.update((l) => l.map((m) => (m.id === 'sensor-active' ? { ...m, enabled: true } : m)))
+    metaStore.update((m) => ({ ...m, [CAM.id]: { ...m[CAM.id], snmp_source: 'on' } }))
+    snmpStore.update((l) => [...l.filter((x) => x.device_id !== CAM.id), {
+      device_id: CAM.id, read_from: CAM.ip, read_from_default: true, version: 'v2c', username: null, auth: null, priv: null, port: 161, community: 'public-ro-1234',
+      secret_lost: false, last_checked_at: null, last_answer_at: null, last_reason: null, answer: null, updated_at: now, ...extra }])
+  }
+  const snmpOff = () => {
+    snmpStore.update((l) => l.filter((x) => x.device_id !== CAM.id))
+    metaStore.update((m) => ({ ...m, [CAM.id]: { ...m[CAM.id], snmp_source: undefined } }))
+  }
+  let moduleWas = false
+  beforeEach(() => { moduleWas = modulesStore.get().find((m) => m.id === 'sensor-active')?.enabled ?? false })
+  afterEach(() => {
+    snmpOff(); snmpWaitPoll.ms = 120_000; snmpWaitPoll.since.clear()
+    modulesStore.update((l) => l.map((m) => (m.id === 'sensor-active' ? { ...m, enabled: moduleWas } : m)))
+  })
+
+  it('while the sources cannot be read, no SNMP line: never a "turn on SNMP" the row did not say', async () => {
+    snmpOn()
+    server.use(http.get(`${location.origin}/api/v1/inventory/devices/${CAM.id}/sources`, () => HttpResponse.json({ error: { code: 'internal', message: 'x' } }, { status: 500 })))
+    renderApp(`/devices/${CAM.id}`, { role: 'operator' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    await new Promise((r) => setTimeout(r, 300))
+    expect(within(card).queryByTestId('check-snmp')).toBeNull()
+    expect(within(card).queryByRole('link', { name: 'turn on SNMP' })).toBeNull()
+  })
+
+  it('SNMP set up but its secret is gone: the card says the box does not read it now (the reason Sources shows), not "no read yet"', async () => {
+    snmpOn({ secret_lost: true })
+    renderApp(`/devices/${CAM.id}`, { role: 'admin' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    await waitFor(() => expect(within(card).getByTestId('check-snmp')).toHaveTextContent('SNMP is set up, but Vedette does not read this device now. see why'), T)
+    expect(within(card).getByTestId('check-snmp')).not.toHaveTextContent('no read yet')
+  })
+
+  it('a row that stays waiting is read again only for a while, then the page stops asking', async () => {
+    snmpOn()
+    checkPoll.page = 50
+    snmpWaitPoll.ms = 400
+    let reads = 0
+    const count = ({ request }: { request: Request }) => { if (new URL(request.url).pathname.endsWith(`/devices/${CAM.id}/sources`)) reads++ }
+    server.events.on('request:start', count)
+    try {
+      renderApp(`/devices/${CAM.id}`, { role: 'operator' })
+      const card = await screen.findByTestId('check-card', undefined, T)
+      await waitFor(() => expect(within(card).getByTestId('check-snmp')).toHaveTextContent('SNMP is on: no read yet.'), T)
+      await waitFor(() => expect(reads).toBeGreaterThan(3), T) // it polls while waiting
+      await new Promise((r) => setTimeout(r, 700)) // past the bound
+      const after = reads
+      await new Promise((r) => setTimeout(r, 500))
+      expect(reads).toBe(after) // and then stops
+    } finally {
+      server.events.removeListener('request:start', count)
+    }
+  })
+
+  it('SNMP turned on for a camera: the card says it waits for the first read, then that the device does not answer, as Sources does', async () => {
+    const was = modulesStore.get().find((m) => m.id === 'sensor-active')?.enabled ?? false
+    try {
+      modulesStore.update((l) => l.map((m) => (m.id === 'sensor-active' ? { ...m, enabled: true } : m)))
+      checkPoll.page = 200
+      // set up from its page turns its SNMP on (this test address is outside the LAN ranges, where it is off by default)
+      metaStore.update((m) => ({ ...m, [CAM.id]: { ...m[CAM.id], snmp_source: 'on' } }))
+      const set = (last_reason: 'no_answer' | null) => snmpStore.update((l) => [...l.filter((x) => x.device_id !== CAM.id), {
+        device_id: CAM.id, read_from: CAM.ip, read_from_default: true, version: 'v2c', username: null, auth: null, priv: null, port: 161, community: 'public-ro-1234',
+        secret_lost: false, last_checked_at: last_reason ? now : null, last_answer_at: null, last_reason, answer: null, updated_at: now }])
+      set(null)
+      renderApp(`/devices/${CAM.id}`, { role: 'operator' })
+      const card = await screen.findByTestId('check-card', undefined, T)
+      await waitFor(() => expect(within(card).getByTestId('check-snmp')).toHaveTextContent('SNMP is on: no read yet. Check now'), T)
+      expect(within(card).queryByRole('link', { name: 'turn on SNMP' })).toBeNull()
+      // the read comes back with no answer: the card follows the same row, with no reload
+      set('no_answer')
+      await waitFor(() => expect(within(card).getByTestId('check-snmp')).toHaveTextContent('SNMP is on, but the device does not answer.'), T)
+      expect(within(card).getByRole('link', { name: 'check its SNMP settings' })).toHaveAttribute('href', expect.stringContaining('#sources'))
+    } finally {
+      snmpStore.update((l) => l.filter((x) => x.device_id !== CAM.id))
+      metaStore.update((m) => ({ ...m, [CAM.id]: { ...m[CAM.id], snmp_source: undefined } }))
+      modulesStore.update((l) => l.map((m) => (m.id === 'sensor-active' ? { ...m, enabled: was } : m)))
+    }
   })
 })
 

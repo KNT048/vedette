@@ -15,14 +15,13 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { kindLabel } from '@/lib/deviceTypes'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
-import { useModuleEnabled } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { AgentCheckDialog } from './AgentQuiet'
 import { AgentSetupDialog, InstallOnDeviceDialog } from './InstallAgent'
 import { TurnOnModule } from './Inline'
 import { SnmpBlockedLine, SnmpDialogs, useSnmpSource } from './SnmpCard'
-import { useAgentReport, useBoxCheck, useDeviceAction, useDeviceSourceRows, useDeviceSources } from './api'
+import { useAgentReport, useBoxCheck, useDeviceAction, useDeviceSources, useSourceRows } from './api'
 import { outdatedText, programLabel } from './agentProgram'
 import { nameOf } from './nameOf'
 import type { AgentReport, DeviceDetail, DeviceSourceRow } from './types'
@@ -106,9 +105,7 @@ function Row({ d, row, onAction, onSwitchedOn, busy, refused = false, report }: 
 export function DeviceSources({ d }: { d: DeviceDetail }) {
   const { t } = useTranslation('inventory')
   const admin = useCan('admin')
-  const snmpOn = useModuleEnabled('sensor-active') === true
-  const agentsOn = useModuleEnabled('agent-intake') === true
-  const q = useDeviceSourceRows(d.asset.id, `${snmpOn}|${agentsOn}`)
+  const { q, snmpOn, agentsOn } = useSourceRows(d.asset.id)
   const snmp = useSnmpSource(d, admin && snmpOn && !d.asset.is_box) // the box is never read over SNMP
   const approve = useDeviceAction(d.asset.id).approve
   const boxCheck = useBoxCheck(d.asset.id)

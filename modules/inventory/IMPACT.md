@@ -54,6 +54,9 @@ matches; scan has no internal targets; feeds answers `you_have: null`.
   `inventory.software.changed`. A field added to MatchSoftware from the reading must be added to `readView`
   (`TestReadViewCoversTheMatchInput`), or a change of it alone leaves the device's findings stale until something else changes.
   A field that moves at every list (seen_at) must never be in it, or every list rematches every device.
+  `MatchSoftware.Guess` and `SelfStated` are the reading's instance (`os_guess`, the stated mark `observe.StatedInstance`): part of which
+  reading it is, not compared. A change of what carries the stated mark changes which readings findings trusts for a CVE on no exploited
+  list (findings `trustedReading`, INV-42a).
 
 ## Modifying: the module's events (core/events, the event log)
 

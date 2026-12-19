@@ -442,7 +442,7 @@ func TestScripts_Rules(t *testing.T) {
 		t.Error("prerm must stop the unit on remove and deconfigure, and do nothing on upgrade")
 	}
 	// the host puts back what it changed for the SPAN card, after the stop, bounded, never failing the removal, never on upgrade
-	rel := "timeout 30 /usr/lib/vedette/vedette-host -release-network || true"
+	rel := "timeout 240 /usr/lib/vedette/vedette-host -release-network || true"
 	i, stop, up := strings.Index(pre, rel), strings.Index(pre, "stop \"$UNIT\""), strings.Index(pre, "upgrade | failed-upgrade)")
 	if strings.Count(pre, "-release-network") != 1 || i < 0 || stop < 0 || up < 0 || stop >= i || i >= up {
 		t.Error("prerm must run `" + rel + "` once, on remove and deconfigure after the unit is stopped, and not on upgrade")

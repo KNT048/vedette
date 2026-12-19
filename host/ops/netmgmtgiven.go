@@ -194,6 +194,11 @@ func (o *Ops) pruneCopies(items []givenItem) {
 	for _, it := range items {
 		keep[it.ShaBefore] = true
 	}
+	if nb, ok := o.loadNMBefore(); ok { // a snapshot no confirm finished: its copies wait for a late write
+		for _, f := range nb.Files {
+			keep[f.SHA] = true
+		}
+	}
 	r, err := os.OpenRoot(filepath.Join(o.pendingDir(), givenDir))
 	if err != nil {
 		return
@@ -424,7 +429,7 @@ func (o *Ops) nmSnapshot(keep bool) (map[string]snapFile, error) {
 				if st != fileOK {
 					return fmt.Errorf("ops: /%s/%s is not a plain readable file", rel, n)
 				}
-				if rel == netplanEtcDir && o.isMovedSpanProfile(n, b) {
+				if (rel == netplanEtcDir && o.isMovedSpanProfile(n, b)) || (rel == nmEtcProfiles && o.isVedetteNMProfile(b)) {
 					continue
 				}
 				mode, uid, gid, err := fileOwner(r, n)
@@ -557,6 +562,7 @@ func (o *Ops) recordNMChange(run, card string, before map[string]snapFile) (int,
 // monitor-connection-files), so the running connection stays as it is, even when its profile's file goes, and the box takes its own
 // settings at its next restart. A file changed since is left as it is (audited). The caller holds spanMu.
 func (o *Ops) giveBackMgmt(_ context.Context) error {
+	o.recordLateNMWrite() // a write a cut-off nmcli asked for that landed after its confirm gave up: given back too
 	own, st := o.readNetOwn()
 	if st != intentOK {
 		return nil

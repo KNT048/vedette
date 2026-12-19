@@ -370,3 +370,31 @@ func TestBaselineKeepsTheCopiesOfTheNewestRestoreRuns(t *testing.T) {
 		t.Fatalf("kept %v", names)
 	}
 }
+
+// NetworkManager keeps runtime profiles of Vedette's own objects: the podman bridge vedette0 (seconds after the first start) and
+// netplan's generated twin of the SPAN profile NetworkManager moved into netplan. Neither is ever the person's change, whenever it
+// appears; a profile of the person's in the same folder still is.
+func TestNetChangedNeverCountsTheRuntimeProfilesOfVedettesOwnObjects(t *testing.T) {
+	t.Parallel()
+	o, root, _ := baselineBox(t, consentV2)
+	o.recordBaselineAtStart(context.Background())
+	if c := o.netChanged(api.NetManagementRecorded); c != nil {
+		t.Fatalf("changed right after the record: %+v", c.Files)
+	}
+	put(t, root, "run/NetworkManager/system-connections/vedette0.nmconnection",
+		"[connection]\nid=vedette0\nuuid=0a5e7a1c-2f3b-4c5d-8e9f-0a1b2c3d4e5f\ntype=bridge\ninterface-name=vedette0\n\n[ipv4]\naddress1=10.89.0.1/24\nmethod=manual\n")
+	put(t, root, "run/NetworkManager/system-connections/netplan-NM-1b2c.nmconnection",
+		"[connection]\nid=vedette-span\nuuid=1b2c\ntype=ethernet\n\n[ethernet]\nmac-address=02:00:00:00:00:02\n\n[ipv4]\nmethod=disabled\n")
+	put(t, root, "run/NetworkManager/system-connections/vdh0a1b2c3d.nmconnection", "[connection]\nid=vdh0a1b2c3d\ninterface-name=vdh0a1b2c3d\n")
+	if c := o.netChanged(api.NetManagementRecorded); c != nil {
+		t.Fatalf("Vedette's own objects count as the person's change: %+v", c.Files)
+	}
+	// a profile called vedette-span for another card, and a bridge of the person's, are the person's
+	put(t, root, "run/NetworkManager/system-connections/netplan-NM-9f9f.nmconnection",
+		"[connection]\nid=vedette-span\nuuid=9f9f\ntype=ethernet\n\n[ethernet]\nmac-address=02:00:00:00:00:09\n")
+	put(t, root, "run/NetworkManager/system-connections/br0.nmconnection", "[connection]\nid=br0\ninterface-name=br0\n")
+	c := o.netChanged(api.NetManagementRecorded)
+	if c == nil || len(c.Files) != 2 {
+		t.Fatalf("changed %+v", c)
+	}
+}

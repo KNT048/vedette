@@ -16,7 +16,9 @@ import (
 // rule, and the stanzas an ifupdown take-over commented out, with ifup) and keeps its intent and consent, so a reinstall that keeps its data sets the card again. Best effort, bounded, and it
 // always ends with exit 0: a package removal must never fail because of it. Whatever it could not do is on the one line it prints.
 
-const releaseNetworkTimeout = 30 * time.Second
+// releaseNetworkTimeout stays under the prerm's bound (240 s): the revert of a waiting change of the management card needs ifdown
+// (15 s) and ifup (90 s), twice when /etc's settings do not come up, and must never be cut half way.
+const releaseNetworkTimeout = 225 * time.Second
 
 func runReleaseNetwork(ctx context.Context, confPath, stateDir, auditLog string, stdout io.Writer, env environment) error {
 	say := func(s string) { _, _ = fmt.Fprintln(stdout, "vedette-host: release-network: "+s) }

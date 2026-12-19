@@ -312,6 +312,7 @@ type faultHost struct {
 	stateCalls    atomic.Int32
 	hidePending   atomic.Bool  // state/net says nothing waits although the run does
 	hideUnmanaged atomic.Bool  // state/net says the host may write although a foreign netplan file appeared
+	recordedOnly  atomic.Bool  // state/net says unmanaged null but the management state recorded (a host that disagrees with itself)
 	stateErr      atomic.Value // error
 	confirmErr    atomic.Value // error
 	getRunErr     atomic.Value // error
@@ -395,6 +396,11 @@ func (f *faultHost) StateNet(ctx context.Context) (api.NetState, error) {
 	}
 	if f.hideUnmanaged.Load() {
 		st.Unmanaged = nil
+		st.Management = &api.NetManagement{State: api.NetManagementOwnFile, Files: []string{}}
+	}
+	if f.recordedOnly.Load() {
+		st.Unmanaged = nil
+		st.Management = &api.NetManagement{State: api.NetManagementRecorded, Reason: api.NetShapeNetplanFile, Files: []string{}}
 	}
 	if v := f.spanVia.Load(); v != nil {
 		st.SpanVia = *v
@@ -453,6 +459,8 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 		t.Fatal(err)
 	}
 	e.m.WriteRoot("proc/net/route", "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n")
+	// The installer handed the network over (its marker), so the host may write its own netplan file.
+	e.m.WriteRoot(driftMarker, "")
 	// The box agreed at install (as an install with the consent text leaves it), so the host writes no "turned on by an update"
 	// audit row at its first start; the tests of that notice set the consent themselves.
 	if err := os.WriteFile(filepath.Join(e.m.State, "net-own.json"), []byte(`{"v":1,"first_start":"2026-11-09T12:00:00Z","consent":{"v":1,"at":"2026-11-09T12:00:00Z","via":"install"}}`), 0o600); err != nil {
@@ -1114,8 +1122,56 @@ func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
 	}
 	r = e.admin.put("/core/network/management", nwBody(map[string]any{"confirm": true}))
 	wantStatus(t, r, 409, "net_backend_unsupported")
-	if !strings.Contains(jstr(r, "error", "message"), "by the server's own network tools (it has no netplan)") {
+	if !strings.Contains(jstr(r, "error", "message"), "by the server's own network tools") {
 		t.Errorf("message = %q", jstr(r, "error", "message"))
+	}
+}
+
+// A test machine (the leave marker) whose network Vedette's own file sets: the page says so, a change of the management card or of a
+// SPAN card in that file is refused before the host is asked, and the time servers go to chrony alone (net.ntp, no netplan apply).
+func TestNetworkOnATestMachineWithTheLeaveMarker(t *testing.T) {
+	t.Parallel()
+	e := newNetEnv(t, netOpts{})
+	e.configured()
+	applies := len(e.m.Calls("netplan"))
+	e.m.WriteRoot("etc/vedette-leave-network", "")
+	e.clock.Advance(7 * time.Second) // past core's cache of the host's state
+	r := e.admin.get("/core/network")
+	wantOK(t, r, 200)
+	if jstr(r, "unmanaged", "reason") != "left" {
+		t.Fatalf("unmanaged = %v", r.JSON["unmanaged"])
+	}
+	for _, c := range []struct {
+		p string
+		b any
+	}{
+		{"/core/network/management", nwBody(map[string]any{"address": "192.168.1.61", "confirm": true})},
+		{"/core/network/management", nwBody(map[string]any{"dns": []any{"9.9.9.9"}})},
+		{"/core/network/span", spanBody(nil)},
+	} {
+		r := e.admin.put(c.p, c.b)
+		wantStatus(t, r, 409, "net_backend_unsupported")
+		if !strings.Contains(jstr(r, "error", "message"), "marked as a test machine (/etc/vedette-leave-network)") {
+			t.Errorf("%s message = %q", c.p, jstr(r, "error", "message"))
+		}
+	}
+	wantOK(t, e.admin.put("/core/network/ntp", map[string]any{"mode": "custom", "servers": []any{"ntp1.example.com"}}), 200)
+	if len(e.m.Calls("netplan")) != applies {
+		t.Errorf("netplan ran on a test machine: %v", e.m.Calls("netplan")[applies:])
+	}
+}
+
+// Core decides by the host's management state, not only by unmanaged: a state other than own_file refuses a management change before
+// the host is asked.
+func TestNetworkManagementChangeFollowsTheManagementState(t *testing.T) {
+	t.Parallel()
+	e := newNetEnv(t, netOpts{})
+	e.configured()
+	applies := len(e.m.Calls("netplan"))
+	e.fault.recordedOnly.Store(true)
+	wantStatus(t, e.admin.put("/core/network/management", nwBody(map[string]any{"address": "192.168.1.61", "confirm": true})), 409, "net_backend_unsupported")
+	if len(e.m.Calls("netplan")) != applies {
+		t.Errorf("the host was asked: %v", e.m.Calls("netplan")[applies:])
 	}
 }
 
@@ -1136,6 +1192,7 @@ func TestNetworkOnABoxWhereAnotherToolConfiguresTheCards(t *testing.T) {
 		t.Run(c.reason, func(t *testing.T) {
 			t.Parallel()
 			e := newNetEnv(t, netOpts{})
+			e.m.RemoveRoot(driftMarker) // never handed over
 			c.box(e)
 			r := e.admin.get("/core/network")
 			wantOK(t, r, 200)

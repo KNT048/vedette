@@ -955,6 +955,32 @@ func errManagementUnknown() *apierr.Error {
 	return apierr.New(409, CodeManagementNotSet, "Vedette cannot tell which network card is the management card: several cards have an address and the box has no default route. Give the box a default route (or reinstall with the installer), then try again.")
 }
 
+// managementChangeable says whether the host lets the management card be changed: its management state is own_file. An older host
+// sends no state; then Unmanaged decides as before.
+func managementChangeable(st api.NetState) bool {
+	if m := st.Management; m != nil {
+		return m.State == api.NetManagementOwnFile && st.Unmanaged == nil
+	}
+	return st.Unmanaged == nil
+}
+
+// managementLeft says whether the box carries the leave marker (a test machine).
+func managementLeft(st api.NetState) bool {
+	return st.Management != nil && st.Management.State == api.NetManagementLeft
+}
+
+// unmanagedOf is the host's reason for leaving the network alone; a host whose state says otherwise than its Unmanaged (it never
+// does) is answered with the general sentence.
+func unmanagedOf(st api.NetState) *api.NetUnmanaged {
+	if st.Unmanaged != nil {
+		return st.Unmanaged
+	}
+	if managementLeft(st) {
+		return &api.NetUnmanaged{Reason: api.NetUnmanagedLeft}
+	}
+	return &api.NetUnmanaged{}
+}
+
 // errNotManaged is the early answer to a change the host would refuse with net_backend_unsupported: the box's network is set
 // outside Vedette (the installer did not hand it over). It says where, in the words of the screen, before anything is sent.
 func errNotManaged(u *api.NetUnmanaged) *apierr.Error {
@@ -963,11 +989,13 @@ func errNotManaged(u *api.NetUnmanaged) *apierr.Error {
 	case u.Reason == api.NetUnmanagedForeignNetplan && len(u.Files) > 0:
 		where = "in " + strings.Join(u.Files, ", ")
 	case u.Reason == api.NetUnmanagedNoNetplan:
-		where = "by the server's own network tools (it has no netplan)"
+		where = "by the server's own network tools"
 	case u.Reason == api.NetUnmanagedIfupdown:
 		where = "by ifupdown (/etc/network/interfaces)"
 	case u.Reason == api.NetUnmanagedNetworkManager:
 		where = "by NetworkManager"
+	case u.Reason == api.NetUnmanagedLeft:
+		return apierr.New(409, CodeNetBackendUnsupported, "This machine is marked as a test machine (/etc/vedette-leave-network), so Vedette does not change its management card, its DNS servers or its network file. Time servers and the Box address are still set here.")
 	}
 	return apierr.New(409, CodeNetBackendUnsupported, "This box's network is set "+where+", not by Vedette, so Vedette shows it and does not change it. Change it there.")
 }
@@ -1122,8 +1150,8 @@ func (h *NetworkHandlers) CorePutCoreNetworkManagement(ctx context.Context, req 
 	if err != nil {
 		return nil, err
 	}
-	if st.Unmanaged != nil {
-		return nil, errNotManaged(st.Unmanaged)
+	if !managementChangeable(st) {
+		return nil, errNotManaged(unmanagedOf(st))
 	}
 	if st.Pending != nil {
 		return nil, errChangePending()
@@ -1602,6 +1630,11 @@ func (h *NetworkHandlers) setSpan(ctx context.Context, c caller, st api.NetState
 	if iface != cur && listed && st.Pending != nil {
 		return errChangePending()
 	}
+	// A test machine (the leave marker) whose SPAN card is in the host's netplan file: net.apply would apply netplan again and touch
+	// the management card, which the host refuses there.
+	if iface != cur && listed && !viaSpan && managementLeft(st) {
+		return errNotManaged(unmanagedOf(st))
+	}
 	if iface != "" {
 		d.span = refTo(iface)
 	} else {
@@ -1716,7 +1749,7 @@ func (h *NetworkHandlers) CorePutCoreNetworkNtp(ctx context.Context, req *oas.Co
 		// ever, any other box (a fixed address set at install, the server's own netplan file) sets them alone.
 		d, ok := currentDesired(st)
 		err = h.act(ctx, c, "network.ntp", "NTP servers", detail, func(ctx context.Context, id, actor string) error {
-			if ok && st.Unmanaged == nil {
+			if ok && managementChangeable(st) {
 				d.ntp = servers
 				return h.apply(ctx, id, actor, d, nil)
 			}

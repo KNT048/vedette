@@ -522,6 +522,18 @@ describe('box network: what the host can refuse', () => {
     expect(r.json!.error.message).toContain(where)
   })
 
+  it('a test machine (the leave marker): the page says Vedette changes nothing of its management card, and a management save is refused', async () => {
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: { reason: 'left', files: [] } }))
+    await open()
+    const note = screen.getByTestId('network-unmanaged')
+    expect(note).toHaveTextContent('This machine is marked as a test machine (/etc/vedette-leave-network)')
+    expect(note).toHaveTextContent('That includes the mirror (SPAN) port when Vedette\'s own network file sets it')
+    const r = await call('PUT', '/management', { mode: 'dhcp', confirm: true })
+    expect(r.status).toBe(409)
+    expect(r.json!.error.message).toContain('marked as a test machine')
+  })
+
   it('persona: "I installed with a fixed address": the page says where the address is set, greys out the management address, and Time and the SPAN port still save', async () => {
     const u = user()
     asAdmin()

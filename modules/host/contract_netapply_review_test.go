@@ -42,6 +42,7 @@ func startNetWith(t *testing.T, box *netBox, ifaces func() ([]ops.HostIface, err
 	}}, muts...)...)
 	box.m = e.m
 	physicalCards(e.m)
+	e.m.WriteRoot(handoverMarker, "") // the installer handed the network over: net.apply may write the host's file
 	e.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0.0,0.0,0.0\n^,+,ntp1.example.com,2,6,377,12,0.0,0.0,0.0\n", 0, "", "")
 	e.o.Start(context.Background(), e.h.Server)
 	t.Cleanup(e.o.Close)
@@ -554,6 +555,10 @@ func TestContract_NetConfirm_APanicAfterTheWriteStillFinishesTheRun(t *testing.T
 	n := startNetWith(t, box, box.interfaces, fp, fp, func(c *ops.Config, _ *ops.Deps) {
 		c.Logger = slog.New(panicOn{msg: "confirm: could not remove net/pending.json"})
 	})
+	// The host's own file without the installer's marker: the confirm keeps no record (NET-17), so the folder made read-only below
+	// fails only the deletion of the note.
+	n.m.RemoveRoot(handoverMarker)
+	handOver(n.sysEnv)
 	run := n.apply(t, staticArgs("10.0.0.9/24", "10.0.0.1"))
 	netDir := filepath.Join(n.m.State, "net")
 	if err := os.Chmod(netDir, 0o500); err != nil { //nolint:gosec // deleting the note now fails, and the host logs it; a path of the test's own temp area

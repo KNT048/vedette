@@ -36,8 +36,9 @@ const guardRead = () => { const d = guard('viewer'); if (d) return d; if (settle
 function backendRefusal() {
   const u = networkStore.get().unmanaged
   if (!u) return null
+  if (u.reason === 'left') return fail(409, 'net_backend_unsupported', 'This machine is marked as a test machine (/etc/vedette-leave-network), so Vedette does not change its management card, its DNS servers or its network file. Time servers and the Box address are still set here.')
   const where = u.reason === 'foreign_netplan' && u.files.length ? `in ${u.files.join(', ')}`
-    : u.reason === 'no_netplan' ? 'by the server\'s own network tools (it has no netplan)'
+    : u.reason === 'no_netplan' ? 'by the server\'s own network tools'
     : u.reason === 'ifupdown' ? 'by ifupdown (/etc/network/interfaces)'
     : u.reason === 'network_manager' ? 'by NetworkManager'
     : 'outside Vedette'

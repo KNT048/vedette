@@ -35,6 +35,18 @@ const (
 const (
 	ReasonVersionUnknown = "version_unknown" // a model, software or OS is known and only its version is missing
 	ReasonNothingKnown   = "nothing_known"
+	// ReasonNotMatched: a version is known (every software line has one, or with no line the OS the device or a person states), but no
+	// entry of the vulnerability data names what it is of, so nothing could be compared: the product is missing, not the version.
+	ReasonNotMatched = "not_matched"
+)
+
+// What a match read of a device (fnd_device_check.known): nothing names what it runs, something does but no version, or a version
+// that reached no entry of the data. Kept in the integer column known as it was (0 and 1 before), so no migration: a row written before
+// reads as knownSome until the device's next match, which every device gets in the first pass after a start.
+const (
+	knownNothing = iota
+	knownSome
+	knownVersioned
 )
 
 // CheckLateAfter is how long a device may wait for its match before its state says the check is late: two passes.
@@ -50,12 +62,26 @@ type DeviceCheck struct {
 }
 
 // checkReading is what a match could read of a device: readable says a software line with a version reached the catalogue (the match's
-// Reached: something could be compared), known that something at all names what it runs or is.
-func checkReading(a Asset, m MatchResult) (readable, known bool) {
+// Reached: something could be compared); known says whether something names what it runs or is (knownSome), and whether a version
+// was read of it (knownVersioned): every software line has one, or, with no line, an OS the device, its agent, SNMP or a person states
+// has one (never a fingerprint's guess, which a.OS may be).
+func checkReading(a Asset, m MatchResult) (readable bool, known int) {
 	readable = len(m.Reached) > 0
-	known = len(a.Software) > 0 || strings.TrimSpace(a.OS) != "" || strings.TrimSpace(a.AgentOS) != "" || strings.TrimSpace(a.SNMPOS) != "" ||
-		strings.TrimSpace(a.ManualOS) != "" || len(a.StatedOS) > 0 || strings.TrimSpace(a.Model) != "" || strings.TrimSpace(a.SNMPModel) != ""
-	return readable, known
+	if len(a.Software) == 0 && strings.TrimSpace(a.OS) == "" && strings.TrimSpace(a.AgentOS) == "" && strings.TrimSpace(a.SNMPOS) == "" &&
+		strings.TrimSpace(a.ManualOS) == "" && len(a.StatedOS) == 0 && strings.TrimSpace(a.Model) == "" && strings.TrimSpace(a.SNMPModel) == "" {
+		return readable, knownNothing
+	}
+	versioned := func(v string) bool { return strings.ContainsAny(v, "0123456789") }
+	if len(a.Software) > 0 {
+		if !slices.ContainsFunc(a.Software, func(s Software) bool { return !versioned(s.Version) }) {
+			return readable, knownVersioned
+		}
+		return readable, knownSome
+	}
+	if versioned(a.AgentOS) || versioned(a.SNMPOS) || versioned(a.ManualOS) || slices.ContainsFunc(a.StatedOS, func(x Announcement) bool { return versioned(x.OS) }) {
+		return readable, knownVersioned
+	}
+	return readable, knownSome
 }
 
 func b2i(b bool) int {
@@ -75,7 +101,7 @@ func noteChecked(ctx context.Context, tx *sql.Tx, a Asset, m MatchResult, now ti
 		ON CONFLICT (device_id) DO UPDATE SET checked_at = excluded.checked_at, readable = excluded.readable, known = excluded.known,
 		lines = excluded.lines, failed_at = NULL,
 		muted_lines = CASE WHEN excluded.readable = 1 AND ?6 = 0 OR excluded.lines > ifnull(muted_lines, excluded.lines) THEN NULL ELSE muted_lines END`,
-		a.ID, store.FormatTS(now), b2i(readable), b2i(known), len(a.Software), b2i(waits))
+		a.ID, store.FormatTS(now), b2i(readable), known, len(a.Software), b2i(waits))
 	if err != nil {
 		return fmt.Errorf("findings: recording when a device was checked: %w", err)
 	}
@@ -89,10 +115,11 @@ func waitsForVersion(m MatchResult) bool {
 
 // checkRow is one fnd_device_check row.
 type checkRow struct {
-	at              time.Time
-	readable, known bool
-	muted           bool
-	failed          bool // the last match of the device failed, after its last good one
+	at       time.Time
+	readable bool
+	known    int // knownNothing, knownSome or knownVersioned
+	muted    bool
+	failed   bool // the last match of the device failed, after its last good one
 }
 
 // checkOf is the one rule of a device's check state. row is nil for a device never matched; waiting is when the oldest match still
@@ -119,8 +146,11 @@ func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, versi
 	case !row.readable:
 		c.State = CheckCannotCheck
 		r := ReasonNothingKnown
-		if row.known {
+		switch row.known {
+		case knownSome:
 			r = ReasonVersionUnknown
+		case knownVersioned:
+			r = ReasonNotMatched
 		}
 		c.Reason = &r
 		c.Muted = row.muted

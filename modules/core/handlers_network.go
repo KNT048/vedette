@@ -964,6 +964,10 @@ func errNotManaged(u *api.NetUnmanaged) *apierr.Error {
 		where = "in " + strings.Join(u.Files, ", ")
 	case u.Reason == api.NetUnmanagedNoNetplan:
 		where = "by the server's own network tools (it has no netplan)"
+	case u.Reason == api.NetUnmanagedIfupdown:
+		where = "by ifupdown (/etc/network/interfaces)"
+	case u.Reason == api.NetUnmanagedNetworkManager:
+		where = "by NetworkManager"
 	}
 	return apierr.New(409, CodeNetBackendUnsupported, "This box's network is set "+where+", not by Vedette, so Vedette shows it and does not change it. Change it there.")
 }

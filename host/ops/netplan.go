@@ -309,8 +309,9 @@ func mgmtFromEth(name string, e netplanEth) (NetplanMgmt, error) {
 var netplanDirs = []string{"etc/netplan", "run/netplan", "lib/netplan"}
 
 // CheckBackend is the backend half of the Check of net.apply: 412 net_backend_unsupported
-// when netplan is missing or when any netplan file other than the host's own exists. The host
-// never reads the other files; it only lists the directories. Its own file must be a regular
+// when netplan is missing, when any netplan file other than the host's own exists, or when
+// another network tool (ifupdown, NetworkManager) configures the box's cards. The host never
+// reads the other netplan files; it only lists the directories. Its own file must be a regular
 // file: a symlink at that name is refused too. It only reads.
 func (o *Ops) CheckBackend() *server.Refusal {
 	if u, msg := o.netBackend(); u != nil {
@@ -320,9 +321,61 @@ func (o *Ops) CheckBackend() *server.Refusal {
 }
 
 // netBackend is what CheckBackend decides, for GET /v1/state/net too: nil when the host may change the network, otherwise why
-// not (the reason and the netplan files that are in the way) and the sentence of the refusal. The first problem found gives the
-// reason and the sentence; the directories are still listed to name every foreign file. It only lists directories.
+// not and the sentence of the refusal. netplan must accept the host (netplanBackend), and no other tool may configure a card: a
+// netplan file of the host's next to an ifupdown stanza or NetworkManager gives the card two configurations (two addresses, two
+// default routes). It only reads.
 func (o *Ops) netBackend() (*api.NetUnmanaged, string) {
+	if u, msg := o.netplanBackend(); u != nil {
+		return u, msg
+	}
+	return o.otherNetTool()
+}
+
+// nmEnabledLink is the link systemctl enable leaves for NetworkManager (Ubuntu and Debian install the unit WantedBy=multi-user.target).
+const nmEnabledLink = "etc/systemd/system/multi-user.target.wants/NetworkManager.service"
+
+// otherNetTool says whether a tool other than netplan configures the box's cards, read from files only (no command runs):
+//   - ifupdown, when it is installed (/usr/sbin/ifup; a stanza without it configures nothing) and its files list a card of the box
+//     other than loopback. The scan is netscan.go's, fail-closed: ifupdown2, a mapping, an include it cannot follow or a file it cannot
+//     read count as "listed". The stanzas the host took over for the SPAN card are commented out with its marker and do not count.
+//   - NetworkManager, when it runs or is enabled: it takes any card no file of its own leaves unmanaged, and on a box without netplan
+//     files nothing tells it to leave the management card to networkd. The installer refuses the hand-over for the same reason.
+func (o *Ops) otherNetTool() (*api.NetUnmanaged, string) {
+	because := func(reason string) *api.NetUnmanaged { return &api.NetUnmanaged{Reason: reason, Files: []string{}} }
+	if o.ifupInstalled() {
+		ifaces, err := o.d.Interfaces()
+		if err != nil {
+			return because(api.NetUnmanagedIfupdown), "ifupdown is installed and the host cannot list the network cards to rule out that it configures them."
+		}
+		for _, h := range ifaces {
+			if h.Loopback || !validIfaceName(h.Name) {
+				continue
+			}
+			if lst, err := o.scanIfupdown(h.Name); err == nil && lst.Listed {
+				return because(api.NetUnmanagedIfupdown), "ifupdown configures the network card " + h.Name + " (/etc/network/interfaces). The host changes the management address only where netplan alone sets the network."
+			}
+		}
+	}
+	if _, err := os.Lstat(o.path(nmEnabledLink)); err == nil || o.processRuns("NetworkManager") {
+		return because(api.NetUnmanagedNetworkManager), "NetworkManager runs on this machine. The host changes the management address only where netplan alone sets the network."
+	}
+	return nil, ""
+}
+
+// ifupInstalled says whether ifupdown's ifup is on the box (merged /usr on every supported system; /sbin too, to be safe).
+func (o *Ops) ifupInstalled() bool {
+	for _, p := range []string{"usr/sbin/ifup", "sbin/ifup"} {
+		if _, err := os.Lstat(o.path(p)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// netplanBackend is the netplan half of netBackend: nil when netplan accepts the host, otherwise why not (the reason and the netplan
+// files that are in the way) and the sentence. The first problem found gives the reason and the sentence; the directories are still
+// listed to name every foreign file. It only lists directories.
+func (o *Ops) netplanBackend() (*api.NetUnmanaged, string) {
 	because := func(reason string) *api.NetUnmanaged { return &api.NetUnmanaged{Reason: reason, Files: []string{}} }
 	if st, err := os.Stat(o.path("usr/sbin/netplan")); err != nil || !st.Mode().IsRegular() {
 		return because(api.NetUnmanagedNoNetplan), "netplan is not installed on this machine, so the host cannot manage its network."
@@ -372,12 +425,13 @@ func (o *Ops) netBackend() (*api.NetUnmanaged, string) {
 // netplanHandoverMarker is what install.sh --network-handover leaves in the installer's state directory.
 const netplanHandoverMarker = "var/lib/vedette-install/netplan-handover"
 
-// spanByNetplan says whether the SPAN card belongs to net.apply (the netplan the host writes) instead of net.span: the host may
-// write the network (netBackend is nil) AND it has taken the network over, which is its own 90-vedette.yaml as a regular file or the
+// spanByNetplan says whether the SPAN card belongs to net.apply (the netplan the host writes) instead of net.span: netplan accepts
+// the host (netplanBackend is nil) AND it has taken the network over, which is its own 90-vedette.yaml as a regular file or the
 // installer's hand-over marker. A box with netplan installed and empty netplan directories (a Debian with ifupdown, which the
-// package's dependency gives /usr/sbin/netplan) was never handed over: the host sets its SPAN card through the card's owner.
+// package's dependency gives /usr/sbin/netplan) was never handed over: the host sets its SPAN card through the card's owner. Another
+// tool on the box (otherNetTool) does not move the SPAN card between the two paths; it only stops net.apply.
 func (o *Ops) spanByNetplan() bool {
-	if u, _ := o.netBackend(); u != nil {
+	if u, _ := o.netplanBackend(); u != nil {
 		return false
 	}
 	for _, p := range []string{netplanDirs[0] + "/" + netplanName, netplanHandoverMarker} {

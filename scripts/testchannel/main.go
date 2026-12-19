@@ -190,6 +190,9 @@ package release
 func embeddedKeys() (active, backup, cosign string, testOnly bool) {
 	return %q, %q, %q, false
 }
+
+// embeddedFeedKeys: a test build trusts the project's feed keys for the feed files, as a production build does.
+func embeddedFeedKeys() []string { return prodMinisignFeed }
 `
 
 func cmdKeys(args []string) error {

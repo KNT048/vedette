@@ -35,39 +35,38 @@ beforeEach(() => {
 afterEach(() => { for (const [id, on] of Object.entries(was)) setModule(id, on) })
 
 describe('the check card of a printer: reading its firmware version', () => {
-  it('an administrator allows the read in one click; the card then says the box asks it', async () => {
-    const user = userEvent.setup()
+  it('a printer is read by default: the card says so and offers nothing to click', async () => {
     renderApp(`/devices/${PRN.id}`, { role: 'admin' })
     const card = await screen.findByTestId('check-card', undefined, T)
-    const allow = await within(card).findByRole('button', { name: 'Allow reading its firmware version (IPP and UPnP)' }, T)
-    await user.click(allow)
-    await waitFor(() => expect(metaStore.get()[PRN.id]?.ask_source).toBe('on'), T)
-    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box asks this printer for its firmware version within a minute.'), T)
+    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box reads this printer\'s firmware version within a minute, then once a day.'), T)
+    expect(within(card).queryByRole('button', { name: /allow/i })).toBeNull()
   })
 
-  it('another role sees the action disabled with the role it needs', async () => {
-    renderApp(`/devices/${PRN.id}`, { role: 'operator' })
+  it('an admin turns it off on the Sources row; the card then says so and links to that switch', async () => {
+    const user = userEvent.setup()
+    renderApp(`/devices/${PRN.id}?tab=checks`, { role: 'admin' })
+    const sw = await screen.findByRole('switch', { name: 'Read this printer\'s firmware once a day' }, T)
+    expect(sw).toBeChecked()
+    await user.click(sw)
+    await waitFor(() => expect(metaStore.get()[PRN.id]?.ask_source).toBe('off'), T)
+    renderApp(`/devices/${PRN.id}`, { role: 'admin' })
     const card = await screen.findByTestId('check-card', undefined, T)
-    const allow = await within(card).findByRole('button', { name: 'Allow reading its firmware version (IPP and UPnP)' }, T)
-    expect(allow).toBeDisabled()
-    expect(allow).toHaveAttribute('title', 'Requires Admin role')
+    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('An admin turned off the firmware read of this printer.'), T)
   })
 
-  it('with the network listener off: no read is offered, the card says why and links to its switch', async () => {
+  it('with the network listener off: the card says why and links to its switch', async () => {
     setModule('sensor-passive', false)
     renderApp(`/devices/${PRN.id}`, { role: 'admin' })
     const card = await screen.findByTestId('check-card', undefined, T)
     await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('Reading its firmware needs the network listener, which is off.'), T)
     expect(within(card).getByRole('link', { name: 'Turn it on' })).toHaveAttribute('href', '/settings/modules#module-sensor-passive')
-    expect(within(card).queryByRole('button', { name: 'Allow reading its firmware version (IPP and UPnP)' })).toBeNull()
   })
 
-  it('a printer the rules will not let the box ask: the card says why and offers no read', async () => {
+  it('a printer the rules will not let the box read: the card says why', async () => {
     metaStore.update((m) => ({ ...m, [PRN.id]: { ...m[PRN.id], regular_scan: 'never' } }))
     renderApp(`/devices/${PRN.id}`, { role: 'admin' })
     const card = await screen.findByTestId('check-card', undefined, T)
-    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box does not ask this printer: it is set to never be scanned.'), T)
-    expect(within(card).queryByRole('button', { name: 'Allow reading its firmware version (IPP and UPnP)' })).toBeNull()
+    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box does not read this printer\'s firmware: it is set to never be scanned.'), T)
   })
 
   it('a device that is not a printer has no such line', async () => {

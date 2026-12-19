@@ -61,9 +61,9 @@ function SourceSwitch({ d, row, onSwitchedOn }: { d: DeviceDetail; row: DeviceSo
   const which = row.source
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
   // the switch says it once the box shows it, with what the change did to the findings (the agents' data off drops what they read).
-  // Asking the device off goes back to the default (no printer is asked; a non-fragile device's UPnP description is read as before)
-  const off = which === 'ask' ? 'default' : 'off'
-  const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : off }, { onSuccess: () => { if (v) onSwitchedOn?.() }, onError: (e) => toast.error(errorText(e)) })
+  // Reading the device's firmware on goes back to the default, which reads (only an admin's off is stored)
+  const on = which === 'ask' ? 'default' : 'on'
+  const toggle = (v: boolean) => set.mutate({ [which]: v ? on : 'off' }, { onSuccess: () => { if (v) onSwitchedOn?.() }, onError: (e) => toast.error(errorText(e)) })
   const saved = (v: boolean) => say.text(set.data?.outcome, { said: t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name }), device: { id: d.asset.id, name }, here: true, quiet: true }).text
   return (
     <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError} saved={saved}

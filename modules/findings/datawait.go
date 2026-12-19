@@ -40,7 +40,7 @@ func (s *Service) holdForData(ctx context.Context) bool {
 		return false
 	}
 	if s.dataWatch.CompareAndSwap(false, true) {
-		go s.watchData()
+		go s.watchData() //nolint:contextcheck // the watch outlives the request: it ends with the service's life
 	}
 	return true
 }

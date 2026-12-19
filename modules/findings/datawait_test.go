@@ -99,10 +99,12 @@ func TestDataWait_TheEndOfTheLoadRunsThePass(t *testing.T) {
 				return nil, nil, nil
 			},
 			Wake: func() { mu.Lock(); wakes++; mu.Unlock() }}}
-		if !s.holdForData(t.Context()) || !s.holdForData(t.Context()) {
+		first := s.holdForData(t.Context())
+		second := s.holdForData(t.Context()) // a second held match starts no second watch
+		if !first || !second {
 			t.Fatal("the match was not held while the data loads")
 		}
-		time.Sleep(10 * dataPoll) // the bubble's clock: the watch asks and finds the load still running
+		<-time.After(10 * dataPoll) // the bubble's clock: the watch asks and finds the load still running
 		synctest.Wait()
 		mu.Lock()
 		if wakes != 0 {
@@ -110,7 +112,7 @@ func TestDataWait_TheEndOfTheLoadRunsThePass(t *testing.T) {
 		}
 		loading = false
 		mu.Unlock()
-		time.Sleep(dataPoll)
+		<-time.After(dataPoll)
 		synctest.Wait()
 		mu.Lock()
 		n := wakes

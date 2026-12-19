@@ -138,6 +138,9 @@ func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, versi
 	switch {
 	case row == nil && !dataReady: // nothing can be matched before the first load of the vulnerability data
 		c.State = CheckWaitingData
+	case !dataReady && waiting.IsZero() && !row.failed && row.readable && !versionWaits:
+		// matched against data that was not all there yet: "no CVE found" proves nothing until the feeds loaded once
+		c.State = CheckWaitingData
 	case !waiting.IsZero():
 		c.State = CheckChecking
 		c.Late = now.Sub(waiting) > CheckLateAfter

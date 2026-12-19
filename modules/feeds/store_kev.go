@@ -206,12 +206,18 @@ func (s *Store) KevPulledAt(ctx context.Context) (time.Time, error) {
 	return *r.LastSuccess, nil
 }
 
-// ExploitedListLoaded says the exploited list's first pull ended (the CISA list has been fetched once): before that no device can be
-// checked against it, and findings says its devices wait for the vulnerability data.
+// ExploitedListLoaded says the vulnerability data has loaded once: each of the sources a match reads (the CISA list, NVD's affected
+// versions and recent records, the CVE records) that is switched on has had one successful pull. Before that no device can be
+// checked, and findings says its devices wait for the data. A later failed pull does not undo it: the data it holds is still a check.
 func (s *Store) ExploitedListLoaded(ctx context.Context) (bool, error) {
 	var n int
-	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM feeds_source WHERE id = 'cisa-kev' AND last_fetch IS NOT NULL AND last_fetch <> ''`).Scan(&n); err != nil {
-		return false, fmt.Errorf("feeds: reading whether the exploited list is loaded: %w", err)
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM feeds_source WHERE id IN ('cisa-kev', 'nvd-kev', 'nvd-recent', 'cve-org')
+		AND enabled = 1 AND (last_success IS NULL OR last_success = '')`).Scan(&n); err != nil {
+		return false, fmt.Errorf("feeds: reading whether the vulnerability data is loaded: %w", err)
 	}
-	return n > 0, nil
+	var kev int
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM feeds_source WHERE id = 'cisa-kev' AND enabled = 1`).Scan(&kev); err != nil {
+		return false, fmt.Errorf("feeds: reading whether the vulnerability data is loaded: %w", err)
+	}
+	return n == 0 && kev > 0, nil
 }

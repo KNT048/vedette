@@ -453,6 +453,25 @@ func TestDeviceCheck_WaitingForTheFirstFeedLoad(t *testing.T) {
 	}
 }
 
+// A device matched while the vulnerability data was still loading is not checked and clean: it waits, and is checked once the data
+// loaded once. Data that loaded once stays loaded when a later pull fails (checkOf is not given dataReady=false again).
+func TestDeviceCheck_MatchedBeforeTheDataLoadedIsNotChecked(t *testing.T) {
+	e := newEnv(t)
+	e.approvedDevice("a-1", nas("6.1.1"))
+	ready := false
+	e.svc.cfg.DataReady = func(context.Context) (bool, error) { return ready, nil }
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ck := e.checks()["a-1"]; ck.State != CheckWaitingData {
+		t.Fatalf("matched before the data loaded: %+v, want waiting_data", ck)
+	}
+	ready = true
+	if ck := e.checks()["a-1"]; ck.State != CheckChecked {
+		t.Fatalf("after the data loaded: %+v, want checked", ck)
+	}
+}
+
 // M5: "checked" needs a versioned line that reached the catalogue. A line with a version whose product no catalogue entry names cannot
 // be compared with anything: the device is cannot_check, never "checked, clean". A line of a product the catalogue names is checked, a
 // version outside every range included.

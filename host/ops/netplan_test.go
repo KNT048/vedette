@@ -337,7 +337,7 @@ func put(t *testing.T, root, rel, content string) {
 	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil { //nolint:gosec // G703: a path under the test's temp folder, named by the test
 		t.Fatal(err)
 	}
 }

@@ -67,7 +67,7 @@ export const useBoxStatus = (enabled = true) => useQuery({ queryKey: ['core', 's
 export function useRematch() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => api.post<{ running: boolean; queued: boolean; estimate_seconds: number }>('/findings/rematch'),
+    mutationFn: () => api.post<{ running: boolean; queued: boolean; estimate_seconds: number; waiting_data: boolean }>('/findings/rematch'),
     onSettled: () => qc.invalidateQueries({ queryKey: ['core', 'status'] }),
   })
 }

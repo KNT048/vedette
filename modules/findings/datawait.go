@@ -10,7 +10,9 @@ import (
 // before NVD's affected versions are in), and the closing gate rightly keeps an exploited finding open on any proof weaker than a
 // statement, so such a finding would stay for good. The devices show waiting_data meanwhile (checkOf); the pass still hands feeds what
 // the devices run (reached), so the load keeps their older CVEs as it stores them. Once the data has loaded, the pass matches every
-// device at once (watchData).
+// device at once (watchData), under the first load's baseline mark (firstLoadMark): what the first load finds is old news, told as one
+// first-run summary, never one alert per finding. A person's change meanwhile is saved and its outcome says the device is matched when
+// the load ends (heldWhy); "Rematch now" is kept for then (RequestRematch).
 
 // dataPoll is how often a match held for the first load asks whether it has ended; dataWatchFor bounds that watch (feeds gives a
 // source up after six hours, so by then the data counts as loaded, and the hourly pass would match the devices anyway). Vars for tests.
@@ -39,6 +41,7 @@ func (s *Service) holdForData(ctx context.Context) bool {
 	if !s.dataWaits(ctx) {
 		return false
 	}
+	s.heldLoad.Store(true)
 	if s.dataWatch.CompareAndSwap(false, true) {
 		go s.watchData() //nolint:contextcheck // the watch outlives the request: it ends with the service's life
 	}
@@ -63,9 +66,34 @@ func (s *Service) watchData() {
 		case <-tick.C:
 		}
 		if !s.dataWaits(life) {
-			s.cfg.Log.InfoContext(life, "findings: the vulnerability data has loaded; matching every device now")
-			s.NoteNews()
+			s.loadEnded(life)
 			return
 		}
 	}
+}
+
+// loadEnded asks for the match pass now that the first data load ended: a person's "Rematch now" made during the load runs as theirs
+// (the devices identified again, every one matched in full), else the pass of the news.
+func (s *Service) loadEnded(ctx context.Context) {
+	s.cfg.Log.InfoContext(ctx, "findings: the vulnerability data has loaded; matching every device now")
+	s.pass.mu.Lock()
+	if s.pass.afterLoad != "" && !s.pass.asked {
+		s.pass.asked, s.pass.by = true, s.pass.afterLoad
+	}
+	s.pass.afterLoad = ""
+	s.pass.mu.Unlock()
+	s.NoteNews()
+}
+
+// heldWhy is the outcome of a person's change whose match waited for the first data load: saved, matched once the load ends.
+const heldWhy = "The change is saved. Vedette is still loading its vulnerability data; it matches the device as soon as the load ends."
+
+// firstLoadMark is ctx under the first load's baseline (ServiceConfig.Backlog) while a match was held for the first data load and no
+// pass has counted every device since: the findings of the load's end are old news (one first-run summary), as those of a first CISA
+// load are, never one alert each. The first complete pass clears it (Reconcile).
+func (s *Service) firstLoadMark(ctx context.Context) context.Context {
+	if s.heldLoad.Load() && s.cfg.Backlog != nil {
+		return s.cfg.Backlog(ctx)
+	}
+	return ctx
 }

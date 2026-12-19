@@ -120,7 +120,7 @@ function useRows(): { rows: Row[]; loading: boolean } {
     const eta = rematch.data?.queued ? rematch.data.estimate_seconds : 0
     rows.push({ id: 'match', name: t('system.match.name'), tone: running ? 'accent' : !at || late ? 'warn' : 'ok', to: admin ? '/settings/diagnostics' : undefined,
       state: running ? t('system.match.running') : !at ? t('system.match.never') : t(late ? 'system.match.late' : 'system.match.last', { ago: fmtAgo(at) }), title: at ? fmtDateTime(at) : undefined,
-      detail: queued ? (eta > 0 ? t('system.match.queuedEta', { n: Math.max(1, Math.round(eta / 60)) }) : t('system.match.queued'))
+      detail: rematch.data?.waiting_data && !running ? t('system.match.waitingData') : queued ? (eta > 0 ? t('system.match.queuedEta', { n: Math.max(1, Math.round(eta / 60)) }) : t('system.match.queued'))
         : rematch.isError && !running ? t(rematch.error instanceof ApiError && rematch.error.code === 'not_started' ? 'system.match.notStarted' : 'system.match.failed') : undefined,
       action: admin ? <Button size="sm" disabled={queued} busy={rematch.isPending} busyLabel={t('common:busy.starting')} onClick={() => rematch.mutate()}>{t('system.match.rematch')}</Button> : undefined })
   }

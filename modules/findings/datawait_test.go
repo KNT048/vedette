@@ -125,3 +125,105 @@ func TestDataWait_TheEndOfTheLoadRunsThePass(t *testing.T) {
 		}
 	})
 }
+
+// holdEnv is the FortiGate on a box whose first data load has not ended (waiting is what DataLoad answers; nil: loaded).
+func holdEnv(t *testing.T, svc func(e *env) *Service) (*env, *Service, func(waiting ...string)) {
+	t.Helper()
+	e := newEnv(t)
+	e.approvedDevice("a-1", fortigate())
+	s := e.svc
+	if svc != nil {
+		s = svc(e)
+	}
+	var mu sync.Mutex
+	waiting := []string{"nvd-recent"}
+	life, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel) // the watch a held match starts ends with the test
+	s.cfg.Life = life
+	s.cfg.DataLoad = func(context.Context) ([]string, []string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(waiting), nil, nil
+	}
+	return e, s, func(w ...string) { mu.Lock(); waiting = w; mu.Unlock() }
+}
+
+// A person's change during the first load is saved, and its outcome says the device is matched when the load ends: never "matched
+// again, nothing changed", which reads as a clean device.
+func TestDataWait_AChangeDuringTheLoadSaysTheDeviceWaits(t *testing.T) {
+	t.Parallel()
+	e, _, set := holdEnv(t, nil)
+	e.feeds.vulns = []Vuln{fortiKEV("CVE-2024-21762", VersionRange{StartIncl: "7.2.0", EndExcl: "7.2.7"})}
+	write := func(context.Context) ([]string, error) { return []string{"a-1"}, nil }
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Changed() || o.UnchangedWhy != heldWhy {
+		t.Fatalf("outcome during the load %+v, want unchanged saying the device waits for the data", o)
+	}
+	set()
+	if o, err = e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, write); err != nil || o.Opened.Count != 1 {
+		t.Fatalf("outcome after the load %+v %v, want the finding opened", o, err)
+	}
+}
+
+// The findings of the first load are old news: the pass after the load's end writes them under the baseline mark, a KEV entry CISA
+// added two days ago too (one first-run summary, not one alert each), as the first CISA load's rematch does. The first complete pass
+// clears the mark: a later entry is news again.
+func TestDataWait_TheLoadsFindingsAreOldNews(t *testing.T) {
+	t.Parallel()
+	pub := &markPub{}
+	e, s, set := holdEnv(t, func(e *env) *Service { return e.reconciler(pub, e.inv) })
+	recent := fortiKEV("CVE-2026-2001", VersionRange{StartIncl: "7.2.0", EndExcl: "7.2.7"})
+	recent.DateAdded = t0.Add(-48 * time.Hour)
+	e.feeds.vulns = []Vuln{recent}
+	if _, err := s.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	set()
+	if _, err := s.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	later := fortiKEV("CVE-2026-2002", VersionRange{StartIncl: "7.2.0", EndExcl: "7.2.7"})
+	later.DateAdded = t0.Add(-time.Hour)
+	e.feeds.vulns = []Vuln{recent, later}
+	if _, err := s.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	pub.mu.Lock()
+	defer pub.mu.Unlock()
+	if marked, ok := pub.marked["CVE-2026-2001"]; !ok || !marked {
+		t.Fatalf("the load's finding of an entry added two days ago: created %v, marked %v; want it old news", ok, marked)
+	}
+	if marked, ok := pub.marked["CVE-2026-2002"]; !ok || marked {
+		t.Fatalf("an entry after the first complete pass: created %v, marked %v; want news", ok, marked)
+	}
+}
+
+// "Rematch now" during the first load says it waits for the data and starts nothing; the load's end runs it as the person's pass.
+func TestDataWait_RematchDuringTheLoadRunsAfterIt(t *testing.T) {
+	t.Parallel()
+	e, _, set := holdEnv(t, nil)
+	wakes := 0
+	var mu sync.Mutex
+	e.svc.cfg.Wake = func() { mu.Lock(); wakes++; mu.Unlock() }
+	r, err := e.svc.RequestRematch(t.Context(), outcomeUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	n := wakes
+	mu.Unlock()
+	if !r.WaitingData || r.Queued || n != 0 || e.svc.MatchRunning() {
+		t.Fatalf("during the load: %+v, %d wakes, running %v; want waiting for the data, nothing started", r, n, e.svc.MatchRunning())
+	}
+	set()
+	e.svc.loadEnded(t.Context())
+	if by, end := e.svc.pass.begin(); by != outcomeUser {
+		end()
+		t.Fatalf("the pass after the load ran for %q, want the person who asked", by)
+	} else {
+		end()
+	}
+}

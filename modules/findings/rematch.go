@@ -21,6 +21,8 @@ type passState struct {
 	asked   bool
 	by      string
 	running bool
+	// afterLoad is who asked for the pass while the first data load had not ended: it runs, as theirs, when the load ends (watchData).
+	afterLoad string
 }
 
 // begin marks a pass started (it satisfies a request waiting for it) and returns who asked for it ("" for the hourly pass) and the
@@ -68,7 +70,13 @@ func (s *Service) runPass(ctx context.Context) (ReconcileResult, error) {
 	if res.Devices > 0 { // a pass that matched nothing (no catalogue yet, or every device failed) is no pass toward "late"
 		s.passes.Add(1)
 	}
-	if by != "" {
+	switch {
+	case by != "" && res.Held: // the data started loading again meanwhile (a source turned on before the first load ended): kept for its end
+		s.pass.mu.Lock()
+		s.pass.afterLoad = by
+		s.pass.mu.Unlock()
+		s.cfg.Log.InfoContext(ctx, "findings: the match pass asked for waits for the vulnerability data; it runs once the data has loaded")
+	case by != "":
 		s.cfg.Log.InfoContext(ctx, "findings: every device matched again, as asked", "devices", res.Devices, "created", res.Created, "closed", res.Closed, "reopened", res.Reopened)
 	}
 	s.AutoIdentify(ctx)   // after the match pass: the AI identifies the software it left without a product, in the background
@@ -97,6 +105,8 @@ func (s *Service) MatchQueued() bool {
 type RematchRequest struct {
 	Queued          bool
 	EstimateSeconds int
+	// WaitingData: the first load of the vulnerability data has not ended; the pass runs, as asked, once it has (datawait.go).
+	WaitingData bool
 }
 
 // RequestRematch asks for the match pass now instead of at the next hour, in full: the inventory identifies every device's software
@@ -109,6 +119,18 @@ func (s *Service) RequestRematch(ctx context.Context, actor string) (RematchRequ
 	}
 	if s.cfg.Wake == nil {
 		return RematchRequest{}, ErrMatchUnavailable
+	}
+	if s.holdForData(ctx) { // nothing can be matched yet: the request waits for the load's end (the watch runs it then)
+		if err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+			return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: actor, Action: "findings.rematch_requested", Target: "match",
+				Detail: "identifying and matching every device again once the vulnerability data has loaded"})
+		}); err != nil {
+			return RematchRequest{}, err
+		}
+		s.pass.mu.Lock()
+		s.pass.afterLoad = actor
+		s.pass.mu.Unlock()
+		return RematchRequest{WaitingData: true}, nil
 	}
 	s.pass.mu.Lock()
 	running, asked := s.pass.running, s.pass.asked

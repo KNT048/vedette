@@ -18,7 +18,8 @@ func (h *FindingHandlers) FindingsPostFindingsRematch(ctx context.Context) (*oas
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return Into[oas.FindingsPostFindingsRematchOK](map[string]any{"running": true, "queued": r.Queued, "estimate_seconds": r.EstimateSeconds})
+	return Into[oas.FindingsPostFindingsRematchOK](map[string]any{"running": !r.WaitingData, "queued": r.Queued, "estimate_seconds": r.EstimateSeconds,
+		"waiting_data": r.WaitingData})
 }
 
 // FindingsPostFindingsDevicesIDCheckMute implements findings_post_findings_devices_id_check_mute (operator): hides or shows again the

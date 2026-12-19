@@ -73,6 +73,17 @@ describe('system health rows from the box status', () => {
     expect(within(r).getByRole('button', { name: 'Rematch now' })).toBeEnabled()
   }, 15_000)
 
+  it('Rematch during the first data load says it runs once the data has loaded', async () => {
+    let posts = 0
+    server.use(status(false), http.post('*/api/v1/findings/rematch', () => { posts++; return HttpResponse.json({ running: false, queued: false, estimate_seconds: 0, waiting_data: true }) }))
+    const user = userEvent.setup()
+    renderApp('/settings/system')
+    const r = await row('match')
+    await user.click(await within(r).findByRole('button', { name: 'Rematch now' }))
+    expect(await within(r).findByText('Rematch queued: runs once the vulnerability data has loaded')).toBeTruthy()
+    expect(posts).toBe(1)
+  })
+
   it('a request queued by someone else is said too', async () => {
     server.use(http.get('*/api/v1/core/status', () => HttpResponse.json({ disk: null, scheduled_backup: null, match: { last_at: new Date().toISOString(), running: true, queued: true } })))
     renderApp('/settings/system')

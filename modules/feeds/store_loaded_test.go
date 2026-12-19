@@ -101,6 +101,12 @@ func TestDataLoadState_AnUpdatedBoxIsLoaded(t *testing.T) {
 	if l := loadState(t, s, epoch0.Add(25*time.Hour)); !l.Ready() || len(l.GaveUp) != 0 {
 		t.Fatalf("the CISA list and nvd-kev held for a day: %+v, want ready, nothing given up", l)
 	}
+	// the CISA list alone held for a day is no earlier release's load: nvd-kev never loaded, so it is given up on and named
+	s2, db2 := newStore(t)
+	sqlDo(t, db2, `UPDATE feeds_source SET last_success = ?1 WHERE id IN ('cisa-kev', 'nvd-recent', 'cve-org')`, at)
+	if l := loadState(t, s2, epoch0.Add(25*time.Hour)); !l.Ready() || !slices.Equal(l.GaveUp, []string{"nvd-kev"}) {
+		t.Fatalf("only the CISA list held for a day: %+v, want ready with nvd-kev given up", l)
+	}
 }
 
 // Once ready it stays ready: a source turned on later, a reset pull state and a failing pull never send the box back to waiting.

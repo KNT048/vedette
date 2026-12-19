@@ -598,3 +598,43 @@ func (s *stack) startRuns() {
 	}
 	s.t.Cleanup(s.d.Runs.Close)
 }
+
+// The pass that counted every device tells feeds (ReachMoved): an owed fill of the older CVEs asks for the CVE records pull at once,
+// though that feed is in its back-off after a failed pull (a box updated from a release without the fill).
+func TestWiringACompletePassAsksForTheOlderCVEsFill(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	now := time.Now().UTC()
+	if err := s.d.DB.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET enabled = 1, last_success = ?, last_fetch = ?, failures = 2, status = 'error'
+			WHERE id IN ('cve-org', 'nvd-recent')`, store.FormatTS(now.Add(-time.Hour)), store.FormatTS(now))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.kev("CVE-2026-1001", "Fortinet", "FortiOS")
+	s.addFortiGate()
+	state := func() any {
+		t.Helper()
+		c, b := s.do("GET", "/feeds/sources", "admin", "")
+		if c != 200 {
+			t.Fatalf("GET /feeds/sources: %d %v", c, b)
+		}
+		for _, f := range at(b, "items").([]any) {
+			if f.(map[string]any)["id"] == "cve-org" {
+				return f.(map[string]any)["state"]
+			}
+		}
+		t.Fatal("no cve-org feed")
+		return nil
+	}
+	if got := state(); got != "retry_wait" {
+		t.Fatalf("before the pass: %v, want retry_wait", got)
+	}
+	if _, err := s.d.Findings.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := state(); got != "queued" {
+		t.Fatalf("after a pass that counted every device: %v, want queued (the fill of the older CVEs asked for)", got)
+	}
+}

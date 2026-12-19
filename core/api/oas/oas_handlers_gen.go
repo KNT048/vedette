@@ -31256,7 +31256,8 @@ func (s *Server) handleFindingsPostFindingsQuestionsMitigateRequest(args [0]stri
 // matches every device in full (no device keeps its match), started at once; it answers while the pass
 // runs on (running true). While a pass runs the request is queued (queued true, estimate_seconds the
 // length of the last pass, 0 when none ran since the start) and runs right after it; one request waits
-// at most, a second one is the first. 409 not_started when the box cannot start it. Audit
+// at most, a second one is the first. While the first load of the vulnerability data has not ended the
+// pass is kept for its end (waiting_data true). 409 not_started when the box cannot start it. Audit
 // findings.rematch_requested.
 //
 // POST /findings/rematch
@@ -31326,7 +31327,7 @@ func (s *Server) handleFindingsPostFindingsRematchRequest(args [0]string, argsEs
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsPostFindingsRematchOperation,
-			OperationSummary: "Identify and match every device again now instead of at the next hourly pass: the inventory first identifies every device's software again (audit inventory.software_identified_again), then the pass matches every device in full (no device keeps its match), started at once; it answers while the pass runs on (running true). While a pass runs the request is queued (queued true, estimate_seconds the length of the last pass, 0 when none ran since the start) and runs right after it; one request waits at most, a second one is the first. 409 not_started when the box cannot start it. Audit findings.rematch_requested",
+			OperationSummary: "Identify and match every device again now instead of at the next hourly pass: the inventory first identifies every device's software again (audit inventory.software_identified_again), then the pass matches every device in full (no device keeps its match), started at once; it answers while the pass runs on (running true). While a pass runs the request is queued (queued true, estimate_seconds the length of the last pass, 0 when none ran since the start) and runs right after it; one request waits at most, a second one is the first. While the first load of the vulnerability data has not ended the pass is kept for its end (waiting_data true). 409 not_started when the box cannot start it. Audit findings.rematch_requested",
 			OperationID:      "findings_post_findings_rematch",
 			Body:             nil,
 			RawBody:          rawBody,

@@ -417,3 +417,17 @@ func TestCheckIPPAnswer(t *testing.T) {
 		}
 	}
 }
+
+// A printer the worker would not send to (its address is not on a network of the box's own cards) is said so, never "did not answer".
+func TestAskOffLinkIsNotNotAnswering(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 1)
+	e.rd.answers = map[string]sensorlink.IPPAnswer{printer(0).IP.String(): {Outcome: sensorlink.IPPOffLink}}
+	for range 3 {
+		e.round()
+		e.tick(25 * time.Hour)
+	}
+	if f, _ := e.svc.AskOf(e.ctx(), "p-00"); f.State != "not_on_link" {
+		t.Fatalf("%+v", f)
+	}
+}

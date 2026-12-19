@@ -406,8 +406,9 @@ type AskFact struct {
 }
 
 // AskOf reads a device's printer-read state: waiting before the first answer (and while the first questions fail, until the third),
-// working when its last answer stated a firmware version, no_version when it answered without one, not_answering when the last question
-// failed after it once answered or three times in a row.
+// working when its last answer stated a firmware version, no_version when it answered without one, not_on_link when the last question
+// was not sent because the address is not on the worker's own networks, not_answering when the last question failed after it once
+// answered or three times in a row. Whether the inventory lets it be asked at all is the inventory's row (AskPolicy), not this.
 func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
 	var outcome, answered, firmware sql.NullString
 	var fails int
@@ -427,6 +428,8 @@ func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
 		f.State = "working"
 	case outcome.String == sensorlink.IPPNoFirmware || outcome.String == sensorlink.IPPAmbiguous:
 		f.State = "no_version"
+	case outcome.String == sensorlink.IPPOffLink: // never sent: the printer is not on a network of the worker's own cards
+		f.State = "not_on_link"
 	case !outcome.Valid || (!answered.Valid && fails < askMaxFails):
 		f.State = "waiting"
 	default:

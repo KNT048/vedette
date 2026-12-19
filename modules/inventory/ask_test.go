@@ -1,6 +1,7 @@
 package inventory_test
 
 import (
+	"context"
 	"database/sql"
 	"net/netip"
 	"slices"
@@ -300,5 +301,91 @@ func TestMigration0018KeepsTheObservations(t *testing.T) {
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The ask row says what the round will do: a printer the policy refuses is never "waiting"; it names why. A printer a person added by
+// hand is asked once an admin turns it on (the switch is the consent; its card binds the address).
+func TestAskRowSaysWhyItIsNotAsked(t *testing.T) {
+	t.Parallel()
+	row := func(e *env, id string) inventory.SourceRow {
+		t.Helper()
+		v, err := e.svc.DeviceSources(e.ctx(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(v.Rows, func(r inventory.SourceRow) bool { return r.Source == inventory.RowAsk })
+		if i < 0 {
+			t.Fatalf("no ask row: %+v", v.Rows)
+		}
+		return v.Rows[i]
+	}
+	why := func(r inventory.SourceRow) string {
+		if r.Why == nil {
+			return ""
+		}
+		return *r.Why
+	}
+	on := func(e *env, id string) {
+		t.Helper()
+		if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("on")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, c := range map[string]struct {
+		set        func(e *env, id string)
+		state, why string
+	}{
+		"allowed": {func(*env, string) {}, "waiting", ""},
+		"never": {func(e *env, id string) {
+			if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{RegularScan: ptr("never")}); err != nil {
+				t.Fatal(err)
+			}
+		}, "not_asked", "never"},
+		"network scan turned off": {func(e *env, id string) {
+			if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Scan: ptr("off")}); err != nil {
+				t.Fatal(err)
+			}
+		}, "not_asked", inventory.ScopeTurnedOff},
+		"no card": {func(e *env, id string) {
+			exec(e, `UPDATE inv_asset SET mac = NULL WHERE id = ?`, id)
+		}, "not_asked", inventory.AskReasonNoCard},
+		"added by hand": {func(e *env, id string) {
+			exec(e, `UPDATE inv_asset SET origin = 'manual' WHERE id = ?`, id)
+		}, "waiting", ""},
+	} {
+		e := newEnv(t, func(c *inventory.Config) {
+			c.AskOf = func(context.Context, string) (inventory.AskFact, error) {
+				return inventory.AskFact{State: "waiting"}, nil
+			}
+		})
+		id := printerSeen(e)
+		on(e, id)
+		c.set(e, id)
+		if r := row(e, id); r.State != c.state || why(r) != c.why {
+			t.Errorf("%s: %s %q, want %s %q", name, r.State, why(r), c.state, c.why)
+		}
+	}
+	// the default: a printer the policy would refuse anyway is not offered the switch's read either
+	e := newEnv(t)
+	id := printerSeen(e)
+	if r := row(e, id); r.State != "not_on" {
+		t.Fatalf("default: %+v", r)
+	}
+	if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{RegularScan: ptr("never")}); err != nil {
+		t.Fatal(err)
+	}
+	if r := row(e, id); r.State != "not_asked" || why(r) != "never" {
+		t.Fatalf("default, never: %+v", r)
+	}
+}
+
+func exec(e *env, q string, args ...any) {
+	e.t.Helper()
+	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.ctx(), q, args...)
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
 	}
 }

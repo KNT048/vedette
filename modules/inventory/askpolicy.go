@@ -83,8 +83,11 @@ func decideAsk(f scanFacts, st Settings, box []netip.Addr, mac, firstSeen string
 	}
 	d := UPnPDecision{MAC: mac, IP: f.addr}
 	sc := ScopeOf(f, st, box)
-	switch sc.Reason {
-	case ScopeInsideNetwork, ScopeIncluded, ScopeIncludedInside, ScopeOutside:
+	switch {
+	case sc.Reason == ScopeInsideNetwork, sc.Reason == ScopeIncluded, sc.Reason == ScopeIncludedInside, sc.Reason == ScopeOutside:
+	case sc.Reason == ScopeByHand && reader == ReaderIPP:
+		// a printer a person added by hand: the admin's switch is the consent to ask it (the switch is checked below), and the address
+		// is bound by its card (a MAC is required here, and the worker sends nothing unless the ARP table gives the address to it)
 	default:
 		d.Reason = sc.Reason
 		return d

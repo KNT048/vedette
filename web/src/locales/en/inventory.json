@@ -171,7 +171,16 @@
     "lateLast": "It takes longer than usual. Last good check {{when}}.",
     "lateNever": "It takes longer than usual. It has not been checked yet.",
     "waitingTitle": "Waiting for vulnerability data",
-    "waitingBody": "Vedette is loading the exploited-vulnerability lists. It checks this device as soon as they are in.",
+    "waitingBody": "Vedette is still loading {{sources}}. It checks this device as soon as {{sources}} is in.",
+    "missingBody": "This check does not include {{sources}}: Vedette could not load it. It adds it when it loads.",
+    "dataSource": {
+      "cisa-kev": "the CISA exploited list",
+      "vulncheck-kev": "the VulnCheck exploited list",
+      "nvd-kev": "NVD affected versions",
+      "nvd-recent": "NVD records",
+      "cve-org": "the CVE records",
+      "other": "vulnerability data"
+    },
     "noneTitle": "No findings until Vedette knows a version",
     "noneMatchTitle": "No findings until Vedette knows the product",
     "noneBody": "The card above says how to give it one.",

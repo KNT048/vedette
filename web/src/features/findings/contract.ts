@@ -365,11 +365,12 @@ export const StatusCounts = z.object({
   critical_edge: z.number().int().min(0), update_recommended: z.number().int().min(0),
 }).describe('Open findings by status')
 export const DeviceCheck = z.object({
-  state: z.enum(['checking', 'checked', 'cannot_check', 'waiting_data']).describe('checking = its match has not finished (an event waits, or it has never been checked); checked = matched, with or without findings; cannot_check = matched and nothing has a version to match; waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and muted never change it'),
+  state: z.enum(['checking', 'checked', 'cannot_check', 'waiting_data']).describe('checking = its match has not finished (an event waits, or it has never been checked); checked = matched, with or without findings; cannot_check = matched and nothing has a version to match; waiting_data = the vulnerability data has not loaded once yet (missing_data names what is awaited). The only source of the badge: late and muted never change it'),
   checked_at: z.iso.datetime().nullable().describe('When the device was last matched; null = never'),
   late: z.boolean().describe('Checking for longer than two passes: "Check is late"'),
   muted: z.boolean().describe('cannot_check only: a person hid the marker and the Home count; clears itself when a version or software line arrives'),
   reason: z.enum(['version_unknown', 'nothing_known', 'not_matched']).nullable().describe('cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)'),
+  missing_data: z.array(z.string()).optional().describe('Feed ids behind the state: waiting_data = the vulnerability sources still being loaded for the first time; checked = sources the box gave up on (failing or silent too long), the device was checked without them; empty otherwise'),
 }).describe('Where one device stands: derived when read from the last check time and the match queue, not stored as an outcome. The Devices list, the device page and Home read the same value')
 export const FirstMatchCheck = z.object({
   line: z.string().max(400).describe('The line as the device states it ("Grandstream Desk Phone Firmware")'),

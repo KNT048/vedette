@@ -81782,7 +81782,7 @@
                                       "cannot_check",
                                       "waiting_data"
                                     ],
-                                    "description": "checking = its match has not finished (an event waits, or it has never been checked); checked = matched, with or without findings; cannot_check = matched and nothing has a version to match; waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and muted never change it"
+                                    "description": "checking = its match has not finished (an event waits, or it has never been checked); checked = matched, with or without findings; cannot_check = matched and nothing has a version to match; waiting_data = the vulnerability data has not loaded once yet (missing_data names what is awaited). The only source of the badge: late and muted never change it"
                                   },
                                   "checked_at": {
                                     "anyOf": [
@@ -81820,6 +81820,13 @@
                                       }
                                     ],
                                     "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)"
+                                  },
+                                  "missing_data": {
+                                    "description": "Feed ids behind the state: waiting_data = the vulnerability sources still being loaded for the first time; checked = sources the box gave up on (failing or silent too long), the device was checked without them; empty otherwise",
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
                                   }
                                 },
                                 "required": [
@@ -83767,7 +83774,7 @@
                                 "cannot_check",
                                 "waiting_data"
                               ],
-                              "description": "checking = its match has not finished (an event waits, or it has never been checked); checked = matched, with or without findings; cannot_check = matched and nothing has a version to match; waiting_data = the vulnerability data has not loaded yet. The only source of the badge: late and muted never change it"
+                              "description": "checking = its match has not finished (an event waits, or it has never been checked); checked = matched, with or without findings; cannot_check = matched and nothing has a version to match; waiting_data = the vulnerability data has not loaded once yet (missing_data names what is awaited). The only source of the badge: late and muted never change it"
                             },
                             "checked_at": {
                               "anyOf": [
@@ -83805,6 +83812,13 @@
                                 }
                               ],
                               "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)"
+                            },
+                            "missing_data": {
+                              "description": "Feed ids behind the state: waiting_data = the vulnerability sources still being loaded for the first time; checked = sources the box gave up on (failing or silent too long), the device was checked without them; empty otherwise",
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [

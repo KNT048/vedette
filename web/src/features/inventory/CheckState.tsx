@@ -141,11 +141,17 @@ export function useCheckEnded(check: DeviceCheckValue) {
   }, [check, qc])
 }
 
+/** The vulnerability sources a state names (DeviceCheck.missing_data), in words: "the CISA exploited list, NVD records". */
+export function dataSources(t: (k: string, o?: Record<string, unknown>) => string, ids: readonly string[]): string {
+  return ids.map((id) => t(`check.dataSource.${id}`, { defaultValue: t('check.dataSource.other') })).join(', ')
+}
+
 /** "checked 3 minutes ago" for the page's summary line, the exact time on hover; nothing until the device was checked clean or with findings. */
 export function CheckedWhen({ check }: { check: DeviceCheckValue }) {
   const { t } = useTranslation('inventory')
   if (check?.state !== 'checked' || !check.checked_at) return null
-  return <span title={fmtDateTime(check.checked_at)} data-testid="checked-when">{t('check.checkedAgo', { when: fmtRelative(check.checked_at) })}</span>
+  const missing = check.missing_data?.length ? ' · ' + t('check.missingBody', { sources: dataSources(t, check.missing_data ?? []) }) : ''
+  return <span title={fmtDateTime(check.checked_at)} data-testid="checked-when">{t('check.checkedAgo', { when: fmtRelative(check.checked_at) }) + missing}</span>
 }
 
 /** The Findings tab when the device has no open finding, by its check state: only a checked device says "No open findings". */
@@ -164,7 +170,7 @@ export function NoFindings({ check, fallback }: { check: DeviceCheckValue; fallb
       </div>
     )
   }
-  if (check?.state === 'waiting_data') return <EmptyState icon={Hourglass} title={t('check.waitingTitle')}>{t('check.waitingBody')}</EmptyState>
+  if (check?.state === 'waiting_data') return <EmptyState icon={Hourglass} title={t('check.waitingTitle')}>{t('check.waitingBody', { sources: dataSources(t, check.missing_data ?? []) })}</EmptyState>
   if (check?.state === 'cannot_check') return <EmptyState icon={CircleDashed} title={t(check.reason === 'not_matched' ? 'check.noneMatchTitle' : 'check.noneTitle')}>{check.muted ? null : t('check.noneBody')}</EmptyState>
   return <>{fallback}</>
 }

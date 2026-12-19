@@ -21,6 +21,7 @@ import (
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/core/feedguard"
 	"github.com/knt048/vedette/core/netguard"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/coredb"
@@ -80,6 +81,11 @@ type CommunitySource interface {
 	SharedIdentities(ctx context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Identity, []communityfeed.Mark, communityfeed.Mark, error)
 	// SetIdentityFeed hands findings the signed identity feed's items ("" and nil: none, the feed is off); it returns how many apply.
 	SetIdentityFeed(ctx context.Context, version string, items []communityfeed.FeedIdentity) int
+	// CommunityClosing and IdentityClosing count, before a new feed is applied, what it would close on this box (closing) out of
+	// what stands on the applied feed now (standing): CVEs with an open finding for the research feed, program names on a device
+	// with an open finding for the identity feed. A feed that would close an abnormal share at once is held (core/feedguard).
+	CommunityClosing(ctx context.Context, claims []communityfeed.FeedClaim) (closing, standing int, err error)
+	IdentityClosing(ctx context.Context, items []communityfeed.FeedIdentity) (closing, standing int, err error)
 }
 
 // communityState is the JSON of keyCommunity.
@@ -134,6 +140,9 @@ type CommunityConfig struct {
 	FeedBase   string // DefaultFeedBase, or a test server
 	Trust      func() (release.Trust, error)
 	Rand       io.Reader // crypto/rand when nil
+	// Alert sends a notice to the administrators (notify's system notice path): a feed release held because it would close too many
+	// open findings at once. nil: the Privacy page and the log say it only.
+	Alert func(ctx context.Context, id, title, text string) error
 }
 
 // Community runs the two halves.
@@ -495,6 +504,8 @@ func (m *Community) Feed(ctx context.Context) error {
 		rec.Error = err.Error()
 	case communityfeed.NewerVersion(s.FeedVersion, f.Version):
 		rec.Error = fmt.Sprintf("The feed offered (%s) is older than the one already applied (%s), so it was refused.", f.Version, s.FeedVersion)
+	case f.Version != s.FeedVersion && m.held(ctx, "research", "The shared research feed "+communityfeed.Clip(f.Version, 40), "CVEs",
+		func() (int, int, error) { return m.c.Source.CommunityClosing(ctx, f.Claims) }, &rec):
 	default:
 		rec.Version, rec.Items = f.Version, len(f.Claims)
 		rec.Matched = m.c.Source.SetCommunityFeed(ctx, f.Version, f.Claims)
@@ -538,12 +549,39 @@ func (m *Community) identityFeed(ctx context.Context, s *communityState) {
 		rec.Error = err.Error()
 	case communityfeed.NewerVersion(s.IdentityVersion, version):
 		rec.Error = fmt.Sprintf("The feed offered (%s) is older than the one already applied (%s), so it was refused.", version, s.IdentityVersion)
+	case version != s.IdentityVersion && m.held(ctx, "identity", "The shared identifications "+communityfeed.Clip(version, 40), "program names",
+		func() (int, int, error) { return m.c.Source.IdentityClosing(ctx, f.Items) }, &rec):
 	default:
 		rec.Version, rec.Items = f.Version, len(f.Items)
 		rec.Matched = m.c.Source.SetIdentityFeed(ctx, f.Version, f.Items)
 		s.IdentityVersion = f.Version
 	}
 	s.IdentityFeed = &rec
+}
+
+// held says a new release of a shared feed is not applied because it would close an abnormal share of the open findings at once
+// (core/feedguard): rec says why, the administrators get one notice per release, and the applied feed stays. A count that cannot be
+// made holds nothing (the release applies as before). The way to take such a release is to switch receiving off and on under Privacy:
+// with it off nothing stands on the feed, so the next download applies.
+func (m *Community) held(ctx context.Context, kind, what, unit string, count func() (int, int, error), rec *feedRecord) bool {
+	closing, standing, err := count()
+	if err != nil {
+		m.c.Log.WarnContext(ctx, "core: counting what a shared feed release would close failed; it is applied", "feed", kind, "error", err)
+		return false
+	}
+	if !feedguard.Abnormal(closing, standing) {
+		return false
+	}
+	rec.Error = feedguard.Notice(what, closing, standing, unit,
+		"switch \"Use the shared feed\" off and on again under Settings → Privacy to take it; otherwise wait for the next release.")
+	m.c.Log.WarnContext(ctx, "core: a shared feed release was held: it would close too many open findings at once", "feed", kind,
+		"closing", closing, "standing", standing)
+	if m.c.Alert != nil {
+		if err := m.c.Alert(ctx, "feed-held-"+kind+"-"+what, "A shared feed release was held", rec.Error); err != nil {
+			m.c.Log.InfoContext(ctx, "core: the notice of a held feed release was not sent", "error", err)
+		}
+	}
+	return true
 }
 
 var errNoFeed = errors.New("no feed published")
@@ -592,8 +630,8 @@ func (m *Community) fetchSigned(ctx context.Context, file string, statement func
 	if err != nil {
 		return nil, "", err
 	}
-	if err := release.VerifyContent(stmt, sig, t); err != nil {
-		return nil, "", errors.New("the feed's signature does not verify with the release keys, so it was refused")
+	if err := release.VerifyFeedContent(stmt, sig, t); err != nil {
+		return nil, "", errors.New("the feed's signature does not verify with the release or feed keys, so it was refused")
 	}
 	return data, head.Version, nil
 }

@@ -361,7 +361,7 @@ func findingsJobs(d deps) []jobs.Job {
 // PRIVACY.md flow 17). They run while findings is on: the readings are findings', and so is what the feed is applied to.
 func communityJobs(d deps) []jobs.Job {
 	m, err := core.NewCommunity(core.CommunityConfig{DB: d.DB, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Version: version, Source: d.Findings,
-		Trust: d.PackTrust})
+		Trust: d.PackTrust, Alert: systemAlert(d)}) // a held feed release (core/feedguard) is told to the administrators
 	if err != nil {
 		d.Log.Error("core: the shared research feed is not wired", "error", err)
 		return nil

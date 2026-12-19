@@ -70,21 +70,7 @@ var errNoChecker = errors.New("findings: no record reader")
 // (ApplyCommunity), which also withdraws the readings of claims the feed no longer carries. A feed with no claim withdraws every
 // shared reading here, and the devices they concern are matched again: nothing can replace them.
 func (s *Service) SetCommunityFeed(ctx context.Context, version string, claims []communityfeed.FeedClaim) int {
-	idx := &communityIndex{version: version, byCVE: map[string][]communityfeed.FeedClaim{}, keys: map[string]bool{}}
-	for _, c := range claims {
-		if communityfeed.Sendable(c.Claim) && c.Contributors >= 1 {
-			idx.byCVE[c.CVE] = append(idx.byCVE[c.CVE], c)
-			idx.keys[communityfeed.ClaimKey(c.Claim)] = true
-		}
-	}
-	for _, list := range idx.byCVE { // the claim more boxes agree on first
-		slices.SortStableFunc(list, func(a, b communityfeed.FeedClaim) int { return cmp.Compare(b.Contributors, a.Contributors) })
-		for _, c := range list { // a default's reading stands on the product's ranges too (defaultItem)
-			if c.Scope == communityfeed.ScopeDefault {
-				idx.keys[defaultItem(c.Claim, list)] = true
-			}
-		}
-	}
+	idx := newCommunityIndex(version, claims)
 	s.community.idx.Store(idx)
 	if len(idx.byCVE) == 0 {
 		s.community.mu.Lock()
@@ -106,6 +92,27 @@ func (s *Service) SetCommunityFeed(ctx context.Context, version string, claims [
 		}
 	}
 	return n
+}
+
+// newCommunityIndex is the feed of claims as findings reads it: the well-formed claims by CVE (the most contributors first) and the
+// keys of every claim it carries.
+func newCommunityIndex(version string, claims []communityfeed.FeedClaim) *communityIndex {
+	idx := &communityIndex{version: version, byCVE: map[string][]communityfeed.FeedClaim{}, keys: map[string]bool{}}
+	for _, c := range claims {
+		if communityfeed.Sendable(c.Claim) && c.Contributors >= 1 {
+			idx.byCVE[c.CVE] = append(idx.byCVE[c.CVE], c)
+			idx.keys[communityfeed.ClaimKey(c.Claim)] = true
+		}
+	}
+	for _, list := range idx.byCVE { // the claim more boxes agree on first
+		slices.SortStableFunc(list, func(a, b communityfeed.FeedClaim) int { return cmp.Compare(b.Contributors, a.Contributors) })
+		for _, c := range list { // a default's reading stands on the product's ranges too (defaultItem)
+			if c.Scope == communityfeed.ScopeDefault {
+				idx.keys[defaultItem(c.Claim, list)] = true
+			}
+		}
+	}
+	return idx
 }
 
 // communityState is the feed held in memory, the one pass at a time that applies it, and the lines whose finding stands on a

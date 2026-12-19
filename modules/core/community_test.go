@@ -41,6 +41,9 @@ type fakeShare struct {
 	idSince   []communityfeed.Mark
 	idVersion string
 	idFeed    []communityfeed.FeedIdentity
+	// what a new feed would close: closing of standing (CommunityClosing, IdentityClosing)
+	closing, standing     int
+	idClosing, idStanding int
 }
 
 // after is the entries of n marked after since, at most limit, with their marks and the mark of the last (since when none).
@@ -99,6 +102,18 @@ func (f *fakeShare) SetIdentityFeed(_ context.Context, version string, items []c
 	defer f.mu.Unlock()
 	f.idVersion, f.idFeed = version, items
 	return len(items)
+}
+
+func (f *fakeShare) CommunityClosing(context.Context, []communityfeed.FeedClaim) (int, int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.closing, f.standing, nil
+}
+
+func (f *fakeShare) IdentityClosing(context.Context, []communityfeed.FeedIdentity) (int, int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.idClosing, f.idStanding, nil
 }
 
 func (f *fakeShare) ApplyCommunity(context.Context) (int, error) {

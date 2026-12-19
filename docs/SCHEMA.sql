@@ -746,17 +746,6 @@ CREATE TABLE feeds_old_scope (
 
 -- module inventory
 
-CREATE TABLE inv_observation (
-    id         TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),
-    asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
-    field      TEXT NOT NULL CHECK (field IN ('kind', 'hostname', 'mac', 'vendor', 'model', 'os')),
-    value      TEXT NOT NULL CHECK (length(value) BETWEEN 1 AND 253),
-    source     TEXT NOT NULL CHECK (source IN ('manual', 'declared', 'agent', 'snmp', 'nmap', 'passive', 'scan')),
-    confidence REAL NOT NULL CHECK (confidence BETWEEN 0 AND 1),
-    seen_at    TEXT NOT NULL CHECK (seen_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    evidence   TEXT
-, first_seen TEXT);
-
 CREATE TABLE inv_service (
     id         TEXT    NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),
     asset_id   TEXT    NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
@@ -873,7 +862,7 @@ CREATE TABLE "inv_asset" (
     first_seen     TEXT    NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     last_seen      TEXT    NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     approved_at    TEXT    CHECK (approved_at IS NULL OR approved_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
-, agent_key TEXT CHECK (agent_key IS NULL OR length(agent_key) BETWEEN 3 AND 81), agent_ip TEXT CHECK (agent_ip IS NULL OR length(agent_ip) BETWEEN 7 AND 15), ip_confirmed_at TEXT, user_name TEXT CHECK (user_name IS NULL OR length(user_name) BETWEEN 1 AND 64), scan_source TEXT CHECK (scan_source IN ('on', 'off')), snmp_source TEXT CHECK (snmp_source IN ('on', 'off')), agent_source TEXT CHECK (agent_source IN ('on', 'off')), ignored_at TEXT, review_earned_at TEXT, ip_agent_at TEXT, ip_mac TEXT, os_refused_at TEXT);
+, agent_key TEXT CHECK (agent_key IS NULL OR length(agent_key) BETWEEN 3 AND 81), agent_ip TEXT CHECK (agent_ip IS NULL OR length(agent_ip) BETWEEN 7 AND 15), ip_confirmed_at TEXT, user_name TEXT CHECK (user_name IS NULL OR length(user_name) BETWEEN 1 AND 64), scan_source TEXT CHECK (scan_source IN ('on', 'off')), snmp_source TEXT CHECK (snmp_source IN ('on', 'off')), agent_source TEXT CHECK (agent_source IN ('on', 'off')), ignored_at TEXT, review_earned_at TEXT, ip_agent_at TEXT, ip_mac TEXT, os_refused_at TEXT, ask_source TEXT);
 
 CREATE TABLE inv_asset_address (
     id         TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),
@@ -917,10 +906,6 @@ CREATE TABLE inv_detected_keep (
     PRIMARY KEY (asset_id, field, detected)
 ) WITHOUT ROWID;
 
-CREATE UNIQUE INDEX inv_observation_uq ON inv_observation (asset_id, field, source, value);
-
-CREATE INDEX inv_observation_field_ix ON inv_observation (asset_id, field);
-
 CREATE UNIQUE INDEX inv_service_uq ON inv_service (asset_id, port, proto, source, addr_id);
 
 CREATE INDEX inv_service_asset_ix ON inv_service (asset_id);
@@ -951,8 +936,6 @@ CREATE UNIQUE INDEX inv_asset_agent_key ON inv_asset (agent_key) WHERE agent_key
 
 CREATE INDEX inv_software_reading_source_ix ON inv_software_reading (source, software_id);
 
-CREATE INDEX inv_observation_mac_ix ON inv_observation (value) WHERE field = 'mac';
-
 CREATE INDEX inv_separate_b_ix ON inv_separate (b);
 
 CREATE INDEX inv_hand_seen_mac_ix ON inv_hand_seen (mac);
@@ -962,13 +945,6 @@ CREATE UNIQUE INDEX inv_asset_address_ip_uq ON inv_asset_address (ip) WHERE ip I
 CREATE UNIQUE INDEX inv_asset_address_mac_uq ON inv_asset_address (mac) WHERE mac IS NOT NULL;
 
 CREATE INDEX inv_asset_address_asset_ix ON inv_asset_address (asset_id);
-
-CREATE TRIGGER inv_observation_append_only BEFORE UPDATE ON inv_observation
-WHEN NEW.id IS NOT OLD.id OR NEW.asset_id IS NOT OLD.asset_id OR NEW.field IS NOT OLD.field OR NEW.value IS NOT OLD.value
-  OR NEW.source IS NOT OLD.source OR NEW.evidence IS NOT OLD.evidence
-BEGIN
-    SELECT RAISE(ABORT, 'inv_observation is append-only');
-END;
 
 CREATE TRIGGER inv_software_event_append_only BEFORE UPDATE ON inv_software_event
 WHEN NEW.id IS NOT OLD.id OR NEW.product_key IS NOT OLD.product_key OR NEW.display IS NOT OLD.display OR NEW.ts IS NOT OLD.ts
@@ -1140,6 +1116,30 @@ CREATE TABLE "inv_recog_state" (
     updated_by TEXT NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320)
 );
 
+CREATE TABLE "inv_observation" (
+    id         TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),
+    asset_id   TEXT NOT NULL REFERENCES inv_asset (id) ON DELETE CASCADE,
+    field      TEXT NOT NULL CHECK (field IN ('kind', 'hostname', 'mac', 'vendor', 'model', 'os')),
+    value      TEXT NOT NULL CHECK (length(value) BETWEEN 1 AND 253),
+    source     TEXT NOT NULL CHECK (source IN ('manual', 'declared', 'agent', 'snmp', 'nmap', 'passive', 'scan', 'ask')),
+    confidence REAL NOT NULL CHECK (confidence BETWEEN 0 AND 1),
+    seen_at    TEXT NOT NULL CHECK (seen_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    evidence   TEXT
+, first_seen TEXT);
+
+CREATE UNIQUE INDEX inv_observation_uq ON inv_observation (asset_id, field, source, value);
+
+CREATE INDEX inv_observation_field_ix ON inv_observation (asset_id, field);
+
+CREATE INDEX inv_observation_mac_ix ON inv_observation (value) WHERE field = 'mac';
+
+CREATE TRIGGER inv_observation_append_only BEFORE UPDATE ON inv_observation
+WHEN NEW.id IS NOT OLD.id OR NEW.asset_id IS NOT OLD.asset_id OR NEW.field IS NOT OLD.field OR NEW.value IS NOT OLD.value
+  OR NEW.source IS NOT OLD.source OR NEW.evidence IS NOT OLD.evidence
+BEGIN
+    SELECT RAISE(ABORT, 'inv_observation is append-only');
+END;
+
 -- module agent-intake
 
 CREATE TABLE intake_agent_tokens (
@@ -1269,11 +1269,23 @@ CREATE TABLE sa_upnp (
     CHECK ((pending_url IS NULL) = (pending_key IS NULL) AND (pending_url IS NULL) = (pending_at IS NULL))
 );
 
+CREATE TABLE sa_ask (
+    asset_id    TEXT    NOT NULL PRIMARY KEY REFERENCES inv_asset (id) ON DELETE CASCADE CHECK (length(asset_id) BETWEEN 1 AND 96),
+    reader      TEXT    NOT NULL CHECK (reader IN ('ipp')),
+    last_at     TEXT    CHECK (last_at IS NULL OR last_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    outcome     TEXT    CHECK (outcome IS NULL OR (length(outcome) BETWEEN 1 AND 24 AND outcome NOT GLOB '*[^a-z_]*')),
+    failures    INTEGER NOT NULL DEFAULT 0 CHECK (failures >= 0),
+    next_at     TEXT    CHECK (next_at IS NULL OR next_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    answered_at TEXT    CHECK (answered_at IS NULL OR answered_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    firmware    TEXT    CHECK (firmware IS NULL OR length(firmware) BETWEEN 1 AND 64),
+    refused     TEXT    CHECK (refused IS NULL OR (length(refused) BETWEEN 1 AND 24 AND refused NOT GLOB '*[^a-z_]*'))
+);
+
 CREATE TABLE "sa_probe" (
     id           INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     time         TEXT    NOT NULL CHECK (time GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     run_id       TEXT    REFERENCES core_run (id) ON DELETE SET NULL,
-    shape        TEXT    NOT NULL CHECK (shape IN ('sweep', 'normal', 'gentle', 'versions', 'gentle_titles', 'snmp', 'external', 'external_full', 'external_disruptive', 'all_ports', 'extra_ports', 'port_versions', 'upnp')),
+    shape        TEXT    NOT NULL CHECK (length(shape) BETWEEN 1 AND 24 AND shape NOT GLOB '*[^a-z_]*'),
     rate         INTEGER NOT NULL CHECK (rate BETWEEN 1 AND 1000),
     hosts        INTEGER NOT NULL CHECK (hosts BETWEEN 1 AND 64),
     flags        TEXT    NOT NULL CHECK (length(flags) BETWEEN 1 AND 16384),

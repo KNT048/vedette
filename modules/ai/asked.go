@@ -47,9 +47,10 @@ const (
 	AskSoftware     AskKind = "software-identity" // an installed program's catalogue product (findings)
 	AskDeviceText   AskKind = "device-text"       // what a device says about itself (inventory)
 	AskResponsePlan AskKind = "response-plan"     // a finding's response plan (response)
+	AskFirstMatch   AskKind = "first-match"       // the NVD name and CVEs of a product line whose first match found none (findings)
 )
 
-var askKinds = []AskKind{AskResearch, AskSoftware, AskDeviceText, AskResponsePlan}
+var askKinds = []AskKind{AskResearch, AskSoftware, AskDeviceText, AskResponsePlan, AskFirstMatch}
 
 // job is the AI job a kind's calls run as (its routed profile names a new model).
 func (k AskKind) job() Job {

@@ -157,7 +157,9 @@ func TestFirstMatch_OneQuestionPerLineLinksEveryDevice(t *testing.T) {
 func TestFirstMatch_AskedOncePerLineNeverAgain(t *testing.T) {
 	t.Parallel()
 	e, _, ff := phoneWorld(t)
-	ff.read = func(FirstMatchItem) FirstMatchReading { return FirstMatchReading{Reason: "I do not know this product."} }
+	ff.read = func(FirstMatchItem) FirstMatchReading {
+		return FirstMatchReading{Reason: "I do not know this product."}
+	}
 	runFirst(t, e)
 	if len(ff.sentF) != 1 {
 		t.Fatalf("%d calls, want 1", len(ff.sentF))

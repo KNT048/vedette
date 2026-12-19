@@ -26,8 +26,9 @@ func advisoryCover(product string) LineCover {
 		StatedAt: lineCVEDay, Absent: "unknown", Listed: ListedRanges, RaiseOnly: true, ByName: true, Name: "The device's maker (in its security advisories, as the Vedette project reads them)"}
 }
 
-// advisoryVuln is the CVE, as an exploited list's entry (an off-list CVE is matched only on a trusted reading, which an nmap line is
-// not), with NVD's rows (OpenSSL only) and the advisory's ranges of the products given ([product, fixed]).
+// advisoryVuln is the CVE, as an exploited list's entry (an off-list CVE is matched only on a trusted reading, which a scan line without
+// the stated mark is not; ilo_stated_test.go has the off-list case), with NVD's rows (OpenSSL only) and the advisory's ranges of the
+// products given ([product, fixed]).
 func advisoryVuln(ranges ...[2]string) Vuln {
 	v := Vuln{CVE: iloCVE, Vendor: "OpenSSL", Product: "OpenSSL", Published: lineCVEDay, NVDAnswered: true, // as an exploited list's entry
 		Affected: []Affected{{CPE: "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "1.0.2", EndExcl: "1.0.2zd"}}}}

@@ -324,7 +324,9 @@ func linkTitle(vendor, name string) string {
 }
 
 // linkCPE is the CPE 2.3 name of every version of an NVD product name (any part).
-func linkCPE(vendor, name string) string { return "cpe:2.3:*:" + vendor + ":" + name + ":*:*:*:*:*:*:*:*" }
+func linkCPE(vendor, name string) string {
+	return "cpe:2.3:*:" + vendor + ":" + name + ":*:*:*:*:*:*:*:*"
+}
 
 // firstState is the one first-match run at a time.
 type firstState struct {

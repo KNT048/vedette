@@ -534,7 +534,9 @@ func identified(hosts []host, ip netip.Addr, shape nmapargv.Kind) (found []strin
 	}
 	_, ntlmOS := windowsOf(h)
 	switch {
-	case slices.ContainsFunc(sw, func(s observe.Software) bool { return !s.Guess && s.Version != "" && s.Instance != observe.InstanceNTLM }):
+	case slices.ContainsFunc(sw, func(s observe.Software) bool {
+		return !s.Guess && s.Version != "" && s.Instance != observe.InstanceNTLM
+	}):
 		return found, ""
 	case h.noPortAnswered():
 		return found, WhyFiltered

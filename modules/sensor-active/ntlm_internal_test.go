@@ -29,7 +29,9 @@ func (r *swCalls) ReplaceSoftware(_ context.Context, _ observe.AssetHint, _ obse
 func (r *swCalls) ReplaceServices(context.Context, observe.AssetHint, observe.Source, observe.ServiceScope, []observe.Service) error {
 	return nil
 }
-func (r *swCalls) AddServices(context.Context, observe.AssetHint, observe.Source, []observe.Service) error { return nil }
+func (r *swCalls) AddServices(context.Context, observe.AssetHint, observe.Source, []observe.Service) error {
+	return nil
+}
 func (r *swCalls) PortReadTimes(context.Context, string, observe.Source) (map[int]time.Time, error) {
 	return nil, nil
 }

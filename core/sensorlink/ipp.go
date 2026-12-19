@@ -100,7 +100,8 @@ type IPPAnswer struct {
 }
 
 // ippVersionRE is what a firmware version must look like (with a digit as well): a token, never a phrase.
-var ippVersionRE = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._()-]{0,39}$`)
+// Kyocera writes "2S0_2000.001.828", so "_" and "+" are in it.
+var ippVersionRE = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._()+-]{0,39}$`)
 
 // ValidIPPFirmware says v is a firmware version an answer may carry: a token of the version's grammar with a digit in it.
 func ValidIPPFirmware(v string) bool {

@@ -1,0 +1,4 @@
+source: local copy of https://nvd.nist.gov/feeds/json/cpe/2.0/nvdcpe-2.0.tar.gz
+source_sha256: 74ad415a8c9c70b39d750eddb6f5df459fd3812cf8e73b837f1583600b702077
+source_timestamp: 2026-12-18T23:52:48.4755352
+products: 151268

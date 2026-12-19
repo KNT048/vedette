@@ -154,8 +154,10 @@ func (s *Service) adoptStanding(ctx context.Context) error {
 func askHeldOf(st AskState, now time.Time) (Held, bool) {
 	reason := HeldAIFailed
 	switch st.Fail {
-	case "hook_question", "request_refused":
+	case "hook_question":
 		reason = HeldHookRefused
+	case "request_refused":
+		reason = HeldRequestRefused
 	case "cut_off", "bad_format", "hook_answer", "run_limit", "model_refused", "not_kept", "lost":
 		reason = HeldAnswerUnusable
 	}

@@ -247388,6 +247388,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemHeldReason) Decode(d *jx.Decoder)
 	switch FindingsGetFindingsPossibleOKItemsItemHeldReason(v) {
 	case FindingsGetFindingsPossibleOKItemsItemHeldReasonHookRefused:
 		*s = FindingsGetFindingsPossibleOKItemsItemHeldReasonHookRefused
+	case FindingsGetFindingsPossibleOKItemsItemHeldReasonRequestRefused:
+		*s = FindingsGetFindingsPossibleOKItemsItemHeldReasonRequestRefused
 	case FindingsGetFindingsPossibleOKItemsItemHeldReasonAnswerUnusable:
 		*s = FindingsGetFindingsPossibleOKItemsItemHeldReasonAnswerUnusable
 	case FindingsGetFindingsPossibleOKItemsItemHeldReasonAiFailed:
@@ -254510,6 +254512,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemHeldReason) Decode(d *jx.Decoder) e
 	switch FindingsGetFindingsReviewOKItemsItemHeldReason(v) {
 	case FindingsGetFindingsReviewOKItemsItemHeldReasonHookRefused:
 		*s = FindingsGetFindingsReviewOKItemsItemHeldReasonHookRefused
+	case FindingsGetFindingsReviewOKItemsItemHeldReasonRequestRefused:
+		*s = FindingsGetFindingsReviewOKItemsItemHeldReasonRequestRefused
 	case FindingsGetFindingsReviewOKItemsItemHeldReasonAnswerUnusable:
 		*s = FindingsGetFindingsReviewOKItemsItemHeldReasonAnswerUnusable
 	case FindingsGetFindingsReviewOKItemsItemHeldReasonAiFailed:
@@ -325542,14 +325546,16 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemState) Decode(d *jx.Deco
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateIgnored
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateListenerOff
-	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn:
-		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOn
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpOnly:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpOnly
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpRead:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpRead
 	default:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemState(v)
 	}
@@ -325928,6 +325934,10 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Decode(d *jx.Decode
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyScanningOff:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyScanningOff
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhySuggestionsOff:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhySuggestionsOff
 	default:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy(v)
 	}
@@ -344143,14 +344153,16 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemState) Decode(d *jx.Decoder) er
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateIgnored
 	case InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateListenerOff
-	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOn:
-		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOn
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink
+	case InventoryPostInventoryBoxCheckOKRowsItemStateUpnpOnly:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateUpnpOnly
+	case InventoryPostInventoryBoxCheckOKRowsItemStateUpnpRead:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateUpnpRead
 	default:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemState(v)
 	}
@@ -344529,6 +344541,10 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemWhy) Decode(d *jx.Decoder) erro
 		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNever
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyScanningOff:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyScanningOff
+	case InventoryPostInventoryBoxCheckOKRowsItemWhySuggestionsOff:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhySuggestionsOff
 	default:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemWhy(v)
 	}

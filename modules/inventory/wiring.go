@@ -185,7 +185,7 @@ type MatchDevice struct {
 	// SNMPOS is the newest OS the device stated to Vedette's own SNMP read of its address (source snmp), "" when none (unlike
 	// LLDP, which any host can send with another device's MAC).
 	SNMPOS string
-	// AskedOS is the firmware the device stated in answer to a question an admin let the box ask it (source ask: a printer's IPP
+	// AskedOS is the firmware the device stated in answer to the box's firmware read (source ask: a printer's IPP
 	// attributes, INV-71): its own maker's firmware of its record's model, the lowest version within askSpan of the newest answer, with
 	// when it last stated it; nil when none. The device's word, never verified; SNMPOS wins over it.
 	AskedOS []AnnouncedOS

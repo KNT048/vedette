@@ -105,17 +105,32 @@ func (w *Worker) readIPP(ctx context.Context, t sensorlink.IPPTarget) sensorlink
 		a.Outcome = sensorlink.IPPOffLink
 		return a
 	}
-	facts, outcome, upgrade := askIPP(ctx, ip, t.MAC, false, nw)
+	// a printer that learns its card: the first request takes the card the ARP table gives the address, the retry over TLS must reach
+	// the same card
+	want, card := t.MAC, ""
+	if t.Learn {
+		want = ""
+	}
+	facts, outcome, upgrade := askIPP(ctx, ip, want, false, nw, &card)
 	if upgrade {
 		a.TLS = true
-		facts, outcome, _ = askIPP(ctx, ip, t.MAC, true, nw)
+		if t.Learn {
+			want = card
+		}
+		facts, outcome, _ = askIPP(ctx, ip, want, true, nw, &card)
 	}
 	a.Outcome = outcome
 	if outcome != sensorlink.IPPOK {
+		if t.Learn && (outcome == sensorlink.IPPNoFirmware || outcome == sensorlink.IPPAmbiguous) {
+			a.MAC = card
+		}
 		return a
 	}
 	a.Maker, a.Model = facts.makerModel()
 	a.Firmware, a.Outcome = pickFirmware(facts.FirmwareNames, facts.FirmwareVersions)
+	if t.Learn {
+		a.MAC = card
+	}
 	return a
 }
 
@@ -153,8 +168,10 @@ func ippRequest(uri string) ([]byte, bool) {
 const ippMaxValue = 1023
 
 // askIPP sends the request to ip once, plain or over TLS, and reads the answer. upgrade says the printer refused plain IPP and asked
-// for TLS (426, or an Upgrade header naming TLS): the caller then asks once more over TLS.
-func askIPP(parent context.Context, ip netip.Addr, wantMAC string, overTLS bool, nw UPnPNet) (facts IPPFacts, outcome string, upgrade bool) {
+// for TLS (426, or an Upgrade header naming TLS): the caller then asks once more over TLS. wantMAC is the card the address must be; ""
+// learns it: the card of the ARP table's entry for the address (one it holds before the connect, else the one the connect's own ARP
+// resolve made), checked before a byte of the request as for a known card, and written to card.
+func askIPP(parent context.Context, ip netip.Addr, wantMAC string, overTLS bool, nw UPnPNet, card *string) (facts IPPFacts, outcome string, upgrade bool) {
 	wait := IPPAttemptTimeout
 	if nw.Timeout > 0 {
 		wait = nw.Timeout
@@ -182,17 +199,25 @@ func askIPP(parent context.Context, ip netip.Addr, wantMAC string, overTLS bool,
 			if addr != hostport {
 				return nil, errUPnPAddress
 			}
-			if mac, ok := arp(ip); ok && mac != wantMAC { // a complete entry of another card: no connection at all
+			want := wantMAC
+			if mac, ok := arp(ip); ok && want == "" && sensorlink.ValidMAC(mac) { // learning: the entry the table holds is the card
+				want = mac
+			} else if ok && mac != want { // a complete entry of another card: no connection at all
 				return nil, errIPPMACMoved
 			}
 			c, err := dial(ctx, addr)
 			if err != nil {
 				return nil, err
 			}
-			if mac, ok := arp(ip); !ok || mac != wantMAC { // no entry before (the connect made one): checked before a byte of the request
+			mac, ok := arp(ip)
+			if want == "" && ok && sensorlink.ValidMAC(mac) { // learning, no entry before: the one the connect's resolve made
+				want = mac
+			}
+			if !ok || mac != want { // no entry before (the connect made one): checked before a byte of the request
 				_ = c.Close()
 				return nil, errIPPMACMoved
 			}
+			*card = mac
 			return c, nil
 		},
 		// As for a UPnP read: printers serve self-signed certificates, nothing secret is sent, and which printer answers is bound by its

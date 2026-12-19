@@ -8,8 +8,8 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// The sources a device page shows as equal rows (S-INV-1, S-INV-4): the box's network scan, its SNMP reads, an agent, and for a printer
-// the box asking it about itself (INV-70). Each
+// The sources a device page shows as equal rows (S-INV-1, S-INV-4): the box's network scan, its SNMP reads, an agent, and for every
+// device but the box the box reading its firmware (INV-70). Each
 // row says its state, its colour, when it last read the device, its switch and the one button the page offers; all of it is decided
 // here, on the server, from the device, the SNMP of sensor-active and the agent of agent-intake. Passive listening and a person's
 // entries are not rows: when one of them is all that feeds the device, Only names it.
@@ -42,10 +42,11 @@ const (
 	StateBox           = "box"            // the Vedette box itself: it reads its own packages and ports; it is not scanned or read over SNMP
 	StateIgnored       = "ignored"        // a person ignored the device: the box does not scan or read it until they stop ignoring it
 	StateListenerOff   = "listener_off"   // ask: on, but the network listener is off, so nothing is sent
-	StateNotOn         = "not_on"         // ask: the default, nothing asked until an admin turns it on
 	StateNoVersion     = "no_version"     // ask: it answered without a firmware version the box can read
 	StateNotAsked      = "not_asked"      // ask: the policy will not let the box ask it (SourceRow.Why says why)
 	StateNotOnLink     = "not_on_link"    // ask: its address is not on a network of the box's own cards, so the question was not sent
+	StateUPnPOnly      = "upnp_only"      // ask, a device that is not a printer: the box reads its UPnP description once a day if it announces one; none read yet
+	StateUPnPRead      = "upnp_read"      // ask, a device that is not a printer: the box read the UPnP description it announces (LastAt: the last time)
 )
 
 // Dots of a source row: what the state means at a glance.
@@ -169,7 +170,7 @@ type AgentFact struct {
 	Token    *AgentToken // the token Show setup shows: the one its agent enrolled with, else the newest made for this device; nil when none
 }
 
-// DeviceSources is the three source rows of a device. ErrNotFound when it does not exist.
+// DeviceSources is the source rows of a device. ErrNotFound when it does not exist.
 func (s *Service) DeviceSources(ctx context.Context, id string) (DeviceSourcesView, error) {
 	d, err := s.Device(ctx, id)
 	if err != nil {
@@ -188,7 +189,7 @@ func (s *Service) DeviceSources(ctx context.Context, id string) (DeviceSourcesVi
 		times[sourceManual] = max(times[sourceManual], *at)
 	}
 	out := DeviceSourcesView{ManualAt: at, Rows: []SourceRow{s.scanRow(d, times), s.snmpRow(ctx, d), s.agentRow(ctx, d, times)}}
-	if actsAsPrinter(d.Kind) {
+	if !d.IsBox { // every device the box may read the firmware of has the switch (a printer over IPP, any device over UPnP)
 		r, err := s.askRow(ctx, d)
 		if err != nil {
 			return DeviceSourcesView{}, err
@@ -366,8 +367,10 @@ func (s *Service) certChanged(ctx context.Context, d Device, f AgentFact, r *Sou
 	return true
 }
 
-// askRow is the row of the box asking a printer about itself (INV-70): the admin's switch, and when it is on what came of the
-// questions. It never says a question will go out while it cannot: the network listener's switch governs them (sensor-active INV-48).
+// askRow is the row of the box reading a device's firmware (INV-70): by default it reads, at most once a day, a printer over IPP and any
+// device's UPnP description; the admin's switch turns both off for the device; what came of the reads (a printer: the IPP question's;
+// another device: whether its UPnP description was read). It never says a read will go out while it cannot: the network listener's
+// switch governs them (sensor-active INV-48).
 func (s *Service) askRow(ctx context.Context, d Device) (SourceRow, error) {
 	r := SourceRow{Source: RowAsk}
 	var stored string
@@ -386,8 +389,12 @@ func (s *Service) askRow(ctx context.Context, d Device) (SourceRow, error) {
 	case !s.enabled("sensor-passive"): // before the switch: the page never offers a question that cannot go out
 		r.State, r.Switch, r.Action = StateListenerOff, ptrTo(askState(stored)), ptrTo(ActionListenerOn)
 	default:
-		// the policy the round reads (AskPolicy) decides what the row says: a printer it refuses is never "waiting"
-		dec, err := s.AskPolicy(ctx, d.ID, ReaderIPP)
+		// the policy the round reads (AskPolicy) decides what the row says: a device it refuses is never "waiting"
+		reader := ReaderUPnP
+		if actsAsPrinter(d.Kind) {
+			reader = ReaderIPP
+		}
+		dec, err := s.AskPolicy(ctx, d.ID, reader)
 		if err != nil {
 			return SourceRow{}, err
 		}
@@ -395,10 +402,12 @@ func (s *Service) askRow(ctx context.Context, d Device) (SourceRow, error) {
 		switch {
 		case dec.Reason == AskReasonOff:
 			r.State = StateOff
-		case dec.Reason == AskReasonNotOn:
-			r.State = StateNotOn
 		case !dec.Allowed:
 			r.State, r.Why = StateNotAsked, ptrTo(dec.Reason)
+		case reader == ReaderUPnP:
+			if err := s.upnpFacts(ctx, d.ID, &r); err != nil {
+				return SourceRow{}, err
+			}
 		case s.askOf == nil:
 			r.State = StateUnavailable
 		default:
@@ -439,7 +448,7 @@ func (s *Service) agentSwitch(ctx context.Context, id string) (string, error) {
 // data, red when SNMP gets no answer, grey otherwise (off, not set up, nothing read yet).
 func dotOf(state string) string {
 	switch state {
-	case StateWorking, StateReporting:
+	case StateWorking, StateReporting, StateUPnPRead:
 		return DotGreen
 	case StateQuiet, StateNeverReported:
 		return DotAmber

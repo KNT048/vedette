@@ -32,6 +32,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/internal/reporoot"
 )
 
@@ -111,7 +112,7 @@ case " $* " in
 *) sed "s/192\.168\.10\.20/$last/g" '%[2]s/device.xml';;
 esac
 `, argvLog, root)
-	return os.WriteFile(path, []byte(body), 0o700) //nolint:gosec // a fake program must be executable
+	return exectest.Write(path, []byte(body))
 }
 
 // start (re)starts the sensor of role with its own arguments.

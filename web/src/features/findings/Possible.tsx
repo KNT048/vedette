@@ -83,8 +83,10 @@ const exploitedOf = (rows: PossibleRow[]) => rows.filter((r) => r.exploited).len
 const proposalsOf = (rows: PossibleRow[]) => rows.filter((r) => r.state === 'proposal').length
 export const nameOf = (sw: SoftwareRef | null, fallback: string) => (sw ? (sw.version ? `${sw.name} ${sw.version}` : sw.name) : fallback)
 
-// heldLine says when the automatic reading reads a held CVE again, or that it waits for a person (its tries are used up).
+// heldLine says when the automatic reading reads a held CVE again, or that it waits for a person (its tries are used up); a request
+// the provider refused is tried again after the next update.
 export function heldLine(t: TFunction, held: { until: string | null; reason: string }): string {
+  if (!held.until && held.reason === 'request_refused') return t('possible.held.lineRefused')
   const reason = t(`possible.held.reason.${held.reason}`)
   return held.until ? t('possible.held.line', { when: fmtDateTime(held.until), reason }) : t('possible.held.linePerson', { reason })
 }

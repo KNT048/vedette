@@ -928,7 +928,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   such calls in a row, or unusable answers (`ItemRefused.Systemic`: outside the schema, cut off), with no answer between, stop the run,
   also within one CVE; a hook's refusal neither counts nor resets. The run ending its own time stops it (`CheckStop`). The ai module paces
   the automatic calls below the runaway fuse (ai INV-4), so a person's Explain in the same minute is not refused. A held item's row says
-  until when and why (`PossibleRow.held`: `until` and a `reason` of the closed list `HeldReasons`: `hook_refused`, `answer_unusable`,
+  until when and why (`PossibleRow.held`: `until` and a `reason` of the closed list `HeldReasons`: `hook_refused`, `request_refused` (the AI provider refused the request the box sent; the page says so and that it is read again after the wait, or after the next update once the tries are used up; `TestAskHeldOf_ARequestRefusalIsNotAHookRefusal`), `answer_unusable`,
   `ai_failed`; never the provider's words; its cause stays as P-8 names it); `held` is null while the automatic reading cannot run
   (switched off, today's reads used up, no AI profile), so the row never promises a reading that does not come. A person's check reads held and final items at once. The hold is the ai module's
   ledger (ai INV-4c): kept in the database, so a restart asks nothing again; `held.until` is null when the automatic reading does not
@@ -1026,7 +1026,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`silentLines`, at most 3 a device) is asked about (`AutoFirstMatch`, the same switch, readiness and identification share of the daily
   reads as P-9) once per product and release line (`firstKey`: `productKey` and `releaseLine`, shared by every device with the pair;
   ai ledger kind `first-match`, one print, so a pass, a restart or a feed update never asks again and a new version is one more
-  question; at most 25 lines a run, 5 a call; a line the identification of software placed is skipped). Sent: the line's maker,
+  question; at most 25 lines a run, 5 a call, a line the ledger asks alone (`AskState.Alone`: the last try of a batch the provider refused) in a call of its own, `firstBatches`, `TestFirstBatches_ALineAskedAloneHasACallOfItsOwn`; a line the identification of software placed is skipped). Sent: the line's maker,
   product and version (device and account names, email addresses and user folders replaced, `scrubber`), its kind and the NVD names
   it was compared under; the AI answers an NVD product name and the CVEs it believes affect the version (ai INV-4d). The box keeps the
   name only when NVD's CPE dictionary has it (`content/cpenames`, every product name of the dictionary, embedded; exact or the one
@@ -1185,7 +1185,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   records `reader` (3), `fallback` and `fetch` (pages, bytes, excerpt characters); a line read by an older research version is researched
   once again (`toResearch`; `TestResearch_TheBoxCutsExcerptsFromTheFullPages`, `TestResearch_AnOlderResearchIsRedoneOnce`). **The research worker** (`ResearchWorker`, the module's `research` job, runs while the module is
   on): it works through the possible CVEs as soon as they are due, not once an hour: `researchParallel` (2) CVEs at once, each CVE's
-  lines in turn, the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored as soon as it ends,
+  lines in turn, a CVE an exploited list added in the last 7 days first, the newest addition first, one day's additions by CVE id (`freshFirst`, `TestResearch_AFreshlyExploitedCVEGoesFirst`: the ai module releases the research's reads in four parts of the day, ai INV-6e), then the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored as soon as it ends,
   and its devices matched again when it stored a check or a reading: a look that found every reading still standing (the same page,
   or a new record that still holds the quote) matches no device. A finding's line a match noted due (`noteReadingDue`) leaves that note only once a check read it: a pass
   that leaves it (waiting, past `possibleAutoMax`, stopped before it, a person's check cut or dropped) or could not read it keeps it due
@@ -1452,7 +1452,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   no firmware of the ProLiant server the iLO sits in): a model that changes changes what is compared, never the line, so a finding the earlier
   model opened is held without a proof, never closed (`TestFirmware_AModelThatChangesClosesNothing`). It is the device's own word (`firmwareStated`, `statedRow`) when the statement it was read from is its answer to Vedette's
   SNMP read or an announcement on its maker's card (`Statement.OnCard`, `CardIsMaker`: the card's IEEE organisation and the maker are one maker by string
-  relation), or its answer to a question an admin let the box ask it (`Asset.AskedOS`, inventory INV-71: a printer's IPP attributes; no
+  relation), or its answer to the box's firmware read (`Asset.AskedOS`, inventory INV-71: a printer's IPP attributes; no
   card check, the box asked it at its own address and card; the lowest version within 15 days of its newest answer); every one of them is
   the device's statement (the line is `stated`, its guide source `stated`, below an SNMP reading in `handlers.go`'s trust), never
   `SNMPOS`, so nothing that trusts the SNMP answer reads it (`TestFirmwareStatedFromAsk`, `TestAskLineIsStatedNotVerified`,

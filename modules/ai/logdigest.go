@@ -136,14 +136,16 @@ const digestSchema = `{"type":"object","properties":{"summary":{"type":"string"}
 
 const digestTask = `Summarise the last 24 hours of logs of a small company's network for an IT person, in plain English, from the one data block: the kinds of log line (signatures) with their counts, new kinds, kinds far above their usual rate, and connections to addresses on threat feeds. You are not given log lines, only their kinds and counts. In "summary" write at most three sentences saying what to look at first, or that nothing stands out. In "items" list at most eight points, the most important first. Each has a "severity" (high: a connection to a listed address or a very large spike of failed logons or errors; medium: a spike or a new kind that deserves a look; info: the rest), a short "title", "evidence" (at most four short lines quoting the counts and kinds from the data), and a "recommendation" (one or two sentences of what to do). Use only the data block; do not invent devices, addresses, counts or causes, and say "not known" when the data does not say. Reply with one JSON object only.`
 
-// digestSchemaFor is the schema of the answer; with remember the field that suggests memories is in it (and required, as strict
-// structured output wants every property listed).
+// digestSchemaRemember is the schema of the answer with the field that suggests memories (required, as strict structured output wants
+// every property listed).
+const digestSchemaRemember = `{"type":"object","properties":{` + digestRemember + `"summary":{"type":"string"},"items":{"type":"array","items":{"type":"object","properties":{"severity":{"type":"string","enum":["high","medium","info"]},"title":{"type":"string"},"evidence":{"type":"array","items":{"type":"string"}},"recommendation":{"type":"string"}},"required":["severity","title","evidence","recommendation"],"additionalProperties":false}}},"required":["summary","items","remember"],"additionalProperties":false}`
+
+// digestSchemaFor is the schema of the answer; with remember the field that suggests memories is in it.
 func digestSchemaFor(remember bool) string {
-	if !remember {
-		return digestSchema
+	if remember {
+		return digestSchemaRemember
 	}
-	out := strings.Replace(digestSchema, `"properties":{"summary"`, `"properties":{`+digestRemember+`"summary"`, 1)
-	return strings.Replace(out, `"required":["summary","items"],"additionalProperties":false}`, `"required":["summary","items","remember"],"additionalProperties":false}`, 1)
+	return digestSchema
 }
 
 func digestCadence(t Tier, investigated bool) string {

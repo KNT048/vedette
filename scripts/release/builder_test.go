@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/internal/release"
 	"github.com/knt048/vedette/internal/release/releasetest"
 )
@@ -827,7 +828,7 @@ func TestMinisignCLIHandling(t *testing.T) {
 	argvFile, stdinFile := filepath.Join(work, "argv"), filepath.Join(work, "stdin")
 	fake := filepath.Join(work, "minisign")
 	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > " + argvFile + "\ncat > " + stdinFile + "\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -x ]; then echo sig > \"$2\"; fi; shift; done\n"
-	must(t, os.WriteFile(fake, []byte(script), 0o755))
+	must(t, exectest.Write(fake, []byte(script)))
 	key := filepath.Join(work, "key")
 	must(t, os.WriteFile(key, []byte("secret key"), 0o600))
 	doc := filepath.Join(work, "doc.json")
@@ -877,7 +878,7 @@ func TestMinisignCLIHandling(t *testing.T) {
 	bad("key inside the working directory", MinisignCLI{Bin: fake, KeyPath: abs}, "t")
 	// a tool that fails leaves no signature behind, and its output is in the error but not the passphrase
 	failing := filepath.Join(work, "failing")
-	must(t, os.WriteFile(failing, []byte("#!/bin/sh\necho 'wrong password' >&2\necho stale > \"$7\"\nexit 1\n"), 0o755))
+	must(t, exectest.Write(failing, []byte("#!/bin/sh\necho 'wrong password' >&2\necho stale > \"$7\"\nexit 1\n")))
 	err = MinisignCLI{Bin: failing, KeyPath: key, Passphrase: []byte("pw")}.SignFile(t.Context(), doc, sigPath, "t")
 	if err == nil || !strings.Contains(err.Error(), "wrong password") || strings.Contains(err.Error(), "pw\n") {
 		t.Fatalf("%v", err)
@@ -887,7 +888,7 @@ func TestMinisignCLIHandling(t *testing.T) {
 	}
 	// a tool that exits 0 without a signature is an error
 	lying := filepath.Join(work, "lying")
-	must(t, os.WriteFile(lying, []byte("#!/bin/sh\nexit 0\n"), 0o755))
+	must(t, exectest.Write(lying, []byte("#!/bin/sh\nexit 0\n")))
 	if err := (MinisignCLI{Bin: lying, KeyPath: key, Passphrase: []byte("x")}).SignFile(t.Context(), doc, sigPath, "t"); err == nil {
 		t.Error("success without a signature was believed")
 	}

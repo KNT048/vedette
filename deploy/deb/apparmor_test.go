@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/host/ops"
 )
 
@@ -173,7 +174,7 @@ func TestPostinst_LoadsTheAppArmorProfile(t *testing.T) {
 				return
 			}
 			s := "#!" + sh + "\necho \"${0##*/} $*\" >> " + log + "\nexit " + rc + "\n"
-			if err := os.WriteFile(filepath.Join(bin, name), []byte(s), 0o755); err != nil { //nolint:gosec // test: a recorder script in a temp dir
+			if err := exectest.Write(filepath.Join(bin, name), []byte(s)); err != nil {
 				t.Fatal(err)
 			}
 		}

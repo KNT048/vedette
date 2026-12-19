@@ -531,8 +531,8 @@ type SourcesChange struct{ Scan, SNMP, Agent, Ask *string }
 // (the sinks drop it: ReplaceSoftware, ReplaceServices, Record) and what the agents read stops counting at once: their software readings
 // go (each line is settled again, so a line only an agent read is removed and the history says so) and so do their open ports.
 // Turning it on takes their data again; the agent's next report brings it back, and Config.AskAgent asks an osquery agent for it now.
-// The ask switch (INV-70) is an admin's consent to the box asking the device about itself (a printer's IPP attributes, a fragile
-// device's UPnP description): on, off, or default (no printer is asked; the UPnP rule of before). It changes no scan setting.
+// The ask switch (INV-70) is an admin's "off" for the box reading the device's firmware (a printer's IPP attributes, any device's UPnP
+// description): off stops both reads; on and default read (the default reads). It changes no scan setting.
 func (s *Service) ChangeSources(ctx context.Context, actor, id string, ch SourcesChange) (Sources, error) {
 	scan, snmp, agent, ask := ch.Scan, ch.SNMP, ch.Agent, ch.Ask
 	for _, v := range []*string{scan, snmp, agent, ask} {

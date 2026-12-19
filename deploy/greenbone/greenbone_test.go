@@ -19,6 +19,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/host/api"
 )
 
@@ -395,7 +396,7 @@ func TestOverrideGivesGvmdTheLoginAtItsCreation(t *testing.T) {
 	}
 	dir := t.TempDir()
 	start := filepath.Join(dir, "start-gvmd")
-	if err := os.WriteFile(start, []byte("#!/bin/sh\nprintf '%s|%s' \"$USER\" \"$PASSWORD\"\n"), 0o700); err != nil { //nolint:gosec // a fake start-gvmd that must run
+	if err := exectest.Write(start, []byte("#!/bin/sh\nprintf '%s|%s' \"$USER\" \"$PASSWORD\"\n")); err != nil {
 		t.Fatal(err)
 	}
 	pw := filepath.Join(dir, "secret")

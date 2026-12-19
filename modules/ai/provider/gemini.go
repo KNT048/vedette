@@ -93,8 +93,12 @@ func (g *gemini) encode(r Request) (map[string]any, error) {
 	}
 	gen := map[string]any{"maxOutputTokens": r.MaxTokens}
 	if r.Schema != nil {
+		schema, err := outputSchema(r.Schema.JSON)
+		if err != nil {
+			return nil, err
+		}
 		gen["responseMimeType"] = "application/json"
-		gen["responseJsonSchema"] = r.Schema.JSON
+		gen["responseJsonSchema"] = schema
 	}
 	body := map[string]any{"contents": contents, "generationConfig": gen}
 	if r.System != "" {

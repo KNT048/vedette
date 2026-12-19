@@ -31,10 +31,14 @@ import (
 //   - a call the box did not send (a budget, a share, the fuse, the box stopping) gives the claim back: it costs the question nothing;
 //   - a provider that refused before any answer (unreachable, overloaded, a key it does not accept) gives the claim back and holds the
 //     job (askHoldSteps, kept in ai_setting): it is the provider's state, not the question's;
+//   - a provider that refused the request itself (a 4xx other than a key or rate problem: a schema or a parameter it does not take)
+//     cost nothing but would be refused the same way: it waits askBackoff as a transient failure does and is final at askMaxTries,
+//     so a scheduler's next pass sends nothing; a new build asks it once more (askNewBuild);
 //   - a call that may have been paid and gave nothing usable counts a try: a deterministic failure (cut off, out of format, a hook on
 //     the answer, the run limit, the model declined) is final for a one-question call and tried once more alone for a batch; a
 //     transient one (a timeout, hooks that could not finish) waits askBackoff and is final at askMaxTries;
-//   - a final question waits for a person, a new print, or a new AI profile for the job (an administrator changed the model: once).
+//   - a final question waits for a person, a new print, or a new AI profile for the job (an administrator changed the model: once);
+//     one the provider refused or whose answer the box could not read also for a new build (once).
 //
 // A person's call skips the gate and is recorded the same way.
 
@@ -129,8 +133,70 @@ func AskFailDeterministic(f string) bool {
 	return slices.Contains([]string{failCutOff, failBadFormat, failHookAnswer, failRunLimit, failRefused, failNotKept}, f)
 }
 
-// AskFailFree says the failure cost nothing and is the item's own: a hook stopped the question, or the provider refused the request.
-func AskFailFree(f string) bool { return f == failHookAsk || f == failRequest }
+// adminRearm runs in the write of an administrator's change to the jobs' providers (a profile saved: its key, model or address; the
+// routing of a job): the change is what can end a provider's refusal of the request or of the account. For each of jobs it makes due
+// once the failed questions the provider refused (request_refused, final ones too; their tries stay, so one more refusal is final
+// again) and lifts the job's provider hold (askHoldSteps).
+func adminRearm(ctx context.Context, tx *sql.Tx, jobs []Job, now time.Time) error {
+	var kinds []any
+	for _, k := range askKinds {
+		if slices.Contains(jobs, k.job()) {
+			kinds = append(kinds, string(k))
+		}
+	}
+	ts := store.FormatTS(now.UTC())
+	if len(kinds) > 0 {
+		//nolint:gosec // G202: only "?" placeholders are joined; every value stays a bound parameter
+		if _, err := tx.ExecContext(ctx, `UPDATE ai_asked SET next_at = ? WHERE state = 'failed' AND fail = ? AND (next_at IS NULL OR next_at > ?) AND kind IN (?`+
+			strings.Repeat(", ?", len(kinds)-1)+`)`, append([]any{ts, failRequest, ts}, kinds...)...); err != nil {
+			return fmt.Errorf("ai: mark the refused questions of the changed jobs: %w", err)
+		}
+	}
+	holds, err := readHolds(ctx, tx)
+	if err != nil {
+		return err
+	}
+	lifted := false
+	for _, j := range jobs {
+		if _, ok := holds[string(j)]; ok {
+			delete(holds, string(j))
+			lifted = true
+		}
+	}
+	if !lifted {
+		return nil
+	}
+	return upsertSetting(ctx, tx, askHoldKey, holds, now, "system")
+}
+
+// askBuildKey keeps, in ai_setting, the build that last started (askNewBuild).
+const askBuildKey = "ask_build"
+
+// askNewBuild makes due once, on the first start of a new build, the failed questions a build can change: the provider refused the
+// request (request_refused) or the box could not read the answer (bad_format). Their tries stay: one more failure is final or waits as
+// before. Nothing happens on a restart of the same build or without a build.
+func (s *Service) askNewBuild(ctx context.Context) error {
+	if s.cfg.Build == "" {
+		return nil
+	}
+	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		var raw string
+		err := tx.QueryRowContext(ctx, `SELECT value FROM ai_setting WHERE key = ?`, askBuildKey).Scan(&raw)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("ai: read the last build: %w", err)
+		}
+		var last string
+		if raw != "" && json.Unmarshal([]byte(raw), &last) == nil && last == s.cfg.Build {
+			return nil
+		}
+		now := store.FormatTS(s.cfg.Clock().UTC())
+		if _, err := tx.ExecContext(ctx, `UPDATE ai_asked SET next_at = ? WHERE state = 'failed' AND fail IN (?, ?) AND (next_at IS NULL OR next_at > ?)`,
+			now, failRequest, failBadFormat, now); err != nil {
+			return fmt.Errorf("ai: mark the questions a new build asks again: %w", err)
+		}
+		return upsertSetting(ctx, tx, askBuildKey, s.cfg.Build, s.cfg.Clock().UTC(), "system")
+	})
+}
 
 type askRow struct {
 	kind, item, print, state, fail string
@@ -265,9 +331,12 @@ func decide(r *askRow, have bool, now time.Time, profile string) AskState {
 		default:
 			st.Due = true
 		}
-		// a batch that failed in a way one item may cause is asked again item by item: a deterministic failure once, a refusal of the
-		// item's own text (free) each time, so one item never holds the others back
-		st.Alone = AskFailDeterministic(x.fail) && x.nextAt != nil || AskFailFree(x.fail)
+		// a batch that failed in a way one item may cause is asked again item by item: a deterministic failure once, a hook's refusal
+		// of the item's own text each time, so one item never holds the others back. A provider's refusal of the request is most often
+		// the request's (its schema or parameters), the same for every item: the batch waits together, and only its last try is item by
+		// item, so an item whose content the provider refuses (a content filter, a prompt over a limit) goes final alone.
+		st.Alone = AskFailDeterministic(x.fail) && x.nextAt != nil || x.fail == failHookAsk ||
+			x.fail == failRequest && x.nextAt != nil && x.tries == askMaxTries-1
 	}
 	return st
 }
@@ -640,7 +709,26 @@ type askOutcome struct {
 // providerRefusal says an attempt's error is a provider's refusal before any answer: nothing was produced, so nothing was paid.
 func providerRefusal(err error) bool {
 	return errors.Is(err, provider.ErrAuth) || errors.Is(err, provider.ErrRateLimited) || errors.Is(err, provider.ErrServer) ||
-		errors.Is(err, provider.ErrNetwork) || errors.Is(err, provider.ErrNoWorkspace)
+		errors.Is(err, provider.ErrNetwork) || errors.Is(err, provider.ErrNoWorkspace) || accountState(err)
+}
+
+// accountWords are the words of a provider's 4xx about the account or the key rather than the request: Anthropic's "Your credit balance
+// is too low", Gemini's "API key not valid" (API_KEY_INVALID), OpenAI's insufficient_quota, a gateway's billing message.
+var accountWords = []string{"credit balance", "credits", "billing", "quota", "payment", "api key", "api_key", "apikey"}
+
+// accountState says a request refusal (a 4xx the client calls ErrRequest) is the state of the provider's account or model, not of the
+// request: 402 Payment Required, 404 (the model was retired or renamed), or a message about credits, billing, quota or the API key. It
+// holds the job as a key or rate problem does (askHold) and counts no try of the questions: an administrator fixes it on the profile.
+func accountState(err error) bool {
+	var pe *provider.Error
+	if !errors.As(err, &pe) || !errors.Is(err, provider.ErrRequest) || provider.Started(err) {
+		return false
+	}
+	if pe.Status == http.StatusPaymentRequired || pe.Status == http.StatusNotFound {
+		return true
+	}
+	m := strings.ToLower(pe.Message)
+	return slices.ContainsFunc(accountWords, func(w string) bool { return strings.Contains(m, w) })
 }
 
 // callOutcome sorts a call that failed with err after the router returned res: whether a request reached the provider and could have
@@ -654,7 +742,7 @@ func callOutcome(err error, res CallResult) askOutcome {
 		}
 		sent = true
 		switch {
-		case errors.Is(a.Err, provider.ErrRequest) && !provider.Started(a.Err):
+		case errors.Is(a.Err, provider.ErrRequest) && !provider.Started(a.Err) && !accountState(a.Err):
 			request = true
 		case a.Err == nil || !providerRefusal(a.Err) || provider.Started(a.Err):
 			// an answer, a timeout, a response that could not be read, the model's refusal, an answer cut mid-stream (a refusal's kind
@@ -746,7 +834,13 @@ func (s *Service) settle(ctx context.Context, tx *sql.Tx, cl *askClaim, job Job,
 				}
 				var next *time.Time
 				switch o.v {
-				case askFree: // free: a batch's items are asked again alone at once, an item alone a day later
+				case askFree:
+					if o.fail == failRequest { // the provider refused the request: the same request is refused again, so it waits
+						tries++
+						next = transientNext(now, tries)
+						break
+					}
+					// a hook stopped the question (free): a batch's items are asked again alone at once, an item alone a day later
 					t := now.Add(askFreeWait)
 					if len(cl.as) > 1 {
 						t = now

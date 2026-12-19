@@ -17,25 +17,26 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// Asking a printer about itself (INV-48). An admin turns asking the device on for a printer (inventory INV-70); the box then asks it the
-// question every computer asks before it prints (one IPP Get-Printer-Attributes, sensor-protocol.md 6.5) and keeps its maker, its model
+// Reading a printer's firmware (INV-48). Every printer is read by default, once a day, unless an admin turned it off for the device
+// (inventory INV-70; reading the firmware is no scan, so the fragile rule does not apply to it): the box asks it the question every
+// computer asks before it prints (one IPP Get-Printer-Attributes, sensor-protocol.md 6.5) and keeps its maker, its model
 // and its firmware version as the device's own word (observations of source ask, never a kind or a service). Like the UPnP description
-// read (INV-47) it is the box asking a device on its own network about itself, not a scan: not bound to the scan window or the
-// active-scanning switch (INV-3's exception), and governed by the network listener's switch. Its gate, read every round and again for
+// read (INV-47) it is the box asking a device on its own network about itself, not a scan: not bound to the scan window (INV-3's
+// exception), governed by the network listener's switch, and stopped by network discovery off for the box (the policy's scanning_off). Its gate, read every round and again for
 // each device right before the job:
 //
 //   - this module and the network listener are on, an inventory that knows the rules and a worker that said ipp;
 //   - the inventory's AskPolicy allows it: every refusal of the scope (box, ignored, excluded, no or a non-local address, network scan
-//     turned off, by hand, address in doubt), set to never, the switch not on, not a printer;
-//   - at most askPerHour questions an hour for the whole box (counted from the probe log), one a day per device and again a week after
-//     an answer; a failure waits a day, the third in a row a week.
+//     turned off, address in doubt), network discovery off for the box, no card, set to never, the admin's switch off, not a printer;
+//   - at most askPerHour questions an hour for the whole box (counted from the probe log), one a day per device; a failure waits a day,
+//     the third in a row a week.
 //
 // Every question writes a probe row (shape ipp) and every batch one audit row. Nothing of the answer is logged.
 
 const (
 	askPerHour   = 60
 	askDayFloor  = 24 * time.Hour
-	askRefresh   = 7 * 24 * time.Hour
+	askRefresh   = 24 * time.Hour // a device's firmware is read once a day (decision of 19/12), never more
 	askBackoff   = 24 * time.Hour
 	askPause     = 7 * 24 * time.Hour
 	askMaxFails  = 3
@@ -48,13 +49,17 @@ const (
 // AskInventory is the part of the inventory the printer reads need; the Inventory of Config implements it on the box (the cmd/vedette
 // adapter). An Inventory without it never asks a device about itself.
 type AskInventory interface {
-	// AskCandidates is every device an admin let the box ask with reader ("ipp"), with its card and address.
+	// AskCandidates is every device whose firmware the box may read with reader ("ipp"), with its card and address.
 	AskCandidates(ctx context.Context, reader string) ([]AskCandidate, error)
-	// AskPolicy decides whether the box may ask the device with reader now.
+	// AskPolicy decides whether the box may ask the device with reader now. An allowed decision with no card is a device a person added
+	// by hand: the read learns its card.
 	AskPolicy(ctx context.Context, assetID, reader string) (UPnPDecision, error)
+	// LearnCard gives a device added by hand with no card the card the ARP table gave its address when it answered at ip; an error when
+	// the inventory refuses it (the answer is then not the device's and nothing of it is kept).
+	LearnCard(ctx context.Context, assetID string, ip netip.Addr, mac string) error
 }
 
-// AskCandidate is a device an admin allowed the box to ask.
+// AskCandidate is a device whose firmware the box may read; MAC "" for a device added by hand whose card the read learns.
 type AskCandidate struct {
 	ID, MAC string
 	IP      netip.Addr
@@ -131,7 +136,7 @@ func (s *Service) AskRound(ctx context.Context) error {
 			s.refusedAsk(ctx, r, reason)
 			continue
 		}
-		targets = append(targets, sensorlink.IPPTarget{IP: r.ip.String(), MAC: r.mac})
+		targets = append(targets, sensorlink.IPPTarget{IP: r.ip.String(), MAC: r.mac, Learn: r.mac == ""})
 		rows = append(rows, r)
 	}
 	if len(targets) == 0 {
@@ -160,7 +165,7 @@ func (s *Service) askDue(ctx context.Context, cands []AskCandidate, now time.Tim
 	if err := errors.Join(q.Err(), q.Close()); err != nil {
 		return nil, fmt.Errorf("sensoractive: read the printer reads: %w", err)
 	}
-	ts, day, week := store.FormatTS(now), store.FormatTS(now.Add(-askDayFloor)), store.FormatTS(now.Add(-askRefresh))
+	ts, day, refresh := store.FormatTS(now), store.FormatTS(now.Add(-askDayFloor)), store.FormatTS(now.Add(-askRefresh))
 	var out []askRow
 	for _, c := range cands {
 		r := state[c.ID]
@@ -171,7 +176,7 @@ func (s *Service) askDue(ctx context.Context, cands []AskCandidate, now time.Tim
 			continue
 		case r.lastAt.String > day:
 			continue
-		case answeredOutcome(r.outcome.String) && r.lastAt.String > week:
+		case answeredOutcome(r.outcome.String) && r.lastAt.String > refresh:
 			continue
 		}
 		out = append(out, r)
@@ -214,7 +219,7 @@ func (s *Service) refusedAsk(ctx context.Context, r askRow, reason string) {
 		s.log.WarnContext(ctx, "sensoractive: a printer's refusal was not kept", "device", r.id, "error", err)
 		return
 	}
-	s.log.InfoContext(ctx, "sensoractive: a printer an admin allowed is not asked", "device", r.id, "reason", reason)
+	s.log.InfoContext(ctx, "sensoractive: a printer's firmware is not read", "device", r.id, "reason", reason)
 }
 
 // askWait is how long a device waits after its fails-th failure in a row: a day, a week from the third.
@@ -296,6 +301,17 @@ func (s *Service) ippJob(ctx context.Context, targets []sensorlink.IPPTarget, ro
 			note = a.Outcome
 			if a.TLS {
 				note += " (ipps)"
+			}
+		}
+		if t.Learn && answeredOutcome(a.Outcome) {
+			// a device added by hand: the card its address answered from becomes its own, else nothing of the answer is kept
+			if a.MAC == "" {
+				a = sensorlink.IPPAnswer{Target: t.IP, Outcome: sensorlink.IPPError}
+			} else if err := s.askInv.LearnCard(wctx, r.id, r.ip, a.MAC); err != nil {
+				s.log.WarnContext(wctx, "sensoractive: the card a printer added by hand answered from was not taken; its answer is not kept", "device", r.id, "error", err)
+				a = sensorlink.IPPAnswer{Target: t.IP, Outcome: sensorlink.IPPMACMoved}
+			} else {
+				note += " (card " + a.MAC + " learned)"
 			}
 		}
 		s.finishProbe(wctx, ids[i], note)

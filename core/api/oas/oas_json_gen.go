@@ -299976,12 +299976,17 @@ func (s *FindingsPostFindingsRematchOK) encodeFields(e *jx.Encoder) {
 		e.FieldStart("running")
 		e.Bool(s.Running)
 	}
+	{
+		e.FieldStart("waiting_data")
+		e.Bool(s.WaitingData)
+	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsRematchOK = [3]string{
+var jsonFieldsNameOfFindingsPostFindingsRematchOK = [4]string{
 	0: "estimate_seconds",
 	1: "queued",
 	2: "running",
+	3: "waiting_data",
 }
 
 // Decode decodes FindingsPostFindingsRematchOK from json.
@@ -300029,6 +300034,18 @@ func (s *FindingsPostFindingsRematchOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"running\"")
 			}
+		case "waiting_data":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.WaitingData = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"waiting_data\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -300039,7 +300056,7 @@ func (s *FindingsPostFindingsRematchOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

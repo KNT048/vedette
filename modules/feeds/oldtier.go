@@ -303,6 +303,41 @@ func (s *Service) oldTierOwed(ctx context.Context, now time.Time) (bool, error) 
 	return false, nil
 }
 
+// oldTierAskAgain is the least time between two pulls ReachMoved asks for: a pull that failed is not asked for again at every pass, the
+// feed's back-off decides when it is tried again.
+const oldTierAskAgain = 6 * time.Hour
+
+// ReachMoved is told after each match pass that handed what the devices run (Deps.Reach). When a fill of the old tier is owed (never
+// filled, a rule a release names that the last fill did not read under, a product the devices gained) it asks for the CVE Program's
+// pull now, as "Fetch now" does: the pull starts the fill (recordsOldTier) at the heavy lane's next run, whatever the feed's schedule
+// or back-off says (never sooner than the source allows, nor while NVD asked to wait). Without it the fill waited for the feed's next
+// due pull: on a box updated from a release without the tier, its older CVEs stayed out until then. One ask per oldTierAskAgain at
+// most; a fill under way, or a feed the fill reads that is off, asks for nothing.
+func (s *Service) ReachMoved(ctx context.Context) {
+	now := s.now()
+	if last := s.oldTierAsked.Load(); last != 0 && now.Sub(time.Unix(0, last)) < oldTierAskAgain {
+		return
+	}
+	on, err := s.oldFeedsOn(ctx)
+	if err != nil || !on {
+		return
+	}
+	owed, err := s.oldTierOwed(ctx, now)
+	if err != nil {
+		s.Log.WarnContext(ctx, "feeds: reading whether the older CVEs of the devices' software are owed failed", "error", err)
+		return
+	}
+	if !owed {
+		return
+	}
+	s.oldTierAsked.Store(now.UnixNano())
+	s.request(cveOrgFeedID, false)
+	s.Log.InfoContext(ctx, "feeds: the older CVEs of the devices' software are owed; the CVE Program's pull that reads them is asked for now")
+	if s.Wake != nil {
+		s.Wake(JobPullHeavy)
+	}
+}
+
 // startOldTier notes the products the fill reads for and moves the fill to its first phase (the CVE Program's list, then NVD's copy).
 func (s *Service) startOldTier(ctx context.Context, now time.Time) error {
 	r, ok, err := s.reach(ctx)

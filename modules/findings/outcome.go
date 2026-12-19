@@ -330,6 +330,7 @@ func (s *Service) afterWrite(ctx context.Context, devices []string, actor string
 	}
 	var failed error
 	pending := len(baseline) > 0
+	held := len(toMatch) > 0 && s.dataWaits(ctx) // the first data load has not ended: the matches wait for it (datawait.go)
 	if len(toMatch) > 0 {
 		late, ferr := s.matchNow(ctx, toMatch, done, head, byEvents)
 		failed, pending = ferr, pending || late
@@ -380,6 +381,8 @@ func (s *Service) afterWrite(ctx context.Context, devices []string, actor string
 	switch {
 	case failed != nil: // pending too: one device failed while another still matches (follow stays)
 		out.State, out.FailedWhy = oc.Failed, failedWhy(failed)
+	case out.State == oc.Settled && !out.Changed() && held:
+		out.UnchangedWhy = heldWhy
 	case out.State == oc.Settled && !out.Changed():
 		out.UnchangedWhy = s.unchangedWhy(ctx, matched)
 	}

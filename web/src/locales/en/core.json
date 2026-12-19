@@ -143,6 +143,7 @@
       "rematch": "Rematch now",
       "queued": "Rematch queued: runs right after this pass",
       "queuedEta": "Rematch queued: runs right after this pass (about {{n}} min)",
+      "waitingData": "Rematch queued: runs once the vulnerability data has loaded",
       "notStarted": "Matching cannot start now",
       "failed": "Could not start matching"
     },

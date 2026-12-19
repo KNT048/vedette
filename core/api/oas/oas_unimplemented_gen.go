@@ -2360,7 +2360,8 @@ func (UnimplementedHandler) FindingsPostFindingsQuestionsMitigate(ctx context.Co
 // matches every device in full (no device keeps its match), started at once; it answers while the pass
 // runs on (running true). While a pass runs the request is queued (queued true, estimate_seconds the
 // length of the last pass, 0 when none ran since the start) and runs right after it; one request waits
-// at most, a second one is the first. 409 not_started when the box cannot start it. Audit
+// at most, a second one is the first. While the first load of the vulnerability data has not ended the
+// pass is kept for its end (waiting_data true). 409 not_started when the box cannot start it. Audit
 // findings.rematch_requested.
 //
 // POST /findings/rematch

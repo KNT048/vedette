@@ -174207,6 +174207,9 @@ type FindingsPostFindingsRematchOK struct {
 	// A pass was running: this request waits for it and runs right after.
 	Queued  bool `json:"queued"`
 	Running bool `json:"running"`
+	// The first load of the vulnerability data has not ended: nothing is matched yet; the pass runs, as
+	// asked, once it has (running false).
+	WaitingData bool `json:"waiting_data"`
 }
 
 // GetEstimateSeconds returns the value of EstimateSeconds.
@@ -174224,6 +174227,11 @@ func (s *FindingsPostFindingsRematchOK) GetRunning() bool {
 	return s.Running
 }
 
+// GetWaitingData returns the value of WaitingData.
+func (s *FindingsPostFindingsRematchOK) GetWaitingData() bool {
+	return s.WaitingData
+}
+
 // SetEstimateSeconds sets the value of EstimateSeconds.
 func (s *FindingsPostFindingsRematchOK) SetEstimateSeconds(val int) {
 	s.EstimateSeconds = val
@@ -174237,6 +174245,11 @@ func (s *FindingsPostFindingsRematchOK) SetQueued(val bool) {
 // SetRunning sets the value of Running.
 func (s *FindingsPostFindingsRematchOK) SetRunning(val bool) {
 	s.Running = val
+}
+
+// SetWaitingData sets the value of WaitingData.
+func (s *FindingsPostFindingsRematchOK) SetWaitingData(val bool) {
+	s.WaitingData = val
 }
 
 type FindingsPostFindingsReviewConfirmOK struct {

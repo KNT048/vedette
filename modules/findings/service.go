@@ -129,6 +129,8 @@ type Service struct {
 	gateShadow atomic.Bool
 	check      checkState          // the one check of possible findings at a time (possiblecheck.go)
 	news       atomic.Bool         // feed news a reader could not hand on arrived: the job runs the pass once more (NoteNews)
+	dataWatch  atomic.Bool         // a match held for the first data load watches for its end (datawait.go)
+	heldLoad   atomic.Bool         // a match was held for the first data load and no pass counted every device since (firstLoadMark)
 	lastPass   atomic.Int64        // how long the last match pass took, in ns (the estimate of a queued request)
 	passes     atomic.Int64        // match passes ended since the service started (a device still unmatched after two is late)
 	pass       passState           // the one match pass at a time, and a person's request for one (rematch.go)
@@ -585,6 +587,10 @@ func (s *Service) matchDevice(ctx context.Context, assetID string) (res UpsertRe
 	if !ok {
 		return UpsertResult{}, fmt.Errorf("findings: matching device %q: %w", assetID, ErrUnknownAsset)
 	}
+	if s.holdForData(ctx) { // the first data load has not ended: nothing is written; the pass matches the device once it has (datawait.go)
+		return UpsertResult{}, nil
+	}
+	ctx = s.firstLoadMark(ctx) // a match between the load's end and the first complete pass: the load's findings are old news
 	ph.mark("device")
 	pinned, err := s.pinnedCVEs(ctx, assetID)
 	if err != nil {

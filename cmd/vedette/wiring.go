@@ -1794,7 +1794,13 @@ func buildServices(ctx context.Context, d *deps) error {
 		l, err := fs.Store().DataLoadState(ctx, d.Clock())
 		return l.Waiting, l.GaveUp, err
 	}
-	cfg.Reached = oldReachHoldOf(d.DB).set              // the older CVEs of the devices' software feeds keeps (feeds old tier)
+	reach := oldReachHoldOf(d.DB)
+	cfg.Reached = func(r findings.Reach) { // the older CVEs of the devices' software feeds keeps (feeds old tier)
+		reach.set(r)
+		if feed.on == nil || feed.on() {
+			fs.ReachMoved(ctx) // a fill owed (an update from a release without the tier, a new rule) starts now, not at the feed's next pull
+		}
+	}
 	cfg.OlderLoading = func(ctx context.Context) bool { // the coverage says their first fill is still to come
 		loading, err := fs.OldTierLoading(ctx)
 		return err == nil && loading

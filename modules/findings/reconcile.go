@@ -734,12 +734,13 @@ func countQuestions(ctx context.Context, q querier, assetID string) (int, error)
 type ReconcileResult struct {
 	Devices   int // devices matched (Unchanged of them were up to date: nothing their match reads had moved since their last match)
 	Unchanged int
-	Created   int // findings created that an event had not created
-	Closed    int // findings Vedette handled because the data no longer detects them
-	Reopened  int // findings that opened again
-	Orphans   int // devices whose findings were removed because the device no longer exists
-	Expired   int // accepted risks whose last day passed
-	Reviews   int // mitigations whose review day came (reminded once; they stay mitigated)
+	Created   int  // findings created that an event had not created
+	Closed    int  // findings Vedette handled because the data no longer detects them
+	Reopened  int  // findings that opened again
+	Orphans   int  // devices whose findings were removed because the device no longer exists
+	Expired   int  // accepted risks whose last day passed
+	Reviews   int  // mitigations whose review day came (reminded once; they stay mitigated)
+	Held      bool // the first data load had not ended: no device was matched (datawait.go)
 }
 
 // Reconcile heals what a lost event left behind (the bus is best-effort, findings owns the catch-up): it lets time pass for every
@@ -822,6 +823,17 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: reading the catalogue: %w", err))...)
 	}
 	vulns := win.vulns
+	// The first data load has not ended: no device is matched (datawait.go), but feeds learns what the devices run, every one read, so
+	// the load keeps their older CVEs as it stores them.
+	if len(vulns) > 0 && s.holdForData(ctx) {
+		if len(failedIDs) == 0 {
+			s.reached(scope, vulns)
+		}
+		s.cfg.Log.InfoContext(ctx, "findings: the vulnerability data is still loading; the devices are matched once it has loaded", "devices", len(assets))
+		res.Held = true
+		return res, errors.Join(failed...)
+	}
+	ctx = s.firstLoadMark(ctx) // the first pass after the first data load: its findings are old news (one first-run summary)
 	s.older.note(vulns, true)
 	in := passInput{set: win.set(), ok: true, shadow: s.gateShadow.Load()}
 	if s.cfg.HaveSince != nil {
@@ -917,6 +929,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 				}
 				failed = append(failed, err)
 			}
+			s.heldLoad.Store(false) // the first load's findings are written: later ones are news
 		}
 	}
 	orphans, err := s.orphanAssets(ctx, live)

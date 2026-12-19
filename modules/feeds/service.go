@@ -150,8 +150,9 @@ type Service struct {
 	idleMu     sync.Mutex
 	distroIdle map[string]bool // The distribution feeds the last check found no device for
 
-	started         time.Time   // when this service was built: the start of the box, for the old tier's fallback (pruneReachOf)
-	oldTierFallback atomic.Bool // the last prune ran the plain rule because no pass counted every device (said in nvd-recent's note)
+	started         time.Time    // when this service was built: the start of the box, for the old tier's fallback (pruneReachOf)
+	oldTierFallback atomic.Bool  // the last prune ran the plain rule because no pass counted every device (said in nvd-recent's note)
+	oldTierAsked    atomic.Int64 // when ReachMoved last asked for the pull that starts a fill of the old tier (unix ns; 0: never)
 
 	nvdMu    sync.Mutex
 	nvdAsked map[string]time.Time // when each CVE was last asked of NVD by id (fetchMissing)

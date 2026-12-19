@@ -415,7 +415,7 @@ export const handlers = [
     if (denied) return denied
     if (matchPass.running) {
       matchPass.queued = true // one request waits at most; it runs right after the pass that runs
-      return HttpResponse.json({ running: true, queued: true, estimate_seconds: 150 })
+      return HttpResponse.json({ running: true, queued: true, estimate_seconds: 150, waiting_data: false })
     }
     const pass = () => {
       matchPass.running = true
@@ -424,7 +424,7 @@ export const handlers = [
       }, 2500)
     }
     pass()
-    return HttpResponse.json({ running: true, queued: false, estimate_seconds: 0 })
+    return HttpResponse.json({ running: true, queued: false, estimate_seconds: 0, waiting_data: false })
   }),
   // the sample's devices Vedette cannot match: their line waits for the AI's one check (a box with an AI profile)
   http.get(`${API}/findings/devices/:id/first-match`, ({ params }) => {

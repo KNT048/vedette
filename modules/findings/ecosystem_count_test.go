@@ -45,7 +45,7 @@ func schemedRows(t testing.TB, scheme, product string, spans ...[3]string) []Sch
 }
 
 // esxiStated is an ESXi host as the active sensor writes its own statement (vmware-version): the release its build names, with the
-// build in the line's name and the CPE of its update.
+// build in the line's name, the CPE of its update and the stated mark.
 func esxiStated(name, version, update, build string) Asset {
 	rel := "ESXi " + version
 	if update != "-" {
@@ -53,7 +53,8 @@ func esxiStated(name, version, update, build string) Asset {
 	}
 	display := "VMware " + rel + " (build " + build + ")"
 	return Asset{ID: name, Name: name, OS: display, Software: []Software{{ID: "s-" + name, Display: display, Vendor: "vmware", Product: "esxi",
-		Version: version, CPE: "cpe:2.3:o:vmware:esxi:" + version + ":" + update + ":*:*:*:*:*:*", Source: "nmap", KevKeys: []string{"vmware|esxi"}}}}
+		Version: version, CPE: "cpe:2.3:o:vmware:esxi:" + version + ":" + update + ":*:*:*:*:*:*", Source: "nmap", KevKeys: []string{"vmware|esxi"},
+		SelfStated: true}}} // the scan's stated mark: the host's own word (inventory MatchSoftware.SelfStated)
 }
 
 // esxiGuess is the row the active sensor writes for a build esxi-builds.json does not list: the host's version, no CPE, marked a guess.

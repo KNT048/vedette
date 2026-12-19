@@ -313,6 +313,9 @@ func softwareOf(h host) []observe.Software {
 	}
 	stated := map[string]bool{} // vendor|product the device itself stated a version of: a service's OS CPE of the same product adds no second row
 	for _, f := range h.statedFirmware() {
+		if !f.sw.Guess { // the device's own word carries the stated mark (statedInstance); a guess stays nmap's guess
+			f.sw.Instance = statedInstance
+		}
 		add(f.sw)
 		stated[productid.Key(f.sw.Vendor, f.sw.Product)] = true
 	}

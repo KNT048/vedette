@@ -15,10 +15,8 @@ import type { DeviceRisk, DeviceRow } from './types'
 
 /** A device's badge: the code and its count, or null for none. */
 export type DeviceBadgeValue = { code: DeviceStatusCode; count: number; older_build?: number } | null
-type ServerCheck = NonNullable<DeviceRow['check']>
-/** A device's check state (findings DeviceCheck), null where it has none (the box, a device not added, findings off). The device page
- *  reads a version_unknown device whose every line has a version as not_matched (pageCheck): the version is known, the product is not. */
-export type DeviceCheckValue = (Omit<ServerCheck, 'reason'> & { reason: ServerCheck['reason'] | 'not_matched' }) | null
+/** A device's check state (findings DeviceCheck), null where it has none (the box, a device not added, findings off). */
+export type DeviceCheckValue = DeviceRow['check']
 
 /** The codes that say where a check stands rather than what was found: their badge leads to the device itself. */
 const CHECK_CODES: readonly DeviceStatusCode[] = ['checking', 'cannot_check']

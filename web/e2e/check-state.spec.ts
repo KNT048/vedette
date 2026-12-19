@@ -14,6 +14,9 @@ test('Devices list: Version unknown, Not checked, a tick for a checked device, a
   // the table on a desktop, a card per device on a phone: the same markers
   const table = page.getByRole('main')
   await expect(table.locator('a[href="/devices/a-cam03"][aria-label^="Version unknown: "]')).toBeVisible()
+  // a firmware read with its version that the data does not name: "Can't match yet" in the list as on its page (one reason, from the box)
+  await expect(table.locator('a[href="/devices/a-ap03"][aria-label^="Can\'t match yet: "]')).toBeVisible()
+  await expect(table.locator('a[href="/devices/a-ap03"][aria-label^="Version unknown: "]')).toHaveCount(0)
   await expect(table.locator('[data-risk="checked"]').first()).toBeVisible()
   // the late access point says so (no endless spinner); the lab switch is still checking
   await expect(table.locator('a[href="/devices/a-ap02"] [data-detail="late"]')).toHaveText('Check is late')

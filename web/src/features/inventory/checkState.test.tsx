@@ -10,7 +10,7 @@ import type { Asset } from '@/lib/types'
 import { checkMuted, checkWindow } from '@/features/findings/checkMocks'
 import { appliedStore, ensureBox } from './mocks'
 import { checkPoll } from './api'
-import { pageBadge, pageCheck, unmatchedLine, versionTarget, waysOf } from './CheckState'
+import { pageBadge, unmatchedLine, versionTarget, waysOf } from './CheckState'
 import { clearsOf } from '@/features/findings/rest'
 import type { StepRest } from '@/features/findings/types'
 import type { DeviceDetail, DeviceRow } from './types'
@@ -99,23 +99,32 @@ describe('what to do, by what the device is', () => {
     expect(versionTarget(d({ kind: 'ap', software: [fw], vendor: obs('Ubiquiti'), model: obs('U6-Lite') } as unknown as Partial<DeviceDetail['asset']>)))
       .toEqual({ kind: 'add', seed: 'Ubiquiti U6-Lite', maker: 'Ubiquiti', version: '6.7.57.15670' })
   })
-  it('the page reads version_unknown as "can\'t match" only when every line has a version (the version is not what is missing then)', () => {
-    const c = { state: 'cannot_check' as const, checked_at: now, late: false, muted: false, reason: 'version_unknown' as const }
-    const d = (software: Asset['software']) => ({ asset: a({ software } as unknown as Partial<DeviceDetail['asset']>), check: c }) as unknown as DeviceDetail
-    expect(pageCheck(d([line('s1', 'Ubiquiti firmware', '6.7.57.15670')]))?.reason).toBe('not_matched')
-    expect(pageCheck(d([line('s1', 'Ubiquiti firmware', '6.7.57.15670'), line('s2', 'Hikvision camera', null)]))?.reason).toBe('version_unknown')
-    expect(pageCheck(d([line('s1', 'FortiGate', 'latest')]))?.reason).toBe('version_unknown') // a version that does not compare is no version
-    expect(pageCheck(d([]))?.reason).toBe('version_unknown')
-    // no software line: the OS or firmware the page shows with its version is the reading (a fingerprint's guess is not)
-    const os = (value: string, source: 'passive' | 'nmap') => ({ asset: a({ software: [], os: obs(value, source) } as unknown as Partial<DeviceDetail['asset']>), check: c }) as unknown as DeviceDetail
-    expect(pageCheck(os('Ubiquiti UniFi AP firmware 6.7.57.15670', 'passive'))?.reason).toBe('not_matched')
+  it('what the card names of a version no data names: the line with its version, else the OS shown with one (never a fingerprint\'s guess)', () => {
+    const d = (software: Asset['software']) => ({ asset: a({ software } as unknown as Partial<DeviceDetail['asset']>) }) as unknown as DeviceDetail
+    expect(unmatchedLine(d([line('s1', 'Ubiquiti firmware', '6.7.57.15670')]))).toEqual({ display: 'Ubiquiti firmware', version: '6.7.57.15670' })
+    expect(unmatchedLine(d([line('s1', 'Ubiquiti firmware', '6.7.57.15670'), line('s2', 'Hikvision camera', null)]))).toBeUndefined()
+    expect(unmatchedLine(d([line('s1', 'FortiGate', 'latest')]))).toBeUndefined() // a version that does not compare is no version
+    expect(unmatchedLine(d([]))).toBeUndefined()
+    const os = (value: string, source: 'passive' | 'nmap') => ({ asset: a({ software: [], os: obs(value, source) } as unknown as Partial<DeviceDetail['asset']>) }) as unknown as DeviceDetail
     expect(unmatchedLine(os('Ubiquiti UniFi AP firmware 6.7.57.15670', 'passive'))).toEqual({ display: 'Ubiquiti UniFi AP firmware', version: '6.7.57.15670' })
-    expect(pageCheck(os('Linux 4.15', 'nmap'))?.reason).toBe('version_unknown')
-    expect(pageCheck(os('Linux', 'passive'))?.reason).toBe('version_unknown')
+    expect(unmatchedLine(os('Linux 4.15', 'nmap'))).toBeUndefined()
+    expect(unmatchedLine(os('Linux', 'passive'))).toBeUndefined()
   })
 })
 
 describe('Devices list: every device says where its check stands', () => {
+  it('a version no data names reads "Can\'t match yet" in the list as on its page, from the one reason the box sends (never "Version unknown")', async () => {
+    const LOBBY = dev({ id: 'a-chk-lobby', ip: '192.0.2.18', mac: '70:4c:a5:00:10:18', hostname: 'AP-LOBBY', kind: 'ap', vendor: obs('Ubiquiti'), model: obs('U6-Lite'),
+      software: [{ ...line('s-chk-lobby', 'Ubiquiti firmware', '6.7.57.15670'), vendor: 'Ubiquiti', product: 'Ubiquiti firmware' }] })
+    assetsStore.update((l) => [...l, LOBBY])
+    const row = (await get<{ items: DeviceRow[] }>('/inventory/devices')).items.find((d) => d.id === LOBBY.id)!
+    expect([row.check?.state, row.check?.reason]).toEqual(['cannot_check', 'not_matched'])
+    renderApp('/devices')
+    const table = await screen.findByRole('table', { name: 'Device list' }, T)
+    await waitFor(() => expect(within(table).getByRole('link', { name: /^Can't match yet: open the device/ })).toHaveAttribute('href', `/devices/${LOBBY.id}`), T)
+    expect(within(table).queryByRole('link', { name: /^Version unknown: open the device AP-LOBBY/ })).toBeNull()
+  })
+
   it('Version unknown (amber), Not checked (grey), a green tick when checked clean, a spinner beside findings checked again, Checking, Waiting for data, a hidden marker quietly', async () => {
     const real = await get<{ items: DeviceRow[] }>('/inventory/devices')
     const at = new Date(Date.now() - 5 * 60_000).toISOString()

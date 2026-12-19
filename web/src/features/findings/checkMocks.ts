@@ -35,7 +35,9 @@ const seen = new Map<string, { print: string; at: number }>()
 function reading(a: Asset) {
   const lines = a.software.filter((s) => !s.not_installed)
   const osVersion = !!a.os && /\d/.test(a.os.value) && !(a.os.source === 'nmap' && !a.os.value.includes('(build ')) && !UNNAMED.test(a.os.value)
-  return { readable: lines.some((s) => /\d/.test(s.version ?? '') && !UNNAMED.test(s.display)) || osVersion, known: lines.length > 0 || !!a.os || !!a.model, lines: lines.length }
+  // a version was read (every line has one, or with no line the OS a source states with one) but nothing reached the data: not_matched
+  const versioned = lines.length ? lines.every((s) => /\d/.test(s.version ?? '')) : !!a.os && /\d/.test(a.os.value) && a.os.source !== 'nmap'
+  return { readable: lines.some((s) => /\d/.test(s.version ?? '') && !UNNAMED.test(s.display)) || osVersion, known: lines.length > 0 || !!a.os || !!a.model, versioned, lines: lines.length }
 }
 
 /** The check state of an added, watched device; null for the box, a device not added yet or ignored, and while findings is off. */
@@ -56,7 +58,7 @@ export function deviceCheck(a: Asset | undefined, now = Date.now()): DeviceCheck
   const mutedAt = checkMuted.get()[a.id]
   // a hide clears itself once another software line arrives (a version arriving makes the device readable above)
   const muted = mutedAt !== undefined && r.lines <= mutedAt
-  return { state: 'cannot_check', checked_at: checkedAt, late: false, muted, reason: r.known ? 'version_unknown' : 'nothing_known' }
+  return { state: 'cannot_check', checked_at: checkedAt, late: false, muted, reason: !r.known ? 'nothing_known' : r.versioned ? 'not_matched' : 'version_unknown' }
 }
 
 /** The check state of device `id`, as GET /inventory/devices and the device page send it. */

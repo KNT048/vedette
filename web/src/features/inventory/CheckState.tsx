@@ -95,11 +95,11 @@ export function versionTarget(d: DeviceDetail): VersionTarget {
   return { kind: 'add', seed, maker: vendor && vendor !== seed ? vendor : undefined, version: unmatchedLine(d)?.version ?? undefined }
 }
 
-/** What the page shows Vedette read with a version that no entry of its data names: the box says version_unknown when nothing the
- *  device runs reached the catalogue, also when every line has a version (an iLO's firmware 2.77 that no exploited CVE names, a
- *  "Ubiquiti firmware" line under a name the data does not use). With no software line, the OS or firmware the page shows with a
- *  version (not a fingerprint's guess): "Ubiquiti UniFi AP firmware 6.7.57.15670" is that product, version 6.7.57.15670. Undefined
- *  while a line still lacks its version, or nothing shown has one: then the version is what is missing. */
+/** What the page shows of a version that no entry of the data names, for a device the box says is not_matched (findings
+ *  checkReading: every line has a version, an iLO's firmware 2.77 that no exploited CVE names, a "Ubiquiti firmware" line under a name
+ *  the data does not use; or, with no line, a stated OS with its version): that line, else the OS or firmware the page shows with a
+ *  version (not a fingerprint's guess), "Ubiquiti UniFi AP firmware 6.7.57.15670" read as that product, version 6.7.57.15670. The
+ *  words and the version the add form is filled in with; undefined while a line lacks its version or nothing shown has one. */
 export function unmatchedLine(d: DeviceDetail): { display: string; version: string } | undefined {
   const lines = d.asset.software.filter((s) => !s.not_installed)
   if (lines.some((s) => !hasVersion(s.version ?? ''))) return undefined
@@ -111,14 +111,6 @@ export function unmatchedLine(d: DeviceDetail): { display: string; version: stri
   const words = os.value.trim().split(/\s+/)
   const at = words.findLastIndex((w) => hasVersion(w))
   return at > 0 ? { display: words.slice(0, at).join(' '), version: words[at]! } : undefined
-}
-
-/** The check state the device page shows: the box's, with version_unknown read as not_matched when every line has a version (the
- *  card, the badge and the Findings tab then never say the version is missing while the page shows it). */
-export function pageCheck(d: DeviceDetail): DeviceCheckValue {
-  const c = d.check
-  if (c?.state !== 'cannot_check' || c.reason !== 'version_unknown' || !unmatchedLine(d)) return c
-  return { ...c, reason: 'not_matched' }
 }
 
 /** What is known of the device, from the same values its page shows (the About rail's model, the Software tab's line, the OS): never a
@@ -186,7 +178,7 @@ export type AddWith = { seed?: string; maker?: string; version?: string; purpose
 export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; onAdd: (w: AddWith) => void }) {
   const { t } = useTranslation('inventory')
   const a = d.asset
-  const c = pageCheck(d)
+  const c = d.check
   const can = useCan('operator')
   const out = useIdentityOutcome({ id: a.id, name })
   const [editing, setEditing] = useState<VersionTarget | null>(null)
@@ -208,7 +200,7 @@ export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; o
 
 function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) => void; onEdit: (v: VersionTarget) => void }) {
   const { t } = useTranslation('inventory')
-  const check = pageCheck(d)
+  const check = d.check
   const a = d.asset
   const can = useCan('operator')
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
@@ -239,13 +231,15 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   }
   // amber: something is known (a model, a product, or a version Vedette cannot match yet); grey: nothing says what runs there
   const versionKnown = check.reason !== 'nothing_known'
-  const unmatched = check.reason === 'not_matched' ? unmatchedLine(d) : undefined
-  const ways = waysOf(a, check.reason === 'not_matched' ? 'version_unknown' : check.reason, d.applied)
+  // the box read a version that no entry of its data names: what is missing is the product (the words name what the page shows of it)
+  const notMatched = check.reason === 'not_matched'
+  const unmatched = notMatched ? unmatchedLine(d) : undefined
+  const ways = waysOf(a, notMatched ? 'version_unknown' : check.reason, d.applied)
   const target = versionTarget(d)
   const reading = target.kind === 'os' ? target.reading : undefined
   const ports = a.services.length
   const open = () => {
-    if (target.kind === 'add') onAdd({ seed: target.seed || undefined, maker: target.maker, version: unmatched ? target.version : undefined, purpose: unmatched ? 'match' : versionKnown ? 'firmware' : 'software' })
+    if (target.kind === 'add') onAdd({ seed: target.seed || undefined, maker: target.maker, version: unmatched ? target.version : undefined, purpose: notMatched ? 'match' : versionKnown ? 'firmware' : 'software' })
     else onEdit(target)
   }
   // one line waits for its version while the page shows another version (a line's, or the OS's): the card names that line, never the
@@ -255,12 +249,12 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   const what = known.unconfirmed ? t('check.unconfirmed', { what: known.what }) : known.what
   // a version Vedette read and cannot match: what is missing is the product, never "which version it runs"
   // a reading of the version is shown under it (to confirm): the version is then not what is missing
-  const body = unmatched ? t('check.matchBody', { what: [unmatched.display, unmatched.version].filter(Boolean).join(' ') })
+  const body = notMatched ? t('check.matchBody', { what: unmatched ? [unmatched.display, unmatched.version].filter(Boolean).join(' ') : what })
     : reading ? (known.what ? t('check.knownBody', { what }) : '')
     : versionKnown ? (known.what ? t('check.versionBody', { what }) : t('check.versionBodyBare'))
     : t(`check.nothingBody.${bodyKey(kindOf(a, d.applied), hasIp(a))}`)
-  const tried = ports && !unmatched && !reading ? t('check.tried', { count: ports }) : ''
-  const label = reading ? t('check.confirmVersion') : unmatched ? t('check.pickProduct') : target.kind === 'os' && target.empty ? t('check.addOs')
+  const tried = ports && !notMatched && !reading ? t('check.tried', { count: ports }) : ''
+  const label = reading ? t('check.confirmVersion') : notMatched ? t('check.pickProduct') : target.kind === 'os' && target.empty ? t('check.addOs')
     : target.kind === 'add' && !versionKnown ? t('check.addSoftware') : target.kind === 'add' ? t('check.addFirmware') : t('check.typeVersion')
   return (
     <Notice tone={versionKnown ? 'warn' : 'off'} role="note" data-testid="check-card"

@@ -37,7 +37,7 @@ import { useOutcomeWords } from '@/components/common/ActionResult'
 import { EditButton, Identity, KindDialog, OsDialog, OsValue, ResultLine } from './IdentityEdit'
 import { focusResult, useIdentityOutcome, type IdentityOutcome } from './identityOutcome'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
-import { CheckCard, CheckedWhen, NoFindings, pageBadge, pageCheck, useCheckEnded, type AddWith } from './CheckState'
+import { CheckCard, CheckedWhen, NoFindings, pageBadge, useCheckEnded, type AddWith } from './CheckState'
 import { useScanning } from '@/features/scanning/api'
 import { factsOf, scanRefusal } from '@/features/scanning/canScan'
 import { DeviceScanning } from './DeviceScanning'
@@ -701,8 +701,8 @@ function Body() {
   const tabCount = (n: number, label: string) => ({ count: n, label, tone: 'off' as const })
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const badge = pageBadge(summary?.badge, d.risk, d.check)
-  // the check as the page words it: a version Vedette read and cannot match is never "Version unknown" (badge, card, Findings tab)
-  const check = pageCheck(d)
+  // the box's check (findings DeviceCheck): one reason for the list, this page and Home (a version no data names is not_matched)
+  const check = d.check
   // after a merge from this page: when another device was kept, this one is gone, so the page moves to the one kept
   const onMerged = (kept: string) => { if (kept !== a.id) void navigate(`/devices/${encodeURIComponent(kept)}`, { replace: true }) }
   const ip = a.ip && a.ip !== '—' ? a.ip : null

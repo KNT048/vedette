@@ -4,6 +4,7 @@ import { loadNamespaces } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { api, ApiError } from '@/lib/api'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
+import { useModuleEnabled } from '@/lib/modules'
 import type { AssetKind } from '@/lib/types'
 import type {
   AddDeviceInput, AddDeviceResult, AgentKind, AgentReport, AgentsResponse, CatalogResponse, CreateTokenResult, DeviceDetail, DevicesResponse, DeviceSourcesView,
@@ -54,8 +55,29 @@ export function useBoxCheck(id: string) {
     void qc.invalidateQueries({ queryKey: ['inventory', 'device', id] })
   } })
 }
+/** How long the source rows are read again while SNMP waits for its first read: the read after a save is immediate, so a row still
+ *  waiting after this is not going to change by itself (SNMP blocked: a lost secret, an address the scan policy refuses; or the next
+ *  scan window), and the page stops asking. Saving or checking SNMP again starts it over (useDeviceSnmpActions). */
+export const snmpWaitPoll = { ms: 120_000, since: new Map<string, number>() }
+const snmpWaitSince = snmpWaitPoll.since
+const snmpWaiting = (v: DeviceSourcesView | undefined) => !!v?.rows.some((r) => r.source === 'snmp' && r.state === 'waiting')
 export const useDeviceSourceRows = (id: string, modules: string, enabled = true) =>
-  useQuery({ queryKey: ['inventory', 'device', id, 'sources', modules], queryFn: () => api.get<DeviceSourcesView>(`/inventory/devices/${encodeURIComponent(id)}/sources`), retry: false, enabled: enabled && id !== '' })
+  useQuery({ queryKey: ['inventory', 'device', id, 'sources', modules], queryFn: () => api.get<DeviceSourcesView>(`/inventory/devices/${encodeURIComponent(id)}/sources`), retry: false, enabled: enabled && id !== '',
+    // SNMP set up and not read yet: its first read (or its failure) shows within seconds, on the Sources card and the check card alike,
+    // for a bounded time (snmpWaitPoll)
+    refetchInterval: (q) => {
+      if (q.state.status === 'error' || !snmpWaiting(q.state.data)) { snmpWaitSince.delete(id); return false }
+      const since = snmpWaitSince.get(id) ?? Date.now()
+      snmpWaitSince.set(id, since)
+      return Date.now() - since < snmpWaitPoll.ms ? checkPoll.page : false
+    } })
+/** The device's source rows (scan, SNMP, agent) and the modules behind them: the one reading of where each source stands, for the
+ *  Sources card and the check card (its SNMP line), so the two never disagree. */
+export function useSourceRows(id: string, enabled = true) {
+  const snmpOn = useModuleEnabled('sensor-active') === true
+  const agentsOn = useModuleEnabled('agent-intake') === true
+  return { q: useDeviceSourceRows(id, `${snmpOn}|${agentsOn}`, enabled), snmpOn, agentsOn }
+}
 /** The contract allows at most 80 characters in `q` (the backend answers 400 above that; the mock clips). A pasted long text is clipped here so suggestions keep working. */
 export const CATALOG_Q_MAX = 80
 export const catalogPath = (q: string) => `/inventory/catalog?q=${encodeURIComponent(q.trim().slice(0, CATALOG_Q_MAX).trim())}`
@@ -293,7 +315,8 @@ export const useDeviceSnmp = (id: string, enabled = true) =>
  *  refreshes devices too. */
 export function useDeviceSnmpActions(id: string) {
   const qc = useQueryClient()
-  const inv = () => qc.invalidateQueries({ queryKey: ['inventory'] })
+  // a save or a check starts a new wait for the first read: the rows are read again for a while (useDeviceSourceRows)
+  const inv = () => { snmpWaitSince.delete(id); return qc.invalidateQueries({ queryKey: ['inventory'] }) }
   const path = `/inventory/snmp/devices/${encodeURIComponent(id)}`
   return {
     save: useMutation({ mutationFn: (b: DeviceSnmpInput) => api.put<DeviceSnmp>(path, b), onSuccess: inv }),

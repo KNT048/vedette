@@ -25,7 +25,8 @@ import { shownKind } from './kinds'
 import { declaredSoftwareOnly, hasSourcesCard } from './nameOf'
 import { badgeOfRisk, type DeviceBadgeValue, type DeviceCheckValue } from './RiskMarker'
 import { VersionDialog } from './VersionDialog'
-import type { AppliedValue, DeviceDetail, DeviceRisk, SoftwareLine } from './types'
+import { useDeviceSnmp, useSourceRows } from './api'
+import type { AppliedValue, DeviceDetail, DeviceRisk, DeviceSourceRow, SoftwareLine } from './types'
 
 type Check = NonNullable<DeviceCheckValue>
 
@@ -205,6 +206,13 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   const can = useCan('operator')
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const mute = useCheckMute(a.id)
+  // the SNMP line reads what the Sources card shows (one reading): its SNMP row, and for an administrator the reason the box will not
+  // read the device (the Sources card's blocked line); asked only where the card can offer SNMP
+  const snmpAsk = check?.state === 'cannot_check' && !check.muted && hasIp(a) && hasSourcesCard(a)
+  const sources = useSourceRows(a.id, snmpAsk)
+  const snmpRow = sources.q.data?.rows.find((r) => r.source === 'snmp')
+  const admin = useCan('admin')
+  const snmpBlocked = useDeviceSnmp(a.id, snmpAsk && admin && sources.snmpOn && snmpRow?.state === 'waiting').data?.blocked
   if (!check) return null
   if (check.state === 'checking' && check.late) {
     return (
@@ -235,6 +243,7 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   const notMatched = check.reason === 'not_matched'
   const unmatched = notMatched ? unmatchedLine(d) : undefined
   const ways = waysOf(a, notMatched ? 'version_unknown' : check.reason, d.applied)
+  const snmp = ways.includes('snmp') ? snmpWay(snmpRow, !!snmpBlocked && snmpBlocked.reason !== 'snmp_off') : null
   const target = versionTarget(d)
   const reading = target.kind === 'os' ? target.reading : undefined
   const ports = a.services.length
@@ -275,14 +284,30 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
           {t(reading.source === 'ai' ? 'check.readingAi' : 'check.reading', { value: reading.value, source: appliedSourceWords(t, reading) })}
         </p>
       ) : null}
-      {ways.includes('snmp') || ways.includes('agent') ? (
+      {snmp || ways.includes('agent') ? (
         <p className="mt-1">
-          {ways.includes('snmp') ? <>{t('check.waySnmp')} <Link to="?tab=checks#sources" className="link">{t('check.waySnmpLink')}</Link>{ways.includes('agent') ? ' ' : ''}</> : null}
+          {snmp ? <span data-testid="check-snmp">{t(`check.snmp.${snmp}`)} <Link to="?tab=checks#sources" className="link">{t(`check.snmp.${snmp}Link`)}</Link>{ways.includes('agent') ? ' ' : ''}</span> : null}
           {ways.includes('agent') ? <>{t('check.wayAgent')} <Link to="/devices/setup?tab=agents" className="link">{t('check.wayAgentLink')}</Link></> : null}
         </p>
       ) : null}
     </Notice>
   )
+}
+
+/** What the card says of SNMP, from the device's SNMP row (the Sources card's): offer to turn it on only when the row says it is not
+ *  set up or off; once it is set up, where it stands (no read yet, the box will not read it now (`blocked`: the reason Sources shows an
+ *  administrator), not answering, or answering without a version), never "turn on SNMP" again; nothing while the row is not known
+ *  (loading, or its read failed) or says SNMP cannot work (module off, no address, the device not added). */
+export type SnmpWay = 'turnOn' | 'waiting' | 'blocked' | 'notAnswering' | 'answers'
+export function snmpWay(row: Pick<DeviceSourceRow, 'state'> | undefined, blocked = false): SnmpWay | null {
+  switch (row?.state) {
+    case 'not_set_up': case 'off': return 'turnOn'
+    case 'waiting': return blocked ? 'blocked' : 'waiting'
+    case 'waiting': return 'waiting'
+    case 'not_answering': return 'notAnswering'
+    case 'working': return 'answers'
+    default: return null
+  }
 }
 
 /** The grey card's one line, by what the device is: what would tell Vedette what runs there (a scan only with an address). */

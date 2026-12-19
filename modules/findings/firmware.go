@@ -192,7 +192,7 @@ func (in swInfo) firmwareRow(c CPE, af Affected, ver string, sib *siblings) (Tri
 	if r.IsZero() {
 		return No, false
 	}
-	if readable(ver, r) { // the generic comparison reads every bound: it decides
+	if _, noted := notedScheme(c, r, ver); noted || readable(ver, r) { // the maker's notation (notation.go) or the generic comparison decides
 		return No, false
 	}
 	return in.shapedRange(ver, r) // a notation the generic comparison does not read, in one shape: its numbers, with equal codes

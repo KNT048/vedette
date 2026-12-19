@@ -7,10 +7,9 @@ import (
 	"testing"
 )
 
-// The SPAN file net.span writes on a box whose network was not handed over goes when the network is handed over (netplan
-// holds the SPAN card from then on, and the file would still win over netplan for its card) and at --uninstall. Only a
-// plain file goes: a symlink at that name is not the host's.
-func TestInstallSh_TheSPANFileGoesAtHandOverAndUninstall(t *testing.T) {
+// The SPAN file net.span writes on a box whose network was not handed over goes at --uninstall. Only a plain file goes: a symlink
+// at that name is not the host's.
+func TestInstallSh_TheSPANFileGoesAtUninstall(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "05-vedette-span.network")
 	run := func() string {
@@ -47,12 +46,9 @@ func TestInstallSh_TheSPANFileGoesAtHandOverAndUninstall(t *testing.T) {
 		t.Fatalf("the symlink was removed: %v", err)
 	}
 
-	// The hand-over drops it only once netplan generate took the new file (a refused hand-over leaves the box as it was), and
-	// --uninstall drops it too.
-	h := installShFunc(t, "handover")
-	gen, drop := strings.Index(h, "if ! netplan generate; then"), strings.Index(h, "\tdrop_span\n")
-	if gen < 0 || drop < gen {
-		t.Fatalf("handover does not drop the SPAN file after netplan generate:\n%s", h)
+	// --uninstall drops it; the install never does (it changes nothing of the network).
+	if strings.Contains(installShFunc(t, "do_install"), "drop_span") {
+		t.Fatal("the install drops the SPAN file")
 	}
 	if !strings.Contains(installShFunc(t, "do_uninstall"), "\tdrop_span\n") {
 		t.Fatal("--uninstall does not drop the SPAN file")

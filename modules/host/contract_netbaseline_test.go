@@ -158,11 +158,11 @@ func TestContract_NetBaseline_RefusalsChangeNothing(t *testing.T) {
 	})
 }
 
-// A box agreeing only to the SPAN behaviours (consent version 1) gets no record.
+// A box that has not agreed (no consent: a package installed by hand, no earlier release) gets no record.
 func TestContract_NetBaseline_NoRecordWithoutTheConsentOfVersion2(t *testing.T) {
 	t.Parallel()
 	e := startSpan(t, func(_ *ops.Config, _ *ops.Deps) {})
-	if err := os.WriteFile(filepath.Join(e.m.State, "net-own.json"), []byte(strings.Replace(consentV2Text, `"v":2`, `"v":1`, 1)), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(e.m.State, "net-own.json"), []byte(`{"v":1,"first_start":"2026-11-09T11:00:00Z","consent":null}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	e.o.Start(context.Background(), e.h.Server)

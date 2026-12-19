@@ -62,6 +62,7 @@ type spanUpkeep struct {
 	Told        string        `json:"told,omitempty"` // status|since of the episode whose audit row was written (contested, card missing)
 	Proposal    *spanProposal `json:"proposal,omitempty"`
 	ConsentTold int           `json:"consent_told,omitempty"` // the version of the update consent whose audit row was written
+	ChangedTold string        `json:"changed_told,omitempty"` // the digest of the changed network files whose audit row was written
 }
 
 // spanProposal is the one attempt core made to set the saved card up again.
@@ -252,6 +253,7 @@ func (h *NetworkHandlers) SpanTick(ctx context.Context) error {
 	}
 	h.upkeepDown.Store(false)
 	h.noteConsent(ctx, st)
+	h.noteChanged(ctx, st)
 	if st.SpanOS == nil {
 		return nil // a box the host manages, or an older host
 	}
@@ -539,7 +541,7 @@ func (h *NetworkHandlers) noteConsent(ctx context.Context, st api.NetState) {
 	up.ConsentTold = ver
 	if err := h.db.Write(ctx, func(tx *sql.Tx) error {
 		if err := h.audit.Append(ctx, tx, audit.Entry{User: "system", Action: "network.management_on_by_update", Target: "Box network",
-			Detail: "an update made the box keep the network cards it uses set up by itself; Stop managing undoes it"}); err != nil {
+			Detail: "an update made Vedette manage this box's network; nothing in it changed"}); err != nil {
 			return err
 		}
 		return putSettingTx(ctx, tx, keyNetSpanUpkeep, up, h.now(), "system")

@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/host/api"
@@ -134,46 +136,82 @@ func (o *Ops) writeNetOwn(n netOwn) error {
 }
 
 // decideNetOwn is the consent step of Start: before the SPAN upkeep and before adoptHostPackage (which writes versions.json).
-//  1. The installer's marker says the person saw what the host does: consent by install.
+//  1. The installer's marker says the person saw what the host does: consent by install, of the version the marker holds (the
+//     current installer writes "2", an older one left it empty: version 1).
 //  2. Else proof that an earlier release ran on this box: core's database exists (core starts after the host, and no installer
 //     makes it), or versions.json names a version other than the running one (an earlier host wrote it): consent by update.
 //  3. Else none. The marker is read again at every start while consent is null, so a later installer can grant it.
+//
+// A consent of an older version is raised once: by install when the marker holds the current version (install.sh of this release
+// ran), else by update (an in-app update brought this release; core shows its notice and writes its audit row once). A raise that
+// cannot be written leaves the older consent, which keeps the SPAN behaviours.
 //
 // install.sh creates the state directory and writes its own files there before the host package is installed, so the existence of
 // that directory proves nothing.
 func (o *Ops) decideNetOwn(ctx context.Context) {
 	n, st := o.readNetOwn()
 	now := o.d.Now().UTC().Format(time.RFC3339)
+	marker := o.installConsentVersion()
 	switch st {
 	case intentBad:
 		o.log.WarnContext(ctx, "net-own.json is not a text this host reads; it is left as it is and the host sets no card through a tool it did not write")
 		return
 	case intentOK:
-		if n.Consent != nil || !o.installConsentMarked() {
+		switch {
+		case n.Consent == nil && marker > 0:
+			n.Consent = &ownConsent{V: marker, At: now, Via: api.NetConsentInstall}
+		case n.Consent == nil || n.Consent.V >= netConsentMgmtV:
 			return
 		}
-		n.Consent = &ownConsent{V: netConsentV, At: now, Via: api.NetConsentInstall}
 	default:
 		n = netOwn{V: 1, FirstStart: now}
 		switch {
-		case o.installConsentMarked():
-			n.Consent = &ownConsent{V: netConsentV, At: now, Via: api.NetConsentInstall}
+		case marker > 0:
+			n.Consent = &ownConsent{V: marker, At: now, Via: api.NetConsentInstall}
 		case o.earlierReleaseRan():
-			n.Consent = &ownConsent{V: netConsentV, At: now, Via: api.NetConsentUpdate}
+			n.Consent = &ownConsent{V: netConsentMgmtV, At: now, Via: api.NetConsentUpdate}
 		}
+	}
+	if n.Consent != nil && n.Consent.V < netConsentMgmtV {
+		via := api.NetConsentUpdate
+		if marker >= netConsentMgmtV {
+			via = api.NetConsentInstall
+		}
+		n.Consent = &ownConsent{V: netConsentMgmtV, At: now, Via: via}
 	}
 	if err := o.writeNetOwn(n); err != nil {
 		o.log.WarnContext(ctx, "could not keep the network consent", "error", err.Error())
 		return
 	}
 	if n.Consent != nil {
-		o.note(api.CmdNetSpan, "network_management_on", map[string]any{"via": n.Consent.Via})
+		o.note(api.CmdNetSpan, "network_management_on", map[string]any{"via": n.Consent.Via, "v": n.Consent.V})
 	}
 }
 
-func (o *Ops) installConsentMarked() bool {
-	st, err := os.Lstat(o.path(installConsentMarker))
-	return err == nil && st.Mode().IsRegular()
+// installConsentVersion is the consent version of the installer's marker: 0 when there is none (or it is not a regular file), 1 for
+// the empty marker of an older installer, else the number it holds, at most the version this host knows.
+func (o *Ops) installConsentVersion() int {
+	r, err := os.OpenRoot(o.path(filepath.Dir(installConsentMarker)))
+	if err != nil {
+		return 0
+	}
+	defer func() { _ = r.Close() }()
+	name := filepath.Base(installConsentMarker)
+	if lst, err := r.Lstat(name); err != nil || !lst.Mode().IsRegular() {
+		return 0
+	}
+	b, st := readNoFollow(r, name, 64)
+	if st != fileOK {
+		return 1
+	}
+	v, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	switch {
+	case err != nil || v < 1:
+		return 1
+	case v > netConsentMgmtV:
+		return netConsentMgmtV
+	}
+	return v
 }
 
 // earlierReleaseRan is the proof of rule 2.

@@ -6,7 +6,7 @@ import type {
   Account, AdminUser, AuditQuery, AuditResult, AuthOptions, GeneralSettings, GeneralView, McpState, McpTokenCreated, OidcConfig, OidcSave, PrivacyState, SetupModule, SetupPayload, SetupStatus, TermsState, TotpStart, EmailCodeSent,
   UpdateChannel, UpdatesState, MaintenanceWindow, OsRebootBody, OsRun, OsState,
   BoxBackups, BoxStatus, RestoreRun, BackupUpload, DataBackupUpload, SetupRestoreRun,
-  NetworkState, IfaceRole, ManagementBody, RestoreBody, SpanConfig, SpanStatus, NtpConfig, Connector, ConnectorInput, ConnectorTestResult,
+  NetworkState, IfaceRole, ManagementBody, RestoreBody, RecordedRestoreBody, RecordedKeepBody, SpanConfig, SpanStatus, NtpConfig, Connector, ConnectorInput, ConnectorTestResult,
 } from './types'
 
 const qs = (q: Partial<AuditQuery> & { offset?: string; limit?: string }) => {
@@ -17,7 +17,13 @@ const qs = (q: Partial<AuditQuery> & { offset?: string; limit?: string }) => {
 }
 
 // ---- initial setup ----
-export const useSetupModules = () => useQuery({ queryKey: ['core', 'setup-modules'], queryFn: () => api.get<{ modules: SetupModule[]; install: InstallKind; lan: string | null; community_relay: string }>('/core/setup/modules'), retry: false })
+export const useSetupModules = () => useQuery({ queryKey: ['core', 'setup-modules'], queryFn: () => api.get<{ modules: SetupModule[]; install: InstallKind; lan: string | null; box_network: 'changeable' | 'recorded' | 'left' | null; community_relay: string }>('/core/setup/modules'), retry: false })
+/** What Vedette does with the box's own connection, for the network step: read again every time the step shows (a slow lease at boot
+ *  can turn "waiting" into an address Box network can change), never from the cache. */
+export const useBoxNetwork = (enabled: boolean) => useQuery({
+  queryKey: ['core', 'setup-modules', 'box-network'], enabled, staleTime: 0, gcTime: 0, refetchOnMount: 'always', retry: false,
+  queryFn: async () => (await api.get<{ box_network: 'changeable' | 'recorded' | 'left' | null }>('/core/setup/modules')).box_network ?? null,
+})
 export const useSetupStatus = () => useQuery({ queryKey: ['setup'], queryFn: () => api.get<SetupStatus>('/setup') })
 export function useSubmitSetup() {
   const qc = useQueryClient()
@@ -279,6 +285,8 @@ export function useNetworkActions() {
     confirm: useMutation({ mutationFn: () => api.post<NetworkState>('/core/network/management/confirm'), onSuccess: done }),
     revert: useMutation({ mutationFn: () => api.post<NetworkState>('/core/network/management/revert'), onSuccess: done }),
     restore: useMutation({ mutationFn: (b: RestoreBody) => api.post<NetworkState>('/core/network/management/restore', b), onSuccess: done }),
+    recordedRestore: useMutation({ mutationFn: (b: RecordedRestoreBody) => api.post<NetworkState>('/core/network/recorded/restore', b), onSuccess: done }),
+    recordedKeep: useMutation({ mutationFn: (b: RecordedKeepBody) => api.post<NetworkState>('/core/network/recorded/keep', b), onSuccess: done }),
     span: useMutation({ mutationFn: (b: SpanConfig) => api.put<NetworkState>('/core/network/span', b), onSuccess: done }),
     reapply: useMutation({ mutationFn: (b?: { anyway: boolean }) => api.post<NetworkState>('/core/network/span/reapply', b), onSuccess: done }),
     release: useMutation({ mutationFn: () => api.post<NetworkState>('/core/network/span/release'), onSuccess: done }),

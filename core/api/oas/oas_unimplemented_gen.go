@@ -1169,6 +1169,31 @@ func (UnimplementedHandler) CorePostCoreNetworkNoticeDismiss(ctx context.Context
 	return r, ht.ErrNotImplemented
 }
 
+// CorePostCoreNetworkRecordedKeep implements core_post_core_network_recorded_keep operation.
+//
+// Record the box's network files as they are now (managed.changed goes away). No file of the box is
+// written. 409 change_pending while a change waits; 409 with the box's own code and sentence when the
+// files changed since the page showed them.
+//
+// POST /core/network/recorded/keep
+func (UnimplementedHandler) CorePostCoreNetworkRecordedKeep(ctx context.Context, req *CorePostCoreNetworkRecordedKeepReq) (r *CorePostCoreNetworkRecordedKeepOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CorePostCoreNetworkRecordedRestore implements core_post_core_network_recorded_restore operation.
+//
+// Write the recorded network files back (managed.changed): each edited or missing file gets its
+// recorded bytes, mode and owner, each new file is removed, and a copy of every file replaced or
+// removed stays on the box. Cloud-init settings and files in /run are never written. Nothing is
+// applied or restarted: the box uses the files from its next restart. 409 change_pending while a
+// change waits; 409 with the box's own code and sentence when it cannot (net_file_changed,
+// net_record_changed, net_restore_runtime_differs, net_backend_unsupported).
+//
+// POST /core/network/recorded/restore
+func (UnimplementedHandler) CorePostCoreNetworkRecordedRestore(ctx context.Context, req *CorePostCoreNetworkRecordedRestoreReq) (r *CorePostCoreNetworkRecordedRestoreOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CorePostCoreNetworkSpanReapply implements core_post_core_network_span_reapply operation.
 //
 // Set up the saved SPAN card on the box again now (also takes back control after the box stopped

@@ -429,7 +429,7 @@ func (o *Ops) recordBaselineAtStart(ctx context.Context) {
 		o.log.WarnContext(ctx, "could not record the network files", "error", err.Error())
 		return
 	}
-	o.note(api.CmdNetRecordedKeep, "network_recorded", map[string]any{"files": len(bl.Files), "truncated": bl.Truncated})
+	o.log.InfoContext(ctx, "recorded the network files", "files", len(bl.Files), "truncated", bl.Truncated)
 }
 
 // fillBaselineMgmt gives a record made before the box had its connection (a slow lease at boot) the connection, once: the SPAN

@@ -239,6 +239,16 @@ func (a sensorInventory) DeviceOfCard(ctx context.Context, mac string) (string, 
 	return a.inv.DeviceOfCard(ctx, mac)
 }
 
+// HandDeviceAt implements sensoractive.UPnPInventory.
+func (a sensorInventory) HandDeviceAt(ctx context.Context, ip netip.Addr) (string, error) {
+	return a.inv.HandDeviceAt(ctx, ip)
+}
+
+// LearnCard implements sensoractive.AskInventory and sensoractive.UPnPInventory.
+func (a sensorInventory) LearnCard(ctx context.Context, assetID string, ip netip.Addr, mac string) error {
+	return a.inv.LearnCard(ctx, assetID, ip, mac)
+}
+
 // UPnPPolicy implements sensoractive.UPnPInventory.
 func (a sensorInventory) UPnPPolicy(ctx context.Context, assetID string) (sensoractive.UPnPDecision, error) {
 	dec, err := a.inv.UPnPPolicy(ctx, assetID)

@@ -6,67 +6,28 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
-	"time"
 )
 
 // The policy of the UPnP description reads (sensor-active INV-47): which device the box may ask for the description its root device
 // announced, and the device of a card. The reading of the answer is upnpdesc.go's.
 
-// UPnPSettle is how long a device of unknown kind waits in the inventory before its description may be asked: the passive sources
-// (DHCP, mDNS, LLDP, WS-Discovery) usually give the kind within minutes, and a kind that is fragile then stops the request.
-const UPnPSettle = 30 * time.Minute
-
 // UPnPDecision is the answer of UPnPPolicy: whether the box may ask the device for its UPnP description now, else why not, with the
 // device's card and address of the same read.
 type UPnPDecision struct {
 	Allowed bool
-	// Reason: "" when allowed; "settling" (kind unknown, under UPnPSettle in the inventory) and "suggestions_off" are waits (the request
-	// may come later); every other is the scope's reason (box, ignored, no_ip, not_local, excluded, turned_off, by_hand,
-	// address_doubt, agent_address) or "fragile", "never", "no_card".
+	// Reason: "" when allowed; "suggestions_off" is a wait (the request may come later); every other is the scope's reason (box,
+	// ignored, no_ip, not_local, excluded, turned_off, address_doubt, agent_address) or "never", "no_card", "ask_off", "not_printer".
 	Reason string
 	MAC    string
 	IP     netip.Addr
 }
 
-// UPnPPolicy decides whether sensor-active may ask a device for its UPnP description: a device known by its card, with a local address
-// that is not the box's or a decoy's, not ignored, not excluded, whose network scan no person turned off or set to never, not added by
-// hand (unless a person turned its network scan on), whose address is not in doubt, and that is not fragile (a person's mark, or a
-// kind of the fragile kinds). A device of unknown kind waits UPnPSettle in the inventory. Suggestions off refuse it (nothing would
-// read the answer). The LAN ranges, the active-scanning switch and the scan window do not apply: the request follows the device's
-// own announcement on the box's own network (sensor-active INV-3's discovery exception).
-//
-// An admin's ask switch (INV-70) comes first: off refuses, on lets a fragile device or one of unknown kind be asked; the default is the
-// rule above (AskPolicy with reader upnp).
+// UPnPPolicy decides whether sensor-active may ask a device for its UPnP description: AskPolicy with reader upnp (INV-70). Reading a
+// device's firmware is no scan: a fragile device and one of unknown kind are read too, at most once a day, unless an admin turned it off
+// for the device. The request follows the device's own announcement on the box's own network (sensor-active INV-3's exception).
 func (s *Service) UPnPPolicy(ctx context.Context, assetID string) (UPnPDecision, error) {
 	d, err := s.AskPolicy(ctx, assetID, ReaderUPnP)
 	return UPnPDecision(d), err
-}
-
-// decideUPnP is UPnPPolicy's rule over the device row: settled is the first_seen a device of unknown kind must be at or before.
-func decideUPnP(f scanFacts, st Settings, box []netip.Addr, mac, firstSeen string, suggestions bool, settled string) UPnPDecision {
-	d := UPnPDecision{MAC: mac, IP: f.addr}
-	sc := ScopeOf(f, st, box)
-	switch sc.Reason {
-	case ScopeInsideNetwork, ScopeIncluded, ScopeIncludedInside, ScopeOutside:
-	default:
-		d.Reason = sc.Reason // the box, ignored, no or a non-local address, excluded, turned off, by hand, in doubt
-		return d
-	}
-	switch {
-	case mac == "":
-		d.Reason = "no_card"
-	case f.fragile:
-		d.Reason = "fragile"
-	case f.regular == "never":
-		d.Reason = "never"
-	case f.kind == "unknown" && firstSeen > settled:
-		d.Reason = "settling"
-	case !suggestions:
-		d.Reason = "suggestions_off"
-	default:
-		d.Allowed = true
-	}
-	return d
 }
 
 // DeviceOfCard is the device that has the card mac (its own card, or one of its cards), and the address the inventory bound to that

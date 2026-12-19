@@ -25,17 +25,17 @@ import (
 // UPnP device descriptions (INV-47). A device on the box's own network announces over SSDP where its UPnP description is; the passive
 // sensor hands core the LOCATION of a root device that names the sender's own address (sensor-passive INV-14), and this module
 // decides whether the box asks for it. It is the second step of the discovery the box already does on its LAN (the SSDP search the
-// network listener sends), not a scan: it is not bound to the scan window or the active-scanning switch (INV-3's discovery
-// exception). Its own gate, read when the LOCATION arrives and again right before each job:
+// network listener sends), not a scan: it is not bound to the scan window (INV-3's discovery exception), but network discovery off
+// for the box stops it (the inventory's UPnPPolicy says scanning_off). Its own gate, read when the LOCATION arrives and again right before each job:
 //
 //   - the network listener (LAN discovery, the switch that governs the SSDP search) and this module are on, and suggestions are on
 //     (nothing else reads the answer);
 //   - the device is known by the card that announced, and the inventory's address of that card is the announced one;
 //   - the inventory's UPnPPolicy allows it: never the box or a decoy, an ignored or excluded device, a device whose network scan a
-//     person turned off or set to never, one added by hand, one whose address is in doubt, and never a fragile device (a person's
-//     mark or a fragile kind); a device of unknown kind only once it has been in the inventory 30 minutes;
+//     person turned off or set to never, one whose address is in doubt, one an admin turned off; a fragile device and one of unknown
+//     kind are read too (reading the firmware is no scan, inventory INV-70);
 //   - at most upnpPerHour GETs an hour for the whole box (counted from the probe log), one a day per device, and a device whose
-//     announcement did not change is asked again only after upnpRefresh; a failed GET waits a day, a third failure in a row a week.
+//     announcement did not change is asked again only after upnpRefresh (a day); a failed GET waits a day, a third failure in a row a week.
 //
 // Every GET writes a probe row (shape upnp, no path) and every batch one audit row; the LOCATION is kept only until it is asked (or
 // 7 days), never logged and never in the API. What the device's document said reaches the inventory as one says row of kind
@@ -44,7 +44,7 @@ import (
 const (
 	upnpPerHour   = 60
 	upnpDayFloor  = 24 * time.Hour
-	upnpRefresh   = 7 * 24 * time.Hour
+	upnpRefresh   = 24 * time.Hour // a device's firmware is read once a day (decision of 19/12), never more
 	upnpPendTTL   = 7 * 24 * time.Hour
 	upnpBackoff   = 24 * time.Hour
 	upnpPause     = 7 * 24 * time.Hour
@@ -58,8 +58,13 @@ const (
 type UPnPInventory interface {
 	// DeviceOfCard is the device that has the card mac and the address the inventory bound to it ("" when no device has the card).
 	DeviceOfCard(ctx context.Context, mac string) (id string, ip netip.Addr, err error)
-	// UPnPPolicy decides whether the box may ask the device for its description now.
+	// UPnPPolicy decides whether the box may ask the device for its description now. A decision with no card is a device a person added
+	// by hand: the read learns its card.
 	UPnPPolicy(ctx context.Context, assetID string) (UPnPDecision, error)
+	// HandDeviceAt is the device a person added by hand at exactly ip with no card yet ("" when none).
+	HandDeviceAt(ctx context.Context, ip netip.Addr) (string, error)
+	// LearnCard gives a device added by hand with no card the card its address answered from; an error when the inventory refuses it.
+	LearnCard(ctx context.Context, assetID string, ip netip.Addr, mac string) error
 }
 
 // UPnPDecision is the inventory's answer: allowed, or the reason it is not (UPnPWait* reasons keep the LOCATION for later), with the
@@ -168,6 +173,12 @@ func (s *Service) RecordLocations(ctx context.Context, locs []observe.Location) 
 		if err != nil {
 			return err
 		}
+		if id == "" { // a device a person added by hand at the address, whose card is not known yet: the read learns it
+			if id, err = s.upnpInv.HandDeviceAt(ctx, l.IP); err != nil {
+				return err
+			}
+			ip = l.IP
+		}
 		switch {
 		case id == "":
 			s.upnpStats.not("unknown_card", 1)
@@ -181,7 +192,9 @@ func (s *Service) RecordLocations(ctx context.Context, locs []observe.Location) 
 			return err
 		}
 		keep := d.Allowed || d.Reason == UPnPWaitSettling || d.Reason == UPnPWaitSuggestions
-		if !keep || d.MAC != l.MAC || d.IP != l.IP {
+		// no card in the decision: a device added by hand; the worker sends nothing unless the ARP table gives the address the
+		// announcement's card, and that card becomes the device's (LearnCard) once it answers
+		if !keep || (d.MAC != l.MAC && d.MAC != "") || d.IP != l.IP {
 			s.upnpStats.not(cmp.Or(d.Reason, "moved"), 1)
 			if err := s.heard(ctx, id, l, now); err != nil {
 				return err
@@ -253,6 +266,7 @@ type upnpRow struct {
 	id, mac, url, key string
 	ip                netip.Addr
 	failures          int
+	learn             bool // a device added by hand with no card yet: mac is the announcement's, its own once it answers
 	// the state before the job, put back only when the job never reached a worker
 	lastGet, outcome, nextAt sql.NullString
 }
@@ -296,7 +310,7 @@ func (s *Service) UPnPRound(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if !d.Allowed || d.MAC != r.mac || d.IP != r.ip { // changed since the announcement: marked fragile, excluded, moved, ...
+		if !d.Allowed || (d.MAC != r.mac && d.MAC != "") || d.IP != r.ip { // changed since the announcement: marked fragile, excluded, moved, ...
 			reason := d.Reason
 			if d.Allowed {
 				reason = "moved"
@@ -317,6 +331,7 @@ func (s *Service) UPnPRound(ctx context.Context) error {
 			continue
 		}
 		targets = append(targets, sensorlink.UPnPTarget{IP: loc.IP.String(), MAC: r.mac, Scheme: loc.Scheme, Port: loc.Port, Path: loc.Path})
+		r.learn = d.MAC == ""
 		rows = append(rows, r)
 	}
 	if len(targets) == 0 {
@@ -426,6 +441,12 @@ func (s *Service) upnpJob(ctx context.Context, targets []sensorlink.UPnPTarget, 
 		text := ""
 		if a.Outcome == sensorlink.UPnPOK && a.Desc != nil {
 			text = upnpText(*a.Desc)
+		}
+		if a.Outcome == sensorlink.UPnPOK && r.learn { // the worker sent the GET only to the announcement's card: it becomes the device's
+			if err := s.upnpInv.LearnCard(wctx, r.id, r.ip, r.mac); err != nil {
+				s.log.WarnContext(wctx, "sensoractive: the card a device added by hand answered from was not taken; its description is not kept", "device", r.id, "error", err)
+				text = ""
+			}
 		}
 		if err := s.fetched(wctx, r, a.Outcome, now); err != nil { // one device's write never loses the others' answers
 			s.log.WarnContext(wctx, "sensoractive: the state of a UPnP description read was not kept", "device", r.id, "error", err)

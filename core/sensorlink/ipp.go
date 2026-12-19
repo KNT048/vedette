@@ -11,7 +11,7 @@ import (
 
 // The printer's own answer to the printing protocol's question (sensor-protocol.md 6.5). Before a computer prints, it asks the printer
 // about itself with one IPP Get-Printer-Attributes request (RFC 8011 4.2.5); the scan worker sends that same request, for four
-// attributes, to a printer an admin allowed (inventory INV-70), and returns only its maker, its model and its firmware version. No port,
+// attributes, to every printer whose firmware read an admin did not turn off (inventory INV-70), and returns only its maker, its model and its firmware version. No port,
 // path or scheme is on the wire: the worker always asks port 631, path /ipp/print, plain first.
 
 // KindIPP is the job kind that asks printers about themselves (sent only to a worker whose heartbeat says ipp).
@@ -35,14 +35,17 @@ type IPPJob struct {
 }
 
 // IPPTarget is one printer: its address and the card it must be (the worker refuses to send when the address is not the card's on its
-// own network).
+// own network). Learn is a printer a person added by hand whose card is not known yet: MAC is empty, and the worker takes the card the
+// kernel's ARP table gives the address (an entry it holds, else the one the connect's own ARP resolve makes) before a byte of the
+// request, asks over that card only, and says which it was (IPPAnswer.MAC).
 type IPPTarget struct {
-	IP  string `json:"ip"`
-	MAC string `json:"mac"`
+	IP    string `json:"ip"`
+	MAC   string `json:"mac"`
+	Learn bool   `json:"learn,omitempty"`
 }
 
 // CheckIPPJob is the grammar of an ipp job, the same for core before it dispatches and for the worker before it sends anything:
-// 1..MaxIPPTargets targets of distinct canonical IPv4 addresses, each with a unicast MAC.
+// 1..MaxIPPTargets targets of distinct canonical IPv4 addresses, each with a unicast MAC, or with none when it learns its card.
 func CheckIPPJob(j *IPPJob) error {
 	if j == nil {
 		return invalid("ipp job")
@@ -56,7 +59,7 @@ func CheckIPPJob(j *IPPJob) error {
 		if err != nil || !a.Is4() || a.String() != t.IP || seen[t.IP] {
 			return invalid("ipp target")
 		}
-		if !ValidMAC(t.MAC) || t.MAC == "00:00:00:00:00:00" || groupMAC(t.MAC) {
+		if (t.Learn && t.MAC != "") || (!t.Learn && !unicastMAC(t.MAC)) {
 			return invalid("ipp target")
 		}
 		seen[t.IP] = true
@@ -97,6 +100,14 @@ type IPPAnswer struct {
 	Maker    string `json:"maker,omitempty"`
 	Model    string `json:"model,omitempty"`
 	Firmware string `json:"firmware,omitempty"`
+	// MAC is the card the ARP table gave the address of a target that learns its card (IPPTarget.Learn), the one the request went to;
+	// empty otherwise and when nothing was sent.
+	MAC string `json:"mac,omitempty"`
+}
+
+// unicastMAC says m is a MAC of the wire's form that names one card (not all zeros, not a group address).
+func unicastMAC(m string) bool {
+	return ValidMAC(m) && m != "00:00:00:00:00:00" && !groupMAC(m)
 }
 
 // ippVersionRE is what a firmware version must look like (with a digit as well): a token, never a phrase.
@@ -188,6 +199,9 @@ func CleanIPPAnswer(a IPPAnswer) IPPAnswer {
 	}
 	if a.Outcome == IPPOK && a.Firmware == "" {
 		a.Outcome = IPPNoFirmware
+	}
+	if !answered || !unicastMAC(a.MAC) {
+		a.MAC = ""
 	}
 	return a
 }

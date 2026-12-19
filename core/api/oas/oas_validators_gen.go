@@ -106525,13 +106525,15 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemState) Validate() error {
 		return nil
 	case "listener_off":
 		return nil
-	case "not_on":
-		return nil
 	case "no_version":
 		return nil
 	case "not_asked":
 		return nil
 	case "not_on_link":
+		return nil
+	case "upnp_only":
+		return nil
+	case "upnp_read":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -106627,6 +106629,10 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) Validate() error {
 	case "never":
 		return nil
 	case "not_printer":
+		return nil
+	case "scanning_off":
+		return nil
+	case "suggestions_off":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -114737,13 +114743,15 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemState) Validate() error {
 		return nil
 	case "listener_off":
 		return nil
-	case "not_on":
-		return nil
 	case "no_version":
 		return nil
 	case "not_asked":
 		return nil
 	case "not_on_link":
+		return nil
+	case "upnp_only":
+		return nil
+	case "upnp_read":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -114839,6 +114847,10 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) Validate() error {
 	case "never":
 		return nil
 	case "not_printer":
+		return nil
+	case "scanning_off":
+		return nil
+	case "suggestions_off":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

@@ -16,7 +16,7 @@ import (
 // MNDP announcement on its vendor's card) is a software line of the device like any other (core/productid ReadStatement): it has an
 // id, a history, findings and a fix, and no reader needs a made-up software row for it. Its reading has the instance "os" and the
 // source of the statement (snmp, ask for the device's answer to the box's question, or passive for an announcement). Vedette's own
-// SNMP read of the device's address always counts; then the device's answer to a question an admin let the box ask it (readAsked: its
+// SNMP read of the device's address always counts; then the device's answer to the box's firmware read (readAsked: its
 // own firmware only, the lowest within askSpan); an announcement only when neither reads one, as announcedOS reads it (the card a sighting confirmed at the device's address,
 // ip_mac, INV-64, is that OS vendor's; the lowest version announced within a day of the newest). When the device's own agent reports
 // another OS, the agent's reading wins and the statement is no line. While a person's OS stands (INV-41), it replaces the statement:

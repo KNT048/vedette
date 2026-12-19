@@ -248,7 +248,10 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
     if (target.kind === 'add') onAdd({ seed: target.seed || undefined, maker: target.maker, version: unmatched ? target.version : undefined, purpose: unmatched ? 'match' : versionKnown ? 'firmware' : 'software' })
     else onEdit(target)
   }
-  const known = knownAs(d)
+  // one line waits for its version while the page shows another version (a line's, or the OS's): the card names that line, never the
+  // device, whose version the page does show ("Known: FortiGate 60F. Missing: which version it runs" next to FortiOS 7.2)
+  const waiting = target.kind === 'line' && (a.software.some((s) => s.id !== target.sw.id && !s.not_installed && hasVersion(s.version ?? '')) || hasVersion(a.os?.value ?? ''))
+  const known = waiting ? { what: target.sw.display, unconfirmed: false } : knownAs(d)
   const what = known.unconfirmed ? t('check.unconfirmed', { what: known.what }) : known.what
   // a version Vedette read and cannot match: what is missing is the product, never "which version it runs"
   // a reading of the version is shown under it (to confirm): the version is then not what is missing

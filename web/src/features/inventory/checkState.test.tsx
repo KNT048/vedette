@@ -180,6 +180,22 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     await expectNoA11yViolations()
   })
 
+  it('one line waits for its version while another has one: the card names that line, never the device, and Type the version opens it', async () => {
+    const user = userEvent.setup()
+    const FW = dev({ id: 'a-chk-fw', ip: '192.0.2.17', mac: '70:4c:a5:00:10:17', hostname: 'FW-EDGE', kind: 'firewall', vendor: obs('Fortinet'), model: obs('FortiGate 60F'),
+      software: [{ ...line('s-chk-fos', 'FortiOS', '7.2.5'), vendor: 'Fortinet', product: 'FortiOS' }, { ...line('s-chk-ems', 'FortiClient EMS', null), vendor: 'Fortinet', product: 'FortiClient EMS' }] })
+    assetsStore.update((l) => [...l, FW])
+    const real = await get<Record<string, unknown>>(`/inventory/devices/${FW.id}`)
+    // the box: a line waits for its version, so the device cannot be checked (whatever its other lines found)
+    server.use(http.get(`${location.origin}/api/v1/inventory/devices/${FW.id}`, () => HttpResponse.json({ ...real, check: { state: 'cannot_check', checked_at: now, late: false, muted: false, reason: 'version_unknown' } })))
+    renderApp(`/devices/${FW.id}`, { role: 'operator' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    expect(card).toHaveTextContent('Known: FortiClient EMS. Missing: which version it runs.')
+    expect(card).not.toHaveTextContent('FortiGate 60F')
+    await user.click(within(card).getByRole('button', { name: 'Type the version' }))
+    expect(await screen.findByRole('dialog', undefined, T)).toHaveTextContent('FortiClient EMS')
+  })
+
   it('a device that cannot be checked and has CVEs to review: never "No open findings"; the not-checked state and the review link', async () => {
     const nvr = (await get<{ items: DeviceRow[] }>('/inventory/devices')).items.find((d) => d.check?.state === 'cannot_check' && d.risk?.code === 'possible')!
     renderApp(`/devices/${nvr.id}`, { role: 'operator' })

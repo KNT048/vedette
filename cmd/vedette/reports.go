@@ -94,7 +94,7 @@ func (a reportsInventory) Devices(ctx context.Context) ([]reports.Device, error)
 		if d.IgnoredAt != nil {
 			continue // A device a person ignored is in no count of the Devices page, so in none of a report
 		}
-		r := reports.Device{ID: d.ID, Name: deviceLabel(d), IP: d.IP, Kind: d.Kind, Approved: d.Approved, Fragile: d.Fragile, Box: d.IsBox}
+		r := reports.Device{ID: d.ID, Name: deviceLabel(d), IP: d.IP, Kind: d.Kind, Approved: d.Approved, Brief: d.State == inventory.DeviceSeen, Fragile: d.Fragile, Box: d.IsBox}
 		if ck, ok := checks[d.ID]; ok && ck.State == findings.CheckCannotCheck && !ck.Muted {
 			r.CannotCheck = true
 		}

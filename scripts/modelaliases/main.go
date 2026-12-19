@@ -46,14 +46,15 @@ func main() {
 	in := flag.String("in", "", "read this local nvdcpe-2.0.tar.gz instead of downloading it")
 	out := flag.String("out", "content/catalog/model-aliases.json", "file to write")
 	namesOut := flag.String("names-out", "content/cpenames/products.tsv.gz", "product name list to write (empty: none)")
+	devicesOut := flag.String("devices-out", "content/catalog/device-products.json", "picker rows of the products the aliases name (empty: none)")
 	flag.Parse()
-	if err := run(*in, *out, *namesOut); err != nil {
+	if err := run(*in, *out, *namesOut, *devicesOut); err != nil {
 		fmt.Fprintln(os.Stderr, "modelaliases:", err)
 		os.Exit(1)
 	}
 }
 
-func run(in, out, namesOut string) error {
+func run(in, out, namesOut, devicesOut string) error {
 	var raw []byte
 	var err error
 	source := dictURL
@@ -90,6 +91,11 @@ func run(in, out, namesOut string) error {
 	}
 	if err := os.WriteFile(out, b.Bytes(), 0o644); err != nil { //nolint:gosec // a committed data file, read by everyone
 		return err
+	}
+	if devicesOut != "" {
+		if err := writeDeviceProducts(devicesOut, deviceProducts(names, aliases), source, hex.EncodeToString(sum[:]), stamp); err != nil {
+			return err
+		}
 	}
 	if namesOut == "" {
 		return nil
@@ -259,6 +265,8 @@ var (
 	versionRE   = regexp.MustCompile(`(?i)^(v|ver|version|rev|revision|build|fw|r)?\s*[0-9][0-9a-z.\-_ ]*$`)
 	firmwareEnd = regexp.MustCompile(`[ _-]*firmware$`)
 	wordsRE     = regexp.MustCompile(`[^a-z0-9]+`)
+	// trailingVersionRE is a release a title ends with ("Firmware 1.75", "5.1.12"): the picker names the product, not one release of it.
+	trailingVersionRE = regexp.MustCompile(`(?i)(\s+(firmware|software))?\s+v?[0-9][0-9a-z._-]*$`)
 )
 
 // build is the aliases of names, "vendor|token" -> the product's stem, and how many tokens were dropped for naming two stems.
@@ -336,4 +344,117 @@ func abbreviates(alias string, words []string) bool {
 		}
 	}
 	return false
+}
+
+// deviceRow is one row of device-products.json, in the shape of content/catalog/curated.json (read by the same code on both sides of the
+// product picker): the product a short model name stands for, so a person who types "iLO 4" finds it though no exploited list names it.
+type deviceRow struct {
+	Display     string `json:"display"`
+	Category    string `json:"category"`
+	Kind        string `json:"kind"`
+	Vendor      string `json:"vendor"`
+	Product     string `json:"product"`
+	Aliases     string `json:"aliases"`
+	VersionHint string `json:"version_hint"`
+}
+
+// deviceProductsFile is device-products.json.
+type deviceProductsFile struct {
+	About           string      `json:"_about"`
+	Source          string      `json:"source"`
+	SourceSHA256    string      `json:"source_sha256"`
+	SourceTimestamp string      `json:"source_timestamp"`
+	Rows            []deviceRow `json:"rows"`
+}
+
+// kindWords say what a device is from the words of its title; the first row that matches wins. A wrong guess is fixed on the device page.
+var kindWords = []struct {
+	re   *regexp.Regexp
+	kind string
+}{
+	{regexp.MustCompile(`(?i)lights-out|remote access controller|\bbmc\b|\bipmi\b|management (card|controller)`), "bmc"},
+	{regexp.MustCompile(`(?i)firewall`), "firewall"},
+	{regexp.MustCompile(`(?i)secure access|\bvpn\b`), "vpn_gateway"},
+	{regexp.MustCompile(`(?i)router|route switch|dream machine`), "router"},
+	{regexp.MustCompile(`(?i)\bswitch`), "switch"},
+	{regexp.MustCompile(`(?i)access point|wireless`), "ap"},
+}
+
+// deviceProducts is one row for each product an alias names ("hp|ilo4" -> HP's Integrated Lights-Out 4): the dictionary name of that
+// stem that is firmware (part o) before hardware, the one with the shortest title when several (the plain name before its versioned
+// ones), and the alias as its title writes it ("iLO 4"). Sorted by display, so the same input gives the same file.
+func deviceProducts(names []name, aliases map[string]string) []deviceRow {
+	var rows []deviceRow
+	for _, key := range slices.Sorted(maps.Keys(aliases)) {
+		maker, tok, _ := strings.Cut(key, "|")
+		var best *name
+		bestTitle := ""
+		for i := range names {
+			n := &names[i]
+			if productid.ModelAliasMaker(n.vendor) != maker || productid.WithoutKind(productid.Norm(n.product)) != aliases[key] {
+				continue
+			}
+			title := ""
+			for _, t := range n.titles {
+				t = trailingVersionRE.ReplaceAllString(strings.TrimSpace(t), "")
+				if !strings.Contains(productid.Norm(t), aliases[key]) { // a title that names another product (a typo of the dictionary) is no name of this one
+					continue
+				}
+				for _, m := range parenRE.FindAllStringSubmatch(t, -1) {
+					if productid.Norm(m[1]) == tok && (title == "" || len(t) < len(title)) {
+						title = t
+					}
+				}
+			}
+			if title == "" {
+				continue
+			}
+			if best == nil || n.part == "o" && best.part != "o" || n.part == best.part && len(title) < len(bestTitle) ||
+				n.part == best.part && len(title) == len(bestTitle) && n.product < best.product {
+				best, bestTitle = n, title
+			}
+		}
+		if best == nil {
+			continue
+		}
+		raw := ""
+		for _, m := range parenRE.FindAllStringSubmatch(bestTitle, -1) {
+			if productid.Norm(m[1]) == tok {
+				raw = strings.TrimSpace(m[1])
+			}
+		}
+		display := strings.Join(strings.Fields(bestTitle), " ")
+		kind, category := "network", "Network device"
+		for _, k := range kindWords {
+			if k.re.MatchString(display) {
+				kind = k.kind
+				break
+			}
+		}
+		if kind == "bmc" {
+			category = "Server management"
+		}
+		rows = append(rows, deviceRow{Display: display, Category: category, Kind: kind, Vendor: best.vendor, Product: strings.ReplaceAll(best.product, `\`, ""),
+			Aliases: raw + ", " + tok, VersionHint: "The firmware version shown on the device's own web page or its About screen."})
+	}
+	slices.SortFunc(rows, func(a, b deviceRow) int { return strings.Compare(a.Display+"|"+a.Product, b.Display+"|"+b.Product) })
+	return rows
+}
+
+// writeDeviceProducts writes device-products.json.
+func writeDeviceProducts(out string, rows []deviceRow, source, sha, stamp string) error {
+	f := deviceProductsFile{
+		About: "The products the short model names of model-aliases.json stand for, in the shape of curated.json, so the product picker finds a device " +
+			"by the name it states (\"iLO 4\") whether or not an exploited list names it (scripts/modelaliases, `make model-aliases`). NVD data is " +
+			"public domain; this product uses NVD data but is not endorsed or certified by the NVD.",
+		Source: source, SourceSHA256: sha, SourceTimestamp: stamp, Rows: rows,
+	}
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(f); err != nil {
+		return err
+	}
+	return os.WriteFile(out, b.Bytes(), 0o644) //nolint:gosec // a committed data file, read by everyone
 }

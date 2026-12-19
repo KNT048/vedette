@@ -219,13 +219,14 @@ export const usePossibleCounts = (device: string | undefined, enabled = true) =>
   useQuery({ queryKey: model('possible', 'counts', device ?? ''), enabled, queryFn: () => api.get<PossibleList>(`/findings/possible${qs({ device, limit: 1 })}`), select: (d) => d.counts, refetchInterval: keptPoll })
 /** The CVE rows Needs review lists for these counts (its state chips together): the possible CVEs with the AI's suggestions among them,
  *  those reported only for an older build, those waiting for the distribution (the ones the distribution is still triaging as one line
- *  per release, their exploited CVEs one by one) and those an update their line already needs covers.
+ *  per release, their exploited CVEs one by one), those an update their line already needs covers, and one item per line with no version.
  *  The tab's badge on Findings and on a device page is this number, so it never says less than the list below it shows. */
 export const reviewRows = (c: PossibleCounts) => {
   // the items a count line stands for are one row (a line per distribution and release); the exploited ones, and the other waiting items, are rows of their own
   const inLines = c.distro_waiting.reduce((n, g) => n + g.rows, 0)
   const lines = c.distro_waiting.filter((g) => g.rows > 0).length
-  return c.possible + c.older_build + c.deferred + (c.distro_pending - inLines) + lines
+  // a line with no version is one item, whatever the CVEs its version would decide
+  return c.possible + c.older_build + c.deferred + (c.distro_pending - inLines) + lines + c.version_waiting.length
 }
 /** Whether a check can run and how the last one stands; read again every 2 s while one runs. */
 export const usePossibleCheck = (enabled = true) =>

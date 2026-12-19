@@ -229,7 +229,7 @@ func TestPossible_DistributionSilenceIsCountedApart(t *testing.T) {
 	if c.Possible != 2 || c.DistroPending != 3 || c.DistroPendingExploited != 1 || c.Causes[CauseDistroSilent] != 0 {
 		t.Errorf("counts %+v, want 2 possible, 3 waiting for the distribution (1 exploited), none of them a cause of possible", c)
 	}
-	main, older := possibleByDevice(items)
+	main, older, _ := possibleByDevice(items)
 	if main["d-1"] != 0 || main["d-2"] != 2 || len(older) != 0 {
 		t.Errorf("badge counts %v %v, want d-2: 2 and nothing for d-1", main, older)
 	}

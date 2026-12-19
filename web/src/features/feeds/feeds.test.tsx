@@ -648,7 +648,7 @@ describe('feeds: CVE page agrees with the findings (KF-CVEPAGE)', () => {
     const brief = briefOfVuln({ cve: 'CVE-2026-123158', vendor: 'OpenBSD', product: 'OpenSSH', name: 'n', description: 'd', required_action: 'a', links: [], date_added: '2026-11-09', due_date: null, ransomware: false, epss: null, epss_7d_ago: null, has_template: false }, null)
     server.use(http.get('*/api/v1/feeds/cve/:id', () => HttpResponse.json({ ...brief, matched: [], not_affected: 2 })))
     renderApp('/cve/CVE-2026-123158')
-    expect(await screen.findByText('2 devices run this product but are not affected: Vedette checked their platform (see their findings).')).toBeInTheDocument()
+    expect(await screen.findByText('2 devices run this product but are not affected: Vedette checked their version or platform (see their findings).')).toBeInTheDocument()
     expect(screen.queryByText('No matching devices found')).toBeNull()
   })
 })

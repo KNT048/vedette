@@ -2148,8 +2148,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   starts a device that has a finding or a question as checked at its last change, so an upgraded box shows none as checking. The
   state is `waiting_data` (never matched, before the first load of the exploited list: `Config.DataReady`), `checking` (an event of
   the `findings.match` reader still asks a match, `Config.WaitingSince`, its last match failed, or it was never matched; late after
-  two passes that matched something: `CheckLateAfter`), `cannot_check` (matched, nothing readable: reason `version_unknown` when a model, software or
-  OS is known, else `nothing_known`) or `checked`. A device a line of which waits
+  two passes that matched something: `CheckLateAfter`), `cannot_check` (matched, nothing readable: reason `not_matched` when a version was read, every software
+  line having one or, with no line, an OS the device, its agent, SNMP or a person states with one, but it reached no entry of the data
+  (`fnd_device_check.known` 2, read at the match; `TestDeviceCheck_CheckedNeedsAVersionedLineThatReachedTheCatalogue`); `version_unknown`
+  when a model, software or OS is known without a version; else `nothing_known`) or `checked`. A device a line of which waits
   for its version (P-1) is `cannot_check`, `version_unknown`, even when another line was checked; its marker can be hidden as any, and
   the next match keeps it hidden while a line still waits. The badge (`DeviceStatusOf`) orders findings (never hidden by a check that is slow
   or stuck: `check.state` says checking beside them), checking, possible, cannot_check; the two new codes are API output only and no stored column holds them. A person can hide the `cannot_check` marker (`MuteCheck`, light:

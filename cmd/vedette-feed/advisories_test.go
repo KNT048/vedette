@@ -79,11 +79,11 @@ func TestCSAFFacts_ReadsTheProductTreeAndStatuses(t *testing.T) {
 	}
 	got := factsSet(facts)
 	want := []string{
-		"CVE-2026-90031 example|gateway firmware >= 2.0, < 2.81",        // the CPE names the product as NVD does
-		"CVE-2026-90031 exampleelectric|example os 10.2.9", // an exact affected version is that version alone:
-		"CVE-2026-90031 exampleelectric|example os 11.1.2", // the versions between it and a fix are not stated
-		"CVE-2026-90031 exampleelectric|switch x204-2 < 5.2.6",          // a range: its bounds, "V" dropped
-		"CVE-2026-90031 exampleelectric|switch x208 >= 4.0, < 4.5",      // an open range ends at the vendor_fix's release
+		"CVE-2026-90031 example|gateway firmware >= 2.0, < 2.81",   // the CPE names the product as NVD does
+		"CVE-2026-90031 exampleelectric|example os 10.2.9",         // an exact affected version is that version alone:
+		"CVE-2026-90031 exampleelectric|example os 11.1.2",         // the versions between it and a fix are not stated
+		"CVE-2026-90031 exampleelectric|switch x204-2 < 5.2.6",     // a range: its bounds, "V" dropped
+		"CVE-2026-90031 exampleelectric|switch x208 >= 4.0, < 4.5", // an open range ends at the vendor_fix's release
 	}
 	slices.Sort(want)
 	if !slices.Equal(got, want) {

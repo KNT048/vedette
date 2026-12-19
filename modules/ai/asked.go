@@ -146,6 +146,7 @@ func adminRearm(ctx context.Context, tx *sql.Tx, jobs []Job, now time.Time) erro
 	}
 	ts := store.FormatTS(now.UTC())
 	if len(kinds) > 0 {
+		//nolint:gosec // G202: only "?" placeholders are joined; every value stays a bound parameter
 		if _, err := tx.ExecContext(ctx, `UPDATE ai_asked SET next_at = ? WHERE state = 'failed' AND fail = ? AND (next_at IS NULL OR next_at > ?) AND kind IN (?`+
 			strings.Repeat(", ?", len(kinds)-1)+`)`, append([]any{ts, failRequest, ts}, kinds...)...); err != nil {
 			return fmt.Errorf("ai: mark the refused questions of the changed jobs: %w", err)

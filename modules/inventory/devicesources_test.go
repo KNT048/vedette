@@ -48,7 +48,7 @@ func TestDeviceSources_ThreeRowsDecidedOnTheServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Rows) != 3 || v.Only != nil {
+	if len(v.Rows) != 4 || v.Rows[3].Source != inventory.RowAsk || v.Only != nil { // the fourth: reading its firmware (INV-70)
 		t.Fatalf("rows %+v only %v", v.Rows, v.Only)
 	}
 	type want struct{ source, state, dot, sw, action string }
@@ -112,6 +112,9 @@ func TestDeviceSources_ThreeRowsDecidedOnTheServer(t *testing.T) {
 		}
 		if dev == box && (v.Rows[2].State != "reporting" || str(v.Rows[2].Agent) != "box" || v.Rows[2].Action != nil || v.Rows[2].Switch != nil) {
 			t.Errorf("the box's agent row: %+v", v.Rows[2])
+		}
+		if dev == box && len(v.Rows) != 3 { // the box reads its own packages: no firmware read row
+			t.Errorf("the box's rows: %+v", v.Rows)
 		}
 	}
 	if _, err := e.svc.DeviceSources(ctx, "a-missing"); !errors.Is(err, inventory.ErrNotFound) {

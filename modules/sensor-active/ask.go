@@ -21,13 +21,13 @@ import (
 // (inventory INV-70; reading the firmware is no scan, so the fragile rule does not apply to it): the box asks it the question every
 // computer asks before it prints (one IPP Get-Printer-Attributes, sensor-protocol.md 6.5) and keeps its maker, its model
 // and its firmware version as the device's own word (observations of source ask, never a kind or a service). Like the UPnP description
-// read (INV-47) it is the box asking a device on its own network about itself, not a scan: not bound to the scan window or the
-// active-scanning switch (INV-3's exception), and governed by the network listener's switch. Its gate, read every round and again for
+// read (INV-47) it is the box asking a device on its own network about itself, not a scan: not bound to the scan window (INV-3's
+// exception), governed by the network listener's switch, and stopped by network discovery off for the box (the policy's scanning_off). Its gate, read every round and again for
 // each device right before the job:
 //
 //   - this module and the network listener are on, an inventory that knows the rules and a worker that said ipp;
 //   - the inventory's AskPolicy allows it: every refusal of the scope (box, ignored, excluded, no or a non-local address, network scan
-//     turned off, address in doubt), no card, set to never, the admin's switch off, not a printer;
+//     turned off, address in doubt), network discovery off for the box, no card, set to never, the admin's switch off, not a printer;
 //   - at most askPerHour questions an hour for the whole box (counted from the probe log), one a day per device; a failure waits a day,
 //     the third in a row a week.
 //

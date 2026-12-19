@@ -93,6 +93,7 @@ func TestUPnPDescriptionDropsAValueRedactionWouldChange(t *testing.T) {
 func okUPnPSettings(e *env, excl ...string) {
 	e.t.Helper()
 	in := okSettings("192.168.30.0/24")
+	in.Active.Enabled, in.ScopeConfirmed = true, true
 	in.Active.Exclusions = excl
 	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
 		e.t.Fatal(err)
@@ -100,7 +101,7 @@ func okUPnPSettings(e *env, excl ...string) {
 }
 
 // The box asks a device for its description when it is not excluded, not ignored, not set to never and its network scan is not turned
-// off, fragile or not, of a known kind or not; the scan switch, the scope commitment and the window do not matter.
+// off, fragile or not, of a known kind or not, while network scanning is on; the window does not matter.
 func TestUPnPPolicy(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -144,6 +145,15 @@ func TestUPnPPolicy(t *testing.T) {
 	}
 	if d, _ := e.svc.UPnPPolicy(e.ctx(), plain); d.Allowed || d.Reason != "suggestions_off" {
 		t.Errorf("suggestions off: %+v", d)
+	}
+	if err := e.svc.SetRecogEnabled(e.ctx(), admin, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", okSettings("192.168.30.0/24")); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := e.svc.UPnPPolicy(e.ctx(), camera); d.Allowed || d.Reason != "scanning_off" {
+		t.Errorf("network scanning off: %+v", d)
 	}
 	// the device of a card, and the address the inventory bound to it
 	if id, ip, err := e.svc.DeviceOfCard(e.ctx(), "52:54:00:76:6F:10"); err != nil || id != plain || ip.String() != "192.168.30.10" {

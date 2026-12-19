@@ -31,7 +31,7 @@
     "what": {
       "snmp": "Read-only questions to the device, with the community or v3 user set up on it here: maker, model and firmware version, as the device states them. For switches, routers, printers and firewalls.",
       "agent": "osquery on the machine (or Wazuh) sends its installed software with exact versions. For PCs and servers; on network gear SNMP reads the firmware version. When the machine gets a new address, its reports stay on this device.",
-      "ask": "Once a day the box asks this printer the question every computer asks before it prints (IPP) and reads only its maker, model and firmware version, and it reads the UPnP description the printer announces, if any. This is on by default: it is not a scan, nothing is changed on the printer and it stays fragile. Turn it off to stop both reads for this printer."
+      "ask": "Once a day the box reads the UPnP description this device announces, if any, and, for a printer, asks it the question every computer asks before it prints (IPP); it keeps only the maker, model and firmware version. This is on by default while network discovery and the network listener are on: it is not a scan, nothing is changed on the device and a fragile device stays fragile. Turn it off to stop both reads for this device."
     },
     "agentKind": {
       "osquery": "osquery",
@@ -73,6 +73,8 @@
       "answered": "Answers: firmware {{version}}",
       "not_asked": "Not asked: {{why}}",
       "not_on_link": "Not on the box's network",
+      "upnp_only": "Reads its UPnP description, if it announces one",
+      "upnp_read": "Read its UPnP description",
       "certChangedHint": "Can't connect: the box's certificate changed (a reinstall or a data purge) and this agent still trusts the old one. Install it again."
     },
     "only": {
@@ -97,7 +99,9 @@
       "agent_address": "only its agent says it is at this address",
       "no_card": "its network card (MAC) is not known yet",
       "never": "it is set to never be scanned",
-      "not_printer": "it is not a printer"
+      "not_printer": "it is not a printer",
+      "scanning_off": "network discovery is off for the box",
+      "suggestions_off": "suggestions are off, so nothing would read its UPnP description"
     },
     "action": {
       "approve": "Add device",
@@ -114,7 +118,7 @@
     "toggle": {
       "snmp": "SNMP reads of this device",
       "agent": "Agent data of this device",
-      "ask": "Read this printer's firmware once a day"
+      "ask": "Read this device's firmware once a day"
     },
     "meaning": {
       "snmp": {
@@ -126,8 +130,8 @@
         "off": "Off: the agent's data of this device is refused and its readings do not count. Turning it on takes them again."
       },
       "ask": {
-        "on": "On (the default): once a day the box reads this printer's maker, model and firmware version (IPP, port 631) and the UPnP description it announces, if any, while the network listener is on. It stays fragile and is not scanned.",
-        "off": "Off: the box does not read this printer's firmware, over IPP or UPnP."
+        "on": "On (the default): once a day the box reads the UPnP description this device announces, if any, and a printer's maker, model and firmware version (IPP, port 631), while network discovery and the network listener are on. It stays fragile and is not scanned.",
+        "off": "Off: the box does not read this device's firmware, over IPP or UPnP."
       }
     },
     "saved": {
@@ -248,14 +252,15 @@
     "mutedNoticeBody": "Vedette still checks it as soon as a version or software arrives.",
     "unmute": "Show again",
     "ask": {
-      "off": "An admin turned off the firmware read of this printer.",
+      "off": "An admin turned off the firmware read of this device.",
       "offLink": "Firmware read",
       "listenerOff": "Reading its firmware needs the network listener, which is off.",
       "listenerOffLink": "Turn it on",
-      "waiting": "The box reads this printer's firmware version within a minute, then once a day.",
+      "waiting": "The box reads this printer's firmware version soon, then once a day.",
       "notAnswering": "The printer did not answer the box's question.",
       "noVersion": "The printer answered, but stated no firmware version Vedette can read.",
-      "notAsked": "The box does not read this printer's firmware: {{why}}.",
+      "notAsked": "The box does not read this device's firmware: {{why}}.",
+      "scanningOffLink": "Turn on network discovery",
       "notOnLink": "The box reads only printers on its own network, and this printer's address is not on it."
     }
   },
@@ -962,6 +967,8 @@
           "ignored_one": "{{count}} not asked: ignored", "ignored_other": "{{count}} not asked: ignored",
           "settling_one": "{{count}} waiting: type not known for 30 minutes yet", "settling_other": "{{count}} waiting: type not known for 30 minutes yet",
           "suggestions_off_one": "{{count}} not asked: suggestions are off", "suggestions_off_other": "{{count}} not asked: suggestions are off",
+          "scanning_off_one": "{{count}} not asked: network discovery off", "scanning_off_other": "{{count}} not asked: network discovery off",
+          "ask_off_one": "{{count}} not asked: firmware read turned off", "ask_off_other": "{{count}} not asked: firmware read turned off",
           "unknown_card_one": "{{count}} not asked: device not known yet", "unknown_card_other": "{{count}} not asked: device not known yet",
           "ip_mismatch_one": "{{count}} not asked: address is not the device's", "ip_mismatch_other": "{{count}} not asked: address is not the device's",
           "rate_one": "{{count}} rounds held by the hourly limit", "rate_other": "{{count}} rounds held by the hourly limit",

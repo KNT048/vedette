@@ -28,8 +28,11 @@ const (
 const (
 	AskReasonOff        = "ask_off"     // an admin turned reading the device's firmware off
 	AskReasonNotPrinter = "not_printer" // the IPP read is only for a printer
-	AskReasonNever      = "never"
-	AskReasonNoCard     = "no_card"
+	// AskReasonScanningOff: an admin turned network scanning off for the box (Settings.Active.Enabled): it sends devices no frame of its
+	// own, so no firmware read either.
+	AskReasonScanningOff = "scanning_off"
+	AskReasonNever       = "never"
+	AskReasonNoCard      = "no_card"
 )
 
 // AskDecision is the answer of AskPolicy: whether the box may ask the device now, else why not, with the device's card and address of
@@ -43,11 +46,11 @@ type AskDecision struct {
 
 // AskPolicy decides whether sensor-active may read a device's firmware with reader now (INV-70), in this order: every refusal of the
 // scope but "added by hand" (the box or a decoy, ignored, no or a non-local address, excluded, its network scan turned off, its address
-// in doubt, an agent's address); no card (the worker sends nothing unless the ARP table gives the address to that card); set to never be
-// scanned (a person's explicit "never"); the admin's switch off (every reader); then the IPP read for a printer kind, and the UPnP
-// description while suggestions are on (nothing else reads it), whether the device is fragile or its kind still unknown. The LAN ranges,
-// the active-scanning switch and the scan window do not apply (sensor-active INV-3's exception); the network listener's switch is
-// sensor-active's gate.
+// in doubt, an agent's address); network scanning turned off for the box (an admin asked for no frames to devices); no card (the
+// worker sends nothing unless the ARP table gives the address to that card); set to never be scanned (a person's explicit "never"); the
+// admin's switch off (every reader); then the IPP read for a printer kind, and the UPnP description while suggestions are on (nothing
+// else reads it), whether the device is fragile or its kind still unknown. The LAN ranges
+// and the scan window do not apply (sensor-active INV-3's exception); the network listener's switch is sensor-active's gate.
 func (s *Service) AskPolicy(ctx context.Context, assetID, reader string) (AskDecision, error) {
 	if reader != ReaderIPP && reader != ReaderUPnP {
 		return AskDecision{}, fmt.Errorf("inventory: unknown reader %q", reader)
@@ -85,6 +88,8 @@ func decideAsk(f scanFacts, st Settings, box []netip.Addr, mac string, suggestio
 		return d
 	}
 	switch {
+	case !st.Active.Enabled:
+		d.Reason = AskReasonScanningOff
 	case mac == "":
 		d.Reason = AskReasonNoCard
 	case f.regular == "never":

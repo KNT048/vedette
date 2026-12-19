@@ -326,9 +326,11 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   )
 }
 
-/** The card's line about reading a printer's firmware, from its Sources card's ask row. The box reads it by default, once a day; the
- *  line says where that stands (not read yet, answered without a version, not answering, not on the box's network, why the rules do
- *  not let it read, the network listener off with a link to its switch, an admin turned it off) and offers nothing to click. */
+/** The card's line about reading a device's firmware, from its Sources card's ask row. The box reads it by default, once a day (a
+ *  printer over IPP, any device's UPnP description); the line says where a printer's read stands (not read yet, answered without a
+ *  version, not answering, not on the box's network) and, for any device, why the rules do not let it read (network discovery off with
+ *  a link to its switch), the network listener off with a link to its switch, or that an admin turned it off. A device that is not a
+ *  printer has no line while its UPnP description is read. */
 export function AskLine({ row }: { row: DeviceSourceRow }) {
   const { t } = useTranslation('inventory')
   const line = (text: string) => <p className="mt-1" data-testid="check-ask">{text}</p>
@@ -340,7 +342,9 @@ export function AskLine({ row }: { row: DeviceSourceRow }) {
     case 'not_answering': return line(t('check.ask.notAnswering'))
     case 'no_version': return line(t('check.ask.noVersion'))
     // the rules will not let the box read it: say why
-    case 'not_asked': return row.why ? line(t('check.ask.notAsked', { why: t(`sources.askWhy.${row.why}`) })) : null
+    case 'not_asked':
+      if (row.why === 'scanning_off') return <p className="mt-1" data-testid="check-ask">{t('check.ask.notAsked', { why: t('sources.askWhy.scanning_off') })} <Link to="/scans?tab=engines" className="link">{t('check.ask.scanningOffLink')}</Link></p>
+      return row.why ? line(t('check.ask.notAsked', { why: t(`sources.askWhy.${row.why}`) })) : null
     case 'not_on_link': return line(t('check.ask.notOnLink'))
     default: return null
   }

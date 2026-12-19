@@ -5,10 +5,11 @@ import { renderApp } from '@/test/render'
 import { assetsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import type { Asset } from '@/lib/types'
 import { checkMuted, checkWindow } from '@/features/findings/checkMocks'
-import { ensureBox, metaStore } from './mocks'
+import { ensureBox, metaStore, settingsStore } from './mocks'
 
-// A printer Vedette cannot check: its check card offers to read its firmware version over IPP (an administrator's switch), says when
-// the network listener is off instead of offering a read that cannot go out, and says where the read stands once allowed.
+// A printer Vedette cannot check: the box reads its firmware version over IPP by default; its check card says where the read stands,
+// says why when the network listener or network discovery is off (with a link to that switch), and every device the box reads has the
+// administrator's off switch on its Sources.
 vi.setConfig({ testTimeout: 30_000 })
 const T = { timeout: 5000 }
 const now = new Date().toISOString()
@@ -20,6 +21,7 @@ const PRN: Asset = {
 
 const setModule = (id: string, enabled: boolean) => modulesStore.update((l) => l.map((m) => (m.id === id ? { ...m, enabled } : m)))
 let was: Record<string, boolean> = {}
+let discovery = true
 
 beforeEach(() => {
   ensureBox()
@@ -31,27 +33,33 @@ beforeEach(() => {
   was = Object.fromEntries(modulesStore.get().map((m) => [m.id, m.enabled]))
   setModule('sensor-active', true)
   setModule('sensor-passive', true)
+  discovery = settingsStore.get().active.enabled
+  settingsStore.update((s) => ({ ...s, active: { ...s.active, enabled: true } }))
 })
-afterEach(() => { for (const [id, on] of Object.entries(was)) setModule(id, on) })
+afterEach(() => {
+  for (const [id, on] of Object.entries(was)) setModule(id, on)
+  settingsStore.update((s) => ({ ...s, active: { ...s.active, enabled: discovery } }))
+  assetsStore.update((l) => l.filter((a) => a.id !== PRN.id))
+})
 
 describe('the check card of a printer: reading its firmware version', () => {
   it('a printer is read by default: the card says so and offers nothing to click', async () => {
     renderApp(`/devices/${PRN.id}`, { role: 'admin' })
     const card = await screen.findByTestId('check-card', undefined, T)
-    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box reads this printer\'s firmware version within a minute, then once a day.'), T)
+    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box reads this printer\'s firmware version soon, then once a day.'), T)
     expect(within(card).queryByRole('button', { name: /allow/i })).toBeNull()
   })
 
   it('an admin turns it off on the Sources row; the card then says so and links to that switch', async () => {
     const user = userEvent.setup()
     renderApp(`/devices/${PRN.id}?tab=checks`, { role: 'admin' })
-    const sw = await screen.findByRole('switch', { name: 'Read this printer\'s firmware once a day' }, T)
+    const sw = await screen.findByRole('switch', { name: 'Read this device\'s firmware once a day' }, T)
     expect(sw).toBeChecked()
     await user.click(sw)
     await waitFor(() => expect(metaStore.get()[PRN.id]?.ask_source).toBe('off'), T)
     renderApp(`/devices/${PRN.id}`, { role: 'admin' })
     const card = await screen.findByTestId('check-card', undefined, T)
-    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('An admin turned off the firmware read of this printer.'), T)
+    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('An admin turned off the firmware read of this device.'), T)
   })
 
   it('with the network listener off: the card says why and links to its switch', async () => {
@@ -66,7 +74,7 @@ describe('the check card of a printer: reading its firmware version', () => {
     metaStore.update((m) => ({ ...m, [PRN.id]: { ...m[PRN.id], regular_scan: 'never' } }))
     renderApp(`/devices/${PRN.id}`, { role: 'admin' })
     const card = await screen.findByTestId('check-card', undefined, T)
-    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box does not read this printer\'s firmware: it is set to never be scanned.'), T)
+    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box does not read this device\'s firmware: it is set to never be scanned.'), T)
   })
 
   it('a device that is not a printer has no such line', async () => {
@@ -75,5 +83,32 @@ describe('the check card of a printer: reading its firmware version', () => {
     const card = await screen.findByTestId('check-card', undefined, T)
     await new Promise((r) => setTimeout(r, 300))
     expect(within(card).queryByTestId('check-ask')).toBeNull()
+  })
+
+  it('with network discovery off: the card says the box does not read it and links to that switch', async () => {
+    settingsStore.update((s) => ({ ...s, active: { ...s.active, enabled: false } }))
+    renderApp(`/devices/${PRN.id}`, { role: 'admin' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box does not read this device\'s firmware: network discovery is off for the box.'), T)
+    expect(within(card).getByRole('link', { name: 'Turn on network discovery' })).toHaveAttribute('href', '/scans?tab=engines')
+  })
+
+  it('a device that is not a printer has the Firmware read row with the admin\'s off switch (its UPnP description)', async () => {
+    const user = userEvent.setup()
+    assetsStore.update((l) => l.map((a) => (a.id === PRN.id ? { ...a, kind: 'camera' } : a)))
+    renderApp(`/devices/${PRN.id}?tab=checks`, { role: 'admin' })
+    const sw = await screen.findByRole('switch', { name: 'Read this device\'s firmware once a day' }, T)
+    const row = sw.closest('li')!
+    expect(row).toHaveAttribute('data-source', 'ask')
+    expect(row).toHaveTextContent('Reads its UPnP description, if it announces one')
+    expect(sw).toBeChecked()
+    await user.click(sw)
+    await waitFor(() => expect(metaStore.get()[PRN.id]?.ask_source).toBe('off'), T)
+  })
+
+  it('a viewer sees the switch locked', async () => {
+    assetsStore.update((l) => l.map((a) => (a.id === PRN.id ? { ...a, kind: 'camera' } : a)))
+    renderApp(`/devices/${PRN.id}?tab=checks`, { role: 'viewer' })
+    expect(await screen.findByRole('switch', { name: 'Read this device\'s firmware once a day' }, T)).toBeDisabled()
   })
 })

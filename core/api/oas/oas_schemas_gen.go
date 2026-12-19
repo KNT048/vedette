@@ -194093,8 +194093,8 @@ type InventoryGetInventoryDevicesIDSourcesOK struct {
 	// What feeds the device when none of the rows does: passive = only heard on the network ("Seen
 	// passively"), manual = only what a person entered ("Added by hand"); null otherwise.
 	Only NilInventoryGetInventoryDevicesIDSourcesOKOnly `json:"only"`
-	// Scan, snmp, agent, in this order, and a fourth, ask, for a device whose type acts as a printer
-	// (asking it about itself, INV-70).
+	// Scan, snmp, agent, in this order, and a fourth, ask, for every device but the box (reading its
+	// firmware, INV-70).
 	Rows []InventoryGetInventoryDevicesIDSourcesOKRowsItem `json:"rows"`
 }
 
@@ -194192,32 +194192,35 @@ type InventoryGetInventoryDevicesIDSourcesOKRowsItem struct {
 	// absent otherwise.
 	Said   OptNilString                                          `json:"said"`
 	Source InventoryGetInventoryDevicesIDSourcesOKRowsItemSource `json:"source"`
-	// Ask row (a printer: the box reads its maker, model and firmware version by default, once a day): off
-	// = an admin turned it off; not_asked = the rules will not let the box ask it, whatever the switch
-	// says (why says which); not_on_link = its address is not on a network of the box's own cards, so the
+	// Ask row (every device but the box: by default, once a day, the box reads a printer's maker, model
+	// and firmware version over IPP and the UPnP description any device announces): off = an admin turned
+	// it off (both reads); not_asked = the rules will not let the box ask it, whatever the switch says
+	// (why says which); not_on_link = its address is not on a network of the box's own cards, so the
 	// question was not sent; listener_off = the network listener (whose switch governs every question the
 	// box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it
-	// is); waiting = not read yet (the next read is within a minute, then once a day); working = it
-	// answered with a firmware version; no_version = it answered without a firmware version the box can
-	// read; not_answering = the last question got no answer. module_off: the module behind the source is
-	// off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source
-	// off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's;
-	// snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP
-	// reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last
-	// SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports
-	// on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet:
-	// an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents
-	// list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent
-	// reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never
-	// sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of
-	// this device pins a certificate authority the box no longer has (a reinstall or a data purge made a
-	// new one), so it cannot report until it is installed again: the box heard it refuse the certificate
-	// within the last two hours (refused), or the osquery agent has been silent since before the box's
-	// certificate authority began; the button is show_setup (the token exists) or create_token.
-	// unavailable: the module could not say just now. box: the Vedette box itself, which reads its own
-	// packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person
-	// ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no
-	// button).
+	// is); waiting = not read yet (the next read is soon, then once a day); working = it answered with a
+	// firmware version; no_version = it answered without a firmware version the box can read;
+	// not_answering = the last question got no answer; upnp_only = a device that is not a printer: the box
+	// reads the UPnP description it announces, once a day, and none was read yet; upnp_read = a device
+	// that is not a printer: its UPnP description was read (last_at: the last time). module_off: the
+	// module behind the source is off. no_address: the device has no address to send to (scan, snmp). off:
+	// a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check
+	// is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP
+	// answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this
+	// device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the
+	// device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the
+	// box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its
+	// own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was
+	// made for this device and no agent reads it yet; off = a person turned the agent off for this device.
+	// never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took
+	// over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a
+	// reinstall or a data purge made a new one), so it cannot report until it is installed again: the box
+	// heard it refuse the certificate within the last two hours (refused), or the osquery agent has been
+	// silent since before the box's certificate authority began; the button is show_setup (the token
+	// exists) or create_token. unavailable: the module could not say just now. box: the Vedette box
+	// itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no
+	// button). ignored: a person ignored the device: the box does not scan or read it until they stop
+	// ignoring it (no switch, no button).
 	State InventoryGetInventoryDevicesIDSourcesOKRowsItemState `json:"state"`
 	// The person's switch of this source for this device (PUT /inventory/devices/{id}/sources); null when
 	// the row has none: SNMP before it is set up, an agent row with no agent (unless it is off), the box
@@ -194228,8 +194231,9 @@ type InventoryGetInventoryDevicesIDSourcesOKRowsItem struct {
 	// when the token is made); administrators only (the tokens list is theirs): null for the other roles,
 	// and on the other rows.
 	Token NilInventoryGetInventoryDevicesIDSourcesOKRowsItemToken `json:"token"`
-	// Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to
-	// never be scanned, not a printer); null or absent otherwise.
+	// Ask row of state not_asked: why the box will not ask it (the scope's reason, network scanning turned
+	// off for the box, no card known, set to never be scanned, not a printer, suggestions off: nothing
+	// would read a UPnP description); null or absent otherwise.
 	Why OptNilInventoryGetInventoryDevicesIDSourcesOKRowsItemWhy `json:"why"`
 }
 
@@ -194666,32 +194670,35 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemSource) UnmarshalText(da
 	}
 }
 
-// Ask row (a printer: the box reads its maker, model and firmware version by default, once a day): off
-// = an admin turned it off; not_asked = the rules will not let the box ask it, whatever the switch
-// says (why says which); not_on_link = its address is not on a network of the box's own cards, so the
+// Ask row (every device but the box: by default, once a day, the box reads a printer's maker, model
+// and firmware version over IPP and the UPnP description any device announces): off = an admin turned
+// it off (both reads); not_asked = the rules will not let the box ask it, whatever the switch says
+// (why says which); not_on_link = its address is not on a network of the box's own cards, so the
 // question was not sent; listener_off = the network listener (whose switch governs every question the
 // box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it
-// is); waiting = not read yet (the next read is within a minute, then once a day); working = it
-// answered with a firmware version; no_version = it answered without a firmware version the box can
-// read; not_answering = the last question got no answer. module_off: the module behind the source is
-// off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source
-// off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's;
-// snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP
-// reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last
-// SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports
-// on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet:
-// an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents
-// list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent
-// reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never
-// sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of
-// this device pins a certificate authority the box no longer has (a reinstall or a data purge made a
-// new one), so it cannot report until it is installed again: the box heard it refuse the certificate
-// within the last two hours (refused), or the osquery agent has been silent since before the box's
-// certificate authority began; the button is show_setup (the token exists) or create_token.
-// unavailable: the module could not say just now. box: the Vedette box itself, which reads its own
-// packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person
-// ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no
-// button).
+// is); waiting = not read yet (the next read is soon, then once a day); working = it answered with a
+// firmware version; no_version = it answered without a firmware version the box can read;
+// not_answering = the last question got no answer; upnp_only = a device that is not a printer: the box
+// reads the UPnP description it announces, once a day, and none was read yet; upnp_read = a device
+// that is not a printer: its UPnP description was read (last_at: the last time). module_off: the
+// module behind the source is off. no_address: the device has no address to send to (scan, snmp). off:
+// a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check
+// is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP
+// answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this
+// device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the
+// device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the
+// box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its
+// own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was
+// made for this device and no agent reads it yet; off = a person turned the agent off for this device.
+// never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took
+// over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a
+// reinstall or a data purge made a new one), so it cannot report until it is installed again: the box
+// heard it refuse the certificate within the last two hours (refused), or the osquery agent has been
+// silent since before the box's certificate authority began; the button is show_setup (the token
+// exists) or create_token. unavailable: the module could not say just now. box: the Vedette box
+// itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no
+// button). ignored: a person ignored the device: the box does not scan or read it until they stop
+// ignoring it (no switch, no button).
 type InventoryGetInventoryDevicesIDSourcesOKRowsItemState string
 
 const (
@@ -194716,6 +194723,8 @@ const (
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion     InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "no_version"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked      InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "not_asked"
 	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink     InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "not_on_link"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpOnly      InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "upnp_only"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpRead      InventoryGetInventoryDevicesIDSourcesOKRowsItemState = "upnp_read"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDSourcesOKRowsItemState values.
@@ -194742,6 +194751,8 @@ func (InventoryGetInventoryDevicesIDSourcesOKRowsItemState) AllValues() []Invent
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNoVersion,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpOnly,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpRead,
 	}
 }
 
@@ -194789,6 +194800,10 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemState) MarshalText() ([]b
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotAsked:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpOnly:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpRead:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -194860,6 +194875,12 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemState) UnmarshalText(dat
 		return nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateNotOnLink
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpOnly:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpOnly
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpRead:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemStateUpnpRead
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -195062,18 +195083,20 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemTokenKind) UnmarshalText
 type InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy string
 
 const (
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox          InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "box"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored      InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "ignored"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP         InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "no_ip"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal     InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "not_local"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded     InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "excluded"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff    InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "turned_off"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand       InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "by_hand"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "address_doubt"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "agent_address"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard       InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "no_card"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever        InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "never"
-	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter   InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "not_printer"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyBox            InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "box"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyIgnored        InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "ignored"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoIP           InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "no_ip"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotLocal       InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "not_local"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyExcluded       InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "excluded"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyTurnedOff      InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "turned_off"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyByHand         InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "by_hand"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAddressDoubt   InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "address_doubt"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyAgentAddress   InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "agent_address"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard         InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "no_card"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever          InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "never"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter     InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "not_printer"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyScanningOff    InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "scanning_off"
+	InventoryGetInventoryDevicesIDSourcesOKRowsItemWhySuggestionsOff InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy = "suggestions_off"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy values.
@@ -195091,6 +195114,8 @@ func (InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) AllValues() []Inventor
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNoCard,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever,
 		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyScanningOff,
+		InventoryGetInventoryDevicesIDSourcesOKRowsItemWhySuggestionsOff,
 	}
 }
 
@@ -195120,6 +195145,10 @@ func (s InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) MarshalText() ([]byt
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNever:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyScanningOff:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhySuggestionsOff:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -195164,6 +195193,12 @@ func (s *InventoryGetInventoryDevicesIDSourcesOKRowsItemWhy) UnmarshalText(data 
 		return nil
 	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter:
 		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyNotPrinter
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyScanningOff:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhyScanningOff
+		return nil
+	case InventoryGetInventoryDevicesIDSourcesOKRowsItemWhySuggestionsOff:
+		*s = InventoryGetInventoryDevicesIDSourcesOKRowsItemWhySuggestionsOff
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -207765,8 +207800,8 @@ type InventoryPostInventoryBoxCheckOK struct {
 	Only NilInventoryPostInventoryBoxCheckOKOnly `json:"only"`
 	// What came of the write for the findings of the devices it changed.
 	Outcome OptOutcome `json:"outcome"`
-	// Scan, snmp, agent, in this order, and a fourth, ask, for a device whose type acts as a printer
-	// (asking it about itself, INV-70).
+	// Scan, snmp, agent, in this order, and a fourth, ask, for every device but the box (reading its
+	// firmware, INV-70).
 	Rows []InventoryPostInventoryBoxCheckOKRowsItem `json:"rows"`
 }
 
@@ -207874,32 +207909,35 @@ type InventoryPostInventoryBoxCheckOKRowsItem struct {
 	// absent otherwise.
 	Said   OptNilString                                   `json:"said"`
 	Source InventoryPostInventoryBoxCheckOKRowsItemSource `json:"source"`
-	// Ask row (a printer: the box reads its maker, model and firmware version by default, once a day): off
-	// = an admin turned it off; not_asked = the rules will not let the box ask it, whatever the switch
-	// says (why says which); not_on_link = its address is not on a network of the box's own cards, so the
+	// Ask row (every device but the box: by default, once a day, the box reads a printer's maker, model
+	// and firmware version over IPP and the UPnP description any device announces): off = an admin turned
+	// it off (both reads); not_asked = the rules will not let the box ask it, whatever the switch says
+	// (why says which); not_on_link = its address is not on a network of the box's own cards, so the
 	// question was not sent; listener_off = the network listener (whose switch governs every question the
 	// box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it
-	// is); waiting = not read yet (the next read is within a minute, then once a day); working = it
-	// answered with a firmware version; no_version = it answered without a firmware version the box can
-	// read; not_answering = the last question got no answer. module_off: the module behind the source is
-	// off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source
-	// off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's;
-	// snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP
-	// reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last
-	// SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports
-	// on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet:
-	// an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents
-	// list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent
-	// reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never
-	// sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of
-	// this device pins a certificate authority the box no longer has (a reinstall or a data purge made a
-	// new one), so it cannot report until it is installed again: the box heard it refuse the certificate
-	// within the last two hours (refused), or the osquery agent has been silent since before the box's
-	// certificate authority began; the button is show_setup (the token exists) or create_token.
-	// unavailable: the module could not say just now. box: the Vedette box itself, which reads its own
-	// packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person
-	// ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no
-	// button).
+	// is); waiting = not read yet (the next read is soon, then once a day); working = it answered with a
+	// firmware version; no_version = it answered without a firmware version the box can read;
+	// not_answering = the last question got no answer; upnp_only = a device that is not a printer: the box
+	// reads the UPnP description it announces, once a day, and none was read yet; upnp_read = a device
+	// that is not a printer: its UPnP description was read (last_at: the last time). module_off: the
+	// module behind the source is off. no_address: the device has no address to send to (scan, snmp). off:
+	// a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check
+	// is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP
+	// answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this
+	// device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the
+	// device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the
+	// box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its
+	// own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was
+	// made for this device and no agent reads it yet; off = a person turned the agent off for this device.
+	// never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took
+	// over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a
+	// reinstall or a data purge made a new one), so it cannot report until it is installed again: the box
+	// heard it refuse the certificate within the last two hours (refused), or the osquery agent has been
+	// silent since before the box's certificate authority began; the button is show_setup (the token
+	// exists) or create_token. unavailable: the module could not say just now. box: the Vedette box
+	// itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no
+	// button). ignored: a person ignored the device: the box does not scan or read it until they stop
+	// ignoring it (no switch, no button).
 	State InventoryPostInventoryBoxCheckOKRowsItemState `json:"state"`
 	// The person's switch of this source for this device (PUT /inventory/devices/{id}/sources); null when
 	// the row has none: SNMP before it is set up, an agent row with no agent (unless it is off), the box
@@ -207910,8 +207948,9 @@ type InventoryPostInventoryBoxCheckOKRowsItem struct {
 	// when the token is made); administrators only (the tokens list is theirs): null for the other roles,
 	// and on the other rows.
 	Token NilInventoryPostInventoryBoxCheckOKRowsItemToken `json:"token"`
-	// Ask row of state not_asked: why the box will not ask it (the scope's reason, no card known, set to
-	// never be scanned, not a printer); null or absent otherwise.
+	// Ask row of state not_asked: why the box will not ask it (the scope's reason, network scanning turned
+	// off for the box, no card known, set to never be scanned, not a printer, suggestions off: nothing
+	// would read a UPnP description); null or absent otherwise.
 	Why OptNilInventoryPostInventoryBoxCheckOKRowsItemWhy `json:"why"`
 }
 
@@ -208348,32 +208387,35 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemSource) UnmarshalText(data []by
 	}
 }
 
-// Ask row (a printer: the box reads its maker, model and firmware version by default, once a day): off
-// = an admin turned it off; not_asked = the rules will not let the box ask it, whatever the switch
-// says (why says which); not_on_link = its address is not on a network of the box's own cards, so the
+// Ask row (every device but the box: by default, once a day, the box reads a printer's maker, model
+// and firmware version over IPP and the UPnP description any device announces): off = an admin turned
+// it off (both reads); not_asked = the rules will not let the box ask it, whatever the switch says
+// (why says which); not_on_link = its address is not on a network of the box's own cards, so the
 // question was not sent; listener_off = the network listener (whose switch governs every question the
 // box asks devices) is off, so nothing is sent whatever the switch says (the switch is shown as it
-// is); waiting = not read yet (the next read is within a minute, then once a day); working = it
-// answered with a firmware version; no_version = it answered without a firmware version the box can
-// read; not_answering = the last question got no answer. module_off: the module behind the source is
-// off. no_address: the device has no address to send to (scan, snmp). off: a person turned the source
-// off for this device. waiting: on, nothing read yet (scan: the first check is the next scan window's;
-// snmp: set up, no read yet). working: the scan read the device, or SNMP answers. not_approved: SNMP
-// reads approved devices only. not_set_up: no SNMP settings for this device. not_answering: the last
-// SNMP read got no answer. none: no agent of this box reads the device. reporting: the agent reports
-// on its rhythm (osquery by its own calls, Wazuh by its pull, the box by its own hourly list). quiet:
-// an agent (osquery or Wazuh) silent for more than three of its own rhythm (rhythm_s of the agents
-// list), the same rule everywhere. Agent row: waiting = a token was made for this device and no agent
-// reads it yet; off = a person turned the agent off for this device. never_reported: enrolled, never
-// sent its data. replaced: a newer enrolment of the same machine took over. cert_changed: the agent of
-// this device pins a certificate authority the box no longer has (a reinstall or a data purge made a
-// new one), so it cannot report until it is installed again: the box heard it refuse the certificate
-// within the last two hours (refused), or the osquery agent has been silent since before the box's
-// certificate authority began; the button is show_setup (the token exists) or create_token.
-// unavailable: the module could not say just now. box: the Vedette box itself, which reads its own
-// packages and ports and is not scanned or read over SNMP (no switch, no button). ignored: a person
-// ignored the device: the box does not scan or read it until they stop ignoring it (no switch, no
-// button).
+// is); waiting = not read yet (the next read is soon, then once a day); working = it answered with a
+// firmware version; no_version = it answered without a firmware version the box can read;
+// not_answering = the last question got no answer; upnp_only = a device that is not a printer: the box
+// reads the UPnP description it announces, once a day, and none was read yet; upnp_read = a device
+// that is not a printer: its UPnP description was read (last_at: the last time). module_off: the
+// module behind the source is off. no_address: the device has no address to send to (scan, snmp). off:
+// a person turned the source off for this device. waiting: on, nothing read yet (scan: the first check
+// is the next scan window's; snmp: set up, no read yet). working: the scan read the device, or SNMP
+// answers. not_approved: SNMP reads approved devices only. not_set_up: no SNMP settings for this
+// device. not_answering: the last SNMP read got no answer. none: no agent of this box reads the
+// device. reporting: the agent reports on its rhythm (osquery by its own calls, Wazuh by its pull, the
+// box by its own hourly list). quiet: an agent (osquery or Wazuh) silent for more than three of its
+// own rhythm (rhythm_s of the agents list), the same rule everywhere. Agent row: waiting = a token was
+// made for this device and no agent reads it yet; off = a person turned the agent off for this device.
+// never_reported: enrolled, never sent its data. replaced: a newer enrolment of the same machine took
+// over. cert_changed: the agent of this device pins a certificate authority the box no longer has (a
+// reinstall or a data purge made a new one), so it cannot report until it is installed again: the box
+// heard it refuse the certificate within the last two hours (refused), or the osquery agent has been
+// silent since before the box's certificate authority began; the button is show_setup (the token
+// exists) or create_token. unavailable: the module could not say just now. box: the Vedette box
+// itself, which reads its own packages and ports and is not scanned or read over SNMP (no switch, no
+// button). ignored: a person ignored the device: the box does not scan or read it until they stop
+// ignoring it (no switch, no button).
 type InventoryPostInventoryBoxCheckOKRowsItemState string
 
 const (
@@ -208398,6 +208440,8 @@ const (
 	InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion     InventoryPostInventoryBoxCheckOKRowsItemState = "no_version"
 	InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked      InventoryPostInventoryBoxCheckOKRowsItemState = "not_asked"
 	InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink     InventoryPostInventoryBoxCheckOKRowsItemState = "not_on_link"
+	InventoryPostInventoryBoxCheckOKRowsItemStateUpnpOnly      InventoryPostInventoryBoxCheckOKRowsItemState = "upnp_only"
+	InventoryPostInventoryBoxCheckOKRowsItemStateUpnpRead      InventoryPostInventoryBoxCheckOKRowsItemState = "upnp_read"
 )
 
 // AllValues returns all InventoryPostInventoryBoxCheckOKRowsItemState values.
@@ -208424,6 +208468,8 @@ func (InventoryPostInventoryBoxCheckOKRowsItemState) AllValues() []InventoryPost
 		InventoryPostInventoryBoxCheckOKRowsItemStateNoVersion,
 		InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked,
 		InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink,
+		InventoryPostInventoryBoxCheckOKRowsItemStateUpnpOnly,
+		InventoryPostInventoryBoxCheckOKRowsItemStateUpnpRead,
 	}
 }
 
@@ -208471,6 +208517,10 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemState) MarshalText() ([]byte, er
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNotAsked:
 		return []byte(s), nil
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateUpnpOnly:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateUpnpRead:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -208542,6 +208592,12 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemState) UnmarshalText(data []byt
 		return nil
 	case InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemStateNotOnLink
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateUpnpOnly:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateUpnpOnly
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemStateUpnpRead:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemStateUpnpRead
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -208744,18 +208800,20 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemTokenKind) UnmarshalText(data [
 type InventoryPostInventoryBoxCheckOKRowsItemWhy string
 
 const (
-	InventoryPostInventoryBoxCheckOKRowsItemWhyBox          InventoryPostInventoryBoxCheckOKRowsItemWhy = "box"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored      InventoryPostInventoryBoxCheckOKRowsItemWhy = "ignored"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP         InventoryPostInventoryBoxCheckOKRowsItemWhy = "no_ip"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal     InventoryPostInventoryBoxCheckOKRowsItemWhy = "not_local"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded     InventoryPostInventoryBoxCheckOKRowsItemWhy = "excluded"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff    InventoryPostInventoryBoxCheckOKRowsItemWhy = "turned_off"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyByHand       InventoryPostInventoryBoxCheckOKRowsItemWhy = "by_hand"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt InventoryPostInventoryBoxCheckOKRowsItemWhy = "address_doubt"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress InventoryPostInventoryBoxCheckOKRowsItemWhy = "agent_address"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard       InventoryPostInventoryBoxCheckOKRowsItemWhy = "no_card"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyNever        InventoryPostInventoryBoxCheckOKRowsItemWhy = "never"
-	InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter   InventoryPostInventoryBoxCheckOKRowsItemWhy = "not_printer"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyBox            InventoryPostInventoryBoxCheckOKRowsItemWhy = "box"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyIgnored        InventoryPostInventoryBoxCheckOKRowsItemWhy = "ignored"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNoIP           InventoryPostInventoryBoxCheckOKRowsItemWhy = "no_ip"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNotLocal       InventoryPostInventoryBoxCheckOKRowsItemWhy = "not_local"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyExcluded       InventoryPostInventoryBoxCheckOKRowsItemWhy = "excluded"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyTurnedOff      InventoryPostInventoryBoxCheckOKRowsItemWhy = "turned_off"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyByHand         InventoryPostInventoryBoxCheckOKRowsItemWhy = "by_hand"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyAddressDoubt   InventoryPostInventoryBoxCheckOKRowsItemWhy = "address_doubt"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyAgentAddress   InventoryPostInventoryBoxCheckOKRowsItemWhy = "agent_address"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard         InventoryPostInventoryBoxCheckOKRowsItemWhy = "no_card"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNever          InventoryPostInventoryBoxCheckOKRowsItemWhy = "never"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter     InventoryPostInventoryBoxCheckOKRowsItemWhy = "not_printer"
+	InventoryPostInventoryBoxCheckOKRowsItemWhyScanningOff    InventoryPostInventoryBoxCheckOKRowsItemWhy = "scanning_off"
+	InventoryPostInventoryBoxCheckOKRowsItemWhySuggestionsOff InventoryPostInventoryBoxCheckOKRowsItemWhy = "suggestions_off"
 )
 
 // AllValues returns all InventoryPostInventoryBoxCheckOKRowsItemWhy values.
@@ -208773,6 +208831,8 @@ func (InventoryPostInventoryBoxCheckOKRowsItemWhy) AllValues() []InventoryPostIn
 		InventoryPostInventoryBoxCheckOKRowsItemWhyNoCard,
 		InventoryPostInventoryBoxCheckOKRowsItemWhyNever,
 		InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter,
+		InventoryPostInventoryBoxCheckOKRowsItemWhyScanningOff,
+		InventoryPostInventoryBoxCheckOKRowsItemWhySuggestionsOff,
 	}
 }
 
@@ -208802,6 +208862,10 @@ func (s InventoryPostInventoryBoxCheckOKRowsItemWhy) MarshalText() ([]byte, erro
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyNever:
 		return []byte(s), nil
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyScanningOff:
+		return []byte(s), nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhySuggestionsOff:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -208846,6 +208910,12 @@ func (s *InventoryPostInventoryBoxCheckOKRowsItemWhy) UnmarshalText(data []byte)
 		return nil
 	case InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter:
 		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyNotPrinter
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhyScanningOff:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhyScanningOff
+		return nil
+	case InventoryPostInventoryBoxCheckOKRowsItemWhySuggestionsOff:
+		*s = InventoryPostInventoryBoxCheckOKRowsItemWhySuggestionsOff
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -212833,9 +212903,10 @@ type InventoryPutInventoryDevicesIDSourcesReq struct {
 	Agent OptInventoryPutInventoryDevicesIDSourcesReqAgent `json:"agent"`
 	// Reading the device's firmware (inventory INV-70): the box reads a printer's maker, model and
 	// firmware version in the printing protocol (IPP: one request to port 631) and the UPnP description a
-	// device announces, by default and at most once a day, fragile or not, while the network listener is
-	// on; reading the firmware is no scan, so the device stays fragile and is never scanned because of it.
-	// off: never read, not even its UPnP description. on and default: read (default clears an admin's off).
+	// device announces, by default and at most once a day, fragile or not, while network scanning and the
+	// network listener are on; reading the firmware is no scan, so the device stays fragile and is never
+	// scanned because of it. off: never read, not even its UPnP description. on and default: read (default
+	// clears an admin's off).
 	Ask OptInventoryPutInventoryDevicesIDSourcesReqAsk `json:"ask"`
 	// Default: the device leaves the devices included one by one (Scans › Policy) and is back to its
 	// default: still scanned by itself when its address is inside a network and it was found by a sensor.
@@ -212930,9 +213001,10 @@ func (s *InventoryPutInventoryDevicesIDSourcesReqAgent) UnmarshalText(data []byt
 
 // Reading the device's firmware (inventory INV-70): the box reads a printer's maker, model and
 // firmware version in the printing protocol (IPP: one request to port 631) and the UPnP description a
-// device announces, by default and at most once a day, fragile or not, while the network listener is
-// on; reading the firmware is no scan, so the device stays fragile and is never scanned because of it.
-// off: never read, not even its UPnP description. on and default: read (default clears an admin's off).
+// device announces, by default and at most once a day, fragile or not, while network scanning and the
+// network listener are on; reading the firmware is no scan, so the device stays fragile and is never
+// scanned because of it. off: never read, not even its UPnP description. on and default: read (default
+// clears an admin's off).
 type InventoryPutInventoryDevicesIDSourcesReqAsk string
 
 const (

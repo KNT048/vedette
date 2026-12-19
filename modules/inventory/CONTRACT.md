@@ -358,13 +358,15 @@ detail is in its doc comment.
   User-Agent or the 0.4 OS hint. `TestWindowsHintNeverOverridesAFragileOrCarefulKind`, `TestWindowsHintKeepsAPersonsScanChoices`,
   `TestWindowsHintNeverRetypesAGateway`.
 - **INV-70** (S-INV-1; sensor-active INV-47, INV-48; `askpolicy.go`, `upnppolicy.go`, `manual.go` `ChangeSources`, `join.go`; migration
-  0018; decision of 19/12): **reading a device's firmware is basic and no scan: it is on by default, once a day, fragile or not; only an
-  admin's per-device off stops it.** The readers are the box's fixed list: `ipp` (a printer's IPP attributes, sensor-active INV-48) and
+  0018; decision of 19/12): **reading a device's firmware is basic and no scan: it is on by default, once a day, fragile or not, while
+  network discovery is on; only an admin's per-device off, or network discovery turned off for the box, stops it.** The readers are the box's fixed list: `ipp` (a printer's IPP attributes, sensor-active INV-48) and
   `upnp` (the description its root device announced, INV-47). `inv_asset.ask_source` is `off` (an admin turned it off), `on` or NULL
   (both read; `on` is a row stored before this rule and means the default); only `PUT /inventory/devices/{id}/sources` `ask` (admin,
   one audit row "asking the device: on|off|default") writes it; the box is 409 `box_device`. `AskPolicy(id, reader)` decides, in
   order: every refusal of `ScopeOf` but `by_hand` (box or decoy, ignored, no or a non-local address, excluded, network scan turned off,
-  address in doubt, agent address; a device added by hand is read too, its card binding the address); no card (`no_card`: the worker
+  address in doubt, agent address; a device added by hand is read too, its card binding the address); network discovery off for the
+  box (`scanning_off`: `active.enabled` false, the switch "Network discovery" under Scans, Advanced; the box then sends devices no
+  frame of its own, every reader); no card (`no_card`: the worker
   sends nothing unless the ARP table gives the address to that card); `regular_scan = never` (`never`, a person's explicit word); the
   switch off (`ask_off`, every reader; `TestFirmwareReadDefaultAndOffWins`); then the IPP read for a kind that acts as a printer
   (`not_printer` otherwise) and the UPnP read while suggestions are on (`suggestions_off`: nothing would read it), whether the device is
@@ -373,12 +375,15 @@ detail is in its doc comment.
   kind whose switch is not off, with an address and a card, not the box and not ignored (at most 4096;
   `TestAskCandidatesEveryPrinterByDefault`). A join keeps `off` from either row. A device's answer is source `ask` (`observe.Ask`): it
   names the device asked (`AssetHint.Device`, never an address or a card), states only its maker, model and OS (never a kind, never a
-  service), and records no first contact (`inv_source`); `TestAskObservationsAreBounded`. The Sources card gives a printer a fourth row
-  `ask` ("Firmware read", `askRow`), decided by the same `AskPolicy` the round reads, with the admin's switch to turn it off (and back
-  to the default): `listener_off` before the switch (the network listener's switch governs every read), `off`, `not_asked` with `why`
-  (the policy's reason), then what sensor-active says (`Config.AskOf`: `waiting`, `working` with the firmware as the printer wrote it
-  (`said`), `no_version`, `not_on_link`, `not_answering`); `TestAskRowSaysWhyItIsNotAsked`. The device page's check card says where it
-  stands and offers nothing to click.
+  service), and records no first contact (`inv_source`); `TestAskObservationsAreBounded`. The Sources card gives every device but the
+  box a fourth row `ask` ("Firmware read", `askRow`), so every device the box reads by default has the admin's switch to turn it off
+  (and back to the default), decided by the same `AskPolicy` the round reads (a printer: reader `ipp`; any other device: `upnp`):
+  `listener_off` before the switch (the network listener's switch governs every read), `off`, `not_asked` with `why` (the policy's
+  reason, `scanning_off` included), then for a printer what sensor-active says (`Config.AskOf`: `waiting`, `working` with the
+  firmware as the printer wrote it (`said`), `no_version`, `not_on_link`, `not_answering`) and for another device whether its UPnP
+  description was read (`upnp_only`, `upnp_read` with the last time); `TestAskRowSaysWhyItIsNotAsked`,
+  `TestFirmwareReadRowForEveryDevice`. The device page's check card says where it stands, links to the switch that stops it (an
+  admin's off, the network listener, network discovery) and offers nothing else to click.
 - **INV-71** (S-INV-1; findings INV-4c; `askedos.go`, `statedos.go`, `merge.go`, `wiring.go`): **the firmware a device states in answer to
   the box's question is a stated line of its own source, below its SNMP answer.** Ranks are four times the source's, with the
   device's own statements in between: manual 20 > agent 16 > snmp 12 > **ask 11** > an LLDP-stated OS 10 > nmap, scan 8 > passive 4 >

@@ -20,13 +20,13 @@ func TestRankOrder(t *testing.T) {
 	}
 }
 
-// AskPolicy's order: the scope (but added by hand), no card, never, the admin's switch off (every reader); then the firmware is read by
+// AskPolicy's order: the scope (but added by hand), network scanning off for the box, no card, never, the admin's switch off (every reader); then the firmware is read by
 // default: the IPP read of a printer kind and the UPnP description, fragile or not, of unknown kind or not (decision of 19/12: reading
 // the firmware is no scan). The UPnP description waits while suggestions are off (nothing reads it).
 func TestFirmwareReadIsOnByDefault(t *testing.T) {
 	t.Parallel()
 	addr := netip.MustParseAddr("192.168.1.20")
-	st := Settings{LANRanges: []string{"192.168.1.0/24"}}
+	st := Settings{LANRanges: []string{"192.168.1.0/24"}, Active: ActiveWindow{Enabled: true}}
 	base := scanFacts{addr: addr, origin: "discovered", kind: "printer", regular: "follow"}
 	fragile := with(base, func(f *scanFacts) { f.fragile = true })
 	unknown := with(base, func(f *scanFacts) { f.kind = "unknown" })
@@ -61,6 +61,19 @@ func TestFirmwareReadIsOnByDefault(t *testing.T) {
 		d := decideAsk(c.f, st, nil, c.mac, c.suggestions, c.ask, c.reader)
 		if d.Allowed != c.allowed || d.Reason != c.reason {
 			t.Errorf("%s: %+v, want allowed %v reason %q", name, d, c.allowed, c.reason)
+		}
+	}
+	// network scanning off for the box: no reader asks any device; a refusal of the scope still names itself
+	off := st
+	off.Active.Enabled = false
+	for _, reader := range []string{ReaderIPP, ReaderUPnP} {
+		for _, f := range []scanFacts{base, fragile, unknown} {
+			if d := decideAsk(f, off, nil, mac, true, SourceOn, reader); d.Allowed || d.Reason != AskReasonScanningOff {
+				t.Errorf("%s, %s, scanning off: %+v", reader, f.kind, d)
+			}
+		}
+		if d := decideAsk(with(base, func(f *scanFacts) { f.ignored = true }), off, nil, mac, true, "", reader); d.Reason != ScopeIgnored {
+			t.Errorf("%s, ignored, scanning off: %+v", reader, d)
 		}
 	}
 }

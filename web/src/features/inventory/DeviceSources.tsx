@@ -1,4 +1,4 @@
-// A device's Sources: SNMP, the agents and, for a printer, asking it about itself, each decided on the server (GET /inventory/devices/{id}/sources; its network scan row is the
+// A device's Sources: SNMP, the agents and reading its firmware (every device but the box), each decided on the server (GET /inventory/devices/{id}/sources; its network scan row is the
 // device's Scanning block):
 // a coloured dot, the name, its state in words, when it last read the device, its switch, and its one button. Passive listening and
 // what a person entered are not rows: when they are all that feeds the device, one quiet line says so. What each button opens (the

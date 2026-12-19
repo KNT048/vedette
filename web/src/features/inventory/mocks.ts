@@ -58,7 +58,7 @@ export const metaStore = collection<Record<string, Meta>>('inv_meta', () => ({ '
 const obsStore = collection<Record<string, StoredObs[]>>('inv_obs', () => ({}))
 const notifyStore = collection<{ enabled: boolean }>('inv_notify', () => ({ enabled: true }))
 type StoredSettings = Omit<InventorySettings, 'version'>
-const settingsStore = collection<StoredSettings>('inv_settings', () => ({
+export const settingsStore = collection<StoredSettings>('inv_settings', () => ({
   lan_ranges: ['192.168.10.0/24', '192.168.20.0/24'],
   active: { enabled: true, days: [1, 2, 3, 4, 5, 6, 7], from: '22:00', to: '05:00', rate: 50, exclusions: [] },
   fragile_kinds: ['printer', 'camera', 'nvr', 'nas', 'ap', 'iot'], regular_scan_kinds: [],
@@ -1224,16 +1224,18 @@ function sourceRowsOf(a: Asset): DeviceSourcesView {
       : agentKind === 'wazuh' ? { state: rep?.state ?? 'reporting', action: 'check' } : token ? { state: 'waiting', action: 'show_setup' } : { state: 'none', action: 'create_token' }) })
   const fed = times.has('scan') || times.has('snmp') || times.has('agent')
   const manual = a.software.filter((x) => x.source === 'manual' && x.set_at).map((x) => x.set_at!).sort().at(-1) ?? (a.origin === 'manual' ? a.first_seen : null)
-  // a printer: asking it about itself (its IPP read); the listener's switch first, so the page never offers a read that cannot go out
+  // reading its firmware (a printer over IPP, any device's UPnP description); the listener's switch first, so the page never offers a
+  // read that cannot go out
   const askSw = metaStore.get()[a.id]?.ask_source
-  const askWhy = metaStore.get()[a.id]?.regular_scan === 'never' ? 'never' as const : scanSwitch === 'off' && askSw !== 'off' ? 'turned_off' as const : null
+  const askWhy = metaStore.get()[a.id]?.regular_scan === 'never' ? 'never' as const : scanSwitch === 'off' && askSw !== 'off' ? 'turned_off' as const
+    : !settingsStore.get().active.enabled ? 'scanning_off' as const : null
   const ask = row({ source: 'ask', agent: null, token: null, last_at: null, switch: self || !isOn('sensor-active') || !ip ? null : askSw === 'off' ? 'off' : 'on',
     ...(self ? { state: self, action: null } : !isOn('sensor-active') ? { state: 'module_off', action: 'turn_on_module' } : !ip ? { state: 'no_address', action: null }
       : !isOn('sensor-passive') ? { state: 'listener_off', action: 'turn_on_listener' }
-      // the rules the box reads before it asks (the backend's AskPolicy): never scanned, or its network scan turned off
+      // the rules the box reads before it asks (the backend's AskPolicy): never scanned, its network scan turned off, network discovery off
       : askWhy ? { state: 'not_asked', action: null, why: askWhy } : askSw === 'off' ? { state: 'off', action: null }
-      : { state: 'waiting', action: null }) })
-  const rows = a.kind === 'printer' ? [scan, snmp, agent, ask] : [scan, snmp, agent]
+      : { state: a.kind === 'printer' ? 'waiting' : 'upnp_only', action: null }) })
+  const rows = a.id === BOX_ID ? [scan, snmp, agent] : [scan, snmp, agent, ask]
   return { rows, only: fed ? null : times.has('passive') ? 'passive' : manual || a.origin === 'manual' ? 'manual' : null, manual_at: manual }
 }
 

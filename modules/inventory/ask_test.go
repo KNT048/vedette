@@ -20,6 +20,14 @@ const (
 	printerMAC = "aa:bb:cc:12:34:56" // the printer's Wi-Fi module: another maker's card (no card check applies to an answer)
 )
 
+// scanningOff saves the box's settings with network scanning turned off (the switch on the Scans page).
+func scanningOff(e *env) {
+	e.t.Helper()
+	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", okSettings("10.0.18.0/24")); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 // printerSeen is a printer the passive sensor heard: its card and mDNS model and type.
 func printerSeen(e *env) string {
 	e.t.Helper()
@@ -211,11 +219,12 @@ func TestAskCandidatesEveryPrinterByDefault(t *testing.T) {
 	}
 }
 
-// A printer's firmware is read by default, fragile or not, with no admin's click; only an admin's "off" stops it, for the UPnP
-// description too. Reading it changes no scan policy.
+// A printer's firmware is read by default, fragile or not, with no admin's click, while network scanning is on; an admin's "off" for
+// the device or network scanning turned off for the box stops it, for the UPnP description too. Reading it changes no scan policy.
 func TestFirmwareReadDefaultAndOffWins(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	e.confirmScope("10.0.18.0/24")
 	id := printerSeen(e)
 	fragile := true
 	if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{Fragile: &fragile}); err != nil {
@@ -240,6 +249,15 @@ func TestFirmwareReadDefaultAndOffWins(t *testing.T) {
 	for _, reader := range []string{inventory.ReaderIPP, inventory.ReaderUPnP} {
 		if d, err := e.svc.AskPolicy(e.ctx(), id, reader); err != nil || d.Allowed || d.Reason != inventory.AskReasonOff {
 			t.Errorf("%s off: %v %+v", reader, err, d)
+		}
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("default")}); err != nil {
+		t.Fatal(err)
+	}
+	scanningOff(e)
+	for _, reader := range []string{inventory.ReaderIPP, inventory.ReaderUPnP} {
+		if d, err := e.svc.AskPolicy(e.ctx(), id, reader); err != nil || d.Allowed || d.Reason != inventory.AskReasonScanningOff {
+			t.Errorf("%s, network scanning off: %v %+v", reader, err, d)
 		}
 	}
 }
@@ -343,12 +361,14 @@ func TestAskRowSaysWhyItIsNotAsked(t *testing.T) {
 		"added by hand": {func(e *env, id string) {
 			exec(e, `UPDATE inv_asset SET origin = 'manual' WHERE id = ?`, id)
 		}, "waiting", ""},
+		"network scanning off": {func(e *env, _ string) { scanningOff(e) }, "not_asked", inventory.AskReasonScanningOff},
 	} {
 		e := newEnv(t, func(c *inventory.Config) {
 			c.AskOf = func(context.Context, string) (inventory.AskFact, error) {
 				return inventory.AskFact{State: "waiting"}, nil
 			}
 		})
+		e.confirmScope("10.0.18.0/24")
 		id := printerSeen(e)
 		on(e, id)
 		c.set(e, id)
@@ -362,6 +382,7 @@ func TestAskRowSaysWhyItIsNotAsked(t *testing.T) {
 			return inventory.AskFact{State: "waiting"}, nil
 		}
 	})
+	e.confirmScope("10.0.18.0/24")
 	id := printerSeen(e)
 	if r := row(e, id); r.State != "waiting" || r.Switch == nil || *r.Switch != "on" {
 		t.Fatalf("default: %+v", r)
@@ -390,5 +411,68 @@ func exec(e *env, q string, args ...any) {
 		return err
 	}); err != nil {
 		e.t.Fatal(err)
+	}
+}
+
+// Every device the box reads the firmware of by default has the admin's off switch on its Sources: a printer (its IPP question) and
+// any other device (the UPnP description it announces). The row of a device that is not a printer says whether its description was
+// read; its switch off stops the UPnP read too; the box itself has no such row.
+func TestFirmwareReadRowForEveryDevice(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.confirmScope("192.168.30.0/24")
+	cam := e.nakedDevice("52:54:00:76:70:01", "192.168.30.40")
+	exec(e, `UPDATE inv_asset SET kind = 'camera', fragile = 1 WHERE id = ?`, cam)
+	row := func() inventory.SourceRow {
+		t.Helper()
+		v, err := e.svc.DeviceSources(e.ctx(), cam)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(v.Rows, func(r inventory.SourceRow) bool { return r.Source == inventory.RowAsk })
+		if i < 0 {
+			t.Fatalf("a camera has no firmware read row: %+v", v.Rows)
+		}
+		return v.Rows[i]
+	}
+	if r := row(); r.State != inventory.StateUPnPOnly || r.Switch == nil || *r.Switch != "on" || r.LastAt != nil {
+		t.Fatalf("default: %+v", r)
+	}
+	e.say(upnpSay(cam, "manufacturer=Hikvision; modelName=DS-2CD2143G2-I; version=V5.7.3", e.now))
+	if r := row(); r.State != inventory.StateUPnPRead || r.Dot != "green" || r.LastAt == nil {
+		t.Fatalf("read: %+v", r)
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", cam, inventory.SourcesChange{Ask: ptr("off")}); err != nil {
+		t.Fatal(err)
+	}
+	if r := row(); r.State != inventory.StateOff || *r.Switch != "off" {
+		t.Fatalf("off: %+v", r)
+	}
+	if d, err := e.svc.UPnPPolicy(e.ctx(), cam); err != nil || d.Allowed || d.Reason != inventory.AskReasonOff {
+		t.Fatalf("UPnP after off: %v %+v", err, d)
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", cam, inventory.SourcesChange{Ask: ptr("default")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.SetRecogEnabled(e.ctx(), admin, false); err != nil {
+		t.Fatal(err)
+	}
+	if r := row(); r.State != inventory.StateNotAsked || r.Why == nil || *r.Why != "suggestions_off" {
+		t.Fatalf("suggestions off: %+v", r)
+	}
+	if err := e.svc.SetRecogEnabled(e.ctx(), admin, true); err != nil {
+		t.Fatal(err)
+	}
+	scanningOff(e)
+	if r := row(); r.State != inventory.StateNotAsked || r.Why == nil || *r.Why != inventory.AskReasonScanningOff {
+		t.Fatalf("network scanning off: %+v", r)
+	}
+	box, err := e.svc.EnsureBox(e.ctx(), inventory.BoxInfo{Hostname: "vedette", IP: "192.168.30.2", OS: "Ubuntu 26.04"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.DeviceSources(e.ctx(), box)
+	if err != nil || slices.ContainsFunc(v.Rows, func(r inventory.SourceRow) bool { return r.Source == inventory.RowAsk }) {
+		t.Fatalf("the box: %v %+v", err, v.Rows)
 	}
 }

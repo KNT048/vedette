@@ -25,8 +25,8 @@ import (
 // UPnP device descriptions (INV-47). A device on the box's own network announces over SSDP where its UPnP description is; the passive
 // sensor hands core the LOCATION of a root device that names the sender's own address (sensor-passive INV-14), and this module
 // decides whether the box asks for it. It is the second step of the discovery the box already does on its LAN (the SSDP search the
-// network listener sends), not a scan: it is not bound to the scan window or the active-scanning switch (INV-3's discovery
-// exception). Its own gate, read when the LOCATION arrives and again right before each job:
+// network listener sends), not a scan: it is not bound to the scan window (INV-3's discovery exception), but network discovery off
+// for the box stops it (the inventory's UPnPPolicy says scanning_off). Its own gate, read when the LOCATION arrives and again right before each job:
 //
 //   - the network listener (LAN discovery, the switch that governs the SSDP search) and this module are on, and suggestions are on
 //     (nothing else reads the answer);

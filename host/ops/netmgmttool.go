@@ -5,13 +5,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/netip"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
@@ -826,16 +830,182 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 			// the next confirm, the next start or the uninstall, which then gives the profile back as it was.
 			return errToolConfirm
 		}
-		if rerr := o.recordNMChange(p.RunID, p.Card, before); rerr != nil {
-			o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", rerr.Error())
+		return o.settleNMConfirm(ctx, p, m, before)
+	}
+	return o.settleNMConfirm(ctx, p, m, before)
+}
+
+// settleNMConfirm ends a NetworkManager confirm whose profile was written: the profile as NetworkManager reads it back must hold the
+// new settings, or the box would come up on others at its next start. Where NetworkManager keeps its profiles in netplan (Ubuntu),
+// it writes /etc/netplan/90-NM-<uuid>.yaml with only what differs from netplan's defaults, and netplan merges that with the
+// person's own file for the card: a dhcp4: true there turns the static address into DHCP plus an address (NetworkManager 1.54). So
+// the netplan file this confirm wrote states the mode of the card itself (pinNetplanMode), netplan renders it again and
+// NetworkManager reads it again; when the profile still does not hold the settings, the files the confirm wrote go back and the
+// change is reverted (errToolConfirm). Whatever stays is recorded for the give-back.
+func (o *Ops) settleNMConfirm(ctx context.Context, p netPending, m NetplanMgmt, before map[string]snapFile) error {
+	record := func() {
+		if err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
+			// the profile holds the change; the copies of what it replaced are in nm-before.json, which the start finishes from
+			o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", err.Error())
+		}
+	}
+	// holds reads the profile back; a profile nmcli does not answer for is taken as written (the write itself succeeded)
+	holds := func() bool {
+		got, detail, err := o.nmProfile(ctx, p.Card, p.UUID)
+		return err != nil || (detail == "" && sameMgmt(got, m))
+	}
+	if holds() {
+		record()
+		return nil
+	}
+	pinned := o.pinNetplanMode(ctx, p.UUID, m.Mode, before)
+	if pinned {
+		o.note(api.CmdNetApply, "netplan_mode_stated", map[string]any{"card": p.Card, "mode": m.Mode})
+		if err := o.netplanGenerate(ctx); err != nil {
+			o.log.WarnContext(ctx, "confirm: netplan generate failed", "error", err.Error())
+		}
+		if err := o.nmBounded(ctx, "connection", "reload"); err != nil {
+			o.log.WarnContext(ctx, "confirm: nmcli connection reload failed", "error", err.Error())
+		}
+		if holds() {
+			record()
+			return nil
+		}
+	}
+	// The profile on disk does not hold the settings: the box would not keep them. The confirm's files go back, then the caller
+	// reverts the card to the profile on disk, which is the old one again.
+	o.log.ErrorContext(ctx, "confirm: NetworkManager's profile does not hold the new settings after the write", "card", p.Card, "pinned", pinned)
+	record()
+	if err := o.giveBackRun(p.RunID); err != nil {
+		o.log.ErrorContext(ctx, "confirm: the files the confirm wrote could not be put back", "error", err.Error())
+	}
+	_ = o.netplanGenerate(ctx)
+	_ = o.nmBounded(ctx, "connection", "reload")
+	o.note(api.CmdNetApply, "nm_profile_not_kept", map[string]any{"card": p.Card})
+	return errToolConfirm
+}
+
+// netplanGenerate renders netplan's files again ("netplan generate"; nothing is applied) when netplan is installed.
+func (o *Ops) netplanGenerate(ctx context.Context) error {
+	if _, err := os.Stat(o.path("usr/sbin/netplan")); err != nil {
+		return nil
+	}
+	rctx, cancel := context.WithTimeout(ctx, netStepTimeout)
+	defer cancel()
+	_, code, err := o.exec(rctx, binNetplan, "generate")
+	if err == nil && code != 0 {
+		err = fmt.Errorf("ops: netplan generate exited %d", code)
+	}
+	return err
+}
+
+// pinNetplanMode makes each netplan file in /etc/netplan that the confirm wrote (it differs from the snapshot before) state the mode
+// of the definition that holds the profile (networkmanager: uuid: <uuid>): dhcp4: false for a static address, true for DHCP. It says
+// whether it changed a file. The file keeps its mode and owner; its bytes before the confirm stay in the copies for the give-back.
+func (o *Ops) pinNetplanMode(ctx context.Context, uuid, mode string, before map[string]snapFile) bool {
+	now, err := o.nmSnapshot(false)
+	if err != nil {
+		return false
+	}
+	changed := false
+	for f, sf := range now {
+		dir, name := path.Split(f)
+		if dir != "/"+netplanEtcDir+"/" || before[f].SHA == sf.SHA {
+			continue
+		}
+		b, st := o.readNoFollowIn(netplanEtcDir, name, maxNetplan)
+		if st != fileOK {
+			continue
+		}
+		out, ok := netplanWithMode(b, uuid, mode == api.NetModeDHCP)
+		if !ok {
+			continue
+		}
+		r, err := o.netDir(netplanEtcDir, false)
+		if err != nil {
+			continue
+		}
+		err = writeAtomicAs(r, name, out, fs.FileMode(sf.Mode).Perm(), sf.UID, sf.GID)
+		_ = r.Close()
+		if err != nil {
+			o.log.ErrorContext(ctx, "confirm: the netplan file could not state the mode", "file", f, "error", err.Error())
+			continue
+		}
+		changed = true
+	}
+	return changed
+}
+
+// netplanWithMode is a netplan file with dhcp4 set to dhcp in the definition whose networkmanager uuid is uuid; ok is false when the
+// file has no such definition, already says so, or cannot be read as netplan.
+func netplanWithMode(b []byte, uuid string, dhcp bool) ([]byte, bool) {
+	var doc yaml.Node
+	if yaml.Unmarshal(b, &doc) != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 {
+		return nil, false
+	}
+	child := func(n *yaml.Node, key string) *yaml.Node {
+		if n == nil || n.Kind != yaml.MappingNode {
+			return nil
+		}
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if n.Content[i].Value == key {
+				return n.Content[i+1]
+			}
 		}
 		return nil
 	}
-	if err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
-		// the profile holds the change; the copies of what it replaced are in nm-before.json, which the start finishes from
-		o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", err.Error())
+	want := strconv.FormatBool(dhcp)
+	netw := child(doc.Content[0], "network")
+	if netw == nil || netw.Kind != yaml.MappingNode {
+		return nil, false
 	}
-	return nil
+	for i := 0; i+1 < len(netw.Content); i += 2 {
+		kind := netw.Content[i+1]
+		if kind.Kind != yaml.MappingNode {
+			continue
+		}
+		for j := 0; j+1 < len(kind.Content); j += 2 {
+			def := kind.Content[j+1]
+			if u := child(child(def, "networkmanager"), "uuid"); u == nil || u.Value != uuid {
+				continue
+			}
+			d := child(def, "dhcp4")
+			if d != nil && d.Value == want {
+				return nil, false
+			}
+			// a block mapping is edited as text, one line, so the rest of the file stays byte for byte as NetworkManager wrote it
+			if lines := strings.SplitAfter(string(b), "\n"); def.Style&yaml.FlowStyle == 0 && def.Line >= 1 && def.Line <= len(lines) {
+				if d == nil {
+					at := def.Line - 1
+					line := strings.Repeat(" ", def.Column-1) + "dhcp4: " + want + "\n"
+					return []byte(strings.Join(slices.Insert(lines, at, line), "")), true
+				}
+				if d.Style == 0 && d.Line >= 1 && d.Line <= len(lines) {
+					l := lines[d.Line-1]
+					if c := d.Column - 1; c+len(d.Value) <= len(l) && l[c:c+len(d.Value)] == d.Value {
+						lines[d.Line-1] = l[:c] + want + l[c+len(d.Value):]
+						return []byte(strings.Join(lines, "")), true
+					}
+				}
+			}
+			if d != nil {
+				d.Value, d.Tag, d.Style = want, "!!bool", 0
+			} else {
+				def.Content = append([]*yaml.Node{
+					{Kind: yaml.ScalarNode, Value: "dhcp4", Tag: "!!str"},
+					{Kind: yaml.ScalarNode, Value: want, Tag: "!!bool"},
+				}, def.Content...)
+			}
+			var buf bytes.Buffer
+			enc := yaml.NewEncoder(&buf)
+			enc.SetIndent(2)
+			if enc.Encode(&doc) != nil || enc.Close() != nil {
+				return nil, false
+			}
+			return buf.Bytes(), true
+		}
+	}
+	return nil, false
 }
 
 // toolConfirmReached says whether the confirm of p already reached the tool's files (the host died inside net.confirm): the stanza

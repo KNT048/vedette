@@ -32,7 +32,8 @@ const (
 	ifupDHCP   = "source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n\n# The primary network interface\nallow-hotplug eth0\niface eth0 inet dhcp\n"
 	ifupStatic = "source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n\n# The primary network interface\nallow-hotplug eth0\n" +
 		"iface eth0 inet static\n\taddress 192.168.1.60/24\n\tgateway 192.168.1.1\n"
-	nmProfileDHCP = "[connection]\nid=Wired connection 1\nuuid=" + nmUUID + "\ntype=ethernet\n\n[ipv4]\nmethod=auto\n"
+	netplanCloudNM = "network:\n  version: 2\n  ethernets:\n    eth0:\n      renderer: NetworkManager\n      dhcp4: true\n"
+	nmProfileDHCP  = "[connection]\nid=Wired connection 1\nuuid=" + nmUUID + "\ntype=ethernet\n\n[ipv4]\nmethod=auto\n"
 )
 
 // toolBox is the fake network of a box a tool sets: eth0 holds what the running settings give it (the trial in /run while a change
@@ -54,13 +55,15 @@ func (b *toolBox) interfaces() ([]ops.HostIface, error) {
 		if err != nil {
 			nm, _ = b.m.ReadRoot(nmMemory)
 		}
-		text = ifs + nm
+		cloud, _ := b.m.ReadRoot("etc/netplan/50-cloud-init.yaml")
+		nmPlan, _ := b.m.ReadRoot("etc/netplan/90-NM-" + nmUUID + ".yaml")
+		text = ifs + nm + cloud + nmPlan
 	}
 	var addrs, dyn []netip.Prefix
 	for _, a := range addrRE.FindAllString(text, -1) {
 		addrs = append(addrs, netip.MustParsePrefix(a))
 	}
-	if strings.Contains(text, "inet dhcp") || strings.Contains(text, "method=auto") || strings.Contains(text, "ipv4.method\nauto") {
+	if strings.Contains(text, "inet dhcp") || strings.Contains(text, "method=auto") || strings.Contains(text, "ipv4.method\nauto") || strings.Contains(text, "dhcp4: true") {
 		lease := netip.MustParsePrefix("192.168.1.77/24")
 		addrs, dyn = append(addrs, lease), append(dyn, lease)
 	}
@@ -140,6 +143,31 @@ case "$*" in
   [ ! -e '`+e.m.Rec+`/mark.modfail' ] || exit 1 ;;
 "-t -g "*" connection show "*)
   m=$(sed -n 's/^method=//p' "$k"); a=$(sed -n 's/^address1=//p' "$k"); g=$(sed -n 's/^gateway=//p' "$k"); d=$(sed -n 's/^dns=//p' "$k")
+  printf '802-3-ethernet\n%s\n%s\n%s\n%s\n\n\n%s\n' "$m" "$a" "$g" "$d" "$6" ;;
+esac`)
+	}
+	if kind == "nm-netplan" {
+		// Ubuntu 26.04: NetworkManager keeps its profiles in netplan. The person's 50-cloud-init.yaml sets eth0 by DHCP; "connection
+		// modify" makes NetworkManager write /etc/netplan/90-NM-<uuid>.yaml with only what differs from netplan's defaults (no dhcp4:
+		// false); "connection show" answers as netplan merges both files (dhcp4 true from the person's file wins unless the 90-NM
+		// file says false).
+		e.m.WriteRoot("proc/731/comm", "NetworkManager\n")
+		e.m.WriteRoot("usr/sbin/netplan", "#!/bin/sh\n")
+		e.m.WriteRoot("run/NetworkManager/devices/2", "[device]\nmanaged=true\nperm-hw-addr-fake=02:00:00:00:00:01\nconnection-uuid="+nmUUID+"\n")
+		e.m.WriteRoot("etc/netplan/50-cloud-init.yaml", netplanCloudNM)
+		nm, cloud := filepath.Join(e.m.Root, "etc/netplan/90-NM-"+nmUUID+".yaml"), filepath.Join(e.m.Root, "etc/netplan/50-cloud-init.yaml")
+		e.m.FakeWithTail("nmcli", `
+case "$*" in
+"connection modify "*)
+  printf 'network:\n  version: 2\n  ethernets:\n    eth0:\n      renderer: NetworkManager\n      match: {}\n      addresses:\n      - "%s"\n      nameservers:\n        addresses:\n        - %s\n      gateway4: %s\n      networkmanager:\n        uuid: "%s"\n        name: "netplan-eth0"\n' "$7" "${11}" "$9" "$3" > '`+nm+`'
+  chmod 600 '`+nm+`' ;;
+"-t -g "*" connection show "*)
+  f='`+nm+`'; m=auto; a=; g=; d=
+  if [ -f "$f" ]; then
+    a=$(sed -n 's/^      - "\(.*\)"$/\1/p' "$f"); g=$(sed -n 's/^      gateway4: //p' "$f"); d=$(sed -n 's/^        - //p' "$f")
+    if grep -q 'dhcp4: false' "$f" || ! grep -q 'dhcp4: true' '`+cloud+`'; then m=manual; fi
+  fi
+  [ ! -e '`+e.m.Rec+`/mark.stuck' ] || m=auto
   printf '802-3-ethernet\n%s\n%s\n%s\n%s\n\n\n%s\n' "$m" "$a" "$g" "$d" "$6" ;;
 esac`)
 	}
@@ -698,4 +726,64 @@ func TestContract_NetTool_IfupdownADHCPClientThatEmptiesResolvConfKeepsTheBoxRes
 		t.Fatalf("resolv.conf after the uninstall %q", got)
 	}
 	e.noFile(t, keep)
+}
+
+// Ubuntu 26.04 (NetworkManager 1.54, netplan 1.2): the confirm's netplan file names the static address but not dhcp4: false, and the
+// person's file keeps dhcp4: true, so NetworkManager reads the profile back as DHCP with an address and the box would come up by DHCP
+// at its next start. The host reads the profile back, makes its netplan file state dhcp4: false, renders netplan again and reloads
+// NetworkManager: the profile holds the static address, the box stays changeable, and the uninstall still removes the file it made.
+func TestContract_NetTool_NetworkManagerInNetplanKeepsTheConfirmedStaticAddress(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "nm-netplan")
+	if st := e.state(t); st.Management == nil || st.Management.State != api.NetManagementTool || st.Management.Reason != api.NetShapeNetworkManager {
+		t.Fatalf("management %+v", st.Management)
+	}
+	nmYAML := "etc/netplan/90-NM-" + nmUUID + ".yaml"
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
+	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
+	if got := e.read(nmYAML); !strings.Contains(got, "dhcp4: false") || !strings.Contains(got, "192.168.1.60/24") || !strings.Contains(got, nmUUID) {
+		t.Fatalf("the netplan file the confirm wrote %q", got)
+	}
+	nmcli := strings.Join(callsOf(e, "nmcli"), "\n")
+	if !strings.Contains(nmcli, "connection reload") || len(e.m.Calls("netplan")) == 0 || strings.Join(e.m.Calls("netplan")[0], " ") != "generate" {
+		t.Fatalf("netplan %v nmcli %s", e.m.Calls("netplan"), nmcli)
+	}
+	st := e.state(t)
+	if st.Management == nil || st.Management.State != api.NetManagementTool || st.Config.Mgmt == nil || st.Config.Mgmt.Mode != api.NetModeStatic || st.Config.Mgmt.Address != "192.168.1.60/24" {
+		t.Fatalf("after the confirm: %+v %+v", st.Management, st.Config.Mgmt)
+	}
+	if got := e.given(); !strings.Contains(got, " /"+nmYAML+"\n") {
+		t.Fatalf("the given list %q", got)
+	}
+	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e.noFile(t, nmYAML)
+	if e.read("etc/netplan/50-cloud-init.yaml") != netplanCloudNM {
+		t.Fatal("the person's netplan file changed")
+	}
+}
+
+// A profile that still does not hold the settings after the host stated the mode: the confirm puts the file it wrote back (the
+// person's own file is untouched), NetworkManager reads its files again, and the change is reverted to the profile on disk, never
+// kept as a confirmed change the box would lose at its next start.
+func TestContract_NetTool_NetworkManagerAProfileThatDoesNotHoldTheSettingsIsReverted(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "nm-netplan")
+	e.m.Mark("stuck", true)
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
+	if _, err := e.h.Client.Run(context.Background(), "net.confirm", api.NetRunArgs{RunID: run.RunID}, e.id(), "admin@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if done := waitStatus(t, e.h, run.RunID, api.StatusReverted); done.Error == nil || done.Error.Code != api.CodeConfirmFailed {
+		t.Fatalf("run %+v %+v", done, done.Error)
+	}
+	e.noFile(t, "etc/netplan/90-NM-"+nmUUID+".yaml")
+	if e.given() != "" || e.read("etc/netplan/50-cloud-init.yaml") != netplanCloudNM {
+		t.Fatalf("given %q", e.given())
+	}
+	if got := callsOf(e, "nmcli"); got[len(got)-1] != "device reapply eth0" {
+		t.Fatalf("nmcli %v", got)
+	}
 }

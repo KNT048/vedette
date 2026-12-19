@@ -294,13 +294,15 @@ func TestValidateNetplanArgv(t *testing.T) {
 	}
 }
 
-// The production grammar is "apply" and nothing else.
+// The production grammar is "apply" or "generate" alone, and nothing else.
 func TestValidateNetplanProductionArgv(t *testing.T) {
 	t.Parallel()
-	if err := validateNetplan([]string{"apply"}); err != nil {
-		t.Fatal(err)
+	for _, a := range [][]string{{"apply"}, {"generate"}} {
+		if err := validateNetplan(a); err != nil {
+			t.Fatal(err)
+		}
 	}
-	for _, a := range [][]string{nil, {}, {"apply", ""}, {"apply", "--root-dir", "/tmp/x/y"}, {"generate"}, {"generate", "--root-dir", "/tmp/x/y"}, {"try"}, {"get"}, {"set", "a=b"}, {"APPLY"}, {" apply"}, {"apply\n"}, {"--debug", "apply"}} {
+	for _, a := range [][]string{nil, {}, {"apply", ""}, {"apply", "--root-dir", "/tmp/x/y"}, {"generate", ""}, {"generate", "--root-dir", "/tmp/x/y"}, {"try"}, {"get"}, {"set", "a=b"}, {"APPLY"}, {" apply"}, {"apply\n"}, {"--debug", "apply"}} {
 		if err := validateNetplan(a); err == nil {
 			t.Errorf("%q was accepted", a)
 		}

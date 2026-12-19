@@ -592,6 +592,31 @@ func (o *Ops) giveBackMgmt(_ context.Context) error {
 	return errors.Join(errs...)
 }
 
+// giveBackRun puts back the files one management change wrote (its items, by run) and drops their items: a confirm whose profile
+// did not hold the settings. The caller holds spanMu.
+func (o *Ops) giveBackRun(run string) error {
+	own, st := o.readNetOwn()
+	if st != intentOK {
+		return errors.New("ops: net-own.json cannot be read")
+	}
+	var errs []error
+	for _, it := range own.givenItems() {
+		if it.Run != run {
+			continue
+		}
+		if err := o.giveBackOne(it); err != nil && !errors.Is(err, errChangedSince) {
+			errs = append(errs, err)
+			continue
+		}
+		own.dropGiven(it.ID)
+	}
+	if err := o.storeGiven(&own); err != nil {
+		errs = append(errs, err)
+	}
+	o.pruneCopies(own.givenItems())
+	return errors.Join(errs...)
+}
+
 // errChangedSince: the file's bytes are not the host's last write (someone changed it since).
 var errChangedSince = errors.New("ops: the file changed since the host wrote it")
 

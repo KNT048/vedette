@@ -400,7 +400,8 @@ func TestNetChangedNeverCountsTheRuntimeProfilesOfVedettesOwnObjects(t *testing.
 }
 
 // What NetworkManager and netplan generate in /run is never the person's change: the loopback profile NetworkManager makes again at
-// every start (a new uuid each time), a profile it marks as its own (nm-generated), and the profile netplan generates from a
+// every start (a new uuid each time), a profile it marks as its own (nm-generated: the "Wired connection 1" of a card no profile
+// covers, its timestamp new at every start), and the profile netplan generates from a
 // definition of a netplan file (netplan-<id>.nmconnection: the twin of the file the host's confirm wrote changes with it), in a new
 // record and in one an earlier release made with them in it. A person's runtime profile, and a twin of no definition, still count.
 func TestNetChangedNeverCountsTheProfilesNetworkManagerAndNetplanGenerate(t *testing.T) {
@@ -412,6 +413,11 @@ func TestNetChangedNeverCountsTheProfilesNetworkManagerAndNetplanGenerate(t *tes
 	}
 	put(t, root, rt+"lo.nmconnection", lo("5a1f0c2e-0000-4000-8000-000000000001"))
 	put(t, root, rt+"netplan-eth0.nmconnection", "[connection]\nid=netplan-eth0\ntype=ethernet\ninterface-name=eth0\n\n[ipv4]\nmethod=auto\n")
+	wired := func(ts string) string {
+		return "[connection]\nid=Wired connection 1\nuuid=1bdc6966-6c28-327f-bdea-cf0d13a137f9\ntype=ethernet\ninterface-name=eth1\ntimestamp=" + ts +
+			"\n\n[ipv4]\nmethod=auto\n\n[.nmmeta]\nnm-generated=true\n"
+	}
+	put(t, root, rt+"Wired connection 1.nmconnection", wired("1797697020"))
 	o.recordBaselineAtStart(context.Background())
 	// a record an earlier release made holds both
 	bl, ok := o.loadBaseline()
@@ -419,7 +425,7 @@ func TestNetChangedNeverCountsTheProfilesNetworkManagerAndNetplanGenerate(t *tes
 		t.Fatal("no record")
 	}
 	var files []scannedFile
-	for _, n := range []string{"lo.nmconnection", "netplan-eth0.nmconnection"} {
+	for _, n := range []string{"lo.nmconnection", "netplan-eth0.nmconnection", "Wired connection 1.nmconnection"} {
 		b, err := os.ReadFile(filepath.Join(root, rt+n))
 		if err != nil {
 			t.Fatal(err)
@@ -437,6 +443,7 @@ func TestNetChangedNeverCountsTheProfilesNetworkManagerAndNetplanGenerate(t *tes
 	// NetworkManager starts again, the host's confirm changes eth0's settings in netplan, NetworkManager makes a profile up
 	put(t, root, rt+"lo.nmconnection", lo("5a1f0c2e-0000-4000-8000-000000000002"))
 	put(t, root, rt+"netplan-eth0.nmconnection", "[connection]\nid=netplan-eth0\ntype=ethernet\ninterface-name=eth0\n\n[ipv4]\naddress1=192.168.10.60/24\nmethod=manual\n")
+	put(t, root, rt+"Wired connection 1.nmconnection", wired("1797698111"))
 	put(t, root, rt+"Wired connection 2.nmconnection", "[connection]\nid=Wired connection 2\ntype=ethernet\n\n[.nmmeta]\nnm-generated=true\n")
 	if c := o.netChanged(api.NetManagementTool); c != nil {
 		t.Fatalf("what NetworkManager or netplan generated counts as the person's change: %+v", c.Files)

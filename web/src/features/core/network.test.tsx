@@ -567,6 +567,20 @@ describe('box network: what the host can refuse', () => {
     expect(screen.getByRole('button', { name: 'Save management settings' })).toBeEnabled()
   })
 
+  it('a box whose /etc/resolv.conf sets the DNS servers (dns_fixed): the field shows them read-only, a change keeps them and sends none, other servers are refused', async () => {
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: null, managed: { ...recorded('ifupdown', 'eth0'), state: 'changeable', files: ['/etc/network/interfaces'], dns_fixed: true } }))
+    await open('management')
+    const dns = screen.getByLabelText('DNS servers')
+    expect(dns).toBeDisabled()
+    expect(dns).toHaveValue('192.168.10.1')
+    expect(screen.getByText('On this box /etc/resolv.conf sets the DNS servers; Vedette keeps them as they are.')).toBeInTheDocument()
+    expect(code(await call('PUT', '/management', { ...goodStatic, dns: ['9.9.9.9'], confirm: true }))).toBe('dns_not_settable')
+    const r = await call('PUT', '/management', { ...goodStatic, dns: [], confirm: true })
+    expect(r.status).toBe(200)
+    expect(r.json!.management.dns).toEqual(['192.168.10.1'])
+  })
+
   it('a box that never agreed (not installed with install.sh) says how to let Vedette manage it', async () => {
     asAdmin()
     networkStore.update((s) => ({ ...s, managed: { ...recorded(''), state: 'none', reason: null } }))

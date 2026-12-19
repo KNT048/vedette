@@ -80,10 +80,8 @@ func TestCSAFFacts_ReadsTheProductTreeAndStatuses(t *testing.T) {
 	got := factsSet(facts)
 	want := []string{
 		"CVE-2026-90031 example|gateway firmware >= 2.0, < 2.81",        // the CPE names the product as NVD does
-		"CVE-2026-90031 exampleelectric|example os 10.2.9",              // an exact affected version itself...
-		"CVE-2026-90031 exampleelectric|example os >= 10.2.9, < 11.1.4", // ...and up to the lowest fix stated above it (no 10.x fix)
-		"CVE-2026-90031 exampleelectric|example os 11.1.2",              // the exact version itself...
-		"CVE-2026-90031 exampleelectric|example os >= 11.1.2, < 11.1.4", // ...and up to the fixed version of the same product
+		"CVE-2026-90031 exampleelectric|example os 10.2.9", // an exact affected version is that version alone:
+		"CVE-2026-90031 exampleelectric|example os 11.1.2", // the versions between it and a fix are not stated
 		"CVE-2026-90031 exampleelectric|switch x204-2 < 5.2.6",          // a range: its bounds, "V" dropped
 		"CVE-2026-90031 exampleelectric|switch x208 >= 4.0, < 4.5",      // an open range ends at the vendor_fix's release
 	}
@@ -224,8 +222,16 @@ func TestAdvisorySources_BuiltIn(t *testing.T) {
 	for _, s := range srcs {
 		byID[s.ID] = s
 	}
-	if h := byID["hpe-bulletins"]; h.Format != formatAffectedList || h.fetched() {
-		t.Errorf("HPE's bulletins are saved by hand: %+v", h)
+	if h := byID["hpe-bulletins"]; h.Format != formatAffectedList || h.fetched() || h.Hold == "" {
+		t.Errorf("HPE's bulletins are saved by hand and held until a person reads HPE's terms: %+v", h)
+	}
+	if s := byID["siemens-csaf"]; s.TermsURL != "https://www.siemens.com/productcert/terms-of-use" || s.Hold != "" {
+		t.Errorf("Siemens' terms: %+v", s)
+	}
+	for _, s := range srcs {
+		if strings.Contains(s.TermsURL, "provider-metadata") {
+			t.Errorf("%s: terms_url %s is the provider metadata, not the terms", s.ID, s.TermsURL)
+		}
 	}
 	for _, id := range []string{"siemens-csaf", "cisa-csaf-ot", "schneider-csaf", "paloalto-csaf"} {
 		if s := byID[id]; s.Format != formatCSAF || !s.fetched() {
@@ -280,11 +286,11 @@ func TestRunAdvisories_WritesFactsAndReview(t *testing.T) {
 		t.Fatalf("%v %s", err, stderr.String())
 	}
 	f := readAdvisories(t, run.out)
-	if f.Version != "2026.12.19.1" || len(f.Facts) != 13 { // 7 of the CSAF document, 6 of the page (it is read for every CVE it names)
+	if f.Version != "2026.12.19.1" || len(f.Facts) != 11 { // 5 of the CSAF document, 6 of the page (it is read for every CVE it names)
 		t.Fatalf("version %s, %d facts: %v", f.Version, len(f.Facts), factsSet(f.Facts))
 	}
 	sum := mustRead(t, run.summary)
-	if !strings.Contains(sum, "| example-csaf | 1 | 1 | 1 | 7 | 1 |") || !strings.Contains(sum, "broken.json: not a JSON document") || !strings.Contains(sum, "## New (13)") {
+	if !strings.Contains(sum, "| example-csaf | 1 | 1 | 1 | 5 | 1 |") || !strings.Contains(sum, "broken.json: not a JSON document") || !strings.Contains(sum, "## New (11)") {
 		t.Errorf("summary:\n%s", sum)
 	}
 	stdout.Reset()
@@ -297,7 +303,7 @@ func TestRunAdvisories_WritesFactsAndReview(t *testing.T) {
 	if err := runAdvisories(run, now.Add(2*time.Hour), &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if f := readAdvisories(t, run.out); f.Version != "2026.12.19.2" || len(f.Facts) != 7 || !strings.Contains(mustRead(t, run.summary), "## Withdrawn (6)") {
+	if f := readAdvisories(t, run.out); f.Version != "2026.12.19.2" || len(f.Facts) != 5 || !strings.Contains(mustRead(t, run.summary), "## Withdrawn (6)") {
 		t.Errorf("after the page went: %s %d", f.Version, len(f.Facts))
 	}
 	bad := run
@@ -409,5 +415,64 @@ func TestAdvisoriesFetch_StopsWhenAskedToSlowDown(t *testing.T) {
 	f.source(t.Context(), s)
 	if asked != 1 || !strings.Contains(out.String(), "stopped this run, 3 documents wait") {
 		t.Errorf("asked %d: %s", asked, out.String())
+	}
+}
+
+// A fact never states more versions than the document: first_affected runs to the product's first fix above it, last_affected starts
+// at the product's first_affected below it, an exact version is itself alone, and the release a vendor_fix names only ends an open range.
+func TestCSAFFacts_NeverWidensTheDocument(t *testing.T) {
+	t.Parallel()
+	doc := `{"document": {"csaf_version": "2.0", "tracking": {"current_release_date": "2026-11-10T00:00:00Z"},
+ "references": [{"category": "self", "url": "https://cert.example.com/a.html"}]},
+ "product_tree": {"branches": [{"category": "vendor", "name": "Example", "branches": [{"category": "product_name", "name": "Router", "branches": [
+  {"category": "product_version", "name": "3.0", "product": {"product_id": "a"}},
+  {"category": "product_version", "name": "3.4", "product": {"product_id": "b"}},
+  {"category": "product_version", "name": "3.5", "product": {"product_id": "c"}},
+  {"category": "product_version", "name": "4.1", "product": {"product_id": "d"}},
+  {"category": "product_version", "name": "5.0", "product": {"product_id": "e"}}]}]}]},
+ "vulnerabilities": [
+  {"cve": "CVE-2026-90031", "product_status": {"first_affected": ["a"], "first_fixed": ["c"], "last_affected": ["b"]}},
+  {"cve": "CVE-2026-90032", "product_status": {"known_affected": ["d"], "fixed": ["e"]},
+   "remediations": [{"category": "vendor_fix", "details": "Update to V5.0 or later version", "product_ids": ["d"]}]}]}`
+	facts, _, err := csafFacts([]byte(doc), csafSource(), "", map[string]bool{"CVE-2026-90031": true, "CVE-2026-90032": true}, &aStat{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := factsSet(facts)
+	want := []string{
+		"CVE-2026-90031 example|router >= 3.0, < 3.5",  // first_affected to the first fix above it
+		"CVE-2026-90031 example|router >= 3.0, <= 3.4", // last_affected from the first_affected below it
+		"CVE-2026-90032 example|router 4.1",            // exact, though 5.0 is fixed: 4.2 to 4.9 are not stated
+	}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("facts\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// A source on hold is read and counted in the review, and none of its facts is written to the file.
+func TestRunAdvisories_HeldSourcePublishesNothing(t *testing.T) {
+	t.Parallel()
+	dir, outDir := t.TempDir(), t.TempDir()
+	srcPath := filepath.Join(outDir, "sources.json")
+	srcs := `{"sources":[{"id":"example-bulletins","vendor":"Example","format":"affected-list","page":{"url":"https://support.example.com/doc?docId={id}","date_labels":["Last Updated"]},"terms_url":"https://x.example/t","notice":"n","hold":"terms not read yet"}]}`
+	for p, body := range map[string]string{srcPath: srcs, filepath.Join(dir, "example-bulletins", "exsb0001en_us.html"): bulletinPage} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := advisoriesRun{sources: srcPath, dir: dir, out: filepath.Join(outDir, "advisories.json"), summary: filepath.Join(outDir, "a.md"), kev: kevFile(t)}
+	var stdout, stderr bytes.Buffer
+	if err := runAdvisories(run, time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC), &stdout, &stderr); err != nil {
+		t.Fatalf("%v %s", err, stderr.String())
+	}
+	if f := readAdvisories(t, run.out); len(f.Facts) != 0 {
+		t.Errorf("a held source's facts were published: %v", factsSet(f.Facts))
+	}
+	if sum := mustRead(t, run.summary); !strings.Contains(sum, "| 6 (terms not read yet) |") {
+		t.Errorf("summary:\n%s", sum)
 	}
 }

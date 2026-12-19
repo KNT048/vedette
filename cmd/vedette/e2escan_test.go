@@ -40,6 +40,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/content/nucleipack"
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/modules/scan/nucleiargv"
 	"github.com/knt048/vedette/modules/scan/nucleiout"
@@ -125,7 +126,7 @@ func (s *e2eSensors) scanFakes() (*e2eScanFakes, error) {
 		return nil, err
 	}
 	script := strings.NewReplacer("@ARGV@", f.argvLog(), "@MODE@", f.modeFile()).Replace(e2eFakeNuclei)
-	if err := os.WriteFile(f.nuclei, []byte(script), 0o700); err != nil { //nolint:gosec // a fake program must be executable
+	if err := exectest.Write(f.nuclei, []byte(script)); err != nil {
 		return nil, err
 	}
 	if err := writeFakeNmap(f.nmap, filepath.Join(dir, "nmap-argv.log")); err != nil {

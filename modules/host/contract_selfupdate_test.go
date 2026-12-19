@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/host/ops/opstest"
@@ -605,7 +606,7 @@ func TestContract_SelfUpdate_AChangedApplierCopyIsNotStartedAgain(t *testing.T) 
 		if phase != "installing" {
 			return false
 		}
-		if err := os.WriteFile(suFile(w, "applier"), []byte("not the copy"), 0o700); err != nil { //nolint:gosec // test: the applier copy
+		if err := exectest.Write(suFile(w, "applier"), []byte("not the copy")); err != nil {
 			t.Error(err)
 		}
 		return true

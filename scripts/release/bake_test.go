@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/internal/release"
 )
 
@@ -188,7 +189,7 @@ func TestBakeInstallCommand(t *testing.T) {
 	presig := filepath.Join(work, "presig")
 	must(t, os.WriteFile(presig, r.active.SignComment(want, "file:install.sh version:0.2.0"), 0o600))
 	fake := filepath.Join(work, "minisign")
-	must(t, os.WriteFile(fake, []byte("#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -x ]; then cp '"+presig+"' \"$2\"; fi; shift; done\n"), 0o755))
+	must(t, exectest.Write(fake, []byte("#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -x ]; then cp '"+presig+"' \"$2\"; fi; shift; done\n")))
 
 	do := func(extra ...string) (int, string) {
 		var o, e bytes.Buffer

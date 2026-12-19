@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/ops"
 )
@@ -160,7 +161,7 @@ func TestContract_Conntrack_AKilledConntrackIsAFailureNotZeroDeleted(t *testing.
 	t.Parallel()
 	e, logs := startConntrack(t)
 	fake := filepath.Join(e.m.Bin, ops.BinConntrack)
-	if err := os.WriteFile(fake, []byte("#!/bin/sh\nkill -9 $$\n"), 0o700); err != nil { //nolint:gosec // a fake binary must be executable
+	if err := exectest.Write(fake, []byte("#!/bin/sh\nkill -9 $$\n")); err != nil {
 		t.Fatal(err)
 	}
 	if r := e.start(t, api.ServiceCore, false); r.Status != api.StatusSucceeded {

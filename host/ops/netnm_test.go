@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/exec/exectest"
 )
 
 // cmdKit is an Ops over a temporary root whose nmcli, udevadm and networkctl are small scripts that record their argv and print
@@ -57,9 +59,7 @@ func newCmdKit(t *testing.T) *cmdKit {
 	for _, n := range []string{binNmcli, binUdevadm, binNetworkctl, binIfup, binIfdown} {
 		p := filepath.Join(bin, n)
 		script := strings.ReplaceAll(fakeCmd, `$REC`, k.rec)
-		if err := os.WriteFile(p, []byte(script), 0o700); err != nil { //nolint:gosec // a test script
-			t.Fatal(err)
-		}
+		exectest.WriteScript(t, p, script) // under syscall.ForkLock: no ETXTBSY when parallel tests fork
 		paths[n] = p
 	}
 	o, err := NewWithDeps(Config{StateDir: state, OwnerUID: os.Getuid()}, Deps{

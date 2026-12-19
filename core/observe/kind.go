@@ -2,6 +2,11 @@ package observe
 
 import "strings"
 
+// WindowsHintConfidence is the confidence of the type pc or server a passive sensor reads from Windows' own DHCP vendor class or browse
+// announcement (sensor-passive INV-16): below every other type a passive sensor gives, so any other statement wins over it, and a
+// gateway a source names keeps its type (inventory INV-69). The sensor sends it, the inventory recognises it by it.
+const WindowsHintConfidence = 0.2
+
 // agentOS is the device kind of an os_version platform (osquery, Wazuh) other than Windows. The Linux distributions the agent
 // supports (INV-2 of agent-intake) and their close kin are run as servers (the install is for servers only); macOS is a pc.
 // Another Linux (a desktop distribution) gives no kind.

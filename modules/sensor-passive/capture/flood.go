@@ -28,10 +28,12 @@ func Printable(s string) bool { return printable(s) }
 
 // kindCap is the kinds a parser of this package emits and the highest confidence any of them gives to each (INV-5): LLDP says
 // ap, switch, router and firewall at 0.6, and ip_phone for its Telephone bit at 0.6 (lldpKind), mDNS says printer at 0.5 and iot at
-// 0.3, SSDP says router at 0.5, WS-Discovery camera at 0.5 (and printer at 0.5), a SADP answer camera at 0.5 and a UniFi announcement
-// ap at 0.5. Nothing else is a passive kind.
+// 0.3, SSDP says router at 0.5, WS-Discovery camera at 0.5 (and printer at 0.5), a SADP answer camera at 0.5, a UniFi announcement
+// ap at 0.5, and Windows' DHCP vendor class or browse announcement pc or server at 0.2 (INV-16). Nothing else is a passive kind.
+// TestEveryObservationTheEngineSendsIsTakenByCore fails when a parser emits a kind this list lacks.
 var kindCap = map[string]float64{"ap": max(ConfLLDPKind, ConfVendorKind), "switch": ConfLLDPKind, "router": ConfLLDPKind, "firewall": ConfLLDPKind,
-	"ip_phone": ConfLLDPKind, "printer": ConfMDNSKind, "iot": ConfMDNSIotKind, "camera": max(ConfWSDKind, ConfVendorKind)}
+	"ip_phone": ConfLLDPKind, "printer": ConfMDNSKind, "iot": ConfMDNSIotKind, "camera": max(ConfWSDKind, ConfVendorKind),
+	"pc": ConfWindowsKind, "server": ConfWindowsKind}
 
 // MaxConfidence is the highest confidence a passive observation of field with value may have (INV-5, confidence scale of the
 // CONTRACT): the highest of the Conf constants any parser of this package gives to that field (for a kind, to that kind). Core

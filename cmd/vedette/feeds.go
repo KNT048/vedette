@@ -39,8 +39,18 @@ func feedsService(d deps) (*feeds.Service, error) {
 	fd.Fetcher.Self = vedetteSelf(&d)      // the honeypot's decoys: every port
 	// the OpenJDK facts are read only under a signature of the release keys
 	fd.VerifyRelease = releaseVerifier(d.PackTrust)
+	var built *feeds.Service // set once the service is built, before any request reads it
 	if d.Inventory != nil {
-		fd.Inventory = feedsInventory{d.Inventory}
+		reg := d.Reg
+		db := d.DB
+		fd.Inventory = feedsInventoryWord{feedsInventory: feedsInventory{d.Inventory}, db: db, on: func() bool { return reg == nil || reg.Enabled("findings") },
+			// the CVE's entry as findings reads it, through this service's own store (built below) and findings' kept entries
+			catalogue: func(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error) {
+				if built == nil {
+					return nil, nil
+				}
+				return findingsFeeds{st: built.Store(), cache: vulnCacheOf(db)}.MatchSet(ctx, scope)
+			}}
 	}
 	db := d.DB
 	fd.Pins = func(ctx context.Context) ([]string, error) { return findings.PinnedCVEs(ctx, db) } // the catalogue keeps a finding's CVE
@@ -82,6 +92,7 @@ func feedsService(d deps) (*feeds.Service, error) {
 	if err != nil {
 		return nil, err
 	}
+	built = s
 	if d.Schedules != nil { // the sources' schedules are core/schedule owners; the service is built once per database, so it registers once
 		if err := d.Schedules.Register(s.ScheduleOwner()); err != nil {
 			return nil, err

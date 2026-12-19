@@ -20,28 +20,7 @@ const (
 	// EventMitigationCheck: a person's mitigation needs their eyes, the finding staying mitigated (MitigationCheckEvent): a network
 	// reading after the mark still reached the flaw (once until the person marks it again), or its review day came (once per review).
 	EventMitigationCheck = "findings.finding.mitigation_check"
-	// EventExploitedAsked: a match write asked, for the first time, whether a product runs on a device for exploited CVEs whose rows list
-	// every version of it as affected, the line having no version Vedette can read (INV-4f, ExploitedAskedEvent): no finding opens for
-	// them, so this event is how a person hears of them. One per device per write; under the Backlog mark for old news (never sent).
-	EventExploitedAsked = "findings.question.exploited_asked"
 )
-
-// MaxAskedItems is the most CVEs one ExploitedAskedEvent lists; More counts the others.
-const MaxAskedItems = 20
-
-// ExploitedAskedEvent is the payload of findings.question.exploited_asked.
-type ExploitedAskedEvent struct {
-	AssetID string      `json:"asset_id"`
-	Device  string      `json:"device"` // the device's name as findings read it, at most 200 characters
-	Items   []AskedItem `json:"items"`  // at most MaxAskedItems, by CVE id
-	More    int         `json:"more,omitempty"`
-}
-
-// AskedItem is one CVE of an ExploitedAskedEvent and the software line it is asked about (its name, at most 200 characters).
-type AskedItem struct {
-	CVE      string `json:"cve"`
-	Software string `json:"software"`
-}
 
 // The kinds of a MitigationCheckEvent.
 const (

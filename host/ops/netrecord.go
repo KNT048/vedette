@@ -466,8 +466,15 @@ func (o *Ops) checkNetRestore(_ context.Context, a api.NetRestoreArgs) error {
 	case "":
 	case api.NetDriftCardGone, api.NetDriftCardChanged:
 		return refuse412(api.CodeNetRestoreCardChanged, "The network card in the record is not in this box any more, or it is a different card. Vedette will not write the file back.")
-	case api.NetDriftForeignFile, api.NetDriftBackend:
+	case api.NetDriftForeignFile:
 		return refuse412(api.CodeNetBackendUnsupported, "Another network file is present. Vedette will not write its file next to it.")
+	case api.NetDriftBackend:
+		// The reason netBackend gives (no netplan, a folder that is not plain, ifupdown), in its own words.
+		msg := "Vedette cannot manage this box's network now."
+		if u, m := o.netBackend(); u != nil {
+			msg = m
+		}
+		return refuse412(api.CodeNetBackendUnsupported, msg+" Vedette will not write its file back.")
 	case api.NetDriftNotPlainFile:
 		return refuse412(api.CodeNetBackendUnsupported, "The Vedette network file is a link or a folder, which Vedette will not replace. Remove it, then restore.")
 	case api.NetDriftRuntimeDiffers, api.NetDriftUnsettled:

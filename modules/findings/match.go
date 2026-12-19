@@ -2398,6 +2398,9 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		tri, proof, agreed, schemed, described, stated = Unknown, proofNone, "", false, describedRead{}, nil
 	}
 	unlisted := false // a record that lists only later release lines says nothing about the version's own (unlistedLine)
+	// on a line without a version, "every version" is only what the rows state (statedEvery): a record row with no version beside a
+	// bounded row about the line leaves it to the version. decide's own answer (Match.everyRow, sureOld) is not touched.
+	askEvery := every && (!in.given || !versionKnown(in.ver)) && statedEvery(in, v, key)
 	if tri == No && proof == proofRange && !schemed && !isWin && agreed == "" && stated == nil && unlistedLine(in, v, key) {
 		proof, unlisted = proofNone, true
 	}
@@ -2448,7 +2451,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, agreed: agreed,
 			gate: gate, provedOn: strings.TrimSpace(in.ver), stated: stated != nil}
 		return m, outNotAffected
-	case tri == Unknown && !in.given && !every && versionDecides(in, v, key) && ps.ask != askPlatform:
+	case tri == Unknown && !in.given && !askEvery && versionDecides(in, v, key) && ps.ask != askPlatform:
 		// (a platform question comes first: "Another system" settles it in one click, without the version)
 		return Match{}, outNeedVersion // One "add the version" item per software, not one finding per CVE
 		// #939: no NVD entry for the row gives a version, so adding one would decide nothing: a product match, which
@@ -2512,7 +2515,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		if lr.clash != "" && !lined.decides() { // a line source's "not affected" the record's ranges contradict: held (precedence.go)
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " " + lr.clash)
 		}
-	case every && (!in.given || !versionKnown(in.ver)): // no version read (#939: also one Vedette cannot read), every version listed:
+	case askEvery: // no version read (#939: also one Vedette cannot read), every version listed:
 		// the name alone, never a finding (versionBacked); the line is asked whether the product runs there (everyAsked)
 		m.every = true
 		m.Evidence.Summary = fmt.Sprintf("%s runs %s. %s lists every version of it as affected by %s"+suspectedClause, name, sw, v.rangesBy(true), v.CVE)
@@ -3100,6 +3103,46 @@ func versionDecides(in swInfo, v Vuln, key []identity) bool {
 		own, byKey, _ := entryFor(c, af, in, key)
 		return own || byKey
 	})
+}
+
+// statedEvery says decide's "every version" for v is what the rows about the line state, for a line without a version it can read: NVD's
+// own row with no range (never set aside by its bounded rows: earlierMarker drops the legacy "and earlier" pair), or a CVE record row
+// with no version (CVE JSON 5: defaultStatus affected is every version) while no row about the line (entryFor) states a bound. A record
+// row beside NVD's bounded ranges of the same product is no such statement: the version decides the CVE.
+func statedEvery(in swInfo, v Vuln, key []identity) bool {
+	bound := false
+	sib := siblingsOf(&v)
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil || c.Part.Kind == NA {
+			continue
+		}
+		if own, byKey, _ := entryFor(c, af, in, key); !own && !byKey {
+			continue
+		}
+		bound = bound || statesBound(c, af)
+		if af.AffectedOnly || af.Lost || af.CNARow || af.ADPRow || naVersionApart(c, in.ver, v.Affected) || earlierMarker(c, af, v.Affected) {
+			continue
+		}
+		if t, _ := in.eval(c, af, in.ver, sib); t != No && (af.Range.IsZero() || af.Range.fromZero()) && everyVersion(c) {
+			return true // NVD's own word: every version
+		}
+	}
+	return !bound
+}
+
+// statesBound says row af (of configuration c) states which versions it is about: a range with an end, a start other than the first
+// release, or an exact version.
+func statesBound(c CPE, af Affected) bool {
+	r := af.Range
+	if endBound(r) || r.EndIncl != "" {
+		return true
+	}
+	if s := r.StartIncl + r.StartExcl; s != "" && !isPlaceholder(s) {
+		return true
+	}
+	lit, ok := c.Version.Literal()
+	return ok && lit != ""
 }
 
 // entryFor says whether NVD entry c (of row af) is about the row for decide: it names the row itself (own: its CPE, name or alias,

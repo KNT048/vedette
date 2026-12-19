@@ -36,7 +36,11 @@ const guardRead = () => { const d = guard('viewer'); if (d) return d; if (settle
 function backendRefusal() {
   const u = networkStore.get().unmanaged
   if (!u) return null
-  const where = u.reason === 'foreign_netplan' && u.files.length ? `in ${u.files.join(', ')}` : u.reason === 'no_netplan' ? 'by the server\'s own network tools (it has no netplan)' : 'outside Vedette'
+  const where = u.reason === 'foreign_netplan' && u.files.length ? `in ${u.files.join(', ')}`
+    : u.reason === 'no_netplan' ? 'by the server\'s own network tools (it has no netplan)'
+    : u.reason === 'ifupdown' ? 'by ifupdown (/etc/network/interfaces)'
+    : u.reason === 'network_manager' ? 'by NetworkManager'
+    : 'outside Vedette'
   return fail(409, 'net_backend_unsupported', `This box's network is set ${where}, not by Vedette, so Vedette shows it and does not change it. Change it there.`)
 }
 const lease = (m: Management) => (m.address ? m.address.replace(/\d+$/, '131') : '192.168.1.131')

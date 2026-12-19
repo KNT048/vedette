@@ -12770,9 +12770,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -13493,9 +13495,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -14213,9 +14217,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -14944,9 +14950,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -15689,9 +15697,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -16390,9 +16400,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -17117,9 +17129,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -17818,9 +17832,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -18519,9 +18535,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -19251,9 +19269,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -20047,9 +20067,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -20765,9 +20787,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",
@@ -21466,9 +21490,11 @@
                               "enum": [
                                 "foreign_netplan",
                                 "no_netplan",
-                                "unreadable"
+                                "unreadable",
+                                "ifupdown",
+                                "network_manager"
                               ],
-                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one"
+                              "description": "foreign_netplan = the server's own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette"
                             },
                             "files": {
                               "type": "array",

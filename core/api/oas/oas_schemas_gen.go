@@ -17901,7 +17901,9 @@ type CoreGetCoreNetworkOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CoreGetCoreNetworkOKUnmanagedReason `json:"reason"`
 }
 
@@ -17927,13 +17929,17 @@ func (s *CoreGetCoreNetworkOKUnmanaged) SetReason(val CoreGetCoreNetworkOKUnmana
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CoreGetCoreNetworkOKUnmanagedReason string
 
 const (
 	CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan CoreGetCoreNetworkOKUnmanagedReason = "foreign_netplan"
 	CoreGetCoreNetworkOKUnmanagedReasonNoNetplan      CoreGetCoreNetworkOKUnmanagedReason = "no_netplan"
 	CoreGetCoreNetworkOKUnmanagedReasonUnreadable     CoreGetCoreNetworkOKUnmanagedReason = "unreadable"
+	CoreGetCoreNetworkOKUnmanagedReasonIfupdown       CoreGetCoreNetworkOKUnmanagedReason = "ifupdown"
+	CoreGetCoreNetworkOKUnmanagedReasonNetworkManager CoreGetCoreNetworkOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CoreGetCoreNetworkOKUnmanagedReason values.
@@ -17942,6 +17948,8 @@ func (CoreGetCoreNetworkOKUnmanagedReason) AllValues() []CoreGetCoreNetworkOKUnm
 		CoreGetCoreNetworkOKUnmanagedReasonForeignNetplan,
 		CoreGetCoreNetworkOKUnmanagedReasonNoNetplan,
 		CoreGetCoreNetworkOKUnmanagedReasonUnreadable,
+		CoreGetCoreNetworkOKUnmanagedReasonIfupdown,
+		CoreGetCoreNetworkOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -17953,6 +17961,10 @@ func (s CoreGetCoreNetworkOKUnmanagedReason) MarshalText() ([]byte, error) {
 	case CoreGetCoreNetworkOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CoreGetCoreNetworkOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CoreGetCoreNetworkOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -17970,6 +17982,12 @@ func (s *CoreGetCoreNetworkOKUnmanagedReason) UnmarshalText(data []byte) error {
 		return nil
 	case CoreGetCoreNetworkOKUnmanagedReasonUnreadable:
 		*s = CoreGetCoreNetworkOKUnmanagedReasonUnreadable
+		return nil
+	case CoreGetCoreNetworkOKUnmanagedReasonIfupdown:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonIfupdown
+		return nil
+	case CoreGetCoreNetworkOKUnmanagedReasonNetworkManager:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -32692,7 +32710,9 @@ type CorePostCoreNetworkBoxAddressForgetOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason `json:"reason"`
 }
 
@@ -32718,13 +32738,17 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanaged) SetReason(val CorePostC
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan      CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable     CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown       CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason values.
@@ -32733,6 +32757,8 @@ func (CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) AllValues() []CorePo
 		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -32744,6 +32770,10 @@ func (s CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) MarshalText() ([]b
 	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -32761,6 +32791,12 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) UnmarshalText(dat
 		return nil
 	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -34341,7 +34377,9 @@ type CorePostCoreNetworkManagementConfirmOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkManagementConfirmOKUnmanagedReason `json:"reason"`
 }
 
@@ -34367,13 +34405,17 @@ func (s *CorePostCoreNetworkManagementConfirmOKUnmanaged) SetReason(val CorePost
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkManagementConfirmOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown       CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager CorePostCoreNetworkManagementConfirmOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementConfirmOKUnmanagedReason values.
@@ -34382,6 +34424,8 @@ func (CorePostCoreNetworkManagementConfirmOKUnmanagedReason) AllValues() []CoreP
 		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -34393,6 +34437,10 @@ func (s CorePostCoreNetworkManagementConfirmOKUnmanagedReason) MarshalText() ([]
 	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -34410,6 +34458,12 @@ func (s *CorePostCoreNetworkManagementConfirmOKUnmanagedReason) UnmarshalText(da
 		return nil
 	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -35976,7 +36030,9 @@ type CorePostCoreNetworkManagementRestoreOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkManagementRestoreOKUnmanagedReason `json:"reason"`
 }
 
@@ -36002,13 +36058,17 @@ func (s *CorePostCoreNetworkManagementRestoreOKUnmanaged) SetReason(val CorePost
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkManagementRestoreOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown       CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager CorePostCoreNetworkManagementRestoreOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementRestoreOKUnmanagedReason values.
@@ -36017,6 +36077,8 @@ func (CorePostCoreNetworkManagementRestoreOKUnmanagedReason) AllValues() []CoreP
 		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -36028,6 +36090,10 @@ func (s CorePostCoreNetworkManagementRestoreOKUnmanagedReason) MarshalText() ([]
 	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -36045,6 +36111,12 @@ func (s *CorePostCoreNetworkManagementRestoreOKUnmanagedReason) UnmarshalText(da
 		return nil
 	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -37637,7 +37709,9 @@ type CorePostCoreNetworkManagementRevertOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkManagementRevertOKUnmanagedReason `json:"reason"`
 }
 
@@ -37663,13 +37737,17 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanaged) SetReason(val CorePostC
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkManagementRevertOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan CorePostCoreNetworkManagementRevertOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan      CorePostCoreNetworkManagementRevertOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable     CorePostCoreNetworkManagementRevertOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown       CorePostCoreNetworkManagementRevertOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager CorePostCoreNetworkManagementRevertOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkManagementRevertOKUnmanagedReason values.
@@ -37678,6 +37756,8 @@ func (CorePostCoreNetworkManagementRevertOKUnmanagedReason) AllValues() []CorePo
 		CorePostCoreNetworkManagementRevertOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -37689,6 +37769,10 @@ func (s CorePostCoreNetworkManagementRevertOKUnmanagedReason) MarshalText() ([]b
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -37706,6 +37790,12 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanagedReason) UnmarshalText(dat
 		return nil
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -39272,7 +39362,9 @@ type CorePostCoreNetworkNoticeDismissOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkNoticeDismissOKUnmanagedReason `json:"reason"`
 }
 
@@ -39298,13 +39390,17 @@ func (s *CorePostCoreNetworkNoticeDismissOKUnmanaged) SetReason(val CorePostCore
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkNoticeDismissOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonForeignNetplan CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan      CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable     CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown       CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager CorePostCoreNetworkNoticeDismissOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkNoticeDismissOKUnmanagedReason values.
@@ -39313,6 +39409,8 @@ func (CorePostCoreNetworkNoticeDismissOKUnmanagedReason) AllValues() []CorePostC
 		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -39324,6 +39422,10 @@ func (s CorePostCoreNetworkNoticeDismissOKUnmanagedReason) MarshalText() ([]byte
 	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -39341,6 +39443,12 @@ func (s *CorePostCoreNetworkNoticeDismissOKUnmanagedReason) UnmarshalText(data [
 		return nil
 	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -40907,7 +41015,9 @@ type CorePostCoreNetworkSpanReapplyOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkSpanReapplyOKUnmanagedReason `json:"reason"`
 }
 
@@ -40933,13 +41043,17 @@ func (s *CorePostCoreNetworkSpanReapplyOKUnmanaged) SetReason(val CorePostCoreNe
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkSpanReapplyOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan      CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable     CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown       CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager CorePostCoreNetworkSpanReapplyOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkSpanReapplyOKUnmanagedReason values.
@@ -40948,6 +41062,8 @@ func (CorePostCoreNetworkSpanReapplyOKUnmanagedReason) AllValues() []CorePostCor
 		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -40959,6 +41075,10 @@ func (s CorePostCoreNetworkSpanReapplyOKUnmanagedReason) MarshalText() ([]byte, 
 	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -40976,6 +41096,12 @@ func (s *CorePostCoreNetworkSpanReapplyOKUnmanagedReason) UnmarshalText(data []b
 		return nil
 	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -42557,7 +42683,9 @@ type CorePostCoreNetworkSpanReleaseOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePostCoreNetworkSpanReleaseOKUnmanagedReason `json:"reason"`
 }
 
@@ -42583,13 +42711,17 @@ func (s *CorePostCoreNetworkSpanReleaseOKUnmanaged) SetReason(val CorePostCoreNe
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePostCoreNetworkSpanReleaseOKUnmanagedReason string
 
 const (
 	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonForeignNetplan CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "foreign_netplan"
 	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan      CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "no_netplan"
 	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable     CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "unreadable"
+	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown       CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "ifupdown"
+	CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager CorePostCoreNetworkSpanReleaseOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePostCoreNetworkSpanReleaseOKUnmanagedReason values.
@@ -42598,6 +42730,8 @@ func (CorePostCoreNetworkSpanReleaseOKUnmanagedReason) AllValues() []CorePostCor
 		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonForeignNetplan,
 		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan,
 		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable,
+		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown,
+		CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -42609,6 +42743,10 @@ func (s CorePostCoreNetworkSpanReleaseOKUnmanagedReason) MarshalText() ([]byte, 
 	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -42626,6 +42764,12 @@ func (s *CorePostCoreNetworkSpanReleaseOKUnmanagedReason) UnmarshalText(data []b
 		return nil
 	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown
+		return nil
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -54525,7 +54669,9 @@ type CorePutCoreNetworkBoxAddressOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkBoxAddressOKUnmanagedReason `json:"reason"`
 }
 
@@ -54551,13 +54697,17 @@ func (s *CorePutCoreNetworkBoxAddressOKUnmanaged) SetReason(val CorePutCoreNetwo
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkBoxAddressOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan CorePutCoreNetworkBoxAddressOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan      CorePutCoreNetworkBoxAddressOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable     CorePutCoreNetworkBoxAddressOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown       CorePutCoreNetworkBoxAddressOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager CorePutCoreNetworkBoxAddressOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePutCoreNetworkBoxAddressOKUnmanagedReason values.
@@ -54566,6 +54716,8 @@ func (CorePutCoreNetworkBoxAddressOKUnmanagedReason) AllValues() []CorePutCoreNe
 		CorePutCoreNetworkBoxAddressOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -54577,6 +54729,10 @@ func (s CorePutCoreNetworkBoxAddressOKUnmanagedReason) MarshalText() ([]byte, er
 	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -54594,6 +54750,12 @@ func (s *CorePutCoreNetworkBoxAddressOKUnmanagedReason) UnmarshalText(data []byt
 		return nil
 	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -56176,7 +56338,9 @@ type CorePutCoreNetworkInterfacesOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkInterfacesOKUnmanagedReason `json:"reason"`
 }
 
@@ -56202,13 +56366,17 @@ func (s *CorePutCoreNetworkInterfacesOKUnmanaged) SetReason(val CorePutCoreNetwo
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkInterfacesOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan CorePutCoreNetworkInterfacesOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan      CorePutCoreNetworkInterfacesOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable     CorePutCoreNetworkInterfacesOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown       CorePutCoreNetworkInterfacesOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager CorePutCoreNetworkInterfacesOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePutCoreNetworkInterfacesOKUnmanagedReason values.
@@ -56217,6 +56385,8 @@ func (CorePutCoreNetworkInterfacesOKUnmanagedReason) AllValues() []CorePutCoreNe
 		CorePutCoreNetworkInterfacesOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -56228,6 +56398,10 @@ func (s CorePutCoreNetworkInterfacesOKUnmanagedReason) MarshalText() ([]byte, er
 	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -56245,6 +56419,12 @@ func (s *CorePutCoreNetworkInterfacesOKUnmanagedReason) UnmarshalText(data []byt
 		return nil
 	case CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -57884,7 +58064,9 @@ type CorePutCoreNetworkManagementOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkManagementOKUnmanagedReason `json:"reason"`
 }
 
@@ -57910,13 +58092,17 @@ func (s *CorePutCoreNetworkManagementOKUnmanaged) SetReason(val CorePutCoreNetwo
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkManagementOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan CorePutCoreNetworkManagementOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan      CorePutCoreNetworkManagementOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable     CorePutCoreNetworkManagementOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown       CorePutCoreNetworkManagementOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager CorePutCoreNetworkManagementOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePutCoreNetworkManagementOKUnmanagedReason values.
@@ -57925,6 +58111,8 @@ func (CorePutCoreNetworkManagementOKUnmanagedReason) AllValues() []CorePutCoreNe
 		CorePutCoreNetworkManagementOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -57936,6 +58124,10 @@ func (s CorePutCoreNetworkManagementOKUnmanagedReason) MarshalText() ([]byte, er
 	case CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -57953,6 +58145,12 @@ func (s *CorePutCoreNetworkManagementOKUnmanagedReason) UnmarshalText(data []byt
 		return nil
 	case CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -59632,7 +59830,9 @@ type CorePutCoreNetworkNtpOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkNtpOKUnmanagedReason `json:"reason"`
 }
 
@@ -59658,13 +59858,17 @@ func (s *CorePutCoreNetworkNtpOKUnmanaged) SetReason(val CorePutCoreNetworkNtpOK
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkNtpOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan CorePutCoreNetworkNtpOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan      CorePutCoreNetworkNtpOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable     CorePutCoreNetworkNtpOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown       CorePutCoreNetworkNtpOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager CorePutCoreNetworkNtpOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePutCoreNetworkNtpOKUnmanagedReason values.
@@ -59673,6 +59877,8 @@ func (CorePutCoreNetworkNtpOKUnmanagedReason) AllValues() []CorePutCoreNetworkNt
 		CorePutCoreNetworkNtpOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -59684,6 +59890,10 @@ func (s CorePutCoreNetworkNtpOKUnmanagedReason) MarshalText() ([]byte, error) {
 	case CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -59701,6 +59911,12 @@ func (s *CorePutCoreNetworkNtpOKUnmanagedReason) UnmarshalText(data []byte) erro
 		return nil
 	case CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -61334,7 +61550,9 @@ type CorePutCoreNetworkSpanOKUnmanaged struct {
 	Files []string `json:"files"`
 	// Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 	// the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-	// Vedette's own file is not a plain one.
+	// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+	// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+	// never handed over to Vedette.
 	Reason CorePutCoreNetworkSpanOKUnmanagedReason `json:"reason"`
 }
 
@@ -61360,13 +61578,17 @@ func (s *CorePutCoreNetworkSpanOKUnmanaged) SetReason(val CorePutCoreNetworkSpan
 
 // Foreign_netplan = the server's own netplan files set the network (files names them); no_netplan =
 // the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or
-// Vedette's own file is not a plain one.
+// Vedette's own file is not a plain one; ifupdown = ifupdown's files (/etc/network/interfaces) set a
+// card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was
+// never handed over to Vedette.
 type CorePutCoreNetworkSpanOKUnmanagedReason string
 
 const (
 	CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan CorePutCoreNetworkSpanOKUnmanagedReason = "foreign_netplan"
 	CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan      CorePutCoreNetworkSpanOKUnmanagedReason = "no_netplan"
 	CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable     CorePutCoreNetworkSpanOKUnmanagedReason = "unreadable"
+	CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown       CorePutCoreNetworkSpanOKUnmanagedReason = "ifupdown"
+	CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager CorePutCoreNetworkSpanOKUnmanagedReason = "network_manager"
 )
 
 // AllValues returns all CorePutCoreNetworkSpanOKUnmanagedReason values.
@@ -61375,6 +61597,8 @@ func (CorePutCoreNetworkSpanOKUnmanagedReason) AllValues() []CorePutCoreNetworkS
 		CorePutCoreNetworkSpanOKUnmanagedReasonForeignNetplan,
 		CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan,
 		CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable,
+		CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown,
+		CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager,
 	}
 }
 
@@ -61386,6 +61610,10 @@ func (s CorePutCoreNetworkSpanOKUnmanagedReason) MarshalText() ([]byte, error) {
 	case CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan:
 		return []byte(s), nil
 	case CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown:
+		return []byte(s), nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -61403,6 +61631,12 @@ func (s *CorePutCoreNetworkSpanOKUnmanagedReason) UnmarshalText(data []byte) err
 		return nil
 	case CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable
+		return nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown
+		return nil
+	case CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

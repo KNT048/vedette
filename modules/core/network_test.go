@@ -1119,6 +1119,41 @@ func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
 	}
 }
 
+// A Debian box whose cards ifupdown configures, and one NetworkManager runs: netplan is installed (the package needs it) and its
+// folders are empty, yet the page says which tool sets the network and a management change is refused before the host is asked.
+func TestNetworkOnABoxWhereAnotherToolConfiguresTheCards(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		reason, where string
+		box           func(e *netEnv)
+	}{
+		{"ifupdown", "by ifupdown (/etc/network/interfaces)", func(e *netEnv) {
+			e.m.WriteRoot("usr/sbin/ifup", "")
+			e.m.WriteRoot("etc/network/interfaces", "auto lo\niface lo inet loopback\n\nallow-hotplug eth0\niface eth0 inet dhcp\n")
+		}},
+		{"network_manager", "by NetworkManager", func(e *netEnv) { e.m.WriteRoot("proc/731/comm", "NetworkManager\n") }},
+	} {
+		t.Run(c.reason, func(t *testing.T) {
+			t.Parallel()
+			e := newNetEnv(t, netOpts{})
+			c.box(e)
+			r := e.admin.get("/core/network")
+			wantOK(t, r, 200)
+			if jstr(r, "unmanaged", "reason") != c.reason || len(getArr(r, "unmanaged", "files")) != 0 {
+				t.Fatalf("unmanaged = %v", r.JSON["unmanaged"])
+			}
+			r = e.admin.put("/core/network/management", map[string]any{"mode": "dhcp", "confirm": true})
+			wantStatus(t, r, 409, "net_backend_unsupported")
+			if want := "This box's network is set " + c.where + ", not by Vedette"; !strings.Contains(jstr(r, "error", "message"), want) {
+				t.Errorf("message = %q", jstr(r, "error", "message"))
+			}
+			if len(e.actions()) != 0 || len(e.m.Calls("netplan")) != 0 {
+				t.Errorf("a refused change reached the host: audit %v, netplan %v", e.actions(), e.m.Calls("netplan"))
+			}
+		})
+	}
+}
+
 func TestNetworkInterfaceRoles(t *testing.T) {
 	t.Parallel()
 	e := newNetEnv(t, netOpts{})

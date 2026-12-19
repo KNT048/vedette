@@ -363,7 +363,7 @@ export const BoxAddress = z.object({
 }).describe('the address every link the box makes carries (alert messages, approval links, sign-in mail, block list URL, URL honey tokens, agent install commands); also a name of the box\'s own certificate')
 export const BoxAddressBody = z.object({ address: z.string().describe('A host name (vedette.office.lan) or an IPv4 address; no scheme, port or path. Empty = go back to the default') })
 export const NetUnmanaged = z.object({
-  reason: z.enum(['foreign_netplan', 'no_netplan', 'unreadable']).describe('foreign_netplan = the server\'s own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette\'s own file is not a plain one'),
+  reason: z.enum(['foreign_netplan', 'no_netplan', 'unreadable', 'ifupdown', 'network_manager']).describe('foreign_netplan = the server\'s own netplan files set the network (files names them); no_netplan = the server has no netplan (ifupdown, NetworkManager alone); unreadable = a netplan folder or Vedette\'s own file is not a plain one; ifupdown = ifupdown\'s files (/etc/network/interfaces) set a card of the box; network_manager = NetworkManager runs or is enabled on a box whose network was never handed over to Vedette'),
   files: z.array(z.string()).describe('The netplan files that set the network, as full paths (at most 16); empty for the other reasons'),
 })
 export const ManagementDriftReason = z.enum(['card_gone', 'card_changed', 'foreign_file', 'backend', 'unreadable_record', 'not_plain', 'runtime_differs', 'record_unsettled'])

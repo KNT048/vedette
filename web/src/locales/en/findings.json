@@ -535,7 +535,7 @@
     "fixes_other": "fixes {{count}} CVEs",
     "affects_one": "{{count}} CVE",
     "affects_other": "{{count}} CVEs",
-    "cause": "because of {{cve}}",
+    "cause": "Most urgent: {{cve}}",
     "cvesOf": "CVEs fixed by: {{fix}}",
     "blocksOf": "Fixes for {{device}}",
     "noFix_one": "No fix to install yet: {{count}} software line",
@@ -589,7 +589,7 @@
     "lineChange": "{{to}} is on another release line than {{from}}: check that this device can run it. If it cannot, protect it another way or plan to replace it.",
     "otherLine": "another release line",
     "causeRest": "its most urgent CVE needs another fix",
-    "becauseRest": "because of {{cve}}, which this update does not fix",
+    "becauseRest": "Most urgent: {{cve}}, which this update does not fix",
     "older_one": "{{count}} of these is an older CVE, published before {{date}}",
     "older_other": "{{count}} of these are older CVEs, published before {{date}}"
   },

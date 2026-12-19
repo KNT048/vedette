@@ -376,6 +376,7 @@ func (o *Ops) readNet(ctx context.Context) (any, error) {
 	o.gatewayMACs(ifaces, withGateway...)
 	st := api.NetState{Interfaces: []api.NetInterface{}, DefaultRoute: route, DefaultRoutes6: routes6, Decoys: o.readDecoyState(), Resolvers: o.resolvers()}
 	st.Unmanaged, _ = o.netBackend()
+	st.Management = o.netManagement(ifaces, st.Unmanaged)
 	byNetplan := o.spanByNetplan()
 	st.SpanVia = api.NetSpanViaSpan
 	if byNetplan {

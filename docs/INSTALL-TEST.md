@@ -31,7 +31,7 @@ Nothing else is changed.
 | TCP 8443 (interface, API), 8444 (sensor link) and 8765 (MCP server), both on 127.0.0.1, and syslog 514 (UDP and TCP) and 6514 (TCP), published for core | closed when the containers are removed |
 | During the install only: `/etc/containers/registries.conf.d/vedette-test-mirror.conf` and the unit `vedette-testregistry.service` (a loopback registry on 127.0.0.1:5077). The mirror is system-wide, so it also redirects pulls of `ghcr.io/knt048/*` by any rootless podman on the machine for the minutes of the install; nothing else. | removed when the install ends, also when it fails or the SSH session drops (the next run of either channel removes a leftover one) |
 
-**What it never touches** (the default is no network hand-over; do not add `--network-handover` on a machine you reach over SSH):
+**What it never touches** (the default is no network hand-over; do not add `--network-handover` on a machine you reach over SSH, and on such a machine create the empty file `/etc/vedette-leave-network` as root before you install: Vedette then never changes its management card, DNS servers or its own network file, whichever release is installed later):
 
 - `/etc/netplan/*`, NetworkManager and the machine's LAN connection. Do not press Apply in Settings → Box network on a machine you
   reach only over the network: losing its address loses the machine. The honeypot's decoy addresses do not change the machine's

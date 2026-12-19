@@ -229,6 +229,11 @@ func (o *Ops) Resume(run api.Run) bool {
 	return true
 }
 
+// overlayName is the name of the overlay in /run/netplan that the pending change p uses: the host's own name. Every reader and
+// writer of the overlay goes through it (TestOverlayNameIsOneFunction), so a change that shadows another file name keeps one
+// answer for the window, the revert, the confirm and the recovery at start.
+func overlayName(_ netPending) string { return netplanName }
+
 // recoverNet runs once in Start, before the server listens. A resumed run is ended or its timer
 // re-armed; a note or an overlay with no run behind it is cleaned up.
 func (o *Ops) recoverNet(ctx context.Context) {
@@ -237,7 +242,7 @@ func (o *Ops) recoverNet(ctx context.Context) {
 	o.resumed = ""
 	o.netMu.Unlock()
 	p, st := o.loadPending()
-	_, overlay := o.readNoFollowIn(netplanRunDir, netplanName, maxNetplan)
+	_, overlay := o.readNoFollowIn(netplanRunDir, overlayName(p), maxNetplan)
 	switch {
 	case id != "":
 		o.recoverResumed(id, p, st, overlay != fileAbsent) //nolint:contextcheck // start-up has no request: a revert has a context of its own
@@ -255,7 +260,7 @@ func (o *Ops) recoverResumed(id string, p netPending, st pendState, overlay bool
 			return
 		}
 		o.promoteConfirmedFile()
-		_ = o.removeIn(netplanRunDir, netplanName)
+		_ = o.removeIn(netplanRunDir, overlayName(p))
 		_ = o.deletePending()
 		o.note(api.CmdNetApply, "confirm_completed_at_start", map[string]any{"run_id": id})
 		_ = c.Finish(api.StatusSucceeded, nil)
@@ -281,7 +286,7 @@ func (o *Ops) recoverResumed(id string, p netPending, st pendState, overlay bool
 		if err != nil {
 			return
 		}
-		_ = o.removeIn(netplanRunDir, netplanName)
+		_ = o.removeIn(netplanRunDir, overlayName(p))
 		_ = o.deletePending()
 		_ = c.Finish(api.StatusReverted, &api.RunError{Code: api.CodeRevertedByReboot, Message: "The box restarted before the change was confirmed, so it came back on the previous network configuration."})
 	default:
@@ -308,7 +313,7 @@ func (o *Ops) recoverOrphan(ctx context.Context, p netPending, st pendState, ove
 	switch {
 	case st == pendOK && es == fileOK && shaHex(etc) == p.NewSHA:
 		o.recordConfirmedBytes(etc)
-		_ = o.removeIn(netplanRunDir, netplanName)
+		_ = o.removeIn(netplanRunDir, overlayName(p))
 		_ = o.deletePending()
 		o.note(api.CmdNetApply, "confirm_completed_at_start", map[string]any{"run_id": p.RunID})
 	case st == pendOK && !overlay && o.bootID() != "" && p.BootID != o.bootID():

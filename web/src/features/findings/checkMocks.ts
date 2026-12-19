@@ -19,6 +19,12 @@ export const checkMuted = collection<Record<string, number>>('fnd_check_muted', 
 const PASS_AT = Date.now() - 12 * 60_000
 // The sample's late device: its match has waited for more than two passes (the dev sample only; tests build their own).
 const LATE: Record<string, number> = import.meta.env.MODE === 'test' ? {} : { 'a-ap02': Date.now() - 3 * 3_600_000 }
+// The sample's device whose check is running: on a box a match ends within a second or so, so "Checking" is rarely seen there; the dev
+// sample keeps one so the state can be looked at (the dev sample only).
+const RUNNING = new Set(import.meta.env.MODE === 'test' ? [] : ['a-sw04'])
+/** Products the mock's vulnerability data does not name (as the box's catalogue has no entry for a "Ubiquiti firmware" line): a version
+ *  read of them reaches nothing, so the device cannot be checked although its version is known. */
+const UNNAMED = /\bubiquiti (unifi ap )?firmware\b/i
 
 /** What the matcher reads of a device: a change of it asks for a match. */
 const printOf = (a: Asset) => JSON.stringify([a.software.map((s) => [s.display, s.version ?? '', !!s.not_installed]), a.os?.value ?? '', a.model?.value ?? ''])
@@ -28,8 +34,10 @@ const seen = new Map<string, { print: string; at: number }>()
  *  version (not a scan's guess) can be compared; known when anything names what it runs or is (a maker alone is not). */
 function reading(a: Asset) {
   const lines = a.software.filter((s) => !s.not_installed)
-  const osVersion = !!a.os && /\d/.test(a.os.value) && !(a.os.source === 'nmap' && !a.os.value.includes('(build '))
-  return { readable: lines.some((s) => /\d/.test(s.version ?? '')) || osVersion, known: lines.length > 0 || !!a.os || !!a.model, lines: lines.length }
+  const osVersion = !!a.os && /\d/.test(a.os.value) && !(a.os.source === 'nmap' && !a.os.value.includes('(build ')) && !UNNAMED.test(a.os.value)
+  // a version was read (every line has one, or with no line the OS a source states with one) but nothing reached the data: not_matched
+  const versioned = lines.length ? lines.every((s) => /\d/.test(s.version ?? '')) : !!a.os && /\d/.test(a.os.value) && a.os.source !== 'nmap'
+  return { readable: lines.some((s) => /\d/.test(s.version ?? '') && !UNNAMED.test(s.display)) || osVersion, known: lines.length > 0 || !!a.os || !!a.model, versioned, lines: lines.length }
 }
 
 /** The check state of an added, watched device; null for the box, a device not added yet or ignored, and while findings is off. */
@@ -43,13 +51,14 @@ export function deviceCheck(a: Asset | undefined, now = Date.now()): DeviceCheck
   const checkedAt = new Date(s.at + checkWindow.ms).toISOString()
   if (kev?.state === 'never_loaded') return { state: 'waiting_data', checked_at: null, late: false, muted: false, reason: null }
   if (LATE[a.id]) return { state: 'checking', checked_at: new Date(LATE[a.id]!).toISOString(), late: true, muted: false, reason: null }
+  if (RUNNING.has(a.id)) return { state: 'checking', checked_at: checkedAt, late: false, muted: false, reason: null }
   if (now < s.at + checkWindow.ms) return { state: 'checking', checked_at: null, late: false, muted: false, reason: null }
   const r = reading(a)
   if (r.readable) return { state: 'checked', checked_at: checkedAt, late: false, muted: false, reason: null }
   const mutedAt = checkMuted.get()[a.id]
   // a hide clears itself once another software line arrives (a version arriving makes the device readable above)
   const muted = mutedAt !== undefined && r.lines <= mutedAt
-  return { state: 'cannot_check', checked_at: checkedAt, late: false, muted, reason: r.known ? 'version_unknown' : 'nothing_known' }
+  return { state: 'cannot_check', checked_at: checkedAt, late: false, muted, reason: !r.known ? 'nothing_known' : r.versioned ? 'not_matched' : 'version_unknown' }
 }
 
 /** The check state of device `id`, as GET /inventory/devices and the device page send it. */

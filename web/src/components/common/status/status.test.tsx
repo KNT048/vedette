@@ -31,7 +31,7 @@ describe('StatusBadge', () => {
   it('a device badge counts its CVEs, and links to that device\'s findings with that status', () => {
     inRouter(<><StatusBadge code="exploited" count={2} to="/findings?tab=device&device=d1&status=exploited" /><StatusBadge code="update_recommended" count={5} /><StatusBadge code="possible" count={1} /></>)
     expect(screen.getByRole('link', { name: '2 exploited' })).toHaveAttribute('href', '/findings?tab=device&device=d1&status=exploited')
-    expect(screen.getByText('No known exploit')).toBeInTheDocument()
+    expect(screen.getByText('5 to update · none exploited')).toBeInTheDocument() // a count: findings never read as clean
     expect(screen.getByText('1 maybe affected')).toBeInTheDocument()
   })
 

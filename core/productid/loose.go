@@ -1,0 +1,204 @@
+package productid
+
+import (
+	"regexp"
+	"strings"
+	"sync"
+)
+
+// One maker, one product, however a list writes them. Every place that asks "is this the same maker" or "is this the same product of
+// one maker" compares MakerKey and LooseKey: the IEEE card name "Fortinet, Inc.", a program's publisher "Fortinet Technologies Inc",
+// a code-signing subject "CN=Fortinet, O=Fortinet, Inc., C=US" and NVD's "fortinet" are one maker; "Zabbix Agent (64-bit)" of
+// "Zabbix SIA" and NVD's zabbix:zabbix_agent are one product. A missed match costs more than a wrong one (a wrong one is a question or a
+// finding a person dismisses, a missed one is an exploited CVE nobody sees), so these keys drop everything that is spelling: case,
+// punctuation, company and legal-form words, a version or a build written after the name, a parenthesised note, the maker's own name in
+// front of the product and a trailing firmware/hardware/software word. Names that differ only by spelling are one; names that differ by
+// a word are not (FortiClient and FortiClient EMS stay two products).
+
+// looseCompanyWords are the legal-form and company words of makers' names besides companyWords (which NormVendor keeps as it is, since
+// keys on disk are made with it): a maker key drops them too.
+var looseCompanyWords = map[string]bool{
+	"pte": true, "pty": true, "bv": true, "nv": true, "kk": true, "srl": true, "sarl": true, "sas": true, "spa": true, "oy": true,
+	"oyj": true, "ab": true, "as": true, "asa": true, "sia": true, "kft": true, "sro": true, "doo": true, "ltda": true, "pbc": true,
+	"lp": true, "llp": true, "labs": true, "lab": true, "project": true, "team": true, "studio": true, "studios": true,
+	"solutions": true, "corporate": true, "ind": true, "industry": true, "enterprises": true, "com": true, "org": true, "net": true,
+	"de": true, "cv": true, "bhd": true, "sdn": true, "zrt": true, "aps": true, "gmbh": true, "kg": true, "ug": true, "ulc": true,
+}
+
+func looseCompanyWord(w string) bool { return companyWords[w] || looseCompanyWords[w] }
+
+var (
+	makerKeys sync.Map // raw vendor -> MakerKey
+	makerKeyN int64    // entries in makerKeys; past maxCachedKeys a key is computed and not kept
+	makerMu   sync.Mutex
+)
+
+const maxCachedKeys = 1 << 17
+
+// MakerKey is the one comparison key of a maker's name: two names whose keys are equal are one maker (SameMaker also reads a whole-word
+// run of a longer legal name). It reads the organisation of a certificate subject ("CN=…, O=Microsoft Corporation, …"), drops an
+// e-mail address or a parenthesised note, a version written after the name ("Net-SNMP 5.5.0"), trailing company and legal-form words
+// ("Zabbix SIA", "Bytedance Pte. Ltd."), places and kinds of company (MakerBrand), and maps the reviewed spellings of one maker to one
+// (makerClasses: hp and Hewlett Packard Enterprise). "" for no name.
+func MakerKey(vendor string) string {
+	if k, ok := makerKeys.Load(vendor); ok {
+		return k.(string)
+	}
+	k := makerKey(vendor)
+	makerMu.Lock()
+	if makerKeyN < maxCachedKeys {
+		if _, dup := makerKeys.LoadOrStore(vendor, k); !dup {
+			makerKeyN++
+		}
+	}
+	makerMu.Unlock()
+	return k
+}
+
+var (
+	parenNote = regexp.MustCompile(`\([^()]*\)|\[[^\[\]]*\]|<[^<>]*>`)
+	dnOrg     = regexp.MustCompile(`(?i)(?:^|,)\s*O\s*=\s*("[^"]*"|[^,]*)`)
+	dnCommon  = regexp.MustCompile(`(?i)(?:^|,)\s*CN\s*=\s*("[^"]*"|[^,]*)`)
+)
+
+func makerKey(vendor string) string {
+	v := strings.TrimSpace(vendor)
+	if strings.Contains(v, "=") { // a code-signing subject: its organisation, else its common name
+		for _, re := range []*regexp.Regexp{dnOrg, dnCommon} {
+			if m := re.FindStringSubmatch(v); m != nil && strings.Trim(m[1], `" `) != "" {
+				v = strings.Trim(m[1], `" `)
+				break
+			}
+		}
+	}
+	if a, _, ok := strings.Cut(v, `\`); ok && strings.TrimSpace(a) != "" { // a registry path "Google\Chrome": the maker is the first part
+		v = a
+	}
+	v = parenNote.ReplaceAllString(v, " ")
+	n := Norm(v)
+	if n == "" {
+		return ""
+	}
+	if i := classOf(n); i >= 0 {
+		return makerClasses[i][0]
+	}
+	ws := makerWords(v)
+	for len(ws) > 1 && (looseCompanyWord(ws[len(ws)-1]) || allDigits(ws[len(ws)-1])) {
+		ws = ws[:len(ws)-1]
+	}
+	var keep []string
+	for _, w := range ws {
+		if !notBrand[w] {
+			keep = append(keep, w)
+		}
+	}
+	b := strings.Join(ws, "")
+	if j := strings.Join(keep, ""); j != "" {
+		b = j
+	}
+	if i := classOf(b); i >= 0 {
+		return makerClasses[i][0]
+	}
+	for { // a list that writes the name as one word: "prosofttechnologiesinc"
+		s := withoutCompanySuffix(b)
+		if s == b {
+			break
+		}
+		b = s
+	}
+	if i := classOf(b); i >= 0 {
+		return makerClasses[i][0]
+	}
+	return b
+}
+
+func allDigits(w string) bool {
+	for i := 0; i < len(w); i++ {
+		if w[i] < '0' || w[i] > '9' {
+			return false
+		}
+	}
+	return w != ""
+}
+
+// SameMakerName says whether two names of makers (any list's spelling) have one MakerKey.
+func SameMakerName(a, b string) bool {
+	ka := MakerKey(a)
+	return ka != "" && ka == MakerKey(b)
+}
+
+// versionWord is a version or build written after a product's name: "25.1.0", "v1.12.2", "5.7.0-rc1", "build 1234" is read as its words.
+var versionWord = regexp.MustCompile(`(?i)^v?\d+(\.\d+)+[a-z0-9.+_-]*$`)
+
+// noteWords are the words after a product's name that say which build of it is installed, not which product: bitness, architecture,
+// the install's scope.
+var noteWords = map[string]bool{
+	"x64": true, "x86": true, "amd64": true, "arm64": true, "aarch64": true, "64bit": true, "32bit": true, "64": true, "32": true,
+	"bit": true, "win64": true, "win32": true, "i386": true, "i686": true, "x8664": true,
+}
+
+// ProductStem is the comparison form of a product of vendor: Norm of the name without a parenthesised note ("(64-bit)", "(R)"), the
+// trademark signs, a version or build written after the name ("DBeaver 25.1.0", "Alloy v1.12.2"), bitness words, the maker's name in
+// front ("Zabbix Agent" of Zabbix is "agent", as NVD's zabbix_agent of zabbix is) and a trailing firmware/hardware/software word.
+// A product named only by its maker's name keeps it ("Zalo" of Zalo is "zalo").
+func ProductStem(product, vendor string) string {
+	p := product
+	if !normalised(p) {
+		p = strings.NewReplacer("®", " ", "™", " ", "©", " ").Replace(p)
+		p = parenNote.ReplaceAllString(p, " ")
+		fs := strings.Fields(p)
+		for len(fs) > 1 {
+			last := strings.ToLower(strings.Trim(fs[len(fs)-1], "-–,;:"))
+			if last == "" || versionWord.MatchString(last) || noteWords[Norm(last)] {
+				fs = fs[:len(fs)-1]
+				continue
+			}
+			break
+		}
+		if len(fs) > 2 && strings.EqualFold(fs[len(fs)-2], "build") && allDigits(fs[len(fs)-1]) {
+			fs = fs[:len(fs)-2]
+		}
+		p = Norm(strings.Join(fs, " "))
+	}
+	for _, v := range []string{MakerKey(vendor), NormVendor(vendor), Norm(vendor)} {
+		if v != "" && len(p) > len(v) && strings.HasPrefix(p, v) {
+			p = p[len(v):]
+			break
+		}
+	}
+	return WithoutKind(p)
+}
+
+// LooseKey is the comparison key of a vendor and product: MakerKey + "|" + ProductStem. Two names with one LooseKey are one product of
+// one maker, however each list spells them; "" when either part is empty.
+func LooseKey(vendor, product string) string {
+	m, p := MakerKey(vendor), ProductStem(product, vendor)
+	if m == "" || p == "" {
+		return ""
+	}
+	return m + "|" + p
+}
+
+// LooseOfKey is LooseKey of a "vendor|product" key (Key's form, a catalogue's or an exploited list's).
+func LooseOfKey(key string) string {
+	v, p, ok := strings.Cut(key, "|")
+	if !ok {
+		return ""
+	}
+	return LooseKey(v, p)
+}
+
+// SameProductKey says whether two "vendor|product" keys name one product of one maker: equal as Key writes them, or one LooseKey.
+func SameProductKey(a, b string) bool {
+	if NormalizeKey(a) == NormalizeKey(b) {
+		return true
+	}
+	la := LooseOfKey(a)
+	return la != "" && la == LooseOfKey(b)
+}
+
+// KeyOfMaker says whether a "vendor|product" key is of maker (any spelling): their MakerKeys are equal.
+func KeyOfMaker(key, maker string) bool {
+	v, _, ok := strings.Cut(key, "|")
+	return ok && SameMakerName(v, maker)
+}

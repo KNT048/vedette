@@ -155,7 +155,7 @@ func TestInstallSh_OwnSpanFilesAreSeenByPathAndNotThroughALink(t *testing.T) {
 	dir := t.TempDir()
 	env := []string{
 		"SPAN_FILE=" + filepath.Join(dir, "05"), "COMPANION_FILE=" + filepath.Join(dir, "04"),
-		"NM_FILE=" + filepath.Join(dir, "nm"), "UDEV_FILE=" + filepath.Join(dir, "udev"),
+		"NM_FILE=" + filepath.Join(dir, "nm"), "UDEV_FILE=" + filepath.Join(dir, "udev"), "NM_SPAN_KEEP=" + filepath.Join(dir, "keep"),
 	}
 	run := func() string {
 		out, err := runInstallShFns(t, dir, env, []string{"own_span_files"}, `if own_span_files; then echo yes; else echo no; fi`)
@@ -212,11 +212,13 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 	write(filepath.Join(dir, "04-host"), "# vedette-span-companion format=1\n[Match]\n", 0o644)
 	write(filepath.Join(dir, "nm-host"), "# vedette-span format=1 owner=nm\n[connection]\n", 0o600)
 	write(filepath.Join(dir, "udev-host"), hostRule, 0o644)
+	write(filepath.Join(dir, "keep-host"), "# vedette-span-keep format=1\n[device-vedette-span]\nkeep-configuration=no\n", 0o644)
 	// the same names holding a person's files stay
 	other := t.TempDir()
 	write(filepath.Join(other, "04"), "[Match]\nName=eth1\n", 0o644)
 	write(filepath.Join(other, "nm"), "[connection]\nid=mine\n", 0o600)
 	write(filepath.Join(other, "udev"), "# my rule\n", 0o644)
+	write(filepath.Join(other, "keep"), "[device]\nkeep-configuration=no\n", 0o644)
 
 	bin := t.TempDir()
 	calls := filepath.Join(bin, "calls")
@@ -231,8 +233,8 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 			t.Fatalf("%v\n%s", err, out)
 		}
 	}
-	run("COMPANION_FILE="+filepath.Join(other, "04"), "NM_FILE="+filepath.Join(other, "nm"), "UDEV_FILE="+filepath.Join(other, "udev"))
-	for _, f := range []string{"04", "nm", "udev"} {
+	run("COMPANION_FILE="+filepath.Join(other, "04"), "NM_FILE="+filepath.Join(other, "nm"), "UDEV_FILE="+filepath.Join(other, "udev"), "NM_SPAN_KEEP="+filepath.Join(other, "keep"))
+	for _, f := range []string{"04", "nm", "udev", "keep"} {
 		if _, err := os.Stat(filepath.Join(other, f)); err != nil {
 			t.Errorf("a person's file %s was removed", f)
 		}
@@ -240,8 +242,8 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 	if got, _ := os.ReadFile(calls); len(got) != 0 { //nolint:gosec // a test path
 		t.Errorf("a tool was reloaded with nothing removed: %s", got)
 	}
-	run("COMPANION_FILE="+filepath.Join(dir, "04-host"), "NM_FILE="+filepath.Join(dir, "nm-host"), "UDEV_FILE="+filepath.Join(dir, "udev-host"))
-	for _, f := range []string{"04-host", "nm-host", "udev-host"} {
+	run("COMPANION_FILE="+filepath.Join(dir, "04-host"), "NM_FILE="+filepath.Join(dir, "nm-host"), "UDEV_FILE="+filepath.Join(dir, "udev-host"), "NM_SPAN_KEEP="+filepath.Join(dir, "keep-host"))
+	for _, f := range []string{"04-host", "nm-host", "udev-host", "keep-host"} {
 		if _, err := os.Lstat(filepath.Join(dir, f)); !os.IsNotExist(err) {
 			t.Errorf("%s stayed: %v", f, err)
 		}
@@ -274,7 +276,7 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 			t.Errorf("%q ran %d times: %s", c, strings.Count(got, c+"\n"), got)
 		}
 	}
-	run("COMPANION_FILE="+filepath.Join(dir, "04-host"), "NM_FILE="+filepath.Join(dir, "nm-host"), "UDEV_FILE="+filepath.Join(dir, "udev-host")) // a second run changes nothing
+	run("COMPANION_FILE="+filepath.Join(dir, "04-host"), "NM_FILE="+filepath.Join(dir, "nm-host"), "UDEV_FILE="+filepath.Join(dir, "udev-host"), "NM_SPAN_KEEP="+filepath.Join(dir, "keep-host")) // a second run changes nothing
 	if got := read(filepath.Join(root, "interfaces")); got != ifupOriginal {
 		t.Errorf("the second run changed interfaces: %q", got)
 	}
@@ -549,6 +551,9 @@ func TestInstallSh_GiveBackMgmtPutsBackTheFilesAManagementChangeWrote(t *testing
 	write(filepath.Join(root, "etc/netplan/90-NM-x.yaml"), created, 0o600)
 	write(filepath.Join(root, "etc/netplan/edited.yaml"), edited, 0o600)
 	write(filepath.Join(root, "etc/hosts"), "127.0.0.1 localhost\n", 0o644)
+	const keep = "# Written by vedette-host.\n[device-vedette-mgmt]\nmatch-device=interface-name:enp1s0\nkeep-configuration=no\n"
+	write(filepath.Join(root, "etc/NetworkManager/conf.d/90-vedette-mgmt.conf"), keep, 0o644)
+	write(filepath.Join(root, "etc/NetworkManager/conf.d/other.conf"), keep, 0o644)
 	given := filepath.Join(state, "net", "given")
 	write(filepath.Join(given, sha(orig+marked)), orig+marked, 0o600)
 	write(filepath.Join(given, sha(orig)), orig, 0o600)
@@ -556,6 +561,8 @@ func TestInstallSh_GiveBackMgmtPutsBackTheFilesAManagementChangeWrote(t *testing
 	index := sha(ours+span) + " " + sha(orig+marked) + " 644 /etc/network/interfaces\n" +
 		sha(profile2) + " " + sha(profile) + " 600 /etc/NetworkManager/system-connections/Wired connection 1.nmconnection\n" +
 		sha(created) + " - 600 /etc/netplan/90-NM-x.yaml\n" +
+		sha(keep) + " - 644 /etc/NetworkManager/conf.d/90-vedette-mgmt.conf\n" +
+		sha(keep) + " - 644 /etc/NetworkManager/conf.d/other.conf\n" +
 		sha("not the edit") + " " + sha(orig) + " 600 /etc/netplan/edited.yaml\n" +
 		sha("127.0.0.1 localhost\n") + " " + sha(orig) + " 644 /etc/hosts\n" +
 		sha(created) + " " + sha("no copy") + " 600 /etc/network/interfaces.d/gone\n"
@@ -569,8 +576,15 @@ func TestInstallSh_GiveBackMgmtPutsBackTheFilesAManagementChangeWrote(t *testing
 		t.Fatalf("warnings: %s", out)
 	}
 	// NetworkManager is not told: the running connection stays until the next restart, even where its profile's file went
-	if !strings.Contains(out, "back= /etc/network/interfaces /etc/NetworkManager/system-connections/Wired connection 1.nmconnection /etc/netplan/90-NM-x.yaml|nm=\n") {
+	if !strings.Contains(out, "back= /etc/network/interfaces /etc/NetworkManager/system-connections/Wired connection 1.nmconnection /etc/netplan/90-NM-x.yaml /etc/NetworkManager/conf.d/90-vedette-mgmt.conf|nm=\n") {
 		t.Fatalf("output: %s", out)
+	}
+	// the host's own setting for the card goes; another file of conf.d is never touched, whatever the list says
+	if _, err := os.Stat(filepath.Join(root, "etc/NetworkManager/conf.d/90-vedette-mgmt.conf")); !os.IsNotExist(err) {
+		t.Fatalf("the host's NetworkManager setting stayed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc/NetworkManager/conf.d/other.conf")); err != nil {
+		t.Fatalf("another conf.d file went: %v", err)
 	}
 	read := func(rel string) string {
 		b, _ := os.ReadFile(filepath.Join(root, rel)) //nolint:gosec // a test path

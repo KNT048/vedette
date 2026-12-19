@@ -79,7 +79,7 @@ func (o *Ops) baselineSources() []baselineSource {
 var hostOwnNetFiles = []string{
 	"/" + netplanEtcDir + "/" + netplanName, "/" + netplanRunDir + "/" + netplanName,
 	"/" + spanNetDir + "/" + spanNetName, "/" + spanNetDir + "/" + companionName,
-	"/etc/NetworkManager/system-connections/vedette-span.nmconnection",
+	"/etc/NetworkManager/system-connections/vedette-span.nmconnection", nmKeepFile, "/" + nmConfDir + "/" + nmSpanKeepName,
 	"/" + cloudDirRel + "/" + cloudFileName,
 }
 

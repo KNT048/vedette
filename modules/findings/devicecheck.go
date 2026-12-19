@@ -34,7 +34,6 @@ const (
 // Why a device cannot be checked (DeviceCheck.reason).
 const (
 	ReasonVersionUnknown = "version_unknown" // a model, software or OS is known and only its version is missing
-	ReasonNotMatched     = "not_matched"     // every software line has a version, and no entry of the catalogue names any of them
 	ReasonNothingKnown   = "nothing_known"
 )
 
@@ -51,18 +50,12 @@ type DeviceCheck struct {
 }
 
 // checkReading is what a match could read of a device: readable says a software line with a version reached the catalogue (the match's
-// Reached: something could be compared), known that something at all names what it runs or is, versioned how many of its software lines
-// have a version.
-func checkReading(a Asset, m MatchResult) (readable, known bool, versioned int) {
+// Reached: something could be compared), known that something at all names what it runs or is.
+func checkReading(a Asset, m MatchResult) (readable, known bool) {
 	readable = len(m.Reached) > 0
 	known = len(a.Software) > 0 || strings.TrimSpace(a.OS) != "" || strings.TrimSpace(a.AgentOS) != "" || strings.TrimSpace(a.SNMPOS) != "" ||
 		strings.TrimSpace(a.ManualOS) != "" || len(a.StatedOS) > 0 || strings.TrimSpace(a.Model) != "" || strings.TrimSpace(a.SNMPModel) != ""
-	for _, s := range a.Software {
-		if strings.TrimSpace(s.Version) != "" || strings.TrimSpace(s.PkgVersion) != "" {
-			versioned++
-		}
-	}
-	return readable, known, versioned
+	return readable, known
 }
 
 func b2i(b bool) int {
@@ -76,13 +69,13 @@ func b2i(b bool) int {
 // through it), with what the match read of it. A person's hiding of the "can't check" marker ends here when the device now has a
 // version and no line waits for one, or another software line.
 func noteChecked(ctx context.Context, tx *sql.Tx, a Asset, m MatchResult, now time.Time) error {
-	readable, known, versioned := checkReading(a, m)
+	readable, known := checkReading(a, m)
 	waits := waitsForVersion(m)
-	_, err := tx.ExecContext(ctx, `INSERT INTO fnd_device_check (device_id, checked_at, readable, known, lines, versioned) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+	_, err := tx.ExecContext(ctx, `INSERT INTO fnd_device_check (device_id, checked_at, readable, known, lines) VALUES (?1, ?2, ?3, ?4, ?5)
 		ON CONFLICT (device_id) DO UPDATE SET checked_at = excluded.checked_at, readable = excluded.readable, known = excluded.known,
-		lines = excluded.lines, versioned = excluded.versioned, failed_at = NULL,
-		muted_lines = CASE WHEN excluded.readable = 1 AND ?7 = 0 OR excluded.lines > ifnull(muted_lines, excluded.lines) THEN NULL ELSE muted_lines END`,
-		a.ID, store.FormatTS(now), b2i(readable), b2i(known), len(a.Software), versioned, b2i(waits))
+		lines = excluded.lines, failed_at = NULL,
+		muted_lines = CASE WHEN excluded.readable = 1 AND ?6 = 0 OR excluded.lines > ifnull(muted_lines, excluded.lines) THEN NULL ELSE muted_lines END`,
+		a.ID, store.FormatTS(now), b2i(readable), b2i(known), len(a.Software), b2i(waits))
 	if err != nil {
 		return fmt.Errorf("findings: recording when a device was checked: %w", err)
 	}
@@ -99,9 +92,7 @@ type checkRow struct {
 	at              time.Time
 	readable, known bool
 	muted           bool
-	// lines and versioned: the software lines at the match, and how many of them had a version
-	lines, versioned int
-	failed           bool // the last match of the device failed, after its last good one
+	failed          bool // the last match of the device failed, after its last good one
 }
 
 // checkOf is the one rule of a device's check state. row is nil for a device never matched; waiting is when the oldest match still
@@ -128,10 +119,7 @@ func checkOf(row *checkRow, waiting time.Time, passes int, dataReady bool, versi
 	case !row.readable:
 		c.State = CheckCannotCheck
 		r := ReasonNothingKnown
-		switch {
-		case row.known && row.versioned > 0 && row.versioned >= row.lines: // every line has a version: what is missing is a product
-			r = ReasonNotMatched
-		case row.known:
+		if row.known {
 			r = ReasonVersionUnknown
 		}
 		c.Reason = &r
@@ -191,7 +179,7 @@ func (s *Service) deviceChecks(ctx context.Context, only []string, versionWaits 
 		}
 	}
 	list, _ := json.Marshal(nonNilStrings(only))
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT device_id, checked_at, readable, known, muted_lines IS NOT NULL, failed_at IS NOT NULL AND failed_at > checked_at, lines, versioned
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT device_id, checked_at, readable, known, muted_lines IS NOT NULL, failed_at IS NOT NULL AND failed_at > checked_at
 		FROM fnd_device_check WHERE ?1 IS NULL OR device_id IN (SELECT value FROM json_each(?2))`, nullIfNil(only), string(list))
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading when devices were checked: %w", err)
@@ -201,7 +189,7 @@ func (s *Service) deviceChecks(ctx context.Context, only []string, versionWaits 
 	for rows.Next() {
 		var id, at string
 		var r checkRow
-		if err := rows.Scan(&id, &at, &r.readable, &r.known, &r.muted, &r.failed, &r.lines, &r.versioned); err != nil {
+		if err := rows.Scan(&id, &at, &r.readable, &r.known, &r.muted, &r.failed); err != nil {
 			return nil, fmt.Errorf("findings: reading when devices were checked: %w", err)
 		}
 		r.at, _ = time.Parse(time.RFC3339Nano, at)

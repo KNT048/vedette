@@ -3,7 +3,6 @@ package findings
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
 )
@@ -71,11 +70,6 @@ func TestDeviceCheck_State(t *testing.T) {
 	row := func(readable, known, muted bool) *checkRow {
 		return &checkRow{at: now.Add(-time.Minute), readable: readable, known: known, muted: muted}
 	}
-	lined := func(lines, versioned int) *checkRow {
-		r := row(false, true, false)
-		r.lines, r.versioned = lines, versioned
-		return r
-	}
 	for _, c := range []struct {
 		name    string
 		row     *checkRow
@@ -94,9 +88,6 @@ func TestDeviceCheck_State(t *testing.T) {
 		{name: "version unknown", row: row(false, true, false), state: CheckCannotCheck, reason: ReasonVersionUnknown},
 		{name: "nothing known", row: row(false, false, false), state: CheckCannotCheck, reason: ReasonNothingKnown},
 		{name: "muted", row: row(false, true, true), state: CheckCannotCheck, reason: ReasonVersionUnknown, muted: true},
-		{name: "every line has a version, none matched", row: lined(2, 2), state: CheckCannotCheck, reason: ReasonNotMatched},
-		{name: "a line lacks its version", row: lined(2, 1), state: CheckCannotCheck, reason: ReasonVersionUnknown},
-		{name: "no line, a model only", row: lined(0, 0), state: CheckCannotCheck, reason: ReasonVersionUnknown},
 	} {
 		got := checkOf(c.row, c.waiting, c.passes, true, false, now)
 		reason := ""
@@ -474,13 +465,8 @@ func TestDeviceCheck_CheckedNeedsAVersionedLineThatReachedTheCatalogue(t *testin
 		return e.checks()[id]
 	}
 	unknown := Asset{Software: []Software{{ID: "s-zork", Display: "Zork Pro", Vendor: "zorkco", Product: "zork pro", Version: "3.1"}}}
-	if ck := state("a-unknown", unknown); ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonNotMatched {
-		t.Fatalf("a versioned line of a product no catalogue names: %+v, want cannot_check, not_matched (its version is known)", ck)
-	}
-	// a line without a version beside it: the version is what is missing
-	mixed := Asset{Software: append(slices.Clone(unknown.Software), Software{ID: "s-web", Display: "Web UI"})}
-	if ck := state("a-mixed", mixed); ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
-		t.Fatalf("an unmatched versioned line beside a versionless one: %+v, want cannot_check, version_unknown", ck)
+	if ck := state("a-unknown", unknown); ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
+		t.Fatalf("a versioned line of a product no catalogue names: %+v, want cannot_check, version_unknown", ck)
 	}
 	if ck := state("a-known", nas("6.1.1")); ck.State != CheckChecked {
 		t.Fatalf("a line of a catalogue product: %+v, want checked", ck)

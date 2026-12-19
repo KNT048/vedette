@@ -369,7 +369,7 @@ export const DeviceCheck = z.object({
   checked_at: z.iso.datetime().nullable().describe('When the device was last matched; null = never'),
   late: z.boolean().describe('Checking for longer than two passes: "Check is late"'),
   muted: z.boolean().describe('cannot_check only: a person hid the marker and the Home count; clears itself when a version or software line arrives'),
-  reason: z.enum(['version_unknown', 'not_matched', 'nothing_known']).nullable().describe('cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = every software line has a version, and no entry of the catalogue names its product; nothing_known = nothing is known about what runs on it (grey)'),
+  reason: z.enum(['version_unknown', 'nothing_known']).nullable().describe('cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)'),
 }).describe('Where one device stands: derived when read from the last check time and the match queue, not stored as an outcome. The Devices list, the device page and Home read the same value')
 export const DeviceStatus = z.object({
   code: DeviceStatusCode,

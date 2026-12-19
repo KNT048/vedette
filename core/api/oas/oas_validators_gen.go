@@ -102603,8 +102603,6 @@ func (s InventoryGetInventoryDevicesIDOKCheckReason) Validate() error {
 	switch s {
 	case "version_unknown":
 		return nil
-	case "not_matched":
-		return nil
 	case "nothing_known":
 		return nil
 	default:
@@ -104991,8 +104989,6 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) Validate() error {
 func (s InventoryGetInventoryDevicesOKItemsItemCheckReason) Validate() error {
 	switch s {
 	case "version_unknown":
-		return nil
-	case "not_matched":
 		return nil
 	case "nothing_known":
 		return nil

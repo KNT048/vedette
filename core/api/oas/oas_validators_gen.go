@@ -10963,6 +10963,8 @@ func (s CoreGetCoreNetworkOKUnmanagedReason) Validate() error {
 		return nil
 	case "network_manager":
 		return nil
+	case "left":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -18749,6 +18751,8 @@ func (s CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) Validate() error {
 		return nil
 	case "network_manager":
 		return nil
+	case "left":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -19655,6 +19659,8 @@ func (s CorePostCoreNetworkManagementConfirmOKUnmanagedReason) Validate() error 
 		return nil
 	case "network_manager":
 		return nil
+	case "left":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -20560,6 +20566,8 @@ func (s CorePostCoreNetworkManagementRestoreOKUnmanagedReason) Validate() error 
 	case "ifupdown":
 		return nil
 	case "network_manager":
+		return nil
+	case "left":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -21525,6 +21533,8 @@ func (s CorePostCoreNetworkManagementRevertOKUnmanagedReason) Validate() error {
 		return nil
 	case "network_manager":
 		return nil
+	case "left":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -22430,6 +22440,8 @@ func (s CorePostCoreNetworkNoticeDismissOKUnmanagedReason) Validate() error {
 	case "ifupdown":
 		return nil
 	case "network_manager":
+		return nil
+	case "left":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -23337,6 +23349,8 @@ func (s CorePostCoreNetworkSpanReapplyOKUnmanagedReason) Validate() error {
 		return nil
 	case "network_manager":
 		return nil
+	case "left":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -24242,6 +24256,8 @@ func (s CorePostCoreNetworkSpanReleaseOKUnmanagedReason) Validate() error {
 	case "ifupdown":
 		return nil
 	case "network_manager":
+		return nil
+	case "left":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -30353,6 +30369,8 @@ func (s CorePutCoreNetworkBoxAddressOKUnmanagedReason) Validate() error {
 		return nil
 	case "network_manager":
 		return nil
+	case "left":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -31258,6 +31276,8 @@ func (s CorePutCoreNetworkInterfacesOKUnmanagedReason) Validate() error {
 	case "ifupdown":
 		return nil
 	case "network_manager":
+		return nil
+	case "left":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -32222,6 +32242,8 @@ func (s CorePutCoreNetworkManagementOKUnmanagedReason) Validate() error {
 	case "ifupdown":
 		return nil
 	case "network_manager":
+		return nil
+	case "left":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -33191,6 +33213,8 @@ func (s CorePutCoreNetworkNtpOKUnmanagedReason) Validate() error {
 		return nil
 	case "network_manager":
 		return nil
+	case "left":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -34141,6 +34165,8 @@ func (s CorePutCoreNetworkSpanOKUnmanagedReason) Validate() error {
 	case "ifupdown":
 		return nil
 	case "network_manager":
+		return nil
+	case "left":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

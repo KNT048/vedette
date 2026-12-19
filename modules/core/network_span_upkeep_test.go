@@ -130,7 +130,7 @@ func TestNetworkSpanUpkeepRestoresTheSavedCard(t *testing.T) {
 	if actors, _ := e.fault.spanActors.Load().([]string); !slices.Equal(actors, []string{"system"}) {
 		t.Fatalf("actors %v", actors)
 	}
-	if f, err := e.m.ReadRoot(spanNetFile); err != nil || !strings.Contains(f, "\nName=eth1\n") {
+	if f, err := e.m.ReadRoot(spanNetFile); err != nil || !spanFileSets(f, "eth1", "02:00:00:00:00:02") {
 		t.Fatalf("the file: %q %v", f, err)
 	}
 	e.wantActions("network.span_restored")
@@ -245,7 +245,7 @@ func TestNetworkSpanUpkeepRefusesOnceAndNeverLoops(t *testing.T) {
 			t.Fatalf("net.span was called %d times after the card appeared, want 1", e.spanCalls())
 		}
 		e.wantActions("network.span_restore_failed", "network.span_restored")
-		if f, err := e.m.ReadRoot(spanNetFile); err != nil || !strings.Contains(f, "\nName=eth9\n") {
+		if f, err := e.m.ReadRoot(spanNetFile); err != nil || !spanFileSets(f, "eth9", "02:00:00:00:00:09") {
 			t.Fatalf("the file: %q %v", f, err)
 		}
 	})
@@ -492,8 +492,8 @@ func TestNetworkSpanUpkeepSensorFollowsTheHost(t *testing.T) {
 			e.tick()
 			before := e.sensor.told()
 			e.box.renamed.Store(true) // the card that was eth1 is eth5 now
-			e.spanAgain()             // the host finds it by its address and writes the file for eth5
-			if f, _ := e.m.ReadRoot(spanNetFile); !strings.Contains(f, "\nName=eth5\n") {
+			e.spanAgain()             // the host finds it by its address: its file matches the card by that address (an older file named eth1 is written for eth5)
+			if f, _ := e.m.ReadRoot(spanNetFile); !spanFileSets(f, "eth5", "02:00:00:00:00:02") {
 				t.Fatalf("the host did not follow the card: %q", f)
 			}
 			e.tick()
@@ -533,7 +533,7 @@ func TestNetworkGetShowsTheSavedSpanChoice(t *testing.T) {
 	// Saving the form as it loaded sets the card up and keeps SPAN on.
 	body := r.JSON["span"].(map[string]any)
 	wantOK(t, e.admin.put("/core/network/span", body), 200)
-	if f, err := e.m.ReadRoot(spanNetFile); err != nil || !strings.Contains(f, "\nName=eth1\n") {
+	if f, err := e.m.ReadRoot(spanNetFile); err != nil || !spanFileSets(f, "eth1", "02:00:00:00:00:02") {
 		t.Fatalf("the file: %q %v", f, err)
 	}
 	r = e.admin.get("/core/network")
@@ -585,4 +585,10 @@ func TestNetworkSpanReapply(t *testing.T) {
 	m.handedOver()
 	m.saveSpan(true, "eth1")
 	wantStatus(t, m.admin.post("/core/network/span/reapply", nil), 409, "span_network_managed")
+}
+
+// spanFileSets says whether the host's SPAN file sets card: by its name (format 0, an earlier release's text) or by its address mac
+// (format 1, what the host writes now).
+func spanFileSets(f, card, mac string) bool {
+	return strings.Contains(f, "\nName="+card+"\n") || strings.Contains(f, "\nMACAddress="+mac+"\n") || strings.Contains(f, "\nPermanentMACAddress="+mac+"\n")
 }

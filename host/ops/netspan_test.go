@@ -2,6 +2,8 @@ package ops
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -338,5 +340,74 @@ func TestNetworkdBlockReadsTheLinkStateOfSystemd(t *testing.T) {
 	o2, _ := newNetOps(t)
 	if b := o2.networkdBlock(h); b != api.SpanBlockConfigured {
 		t.Fatalf("no links directory at all: %q", b)
+	}
+}
+
+// The writer matches the card by its burned-in address (format 1) once no release the host may roll back to reads only format 0:
+// a card without a burned-in address is matched by its current one, a card whose address another card shares, or a host whose
+// rollback target is the last format-0 release (or unreadable), gets format 0.
+func TestSpanTextForWritesFormatOneOnlyWhereTheWayBackReadsIt(t *testing.T) {
+	t.Parallel()
+	links := []linkclass.NetlinkLink{
+		{Index: 2, Name: "enp1s0", Type: 1, PermMAC: "60:be:b4:23:70:c7"},
+		{Index: 3, Name: "enp2s0", Type: 1},
+		{Index: 4, Name: "enp3s0", Type: 1, PermMAC: "60:be:b4:23:70:c9"},
+		{Index: 5, Name: "enp4s0", Type: 1, PermMAC: "60:be:b4:23:70:c9"},
+	}
+	ifaces := []HostIface{
+		{Name: "enp1s0", MAC: "60:be:b4:23:70:c7"}, {Name: "enp2s0", MAC: "02:00:00:00:00:02"},
+		{Name: "enp3s0", MAC: "02:00:00:00:00:05"}, {Name: "enp4s0", MAC: "02:00:00:00:00:05"},
+	}
+	versions := func(prev string) string {
+		p := "null"
+		if prev != "" {
+			p = `{"version":"` + prev + `","sha256":"` + strings.Repeat("b", 64) + `","size":10}`
+		}
+		return `{"current":{"version":"1.3.0","sha256":"` + strings.Repeat("a", 64) + `","size":10},"previous":` + p + `}`
+	}
+	cases := []struct {
+		name, versions, card, want string
+	}{
+		{"no versions.json: a fresh install", "", "enp1s0", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0"))},
+		{"no earlier release kept", versions(""), "enp1s0", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0"))},
+		{"the way back reads format 1", versions("1.2.3"), "enp1s0", string(renderSpanNetworkMAC(spanKeyPerm, "60:be:b4:23:70:c7", "enp1s0"))},
+		{"no burned-in address: the current one", versions("1.2.3"), "enp2s0", string(renderSpanNetworkMAC(spanKeyMAC, "02:00:00:00:00:02", "enp2s0"))},
+		{"an address two cards share: by name", versions("1.2.3"), "enp3s0", string(renderSpanNetwork("enp3s0"))},
+		{"the way back is the last format-0 release", versions(spanFormat0Last), "enp1s0", string(renderSpanNetwork("enp1s0"))},
+		{"the way back is older still", versions("1.1.0"), "enp1s0", string(renderSpanNetwork("enp1s0"))},
+		{"versions.json unreadable", "{", "enp1s0", string(renderSpanNetwork("enp1s0"))},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			o, root := newNetOps(t)
+			o.d.LinkKinds = func() ([]linkclass.NetlinkLink, error) { return links, nil }
+			o.d.Interfaces = func() ([]HostIface, error) { return ifaces, nil }
+			for _, l := range links {
+				put(t, root, "sys/class/net/"+l.Name+"/device/x", "")
+			}
+			if c.versions != "" {
+				if err := os.MkdirAll(suDir(o.cfg.StateDir), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(suDir(o.cfg.StateDir), suVersionsName), []byte(c.versions), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got := string(o.spanTextFor(c.card))
+			if got != c.want {
+				t.Fatalf("got\n%s\nwant\n%s", got, c.want)
+			}
+			// What the host writes it reads back as its own, for the same card.
+			sf, ok := parseSpanNetwork([]byte(got))
+			if !ok {
+				t.Fatalf("the host does not read its own text: %+v", sf)
+			}
+			if sf.MAC != "" {
+				if card := o.cardByMAC(sf.MAC, strings.Contains(got, "\n"+spanKeyPerm+"=")); card != c.card {
+					t.Fatalf("the text resolves to %q, want %q", card, c.card)
+				}
+			}
+		})
 	}
 }

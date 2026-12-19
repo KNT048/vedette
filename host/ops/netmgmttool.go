@@ -1,0 +1,890 @@
+package ops
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"os"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/knt048/vedette/host/api"
+	"github.com/knt048/vedette/host/server"
+)
+
+// The management card on a box whose card another tool holds (management state "tool"): ifupdown's stanza (Debian's own installer)
+// or NetworkManager's profile (a desktop). net.apply changes the card's own settings in that tool through the same confirm window
+// as the host's own netplan file:
+//
+//   - the trial runs the new settings live and changes no file of /etc: ifupdown brings the card down and up again from a trial
+//     interfaces file in /run (ifup -i), NetworkManager applies them to the device only (nmcli device modify). A reboot inside the
+//     window therefore comes back on the old settings by construction; the trial file in /run marks the window like the netplan
+//     overlay does;
+//   - the revert (the timer, net.revert, a failed check, the start after a crash) brings the card back from /etc: ifdown -i <trial>
+//     and ifup, or nmcli device reapply, which applies the profile as it is on disk;
+//   - the confirm writes the change into the tool's files: the stanza's own lines replaced in place (every other byte kept), or
+//     nmcli connection modify of the profile. Before the first change of a file the host keeps a copy of it (net/given/<sha>, an
+//     item in net-own.json taken with the hashes before and after), and the uninstall puts every such file back as it was, so the
+//     box takes its own settings again from the next restart. A file someone changed after the host is left as it is.
+//
+// Every program runs with fixed argv shapes (validateIfupdown, validateNmcli): card names, a profile's uuid and values that went
+// through netip only.
+
+const (
+	toolIfupdown = "ifupdown"
+	toolNM       = "nm"
+
+	// trialDirRel holds a tool change's trial while it waits for confirmation; /run empties at a reboot.
+	trialDirRel   = "run/vedette-net"
+	ifupTrialName = "interfaces.trial"
+	nmTrialName   = "nm.trial"
+	// ifupTrialPath is the trial interfaces file as ifup and ifdown read it (-i): a fixed path, the one argv shape they accept.
+	ifupTrialPath = "/" + trialDirRel + "/" + ifupTrialName
+
+	// givenTool marks an item of net-own.json taken that a management change wrote: a file of the person's the uninstall gives back.
+	givenTool     = "mgmt"
+	givenDir      = "given"
+	givenIndex    = "index"
+	nmBeforeName  = "nm-before.json"
+	maxGivenItems = 32
+	maxGivenFile  = 256 << 10
+	maxNMSnap     = 64
+	nmRunDevices  = "run/NetworkManager/devices"
+	nmEtcProfiles = "etc/NetworkManager/system-connections"
+)
+
+var (
+	uuidRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	// resolverHooks are ifupdown's hooks that turn dns-nameservers into the box's resolvers (resolvconf, openresolv, systemd-resolved).
+	resolverHooks = []string{"etc/network/if-up.d/000resolvconf", "etc/network/if-up.d/resolvconf", "etc/network/if-up.d/resolved"}
+	// nmProfileFields is what the host reads of a profile, in this order; connection.uuid last, so the output never ends in a blank.
+	nmProfileFields = "connection.type,ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.dns-search,ipv4.routes,connection.uuid"
+)
+
+// mgmtTool is the management card as a tool other than the host's netplan file sets it.
+type mgmtTool struct {
+	Kind     string // toolIfupdown or toolNM
+	Card     string
+	Cur      NetplanMgmt // the card's settings in the tool
+	File     string      // the file that holds them (ifupdown), absolute
+	UUID     string      // NetworkManager's profile
+	DNSFixed bool        // ifupdown without a resolver hook: /etc/resolv.conf sets the DNS servers, not the stanza
+	Resolver []netip.Addr // with DNSFixed: the servers /etc/resolv.conf gives now
+	ifup     ifupMgmt
+}
+
+// --- the decision (files, /proc, sysfs and the kernel's lists only) ---------------------------------------------------------------
+
+// mgmtConsented says whether the box agreed that the host manages its own connection (consent version 2).
+func (o *Ops) mgmtConsented() bool {
+	n, st := o.readNetOwn()
+	return st == intentOK && n.Consent != nil && n.Consent.V >= netConsentMgmtV
+}
+
+// toolCard is the card the box reaches its network by: the one card of the IPv4 default route (no IPv6 default route on another), a
+// physical wired card no bridge, bond, VLAN, virtual machine or container network uses, and a boot command line that gives no
+// network. A rule that does not hold is the shape the management view shows.
+func (o *Ops) toolCard(ifaces []HostIface) (string, netShapeOf) {
+	routes4 := o.defaultRoute4Ifaces()
+	switch {
+	case len(routes4) == 0 && len(o.defaultRoutes6()) > 0:
+		return "", shapeOf(api.NetShapeIPv6Only, "")
+	case len(routes4) == 0:
+		return "", shapeOf(api.NetShapeWaiting, "")
+	case len(routes4) != 1:
+		return "", shapeOf(api.NetShapeCardMismatch, "")
+	}
+	card := ""
+	for c := range routes4 {
+		card = c
+	}
+	for _, r := range o.defaultRoutes6() {
+		if r.Iface != card {
+			return "", shapeOf(api.NetShapeCardMismatch, card)
+		}
+	}
+	if !validIfaceName(card) || !slices.ContainsFunc(ifaces, func(h HostIface) bool { return h.Name == card && !h.Loopback }) {
+		return "", shapeOf(api.NetShapeCardMismatch, "")
+	}
+	sys := openSysfs(o.d.Root)
+	defer sys.close()
+	switch {
+	case !sys.physical(card) || sys.exists(card, "wireless") || sys.exists(card, "phy80211"):
+		return "", shapeOf(api.NetShapeNotWired, card)
+	case sys.exists(card, "master") || sys.hasUpper(card) || o.roles().block(sys, card) != "":
+		return "", shapeOf(api.NetShapeCardRole, card)
+	case o.cmdlineGivesNetwork():
+		return "", shapeOf(api.NetShapeCmdline, card)
+	}
+	return card, netShapeOf{}
+}
+
+// toolHolds decides, for a box netShape gave s, whether the tool that holds the management card is one the host changes. ok false
+// returns the shape the view shows (s, or the first rule of the tool's own that does not hold). It runs no program: NetworkManager's
+// profile is checked by nmProfile, by the callers that may run nmcli.
+func (o *Ops) toolHolds(ifaces []HostIface, s netShapeOf) (mgmtTool, netShapeOf, bool) {
+	if (s.Reason != api.NetShapeIfupdown && s.Reason != api.NetShapeNetworkManager) || !o.mgmtConsented() {
+		return mgmtTool{}, s, false
+	}
+	card, r := o.toolCard(ifaces)
+	if card == "" {
+		r.Files = s.Files
+		return mgmtTool{}, r, false
+	}
+	if s.Reason == api.NetShapeIfupdown {
+		if o.netplanFilesAny() {
+			return mgmtTool{}, s, false // a netplan file could set the card too
+		}
+		im, why := o.readIfupMgmt(card)
+		if why.Reason != "" {
+			r := shapeOf(why.Reason, why.Detail, s.Files...)
+			if why.Reason == api.NetShapeIfupdown || why.Reason == api.NetShapeCardRole {
+				r.Detail = card
+			}
+			return mgmtTool{}, r, false
+		}
+		file := ifupdownRoot + im.File
+		t := mgmtTool{Kind: toolIfupdown, Card: card, Cur: im.Mgmt, File: file, ifup: im, DNSFixed: !o.ifupResolverHook()}
+		if t.DNSFixed {
+			t.Resolver = o.resolverAddrs()
+			if t.Cur.Mode == api.NetModeStatic {
+				t.Cur.DNS = slices.Clone(t.Resolver)
+			}
+		}
+		if !runsMgmt(ifaces, im.Mgmt) && !o.toolTrialRuns(card) {
+			return mgmtTool{}, shapeOf(api.NetShapeCardMismatch, card, file), false
+		}
+		return t, netShapeOf{}, true
+	}
+	if !o.processRuns("NetworkManager") {
+		return mgmtTool{}, s, false // enabled but not running: nothing holds the card now
+	}
+	if lst, err := o.scanIfupdown(card); err != nil || lst.Listed {
+		return mgmtTool{}, s, false // ifupdown lists the card too
+	}
+	uuid := o.nmDeviceUUID(ifaces, card)
+	if uuid == "" {
+		return mgmtTool{}, s, false // NetworkManager keeps no profile active on the card that the host can name
+	}
+	return mgmtTool{Kind: toolNM, Card: card, UUID: uuid}, netShapeOf{}, true
+}
+
+// toolTrialRuns says whether a change of card waits for confirmation: the box runs the trial, not the stanza, until it ends.
+func (o *Ops) toolTrialRuns(card string) bool {
+	p, ps := o.loadPending()
+	return ps == pendOK && p.Tool != "" && p.Card == card
+}
+
+// netplanFilesAny says whether any netplan folder holds a file (or cannot be read).
+func (o *Ops) netplanFilesAny() bool {
+	for _, rel := range append([]string{netplanEtcDir}, o.netplanLibDirs()...) {
+		if names, plain := o.netplanYAMLs(rel); !plain || len(names) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// ifupResolverHook says whether a hook turns the stanza's dns-nameservers into the box's resolvers.
+func (o *Ops) ifupResolverHook() bool {
+	for _, h := range resolverHooks {
+		if st, err := os.Stat(o.path(h)); err == nil && st.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
+
+// resolverAddrs are the box's resolvers now, as addresses.
+func (o *Ops) resolverAddrs() []netip.Addr {
+	var out []netip.Addr
+	for _, s := range o.resolvers() {
+		if a, err := netip.ParseAddr(s); err == nil && len(out) < maxDNS {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// nmDeviceUUID is the uuid of the profile NetworkManager runs on the card, from its own device record in /run
+// (/run/NetworkManager/devices/<index>: managed=true and connection-uuid=); "" when it keeps none.
+func (o *Ops) nmDeviceUUID(ifaces []HostIface, card string) string {
+	i := slices.IndexFunc(ifaces, func(h HostIface) bool { return h.Name == card })
+	if i < 0 || ifaces[i].Index <= 0 {
+		return ""
+	}
+	b, st := o.readNoFollowIn(nmRunDevices, strconv.Itoa(ifaces[i].Index), 4<<10)
+	if st != fileOK {
+		return ""
+	}
+	managed, uuid := false, ""
+	for line := range strings.SplitSeq(string(b), "\n") {
+		k, v, _ := strings.Cut(strings.TrimSpace(line), "=")
+		switch k {
+		case "managed":
+			managed = v == "true"
+		case "connection-uuid":
+			uuid = v
+		}
+	}
+	if !managed || !uuidRE.MatchString(uuid) {
+		return ""
+	}
+	return uuid
+}
+
+// --- NetworkManager's profile (nmcli, read-only) ---------------------------------------------------------------------------------
+
+// nmProfileArgv reads the fields of one profile.
+func nmProfileArgv(uuid string) []string {
+	return []string{"-t", "-g", nmProfileFields, "connection", "show", uuid}
+}
+
+// nmProfile reads the card's profile: a wired profile with IPv4 by DHCP (no address of its own) or one static IPv4 address, a
+// gateway, DNS servers and search domains, no routes. detail names the setting the host cannot carry; err is a failed nmcli.
+func (o *Ops) nmProfile(ctx context.Context, card, uuid string) (NetplanMgmt, string, error) {
+	rctx, cancel := context.WithTimeout(ctx, netStepTimeout)
+	defer cancel()
+	lines, err := o.nmOut(rctx, nmProfileArgv(uuid))
+	if err != nil {
+		return NetplanMgmt{}, "", err
+	}
+	return parseNMProfile(lines, card, uuid)
+}
+
+// parseNMProfile reads nmcli's answer to nmProfileArgv.
+func parseNMProfile(lines []string, card, uuid string) (NetplanMgmt, string, error) {
+	if len(lines) != 8 || lines[7] != uuid {
+		return NetplanMgmt{}, "", errors.New("ops: nmcli did not answer with the profile's fields")
+	}
+	m := NetplanMgmt{Iface: card}
+	if lines[0] != "802-3-ethernet" {
+		return m, "connection.type", nil
+	}
+	if lines[6] != "" {
+		return m, "ipv4.routes", nil
+	}
+	list := func(s string) []string {
+		if s == "" {
+			return nil
+		}
+		return strings.Split(s, ",")
+	}
+	switch lines[1] {
+	case "auto":
+		if lines[2] != "" || lines[3] != "" {
+			return m, "ipv4.addresses", nil
+		}
+		m.Mode = api.NetModeDHCP
+	case "manual":
+		as := list(lines[2])
+		if len(as) != 1 {
+			return m, "ipv4.addresses", nil
+		}
+		p, err := netip.ParsePrefix(strings.TrimSpace(as[0]))
+		if err != nil || !p.Addr().Is4() {
+			return m, "ipv4.addresses", nil
+		}
+		m.Mode, m.Address = api.NetModeStatic, p
+		if lines[3] != "" {
+			g, err := netip.ParseAddr(lines[3])
+			if err != nil || !g.Is4() {
+				return m, "ipv4.gateway", nil
+			}
+			m.Gateway = g
+		}
+	default:
+		return m, "ipv4.method", nil
+	}
+	for _, s := range list(lines[4]) {
+		a, err := netip.ParseAddr(strings.TrimSpace(s))
+		if err != nil {
+			return m, "ipv4.dns", nil
+		}
+		m.DNS = append(m.DNS, a)
+	}
+	for _, s := range list(lines[5]) {
+		m.Search = append(m.Search, strings.TrimSpace(s))
+	}
+	if err := (NetplanConfig{Mgmt: m}).validate(); err != nil {
+		var fe *fieldError
+		if errors.As(err, &fe) {
+			if k, ok := map[string]string{"mgmt.gateway": "ipv4.gateway", "mgmt.dns": "ipv4.dns", "mgmt.search": "ipv4.dns-search"}[fe.Field]; ok {
+				return m, k, nil
+			}
+		}
+		return m, "ipv4.addresses", nil
+	}
+	if m.Mode == api.NetModeDHCP {
+		m.DNS = nil // with DHCP the servers come from the lease; the profile's extra ones stay in the profile
+	}
+	return m, "", nil
+}
+
+// nmSettings is the argv tail that sets m on a device or a profile: every value from netip or the name rule, "" to clear.
+func nmSettings(m NetplanMgmt) []string {
+	if m.Mode == api.NetModeDHCP {
+		return []string{"ipv4.method", "auto", "ipv4.addresses", "", "ipv4.gateway", "", "ipv4.dns", "", "ipv4.dns-search", strings.Join(m.Search, ",")}
+	}
+	gw := ""
+	if m.Gateway.IsValid() {
+		gw = m.Gateway.String()
+	}
+	return []string{"ipv4.method", "manual", "ipv4.addresses", m.Address.String(), "ipv4.gateway", gw,
+		"ipv4.dns", strings.Join(addrStrings(m.DNS), ","), "ipv4.dns-search", strings.Join(m.Search, ",")}
+}
+
+// validNmcliMgmt accepts the four argv shapes of a management change on NetworkManager: the profile read (nmProfileArgv), the
+// trial (device modify <card> + nmSettings), the revert (device reapply <card>) and the confirm (connection modify <uuid> +
+// nmSettings). Each value must read back as itself through netip or the name rules, so no option, verb or other setting fits.
+func validNmcliMgmt(args []string) bool {
+	switch {
+	case len(args) == 6 && slices.Equal(args[:5], []string{"-t", "-g", nmProfileFields, "connection", "show"}):
+		return uuidRE.MatchString(args[5])
+	case len(args) == 3 && args[0] == "device" && args[1] == "reapply":
+		return validIfaceName(args[2])
+	case len(args) == 13 && args[0] == "device" && args[1] == "modify":
+		return validIfaceName(args[2]) && validNMSettings(args[3:])
+	case len(args) == 13 && args[0] == "connection" && args[1] == "modify":
+		return uuidRE.MatchString(args[2]) && validNMSettings(args[3:])
+	}
+	return false
+}
+
+// validNMSettings is the tail nmSettings renders, value by value.
+func validNMSettings(a []string) bool {
+	if len(a) != 10 || a[0] != "ipv4.method" || a[2] != "ipv4.addresses" || a[4] != "ipv4.gateway" || a[6] != "ipv4.dns" || a[8] != "ipv4.dns-search" {
+		return false
+	}
+	for _, s := range splitList(a[9]) {
+		if !dnsNameRE.MatchString(s) {
+			return false
+		}
+	}
+	if len(splitList(a[9])) > maxSearch {
+		return false
+	}
+	switch a[1] {
+	case "auto":
+		return a[3] == "" && a[5] == "" && a[7] == ""
+	case "manual":
+		p, err := netip.ParsePrefix(a[3])
+		if err != nil || p.String() != a[3] || !p.Addr().Is4() {
+			return false
+		}
+		if a[5] != "" {
+			g, err := netip.ParseAddr(a[5])
+			if err != nil || g.String() != a[5] || !g.Is4() {
+				return false
+			}
+		}
+		dns := splitList(a[7])
+		if len(dns) > maxDNS {
+			return false
+		}
+		for _, d := range dns {
+			x, err := netip.ParseAddr(d)
+			if err != nil || x.String() != d || x.Zone() != "" {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func splitList(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, ",")
+}
+
+// --- the change: check, trial, revert, confirm -------------------------------------------------------------------------------------
+
+// toolNow is the management card's tool for a change: nil when the box's state is not "tool" (the netplan path decides then), a
+// refusal when the tool's settings cannot be carried (NetworkManager's profile is read here, with nmcli).
+func (o *Ops) toolNow(ctx context.Context, ifaces []HostIface) (*mgmtTool, *server.Refusal) {
+	if o.leaveMarked() {
+		return nil, nil
+	}
+	u, _ := o.netBackend()
+	if u == nil {
+		return nil, nil
+	}
+	t, _, ok := o.toolHolds(ifaces, o.netShape(ifaces))
+	if !ok {
+		return nil, nil
+	}
+	if t.Kind == toolNM {
+		cur, detail, err := o.nmProfile(ctx, t.Card, t.UUID)
+		switch {
+		case err != nil:
+			o.log.WarnContext(ctx, "NetworkManager's profile of the management card could not be read", "error", err.Error())
+			return nil, refuse412(api.CodeNetBackendUnsupported, "NetworkManager did not answer, so the management card was not changed. Try again in a moment.")
+		case detail != "":
+			return nil, refuse412(api.CodeNetBackendUnsupported, "NetworkManager's profile of "+t.Card+" sets "+detail+", which Vedette does not carry. Change the address with the box's own tools.")
+		}
+		t.Cur = cur
+	}
+	return &t, nil
+}
+
+// sameSettings says whether a change leaves the card's settings as they are (card, mode, address, gateway, DNS).
+func sameSettings(a, b NetplanMgmt) bool {
+	return sameMgmt(a, b) && slices.Equal(a.DNS, b.DNS)
+}
+
+// pendMgmt is a card's settings in the note of a tool change: the old ones (what the revert's check expects) and the new ones (what
+// the confirm writes).
+type pendMgmt struct {
+	Mode    string   `json:"mode"`
+	Address string   `json:"address,omitempty"`
+	Gateway string   `json:"gateway,omitempty"`
+	DNS     []string `json:"dns,omitempty"`
+	Search  []string `json:"search,omitempty"`
+}
+
+func pendOf(m NetplanMgmt) *pendMgmt {
+	p := &pendMgmt{Mode: m.Mode, DNS: addrStrings(m.DNS), Search: slices.Clone(m.Search)}
+	if m.Address.IsValid() {
+		p.Address = m.Address.String()
+	}
+	if m.Gateway.IsValid() {
+		p.Gateway = m.Gateway.String()
+	}
+	if len(p.DNS) == 0 {
+		p.DNS = nil
+	}
+	return p
+}
+
+// mgmt reads the settings back for card; false when a value is not one the host renders.
+func (p *pendMgmt) mgmt(card string) (NetplanMgmt, bool) {
+	if p == nil {
+		return NetplanMgmt{}, false
+	}
+	m := NetplanMgmt{Iface: card, Mode: p.Mode, Search: slices.Clone(p.Search)}
+	if p.Address != "" {
+		a, err := netip.ParsePrefix(p.Address)
+		if err != nil {
+			return m, false
+		}
+		m.Address = a
+	}
+	if p.Gateway != "" {
+		g, err := netip.ParseAddr(p.Gateway)
+		if err != nil {
+			return m, false
+		}
+		m.Gateway = g
+	}
+	for _, s := range p.DNS {
+		a, err := netip.ParseAddr(s)
+		if err != nil {
+			return m, false
+		}
+		m.DNS = append(m.DNS, a)
+	}
+	return m, NetplanConfig{Mgmt: m}.validate() == nil
+}
+
+// validTool is the part of netPending.valid for a tool change.
+func (p netPending) validTool() bool {
+	switch p.Tool {
+	case "":
+		return p.Card == "" && p.UUID == "" && p.Old == nil && p.New == nil
+	case toolIfupdown:
+		_, okOld := p.Old.mgmt(p.Card)
+		_, okNew := p.New.mgmt(p.Card)
+		return validIfaceName(p.Card) && p.UUID == "" && okOld && okNew && shaRE.MatchString(p.OldSHA)
+	case toolNM:
+		_, okOld := p.Old.mgmt(p.Card)
+		_, okNew := p.New.mgmt(p.Card)
+		return validIfaceName(p.Card) && uuidRE.MatchString(p.UUID) && okOld && okNew
+	}
+	return false
+}
+
+// trialLoc is where a change keeps what waits for confirmation: the netplan overlay of the host's own file, or a tool's trial.
+func trialLoc(p netPending) (dir, name string) {
+	switch p.Tool {
+	case toolIfupdown:
+		return trialDirRel, ifupTrialName
+	case toolNM:
+		return trialDirRel, nmTrialName
+	}
+	return netplanRunDir, overlayName(p)
+}
+
+// toolTrialText is the trial of a change to m: the interfaces file ifup reads (ifupdown), or the settings as one line each (the
+// record of a NetworkManager trial: nothing reads it but the host).
+func (t *mgmtTool) trialText(m NetplanMgmt, dnsHook bool) []byte {
+	if t.Kind == toolIfupdown {
+		return t.ifup.trialText(renderIfupInet(m, t.ifupDNS(m, dnsHook), t.ifup.indent))
+	}
+	return []byte("card=" + t.Card + "\nuuid=" + t.UUID + "\n" + strings.Join(nmSettings(m), "\n") + "\n")
+}
+
+// ifupDNS is what the stanza writes as dns-nameservers: the new servers where a hook reads them, else the stanza's own (a server
+// list that nothing reads is not carried, and none is invented).
+func (t *mgmtTool) ifupDNS(m NetplanMgmt, dnsHook bool) []netip.Addr {
+	if m.Mode != api.NetModeStatic {
+		return nil
+	}
+	if dnsHook {
+		return m.DNS
+	}
+	return t.ifup.DNS
+}
+
+// checkTool is the tool half of the Check of net.apply: on an ifupdown box without a resolver hook a static setting must name the
+// servers the box uses now, or none (they stay as they are either way).
+func checkTool(t *mgmtTool, want NetplanMgmt) *server.Refusal {
+	if t.Kind == toolIfupdown && t.DNSFixed && want.Mode == api.NetModeStatic && len(want.DNS) > 0 && !slices.Equal(want.DNS, t.Resolver) {
+		return refuse412(api.CodeDNSNotSettable, "On this box /etc/resolv.conf sets the DNS servers (resolvconf is not installed), so Vedette changes the address and keeps the DNS servers as they are. Leave the DNS servers as shown.")
+	}
+	return nil
+}
+
+// toolApply is net.apply on a box whose management card a tool holds. Every change of the card's settings goes through the
+// confirm window (a DNS change too: the tool applies it by bringing the card's settings up again).
+func (o *Ops) toolApply(ctx context.Context, rc *server.RunContext, t *mgmtTool, want NetplanConfig, ntp []string, window time.Duration, startedAt time.Time) (any, error) {
+	m := want.Mgmt
+	m.Search = slices.Clone(t.Cur.Search) // not part of the request: kept as the tool has them
+	if t.Kind == toolIfupdown && t.DNSFixed && m.Mode == api.NetModeStatic {
+		m.DNS = slices.Clone(t.Resolver) // the servers stay what /etc/resolv.conf gives
+	}
+	want.Mgmt, want.SPAN = m, "" // the SPAN card is net.span's on this box
+	ntpChanged := !o.ntpUnchanged(ntp)
+	if sameSettings(t.Cur, m) {
+		if !ntpChanged {
+			rc.Log("The box already has this configuration; nothing to change.")
+			return api.NetApplyResult{}, nil
+		}
+		if err := o.applyNTPStep(ctx, rc, ntp); err != nil {
+			return nil, err
+		}
+		return api.NetApplyResult{Changed: true}, nil
+	}
+	boot := o.bootID()
+	if boot == "" {
+		return nil, fail(api.CodeBootIDUnreadable, "The host cannot read the boot id, so it cannot tell a restart from a crash; the network was not changed.")
+	}
+	if m.Mode == api.NetModeStatic && !o.holdsAddress(m.Iface, m.Address.Addr()) {
+		rc.Log("Checking that the new address is free (ARP probe).")
+		res, err := o.d.Probe.Probe(ctx, m.Iface, m.Address.Addr())
+		switch {
+		case err != nil:
+			o.log.WarnContext(ctx, "the ARP probe failed", "error", err.Error())
+			return nil, fail(api.CodeARPProbeFailed, "The host could not check whether the address is free, so the network was not changed.")
+		case res.Conflict:
+			return nil, refuse412(api.CodeAddressConflict, "Another device on the network already uses "+m.Address.Addr().String()+" ("+res.MAC+").")
+		}
+	}
+	if t.Kind == toolNM {
+		if _, err := o.nmSnapshot(false); err != nil {
+			o.log.WarnContext(ctx, "NetworkManager's profiles cannot be copied", "error", err.Error())
+			return nil, fail(api.CodeNetBackendUnsupported, "Vedette could not keep a copy of NetworkManager's profiles, so the network was not changed.")
+		}
+	}
+	if ntpChanged {
+		if err := o.applyNTPStep(ctx, rc, ntp); err != nil {
+			return nil, err
+		}
+	}
+	text := t.trialText(m, !t.DNSFixed)
+	p := netPending{RunID: rc.RunID, StartedAt: startedAt, RevertAt: o.d.Now().Add(window).UTC(), BootID: boot, NewSHA: shaHex(text),
+		Tool: t.Kind, Card: t.Card, UUID: t.UUID, Old: pendOf(t.Cur), New: pendOf(m)}
+	if t.Kind == toolIfupdown {
+		p.OldSHA = shaHex(t.ifup.Raw)
+	}
+	g := &overlayGuard{}
+	rc.AfterFinish(func(ctx context.Context, st api.Status) { o.afterApply(ctx, g, st) })
+	if err := o.savePending(p); err != nil {
+		o.log.ErrorContext(ctx, "could not write net/pending.json", "error", err.Error())
+		g.undone.Store(true)
+		return nil, fail(api.CodeNetplanApplyFailed, ntpNote("The host could not record the pending change, so the network was not changed.", ntpChanged))
+	}
+	dir, name := trialLoc(p)
+	rc.Log("Writing the new configuration to a temporary file (the saved one stays as it is).")
+	if _, err := o.prepNetDir(dir, true); err != nil {
+		_ = o.deletePending()
+		g.undone.Store(true)
+		return nil, fail(api.CodeNetplanApplyFailed, ntpNote("The new network configuration could not be written.", ntpChanged))
+	}
+	if err := o.writeIn(dir, name, text, 0o600); err != nil {
+		o.log.ErrorContext(ctx, "could not write the trial", "error", err.Error())
+		_ = o.removeIn(dir, name)
+		_ = o.deletePending()
+		g.undone.Store(true)
+		return nil, fail(api.CodeNetplanApplyFailed, ntpNote("The new network configuration could not be written.", ntpChanged))
+	}
+	revert := func(code, msg string) (any, error) { return o.revertNow(ctx, rc, g, code, ntpNote(msg, ntpChanged)) }
+	rc.Log("Applying the new configuration.")
+	if err := o.toolTrial(ctx, p, m); err != nil {
+		o.log.WarnContext(ctx, "the tool did not apply the new configuration", "error", err.Error())
+		return revert(api.CodeNetplanApplyFailed, "The box's network tool could not apply the new configuration; the previous one was restored.")
+	}
+	rc.Log("Checking the new address and the gateway.")
+	if err := o.effectCheck(ctx, rc, want); err != nil {
+		return revert(api.CodeConnectivityCheckFail, "The box did not reach its network with the new configuration; the previous one was restored.")
+	}
+	if err := o.reapplyDecoys(ctx, &want); err != nil {
+		return revert(api.CodeNetplanApplyFailed, "The decoy addresses could not be restored; the previous configuration was restored.")
+	}
+	p.RevertAt = o.d.Now().Add(window).UTC()
+	if err := o.savePending(p); err != nil {
+		o.log.ErrorContext(ctx, "could not update net/pending.json", "error", err.Error())
+		return revert(api.CodeNetplanApplyFailed, "The host could not record the pending change; the previous configuration was restored.")
+	}
+	rc.OnParked(func() { //nolint:contextcheck // the timer outlives the run: its revert has a context of its own
+		g.parked.Store(true)
+		o.armNetTimer(p.RunID, p.RevertAt)
+	})
+	rc.Log("The new configuration is running. Confirm it, or it is reverted.")
+	return server.Awaiting{RevertAt: p.RevertAt, Result: api.NetApplyResult{Changed: true, Confirm: true}}, nil
+}
+
+// toolTrial runs the new settings live: ifupdown takes the card down from /etc and up from the trial file; NetworkManager applies
+// them to the device only.
+func (o *Ops) toolTrial(ctx context.Context, p netPending, m NetplanMgmt) error {
+	if p.Tool == toolIfupdown {
+		if err := o.ifdownCard(ctx, p.Card); err != nil {
+			return err
+		}
+		return o.ifupdownTrialRun(ctx, binIfup, p.Card, "already configured")
+	}
+	return o.nmBounded(ctx, append([]string{"device", "modify", p.Card}, nmSettings(m)...)...)
+}
+
+// ifupdownTrialRun is ifup or ifdown of the card with the trial file (-i).
+func (o *Ops) ifupdownTrialRun(ctx context.Context, bin, card, fine string) error {
+	parent, bound := ctx, ifupdownTimeout
+	if bin == binIfup {
+		parent, bound = context.WithoutCancel(ctx), ifupTimeout
+	}
+	rctx, cancel := context.WithTimeout(parent, bound)
+	defer cancel()
+	res, code, err := o.exec(rctx, bin, "-i", ifupTrialPath, card)
+	if err != nil {
+		return fmt.Errorf("ops: %s: %w", bin, err)
+	}
+	if code == 0 || bytes.Contains(bytes.ToLower(append(slices.Clone(res.Stderr), res.Stdout...)), []byte(fine)) {
+		return nil
+	}
+	return fmt.Errorf("ops: %s -i exited %d", bin, code)
+}
+
+// undoTool is the revert of a tool change: the card's settings back from /etc (three tries, Deps.NetRetryGap apart), the trial
+// gone, the note dropped, the decoys again, and the old settings checked. When the card cannot be brought back the host reboots
+// the box in a minute: /etc holds the old settings.
+func (o *Ops) undoTool(ctx context.Context, rc *server.RunContext, p netPending) error {
+	dir, name := trialLoc(p)
+	_, trial := o.readNoFollowIn(dir, name, maxIfupFile)
+	var err error
+	for i := range netRevertTries {
+		if i > 0 && !sleepCtx(ctx, o.d.NetRetryGap) {
+			err = ctx.Err()
+			break
+		}
+		if err = o.toolBack(ctx, p, trial == fileOK); err == nil {
+			break
+		}
+		o.log.WarnContext(ctx, "the card could not be brought back during a revert", "try", i+1, "error", err.Error())
+	}
+	if err != nil {
+		o.rebootAfterFailedRevert(ctx, true)
+		return err
+	}
+	if err := o.removeIn(dir, name); err != nil {
+		o.log.ErrorContext(ctx, "could not remove the trial", "error", err.Error())
+	}
+	if err := o.deletePending(); err != nil {
+		o.log.ErrorContext(ctx, "could not remove net/pending.json", "error", err.Error())
+	}
+	old, ok := p.Old.mgmt(p.Card)
+	if !ok {
+		return nil
+	}
+	hint := NetplanConfig{Mgmt: old}
+	if err := o.reapplyDecoys(ctx, &hint); err != nil {
+		return err
+	}
+	return o.effectCheck(ctx, rc, hint)
+}
+
+// toolBack brings the card back from /etc: ifupdown takes it down as the trial brought it up (or from /etc when the trial file is
+// gone) and up from /etc; NetworkManager applies the profile on disk again.
+func (o *Ops) toolBack(ctx context.Context, p netPending, trial bool) error {
+	if p.Tool == toolIfupdown {
+		var err error
+		if trial {
+			err = o.ifupdownTrialRun(ctx, binIfdown, p.Card, "not configured")
+		} else {
+			err = o.ifdownCard(ctx, p.Card)
+		}
+		if err != nil {
+			return err
+		}
+		return o.ifupdownRun(ctx, binIfup, p.Card, "already configured")
+	}
+	return o.nmBounded(ctx, "device", "reapply", p.Card)
+}
+
+var (
+	errToolInvalid = errors.New("ops: the trial is not the one recorded")
+	errToolConfirm = errors.New("ops: the change could not be written")
+)
+
+// confirmTool keeps a tool change: the stanza or the profile gets the new settings, with a copy of every file the change touches.
+// errToolInvalid when the trial or the file is not what the note says (the caller reverts instead), errToolConfirm when the write
+// failed and nothing of it stayed.
+func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
+	dir, name := trialLoc(p)
+	text, fs := o.readNoFollowIn(dir, name, maxIfupFile)
+	m, ok := p.New.mgmt(p.Card)
+	if fs != fileOK || shaHex(text) != p.NewSHA || !ok {
+		return errToolInvalid
+	}
+	o.spanMu.Lock()
+	defer o.spanMu.Unlock()
+	if p.Tool == toolIfupdown {
+		im, why := o.readIfupMgmt(p.Card)
+		if why.Reason != "" || shaHex(im.Raw) != p.OldSHA {
+			return errToolInvalid
+		}
+		t := mgmtTool{Kind: toolIfupdown, Card: p.Card, ifup: im}
+		after := im.withInet(renderIfupInet(m, t.ifupDNS(m, o.ifupResolverHook()), im.indent))
+		if err := o.giveFile(p.RunID, toolIfupdown, p.Card, ifupdownRoot+im.File, im.Raw, after); err != nil {
+			o.log.ErrorContext(ctx, "confirm: the stanza could not be written", "error", err.Error())
+			return errToolConfirm
+		}
+		return nil
+	}
+	before, err := o.nmSnapshot(true)
+	if err != nil {
+		return errToolConfirm
+	}
+	if err := o.saveNMBefore(p.RunID, before); err != nil {
+		return errToolConfirm
+	}
+	if err := o.nmBounded(ctx, append([]string{"connection", "modify", p.UUID}, nmSettings(m)...)...); err != nil {
+		o.log.ErrorContext(ctx, "confirm: NetworkManager did not keep the profile", "error", err.Error())
+		_ = o.dropNMBefore()
+		return errToolConfirm
+	}
+	if err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
+		// the profile holds the change; the copies of what it replaced are in nm-before.json, which the start finishes from
+		o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", err.Error())
+	}
+	return nil
+}
+
+// toolConfirmReached says whether the confirm of p already reached the tool's files (the host died inside net.confirm): the stanza
+// holds the new settings, or the profile reads them.
+func (o *Ops) toolConfirmReached(ctx context.Context, p netPending) bool {
+	m, ok := p.New.mgmt(p.Card)
+	if !ok {
+		return false
+	}
+	if p.Tool == toolIfupdown {
+		im, why := o.readIfupMgmt(p.Card)
+		return why.Reason == "" && shaHex(im.Raw) != p.OldSHA && sameMgmt(im.Mgmt, m)
+	}
+	cur, detail, err := o.nmProfile(ctx, p.Card, p.UUID)
+	return err == nil && detail == "" && sameSettings(cur, m)
+}
+
+// finishToolConfirm ends what a confirm the host died in left: the items of the run become done, the copies of NetworkManager's
+// files are recorded.
+func (o *Ops) finishToolConfirm(p netPending) {
+	o.spanMu.Lock()
+	defer o.spanMu.Unlock()
+	if p.Tool == toolNM {
+		if before, run, ok := o.loadNMBefore(); ok && run == p.RunID {
+			if err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
+				o.log.Error("the copies of NetworkManager's files could not be recorded", "error", err.Error())
+			}
+		}
+		return
+	}
+	o.settleGiven(func(givenItem) bool { return true })
+}
+
+// recoverGiven runs at start, after the note was dealt with: an item a confirm left pending is done when its file holds the bytes
+// it was to write, else it goes back to what it was; a NetworkManager record of a confirm no note remembers is dropped.
+func (o *Ops) recoverGiven() {
+	o.spanMu.Lock()
+	defer o.spanMu.Unlock()
+	if _, ps := o.loadPending(); ps != pendNone {
+		return
+	}
+	o.settleGiven(func(givenItem) bool { return true })
+	_ = o.dropNMBefore()
+}
+
+// --- ifupdown and NetworkManager argv ------------------------------------------------------------------------------------------
+
+// validIfupTrial accepts "-i <ifupTrialPath> <card>": the trial file, never another one.
+func validIfupTrial(args []string) bool {
+	return len(args) == 3 && args[0] == "-i" && args[1] == ifupTrialPath && validIfaceName(args[2])
+}
+
+// trialOfDisk is a tool's trial found in /run without a note to trust: enough of a note to bring the card back from /etc (the card
+// from the trial's own text; no settings to check afterwards).
+func (o *Ops) trialOfDisk() (netPending, bool) {
+	if b, st := o.readNoFollowIn(trialDirRel, ifupTrialName, maxIfupFile); st == fileOK {
+		for line := range strings.SplitSeq(string(b), "\n") {
+			if f := strings.Fields(line); len(f) == 4 && f[0] == "iface" && f[2] == "inet" && validIfaceName(f[1]) {
+				return netPending{Tool: toolIfupdown, Card: f[1]}, true
+			}
+		}
+	}
+	if b, st := o.readNoFollowIn(trialDirRel, nmTrialName, maxIfupFile); st == fileOK {
+		card, _ := strings.CutPrefix(strings.SplitN(string(b), "\n", 2)[0], "card=")
+		if validIfaceName(card) {
+			return netPending{Tool: toolNM, Card: card}, true
+		}
+	}
+	return netPending{}, false
+}
+
+// toolConfig is the management card's settings for GET state/net on a box in the state "tool": the new settings while a change of it
+// waits for confirmation, else the tool's (the stanza; NetworkManager's profile, read with nmcli). A profile nmcli does not answer
+// for, or one the host cannot carry, turns the view into "recorded" (nm_profile), as net.apply would refuse it.
+func (o *Ops) toolConfig(ctx context.Context, ifaces []HostIface, view *api.NetManagement) (NetplanMgmt, bool) {
+	if p, ps := o.loadPending(); ps == pendOK && p.Tool != "" {
+		if m, ok := p.New.mgmt(p.Card); ok {
+			return m, true
+		}
+	}
+	t, _, ok := o.toolHolds(ifaces, o.netShape(ifaces))
+	if !ok {
+		return NetplanMgmt{}, false
+	}
+	if t.Kind == toolIfupdown {
+		return t.Cur, true
+	}
+	cur, detail, err := o.nmProfile(ctx, t.Card, t.UUID)
+	if err != nil || detail != "" {
+		if detail == "" {
+			detail = "nmcli"
+		}
+		view.State, view.Reason, view.Detail = api.NetManagementRecorded, api.NetShapeNMProfile, detail
+		return NetplanMgmt{}, false
+	}
+	return cur, true
+}
+
+// nmBounded is nmRun with a deadline of its own inside the caller's (core/exec runs nothing without one).
+func (o *Ops) nmBounded(ctx context.Context, args ...string) error {
+	rctx, cancel := context.WithTimeout(ctx, netStepTimeout)
+	defer cancel()
+	return o.nmRun(rctx, args...)
+}

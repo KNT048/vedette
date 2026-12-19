@@ -1092,7 +1092,7 @@ func TestNetworkOnABoxWhoseNetworkIsSetOutsideVedette(t *testing.T) {
 	if jstr(r, "span", "interface") != "eth1" || !jval(r, "span", "enabled").(bool) {
 		t.Fatalf("span = %v", r.JSON["span"])
 	}
-	if f, err := e.m.ReadRoot("etc/systemd/network/05-vedette-span.network"); err != nil || !strings.Contains(f, "\nName=eth1\n") {
+	if f, err := e.m.ReadRoot("etc/systemd/network/05-vedette-span.network"); err != nil || !spanFileSets(f, "eth1", "02:00:00:00:00:02") {
 		t.Fatalf("the networkd file: %q %v", f, err)
 	}
 	if calls := e.m.Calls("networkctl"); len(calls) != 2 || len(e.m.Calls("netplan")) != 0 {
@@ -1176,6 +1176,39 @@ func TestNetworkManagementChangeFollowsTheManagementState(t *testing.T) {
 	wantStatus(t, e.admin.put("/core/network/management", nwBody(map[string]any{"address": "192.168.1.61", "confirm": true})), 409, "net_backend_unsupported")
 	if len(e.m.Calls("netplan")) != applies {
 		t.Errorf("the host was asked: %v", e.m.Calls("netplan")[applies:])
+	}
+}
+
+// A Debian box set by its installer's own ifupdown stanza (DHCP, the lease on eth0): the page shows the form, says ifupdown sets the
+// card, and a change goes to the host, which runs it from a trial in /run and waits for the confirmation; the stanza changes only then.
+func TestNetworkOnABoxWhoseIfupdownStanzaVedetteCarries(t *testing.T) {
+	t.Parallel()
+	e := newNetEnv(t, netOpts{})
+	e.m.RemoveRoot(driftMarker) // never handed over: the stanza sets the card
+	e.m.WriteRoot("usr/sbin/ifup", "")
+	stanza := "auto lo\niface lo inet loopback\n\nallow-hotplug eth0\niface eth0 inet dhcp\n"
+	e.m.WriteRoot("etc/network/interfaces", stanza)
+	e.m.WriteRoot("etc/resolv.conf", "nameserver 1.1.1.1\n")
+	e.box.leased.Store(true)
+	r := e.admin.get("/core/network")
+	wantOK(t, r, 200)
+	if jstr(r, "managed", "state") != "changeable" || jstr(r, "managed", "reason") != "ifupdown" || jval(r, "unmanaged") != nil || jstr(r, "management", "mode") != "dhcp" {
+		t.Fatalf("managed %v unmanaged %v management %v", r.JSON["managed"], r.JSON["unmanaged"], r.JSON["management"])
+	}
+	r = e.admin.put("/core/network/management", nwBody(map[string]any{"address": "192.168.1.50", "confirm": true}))
+	wantOK(t, r, 200)
+	if r.JSON["pending"] == nil {
+		t.Fatalf("no pending change: %v", r.JSON)
+	}
+	if got := e.m.Calls("ifup"); len(got) != 1 || strings.Join(got[0], " ") != "-i /run/vedette-net/interfaces.trial eth0" {
+		t.Fatalf("ifup %v", got)
+	}
+	if got, _ := e.m.ReadRoot("etc/network/interfaces"); got != stanza {
+		t.Fatalf("the stanza changed before the confirm: %q", got)
+	}
+	wantOK(t, e.admin.post("/core/network/management/confirm", nil), 200)
+	if got, _ := e.m.ReadRoot("etc/network/interfaces"); !strings.Contains(got, "iface eth0 inet static\n\taddress 192.168.1.50/24\n\tgateway 192.168.1.1\n") {
+		t.Fatalf("the stanza after the confirm: %q", got)
 	}
 }
 

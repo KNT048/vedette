@@ -1,6 +1,8 @@
 package ops_test
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -221,9 +223,10 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 	for _, p := range []string{"networkctl", "nmcli", "udevadm"} {
 		fakeProgram(t, bin, p, `echo "`+p+` $*" >>"`+calls+`"`+"\n")
 	}
+	hostState := t.TempDir() // no list of a management change: nothing more goes back
 	run := func(env ...string) {
 		t.Helper()
-		out, err := runInstallShFns(t, bin, append([]string{"IFUP_ROOT=" + root}, env...), []string{"release_network_files", "own_file_header"}, "release_network_files\nprintf 'released=%s\\n' \"$released\"")
+		out, err := runInstallShFns(t, bin, append([]string{"IFUP_ROOT=" + root, "HOST_STATE=" + hostState}, env...), []string{"release_network_files", "own_file_header", "give_back_mgmt"}, "release_network_files\nprintf 'released=%s\\n' \"$released\"")
 		if err != nil {
 			t.Fatalf("%v\n%s", err, out)
 		}
@@ -511,5 +514,79 @@ func TestInstallSh_TheKeptNetworkFileSaysNetplanStays(t *testing.T) {
 		if err != nil || !strings.Contains(out, tc.want) {
 			t.Fatalf("netplan=%v: %q %v", tc.netplan, out, err)
 		}
+	}
+}
+
+
+// The files a change of the management card wrote go back by shell when the package is already gone: each file whose bytes are still
+// the host's last write gets the copy of its first bytes (a file the change created goes), a file someone changed since stays, a path
+// outside the network folders or a missing copy is left alone, and the list is emptied so a second run changes nothing.
+func TestInstallSh_GiveBackMgmtPutsBackTheFilesAManagementChangeWrote(t *testing.T) {
+	root, state := t.TempDir(), t.TempDir()
+	sha := func(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
+	write := func(p, text string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const (
+		orig     = "auto lo\niface lo inet loopback\n\nallow-hotplug enp1s0\niface enp1s0 inet dhcp\n"
+		ours     = "auto lo\niface lo inet loopback\n\nallow-hotplug enp1s0\niface enp1s0 inet static\n\taddress 192.168.1.50/24\n"
+		profile  = "[connection]\nid=Wired connection 1\n[ipv4]\nmethod=auto\n"
+		profile2 = "[connection]\nid=Wired connection 1\n[ipv4]\nmethod=manual\naddress1=192.168.1.50/24\n"
+		created  = "network:\n  version: 2\n"
+		edited   = "# the person's own edit\n"
+	)
+	write(filepath.Join(root, "etc/network/interfaces"), ours, 0o644)
+	write(filepath.Join(root, "etc/NetworkManager/system-connections/Wired connection 1.nmconnection"), profile2, 0o600)
+	write(filepath.Join(root, "etc/netplan/90-NM-x.yaml"), created, 0o600)
+	write(filepath.Join(root, "etc/netplan/edited.yaml"), edited, 0o600)
+	write(filepath.Join(root, "etc/hosts"), "127.0.0.1 localhost\n", 0o644)
+	given := filepath.Join(state, "net", "given")
+	write(filepath.Join(given, sha(orig)), orig, 0o600)
+	write(filepath.Join(given, sha(profile)), profile, 0o600)
+	index := sha(ours) + " " + sha(orig) + " 644 /etc/network/interfaces\n" +
+		sha(profile2) + " " + sha(profile) + " 600 /etc/NetworkManager/system-connections/Wired connection 1.nmconnection\n" +
+		sha(created) + " - 600 /etc/netplan/90-NM-x.yaml\n" +
+		sha("not the edit") + " " + sha(orig) + " 600 /etc/netplan/edited.yaml\n" +
+		sha("127.0.0.1 localhost\n") + " " + sha(orig) + " 644 /etc/hosts\n" +
+		sha(created) + " " + sha("no copy") + " 600 /etc/network/interfaces.d/gone\n"
+	write(filepath.Join(given, "index"), index, 0o600)
+	call := "released=\nreload_nm=\ngive_back_mgmt\nprintf 'back=%s|nm=%s\\n' \"$given_back\" \"$reload_nm\""
+	out, err := runInstallShFns(t, t.TempDir(), []string{"HOST_STATE=" + state, "NET_ROOT=" + root}, []string{"give_back_mgmt"}, call)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "back= /etc/network/interfaces /etc/NetworkManager/system-connections/Wired connection 1.nmconnection /etc/netplan/90-NM-x.yaml|nm=1") {
+		t.Fatalf("output: %s", out)
+	}
+	read := func(rel string) string {
+		b, _ := os.ReadFile(filepath.Join(root, rel)) //nolint:gosec // a test path
+		return string(b)
+	}
+	if read("etc/network/interfaces") != orig || read("etc/NetworkManager/system-connections/Wired connection 1.nmconnection") != profile {
+		t.Fatalf("not given back: %q %q", read("etc/network/interfaces"), read("etc/NetworkManager/system-connections/Wired connection 1.nmconnection"))
+	}
+	if st, err := os.Stat(filepath.Join(root, "etc/network/interfaces")); err != nil || st.Mode().Perm() != 0o644 {
+		t.Fatalf("mode %v %v", st, err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "etc/netplan/90-NM-x.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("the file the change created stayed: %v", err)
+	}
+	if read("etc/netplan/edited.yaml") != edited || read("etc/hosts") != "127.0.0.1 localhost\n" {
+		t.Fatal("a changed file or a path outside the network folders was touched")
+	}
+	if !strings.Contains(out, "edited.yaml changed after Vedette wrote it") {
+		t.Fatalf("no warning for the changed file: %s", out)
+	}
+	if left, _ := filepath.Glob(filepath.Join(root, "etc/network/.vedette-restore.*")); len(left) != 0 {
+		t.Fatalf("temp files stayed: %v", left)
+	}
+	if b, _ := os.ReadFile(filepath.Join(given, "index")); len(b) != 0 { //nolint:gosec // a test path
+		t.Fatalf("the list stayed: %s", b)
 	}
 }

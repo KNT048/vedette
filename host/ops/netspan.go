@@ -19,6 +19,7 @@ import (
 
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
+	"github.com/knt048/vedette/internal/release"
 )
 
 // The SPAN card of a box whose network the installer did not hand over (net.span). The customer's own netplan (or
@@ -46,8 +47,12 @@ const (
 	// spanFormatHeader starts the first line of every text of the file from format 1 on; a text without it is format 0.
 	spanFormatHeader = "# vedette-span format="
 	// spanFormatRead is the newest format this host reads; a file of a newer one is a later Vedette's (the host was rolled back):
-	// left as it is and named, never called edited. This host still writes format 0.
+	// left as it is and named, never called edited. This host writes format 1 unless the release it would roll back to reads
+	// only format 0 (spanTextFor).
 	spanFormatRead = 1
+	// spanFormat0Last is the last release whose host reads only format 0: a host that may roll back to it (versions.json previous)
+	// keeps writing format 0, so the release it goes back to still knows the file as its own.
+	spanFormat0Last = "1.2.2"
 )
 
 // networkdDirs are the directories systemd-networkd reads .network files from; a link's NETWORK_FILE outside them is not
@@ -68,8 +73,7 @@ func renderSpanNetwork(card string) []byte {
 
 // renderSpanNetworkMAC is format 1: the card matched by its burned-in address (key spanKeyPerm) or, for a card without one, by
 // its current address (spanKeyMAC), so a card that moves to another slot or name keeps the setting and a card that takes the old
-// name does not get it. hint is the card's name when written (a validIfaceName), in a comment only. A later release writes it;
-// this one reads it, so a host rolled back from that release still knows the file.
+// name does not get it. hint is the card's name when written (a validIfaceName), in a comment only.
 func renderSpanNetworkMAC(key, mac, hint string) []byte {
 	return []byte(spanFormatHeader + "1\n" +
 		"# Written by vedette-host. Do not edit: the host puts this file back.\n" +
@@ -819,7 +823,57 @@ func (o *Ops) spanChange(ctx context.Context, kind, card, mac string, prev spanF
 			Undo:   o.removeUdev,
 		})
 	}
-	return o.changeSpan(ctx, prev.Raw, renderSpanNetwork(card), prev.Card, card)
+	return o.changeSpan(ctx, prev.Raw, o.spanTextFor(card), prev.Card, card)
+}
+
+// spanTextFor is the text of the host's networkd file for card: format 1, matched by the card's burned-in address when it has one
+// that no other card of the box shares, else by its current address under the same rule (cardByMAC resolves it back to card), so
+// a renamed or moved card keeps the setting. Format 0 (by name) when neither resolves back to the card, and on a box whose host
+// may roll back to a release that reads only format 0 (versions.json previous at or below spanFormat0Last, or unreadable as a
+// version): that release would call a format-1 file edited.
+func (o *Ops) spanTextFor(card string) []byte {
+	if !o.rollbackReadsFormat1() {
+		return renderSpanNetwork(card)
+	}
+	if o.d.LinkKinds != nil {
+		if links, err := o.d.LinkKinds(); err == nil {
+			for _, l := range links {
+				if l.Name == card && l.Kind == "" && l.Type == 1 && validMAC(l.PermMAC) && o.cardByMAC(l.PermMAC, true) == card {
+					return renderSpanNetworkMAC(spanKeyPerm, l.PermMAC, card)
+				}
+			}
+		}
+	}
+	if ifaces, err := o.d.Interfaces(); err == nil {
+		for _, h := range ifaces {
+			if h.Name == card && !h.Loopback && validMAC(h.MAC) && o.cardByMAC(h.MAC, false) == card {
+				return renderSpanNetworkMAC(spanKeyMAC, h.MAC, card)
+			}
+		}
+	}
+	return renderSpanNetwork(card)
+}
+
+// rollbackReadsFormat1 says whether the host release this box would roll back to reads a format-1 file: no earlier release is
+// kept (a fresh install, or an install.sh update, which has no automatic way back), or the kept one is newer than spanFormat0Last.
+// A versions.json that cannot be read says nothing about the way back: format 0, the text every release reads.
+func (o *Ops) rollbackReadsFormat1() bool {
+	v, st := o.loadSUVersions()
+	if st == jUnreadable {
+		if _, err := os.Lstat(suDir(o.cfg.StateDir)); errors.Is(err, os.ErrNotExist) {
+			st = jAbsent // the host never kept a package: nothing to roll back to
+		}
+	}
+	switch {
+	case st == jAbsent:
+		return true
+	case st != jOK:
+		return false
+	case v.Previous == nil:
+		return true
+	}
+	c, err := release.CompareVersions(v.Previous.Version, spanFormat0Last)
+	return err == nil && c > 0
 }
 
 // waitEffect waits up to NetWait for the card to show the udev rule's effect (UP, IPv6 off, no address).

@@ -17,7 +17,7 @@ import (
 func TestContract_NetRelease_StopManagingPutsTheCardBackAndForgetsIt(t *testing.T) {
 	t.Parallel()
 	h := startHeal(t, func(h *healEnv) { h.putIntent(t, intentText(eth1Intent)) })
-	if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 {
+	if got, _ := h.m.ReadRoot(spanFile); got != spanWrittenEth1Perm {
 		t.Fatalf("the file = %q", got)
 	}
 	h.final(t, "net.release", struct{}{}, api.StatusSucceeded, "")
@@ -43,7 +43,7 @@ func TestContract_NetRelease_StopManagingPutsTheCardBackAndForgetsIt(t *testing.
 	}
 	// "Manage this card again" is a plain choice: it writes and clears released
 	h.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
-	if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 || strings.Contains(h.ownFile(), `"released":{`) {
+	if got, _ := h.m.ReadRoot(spanFile); got != spanWrittenEth1Perm || strings.Contains(h.ownFile(), `"released":{`) {
 		t.Fatalf("file %q own %s", got, h.ownFile())
 	}
 	// nothing chosen: nothing to release
@@ -109,7 +109,7 @@ func TestContract_NetRelease_AReleaseOnRemoveKeepsTheChoiceAndAReinstallSetsTheC
 	o2.Start(context.Background(), h.h.Server)
 	t.Cleanup(o2.Close)
 	h2.look(t)
-	if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 {
+	if got, _ := h.m.ReadRoot(spanFile); got != spanWrittenEth1Perm {
 		t.Fatalf("the card was not set again: %q", got)
 	}
 }
@@ -140,7 +140,7 @@ func TestContract_NetRelease_AFreshKeepNetworkMarkerKeepsTheCardsFilesAcrossTheU
 	t.Parallel()
 	h := startHeal(t, func(h *healEnv) { h.putIntent(t, intentText(eth1Intent)) })
 	before, _ := h.m.ReadRoot(spanFile)
-	if before != spanFileEth1 {
+	if before != spanWrittenEth1Perm {
 		t.Fatalf("the file = %q", before)
 	}
 	marker := "var/lib/vedette-install/keep-network"

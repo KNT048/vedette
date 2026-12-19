@@ -2268,14 +2268,21 @@
     "managed": {
       "chip": "Managed by Vedette",
       "changeable": "Vedette's own network file sets this box's connection: change it below.",
+      "changeableTool": {
+        "ifupdown": "The card's own stanza in {{files}} sets this box's connection ({{detail}}): change it below. Vedette writes the new settings into that stanza once you confirm them, keeps a copy of the file, and puts the file back as it was when Vedette is uninstalled.",
+        "networkmanager": "NetworkManager's profile of {{detail}} sets this box's connection: change it below. Vedette writes the new settings into that profile once you confirm them, keeps a copy of its files, and puts them back as they were when Vedette is uninstalled."
+      },
       "recorded": "Vedette keeps a record of these settings. Changing the address here comes in a later version for this setup ({{why}}); until then use the server's own tools. The time servers, the Box address and the mirror (SPAN) port are set here.",
       "recordedInfo": "Installing and updating Vedette changed nothing in this box's network. Vedette recorded its network files and tells you when they change. Uninstalling Vedette gives back the files it changed on its own; files you restore here stay as restored, and the copies of what they replaced are saved in /var/backups.",
       "leftTitle": "Test machine",
       "left": "This machine is marked as a test machine (/etc/vedette-leave-network), so Vedette does not change its management card, its DNS servers or its own network file. That includes the mirror (SPAN) port when Vedette's own network file sets it; elsewhere the mirror (SPAN) port, the time servers and the Box address are still set here.",
       "noneTitle": "Not managed by Vedette",
       "none": "This box was not installed with install.sh, so Vedette does not manage its network. Run install.sh to let Vedette manage it.",
+      "recordedTool": "Vedette keeps a record of these settings and leaves them as they are. It changes the address here for a card set by a plain ifupdown stanza or NetworkManager profile, and this one is not ({{why}}); use the server's own tools to change it. The time servers, the Box address and the mirror (SPAN) port are set here.",
       "short": "Changing the address here comes in a later version for this setup",
+      "shortTool": "Vedette does not change the address of this card's setup: use the server's own tools",
       "mgmtTip": "This is the port you reach this page through. Vedette manages its settings and leaves them as they are; changing them here comes in a later version for this setup.",
+      "mgmtTipTool": "This is the port you reach this page through. Vedette manages its settings and leaves them as they are: its ifupdown stanza or NetworkManager profile sets something Vedette does not carry.",
       "why": {
         "netplan_file": "it is set in the netplan file {{detail}}",
         "no_netplan": "netplan is not installed",
@@ -2299,6 +2306,8 @@
         "card_role": "a bridge, VM or container network uses the card",
         "cmdline": "the boot command line gives the network",
         "cloud_init": "cloud-init could write the network file again",
+        "ifupdown_option": "the card's ifupdown stanza sets {{detail}}",
+        "nm_profile": "the card's NetworkManager profile sets {{detail}}",
         "other": "it is set outside Vedette"
       }
     },

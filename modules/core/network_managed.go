@@ -66,7 +66,7 @@ func managedState(st api.NetState) string {
 		return managedLeft
 	case st.Consent == nil || st.Consent.V < 2:
 		return managedNone
-	case m.State == api.NetManagementOwnFile:
+	case m.State == api.NetManagementOwnFile, m.State == api.NetManagementTool:
 		return managedChangeable
 	}
 	return managedRecorded

@@ -77,7 +77,7 @@ var (
 	}
 	resolvconfPrograms = []string{"sbin/resolvconf", "usr/sbin/resolvconf"}
 	// nmProfileFields is what the host reads of a profile, in this order; connection.uuid last, so the output never ends in a blank.
-	nmProfileFields = "connection.type,ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.dns-search,ipv4.routes,connection.uuid"
+	nmProfileFields = "connection.type,ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.dns-search,ipv4.routes,connection.autoconnect,connection.uuid"
 )
 
 // mgmtTool is the management card as a tool other than the host's netplan file sets it.
@@ -278,18 +278,26 @@ func nmProfileArgv(uuid string) []string {
 // nmProfile reads the card's profile: a wired profile with IPv4 by DHCP (no address of its own) or one static IPv4 address, a
 // gateway, DNS servers and search domains, no routes. detail names the setting the host cannot carry; err is a failed nmcli.
 func (o *Ops) nmProfile(ctx context.Context, card, uuid string) (NetplanMgmt, string, error) {
+	m, detail, _, err := o.nmProfileRead(ctx, card, uuid)
+	return m, detail, err
+}
+
+// nmProfileRead is nmProfile, and whether the profile connects by itself when the card appears (connection.autoconnect), from the
+// same one nmcli call.
+func (o *Ops) nmProfileRead(ctx context.Context, card, uuid string) (NetplanMgmt, string, bool, error) {
 	rctx, cancel := context.WithTimeout(ctx, netStepTimeout)
 	defer cancel()
 	lines, err := o.nmOut(rctx, nmProfileArgv(uuid))
 	if err != nil {
-		return NetplanMgmt{}, "", err
+		return NetplanMgmt{}, "", false, err
 	}
-	return parseNMProfile(lines, card, uuid)
+	m, detail, err := parseNMProfile(lines, card, uuid)
+	return m, detail, err == nil && lines[7] == "yes", err
 }
 
 // parseNMProfile reads nmcli's answer to nmProfileArgv.
 func parseNMProfile(lines []string, card, uuid string) (NetplanMgmt, string, error) {
-	if len(lines) != 8 || lines[7] != uuid {
+	if len(lines) != 9 || lines[8] != uuid {
 		return NetplanMgmt{}, "", errors.New("ops: nmcli did not answer with the profile's fields")
 	}
 	m := NetplanMgmt{Iface: card}
@@ -850,13 +858,26 @@ func (o *Ops) settleNMConfirm(ctx context.Context, p netPending, m NetplanMgmt, 
 			o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", err.Error())
 		}
 	}
-	// holds reads the profile back; a profile nmcli does not answer for is taken as written (the write itself succeeded)
+	// holds reads the profile back; a profile nmcli does not answer for is taken as written (the write itself succeeded). auto
+	// says whether the profile was read and connects by itself (connection.autoconnect): only then may NetworkManager be told to
+	// set the card up from a profile at its start (keepNMProfileAtStart); without one that autoconnects the card would stay down.
+	auto := false
 	holds := func() bool {
-		got, detail, err := o.nmProfile(ctx, p.Card, p.UUID)
+		got, detail, a, err := o.nmProfileRead(ctx, p.Card, p.UUID)
+		auto = err == nil && a
 		return err != nil || (detail == "" && sameMgmt(got, m))
+	}
+	keep := func() {
+		if !auto {
+			o.log.WarnContext(ctx, "confirm: the profile does not connect by itself; NetworkManager keeps the card as the start-up leaves it", "card", p.Card)
+			o.note(api.CmdNetApply, "nm_keep_skipped", map[string]any{"card": p.Card, "why": "autoconnect"})
+			return
+		}
+		o.keepNMProfileAtStart(ctx, p.RunID, p.Card)
 	}
 	if holds() {
 		record()
+		keep()
 		return nil
 	}
 	pinned := o.pinNetplanMode(ctx, p.UUID, m.Mode, before)
@@ -870,6 +891,7 @@ func (o *Ops) settleNMConfirm(ctx context.Context, p netPending, m NetplanMgmt, 
 		}
 		if holds() {
 			record()
+			keep()
 			return nil
 		}
 	}
@@ -1063,6 +1085,8 @@ func (o *Ops) finishToolConfirmLocked(p netPending) {
 			if err := o.recordNMChange(p.RunID, p.Card, nb.Files); err != nil {
 				o.log.Error("the copies of NetworkManager's files could not be recorded", "error", err.Error())
 			}
+			// no NetworkManager setting for the card here: whether its profile connects by itself is not known without nmcli, which
+			// may not answer at start; the box keeps the behaviour from before that setting (the next confirm writes it)
 		}
 		return
 	}

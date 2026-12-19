@@ -541,3 +541,52 @@ func TestNmcliAndUdevadmGrammar(t *testing.T) {
 		t.Error("the production runner accepts nmcli modify")
 	}
 }
+
+// While the host's profile holds the SPAN card, the tick keeps the card's NetworkManager setting: it creates a missing file (a box
+// that set its SPAN card before the setting existed), rewrites a stale one of the host's, leaves an identical one unwritten, runs
+// no nmcli, and touches nothing when the keyfile is not the host's or the file of that name is a person's.
+func TestTickNMKeepsTheSPANCardsSetting(t *testing.T) {
+	t.Parallel()
+	ctx := tctx(t)
+	k := newCmdKit(t)
+	on := nmState{Devices: []nmDevice{{Name: "eth1", State: "connected", Connection: nmProfile}}}
+	keep := filepath.Join(k.root, nmConfDir, nmSpanKeepName)
+	tick := func() {
+		t.Helper()
+		if a, err := k.o.tickNM(ctx, on, "eth1", testMAC); err != nil || a != nmTickNothing {
+			t.Fatalf("tick %v %v", a, err)
+		}
+	}
+	// no keyfile of the host's (an administrator's own vedette-span, or one NetworkManager migrated): nothing
+	tick()
+	if _, err := os.Lstat(keep); !os.IsNotExist(err) {
+		t.Fatalf("written without the host's keyfile: %v", err)
+	}
+	put(t, k.root, nmDir+"/"+nmFile, string(renderNMKeyfile(testMAC)))
+	tick()
+	if b, err := os.ReadFile(keep); err != nil || string(b) != string(renderNMSpanKeep(testMAC)) { //nolint:gosec // a test path
+		t.Fatalf("missing file not created: %q %v", b, err)
+	}
+	put(t, k.root, nmConfDir+"/"+nmSpanKeepName, nmSpanKeepHeader+"\n[device-vedette-span]\nmatch-device=mac:52:54:00:00:00:01\nkeep-configuration=no\n")
+	tick()
+	if b, _ := os.ReadFile(keep); string(b) != string(renderNMSpanKeep(testMAC)) { //nolint:gosec // a test path
+		t.Fatalf("stale file not rewritten: %q", b)
+	}
+	st0, err := os.Stat(keep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tick()
+	if st1, err := os.Stat(keep); err != nil || !os.SameFile(st0, st1) || !st1.ModTime().Equal(st0.ModTime()) {
+		t.Fatalf("an identical file was written again: %v", err)
+	}
+	if c := k.calls(t); len(c) != 0 {
+		t.Fatalf("the tick ran %v", c)
+	}
+	mine := "[device]\nkeep-configuration=no\n"
+	put(t, k.root, nmConfDir+"/"+nmSpanKeepName, mine)
+	tick()
+	if b, _ := os.ReadFile(keep); string(b) != mine { //nolint:gosec // a test path
+		t.Fatalf("a person's file changed: %q", b)
+	}
+}

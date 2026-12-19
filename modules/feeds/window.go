@@ -104,10 +104,22 @@ WHERE s.qualifies = 1` + only + ` AND (s.kind = '` + SignalExploited + `'
  OR s.kind = '` + SignalPublicExploit + `' AND s.source NOT IN ` + dated + ` AND s.stored_at >= ` + c + ` AND b.watched < ` + c + `)`
 }
 
-// keptSQL is the CVEs the window keeps whatever their publication day: an exploited-list entry, an exploited signal, a public exploit
-// that appeared inside the window (keptSignalsSQL). Pinned CVEs are added by the caller.
+// keptSQL is the CVEs the window keeps whatever their publication day: an exploited-list entry, a CVE the signed advisory facts name
+// (listedFactsSQL), an exploited signal, a public exploit that appeared inside the window (keptSignalsSQL). Pinned CVEs are added by the caller.
 func (w Window) keptSQL() string {
-	return `SELECT cve FROM feeds_kev UNION ` + w.keptSignalsSQL(nil)
+	return `SELECT cve FROM feeds_kev UNION ` + listedFactsSQL() + ` UNION ` + w.keptSignalsSQL(nil)
+}
+
+// listedFactsSQL is the CVEs a signed facts file of a line source that keeps its CVEs names (keepsCVEs: the makers' advisories),
+// while that feed is on: kept like an exploited list's, whatever their age, and asked for by ID (publicListedSQL).
+func listedFactsSQL() string {
+	return `SELECT l.cve FROM feeds_line_cve l JOIN feeds_source fs ON fs.id = l.source_id AND fs.enabled = 1 WHERE l.source_id IN (` + keepingSourcesSQL() + `)`
+}
+
+// notListedFactSQL is the condition that CVE column col is named by no such facts file (listedFactsSQL), read per CVE.
+func notListedFactSQL(col string) string {
+	return `NOT EXISTS (SELECT 1 FROM feeds_line_cve l JOIN feeds_source fs ON fs.id = l.source_id AND fs.enabled = 1 WHERE l.cve = ` + col +
+		` AND l.source_id IN (` + keepingSourcesSQL() + `))`
 }
 
 // unkeptWith is a WITH clause whose last table, unkept(cve), is the CVEs of asked (a query of one column, cve, that may name a CVE
@@ -120,13 +132,13 @@ func (w Window) keptSQL() string {
 func (w Window) unkeptWith(asked string) string {
 	if w.EveryAge {
 		return `WITH asked(cve) AS MATERIALIZED (` + asked + `),
-unkept(cve) AS (SELECT a.cve FROM asked a WHERE NOT EXISTS (SELECT 1 FROM feeds_kev k WHERE k.cve = a.cve)
+unkept(cve) AS (SELECT a.cve FROM asked a WHERE NOT EXISTS (SELECT 1 FROM feeds_kev k WHERE k.cve = a.cve) AND ` + notListedFactSQL("a.cve") + `
  AND NOT EXISTS (SELECT 1 FROM feeds_signal s WHERE s.cve = a.cve AND s.qualifies = 1))
 `
 	}
 	c, dated := w.since(), `('`+strings.Join(datedSignalSources, `', '`)+`')`
 	return `WITH asked(cve) AS MATERIALIZED (` + asked + `),
-bare(cve) AS MATERIALIZED (SELECT a.cve FROM asked a WHERE NOT EXISTS (SELECT 1 FROM feeds_kev k WHERE k.cve = a.cve)
+bare(cve) AS MATERIALIZED (SELECT a.cve FROM asked a WHERE NOT EXISTS (SELECT 1 FROM feeds_kev k WHERE k.cve = a.cve) AND ` + notListedFactSQL("a.cve") + `
  AND NOT EXISTS (SELECT 1 FROM feeds_signal s WHERE s.cve = a.cve AND s.qualifies = 1 AND (s.kind = '` + SignalExploited + `'
  OR s.kind = '` + SignalAttackedHere + `' AND s.last_seen >= ` + c + `
  OR s.kind = '` + SignalPublicExploit + `' AND s.source IN ` + dated + ` AND s.first_seen >= ` + c + `))),
@@ -138,13 +150,14 @@ unkept(cve) AS (SELECT cve FROM bare WHERE cve NOT IN (SELECT r.cve FROM renewed
 `
 }
 
-// publicListedSQL is the kept CVEs a public source names: the CISA list, VulnCheck KEV and the kept signals of publicSignalSources (the
-// sources are constants of this package). They are the only CVEs Vedette ever asks a source for by ID (an NVD record, a CVE record):
+// publicListedSQL is the kept CVEs a public source names: the CISA list, VulnCheck KEV, the CVEs of the project's signed advisory facts
+// (listedFactsSQL: one file for every box, whatever its devices) and the kept signals of publicSignalSources (the sources are
+// constants of this package). They are the only CVEs Vedette ever asks a source for by ID (an NVD record, a CVE record):
 // the same request goes from every box that loads the same public list, so it says nothing about the customer. A custom list's CVE, a
 // signal a box builds from what it sees, or a finding's CVE is never asked for by ID. A CVE the window does not keep is not asked for:
 // it would be dropped again at once.
 func (w Window) publicListedSQL() string {
-	return missingKEVSQL + ` UNION ` + w.keptSignalsSQL(publicSignalSources)
+	return missingKEVSQL + ` UNION ` + listedFactsSQL() + ` UNION ` + w.keptSignalsSQL(publicSignalSources)
 }
 
 // Window is the reporting window now.

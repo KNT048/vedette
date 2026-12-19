@@ -127,7 +127,7 @@ func TestAdvisoryLinesPull(t *testing.T) {
 		t.Fatalf("no facts published yet: %+v %v", f, orEmpty(f.Error))
 	}
 	cur := aFacts("2026.12.19.2")
-	cur.Facts = append(cur.Facts, afact("hpe-bulletins", hpeBulletin, "2022-11-15", "CVE-2019-0001", iloKey, "", "2.70", "")) // not in the catalogue
+	cur.Facts = append(cur.Facts, afact("hpe-bulletins", hpeBulletin, "2022-11-15", "CVE-2019-0001", iloKey, "", "2.70", "")) // not in the catalogue yet: kept
 	slices.SortFunc(cur.Facts, advisoryfacts.Compare)
 	data, sig = aSigned(t, key.Sign, cur)
 	if f := pull(); f.Status != "ok" || orEmpty(f.CatalogVersion) != "2026.12.19.2" {
@@ -137,18 +137,15 @@ func TestAdvisoryLinesPull(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(covers) != 3 {
+	if len(covers) != 4 {
 		t.Fatalf("covers %+v", covers)
 	}
 	for _, c := range covers {
 		if !c.RaiseOnly || !c.ByName || c.Listed != ListedRanges || c.Absent != AbsentUnknown || c.Rank != RankVendor || !strings.HasPrefix(c.Name, "The device's maker") {
 			t.Errorf("cover %+v", c)
 		}
-		if c.CVE == "CVE-2019-0001" {
-			t.Errorf("a CVE the catalogue does not hold was stored: %+v", c)
-		}
 	}
-	if len(rows) != 5 {
+	if len(rows) != 6 {
 		t.Errorf("rows %+v", rows)
 	}
 	stored := rowsOf(t, e.db, "feeds_line_status")
@@ -205,5 +202,62 @@ func TestLineSources_ByNameRanges(t *testing.T) {
 		if _, err := parseLineSources([]byte(bad)); err == nil {
 			t.Errorf("%s was read", bad)
 		}
+	}
+}
+
+// A box that runs an iLO and nothing else naming CVE-2022-0778 holds no record of it: the advisory facts' statement is stored all the
+// same, the window keeps the CVE as it keeps an exploited list's (Kept, not outside the window), NVD's and the CVE Program's by-ID
+// paths ask for it (missingRecords), the catalogue's prune keeps the statement, and turning the feed off lets the CVE go. Another line
+// source's statement of a CVE the catalogue does not hold is still dropped.
+func TestAdvisoryLines_KeepTheirCVEsLikeAnExploitedList(t *testing.T) {
+	e, o := pullEnv(t)
+	e.only(advisoriesFeedID)
+	e.setURL(advisoriesFeedID, o.url("/advisories.json"))
+	key, verify := ojSigner(t)
+	e.svc.VerifyRelease = verify
+	f := advisoryfacts.Facts{Schema: advisoryfacts.Schema, Version: "2026.12.19.1",
+		Facts: []advisoryfacts.Fact{afact("hpe-bulletins", hpeBulletin, "2022-11-15", advisoryCVE, iloKey, "", "2.81", "")}}
+	data, sig := aSigned(t, key.Sign, f)
+	o.serve("/advisories.json", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(data) })
+	o.serve("/advisories.json.minisig", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(sig) })
+	e.setNow(e.clock().Add(7 * time.Hour))
+	_ = e.svc.Fetch(t.Context(), advisoriesFeedID)
+	if src := e.feed(advisoriesFeedID); src.Status != "ok" {
+		t.Fatalf("%+v %v", src, orEmpty(src.Error))
+	}
+	_, covers, _, err := NewStore(e.db).LineData(t.Context(), []string{advisoryCVE}, e.clock())
+	if err != nil || len(covers) != 1 || covers[0].Product != iloKey {
+		t.Fatalf("the statement of a CVE the box does not hold yet: %+v %v", covers, err)
+	}
+	st := e.svc.st
+	w, err := st.Window(t.Context(), e.clock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, err := st.Kept(t.Context(), []string{advisoryCVE, "CVE-2022-0001"}, e.clock())
+	if err != nil || !kept[advisoryCVE] || kept["CVE-2022-0001"] {
+		t.Errorf("kept %v %v", kept, err)
+	}
+	missing, err := st.missingRecords(t.Context(), w, false, 100)
+	if err != nil || !slices.Contains(missing, advisoryCVE) {
+		t.Errorf("asked by ID: %v %v", missing, err)
+	}
+	write(t, e.db, func(tx *sql.Tx) error { return pruneLines(t.Context(), tx) })
+	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 1 {
+		t.Errorf("the prune dropped the statement: %d rows", n)
+	}
+	write(t, e.db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET enabled = 0 WHERE id = ?`, advisoriesFeedID)
+		return err
+	})
+	if kept, _ := st.Kept(t.Context(), []string{advisoryCVE}, e.clock()); kept[advisoryCVE] {
+		t.Error("the feed is off: its CVEs are no longer kept")
+	}
+	write(t, e.db, func(tx *sql.Tx) error {
+		_, err := applyLines(t.Context(), tx, e.clock(), nodeLineFeedID, []lineStatement{{CVE: "CVE-2022-0002", Product: "node.js|node.js", Rows: []lineRow{{Line: "22", Status: "affected", Fixed: "22.1.0", Explicit: true}}}})
+		return err
+	})
+	if n := rowsOf(t, e.db, "feeds_line_cve"); n != 1 {
+		t.Errorf("another source's statement of a CVE the catalogue does not hold was stored: %d rows", n)
 	}
 }

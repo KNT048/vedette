@@ -60,8 +60,8 @@ func TestSoftwareLine_Fixture_SameVersionOnEverySurface(t *testing.T) {
 		listCount[id] = int(at(d, "software_count").(float64))
 	}
 	pageCount := map[string]int{}
-	// the device page's source rows come from the server, through the real wiring
-	if code, v := s.do("GET", "/inventory/devices/"+devices[0]+"/sources", "viewer", ""); code != 200 || len(at(v, "rows").([]any)) != 3 {
+	// the device page's source rows come from the server, through the real wiring (scan, SNMP, agent and the firmware read)
+	if code, v := s.do("GET", "/inventory/devices/"+devices[0]+"/sources", "viewer", ""); code != 200 || len(at(v, "rows").([]any)) != 4 {
 		t.Fatalf("sources: %d %v", code, v)
 	}
 	for _, id := range devices {

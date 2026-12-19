@@ -378,12 +378,12 @@ func (s *Service) askRow(ctx context.Context, d Device) (SourceRow, error) {
 		r.State, r.Action = StateModuleOff, ptrTo(ActionTurnOnModule)
 	case !hasAddress(d.IP):
 		r.State = StateNoAddress
+	case !s.enabled("sensor-passive"): // before the switch: the page never offers a question that cannot go out
+		r.State, r.Switch, r.Action = StateListenerOff, ptrTo(askState(stored)), ptrTo(ActionListenerOn)
 	case stored == SourceOff:
 		r.State, r.Switch = StateOff, ptrTo(SourceOff)
 	case stored != SourceOn:
 		r.State, r.Switch = StateNotOn, ptrTo(SourceOff)
-	case !s.enabled("sensor-passive"):
-		r.State, r.Switch, r.Action = StateListenerOff, ptrTo(SourceOn), ptrTo(ActionListenerOn)
 	case s.askOf == nil:
 		r.State, r.Switch = StateUnavailable, ptrTo(SourceOn)
 	default:

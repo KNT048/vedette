@@ -41,7 +41,7 @@ const kevVulns = (kev as { vulns: { cve: string; vendor: string; product: string
 const cvesFor = (keys: string[]) => kevVulns.filter((v) => keys.includes(`${v.vendor}|${v.product}`.toLowerCase())).map((v) => v.cve)
 
 // ---- module tables ----
-interface Meta { suspicious?: boolean; fragile_manual?: boolean; regular_scan?: RegularScan; approved_at?: string; scan_source?: 'on' | 'off'; snmp_source?: 'on' | 'off'; agent_source?: 'on' | 'off'; ignored_at?: string; /** The preview's stand-in for the box's address checks: an included device paused (another device answered at its address, or only its agent reports it). */ scan_pause?: 'address_doubt' | 'agent_address' }
+interface Meta { suspicious?: boolean; fragile_manual?: boolean; regular_scan?: RegularScan; approved_at?: string; scan_source?: 'on' | 'off'; snmp_source?: 'on' | 'off'; agent_source?: 'on' | 'off'; /** Asking the device about itself (a printer's IPP read): unset is the default. */ ask_source?: 'on' | 'off'; ignored_at?: string; /** The preview's stand-in for the box's address checks: an included device paused (another device answered at its address, or only its agent reports it). */ scan_pause?: 'address_doubt' | 'agent_address' }
 /** A device's network scan and SNMP reads, the default resolved (on for a device a sensor found, off for one added by hand). */
 const sourceOf = (a: Asset, which: 'scan_source' | 'snmp_source'): 'on' | 'off' => {
   if (metaStore.get()[a.id]?.ignored_at) return 'off' // Off while ignored; the stored choice stays for when it is watched again
@@ -1222,7 +1222,14 @@ function sourceRowsOf(a: Asset): DeviceSourcesView {
       : agentKind === 'wazuh' ? { state: rep?.state ?? 'reporting', action: 'check' } : token ? { state: 'waiting', action: 'show_setup' } : { state: 'none', action: 'create_token' }) })
   const fed = times.has('scan') || times.has('snmp') || times.has('agent')
   const manual = a.software.filter((x) => x.source === 'manual' && x.set_at).map((x) => x.set_at!).sort().at(-1) ?? (a.origin === 'manual' ? a.first_seen : null)
-  return { rows: [scan, snmp, agent], only: fed ? null : times.has('passive') ? 'passive' : manual || a.origin === 'manual' ? 'manual' : null, manual_at: manual }
+  // a printer: asking it about itself (its IPP read); the listener's switch first, so the page never offers a read that cannot go out
+  const askSw = metaStore.get()[a.id]?.ask_source
+  const ask = row({ source: 'ask', agent: null, token: null, last_at: null, switch: self || !isOn('sensor-active') || !ip ? null : askSw ?? 'off',
+    ...(self ? { state: self, action: null } : !isOn('sensor-active') ? { state: 'module_off', action: 'turn_on_module' } : !ip ? { state: 'no_address', action: null }
+      : !isOn('sensor-passive') ? { state: 'listener_off', action: 'turn_on_listener' } : askSw === 'off' ? { state: 'off', action: null }
+      : askSw === 'on' ? { state: 'waiting', action: null } : { state: 'not_on', action: null }) })
+  const rows = a.kind === 'printer' ? [scan, snmp, agent, ask] : [scan, snmp, agent]
+  return { rows, only: fed ? null : times.has('passive') ? 'passive' : manual || a.origin === 'manual' ? 'manual' : null, manual_at: manual }
 }
 
 /** The sample's real-box shapes, read-only: open the app once with `?mock=big` (the findings sample's switch, kept for the browser
@@ -1458,10 +1465,10 @@ export const handlers = [
     const denied = guard('admin'); if (denied) return denied
     const a = find(String(params.id))
     if (!a) return notFound(request)
-    const b = await body<{ scan?: string; snmp?: string; agent?: string }>(request)
+    const b = await body<{ scan?: string; snmp?: string; agent?: string; ask?: string }>(request)
     const ok = (v: unknown, def: boolean) => v === undefined || v === 'on' || v === 'off' || (def && v === 'default')
-    if (!ok(b.scan, true) || !ok(b.snmp, true) || !ok(b.agent, false)) return fail(400, 'invalid', 'Each source is on, off or default (scan and snmp).')
-    if (b.scan === undefined && b.snmp === undefined && b.agent === undefined) return fail(400, 'bad_source', 'Say which source to turn on or off: scan, snmp, agent or more than one.')
+    if (!ok(b.scan, true) || !ok(b.snmp, true) || !ok(b.agent, false) || !ok(b.ask, true)) return fail(400, 'invalid', 'Each source is on, off or default (scan, snmp and ask).')
+    if (b.scan === undefined && b.snmp === undefined && b.agent === undefined && b.ask === undefined) return fail(400, 'bad_source', 'Say which source to turn on or off: scan, snmp, agent or more than one.')
     if (a.id === BOX_ID) return fail(409, 'box_device', 'This is the Vedette box itself: Vedette never scans or reads it on its own.')
     if (metaStore.get()[a.id]?.ignored_at && (b.scan === 'on' || b.snmp === 'on')) return fail(409, 'device_ignored', 'This device is ignored, so Vedette does not scan or read it. Stop ignoring it first.')
     const done = startOutcome([a.id], false) // the preview keeps what the agents read: no switch changes what is matched
@@ -1481,7 +1488,13 @@ export const handlers = [
       metaStore.update((m) => ({ ...m, [a.id]: { ...m[a.id], agent_source: b.agent as 'on' | 'off' } }))
       if (before !== b.agent) audit('inventory.set_source', a.hostname ?? a.id, `agent: ${b.agent}`)
     }
-    return HttpResponse.json({ scan_source: sourceOf(a, 'scan_source'), snmp_source: sourceOf(a, 'snmp_source'), agent_source: metaStore.get()[a.id]?.agent_source ?? 'on', outcome: done() })
+    if (b.ask !== undefined) {
+      const before = metaStore.get()[a.id]?.ask_source
+      metaStore.update((m) => { const { ask_source: _drop, ...rest } = m[a.id] ?? {}; void _drop; return { ...m, [a.id]: b.ask === 'default' ? rest : { ...rest, ask_source: b.ask as 'on' | 'off' } } })
+      if (before !== metaStore.get()[a.id]?.ask_source) audit('inventory.set_source', a.hostname ?? a.id, `asking the device: ${b.ask}`)
+    }
+    return HttpResponse.json({ scan_source: sourceOf(a, 'scan_source'), snmp_source: sourceOf(a, 'snmp_source'), agent_source: metaStore.get()[a.id]?.agent_source ?? 'on',
+      ask_source: metaStore.get()[a.id]?.ask_source === 'on' ? 'on' : 'off', outcome: done() })
   }),
 
   http.patch(`${API}/inventory/devices/:id`, async ({ params, request }) => {

@@ -42,7 +42,7 @@ func TestOldTier_TheRuleMarkerRefetchesOnce(t *testing.T) {
 	if owed() {
 		t.Fatal("owed with nothing new")
 	}
-	products = []string{"acme:box", "rule:kindfold-1"} // this release: the same devices, the rule named
+	products = []string{"acme:box", "rule:names-2"} // this release: the same devices, the rule named
 	if !owed() {
 		t.Fatal("the rule's name asked for no fill")
 	}

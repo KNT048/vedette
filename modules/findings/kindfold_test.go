@@ -274,7 +274,7 @@ func TestMatchScope_ProductsNameTheRule(t *testing.T) {
 			t.Errorf("products %v do not name the rule", got)
 		}
 	}
-	if scopeRule != "rule:kindfold-1" {
+	if scopeRule != "rule:names-2" {
 		t.Errorf("scopeRule %q: a new rule needs a new name, so every box fills once more", scopeRule)
 	}
 }

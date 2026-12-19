@@ -2101,6 +2101,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestWindowsBuildOnlyLineNeverYesFromARevisionBound`, `TestWindowsBuildOnly_EveryPathIsOneQuestion`,
   `TestWindowsBuildOnly_NoAdvisoryCheck`, `TestWindowsBuildOnly_NoFixStep`, `TestWindowsBuildOnly_NotReached`,
   `TestWindowsBuildOnly_AnAgentLineBesideIsTheOnlyOneRead`, `TestWindowsPatchWaiting_OneEntryPerLine`, `TestWindowsPatchWaiting_Items`.
+- **INV-15x** A Windows line with its full build ("10.0.26100.1000") and no CPE naming its release (a network read's "Windows
+  (build 26100)" after a person typed the full build winver shows, or a person's "Windows 11" with its build) is read as every
+  release `core/winrel` says its build is (`withWindowsCandidates`, `winrel.ByBuildBoth`): one row per release with that release's CPE
+  and the line's ID. A CVE is a finding when it affects any of them (one finding per line; its evidence says the machine may be either
+  release and which one the CVE affects it as, `winAsNote`), proved not affected only when every release proves it, and a question
+  when none decides; the fix is the release's fixed build (`FixOf`). The client and the server release of a build take the same
+  monthly update revisions. A build `core/winrel` does not know stays `winUnknownBuild`.
+  `TestWindowsSharedBuild_TypedFullBuildIsReadAsEveryRelease`, `TestMatchAsset_ManualWindowsRowIsCovered`.
 - **INV-16** `content/catalog/platform-limits.json` lists CVEs that affect a product only on some platforms. The list is kept by hand,
   so it proves nothing: a row whose evidence names no platform, or names only platforms the list says the CVE does not affect (the
   device's own reading: agent OS, its SNMP answer, a `closed_platform` OS stated over SNMP or set by a person for every row

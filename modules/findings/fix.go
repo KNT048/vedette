@@ -42,6 +42,12 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 	if f, ok := windowsFixedIn(in, v); ok {
 		return winFixOf(in, f)
 	}
+	for _, c := range winCandidateRows(s) { // a full build with no release CPE: the fix of a release it may be that has one
+		ci := swInfoOn(c, a)
+		if f, ok := windowsFixedIn(ci, v); ok && f != nil {
+			return winFixOf(ci, f)
+		}
+	}
 	var key []identity
 	if keyedTo(s, v) {
 		key = keyIDs(v)

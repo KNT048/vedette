@@ -324,8 +324,10 @@ func TestMatchAsset_ManualWindowsRowIsCovered(t *testing.T) {
 	if w != "notaffected" {
 		t.Fatalf("agent row and a manual row: %s", w)
 	}
-	alone := Asset{ID: "a-m", Name: "m", Software: a.Software[1:]}   // without the agent's row the manual one is matched as before
-	if w, _ := oneMatch(t, alone, cve29824, true); w != "nameonly" { // Kept, not a finding
+	// without the agent's row the manual one is read as the release its full build is (23H2: build 22631 is no other release,
+	// withWindowsCandidates), so its revision past the fix proves the finding gone, as the agent's row would
+	alone := Asset{ID: "a-m", Name: "m", Software: a.Software[1:]}
+	if w, _ := oneMatch(t, alone, cve29824, true); w != "notaffected" {
 		t.Fatalf("manual row alone: %s", w)
 	}
 }

@@ -9,6 +9,7 @@ import { API, audit, body, currentUser, fail, guard } from '@/mocks/http'
 import { collection, newId, nowIso } from '@/mocks/db'
 import { dayOf } from '@/lib/format'
 import type { Outcome } from '@/lib/outcome'
+import type { DeviceStatusCode } from '@/lib/statusCodes'
 import { startOutcome } from '@/mocks/outcome'
 import { assetsStore, isOn } from '@/mocks/stores'
 import { matchedVia } from '@/mocks/match'
@@ -278,6 +279,19 @@ export function deviceBadge(assetId: string): DeviceStatus {
 
 /** The open findings of these devices that are exploited or under attack (layers 1 and 2), ignored devices included: what a merge carries. */
 export const exploitedFindings = (ids: string[]) => rows().filter((r) => ids.includes(r.asset_id) && r.state === 'open' && r.layer <= 2).length
+
+// They live here, not in mocks.ts: the Devices mocks read them, and mocks.ts (which spreads this file's handlers) must not be imported back by what it spreads.
+/** A device's badge as the box computes it (findings' device status, through inventory). null when it has none, and while the
+ *  findings module is off. */
+export type Risk = { code: DeviceStatusCode; count: number }
+/** The box (inventory's BOX_ID) is marked like any device. */
+export function deviceRisk(assetId: string): Risk | null {
+  if (!isOn('findings')) return null
+  return deviceBadge(assetId)
+}
+
+/** The open findings of these devices exploited or under attack, as a merge preview counts them; 0 while the findings module is off. */
+export const exploitedFindingsOf = (ids: string[]): number => (isOn('findings') ? exploitedFindings(ids) : 0)
 
 function card(asset: Asset, l: FindingRecord[]): DeviceCard {
   // one block per software line, its step, as the box: a device with Java 8 and Java 21 has two blocks, even of the same fix

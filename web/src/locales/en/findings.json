@@ -1116,7 +1116,7 @@
     "fixOsKb": "Fixed in build {{fixed}} ({{kb}}): install the latest monthly update on {{device}}.",
     "fixFeature": "No update of the release {{device}} runs fixes it: move it to {{fixed}}, a release that has the fix.",
     "fixNoneYet": "The vendor has no fixed release of {{product}} for this yet: follow the vendor advisory, and use the steps below until one ships.",
-    "fixEndOfLife": "{{product}} is at its end of life: its maker no longer fixes it, so no update will come. Replace it, and until then take it off the network or keep it out of reach of the internet.",
+    "fixEndOfLife": "{{product}} is at its end of life: no update will come. Replace it; until then, take it off the network or keep it out of the internet's reach.",
     "fixNoneYetDistro": "No fixed package of {{product}} yet: watch for the distribution's update or accept the risk.",
     "fixNoneYetPro": "No fixed package of {{product}} yet. Ubuntu tracks this package for this release in Ubuntu Pro (ESM) only, so a fix would come through Ubuntu Pro (free for personal use on a few machines; sudo pro attach). Otherwise accept the risk or remove the package.",
     "fixSource": "The same release the findings list names. Check the vendor advisory before you update.",

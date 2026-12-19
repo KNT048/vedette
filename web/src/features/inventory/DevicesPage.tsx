@@ -230,7 +230,7 @@ function DeviceSearch({ rows, top, now, query, same, bar, shown, count: withCoun
 }
 
 /** The toolbar's one count line, read out as the list changes (WCAG 4.1.3; the live region is always there so the first change and
- *  "0 of 32" are announced). Without a search: "34 devices, 2 not yet approved" (every device, both lists). With one: "1 of 32 devices
+ *  "0 of 32" are announced). Without a search: "29 devices, 6 not added" (the rows of this list, then the Not added tab's badge). With one: "1 of 32 devices
  *  shown" (this list; the other list's devices are not in it) and the not-yet-approved count. */
 function CountLine({ q, shown, total, bar }: { q: string; shown: number; total: number; bar: Bar }) {
   const { t } = useTranslation('inventory')
@@ -546,7 +546,9 @@ function Body() {
     </>
   )
   const now = q.dataUpdatedAt
-  const bar: Bar = { all, pending, recent: lists.approved.filter((d) => recentlySeen(d, now)).length, actions: null }
+  // the count line sits over the Devices tab: it counts the rows that tab lists (the added devices), and the not-added count is the
+  // Not added tab's own badge (its Seen briefly group says its own number there), so "44 devices" never heads 29 rows
+  const bar: Bar = { all: lists.approved.length, pending, recent: lists.approved.filter((d) => recentlySeen(d, now)).length, actions: null }
 
   return (
     <>

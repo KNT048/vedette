@@ -573,7 +573,8 @@ detail is in its doc comment.
   `TestDeviceViewCoversTheMatchInput`).
 
 **Devices and people**
-- **INV-4** A device added by hand: a unique IPv4, bounded name, vendor, product and version; a duplicate software is 409.
+- **INV-4** A device added by hand: a unique IPv4, bounded name, vendor, product and version, or its maker alone (no software line, an
+  address or a name needed, no version: `TestAddDeviceWithAMakerOnly`); a duplicate software is 409.
 - **INV-5** A device added by hand is not scanned or read by SNMP by itself until a person turns that source on (see INV-37), or an
   administrator ticks scan when adding or importing it (`AddInput.Scan`, `Import(…, scan)`: only a local IPv4 address; 403
   `forbidden` from another role; `AddManualDevice` never does). A person's pick may still check it with per-device consent
@@ -679,7 +680,7 @@ detail is in its doc comment.
   typed by hand is the exact exploited-list pair, else the curated or catalogue product of that name, else its own key: never every
   product of its vendor.
 - **INV-13** CSV import: at most 200 KB and 500 rows; bad rows are reported by number and valid rows still added; the result names
-  the created devices in file order (`ids`) and, with scan, how many it included and how many of them outside the networks. A Vedette export (a header with origin and last_seen) imports back whole: its product and version columns are the products a person declared on the device (`; ` between several), each added again; one the product list does not have leaves the device added with a note; its software column (what the sources read) is never read as a product; a row of it with only an IP is a device. A device without an IP is not doubled by importing the same file again: it is told apart by its host name, else the name a person gave it, else its product.
+  the created devices in file order (`ids`) and, with scan, how many it included and how many of them outside the networks. A Vedette export (a header with origin and last_seen) imports back whole: its product and version columns are the products a person declared on the device (`; ` between several), each added again; one the product list does not have leaves the device added with a note; a device a person added by its maker alone (origin manual, no product) comes back with that maker, unless not_confirmed lists its vendor (`TestContract_INV13_AMakerOnlyDeviceImportsBackWithItsMaker`); its software column (what the sources read) is never read as a product; a row of it with only an IP is a device. A device without an IP is not doubled by importing the same file again: it is told apart by its host name, else the name a person gave it, else its product.
 - **INV-14** `AddManualDevice` runs inside the caller's transaction (feeds); its events are written in that transaction (the event
   log, core/events): announced when it commits, never when it rolls back. So are `SetupScope`'s (core's setup) and `SaveChecks`'s (scan).
 - **INV-18, INV-19, INV-21** Readers that other modules use to decide (`DevicesOfKind`, `AssetIDs`, `AddressInUse`, `AddressMap`,

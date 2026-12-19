@@ -21,6 +21,7 @@ import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { appliedSourceWords } from './AppliedLine'
 import { OsDialog } from './IdentityEdit'
 import { useIdentityOutcome } from './identityOutcome'
+import { shownKind } from './kinds'
 import { declaredSoftwareOnly, hasSourcesCard } from './nameOf'
 import { badgeOfRisk, type DeviceBadgeValue, type DeviceCheckValue } from './RiskMarker'
 import { VersionDialog } from './VersionDialog'
@@ -41,23 +42,40 @@ export function pageBadge(summary: DeviceBadgeValue | undefined, risk: DeviceRis
   return check?.state === 'cannot_check' && !check.muted ? { code: 'cannot_check', count: 0 } : null
 }
 
-/** The ways a device gets checked, by what it is (a phone or a TV has none, only "Don't ask"): its version typed, SNMP
- *  (network gear, printers, cameras, storage, building systems), the agent (computers and servers), a scan now (anything but phones). */
+/** The ways a device gets checked, by what it is (the type the page shows: the kind, else what a source applied or the rules guess)
+ *  and only the ones that can work for it (Qualys and Defender offer the step that fits the device, never a dead end):
+ *  - its version typed: every device but a phone Vedette knows nothing of (a phone has none, only "Don't ask");
+ *  - SNMP: network gear, printers, cameras, storage, phones on desks, building systems and server management cards, with an address;
+ *  - the agent: computers and servers (a management card or a hypervisor has no system to install it on), or a device of unknown type
+ *    whose system is one the agent installs on;
+ *  - a scan now: any device with an address. */
 export type Way = 'version' | 'snmp' | 'agent' | 'scan'
-export function waysOf(a: DeviceDetail['asset'], reason: Check['reason']): Way[] {
-  const cat = categoryOf(a.kind)
-  if (cat === 'mobile') return reason === 'version_unknown' ? ['version'] : []
+const GEAR = ['network', 'security', 'wireless', 'printer', 'video', 'storage', 'telephony', 'ot']
+/** Server types that answer SNMP and take no agent: an iLO or iDRAC card, an ESXi host. */
+const APPLIANCE_SERVERS = ['bmc', 'hypervisor']
+/** The systems the agent (osquery) installs on. */
+const AGENT_OS = /\b(windows|macos|mac os|os x|ubuntu|debian|red ?hat|rhel|centos|fedora|rocky|alma|suse)\b/i
+const hasIp = (a: { ip?: string | null }) => !!a.ip && a.ip !== '—'
+/** The type the page shows for the device (its kind, else what a source applied or the rules guess). */
+const kindOf = (a: DeviceDetail['asset'], applied?: DeviceDetail['applied']) => shownKind({ kind: a.kind, guess: a.guess, applied }).kind
+export function waysOf(a: DeviceDetail['asset'], reason: Check['reason'], applied?: DeviceDetail['applied']): Way[] {
+  const kind = kindOf(a, applied)
+  const cat = categoryOf(kind)
+  if (cat === 'mobile') return reason === 'nothing_known' ? [] : ['version']
   const ways: Way[] = ['version']
-  if (['network', 'security', 'wireless', 'printer', 'video', 'storage', 'telephony', 'ot'].includes(cat) && hasSourcesCard(a)) ways.push('snmp')
-  if (cat === 'computer' || cat === 'server' || cat === 'unknown') ways.push('agent')
-  if (a.ip && !declaredSoftwareOnly(a)) ways.push('scan')
+  const gear = GEAR.includes(cat) || APPLIANCE_SERVERS.includes(kind)
+  if (gear && hasIp(a) && hasSourcesCard(a)) ways.push('snmp')
+  const os = a.os?.value ?? applied?.os?.value ?? ''
+  if (((cat === 'computer' || cat === 'server') && !gear) || (cat === 'unknown' && AGENT_OS.test(os))) ways.push('agent')
+  if (hasIp(a) && !declaredSoftwareOnly(a)) ways.push('scan')
   return ways
 }
 
 /** What "Type the version" opens: the line that has no version (its version dialog), the OS a source read with a version (the OS
- *  dialog, filled in with that reading: a person still confirms it, so a guess never becomes a person's fact by one click), the OS without a version, else the software form (searched for
- *  the maker and model). */
-export type VersionTarget = { kind: 'line'; sw: SoftwareLine } | { kind: 'os'; reading?: AppliedValue } | { kind: 'add'; seed: string }
+ *  dialog, filled in with that reading: a person still confirms it, so a guess never becomes a person's fact by one click), the OS without a version,
+ *  a computer's OS when none is known (`empty`: a Mac's model is no firmware to add), else the software form (searched for the maker and
+ *  model, then the maker alone when nothing has that name; filled in with the version Vedette read of a line it cannot match). */
+export type VersionTarget = { kind: 'line'; sw: SoftwareLine } | { kind: 'os'; reading?: AppliedValue; empty?: boolean } | { kind: 'add'; seed: string; maker?: string; version?: string }
 const hasVersion = (s: string) => /\d/.test(s)
 export function versionTarget(d: DeviceDetail): VersionTarget {
   const a = d.asset
@@ -70,7 +88,29 @@ export function versionTarget(d: DeviceDetail): VersionTarget {
   if (a.os && a.os.basis !== 'guess' && !hasVersion(a.os.value)) return { kind: 'os' }
   const vendor = d.applied?.vendor?.value ?? a.vendor?.value ?? ''
   const model = d.applied?.model?.value ?? a.model?.value ?? ''
-  return { kind: 'add', seed: [vendor, model].filter(Boolean).join(' ') }
+  const kind = kindOf(a, d.applied)
+  const cat = categoryOf(kind)
+  if (!a.os && (cat === 'computer' || (cat === 'server' && !APPLIANCE_SERVERS.includes(kind)))) return { kind: 'os', empty: true }
+  const seed = [vendor, model].filter(Boolean).join(' ')
+  return { kind: 'add', seed, maker: vendor && vendor !== seed ? vendor : undefined, version: unmatchedLine(d)?.version ?? undefined }
+}
+
+/** What the page shows of a version that no entry of the data names, for a device the box says is not_matched (findings
+ *  checkReading: every line has a version, an iLO's firmware 2.77 that no exploited CVE names, a "Ubiquiti firmware" line under a name
+ *  the data does not use; or, with no line, a stated OS with its version): that line, else the OS or firmware the page shows with a
+ *  version (not a fingerprint's guess), "Ubiquiti UniFi AP firmware 6.7.57.15670" read as that product, version 6.7.57.15670. The
+ *  words and the version the add form is filled in with; undefined while a line lacks its version or nothing shown has one. */
+export function unmatchedLine(d: DeviceDetail): { display: string; version: string } | undefined {
+  const lines = d.asset.software.filter((s) => !s.not_installed)
+  if (lines.some((s) => !hasVersion(s.version ?? ''))) return undefined
+  const line = lines.find((s) => hasVersion(s.version ?? ''))
+  if (line) return { display: line.display, version: line.version ?? '' }
+  const os = d.asset.os
+  if (lines.length || !os || os.basis === 'guess' || os.source === 'nmap') return undefined
+  // the version is the last word with a digit; the words before it name the product
+  const words = os.value.trim().split(/\s+/)
+  const at = words.findLastIndex((w) => hasVersion(w))
+  return at > 0 ? { display: words.slice(0, at).join(' '), version: words[at]! } : undefined
 }
 
 /** What is known of the device, from the same values its page shows (the About rail's model, the Software tab's line, the OS): never a
@@ -122,7 +162,7 @@ export function NoFindings({ check, fallback }: { check: DeviceCheckValue; fallb
     )
   }
   if (check?.state === 'waiting_data') return <EmptyState icon={Hourglass} title={t('check.waitingTitle')}>{t('check.waitingBody')}</EmptyState>
-  if (check?.state === 'cannot_check') return <EmptyState icon={CircleDashed} title={t('check.noneTitle')}>{check.muted ? null : t('check.noneBody')}</EmptyState>
+  if (check?.state === 'cannot_check') return <EmptyState icon={CircleDashed} title={t(check.reason === 'not_matched' ? 'check.noneMatchTitle' : 'check.noneTitle')}>{check.muted ? null : t('check.noneBody')}</EmptyState>
   return <>{fallback}</>
 }
 
@@ -131,7 +171,11 @@ export function NoFindings({ check, fallback }: { check: DeviceCheckValue; fallb
  * there), a hidden one (one quiet line, Show again), and a check that is late. One card, short words, the actions that fit the device;
  * nothing for a device that is checking (its badge and the Findings tab say it), checked, the box, a device not added, findings off.
  */
-export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; onAdd: (seed: string | undefined, firmware: boolean) => void }) {
+/** What the check card's add action opens the software form with: the search typed in, the maker searched when nothing has that
+ *  name, the version filled in (one Vedette read and could not match: a person still checks it and presses Add), and the words. */
+export type AddWith = { seed?: string; maker?: string; version?: string; purpose: 'firmware' | 'software' | 'match' }
+
+export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; onAdd: (w: AddWith) => void }) {
   const { t } = useTranslation('inventory')
   const a = d.asset
   const c = d.check
@@ -145,7 +189,7 @@ export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; o
       <p role="status" className="sr-only" data-testid="check-status">
         {!c ? '' : c.state === 'checking' ? t(c.late ? 'check.lateMark' : 'check.runningTitle') : c.state === 'waiting_data' ? t('check.waitingTitle')
           : c.state === 'checked' ? (c.checked_at ? t('check.checkedAgo', { when: fmtRelative(c.checked_at) }) : t('check.checked'))
-          : t(c.muted ? 'check.mutedNotice' : c.reason === 'version_unknown' ? 'check.versionTitle' : 'check.nothingTitle')}
+          : t(c.muted ? 'check.mutedNotice' : c.reason === 'nothing_known' ? 'check.nothingTitle' : 'check.versionTitle')}
       </p>
       {/* outside the card: a saved version makes the device checking, the card goes, and the dialog stays to say what came of it */}
       {editing?.kind === 'line' ? <VersionDialog sw={editing.sw} assetId={a.id} deviceName={name} onClose={() => setEditing(null)} /> : null}
@@ -154,7 +198,7 @@ export function CheckCard({ d, name, onAdd }: { d: DeviceDetail; name: string; o
   )
 }
 
-function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (seed: string | undefined, firmware: boolean) => void; onEdit: (v: VersionTarget) => void }) {
+function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) => void; onEdit: (v: VersionTarget) => void }) {
   const { t } = useTranslation('inventory')
   const check = d.check
   const a = d.asset
@@ -185,33 +229,47 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (seed: string 
       </Notice>
     )
   }
-  const versionKnown = check.reason === 'version_unknown'
-  const ways = waysOf(a, check.reason)
+  // amber: something is known (a model, a product, or a version Vedette cannot match yet); grey: nothing says what runs there
+  const versionKnown = check.reason !== 'nothing_known'
+  // the box read a version that no entry of its data names: what is missing is the product (the words name what the page shows of it)
+  const notMatched = check.reason === 'not_matched'
+  const unmatched = notMatched ? unmatchedLine(d) : undefined
+  const ways = waysOf(a, notMatched ? 'version_unknown' : check.reason, d.applied)
   const target = versionTarget(d)
   const reading = target.kind === 'os' ? target.reading : undefined
   const ports = a.services.length
   const open = () => {
-    if (target.kind === 'add') onAdd(target.seed || undefined, versionKnown)
+    if (target.kind === 'add') onAdd({ seed: target.seed || undefined, maker: target.maker, version: unmatched ? target.version : undefined, purpose: notMatched ? 'match' : versionKnown ? 'firmware' : 'software' })
     else onEdit(target)
   }
-  const known = knownAs(d)
+  // one line waits for its version while the page shows another version (a line's, or the OS's): the card names that line, never the
+  // device, whose version the page does show ("Known: FortiGate 60F. Missing: which version it runs" next to FortiOS 7.2)
+  const waiting = target.kind === 'line' && (a.software.some((s) => s.id !== target.sw.id && !s.not_installed && hasVersion(s.version ?? '')) || hasVersion(a.os?.value ?? ''))
+  const known = waiting ? { what: target.sw.display, unconfirmed: false } : knownAs(d)
   const what = known.unconfirmed ? t('check.unconfirmed', { what: known.what }) : known.what
-  const body = versionKnown ? (known.what ? t('check.versionBody', { what }) : t('check.versionBodyBare')) : t(`check.nothingBody.${bodyKey(a)}`)
-  const tried = ports ? t('check.tried', { count: ports }) : ''
+  // a version Vedette read and cannot match: what is missing is the product, never "which version it runs"
+  // a reading of the version is shown under it (to confirm): the version is then not what is missing
+  const body = notMatched ? t('check.matchBody', { what: unmatched ? [unmatched.display, unmatched.version].filter(Boolean).join(' ') : what })
+    : reading ? (known.what ? t('check.knownBody', { what }) : '')
+    : versionKnown ? (known.what ? t('check.versionBody', { what }) : t('check.versionBodyBare'))
+    : t(`check.nothingBody.${bodyKey(kindOf(a, d.applied), hasIp(a))}`)
+  const tried = ports && !notMatched && !reading ? t('check.tried', { count: ports }) : ''
+  const label = reading ? t('check.confirmVersion') : notMatched ? t('check.pickProduct') : target.kind === 'os' && target.empty ? t('check.addOs')
+    : target.kind === 'add' && !versionKnown ? t('check.addSoftware') : target.kind === 'add' ? t('check.addFirmware') : t('check.typeVersion')
   return (
     <Notice tone={versionKnown ? 'warn' : 'off'} role="note" data-testid="check-card"
       title={versionKnown ? t('check.versionTitle') : t('check.nothingTitle')} info={t('check.info')}
       actions={<>
         {ways.includes('version') ? (
           <Button size="sm" variant={versionKnown ? 'primary' : 'secondary'} disabled={!can} title={needRole} onClick={open}>
-            {target.kind === 'add' ? <Plus /> : <Pencil />}
-            {reading ? t('check.confirmVersion') : target.kind === 'add' && !versionKnown ? t('check.addSoftware') : target.kind === 'add' ? t('check.addFirmware') : t('check.typeVersion')}
+            {target.kind === 'add' || (target.kind === 'os' && target.empty) ? <Plus /> : <Pencil />}
+            {label}
           </Button>
         ) : null}
         {ways.includes('scan') ? <Slot name="device.checkNow" props={{ assetId: a.id, asset: a }} /> : null}
         <Button size="sm" variant="ghost" disabled={!can} title={needRole ?? t('check.muteTitle')} busy={mute.isPending} busyLabel={t('common:busy.saving')} onClick={() => setMuted(true)}><BellOff />{t('check.mute')}</Button>
       </>}>
-      <p>{body}{tried ? ` ${tried}` : ''}</p>
+      {body || tried ? <p>{body}{tried ? ` ${tried}` : ''}</p> : null}
       {reading ? (
         <p className="mt-1" data-testid="check-reading">
           {t(reading.source === 'ai' ? 'check.readingAi' : 'check.reading', { value: reading.value, source: appliedSourceWords(t, reading) })}
@@ -227,11 +285,11 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (seed: string 
   )
 }
 
-/** The grey card's one line, by what the device is: what would tell Vedette what runs there. */
-function bodyKey(a: DeviceDetail['asset']): 'mobile' | 'computer' | 'gear' | 'other' {
-  const cat = categoryOf(a.kind)
+/** The grey card's one line, by what the device is: what would tell Vedette what runs there (a scan only with an address). */
+function bodyKey(kind: string, ip: boolean): 'mobile' | 'computer' | 'gear' | 'gearNoIp' | 'other' | 'otherNoIp' {
+  const cat = categoryOf(kind)
   if (cat === 'mobile') return 'mobile'
+  if (GEAR.includes(cat) || APPLIANCE_SERVERS.includes(kind)) return ip ? 'gear' : 'gearNoIp'
   if (cat === 'computer' || cat === 'server') return 'computer'
-  if (['network', 'security', 'wireless', 'printer', 'video', 'storage', 'telephony', 'ot'].includes(cat)) return 'gear'
-  return 'other'
+  return ip ? 'other' : 'otherNoIp'
 }

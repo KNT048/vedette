@@ -34,19 +34,21 @@ const LOOK: Record<BadgeCode, { cls: string; Icon: LucideIcon }> = {
 
 /** Why a device's checking or cannot_check badge says what it says (its check state, DeviceCheck): waiting_data is checking before the
  *  exploited list first loads, late a check waiting longer than two passes; version_unknown (amber `!`: a model, software or OS is known, only its version is missing) and
- *  nothing_known (grey: nothing says what runs there) split cannot_check. Without it the badge keeps the plain words. */
-export type CheckDetail = 'waiting_data' | 'late' | 'version_unknown' | 'nothing_known'
+ *  nothing_known (grey: nothing says what runs there) split cannot_check; not_matched (amber: a version is known, but no entry of the data
+ *  names the product) is the device page's reading of version_unknown when every line it runs has a version. Without it the badge keeps the plain words. */
+export type CheckDetail = 'waiting_data' | 'late' | 'version_unknown' | 'nothing_known' | 'not_matched'
 const DETAIL_LOOK: Record<CheckDetail, { cls: string; Icon: LucideIcon }> = {
   waiting_data: { cls: TAG_TONE.neutral, Icon: Hourglass },
   // a check that waits longer than two passes: still checking (the same code), said so, and no endless spinner
   late: { cls: TAG_TONE.warn, Icon: Clock },
   version_unknown: { cls: TAG_TONE.warn, Icon: CircleAlert },
   nothing_known: { cls: 'text-faint ring-1 ring-inset ring-rule [&_svg]:text-faint', Icon: CircleDashed },
+  not_matched: { cls: TAG_TONE.warn, Icon: CircleAlert },
 }
 /** The detail that applies to a badge code (waiting_data to checking, the two reasons to cannot_check), else none. */
 const detailOf = (code: BadgeCode, detail?: CheckDetail | null): CheckDetail | null =>
   !detail ? null : code === 'checking' ? (detail === 'waiting_data' || detail === 'late' ? detail : null)
-    : code === 'cannot_check' && (detail === 'version_unknown' || detail === 'nothing_known') ? detail : null
+    : code === 'cannot_check' && (detail === 'version_unknown' || detail === 'nothing_known' || detail === 'not_matched') ? detail : null
 
 /** The words of a status: "Exploited"; with a count, a device's badge ("2 exploited"); in a sentence, "Risk accepted until 3 Mar 2027". */
 export function useStatusLabel() {

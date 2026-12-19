@@ -179,7 +179,7 @@ type DeviceCheck struct {
 }
 
 // riskWords is the badge's text, as the pages show it (web common deviceStatus; also the CSV's risk column): "2 exploited",
-// "1 active attack", "No known exploit", "" when none. TestRiskWordsMatchTheWeb keeps it equal to the page's.
+// "1 active attack", "3 to update · none exploited" (a count, so a device with findings never reads clean), "" when none. TestRiskWordsMatchTheWeb keeps it equal to the page's.
 func riskWords(r *Risk) string {
 	if r == nil {
 		return ""
@@ -200,7 +200,7 @@ func riskWords(r *Risk) string {
 	case RiskCriticalEdge:
 		return plural("critical on edge", "critical on edge")
 	case RiskUpdate:
-		return "No known exploit"
+		return plural("to update · none exploited", "to update · none exploited")
 	case RiskPossible:
 		return plural("maybe affected", "maybe affected")
 	case RiskChecking:

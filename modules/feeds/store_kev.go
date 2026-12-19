@@ -214,8 +214,9 @@ var (
 )
 
 const (
-	dataGiveUpFailures = 5             // failed pulls in a row after which a source is no longer waited for
-	dataGiveUpAfter    = 6 * time.Hour // or the time since the box first knew the source with nothing loaded from it
+	dataGiveUpFailures = 5              // failed pulls in a row after which a source is no longer waited for
+	dataGiveUpAfter    = 6 * time.Hour  // or the time since the box first knew the source with nothing loaded from it
+	loadedBeforeAge    = 24 * time.Hour // the CISA list and nvd-kev held longer than this: a box that loaded under an earlier release
 )
 
 // DataLoad is where the first load of the vulnerability data stands: Waiting are the sources still to load (ids), GaveUp the ones the box
@@ -228,10 +229,14 @@ type DataLoad struct {
 func (d DataLoad) Ready() bool { return len(d.Waiting) == 0 }
 
 // DataLoadState says whether the vulnerability data has loaded once. Once it has, a row of feeds_data_loaded says so for good: a source
-// turned on later, a pull state reset or a failing pull never sends the box back to waiting. Before that a source counts as loaded when
-// it had a successful pull, or (the paged NVD and CVE-record pulls) when its first pass has put data in: a paused pull is progress.
-// A source that failed dataGiveUpFailures pulls in a row, or that gave nothing dataGiveUpAfter after the box first knew it, is given up
-// on: the box stops waiting and the devices show what is known, with the source named.
+// turned on later, a pull state reset or a failing pull never sends the box back to waiting. Before that a source counts as loaded only
+// when its first full pull ended: a successful pull of an exploited list, nvd-kev or nvd-recent (their paged pulls write nothing while
+// paused, so a success is a whole load), and for cve-org a read of the CVE Program's whole list (selector cve_record done, or the mark
+// of a read started again after one ended: the old tier's fill, a read for the box's own lists or for every age; its success alone may
+// be a pull of the new entries' records by ID). A box that held the CISA list and its NVD records more than a day before this
+// answer existed (an update of a box that loaded under an earlier release) is loaded. A source that failed dataGiveUpFailures pulls in a
+// row, or that gave nothing dataGiveUpAfter after the box first knew it, is given up on: the box stops waiting and the devices show what
+// is known, with the source named.
 func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, error) {
 	var gave string
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT gave_up FROM feeds_data_loaded WHERE id = 'data'`).Scan(&gave)
@@ -241,6 +246,14 @@ func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, err
 	if !errors.Is(err, sql.ErrNoRows) {
 		return DataLoad{}, fmt.Errorf("feeds: reading whether the vulnerability data is loaded: %w", err)
 	}
+	var before int // an update of a box that loaded under an earlier release: the CISA list and its NVD records held for a day
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM feeds_source WHERE id IN ('cisa-kev', 'nvd-kev')
+		AND last_success IS NOT NULL AND last_success <> '' AND created_at < ?`, store.FormatTS(now.Add(-loadedBeforeAge))).Scan(&before); err != nil {
+		return DataLoad{}, fmt.Errorf("feeds: reading whether the vulnerability data is loaded: %w", err)
+	}
+	if before == 2 {
+		return DataLoad{}, s.noteDataLoaded(ctx, now, nil)
+	}
 	type row struct {
 		enabled, ok bool
 		failures    int
@@ -249,10 +262,10 @@ func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, err
 	read := func(id string) (row, error) {
 		var r row
 		var created string
-		err := s.db.Reader().QueryRowContext(ctx, `SELECT enabled, (last_success IS NOT NULL AND last_success <> '') OR ifnull(records, 0) > 0 OR
-			EXISTS (SELECT 1 FROM feeds_nvd_cursor c WHERE (c.mode = 'done' OR c.next_index > 0) AND CASE feeds_source.id
-			  WHEN 'nvd-recent' THEN c.selector IN ('recent', 'walk', 'walk_every_age', 'walk_reader', 'mirror')
-			  WHEN 'cve-org' THEN c.selector IN ('cve_record', 'cve_record_own', 'cve_record_every_age') ELSE 0 END), failures, created_at FROM feeds_source WHERE id = ?`, id).Scan(&r.enabled, &r.ok, &r.failures, &created)
+		err := s.db.Reader().QueryRowContext(ctx, `SELECT enabled, CASE id
+			  WHEN 'cve-org' THEN EXISTS (SELECT 1 FROM feeds_nvd_cursor c WHERE c.selector = 'cve_record' AND c.mode = 'done'
+			    OR c.selector IN ('old_tier', 'cve_record_own', 'cve_record_every_age'))
+			  ELSE last_success IS NOT NULL AND last_success <> '' END, failures, created_at FROM feeds_source WHERE id = ?`, id).Scan(&r.enabled, &r.ok, &r.failures, &created)
 		if errors.Is(err, sql.ErrNoRows) {
 			return row{}, nil
 		}
@@ -299,15 +312,23 @@ func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, err
 		return DataLoad{}, err
 	}
 	if out.Ready() {
-		werr := writeDB(ctx, s.db, func(tx *sql.Tx) error {
-			_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO feeds_data_loaded (id, at, gave_up) VALUES ('data', ?, ?)`, store.FormatTS(now), strings.Join(out.GaveUp, ","))
-			return err
-		})
-		if werr != nil {
-			return DataLoad{}, fmt.Errorf("feeds: recording that the vulnerability data loaded: %w", werr)
+		if err := s.noteDataLoaded(ctx, now, out.GaveUp); err != nil {
+			return DataLoad{}, err
 		}
 	}
 	return out, nil
+}
+
+// noteDataLoaded writes, once, that the vulnerability data has loaded (feeds_data_loaded), with the sources given up on.
+func (s *Store) noteDataLoaded(ctx context.Context, now time.Time, gaveUp []string) error {
+	err := writeDB(ctx, s.db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO feeds_data_loaded (id, at, gave_up) VALUES ('data', ?, ?)`, store.FormatTS(now), strings.Join(gaveUp, ","))
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("feeds: recording that the vulnerability data loaded: %w", err)
+	}
+	return nil
 }
 
 func splitIDs(s string) []string {

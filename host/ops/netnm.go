@@ -17,16 +17,19 @@ import (
 // had before returns by itself.
 
 const (
-	nmDir        = "etc/NetworkManager/system-connections"
-	nmFile       = "vedette-span.nmconnection"
-	nmProfile    = "vedette-span"
-	nmKeyHeader  = "# vedette-span format=1 owner=nm"
-	maxNMKeyfile = 16 << 10
-	maxNMLines   = 4096 // devices or profiles of one box: far more than any real one
-	nmStateUnmgd = "unmanaged"
-	nmStateConn  = "connected"
-	nmStateDisc  = "disconnected"
-	iffUp        = 1 // IFF_UP in /sys/class/net/<card>/flags
+	nmDir       = "etc/NetworkManager/system-connections"
+	nmFile      = "vedette-span.nmconnection"
+	nmProfile   = "vedette-span"
+	nmKeyHeader = "# vedette-span format=1 owner=nm"
+	// nmSpanKeepName is the host's NetworkManager setting for the SPAN card (in nmConfDir), written and removed with its profile.
+	nmSpanKeepName   = "91-vedette-span.conf"
+	nmSpanKeepHeader = "# vedette-span-keep format=1"
+	maxNMKeyfile     = 16 << 10
+	maxNMLines       = 4096 // devices or profiles of one box: far more than any real one
+	nmStateUnmgd     = "unmanaged"
+	nmStateConn      = "connected"
+	nmStateDisc      = "disconnected"
+	iffUp            = 1 // IFF_UP in /sys/class/net/<card>/flags
 )
 
 var (
@@ -233,6 +236,49 @@ func renderNMKeyfile(mac string) []byte {
 		"[ipv4]\nmethod=disabled\n\n[ipv6]\nmethod=disabled\n")
 }
 
+// renderNMSpanKeep is the host's NetworkManager setting for the SPAN card (by its permanent address): at NetworkManager's start the
+// card is set up from the host's profile (no address), never kept as the start-up left it. Ubuntu 26.04 Server's initrd
+// (dracut-network) leases an address on every card that hears a DHCP server before the root is mounted; NetworkManager would keep
+// that lease on the SPAN card as an external connection and leave vedette-span down.
+func renderNMSpanKeep(mac string) []byte {
+	return []byte(nmSpanKeepHeader + "\n# Written by vedette-host with the SPAN card's profile and removed with it.\n" +
+		"[device-vedette-span]\nmatch-device=mac:" + strings.ToLower(mac) + "\nkeep-configuration=no\n")
+}
+
+// writeNMSpanKeep writes renderNMSpanKeep for mac unless a file of that name that is not the host's is there (left as it is). It
+// is not reloaded: the setting acts at NetworkManager's next start.
+func (o *Ops) writeNMSpanKeep(mac string) error {
+	cur, st := o.readNoFollowIn(nmConfDir, nmSpanKeepName, maxNMKeyfile)
+	want := renderNMSpanKeep(mac)
+	switch {
+	case st == fileOK && bytes.Equal(cur, want):
+		return nil
+	case st != fileAbsent && (st != fileOK || !bytes.HasPrefix(cur, []byte(nmSpanKeepHeader))):
+		return errors.New("ops: /" + nmConfDir + "/" + nmSpanKeepName + " is not the host's")
+	}
+	return o.writeIn(nmConfDir, nmSpanKeepName, want, 0o644)
+}
+
+// keepNMSpanSetting is the tick's upkeep of the SPAN card's setting while the host's profile holds the card: a box that set its SPAN
+// card before the setting existed, or whose write failed once, gets it. Only when the keyfile is the host's for this card (a file
+// read, no nmcli); an identical file is not written; NetworkManager is never reloaded (the setting acts at its next start).
+func (o *Ops) keepNMSpanSetting(ctx context.Context, mac string) {
+	if !validMAC(mac) || o.nmKeyfileMAC() != strings.ToLower(mac) {
+		return
+	}
+	if err := o.writeNMSpanKeep(mac); err != nil {
+		o.log.WarnContext(ctx, "the NetworkManager setting for the SPAN card could not be written", "error", err.Error())
+	}
+}
+
+// removeNMSpanKeep removes the host's setting for the SPAN card (only its own text).
+func (o *Ops) removeNMSpanKeep() error {
+	if cur, st := o.readNoFollowIn(nmConfDir, nmSpanKeepName, maxNMKeyfile); st == fileOK && bytes.HasPrefix(cur, []byte(nmSpanKeepHeader)) {
+		return o.removeIn(nmConfDir, nmSpanKeepName)
+	}
+	return nil
+}
+
 // nmRun runs one nmcli command that changes something; a non-zero exit is an error.
 func (o *Ops) nmRun(ctx context.Context, args ...string) error {
 	_, code, err := o.exec(ctx, binNmcli, args...)
@@ -282,6 +328,9 @@ func (o *Ops) applyNM(ctx context.Context, card, mac string) error {
 		if err := o.nmRun(ctx, "connection", "reload"); err != nil {
 			return err
 		}
+	}
+	if err := o.writeNMSpanKeep(mac); err != nil {
+		o.log.WarnContext(ctx, "the NetworkManager setting for the SPAN card could not be written", "error", err.Error())
 	}
 	return o.upNM(ctx, card)
 }
@@ -381,6 +430,9 @@ func (o *Ops) removeNM(ctx context.Context, mac string) error {
 			errs = append(errs, err)
 		}
 	}
+	if err := o.removeNMSpanKeep(); err != nil {
+		errs = append(errs, err)
+	}
 	if err := o.removeCompanion(ctx); err != nil {
 		errs = append(errs, err)
 	}
@@ -402,6 +454,7 @@ const (
 // stays (NetworkManager migrated it) is nothing to do.
 func (o *Ops) tickNM(ctx context.Context, st nmState, card, mac string) (nmTick, error) {
 	if st.onSpanProfile(card) {
+		o.keepNMSpanSetting(ctx, mac)
 		if o.networkdRuns() && !o.companionRight(mac) {
 			return nmTickCompanion, nil
 		}

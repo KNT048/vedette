@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"context"
 	"errors"
 	"net/netip"
 	"os"
@@ -156,7 +157,7 @@ func TestParseNMProfile(t *testing.T) {
 	t.Parallel()
 	const uuid = "7c5b8f4e-1b2a-4c3d-9e8f-0a1b2c3d4e5f"
 	row := func(typ, method, addrs, gw, dns, search, routes string) []string {
-		return []string{typ, method, addrs, gw, dns, search, routes, uuid}
+		return []string{typ, method, addrs, gw, dns, search, routes, "yes", uuid}
 	}
 	cases := []struct {
 		name   string
@@ -177,7 +178,8 @@ func TestParseNMProfile(t *testing.T) {
 		{"DHCP with an address of its own", row("802-3-ethernet", "auto", "10.0.0.5/24", "", "", "", ""), "ipv4.addresses", NetplanMgmt{}, false},
 		{"a gateway outside the subnet", row("802-3-ethernet", "manual", "192.168.1.50/24", "10.0.0.1", "", "", ""), "ipv4.gateway", NetplanMgmt{}, false},
 		{"a cut answer", []string{"802-3-ethernet", "auto"}, "", NetplanMgmt{}, true},
-		{"another profile's answer", []string{"802-3-ethernet", "auto", "", "", "", "", "", "00000000-0000-0000-0000-000000000000"}, "", NetplanMgmt{}, true},
+		{"the answer of an older field list", []string{"802-3-ethernet", "auto", "", "", "", "", "", uuid}, "", NetplanMgmt{}, true},
+		{"another profile's answer", []string{"802-3-ethernet", "auto", "", "", "", "", "", "yes", "00000000-0000-0000-0000-000000000000"}, "", NetplanMgmt{}, true},
 	}
 	for _, c := range cases {
 		got, detail, err := parseNMProfile(c.lines, "enp1s0", uuid)
@@ -558,5 +560,40 @@ func TestNetplanWithModeStatesDHCP4InTheProfilesDefinition(t *testing.T) {
 	flow := "network: {version: 2, ethernets: {eth0: {networkmanager: {uuid: \"" + uuid + "\"}}}}\n"
 	if out, ok := netplanWithMode([]byte(flow), uuid, false); !ok || !strings.Contains(string(out), "dhcp4: false") {
 		t.Fatalf("%v %q", ok, out)
+	}
+}
+
+// The host's NetworkManager setting for the management card, rewritten for another card with a write that never lands (a crash, a
+// full disk): the item keeps the host's earlier write as its last one, so the start settles it back and the uninstall still removes
+// the file, which never becomes the person's.
+func TestNMKeepARewriteThatNeverLandsIsStillGivenBack(t *testing.T) {
+	t.Parallel()
+	o, root := givenOps(t)
+	if err := o.writeNMKeep("rn_0000000000000001", "eth0"); err != nil {
+		t.Fatal(err)
+	}
+	if got := readRoot(t, root, nmConfDir+"/"+nmKeepName); got != string(nmKeepText("eth0")) {
+		t.Fatalf("file %q", got)
+	}
+	o.ifupFault = func(s string) error {
+		if s == "keep-write" {
+			return errors.New("cut")
+		}
+		return nil
+	}
+	if err := o.writeNMKeep("rn_0000000000000002", "eth1"); err == nil {
+		t.Fatal("no error")
+	}
+	o.ifupFault = nil
+	o.recoverGiven()
+	own, _ := o.readNetOwn()
+	if items := own.givenItems(); len(items) != 1 || items[0].State != takenDone || items[0].ShaAfter != shaHex(nmKeepText("eth0")) || items[0].ShaBefore != "" {
+		t.Fatalf("settled: %+v", items)
+	}
+	if err := o.giveBackMgmt(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, nmConfDir, nmKeepName)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the host's setting stayed: %v", err)
 	}
 }

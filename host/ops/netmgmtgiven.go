@@ -50,12 +50,106 @@ type givenItem struct {
 	Run       string `json:"run"`
 }
 
-// givenRoots are the folders whose files a management change may write.
+// givenRoots are the folders whose files a management change may write; nmKeepFile is the one other file it writes.
 var givenRoots = []string{ifupdownRoot, "/" + nmEtcProfiles + "/", "/" + netplanEtcDir + "/"}
 
 func validGivenFile(f string) bool {
-	return len(f) < 256 && path.Clean(f) == f && !strings.ContainsFunc(f, func(r rune) bool { return r < 0x20 || r == 0x7f }) &&
-		slices.ContainsFunc(givenRoots, func(r string) bool { return strings.HasPrefix(f, r) && len(f) > len(r) })
+	return f == nmKeepFile || (len(f) < 256 && path.Clean(f) == f && !strings.ContainsFunc(f, func(r rune) bool { return r < 0x20 || r == 0x7f }) &&
+		slices.ContainsFunc(givenRoots, func(r string) bool { return strings.HasPrefix(f, r) && len(f) > len(r) }))
+}
+
+const (
+	nmConfDir    = "etc/NetworkManager/conf.d"
+	nmKeepName   = "90-vedette-mgmt.conf"
+	nmKeepFile   = "/" + nmConfDir + "/" + nmKeepName
+	maxNMKeepLen = 4 << 10
+)
+
+// nmKeepText is the host's NetworkManager setting for the management card it changed: at NetworkManager's start the card is set up
+// from its profile, never kept as something before it left it (keep-configuration=no), for that card only (match-device by name).
+// Ubuntu 26.04 Server's initrd (dracut-network) leases an address on every card before the root is mounted; NetworkManager then
+// takes that lease as the card's configuration and leaves the confirmed static profile inactive.
+func nmKeepText(card string) []byte {
+	return []byte("# Written by vedette-host. Removed when Vedette is uninstalled.\n" +
+		"# The management card is set up from its NetworkManager profile at every start, not kept as the start-up (initrd) left it.\n" +
+		"[device-vedette-mgmt]\nmatch-device=interface-name:" + card + "\nkeep-configuration=no\n")
+}
+
+// keepNMProfileAtStart writes nmKeepFile for the card after a NetworkManager confirm that holds (nothing is reloaded: the setting acts
+// at NetworkManager's next start), recorded as an item of the run for the give-back: a file the host created goes at the uninstall,
+// one that was there gets its bytes back. A failed confirm never gets here. A failure is logged: the profile holds the change.
+// The caller holds spanMu.
+func (o *Ops) keepNMProfileAtStart(ctx context.Context, run, card string) {
+	if err := o.writeNMKeep(run, card); err != nil {
+		o.log.ErrorContext(ctx, "confirm: the NetworkManager setting for the management card could not be written", "error", err.Error())
+	}
+}
+
+func (o *Ops) writeNMKeep(run, card string) error {
+	if !validIfaceName(card) {
+		return errors.New("ops: not a card name")
+	}
+	want := nmKeepText(card)
+	r, err := o.netDir(nmConfDir, true)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+	cur, fst := readNoFollow(r, nmKeepName, maxNMKeepLen)
+	if fst == fileBroken {
+		return errors.New("ops: " + nmKeepFile + " is not a plain file")
+	}
+	if fst == fileOK && bytes.Equal(cur, want) {
+		return nil
+	}
+	own, st := o.readNetOwn()
+	if st != intentOK {
+		return errors.New("ops: net-own.json cannot be read")
+	}
+	it, had := own.givenFor(nmKeepFile)
+	if !had {
+		if len(own.givenItems()) >= maxGivenItems {
+			return errors.New("ops: too many files recorded")
+		}
+		id, err := randomHex(8)
+		if err != nil {
+			return err
+		}
+		it = givenItem{ID: id, Tool: givenTool, Kind: toolNM, File: nmKeepFile, Card: card, Mode: 0o644, UID: -1, GID: -1} // owner as made
+		if fst == fileOK {
+			sha, err := o.keepCopy(cur)
+			if err != nil {
+				return err
+			}
+			mode, uid, gid, err := fileOwner(r, nmKeepName)
+			if err != nil {
+				return err
+			}
+			it.ShaBefore, it.Mode, it.UID, it.GID = sha, uint32(mode), uid, gid
+		}
+	}
+	// Prev is the host's last write when the item was there (the card changed): a write that never lands leaves the item as it was,
+	// so the uninstall still removes or restores the file the host wrote before. AfterBare is the hash itself (no marker in this
+	// file), left empty so a settle back to Prev stays consistent.
+	it.Prev = ""
+	if had {
+		it.Prev = it.ShaAfter
+	}
+	it.ShaAfter, it.AfterBare, it.State, it.Run = shaHex(want), "", takenPending, run
+	own.putGiven(it)
+	if err := o.storeGiven(&own); err != nil {
+		return err
+	}
+	if err := o.fault("keep-write"); err != nil {
+		return err
+	}
+	if err := writeAtomicAs(r, nmKeepName, want, fs.FileMode(it.Mode)&fs.ModePerm, it.UID, it.GID); err != nil {
+		return err // the item stays pending: the start settles it by the file's bytes (settleGiven)
+	}
+	it.Prev = ""
+	it.State = takenDone
+	own.putGiven(it)
+	return o.storeGiven(&own)
 }
 
 func (it givenItem) valid() bool {

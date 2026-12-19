@@ -59,6 +59,7 @@ CLOUD_FILE=/etc/cloud/cloud.cfg.d/99-vedette-network.cfg
 SPAN_FILE=/etc/systemd/network/05-vedette-span.network
 COMPANION_FILE=/etc/systemd/network/04-vedette-span-unmanaged.network
 NM_FILE=/etc/NetworkManager/system-connections/vedette-span.nmconnection
+NM_SPAN_KEEP=/etc/NetworkManager/conf.d/91-vedette-span.conf
 UDEV_FILE=/etc/udev/rules.d/60-vedette-span.rules
 IFUP_ROOT=/etc/network
 HOST_HEADER="# Written by vedette-host. Do not edit: the host rewrites this file."
@@ -736,6 +737,10 @@ release_network_files() {
 		released="$released $NM_FILE"
 		reload_nm=1
 	fi
+	if own_file_header "$NM_SPAN_KEEP" "# vedette-span-keep format=" prefix; then
+		rm -f "$NM_SPAN_KEEP"
+		released="$released $NM_SPAN_KEEP"
+	fi
 	if own_file_header "$UDEV_FILE" "# Written by vedette-host. Do not edit: the host rewrites this file."; then
 		rm -f "$UDEV_FILE"
 		released="$released $UDEV_FILE"
@@ -801,7 +806,8 @@ resolv_back() {
 # before the first change ($HOST_STATE/net/given/<sha before>). An ifupdown file is compared and written without the SPAN take-over's
 # marker (the hash in the list is of the host's write without it), so a SPAN stanza put back before or after does not hide the
 # host's write. A file the change created goes; nothing is applied and NetworkManager is not told: the box takes its own settings
-# from its next restart. Only paths under /etc/network, /etc/NetworkManager/system-connections and /etc/netplan are touched. A file
+# from its next restart. Only paths under /etc/network, /etc/NetworkManager/system-connections and /etc/netplan, and the host's
+# /etc/NetworkManager/conf.d/90-vedette-mgmt.conf, are touched. A file
 # someone changed after the host's last write stays as it is, with a warning. given_back lists what went back.
 give_back_mgmt() {
 	idx=$HOST_STATE/net/given/index
@@ -809,7 +815,7 @@ give_back_mgmt() {
 	r=${NET_ROOT:-}
 	while read -r after before mode f; do
 		case $f in
-		/etc/network/?* | /etc/NetworkManager/system-connections/?* | /etc/netplan/?*) ;;
+		/etc/network/?* | /etc/NetworkManager/system-connections/?* | /etc/netplan/?* | /etc/NetworkManager/conf.d/90-vedette-mgmt.conf) ;;
 		*) continue ;;
 		esac
 		case $f in *..* | */.*) continue ;; esac
@@ -846,7 +852,7 @@ give_back_mgmt() {
 
 # own_span_files: one of the host's own files for the SPAN card is in place (by path)
 own_span_files() {
-	for f in "$SPAN_FILE" "$COMPANION_FILE" "$NM_FILE" "$UDEV_FILE"; do
+	for f in "$SPAN_FILE" "$COMPANION_FILE" "$NM_FILE" "$NM_SPAN_KEEP" "$UDEV_FILE"; do
 		if [ -f "$f" ] && [ ! -L "$f" ]; then return 0; fi
 	done
 	return 1

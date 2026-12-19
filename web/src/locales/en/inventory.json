@@ -169,8 +169,10 @@
     "snmp": {
       "turnOn": "Or let Vedette read it:",
       "turnOnLink": "turn on SNMP",
-      "waiting": "SNMP is on: waiting for its first read.",
+      "waiting": "SNMP is on: no read yet.",
       "waitingLink": "Check now",
+      "blocked": "SNMP is set up, but Vedette does not read this device now.",
+      "blockedLink": "see why",
       "notAnswering": "SNMP is on, but the device does not answer.",
       "notAnsweringLink": "check its SNMP settings",
       "answers": "SNMP answers, but names no version Vedette can check.",

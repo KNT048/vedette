@@ -49,6 +49,7 @@ var jsonColumnAllowList = []string{
 	"feeds_source.parser",
 	"fnd_coverage_run.counts", // a pass's coverage counts, read whole
 	"fnd_finding.evidence",
+	"fnd_first_check.cves", // the CVEs the AI named and how each was verified, read whole beside its outcome
 	"fnd_finding_event.detail",
 	"fnd_line_research.detail",   // the steps of one research (models, tokens, pages read), read whole beside its reading
 	"fnd_overview_kept.body",     // Home's last answer, read whole at a start (overview.go)
@@ -123,7 +124,6 @@ var longValueListAllowList = []string{
 	"resp_events.trigger",
 	"resp_log.kind",
 	"resp_rules.trigger",
-	"sa_probe.shape",
 	"scan_event.result",
 	"scan_probe.result",
 }

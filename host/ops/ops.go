@@ -554,6 +554,7 @@ func (o *Ops) Start(ctx context.Context, n Notifier) {
 	o.recoverNet(ctx)
 	o.recordAtStart(ctx) // the record of the confirmed network file: adopted, dropped or reported; never while a change waits
 	o.startedAt = o.d.Now()
+	o.refreshNetReads(ctx, true) // GET net runs no program: the first answers are here before READY
 	o.decideNetOwn(ctx)          // the consent step: before the SPAN upkeep and before adoptHostPackage writes versions.json
 	o.recordBaselineAtStart(ctx) // the record of the box's network files, once the box agreed: reads only, never delays READY
 	o.recoverTaken(ctx)          // a take-over of an ifupdown stanza the last run died in the middle of: put back before any look

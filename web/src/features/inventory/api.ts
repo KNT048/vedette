@@ -4,6 +4,7 @@ import { loadNamespaces } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { api, ApiError } from '@/lib/api'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
+import { useModuleEnabled } from '@/lib/modules'
 import type { AssetKind } from '@/lib/types'
 import type {
   AddDeviceInput, AddDeviceResult, AgentKind, AgentReport, AgentsResponse, CatalogResponse, CreateTokenResult, DeviceDetail, DevicesResponse, DeviceSourcesView,
@@ -55,7 +56,16 @@ export function useBoxCheck(id: string) {
   } })
 }
 export const useDeviceSourceRows = (id: string, modules: string, enabled = true) =>
-  useQuery({ queryKey: ['inventory', 'device', id, 'sources', modules], queryFn: () => api.get<DeviceSourcesView>(`/inventory/devices/${encodeURIComponent(id)}/sources`), retry: false, enabled: enabled && id !== '' })
+  useQuery({ queryKey: ['inventory', 'device', id, 'sources', modules], queryFn: () => api.get<DeviceSourcesView>(`/inventory/devices/${encodeURIComponent(id)}/sources`), retry: false, enabled: enabled && id !== '',
+    // SNMP set up and not read yet: its first read (or its failure) shows within seconds, on the Sources card and the check card alike
+    refetchInterval: (q) => (q.state.status !== 'error' && q.state.data?.rows.some((r) => r.source === 'snmp' && r.state === 'waiting') ? checkPoll.page : false) })
+/** The device's source rows (scan, SNMP, agent) and the modules behind them: the one reading of where each source stands, for the
+ *  Sources card and the check card (its SNMP line), so the two never disagree. */
+export function useSourceRows(id: string, enabled = true) {
+  const snmpOn = useModuleEnabled('sensor-active') === true
+  const agentsOn = useModuleEnabled('agent-intake') === true
+  return { q: useDeviceSourceRows(id, `${snmpOn}|${agentsOn}`, enabled), snmpOn, agentsOn }
+}
 /** The contract allows at most 80 characters in `q` (the backend answers 400 above that; the mock clips). A pasted long text is clipped here so suggestions keep working. */
 export const CATALOG_Q_MAX = 80
 export const catalogPath = (q: string) => `/inventory/catalog?q=${encodeURIComponent(q.trim().slice(0, CATALOG_Q_MAX).trim())}`

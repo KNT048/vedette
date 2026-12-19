@@ -25,7 +25,8 @@ import { shownKind } from './kinds'
 import { declaredSoftwareOnly, hasSourcesCard } from './nameOf'
 import { badgeOfRisk, type DeviceBadgeValue, type DeviceCheckValue } from './RiskMarker'
 import { VersionDialog } from './VersionDialog'
-import type { AppliedValue, DeviceDetail, DeviceRisk, SoftwareLine } from './types'
+import { useSourceRows } from './api'
+import type { AppliedValue, DeviceDetail, DeviceRisk, DeviceSourceRow, SoftwareLine } from './types'
 
 type Check = NonNullable<DeviceCheckValue>
 
@@ -205,6 +206,8 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   const can = useCan('operator')
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const mute = useCheckMute(a.id)
+  // the SNMP line reads the SNMP row the Sources card shows (one reading): asked only where the card can offer SNMP
+  const snmpRow = useSourceRows(a.id, check?.state === 'cannot_check' && !check.muted && hasIp(a) && hasSourcesCard(a)).q.data?.rows.find((r) => r.source === 'snmp')
   if (!check) return null
   if (check.state === 'checking' && check.late) {
     return (
@@ -235,6 +238,7 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   const notMatched = check.reason === 'not_matched'
   const unmatched = notMatched ? unmatchedLine(d) : undefined
   const ways = waysOf(a, notMatched ? 'version_unknown' : check.reason, d.applied)
+  const snmp = ways.includes('snmp') ? snmpWay(snmpRow) : null
   const target = versionTarget(d)
   const reading = target.kind === 'os' ? target.reading : undefined
   const ports = a.services.length
@@ -275,14 +279,28 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
           {t(reading.source === 'ai' ? 'check.readingAi' : 'check.reading', { value: reading.value, source: appliedSourceWords(t, reading) })}
         </p>
       ) : null}
-      {ways.includes('snmp') || ways.includes('agent') ? (
+      {snmp || ways.includes('agent') ? (
         <p className="mt-1">
-          {ways.includes('snmp') ? <>{t('check.waySnmp')} <Link to="?tab=checks#sources" className="link">{t('check.waySnmpLink')}</Link>{ways.includes('agent') ? ' ' : ''}</> : null}
+          {snmp ? <span data-testid="check-snmp">{t(`check.snmp.${snmp}`)} <Link to="?tab=checks#sources" className="link">{t(`check.snmp.${snmp}Link`)}</Link>{ways.includes('agent') ? ' ' : ''}</span> : null}
           {ways.includes('agent') ? <>{t('check.wayAgent')} <Link to="/devices/setup?tab=agents" className="link">{t('check.wayAgentLink')}</Link></> : null}
         </p>
       ) : null}
     </Notice>
   )
+}
+
+/** What the card says of SNMP, from the device's SNMP row (the Sources card's): offer to turn it on while it is not set up or off; once
+ *  it is set up, where it stands (waiting for its first read, not answering, or answering without a version), never "turn on SNMP"
+ *  again; nothing while the row says it cannot work (module off, no address, the device not added) or is not known yet. */
+export type SnmpWay = 'turnOn' | 'waiting' | 'notAnswering' | 'answers'
+export function snmpWay(row: Pick<DeviceSourceRow, 'state'> | undefined): SnmpWay | null {
+  switch (row?.state) {
+    case undefined: case 'not_set_up': case 'off': return 'turnOn' // still loading: the offer stands, as before the row came
+    case 'waiting': return 'waiting'
+    case 'not_answering': return 'notAnswering'
+    case 'working': return 'answers'
+    default: return null
+  }
 }
 
 /** The grey card's one line, by what the device is: what would tell Vedette what runs there (a scan only with an address). */

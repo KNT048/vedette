@@ -166,8 +166,16 @@
     "addSoftware": "Add what runs on it",
     "addOs": "Add its OS",
     "pickProduct": "Pick its product",
-    "waySnmp": "Or let Vedette read it:",
-    "waySnmpLink": "turn on SNMP",
+    "snmp": {
+      "turnOn": "Or let Vedette read it:",
+      "turnOnLink": "turn on SNMP",
+      "waiting": "SNMP is on: waiting for its first read.",
+      "waitingLink": "Check now",
+      "notAnswering": "SNMP is on, but the device does not answer.",
+      "notAnsweringLink": "check its SNMP settings",
+      "answers": "SNMP answers, but names no version Vedette can check.",
+      "answersLink": "see what it read"
+    },
     "wayAgent": "On a computer or server:",
     "wayAgentLink": "install the agent",
     "mute": "Don't ask",

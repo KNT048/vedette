@@ -984,7 +984,7 @@ describe('box network: owners', () => {
     play(null, { update_notice: true })
     await open()
     const n = await screen.findByTestId('network-update-notice', undefined, T)
-    expect(n).toHaveTextContent('Vedette now manages this box\'s networkThis update made Vedette responsible for this box\'s network. Nothing in it was changed. Box network shows what Vedette can change on this box. Uninstalling Vedette gives back every file it changed.')
+    expect(n).toHaveTextContent('Vedette now manages this box\'s networkThis update made Vedette responsible for this box\'s network. Nothing in it was changed. Box network shows what Vedette can change on this box. Uninstalling Vedette gives back the network files it changes on its own.')
     await user().click(within(n).getByRole('button', { name: 'Got it' }))
     await waitFor(() => expect(screen.queryByTestId('network-update-notice')).toBeNull(), T)
     expect((await get()).update_notice).toBe(false)

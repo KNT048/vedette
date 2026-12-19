@@ -22,8 +22,9 @@
 #      the signed images by digest; then starts vedette-host and core, waits until core is healthy and prints the address
 #      and the one-time setup code
 # Running it again repairs (also after a run that stopped half way) or upgrades the host package and changes nothing that is
-# already right. --uninstall --yes puts the box back as it was and gives back every network file Vedette changed, never removing the
-# last network setting of a card (--keep-data keeps the data and the users, the SPAN card's settings and Vedette's network file;
+# already right. --uninstall --yes puts the box back as it was and gives back the network files Vedette changed on its own, never
+# removing the last network setting of a card (files a person restored in Box network stay as restored; the copies of what they
+# replaced are saved in /var/backups/vedette-network-<UTC time>) (--keep-data keeps the data and the users, the SPAN card's settings and Vedette's network file;
 # running this script again then installs its release over them, and refuses a release older than the one that last ran on them);
 # a podman that holds anything
 # that is not Vedette's stays with its storage, and so does any podman with --keep-data. Nothing is read from the environment.
@@ -61,6 +62,7 @@ NM_FILE=/etc/NetworkManager/system-connections/vedette-span.nmconnection
 UDEV_FILE=/etc/udev/rules.d/60-vedette-span.rules
 IFUP_ROOT=/etc/network
 HOST_HEADER="# Written by vedette-host. Do not edit: the host rewrites this file."
+BACKUP_ROOT=/var/backups
 NETPLAN_DIR=/etc/netplan
 NETPLAN_RUN=/run/netplan
 # the ZAP image vedette-host pulls when a box first runs a passive web scan (zap.baseline): ZAP_IMAGE of deploy/containers/pins.env
@@ -642,7 +644,7 @@ network_consent() {
 	say "  1. From this install until you uninstall it, Vedette manages this machine's network. Installing and updating change nothing in it."
 	say "  2. On setups Vedette can change (Box network says which), change it in Settings > Box network: an address change goes back by itself unless you confirm it."
 	say "  3. Vedette keeps the SPAN card you choose set up and puts its settings back if something removes them."
-	say "  4. sh install.sh --uninstall --yes puts back every network file Vedette changed; --keep-data keeps Vedette in charge."
+	say "  4. sh install.sh --uninstall --yes puts back the network files Vedette changed on its own; files you restore in Box network stay as restored, and the copies of what they replaced are saved in /var/backups. --keep-data keeps Vedette in charge."
 	say "  5. Use a dedicated machine: Vedette never touches a card with a bridge, VM, container network, VPN or bond, or your SSH settings."
 }
 
@@ -814,6 +816,25 @@ restore_netplan() {
 	rm -f "$HOST_STATE/net/confirmed.json"
 }
 
+# netplan_needed: netplan will still build the box's network after the uninstall, so netplan.io must stay installed (on Debian the
+# installer added it): a netplan file of the person's in /etc/netplan, now or put back from the hand-over's copies, or Vedette's own
+# 90-vedette.yaml that stays (--keep-data, Vedette changed nothing else, or nothing else sets its card: restore_netplan keeps it).
+# It decides before the package purge, the same way restore_netplan does afterwards.
+netplan_needed() {
+	[ -n "${KEEP_DATA:-}" ] && [ -e "$STATE/netplan-handover" ] && return 0
+	for f in "$NETPLAN_DIR"/*.yaml "$STATE/netplan-moved/etc"/*.yaml; do
+		[ -e "$f" ] || continue
+		if ! own_file_header "$f" "$HOST_HEADER"; then return 0; fi
+	done
+	own_file_header "$NETPLAN_DIR/90-vedette.yaml" "$HOST_HEADER" || return 1
+	[ -z "${KEEP_DATA:-}" ] || return 0
+	netplan_changed || return 0
+	# shellcheck disable=SC2046 # two words: the card and its address
+	set -- $(vedette_card "$NETPLAN_DIR/90-vedette.yaml")
+	if other_owner "${1:-}"; then return 1; fi
+	return 0
+}
+
 # netplan_message says what restore_netplan did.
 netplan_message() {
 	if [ -n "$restored" ]; then
@@ -827,7 +848,29 @@ netplan_message() {
 			say "network: Vedette's network file is removed; from the next restart ${v_card:-the card} takes the settings the box's own files give it (nothing was applied now)."
 		fi
 	fi
-	[ -z "$kept90" ] || say "$kept90"
+	if [ -n "$kept90" ]; then
+		say "$kept90"
+		if have netplan; then
+			say "network: netplan.io stays installed: it reads that file at every start."
+		else
+			warn "netplan is not installed, so $NETPLAN_DIR/90-vedette.yaml sets nothing from the next restart: install netplan.io, or set the card with the box's own tools, before you restart."
+		fi
+	fi
+}
+
+# save_network_copies: the copies Vedette kept of the files a person restored in Box network (net.recorded_restore) live in the
+# host's state, which the full uninstall removes. They go to /var/backups first, each run's folder with the index.json that names
+# the file every copy was, and the path is printed.
+save_network_copies() {
+	src="$HOST_STATE/net/baseline/replaced"
+	{ [ -d "$src" ] && [ ! -L "$src" ]; } || return 0
+	[ -n "$(find "$src" -mindepth 2 -maxdepth 2 -name index.json 2>/dev/null | head -n 1)" ] || return 0
+	dest="$BACKUP_ROOT/vedette-network-$(date -u +%Y%m%dT%H%M%SZ)"
+	if mkdir -p "$BACKUP_ROOT" && mkdir -m 0700 "$dest" && cp -R -P "$src"/. "$dest"/; then
+		say "network: the files you restored in Box network stay as restored; the copies Vedette kept of what they replaced are saved in $dest (index.json in each folder names the files)"
+	else
+		warn "could not save the copies Vedette kept of the files you restored in Box network to $dest; they are removed with Vedette's data"
+	fi
 }
 
 # ---- 6. bootstrap, start, wait ---------------------------------------------------------------------------------------
@@ -1460,9 +1503,9 @@ purge_added_packages() {
 	if [ -n "$KEEP_PODMAN" ] || { installed_pkg podman && ! grep -qx podman "$STATE/asked-packages" 2>/dev/null && ! by_us_packages | grep -qx podman; }; then
 		podman_pkgs >"$TMP/keep"
 	fi
-	# a box handed over to vedette-host builds its network from netplan at every boot: --keep-data keeps netplan.io (a later full
-	# --uninstall decides about it again, it stays on the list)
-	if [ -n "${KEEP_DATA:-}" ] && [ -e "$STATE/netplan-handover" ]; then
+	# a box whose network netplan builds at every boot keeps netplan.io: Vedette's file that stays (--keep-data, or the card's only
+	# setting), or a file of the person's (a later full --uninstall decides about it again, it stays on the list)
+	if netplan_needed; then
 		echo netplan.io >>"$TMP/keep"
 		sort -u -o "$TMP/keep" "$TMP/keep"
 	fi
@@ -1812,6 +1855,7 @@ do_uninstall() {
 		rm -f "$STATE/runtime-saved" "$STATE/ip_forward.orig" "$STATE/ip6_forward.orig" "$STATE/nft.before"
 		say "kept: /var/lib/vedette*, /etc/vedette and the users. Running install.sh again (this release or a newer one) brings Vedette back with them."
 	else
+		save_network_copies
 		remove_box_agent
 		rm -rf /var/lib/vedette /var/lib/vedette-host /var/lib/vedette-honeypot /var/lib/vedette-creds /var/lib/vedette-fence /etc/vedette /var/log/vedette-host /run/vedette
 		# a kept podman's containers with --userns=auto take their ids from the containers: range

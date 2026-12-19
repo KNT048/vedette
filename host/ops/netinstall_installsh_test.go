@@ -15,7 +15,7 @@ var consentLines = []string{
 	"  1. From this install until you uninstall it, Vedette manages this machine's network. Installing and updating change nothing in it.",
 	"  2. On setups Vedette can change (Box network says which), change it in Settings > Box network: an address change goes back by itself unless you confirm it.",
 	"  3. Vedette keeps the SPAN card you choose set up and puts its settings back if something removes them.",
-	"  4. sh install.sh --uninstall --yes puts back every network file Vedette changed; --keep-data keeps Vedette in charge.",
+	"  4. sh install.sh --uninstall --yes puts back the network files Vedette changed on its own; files you restore in Box network stay as restored, and the copies of what they replaced are saved in /var/backups. --keep-data keeps Vedette in charge.",
 	"  5. Use a dedicated machine: Vedette never touches a card with a bridge, VM, container network, VPN or bond, or your SSH settings.",
 }
 
@@ -277,19 +277,37 @@ func TestInstallSh_TheShellReleaseStripsTheMarkerByteForByteAndRemovesOnlyTheHos
 	}
 }
 
-// A kept box with a hand-over builds its network from netplan at every boot: --keep-data does not purge netplan.io then; without
-// the hand-over, or with a full uninstall, it goes as before.
+// A box whose network netplan builds at every boot keeps netplan.io: a kept box with a hand-over, and a full uninstall that keeps
+// Vedette's 90-vedette.yaml as its card's only setting (else that file would set nothing after the next restart: no address). When
+// something else sets the card, or nothing of netplan stays, it goes as before.
 func TestInstallSh_KeepDataKeepsNetplanOnAHandedOverBox(t *testing.T) {
 	for name, tc := range map[string]struct {
 		keepData, handover bool
+		files              map[string]string // relative to a netplan/ifupdown root
 		want               string
 	}{
-		"kept and handed over":     {true, true, "netplan.io"},
-		"kept, not handed over":    {true, false, ""},
-		"full uninstall, handover": {false, true, ""},
+		"kept and handed over":                                      {true, true, nil, "netplan.io"},
+		"kept, not handed over":                                     {true, false, nil, ""},
+		"full uninstall, handover, nothing of netplan stays":        {false, true, nil, ""},
+		"full uninstall, Vedette's file is the card's only setting": {false, true, map[string]string{"netplan/90-vedette.yaml": hostNetplanDHCP}, "netplan.io"},
+		"full uninstall, an ifupdown stanza sets the card":          {false, true, map[string]string{"netplan/90-vedette.yaml": hostNetplanDHCP, "network/interfaces": "iface eth0 inet dhcp\n"}, ""},
+		"full uninstall, the hand-over's copy goes back":            {false, true, map[string]string{"netplan/90-vedette.yaml": hostNetplanDHCP, "moved/50-cloud-init.yaml": "network: {version: 2}\n"}, "netplan.io"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir, state, tmp := t.TempDir(), t.TempDir(), t.TempDir()
+			nroot := t.TempDir()
+			for rel, text := range tc.files {
+				p := filepath.Join(nroot, rel)
+				if strings.HasPrefix(rel, "moved/") {
+					p = filepath.Join(state, "netplan-moved/etc", strings.TrimPrefix(rel, "moved/"))
+				}
+				if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
 			for k, v := range map[string]string{"installed": "netplan.io\n", "auto": "", "asked-packages": "netplan.io\n", "installed-by-us": ""} {
 				p := filepath.Join(dir, k)
 				if k == "asked-packages" || k == "installed-by-us" {
@@ -325,11 +343,13 @@ purge)
 esac
 exit 0
 `)
-			env := []string{"FAKE=" + dir, "STATE=" + state, "HOST_STATE=" + t.TempDir(), "TMP=" + tmp, "KEEP_PODMAN=", "LC_ALL=C"}
+			env := []string{"FAKE=" + dir, "STATE=" + state, "HOST_STATE=" + t.TempDir(), "TMP=" + tmp, "KEEP_PODMAN=", "LC_ALL=C",
+				"NETPLAN_DIR=" + filepath.Join(nroot, "netplan"), "NETPLAN_RUN=" + filepath.Join(nroot, "run"), "IFUP_ROOT=" + filepath.Join(nroot, "network"),
+				"NM_FILE=" + filepath.Join(nroot, "nm/vedette-span.nmconnection"), "HOST_HEADER=# Written by vedette-host. Do not edit: the host rewrites this file."}
 			if tc.keepData {
 				env = append(env, "KEEP_DATA=1")
 			}
-			out, err := runInstallShFns(t, dir, env, []string{"purge_added_packages", "podman_pkgs", "by_us_packages", "apt_run"},
+			out, err := runInstallShFns(t, dir, env, []string{"purge_added_packages", "podman_pkgs", "by_us_packages", "apt_run", "netplan_needed", "netplan_changed", "vedette_card", "other_owner", "own_file_header"},
 				installShLine(t, "installed_pkg")+installShLine(t, "apt_sim")+"purge_added_packages\n")
 			if err != nil {
 				t.Fatalf("purge_added_packages: %v\n%s", err, out)
@@ -365,7 +385,7 @@ func TestInstallSh_UninstallGivesBackWhatVedetteChangedAndNeverTheLastSetting(t 
 			"vedette-install: network: 50-cloud-init.yaml back in ROOT/etc/netplan; the box uses it from the next restart (nothing was applied now). The address set in Vedette (10.0.0.5/24 on eth0) ends then.\n"},
 		{"the host's file is the only setting of its card", map[string]string{"etc/netplan/90-vedette.yaml": hostNetplanDHCP, "state/netplan-handover": ""}, true,
 			map[string]string{"etc/netplan/90-vedette.yaml": hostNetplanDHCP, "state/netplan-handover": ""},
-			"vedette-install: network: ROOT/etc/netplan/90-vedette.yaml stays: it is the only network setting of eth0, and no earlier file of yours is on the box to put back, so removing it would leave the card without an address after the next restart. Remove it yourself once something else sets the card.\n"},
+			"vedette-install: network: ROOT/etc/netplan/90-vedette.yaml stays: it is the only network setting of eth0, and no earlier file of yours is on the box to put back, so removing it would leave the card without an address after the next restart. Remove it yourself once something else sets the card.\nvedette-install: network: netplan.io stays installed: it reads that file at every start.\n"},
 		{"another netplan file sets the card", map[string]string{"etc/netplan/90-vedette.yaml": hostNetplanDHCP, "etc/netplan/01-mine.yaml": person, "state/netplan-handover": ""}, true,
 			map[string]string{"etc/netplan/90-vedette.yaml": "", "etc/netplan/01-mine.yaml": person},
 			"vedette-install: network: Vedette's network file is removed; from the next restart eth0 takes the settings the box's own files give it (nothing was applied now).\n"},
@@ -403,7 +423,9 @@ func TestInstallSh_UninstallGivesBackWhatVedetteChangedAndNeverTheLastSetting(t 
 				env = append(env, v+"="+filepath.Join(root, d))
 			}
 			fns := []string{"netplan_changed", "vedette_card", "other_owner", "restore_netplan", "netplan_message", "own_file_header"}
-			out, err := runInstallShFns(t, t.TempDir(), env, fns, "if netplan_changed; then echo CHANGED; restore_netplan; netplan_message; fi\n")
+			bin := t.TempDir()
+			fakeProgram(t, bin, "netplan", "exit 0\n")
+			out, err := runInstallShFns(t, bin, env, fns, "if netplan_changed; then echo CHANGED; restore_netplan; netplan_message; fi\n")
 			if err != nil {
 				t.Fatalf("%v\n%s", err, out)
 			}
@@ -423,5 +445,71 @@ func TestInstallSh_UninstallGivesBackWhatVedetteChangedAndNeverTheLastSetting(t 
 				}
 			}
 		})
+	}
+}
+
+// The full uninstall removes Vedette's data, where the in-app Restore kept the copies of the files it replaced: they are saved to
+// /var/backups first (each run's folder with its index), and the path is printed. With no copies nothing is made.
+func TestInstallSh_UninstallSavesTheCopiesOfRestoredFiles(t *testing.T) {
+	host, backups := t.TempDir(), t.TempDir()
+	run := filepath.Join(host, "net/baseline/replaced/20261219T100000.000000000Z-ab")
+	if err := os.MkdirAll(run, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"index.json": `[{"path":"/etc/netplan/50-cloud-init.yaml","sha":"` + strings.Repeat("a", 64) + `"}]`, strings.Repeat("a", 64): "network: {}\n"} {
+		if err := os.WriteFile(filepath.Join(run, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := []string{"HOST_STATE=" + host, "BACKUP_ROOT=" + backups}
+	out, err := runInstallShFns(t, t.TempDir(), env, []string{"save_network_copies"}, "save_network_copies")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	saved, _ := filepath.Glob(filepath.Join(backups, "vedette-network-*", "20261219T100000.000000000Z-ab", "index.json"))
+	if len(saved) != 1 {
+		t.Fatalf("not saved:\n%s", out)
+	}
+	dest := filepath.Dir(filepath.Dir(saved[0]))
+	if b, _ := os.ReadFile(filepath.Join(filepath.Dir(saved[0]), strings.Repeat("a", 64))); string(b) != "network: {}\n" { //nolint:gosec // a test path
+		t.Fatalf("the copy %q", b)
+	}
+	if st, _ := os.Stat(dest); st.Mode().Perm() != 0o700 {
+		t.Fatalf("mode %v", st.Mode())
+	}
+	if !strings.Contains(out, "the copies Vedette kept of what they replaced are saved in "+dest) {
+		t.Fatalf("said %q", out)
+	}
+	// Nothing to save: no folder, no line.
+	empty, backups2 := t.TempDir(), t.TempDir()
+	out, err = runInstallShFns(t, t.TempDir(), []string{"HOST_STATE=" + empty, "BACKUP_ROOT=" + backups2}, []string{"save_network_copies"}, "save_network_copies")
+	if left, _ := os.ReadDir(backups2); err != nil || out != "" || len(left) != 0 {
+		t.Fatalf("%v %q %v", err, out, left)
+	}
+	// It runs before the full uninstall removes the host's data.
+	body := installShFunc(t, "do_uninstall")
+	if i, j := strings.Index(body, "\t\tsave_network_copies\n"), strings.Index(body, "rm -rf /var/lib/vedette /var/lib/vedette-host"); i < 0 || j < i {
+		t.Fatal("the copies are not saved before Vedette's data is removed")
+	}
+}
+
+// When Vedette's file stays as the card's only setting, the uninstall says netplan.io stays, or warns when netplan is not there.
+func TestInstallSh_TheKeptNetworkFileSaysNetplanStays(t *testing.T) {
+	for _, tc := range []struct {
+		netplan bool
+		want    string
+	}{
+		{true, "vedette-install: network: netplan.io stays installed: it reads that file at every start.\n"},
+		{false, "netplan is not installed, so "},
+	} {
+		dir := t.TempDir()
+		if tc.netplan {
+			fakeProgram(t, dir, "netplan", "exit 0\n")
+		}
+		out, err := runInstallShFns(t, dir, []string{"restored=", "dropped90=", "kept90=network: kept", "v_addr=", "v_card=eth0", "NETPLAN_DIR=/etc/netplan", "PATH=" + dir + ":/usr/bin:/bin"},
+			[]string{"netplan_message"}, "netplan_message 2>&1")
+		if err != nil || !strings.Contains(out, tc.want) {
+			t.Fatalf("netplan=%v: %q %v", tc.netplan, out, err)
+		}
 	}
 }

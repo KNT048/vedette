@@ -2269,7 +2269,7 @@
       "chip": "Managed by Vedette",
       "changeable": "Vedette's own network file sets this box's connection: change it below.",
       "recorded": "Vedette keeps a record of these settings. Changing the address here comes in a later version for this setup ({{why}}); until then use the server's own tools. The time servers, the Box address and the mirror (SPAN) port are set here.",
-      "recordedInfo": "Installing and updating Vedette changed nothing in this box's network. Vedette recorded its network files and tells you when they change; uninstalling Vedette gives back every file it changed.",
+      "recordedInfo": "Installing and updating Vedette changed nothing in this box's network. Vedette recorded its network files and tells you when they change. Uninstalling Vedette gives back the files it changed on its own; files you restore here stay as restored, and the copies of what they replaced are saved in /var/backups.",
       "leftTitle": "Test machine",
       "left": "This machine is marked as a test machine (/etc/vedette-leave-network), so Vedette does not change its management card, its DNS servers or its own network file. That includes the mirror (SPAN) port when Vedette's own network file sets it; elsewhere the mirror (SPAN) port, the time servers and the Box address are still set here.",
       "noneTitle": "Not managed by Vedette",
@@ -2465,7 +2465,7 @@
       "turnedOff": "SPAN capture turned off.",
       "notice": {
         "title": "Vedette now manages this box's network",
-        "text": "This update made Vedette responsible for this box's network. Nothing in it was changed. Box network shows what Vedette can change on this box. Uninstalling Vedette gives back every file it changed.",
+        "text": "This update made Vedette responsible for this box's network. Nothing in it was changed. Box network shows what Vedette can change on this box. Uninstalling Vedette gives back the network files it changes on its own.",
         "dismiss": "Got it"
       },
       "upkeep": {

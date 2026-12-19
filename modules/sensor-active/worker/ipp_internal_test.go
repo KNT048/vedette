@@ -29,9 +29,9 @@ type ippAttr struct {
 	value []byte
 }
 
-func text(name, v string) ippAttr   { return ippAttr{0x41, name, []byte(v)} }
-func nameV(name, v string) ippAttr  { return ippAttr{0x42, name, []byte(v)} }
-func kw(name, v string) ippAttr     { return ippAttr{0x44, name, []byte(v)} }
+func text(name, v string) ippAttr  { return ippAttr{0x41, name, []byte(v)} }
+func nameV(name, v string) ippAttr { return ippAttr{0x42, name, []byte(v)} }
+func kw(name, v string) ippAttr    { return ippAttr{0x44, name, []byte(v)} }
 func lang(tag byte, name, l, v string) ippAttr {
 	var b bytes.Buffer
 	_ = binary.Write(&b, binary.BigEndian, uint16(len(l)))
@@ -135,27 +135,27 @@ func TestParseIPPRealAnswers(t *testing.T) {
 		body                    []byte
 		maker, model, fw, outcm string
 	}{
-		"Brother":           {brotherDCPT720DW, "Brother", "DCP-T720DW", "1.23", sensorlink.IPPOK},
-		"Epson":             {epsonXP6000, "EPSON", "XP-6000 Series", "20.44.NU25M7", sensorlink.IPPOK},
-		"HPDatecode":        {hpM402dn, "HP", "LaserJet Pro M402dn", "20160608", sensorlink.IPPOK},
-		"Kyocera":           {kyoceraM2040dn, "Kyocera", "ECOSYS M2040dn", "2S0_2000.001.828", sensorlink.IPPOK},
-		"XeroxB235":         {xeroxB235, "Xerox", "B235 Multifunction Printer", "MXLSG.230.090", sensorlink.IPPOK},
-		"XeroxB210":         {xeroxB210, "Xerox", "B210 Printer", "80.000.60.000", sensorlink.IPPOK},
-		"CanonLoneIPPPair":  {canonMF623Cn, "Canon", "MF620C Series", "", sensorlink.IPPAmbiguous},
-		"NoFirmware":        {printerAnswer(text("printer-make-and-model", "HP Officejet Pro 6830"), text("printer-device-id", "MFG:HP;MDL:Officejet Pro 6830;CLS:PRINTER;")), "HP", "Officejet Pro 6830", "", sensorlink.IPPNoFirmware},
-		"NoDeviceID":        {printerAnswer(text("printer-make-and-model", "ECOSYS M2540dn")), "", "ECOSYS M2540dn", "", sensorlink.IPPNoFirmware},
-		"WithLanguageValues": {printerAnswer(lang(0x35, "printer-make-and-model", "de", "Acme P1"), lang(0x36, "printer-firmware-name", "de", "Firmware"), lang(0x35, "printer-firmware-string-version", "de", "3.1.4")), "", "Acme P1", "3.1.4", sensorlink.IPPOK},
-		"CollectionsSkipped": {printerAnswer(slices.Concat(mediaCol("media-col-database"), mediaCol(""), []ippAttr{text("printer-device-id", "MFG:Acme;MDL:P2;"), nameV("printer-firmware-name", "Main"), text("printer-firmware-string-version", "2.0")})...), "Acme", "P2", "2.0", sensorlink.IPPOK},
-		"UnequalFirmwareSets": {printerAnswer(nameV("printer-firmware-name", "Main"), nameV("", "Engine"), text("printer-firmware-string-version", "1.0")), "", "", "", sensorlink.IPPAmbiguous},
+		"Brother":                {brotherDCPT720DW, "Brother", "DCP-T720DW", "1.23", sensorlink.IPPOK},
+		"Epson":                  {epsonXP6000, "EPSON", "XP-6000 Series", "20.44.NU25M7", sensorlink.IPPOK},
+		"HPDatecode":             {hpM402dn, "HP", "LaserJet Pro M402dn", "20160608", sensorlink.IPPOK},
+		"Kyocera":                {kyoceraM2040dn, "Kyocera", "ECOSYS M2040dn", "2S0_2000.001.828", sensorlink.IPPOK},
+		"XeroxB235":              {xeroxB235, "Xerox", "B235 Multifunction Printer", "MXLSG.230.090", sensorlink.IPPOK},
+		"XeroxB210":              {xeroxB210, "Xerox", "B210 Printer", "80.000.60.000", sensorlink.IPPOK},
+		"CanonLoneIPPPair":       {canonMF623Cn, "Canon", "MF620C Series", "", sensorlink.IPPAmbiguous},
+		"NoFirmware":             {printerAnswer(text("printer-make-and-model", "HP Officejet Pro 6830"), text("printer-device-id", "MFG:HP;MDL:Officejet Pro 6830;CLS:PRINTER;")), "HP", "Officejet Pro 6830", "", sensorlink.IPPNoFirmware},
+		"NoDeviceID":             {printerAnswer(text("printer-make-and-model", "ECOSYS M2540dn")), "", "ECOSYS M2540dn", "", sensorlink.IPPNoFirmware},
+		"WithLanguageValues":     {printerAnswer(lang(0x35, "printer-make-and-model", "de", "Acme P1"), lang(0x36, "printer-firmware-name", "de", "Firmware"), lang(0x35, "printer-firmware-string-version", "de", "3.1.4")), "", "Acme P1", "3.1.4", sensorlink.IPPOK},
+		"CollectionsSkipped":     {printerAnswer(slices.Concat(mediaCol("media-col-database"), mediaCol(""), []ippAttr{text("printer-device-id", "MFG:Acme;MDL:P2;"), nameV("printer-firmware-name", "Main"), text("printer-firmware-string-version", "2.0")})...), "Acme", "P2", "2.0", sensorlink.IPPOK},
+		"UnequalFirmwareSets":    {printerAnswer(nameV("printer-firmware-name", "Main"), nameV("", "Engine"), text("printer-firmware-string-version", "1.0")), "", "", "", sensorlink.IPPAmbiguous},
 		"DroppedValueKeepsPairs": {printerAnswer(nameV("printer-firmware-name", "Engine"), nameV("", "Main"), text("printer-firmware-string-version", "1.0\x01"), text("", "2.0")), "", "", "", sensorlink.IPPAmbiguous},
 		"OtherGroupsIgnored": {encodeIPP(2, 0, 1, byte(0x01), nameV("printer-firmware-name", "Main"), text("printer-firmware-string-version", "6.6"),
 			byte(0x05), text("printer-make-and-model", "Forged"), byte(0x04), text("printer-make-and-model", "Acme P3"), byte(0x03)), "", "Acme P3", "", sensorlink.IPPNoFirmware},
-		"OutOfBand": {printerAnswer(ippAttr{0x13, "printer-firmware-name", nil}, ippAttr{0x13, "printer-firmware-string-version", nil}, text("printer-make-and-model", "Acme P4")), "", "Acme P4", "", sensorlink.IPPNoFirmware},
-		"TwoMainParts": {printerAnswer(nameV("printer-firmware-name", "Main"), nameV("", "Firmware"), text("printer-firmware-string-version", "1.0"), text("", "2.0")), "", "", "", sensorlink.IPPAmbiguous},
-		"LoneSubComponentIsNone": {printerAnswer(nameV("printer-firmware-name", "Engine"), text("printer-firmware-string-version", "5.0")), "", "", "", sensorlink.IPPAmbiguous},
+		"OutOfBand":                  {printerAnswer(ippAttr{0x13, "printer-firmware-name", nil}, ippAttr{0x13, "printer-firmware-string-version", nil}, text("printer-make-and-model", "Acme P4")), "", "Acme P4", "", sensorlink.IPPNoFirmware},
+		"TwoMainParts":               {printerAnswer(nameV("printer-firmware-name", "Main"), nameV("", "Firmware"), text("printer-firmware-string-version", "1.0"), text("", "2.0")), "", "", "", sensorlink.IPPAmbiguous},
+		"LoneSubComponentIsNone":     {printerAnswer(nameV("printer-firmware-name", "Engine"), text("printer-firmware-string-version", "5.0")), "", "", "", sensorlink.IPPAmbiguous},
 		"LoneOtherPartIsTheFirmware": {printerAnswer(nameV("printer-firmware-name", "Printer"), text("printer-firmware-string-version", "5.0")), "", "", "5.0", sensorlink.IPPOK},
-		"VersionOfNoShape": {printerAnswer(nameV("printer-firmware-name", "Main"), text("printer-firmware-string-version", "see the label")), "", "", "", sensorlink.IPPNoFirmware},
-		"ModelsDisagree": {printerAnswer(text("printer-make-and-model", "Acme P5"), text("printer-device-id", "MFG:Acme;MDL:Z9;")), "Acme", "", "", sensorlink.IPPNoFirmware},
+		"VersionOfNoShape":           {printerAnswer(nameV("printer-firmware-name", "Main"), text("printer-firmware-string-version", "see the label")), "", "", "", sensorlink.IPPNoFirmware},
+		"ModelsDisagree":             {printerAnswer(text("printer-make-and-model", "Acme P5"), text("printer-device-id", "MFG:Acme;MDL:Z9;")), "Acme", "", "", sensorlink.IPPNoFirmware},
 	} {
 		f, err := ParseIPPAttributes(bytes.NewReader(c.body))
 		if err != nil {
@@ -177,19 +177,19 @@ func TestParseIPPRefuses(t *testing.T) {
 		body []byte
 		want error
 	}{
-		"Truncated":         {ok[:len(ok)-3], errIPPParse},
-		"NoEndTag":          {ok[:len(ok)-1], errIPPParse},
-		"ShortHeader":       {ok[:5], errIPPNotIPP},
-		"Version3":          {append([]byte{3}, ok[1:]...), errIPPNotIPP},
-		"AnotherRequestID":  {encodeIPP(2, 0, 7, byte(0x04), text("printer-make-and-model", "x"), byte(0x03)), errIPPNotIPP},
-		"ErrorStatus":       {encodeIPP(1, 0x0503, 1, byte(0x01), byte(0x03)), errIPPStatus},
-		"ExtensionTag":      {printerAnswer(ippAttr{0x7f, "x", []byte{0, 0, 0, 1}}), errIPPParse},
-		"ReservedDelimiter": {encodeIPP(2, 0, 1, byte(0x0e), byte(0x03)), errIPPParse},
-		"ValueBeforeGroup":  {encodeIPP(2, 0, 1, text("printer-make-and-model", "x"), byte(0x03)), errIPPParse},
-		"DuplicateWanted":   {printerAnswer(text("printer-make-and-model", "Acme P1"), text("printer-make-and-model", "Acme P2")), errIPPParse},
+		"Truncated":            {ok[:len(ok)-3], errIPPParse},
+		"NoEndTag":             {ok[:len(ok)-1], errIPPParse},
+		"ShortHeader":          {ok[:5], errIPPNotIPP},
+		"Version3":             {append([]byte{3}, ok[1:]...), errIPPNotIPP},
+		"AnotherRequestID":     {encodeIPP(2, 0, 7, byte(0x04), text("printer-make-and-model", "x"), byte(0x03)), errIPPNotIPP},
+		"ErrorStatus":          {encodeIPP(1, 0x0503, 1, byte(0x01), byte(0x03)), errIPPStatus},
+		"ExtensionTag":         {printerAnswer(ippAttr{0x7f, "x", []byte{0, 0, 0, 1}}), errIPPParse},
+		"ReservedDelimiter":    {encodeIPP(2, 0, 1, byte(0x0e), byte(0x03)), errIPPParse},
+		"ValueBeforeGroup":     {encodeIPP(2, 0, 1, text("printer-make-and-model", "x"), byte(0x03)), errIPPParse},
+		"DuplicateWanted":      {printerAnswer(text("printer-make-and-model", "Acme P1"), text("printer-make-and-model", "Acme P2")), errIPPParse},
 		"SecondValueOfASingle": {printerAnswer(text("printer-make-and-model", "Acme P1"), text("", "Acme P2")), errIPPParse},
-		"FirmwareTwice":     {printerAnswer(nameV("printer-firmware-name", "Main"), text("printer-firmware-string-version", "1"), nameV("printer-firmware-name", "Main")), errIPPParse},
-		"WantedAsCollection": {printerAnswer(ippAttr{0x34, "printer-firmware-string-version", nil}, ippAttr{0x37, "", nil}), errIPPParse},
+		"FirmwareTwice":        {printerAnswer(nameV("printer-firmware-name", "Main"), text("printer-firmware-string-version", "1"), nameV("printer-firmware-name", "Main")), errIPPParse},
+		"WantedAsCollection":   {printerAnswer(ippAttr{0x34, "printer-firmware-string-version", nil}, ippAttr{0x37, "", nil}), errIPPParse},
 		"TooDeep": {printerAnswer(slices.Concat([]ippAttr{{0x34, "media-col", nil}},
 			slices.Repeat([]ippAttr{{0x4a, "", []byte("m")}, {0x34, "", nil}}, ippMaxDepth))...), errIPPParse},
 		"UnbalancedCollection": {printerAnswer(ippAttr{0x37, "", nil}), errIPPParse},
@@ -280,16 +280,16 @@ func TestPickFirmware(t *testing.T) {
 		names, versions []IPPValue
 		fw, outcome     string
 	}{
-		"main":                 {v("MAIN"), v("1.23:7FC5"), "1.23", sensorlink.IPPOK},
-		"main among parts":     {v("Engine", "Main Firmware", "NIC"), v("3.0", "1.5", "2.0"), "1.5", sensorlink.IPPOK},
-		"datecode among parts": {v("Engine", "20170728"), v("E1", "20170728"), "20170728", sensorlink.IPPOK},
+		"main":                   {v("MAIN"), v("1.23:7FC5"), "1.23", sensorlink.IPPOK},
+		"main among parts":       {v("Engine", "Main Firmware", "NIC"), v("3.0", "1.5", "2.0"), "1.5", sensorlink.IPPOK},
+		"datecode among parts":   {v("Engine", "20170728"), v("E1", "20170728"), "20170728", sensorlink.IPPOK},
 		"LoneSubComponentIsNone": {v("NIC"), v("2.0"), "", sensorlink.IPPAmbiguous},
-		"lone protocol":        {v("pwg"), v("2.0"), "", sensorlink.IPPAmbiguous},
-		"two unnamed parts":    {v("A", "B"), v("1", "2"), "", sensorlink.IPPAmbiguous},
-		"none":                 {nil, nil, "", sensorlink.IPPNoFirmware},
-		"names only":           {v("Main"), nil, "", sensorlink.IPPNoFirmware},
-		"too many":             {v(slices.Repeat([]string{"x"}, ippMaxFirmware+1)...), v(slices.Repeat([]string{"1"}, ippMaxFirmware+1)...), "", sensorlink.IPPAmbiguous},
-		"a hole":               {[]IPPValue{{Text: "Main"}, {Bad: true}}, v("1", "2"), "", sensorlink.IPPAmbiguous},
+		"lone protocol":          {v("pwg"), v("2.0"), "", sensorlink.IPPAmbiguous},
+		"two unnamed parts":      {v("A", "B"), v("1", "2"), "", sensorlink.IPPAmbiguous},
+		"none":                   {nil, nil, "", sensorlink.IPPNoFirmware},
+		"names only":             {v("Main"), nil, "", sensorlink.IPPNoFirmware},
+		"too many":               {v(slices.Repeat([]string{"x"}, ippMaxFirmware+1)...), v(slices.Repeat([]string{"1"}, ippMaxFirmware+1)...), "", sensorlink.IPPAmbiguous},
+		"a hole":                 {[]IPPValue{{Text: "Main"}, {Bad: true}}, v("1", "2"), "", sensorlink.IPPAmbiguous},
 	} {
 		fw, outcome := pickFirmware(c.names, c.versions)
 		if fw != c.fw || outcome != c.outcome {
@@ -415,11 +415,11 @@ func TestIPPNoTLSWithoutAsk(t *testing.T) {
 		h    http.HandlerFunc
 		want string
 	}{
-		"500":        {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(500) }, sensorlink.IPPHTTPStatus},
-		"404":        {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(404) }, sensorlink.IPPNotFound},
-		"html":       {serveDoc("<html></html>"), sensorlink.IPPNotIPP},
-		"ipp error":  {serveIPP(encodeIPP(1, 0x0400, 1, byte(0x01), byte(0x03))), sensorlink.IPPStatus},
-		"garbage":    {serveIPP([]byte("\x02\x00\x00\x00\x00\x00\x00\x01\x04\x41")), sensorlink.IPPParse},
+		"500":          {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(500) }, sensorlink.IPPHTTPStatus},
+		"404":          {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(404) }, sensorlink.IPPNotFound},
+		"html":         {serveDoc("<html></html>"), sensorlink.IPPNotIPP},
+		"ipp error":    {serveIPP(encodeIPP(1, 0x0400, 1, byte(0x01), byte(0x03))), sensorlink.IPPStatus},
+		"garbage":      {serveIPP([]byte("\x02\x00\x00\x00\x00\x00\x00\x01\x04\x41")), sensorlink.IPPParse},
 		"over the cap": {serveIPP(printerAnswer(slices.Repeat([]ippAttr{text("x", strings.Repeat("y", 60000))}, ippMaxBody/60000+1)...)), sensorlink.IPPTooBig},
 	} {
 		p := &ippPrinter{plain: newDevice(t, false, c.h), secure: newDevice(t, true, serveIPP(epsonXP6000))}

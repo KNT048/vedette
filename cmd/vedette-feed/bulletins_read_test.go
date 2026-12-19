@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,7 +62,7 @@ func TestCodeReaderReadsThePagesShapes(t *testing.T) {
 			[]string{"CVE-2026-90102 6.49.14 affected"}, ""},
 		{"an affected bound naming the fixed releases", notices, "c",
 			"CVE-2026-90103\nAffected Versions\nRouterOS versions prior to 6.49.18 and 7.18.\nRecommended Actions\nUpdate RouterOS - Upgrade to 6.49.18, 7.18, or a newer version to patch the vulnerability.\n",
-			[]string{"CVE-2026-90103 6.49.18 affected [prior to 6.49.18 and 7.18]", "CVE-2026-90103 7.18 affected [prior to 6.49.18 and 7.18]"}, ""},
+			[]string{"CVE-2026-90103 6.49.18 affected", "CVE-2026-90103 7.18 affected"}, ""},
 		{"a bound alone is the fix", notices, "d",
 			"CVE-2026-90104\nWho is affected: RouterOS versions before 7.21 (including RouterOS 6), on devices that use more than one CA.\nCurrent status: RouterOS 7.21 introduced the ability to limit which CA each service trusts.\n",
 			[]string{"CVE-2026-90104 7.21 affected [before 7.21]"}, ""},
@@ -96,7 +97,7 @@ func TestCodeReaderReadsThePagesShapes(t *testing.T) {
 		{"a changelog's lines under its heading", changelog, "7.25.3",
 			"What's new in 7.25.3 (2026-12-07):\n*) console - fix print (introduced in v7.24);\n*) system - improve security measures (includes CVE-2026-90121, CVE-2026-90122);\n*) user - improve failed login delay logic (CVE-2026-90123);\n",
 			[]string{"CVE-2026-90121 7.25.3 fixed", "CVE-2026-90122 7.25.3 fixed", "CVE-2026-90123 7.25.3 fixed"}, ""},
-		{"a changelog of several releases", notices, "l",
+		{"a changelog of several releases", changelog, "6.49.16",
 			"6.49.16 (2025-Jan-10):\n*) smb - fix crash (CVE-2026-90131);\n6.49.15 (2024-Dec-02):\n*) www - improved stability (CVE-2026-90132);\n",
 			[]string{"CVE-2026-90131 6.49.16 fixed", "CVE-2026-90132 6.49.15 fixed"}, ""},
 		{"a changelog without its heading: the page's own release", changelog, "7.20.1",
@@ -158,7 +159,8 @@ func TestBulletinsReadReadsEachTextOnce(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	srcs := readSources(t)
-	savedText(t, dir, "mikrotik-notices", "cve-2026-90011", "2026-11-03", noticeText)
+	savedText(t, dir, "mikrotik-notices", "cve-2026-90011", "2026-11-03", "CVE-2026-90011\nAn example flaw in RouterOS.\nv7 stable - fixed, since 7.25.1\n"+
+		"v7 long-term - fixed, since 7.24.6\nv7 development - fixed, since 7.26beta5\n")
 	savedText(t, dir, "mikrotik-notices", "no-cve", "2026-12-01", "A notice that names no CVE.\n")
 	savedText(t, dir, "mikrotik-changelog", "7.25.3", "2026-12-07", "What's new in 7.25.3 (2026-12-07):\n*) system - improve stability (includes CVE-2026-90031);\n")
 	// a page a model read before the reader was code: read again
@@ -180,11 +182,11 @@ func TestBulletinsReadReadsEachTextOnce(t *testing.T) {
 		}
 		return out.String()
 	}
-	if out := run(); !strings.Contains(out, "3 pages read (6 statements, 0 with a CVE it found no fix for); 0 unchanged since their reading; 1 name no CVE") {
+	if out := run(); !strings.Contains(out, "3 pages read (5 statements, 0 with a CVE it found no fix for); 0 unchanged since their reading; 1 name no CVE") {
 		t.Fatalf("first run:\n%s", out)
 	}
 	got, err := readReading(dir, savedPage{source: "mikrotik-notices", id: "cve-2026-90011"})
-	if err != nil || got.Model != crReader || got.Tokens != nil || got.USD != 0 || got.ReadAt != "2026-12-19T09:00:00Z" || len(got.Statements) != 4 {
+	if err != nil || got.Model != crReader || got.Tokens != nil || got.USD != 0 || got.ReadAt != "2026-12-19T09:00:00Z" || len(got.Statements) != 3 {
 		t.Fatalf("reading %+v, %v", got, err)
 	}
 	if out := run(); !strings.Contains(out, "0 pages read (0 statements, 0 with a CVE it found no fix for); 3 unchanged since their reading") {
@@ -206,5 +208,119 @@ func TestBulletinsReadFlags(t *testing.T) {
 	}
 	if err := runBulletinsRead(t.Context(), []string{"--dir", t.TempDir()}, &out, &errOut); err != nil {
 		t.Fatalf("an empty directory: %v", err)
+	}
+}
+
+// readLines is the statements readPage gives a page of a source, as stLine writes them, and its note.
+func readLines(src bulletinSource, id, text string) ([]string, string) {
+	rd := readPage(src, savedPage{source: src.ID, id: id, text: text})
+	var got []string
+	for _, s := range rd.Statements {
+		got = append(got, stLine(s))
+	}
+	return got, rd.Note
+}
+
+// When the page does not say plainly which release fixes which CVE, the reader states no fix: the CVE goes to the note, and the
+// review, so a person reads the page. A wrong fixed release could close a real finding on a box.
+func TestCodeReaderGivesNoFixWhenUnsure(t *testing.T) {
+	t.Parallel()
+	srcs := readSources(t)
+	notices, changelog := srcs[0], srcs[1]
+	cases := []struct {
+		name string
+		src  bulletinSource
+		id   string
+		text string
+		want []string
+	}{
+		{"an affected release line is no heading", notices, "a", "Affected version: 7.15.2\nCVE-2026-90201 is a flaw in hotspot.\n", nil},
+		{"a not-affected release line is no heading", notices, "b", "Not affected: 7.1.2\nCVE-2026-90202 is a flaw in hotspot.\n", nil},
+		{"a notice's dated release line is no changelog heading", notices, "c", "7.15.2 (2026-01-10)\nCVE-2026-90203 is a flaw in hotspot.\n", nil},
+		{"a changelog line after a section that is no release's", changelog, "7.16",
+			"What's new in 7.16 (2026-01-01):\n*) hotspot - fix a crash (CVE-2026-90211);\nCredits\n- thanks to a researcher for CVE-2026-90212;\n",
+			[]string{"CVE-2026-90211 7.16 fixed"}},
+		{"a changelog line that reverts a fix", changelog, "7.16.1",
+			"What's new in 7.16.1 (2026-01-05):\n*) ssh - revert the fix for CVE-2026-90213;\n*) www - the fix for CVE-2026-90214 is incomplete;\n", nil},
+		{"two CVEs, each with its own fix", notices, "d", "CVE-2026-90301 is fixed in 7.5 and CVE-2026-90302 is fixed in 7.6.\n",
+			[]string{"CVE-2026-90301 7.5 affected", "CVE-2026-90302 7.6 affected"}},
+		{"two CVEs, two fixes, respectively", notices, "e", "CVE-2026-90301 and CVE-2026-90302 are fixed in 7.5 and 7.6 respectively.\n", nil},
+		{"two CVEs, two fixes, no pairing", notices, "f", "CVE-2026-90301 and CVE-2026-90302 are fixed in 7.5 and 7.6.\n", nil},
+		{"two CVEs, one fix", notices, "g", "CVE-2026-90301 and CVE-2026-90302 are fixed in 7.5.\n",
+			[]string{"CVE-2026-90301 7.5 affected", "CVE-2026-90302 7.5 affected"}},
+		{"an unaffected bound", notices, "h", "CVE-2026-90401\nAffected: versions 7.0 through 7.15. Versions prior to 7.0 are not affected.\n", nil},
+		{"a bound with no fix yet", notices, "i", "CVE-2026-90402\nNo fix yet for versions below 7.30 which are affected.\n", nil},
+		{"a bound with no affected word", notices, "j", "CVE-2026-90403\nThe feature was added in versions before 7.30.\n", nil},
+		{"not fixed, and a fix not out yet", notices, "k", "CVE-2026-90404\nThis was not fixed in 7.12 and remains open. Update to 7.13 when available.\n", nil},
+		{"a fix that will be released", notices, "l", "CVE-2026-90405\nThe issue is addressed in 7.31, which will be released next month.\n", nil},
+		{"no fix until a release", notices, "m", "CVE-2026-90406\nThere is no workaround until upgrading to 7.32.\n", nil},
+		{"a general sentence after another CVE's block", notices, "n",
+			"CVE-2026-90501\nA flaw.\nCVE-2026-90502\nAnother flaw.\nUpgrade to 7.24.3 to get the latest features.\n", nil},
+		{"another component's release", notices, "o",
+			"CVE-2026-90601\nFixed in RouterOS 7.5. The Winbox app is fixed in 3.41. Firmware upgrade to 7.9 required. Upgrade to Winbox 4.1.\n",
+			[]string{"CVE-2026-90601 7.5 affected"}},
+		{"another product's bound", notices, "p", "CVE-2026-90602\nWinbox versions before 3.41 are affected.\n", nil},
+	}
+	for _, c := range cases {
+		got, note := readLines(c.src, c.id, c.text)
+		if strings.Join(got, "\n") != strings.Join(c.want, "\n") {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+		for _, cve := range cvesIn(c.text) {
+			if !slices.ContainsFunc(got, func(l string) bool { return strings.HasPrefix(l, cve+" ") }) && !strings.Contains(note, cve) {
+				t.Errorf("%s: %s has no statement and is not in the note %q", c.name, cve, note)
+			}
+		}
+	}
+}
+
+// Trimmed real pages (the lines that state the fixes, the prose between them cut): what the reader gives on each is what a person
+// reads on the page.
+func TestCodeReaderOnTrimmedRealPages(t *testing.T) {
+	t.Parallel()
+	srcs, err := loadBulletinSources("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	notices, changelog := srcs[0], srcs[1]
+	cases := []struct {
+		name string
+		src  bulletinSource
+		id   string
+		text string
+		want []string
+		note string
+	}{
+		{"a RouterOS changelog", changelog, "7.24.8",
+			"What's new in 7.24.8 (2026-12-07):\n*) bgp - fix route reflectors setting ORIGINATOR_ID to their own router ID;\n" +
+				"*) console - fix \"print detail follow\" output (introduced in v7.24);\n" +
+				"*) system - improve security measures (includes CVE-2026-99362, CVE-2026-99744, CVE-2026-139281);\n",
+			[]string{"CVE-2026-99362 7.24.8 fixed", "CVE-2026-99744 7.24.8 fixed", "CVE-2026-139281 7.24.8 fixed"}, ""},
+		{"a notice with a fix status per line", notices, "cve-2026-84411",
+			"CVE-2026-84411\nWho is affected: RouterOS versions before 7.24 (including RouterOS v6), on devices where the web interface is reachable by the attacker.\n" +
+				"Who is not affected: Devices already running RouterOS 7.24 or later. This issue is fixed in 7.24, so users on older versions should upgrade to the current stable release.\n" +
+				"Fix status:\nv7 stable - fixed, since 7.24\nv7 long-term - fixed, since 7.23.8\nv6 stable / long-term - fixed, since 6.49.23\n",
+			[]string{"CVE-2026-84411 7.24 affected [before 7.24]", "CVE-2026-84411 7.23.8 affected", "CVE-2026-84411 6.49.23 affected"}, ""},
+		{"a notice that states only an affected bound", notices, "cve-2025-42611",
+			"CVE-2025-42611\nWho is affected: RouterOS versions before 7.21 (including RouterOS 6), on devices that use more than one CA certificate with certificate-verified services.\n",
+			[]string{"CVE-2025-42611 7.21 affected [before 7.21]"}, ""},
+		{"a notice with no fixed release", notices, "cve-2024-54952",
+			"CVE-2024-54952\nUsers are advised to upgrade to the latest RouterOS 7.x stable release to address this vulnerability.\n",
+			nil, "no fixed release read for CVE-2024-54952"},
+		{"a notice of six CVEs", notices, "september-2026-vulnerability",
+			"September 2026 vulnerability\nFix is included in:\n7.25 beta 3\n7.24.2\n7.23.4\n6.49.21\n" +
+				"Important: the fix for one of the issues (CVE-2026-67278, forged certificates and SSH host keys) in 7.24.2 and 7.23.4 was found to be incomplete. The complete fix is included in 7.24.3 (stable) and 7.23.6 (long-term). RouterOS 6 is not affected by this particular issue.\n" +
+				"CVE-2026-67279 - SSH. Fixed in 7.24.2, 7.23.4 and 6.49.21.\n" +
+				"CVE-2026-67281 - WebFig. Affects RouterOS 7.20 and newer only, RouterOS 6 is not affected. Fixed in 7.24.2 and 7.23.4.\n" +
+				"CVE-2026-67278 - Certificates. Affects RouterOS 7 only. Fixed in 7.24.3 and 7.23.6 (the fix in 7.24.2 / 7.23.4 was incomplete).\n" +
+				"If your router is on 7.24.3, 7.23.6, 6.49.21 or any later release, all of the above are fixed.\n",
+			[]string{"CVE-2026-67278 7.24.3 affected", "CVE-2026-67278 7.23.6 affected", "CVE-2026-67279 7.24.2 affected", "CVE-2026-67279 7.23.4 affected",
+				"CVE-2026-67279 6.49.21 affected", "CVE-2026-67281 7.24.2 affected", "CVE-2026-67281 7.23.4 affected"}, ""},
+	}
+	for _, c := range cases {
+		got, note := readLines(c.src, c.id, c.text)
+		if strings.Join(got, "\n") != strings.Join(c.want, "\n") || note != c.note {
+			t.Errorf("%s:\n got %q note %q\nwant %q note %q", c.name, got, note, c.want, c.note)
+		}
 	}
 }

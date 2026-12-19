@@ -471,9 +471,9 @@ type checkState struct {
 	mu     sync.Mutex
 	run    *CheckRun
 	unread map[string]time.Time // check keys whose pages could not be read, when (the next check tries again)
-	rq     researchQueue
+	rq     researchQueue        // the research worker's queue (researchqueue.go)
 	// adopted: adoptStanding ran since the start (dueUnits)
-	adopted atomic.Bool // the research worker's queue (researchqueue.go)
+	adopted atomic.Bool
 	// lines is the release lines of the last dueUnits and how many have an answer (CheckRun.LinesTotal, LinesDone)
 	lines struct{ total, done int }
 	// due is the lines a finding the AI's reading opened stands on whose reading is due again (the record changed, or the page was not

@@ -320,3 +320,24 @@ func TestOpenAIHeadersLateIsNotIdle(t *testing.T) { //nolint:paralleltest // set
 		t.Fatalf("%+v %v", resp, err)
 	}
 }
+
+// A rate-limit or key error a gateway sends as the stream's first event (no answer began) is a refusal before any answer, not a started
+// (paid) answer; the same error after part of the answer is.
+func TestAnErrorEventBeforeAnyAnswerIsNotStarted(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{
+		events(`{"error":{"code":"rate_limit_exceeded","message":"slow down"}}`),
+		events(`{"error":{"code":401,"message":"invalid api key"}}`),
+	} {
+		srv := sse(t, body, "text/event-stream", nil)
+		_, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq)
+		if err == nil || Started(err) {
+			t.Errorf("an error event before any answer: %v, started %v", err, Started(err))
+		}
+	}
+	srv := sse(t, events(`{"choices":[{"index":0,"delta":{"content":"Part of the answer"}}]}`)+events(`{"error":{"code":"server_error","message":"overloaded"}}`),
+		"text/event-stream", nil)
+	if _, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq); err == nil || !Started(err) {
+		t.Errorf("an error event after part of the answer: %v, started %v", err, Started(err))
+	}
+}

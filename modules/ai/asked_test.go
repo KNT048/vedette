@@ -332,3 +332,22 @@ func TestAsked_AnAnswerCutMidStreamIsAPaidTry(t *testing.T) {
 		}
 	}
 }
+
+// A gateway's rate limit sent as the stream's first event (a 200 status, nothing of the answer: not started) is a refusal before any
+// answer: the question keeps no try and the job's background calls are held.
+func TestAsked_ARateLimitEventBeforeAnyAnswerHoldsTheJob(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrRateLimited, Status: 200})
+	q := planAsk("gateway-limit", "A", true)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+		t.Fatal("the gateway refused")
+	}
+	if st := askState(t, a, a.svc, q[0]); !st.Due || st.Known {
+		t.Fatalf("the question after the gateway's refusal: %+v, want due with no try", st)
+	}
+	a.fake.failWith("Claude", nil)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(planAsk("gateway-next", "A", true))); !errors.Is(err, ai.ErrAskHeld) {
+		t.Fatalf("a background call after the refusal: %v, want the job held", err)
+	}
+}

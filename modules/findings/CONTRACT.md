@@ -1007,6 +1007,26 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   package name and product and wins. `TestConfirmIdentity_*`. `TestMetadataIdentity_*` (synthetic vendor Acme),
   `TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched` (cmd/vedette: a vendor repository's database server package and its
   exploited CVE, end to end).
+- **P-9f A stated line whose first match found no CVE gets one AI check** (`firstmatch.go`). After a match pass, every line a device
+  or a person states (not an agent's program list, not a distribution's package, not a guess, not a Windows release; a version the
+  device or a person gave; no product the AI or a package's metadata chose) with no open finding and no unanswered question on it
+  (`silentLines`, at most 3 a device) is asked about (`AutoFirstMatch`, the same switch, readiness and identification share of the daily
+  reads as P-9) once per product and release line (`firstKey`: `productKey` and `releaseLine`, shared by every device with the pair;
+  ai ledger kind `first-match`, one print, so a pass, a restart or a feed update never asks again and a new version is one more
+  question; at most 25 lines a run, 5 a call; a line the identification of software placed is skipped). Sent: the line's maker,
+  product and version (device and account names, email addresses and user folders replaced, `scrubber`), its kind and the NVD names
+  it was compared under; the AI answers an NVD product name and the CVEs it believes affect the version (ai INV-4d). The box keeps the
+  name only when NVD's CPE dictionary has it (`content/cpenames`, every product name of the dictionary, embedded; exact or the one
+  loose spelling of the vendor's), stored per product and line in `fnd_first_check` (migration 0019, a new table so a rollback ignores
+  it): `linked`, or `compared` when it is a name the line was already compared under, `unknown`, `not_in_dictionary`. A linked name is
+  given to every line of the product (`identities.linkOf`, newest check of the product) as its chosen product (`Software.AIProduct`
+  `Linked`, method `ai`, weak): it only opens through `devMatch.aiGuard` exactly as P-9 (suspected, labelled, the summary says the AI
+  linked the product to the NVD name), it puts the name in the match scope so the older CVEs of it are read (feeds' old tier) and later
+  CVEs come through the normal match, and "Not this product" drops it for the line's name for good. Each named CVE is kept with what
+  the catalogue says (`listed`: its record names the product or the kept name, either spelling of a kind word, one maker whatever
+  its spelling; `not_held`; `other_product`, dropped): the AI never opens a finding itself, the normal match decides and what it cannot
+  goes to the research. `GET /findings/devices/{id}/first-match` (viewer) says per silent line: `waiting` (only while an AI can run),
+  `failed`, or the outcome with the name and the CVEs. No AI: nothing is asked and nothing is said. Tests: `TestFirstMatch_*`.
 - **P-10 Reported only for an older build.** A possible CVE whose rows are only the exact builds a third party tested
   (`third_party_tested_build`), every one older than the release the line runs (`testedBuilds`: `laterThan`, or an older release line by
   `lineOrder`; a range, a row that does not read or a list `undecidedRows` may have cut reads none), on no exploited list and with no exploitation signal the reporting window keeps it for (`CVERecordText.Kept`, feeds `Store.Kept`: an

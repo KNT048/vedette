@@ -16,3 +16,28 @@ func VerifyContent(msg, sig []byte, t Trust) error {
 	_, err := verifyMinisign(msg, sig, t)
 	return err
 }
+
+// VerifyFeedContent checks a detached minisign signature over msg, a feed file's statement (the research and identity feeds, the
+// OpenJDK, bulletin and advisory facts: each with a header of its own), with the release keys of t (active, backup) or one of its
+// feed keys (Trust.Feed). The feed key is the one the feed repository's daily workflow signs with; the release keys signed the feed
+// before it and may still. Nothing else is checked with the feed keys. The caps are VerifyContent's. A Trust with only feed keys is
+// enough (the feed tool checks what it signed with the public half alone).
+func VerifyFeedContent(msg, sig []byte, t Trust) error {
+	if err := t.validFeed(); err != nil {
+		return wrap(ErrNoTrustKeys, "%v", err)
+	}
+	release := len(t.Active.Key) == 32 || len(t.Backup.Key) == 32
+	if release {
+		if err := t.validate(); err != nil {
+			return wrap(ErrNoTrustKeys, "%v", err)
+		}
+	}
+	if !release && len(t.Feed) == 0 {
+		return wrap(ErrNoTrustKeys, "no key")
+	}
+	if len(sig) > MaxSigBytes {
+		return wrap(ErrTooLarge, "signature")
+	}
+	_, err := verifyMinisignKeys(msg, sig, t, false, t.Feed)
+	return err
+}

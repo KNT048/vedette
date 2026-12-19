@@ -18,3 +18,6 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdGQd2grAcfphVcDEkmEskS/5cKsE
 func embeddedKeys() (active, backup, cosign string, testOnly bool) {
 	return testMinisignActive, testMinisignBackup, testCosign, true
 }
+
+// embeddedFeedKeys: a test-key build has no feed key; its feed files are signed with the test release keys.
+func embeddedFeedKeys() []string { return nil }

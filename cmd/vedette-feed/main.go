@@ -41,10 +41,10 @@
 //
 // (bulletins_fetch.go: each source's index, then its new pages, politely and under caps) and their readings from
 //
-//	vedette-feed bulletins-read --dir DIR [--cap-usd 1]
+//	vedette-feed bulletins-read --dir DIR
 //
-// (bulletins_read.go: the project's reader on each page not read yet, under a hard cap of US$4 a run, the key from
-// ANTHROPIC_API_KEY only). Neither runs in the feed repository's workflow.
+// (bulletins_read.go: code that reads the fixed releases each page states per CVE, with no network and no model; a page whose
+// text was read before is not read again). Neither runs in the feed repository's workflow.
 //
 // With --advisories-dir DIR it also writes the facts of device makers' advisories (advisories.go: CSAF documents and bulletin pages
 // listing affected products) to --advisories-out (default: advisories.json next to --out) and their review to --advisories-summary,
@@ -56,6 +56,15 @@
 //
 // (advisories_fetch.go: each source's provider-metadata.json or directory, then its new documents, politely and under caps); a person
 // saves the others by hand.
+//
+// The feed repository's daily workflow then releases the result with no person in the loop:
+//
+//	vedette-feed review --base DIR --run DIR --out DIR --state DIR --summary FILE
+//	vedette-feed sign --dir DIR --pubkey KEY
+//	vedette-feed verify --dir DIR --pubkey KEY [--pubkey KEY ...]
+//
+// (review.go: deterministic checks, then a once-per-item trust review by the model that can only quarantine, under a daily cap of
+// US$2; sign.go: the feed key's signatures over each file's statement, and the box's own check of them).
 package main
 
 import (
@@ -104,8 +113,11 @@ var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--m
 	"[--bulletins-dir DIR --bulletins-summary FILE [--bulletins-out FILE] [--bulletins-sources FILE] [--kev FILE]] " +
 	"[--advisories-dir DIR --advisories-summary FILE --kev FILE [--advisories-out FILE] [--advisories-sources FILE] [--advisories-keep FILE]]\n" +
 	"       vedette-feed bulletins-fetch --dir DIR [--sources FILE] [--max-pages N] [--source ID]\n" +
-	"       vedette-feed bulletins-read --dir DIR [--sources FILE] [--cap-usd X] [--max-pages N]\n" +
-	"       vedette-feed advisories-fetch --dir DIR [--sources FILE] [--kev FILE] [--max-docs N] [--source ID]")
+	"       vedette-feed bulletins-read --dir DIR [--sources FILE]\n" +
+	"       vedette-feed advisories-fetch --dir DIR [--sources FILE] [--kev FILE] [--max-docs N] [--source ID]\n" +
+	"       vedette-feed review --base DIR --run DIR --out DIR --state DIR --summary FILE [--cap-usd X] [--approved-withdrawals FILE]\n" +
+	"       vedette-feed sign --dir DIR --pubkey KEY\n" +
+	"       vedette-feed verify --dir DIR --pubkey KEY [--pubkey KEY ...]")
 
 func newAggregator() *aggregator {
 	return &aggregator{read: evidence.NewReader(), cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4,
@@ -118,9 +130,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 		case "bulletins-fetch":
 			return runBulletinsFetch(ctx, args[1:], stdout, stderr)
 		case "bulletins-read":
-			return runBulletinsRead(ctx, args[1:], stdout, stderr, os.Getenv)
+			return runBulletinsRead(ctx, args[1:], stdout, stderr)
 		case "advisories-fetch":
 			return runAdvisoriesFetch(ctx, args[1:], stdout, stderr)
+		case "sign":
+			return runSign(args[1:], stdout, stderr, os.Getenv)
+		case "verify":
+			return runVerify(args[1:], stdout, stderr)
+		case "review":
+			return runReview(ctx, args[1:], stdout, stderr, os.Getenv)
 		}
 	}
 	if len(args) == 0 || args[0] != "aggregate" {

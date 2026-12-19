@@ -28,7 +28,7 @@ func writeReading(t *testing.T, dir, source, id string, stmts ...readStatement) 
 	if stmts == nil {
 		stmts = []readStatement{}
 	}
-	rd := pageReading{SHA256: m.SHA256, Model: brModel, ReadAt: "2026-12-19T09:00:00Z", Tokens: readingTokens{Input: 1000, Output: 100}, USD: 0.00015, Statements: stmts}
+	rd := pageReading{SHA256: m.SHA256, Model: crReader, ReadAt: "2026-12-19T09:00:00Z", Statements: stmts}
 	if err := saveReading(dir, savedPage{source: source, id: id}, rd); err != nil {
 		t.Fatal(err)
 	}
@@ -404,9 +404,9 @@ func TestPagesReadWithANoteComeFirstAndKeepTheirFacts(t *testing.T) {
 	if err := runBulletins(run, day, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	// the next reading was cut: the page is read again, its fact stays, and the review says so first
+	// the next reading finds no fix for the page's CVE: its fact stays, and the review says so first
 	m := mustMeta(t, filepath.Join(dir, n, "a.meta.json"))
-	rd := pageReading{SHA256: m.SHA256, Model: brModel, ReadAt: "2026-12-19T09:00:00Z", Note: "the answer was cut at the token limit", Statements: []readStatement{}}
+	rd := pageReading{SHA256: m.SHA256, Model: crReader, ReadAt: "2026-12-19T09:00:00Z", Note: "no fixed release read for CVE-2026-90011", Statements: []readStatement{}}
 	if err := saveReading(dir, savedPage{source: n, id: "a"}, rd); err != nil {
 		t.Fatal(err)
 	}
@@ -415,9 +415,9 @@ func TestPagesReadWithANoteComeFirstAndKeepTheirFacts(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := mustRead(t, run.summary)
-	at, nw := strings.Index(sum, "## Read again on the next run"), strings.Index(sum, "## New")
+	at, nw := strings.Index(sum, "## CVEs the reader found no fix for"), strings.Index(sum, "## New")
 	if f := readFacts(t, run.out); len(f.Facts) != 1 || f.Version != "2026.12.19.1" || at < 0 || at > nw ||
-		!strings.Contains(sum, "- vendor.example/mikrotik-notices/a: the answer was cut at the token limit") {
+		!strings.Contains(sum, "- vendor.example/mikrotik-notices/a: no fixed release read for CVE-2026-90011") {
 		t.Fatalf("facts %+v\n%s", f, sum)
 	}
 }

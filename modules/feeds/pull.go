@@ -20,6 +20,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/feedguard"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/winrel"
@@ -172,7 +173,9 @@ type pullPlan struct {
 	winRelUpd []winrel.Update  // windows-releases: the monthly updates of the pages read, replaced per release
 	hasWinRel bool
 
-	lines      []lineStatement // nodejs-security-wg: what the line source states, replaced whole (applyLines)
+	lines      []lineStatement   // nodejs-security-wg: what the line source states, replaced whole (applyLines)
+	guard      *feedguard.Ledger // a project feed's hold ledger to store with its lines (guard.go); nil: none
+	factsHash  string            // a project feed: the hash of the file and signature downloaded (factsHash)
 	hasLines   bool
 	support    []lineSupport // endoflife-date: the line support of the catalogue's products, replaced whole (applySupport)
 	releases   []releaseLine // endoflife-date: the release lines of every product it names by CPE, replaced whole (applyReleaseLines)
@@ -540,6 +543,9 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	if errors.Is(perr, errDistroWaits) || errors.Is(perr, errDistroNoDevice) { // No CISA list yet; no device needs it. Nothing to keep; the feed stays due
 		return src, 0, nil, nil
 	}
+	if perr == nil && p.hasLines && p.out.OK { // a project feed's release that would close too much (guard.go)
+		p.guard, perr = s.heldRelease(ctx, src, actor, p.out.CatalogVersion, p.factsHash, p.lines)
+	}
 	if perr != nil {
 		s.Log.WarnContext(ctx, "feed pull failed", "feed", src.ID, "name", src.Name, "error", perr) // the name too: an admin knows the feed by it
 		p = pullPlan{out: outcome{Err: userError(perr, src.URL), Copies: p.out.Copies}}             // what each copy of the CISA list said is kept
@@ -682,6 +688,11 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 			case p.hasLines: // findings matches the CVEs whose line statements changed
 				if rangesChanged, err = applyLines(ctx, tx, p.out.Finished, src.ID, p.lines); err != nil {
 					return err
+				}
+				if p.guard != nil { // the hold's ledger, with the statements it judged
+					if err := s.saveGuardLedger(ctx, tx, src.ID, *p.guard, p.out.Finished); err != nil {
+						return err
+					}
 				}
 				rangesFirst, catalogue = cur.LastSuccess == nil, len(rangesChanged) > 0 // most are CVEs on no exploited list
 			case p.hasSupport: // a line's support decides what a line a source does not list means: every device is matched again

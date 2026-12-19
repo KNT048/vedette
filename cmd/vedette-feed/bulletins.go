@@ -1,8 +1,8 @@
 package main
 
 // The vendor bulletins step of aggregate (--bulletins-dir): the facts file bulletins.json (core/bulletinfacts) made from the saved
-// pages (bulletins_store.go) and their readings (bulletins_read.go), with no network and no model: the same directory gives the same
-// file. The reader is never trusted. A statement becomes a fact only when its CVE id and every release it names stand as tokens of
+// pages (bulletins_store.go) and their readings by the code reader (bulletins_read.go), with no network and no model: the same
+// directory gives the same file. A reading by any other reader, or of another text, counts as not read yet. A statement becomes a fact only when its CVE id and every release it names stand as tokens of
 // their own on the page's text, its product is one of the source's (by the names the vendor writes it with), its fixed release reads
 // in the product's version scheme and is of a major release the product has (the changelog's own release, for a changelog), and its
 // status says the product is affected with a fixed release (or, for a changelog line, that the release fixes it). Everything else is listed in the summary as not shipped, with why.
@@ -71,7 +71,7 @@ type bReport struct {
 	texts                       map[string]string             // page address -> text, every saved page that names a CVE
 	vendors                     map[string]string             // source id -> vendor
 	unread                      []bUnread
-	notes                       []string // pages whose reading has a note (read again on the next run), and the note
+	notes                       []string // pages whose reading has a note (a CVE it found no fix for), and the note
 	waitingPages                []string
 	unsettled                   []string // pages waiting for a reading, or read with a note: they keep the current file's facts
 	conflicts                   []string
@@ -175,7 +175,7 @@ func (rep *bReport) collect(run bulletinsRun) ([]bulletinfacts.Fact, bool) {
 			case err != nil:
 				rep.errs = append(rep.errs, s.ID+"/"+p.id+".reading.json: "+err.Error())
 				continue
-			case rd.SHA256 != p.meta.SHA256:
+			case rd.SHA256 != p.meta.SHA256 || rd.Model != crReader: // not read yet by the code reader (bulletins-read)
 				rep.waiting++
 				rep.waitingPages = append(rep.waitingPages, p.meta.URL)
 				rep.unsettled = append(rep.unsettled, p.meta.URL)
@@ -362,7 +362,7 @@ func (rep *bReport) settle(facts []bulletinfacts.Fact) []bulletinfacts.Fact {
 }
 
 // carry adds to facts the current file's facts of pages that are saved but wait for a reading of their new text, or whose reading
-// is not whole (a note: it is read again on the next run).
+// has a note (a CVE the reader found no fix for).
 func (rep *bReport) carry(facts, old []bulletinfacts.Fact) []bulletinfacts.Fact {
 	if len(rep.unsettled) == 0 || len(old) == 0 {
 		return facts
@@ -711,7 +711,8 @@ func bulletinsSummary(r *bReport) string {
 			cell(r.version, 64), cell(orNone(r.oldVersion), 64), len(r.added), len(r.changed), len(r.withdrawn), len(r.facts))
 	}
 	if len(r.notes) > 0 {
-		w("## Read again on the next run\n\nThe reader's answer for these pages was not whole: their facts may be missing until a later run reads them again.\n\n")
+		w("## CVEs the reader found no fix for\n\nThese pages name a CVE the reader (bulletins_read.go) read no fixed release for: the current file's facts from them are kept. " +
+			"A page that does state a fix in words the reader does not know needs the reader taught them.\n\n")
 		for i, n := range r.notes {
 			if i == bShownPages {
 				w("- and %d more\n", len(r.notes)-i)

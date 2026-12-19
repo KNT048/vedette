@@ -56,6 +56,7 @@ func (s *Service) buildAdvisoryLines(ctx context.Context, src sourceRow, p pullP
 		return p, err
 	}
 	p.lines, p.hasLines = stmts, true
+	p.factsHash = factsHash(data, sig) // what the hold judges: the file as published, not this build's reading of it (guard.go)
 	p.out = outcome{OK: true, Bytes: len(data) + len(sig), CatalogVersion: version}
 	p.out.fill(st, len(stmts))
 	return p, nil

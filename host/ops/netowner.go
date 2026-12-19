@@ -133,6 +133,19 @@ func (o *Ops) refreshNetReads(ctx context.Context, withNM bool) {
 	}
 }
 
+// settleNetReads reads what a write of the host changed (NetworkManager's device list and the management profile) once, when
+// forgetOwners marked it. A command defers it before it takes spanMu, so it runs after the unlock: a slow nmcli never holds the lock.
+func (o *Ops) settleNetReads(ctx context.Context) {
+	if !o.netDirty.Load() {
+		return
+	}
+	if o.netPending() {
+		return // read again by the first tick after the change is confirmed or reverted
+	}
+	o.netDirty.Store(false)
+	o.refreshNetReads(ctx, true)
+}
+
 func (o *Ops) nmGen() int {
 	o.nmMemo.mu.Lock()
 	defer o.nmMemo.mu.Unlock()
@@ -149,12 +162,10 @@ func (o *Ops) lastNMProfile(card, uuid string) (NetplanMgmt, string, error) {
 	return m.cur, m.detail, m.err
 }
 
-// forgetOwners drops what the state reader remembers (after the host changed a card).
+// forgetOwners drops what the state reader remembers (after the host changed a card). It runs no program and may be called with
+// spanMu held: the answers of nmcli are marked stale and read again by settleNetReads (after the writer has let go) or the next tick.
 func (o *Ops) forgetOwners() {
-	// the management profile is read again now, not at the next tick (the owner is read by the look that follows a change)
-	ctx, cancel := context.WithTimeout(context.Background(), spanReadTimeout)
-	o.refreshNetReads(ctx, false)
-	cancel()
+	o.netDirty.Store(true)
 	o.roleMemo.mu.Lock()
 	o.roleMemo.at = time.Time{}
 	o.roleMemo.mu.Unlock()

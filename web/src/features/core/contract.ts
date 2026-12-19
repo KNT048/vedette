@@ -397,6 +397,7 @@ export const Managed = z.object({
     expected: sha256.describe('Digest of the recorded set (paths and hashes, never bytes): send it back'),
     found: sha256.describe('Digest of the files now: send it back'),
   }).nullable().describe('The network files that differ from the record; null when none does'),
+  dns_fixed: z.boolean().describe('The box\'s /etc/resolv.conf sets its DNS servers (an ifupdown box where neither resolvconf nor systemd-resolved applies the stanza\'s servers): a static change keeps them, so send the servers management.dns shows, or none (412 dns_not_settable otherwise)'),
 }).describe('What Vedette does with the box\'s own connection').meta({ id: 'NetworkManaged' }) // one shared schema: every route that answers the network page carries it
 export const RecordedRestoreBody = z.object({ expected: sha256, found: sha256 }).describe('The record and the files as the page showed them (managed.changed): a second tab cannot restore over newer files')
 export const RecordedKeepBody = z.object({ found: sha256 }).describe('The files as the page showed them (managed.changed.found)')

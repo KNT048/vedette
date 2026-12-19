@@ -977,6 +977,16 @@ func managementByTool(st api.NetState) bool {
 	return st.Management != nil && st.Management.State == api.NetManagementTool
 }
 
+// dnsFixed says whether the box's /etc/resolv.conf sets its DNS servers while a tool holds the management card (ifupdown with no
+// hook that applies the stanza's servers): a change keeps them, so a static setting names the servers the page shows, or none, and
+// the host is sent none (it keeps what the file gives).
+func dnsFixed(st api.NetState) bool {
+	return managementByTool(st) && st.Management.DNSFixed
+}
+
+// msgDNSFixed is the answer to other DNS servers on such a box.
+const msgDNSFixed = "On this box the file /etc/resolv.conf sets the DNS servers, so Vedette keeps them as they are. Leave the DNS servers as shown, or empty."
+
 // managementLeft says whether the box carries the leave marker (a test machine).
 func managementLeft(st api.NetState) bool {
 	return st.Management != nil && st.Management.State == api.NetManagementLeft
@@ -1196,9 +1206,18 @@ func (h *NetworkHandlers) CorePutCoreNetworkManagement(ctx context.Context, req 
 		if req.Prefix.Set {
 			prefix = refTo(req.Prefix.Value)
 		}
-		s, perr := checkStatic(req.Address.Value, prefix, req.Gateway.Value, req.DNS)
-		if perr != nil {
+		fixed := dnsFixed(st)
+		s, perr := checkStaticAddr(req.Address.Value, prefix, req.Gateway.Value)
+		switch {
+		case perr != nil:
 			return nil, perr
+		case fixed && len(req.DNS) > 0 && !slices.Equal(req.DNS, mgmtViewOf(st).DNS):
+			return nil, apierr.New(412, CodeDNSNotSettable, msgDNSFixed)
+		case !fixed:
+			if perr := checkDNS(req.DNS); perr != nil {
+				return nil, perr
+			}
+			s.DNS = req.DNS
 		}
 		if err := h.checkFree(ctx, st, s.Addr); err != nil {
 			return nil, err
@@ -1208,7 +1227,7 @@ func (h *NetworkHandlers) CorePutCoreNetworkManagement(ctx context.Context, req 
 		return nil, invalid("invalid_mode", "The mode must be dhcp or static.")
 	}
 	moves := !hadConfig || next.Mode != old.Mode || next.Address != old.Address || next.Gateway != old.Gateway
-	dnsMoves := hadConfig && next.Mode == api.NetModeStatic && !slices.Equal(next.DNS, old.DNS)
+	dnsMoves := hadConfig && next.Mode == api.NetModeStatic && !slices.Equal(next.DNS, old.DNS) && !dnsFixed(st)
 	if !moves && !dnsMoves {
 		return h.respond(ctx, false)
 	}

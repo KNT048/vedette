@@ -36,6 +36,8 @@ export interface NetStore {
 export interface ManagedMock {
   state: 'changeable' | 'recorded' | 'left' | 'none'; reason: string | null; detail: string | null; files: string[]
   record: { at: string; files: number; truncated: boolean; connection: boolean } | null
+  /** The box's /etc/resolv.conf sets its DNS servers (an ifupdown box with no resolver hook): a change keeps them. */
+  dns_fixed?: boolean
   changed: { files: { path: string; change: 'edited' | 'missing' | 'new'; restore: 'write_back' | 'remove' | 'keep' }[]; restorable: boolean; why: 'truncated' | 'runtime_differs' | 'no_connection' | 'keep_only' | 'left' | 'pending' | 'state' | null; expected: string; found: string } | null
 }
 export interface ManagementDriftMock {

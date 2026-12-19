@@ -755,7 +755,7 @@ func (o *Ops) runNetConfirm(ctx context.Context, rc *server.RunContext, a api.Ne
 		case err != nil:
 			return revert(api.CodeConfirmFailed, "The configuration could not be saved, so the previous network configuration was restored instead.")
 		}
-		if err := o.removeIn(trialLoc(p)); err != nil {
+		if err := o.removeTrial(p); err != nil {
 			o.log.ErrorContext(ctx, "confirm: could not remove the trial", "error", err.Error())
 		}
 		if err := o.deletePending(); err != nil {

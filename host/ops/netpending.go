@@ -298,7 +298,7 @@ func (o *Ops) recoverResumed(id string, p netPending, st pendState, overlay bool
 		if err != nil {
 			return
 		}
-		_ = o.removeIn(trialLoc(p))
+		_ = o.removeTrial(p)
 		_ = o.deletePending()
 		_ = c.Finish(api.StatusReverted, &api.RunError{Code: api.CodeRevertedByReboot, Message: "The box restarted before the change was confirmed, so it came back on the previous network configuration."})
 	default:
@@ -359,7 +359,7 @@ func (o *Ops) finishConfirmAtStart(p netPending) {
 	} else {
 		o.promoteConfirmedFile()
 	}
-	_ = o.removeIn(trialLoc(p))
+	_ = o.removeTrial(p)
 }
 
 // toolTrialOnDisk says whether a tool's trial is in /run (the note that goes with it may be unreadable).

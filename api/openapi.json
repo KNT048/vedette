@@ -211,6 +211,10 @@
               }
             ],
             "description": "The network files that differ from the record; null when none does"
+          },
+          "dns_fixed": {
+            "type": "boolean",
+            "description": "The box's /etc/resolv.conf sets its DNS servers (an ifupdown box where neither resolvconf nor systemd-resolved applies the stanza's servers): a static change keeps them, so send the servers management.dns shows, or none (412 dns_not_settable otherwise)"
           }
         },
         "required": [
@@ -219,7 +223,8 @@
           "detail",
           "files",
           "record",
-          "changed"
+          "changed",
+          "dns_fixed"
         ],
         "additionalProperties": false,
         "description": "What Vedette does with the box's own connection"

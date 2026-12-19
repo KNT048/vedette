@@ -362199,6 +362199,10 @@ func (s *NetworkManaged) encodeFields(e *jx.Encoder) {
 		s.Detail.Encode(e)
 	}
 	{
+		e.FieldStart("dns_fixed")
+		e.Bool(s.DNSFixed)
+	}
+	{
 		e.FieldStart("files")
 		e.ArrStart()
 		for _, elem := range s.Files {
@@ -362220,13 +362224,14 @@ func (s *NetworkManaged) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfNetworkManaged = [6]string{
+var jsonFieldsNameOfNetworkManaged = [7]string{
 	0: "changed",
 	1: "detail",
-	2: "files",
-	3: "reason",
-	4: "record",
-	5: "state",
+	2: "dns_fixed",
+	3: "files",
+	4: "reason",
+	5: "record",
+	6: "state",
 }
 
 // Decode decodes NetworkManaged from json.
@@ -362258,8 +362263,20 @@ func (s *NetworkManaged) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"detail\"")
 			}
-		case "files":
+		case "dns_fixed":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.DNSFixed = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"dns_fixed\"")
+			}
+		case "files":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Files = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -362279,7 +362296,7 @@ func (s *NetworkManaged) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"files\"")
 			}
 		case "reason":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Reason.Decode(d); err != nil {
 					return err
@@ -362289,7 +362306,7 @@ func (s *NetworkManaged) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "record":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Record.Decode(d); err != nil {
 					return err
@@ -362299,7 +362316,7 @@ func (s *NetworkManaged) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"record\"")
 			}
 		case "state":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -362318,7 +362335,7 @@ func (s *NetworkManaged) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

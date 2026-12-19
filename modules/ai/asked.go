@@ -652,10 +652,12 @@ func callOutcome(err error, res CallResult) askOutcome {
 		}
 		sent = true
 		switch {
-		case errors.Is(a.Err, provider.ErrRequest):
+		case errors.Is(a.Err, provider.ErrRequest) && !provider.Started(a.Err):
 			request = true
-		case a.Err == nil || !providerRefusal(a.Err):
-			paid = true // an answer, a timeout, a response that could not be read, the model's refusal: tokens may be spent
+		case a.Err == nil || !providerRefusal(a.Err) || provider.Started(a.Err):
+			// an answer, a timeout, a response that could not be read, the model's refusal, an answer cut mid-stream (a refusal's kind
+			// after the provider began its answer): tokens may be spent
+			paid = true
 		}
 	}
 	switch {
@@ -667,8 +669,8 @@ func callOutcome(err error, res CallResult) askOutcome {
 		o.v, o.fail = askTransient, failTimeout
 	case errors.Is(err, ErrBadOutput):
 		o.v, o.fail = askDeterministic, failBadFormat
-	case errors.Is(err, ErrBudgetHeld), errors.Is(err, ErrCapped):
-		o.v = askRelease // the budget stopped it partway: the box's state, not the question's
+	case (errors.Is(err, ErrBudgetHeld) || errors.Is(err, ErrCapped)) && !paid:
+		o.v = askRelease // the budget stopped it before anything was paid: the box's state, not the question's
 	case paid && slices.ContainsFunc(res.Attempts, func(a Attempt) bool { return !a.Skipped && a.Refused() }):
 		o.v, o.fail = askDeterministic, failRefused
 	case paid:

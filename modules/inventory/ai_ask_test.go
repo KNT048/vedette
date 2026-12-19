@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"testing"
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
@@ -122,4 +123,29 @@ func (l *fakeAsks) call(items []TextAsk, read func() error) error {
 		}
 	}
 	return err
+}
+
+// A reading kept before the ledger (its candidate set written the old way) is adopted at the first pass after the upgrade and tagged
+// with its input: no pass after it asks the text again.
+func TestAIReadingFromBeforeTheLedgerIsNotAskedAgain(t *testing.T) {
+	t.Parallel()
+	e, f := readerEnv(t)
+	asks := f.asks
+	f.asks = nil
+	e.device("a1", "", "", "")
+	h := e.say("a1", "sysdescr", printerText, e.now)
+	e.pass()
+	if len(f.calls) != 1 {
+		t.Fatalf("%d calls before the upgrade, want 1", len(f.calls))
+	}
+	k := f.kept[h]
+	k.Set = "0123456789abcdef" // the candidate set's name, as a reading before the ledger keeps it
+	f.kept[h] = k
+	f.asks = asks
+	for range 3 {
+		e.pass()
+	}
+	if len(f.calls) != 1 {
+		t.Errorf("%d calls: a reading from before the ledger was asked again after the upgrade", len(f.calls))
+	}
 }

@@ -471,7 +471,9 @@ type checkState struct {
 	mu     sync.Mutex
 	run    *CheckRun
 	unread map[string]time.Time // check keys whose pages could not be read, when (the next check tries again)
-	rq     researchQueue        // the research worker's queue (researchqueue.go)
+	rq     researchQueue
+	// adopted: adoptStanding ran since the start (dueUnits)
+	adopted atomic.Bool // the research worker's queue (researchqueue.go)
 	// lines is the release lines of the last dueUnits and how many have an answer (CheckRun.LinesTotal, LinesDone)
 	lines struct{ total, done int }
 	// due is the lines a finding the AI's reading opened stands on whose reading is due again (the record changed, or the page was not
@@ -1233,8 +1235,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		if rec.Stamp != "" {
 			id.Record = recordHash(rec.Stamp) // the record as it is now, what the research reads
 		}
-		lineRows := readRecordRows(rec, id.Product, l.units[0].q)
-		q := lineQuestion{item: researchItem(cve, id), mark: researchMark(id), rows: lineRows}
+		q := lineQuestion{item: researchItem(cve, id), mark: researchMark(id)}
 		st := l.last
 		unsureAgain := st != nil && st.RejectedBy == "" && st.Status == StatementUnsure && st.Research == nil && now.Sub(st.AskedAt) >= statementRecheck
 		// only a reading that decides nothing is redone: a decided answer (a quote the box found) is kept, its version moved on
@@ -1245,7 +1246,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 			res.promote = append(res.promote, st.Key)
 		}
 		stands := func() {
-			adopt = append(adopt, AskQuery{Item: q.item, Print: researchPrint(rec, lineRows, ""), Have: true})
+			adopt = append(adopt, AskQuery{Item: q.item, Print: researchPrint(rec, id.Product, ""), Have: true})
 		}
 		q.reason = askOnce
 		if st == nil {
@@ -1253,7 +1254,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		if st != nil && !unsureAgain && !st.toResearch() && !redoOld && !partial {
 			sameRecord := st.RecordHash == cmpNonEmpty(id.Record, recordHash(""))
-			q.reason, q.own = askChanged, st.Research != nil && !st.IsCommunity()
+			q.reason = askChanged
 			switch {
 			case sameRecord && st.Research != nil && !onPages(st, okPages):
 				// a page only the AI's tools read: the box never had its text to compare, so a quote it found must still be on it (no
@@ -1289,15 +1290,15 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		case redoOld:
 			extra = "boxonly"
 		}
-		q.print = researchPrint(rec, lineRows, extra)
+		q.print = researchPrint(rec, id.Product, extra)
 		q.last = st
 		q.id = id
 		asks = append(asks, l)
 		askOf = append(askOf, q)
 	}
 	// The ledger (system only: a person's check always asks): a line whose question was answered for this input is not asked again
-	// (its reading moves to the record as it is now), one held or final waits, and an answer from before the ledger for a record that
-	// only changed in what the research does not read is adopted. A person's check, and a line the ledger has no word on, asks.
+	// (its reading moves to the record as it is now), one held or final waits. A person's check, and a line the ledger has no word on
+	// (the answers from before the ledger whose record did not move were adopted at the start, adoptStanding), asks.
 	if l := s.ledger(); l != nil {
 		if err := l.AskAdopt(ctx, AskKindResearch, adopt); err != nil {
 			s.cfg.Log.WarnContext(ctx, "findings: recording research answers that stand failed", "cve", cve, "error", err)
@@ -1318,12 +1319,9 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 			for i, ln := range asks {
 				q, st := askOf[i], states[askOf[i].item]
 				switch {
-				case !st.Known && q.reason == askChanged && q.own, !st.Due && st.Kept && q.reason == askChanged && q.last != nil:
+				case !st.Due && st.Kept && q.reason == askChanged && q.last != nil:
 					// the record changed in nothing the research reads: the reading stands for it, with no call
 					res.rehash = append(res.rehash, rehash{key: q.last.Key, record: cmpNonEmpty(q.id.Record, recordHash("")), ids: unitIDs(ln.units)})
-					if !st.Known {
-						_ = l.AskAdopt(ctx, AskKindResearch, []AskQuery{{Item: q.item, Print: q.print, Have: true}})
-					}
 					continue
 				case st.Due:
 					keep, kq = append(keep, ln), append(kq, q)
@@ -1544,10 +1542,8 @@ const (
 // the scheduler compares (researchMark).
 type lineQuestion struct {
 	item, print, mark, reason string
-	own                       bool // the line's reading is the box's own research
 	last                      *LineStatement
 	id                        CheckID
-	rows                      []string
 }
 
 // researchMark is the scheduler's marker of a line: the record as the question names it and the research's version. A line the ledger

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/knt048/vedette/core/productid"
 )
 
 // The ai module keeps every question the box asks its AI by itself (its ledger, ai CONTRACT INV-4c): a question is asked once for the
@@ -62,20 +64,89 @@ func (s *Service) ledger() AskLedger {
 func researchItem(cve string, id CheckID) string { return cve + "\x1f" + id.Product + "\x1f" + id.Line }
 
 // researchPrint is the fingerprint of what the research of a line reads in the CVE record: the research's version, the description,
-// the solution and workaround, the line's own rows and the set of reference addresses. NVD's change time and status, a reference's tags,
-// other products' rows and the text of the pages are not in it: they change without changing what the record says of the line.
-// extra marks a once-only reason to ask again (a decided reading whose quote left its page, the old-CVE rule).
-func researchPrint(rec CVERecordText, rows []string, extra string) string {
+// the solution and workaround, the line's product's own rows and the set of reference addresses. NVD's change time and status, a
+// reference's tags, other products' rows and the text of the pages are not in it: they change without changing what the record says of
+// the line. extra marks a once-only reason to ask again (a decided reading whose quote left its page, the old-CVE rule).
+func researchPrint(rec CVERecordText, product, extra string) string {
 	urls := make([]string, 0, len(rec.Refs))
 	for _, r := range rec.Refs {
 		urls = append(urls, strings.TrimSpace(r.URL))
 	}
 	slices.Sort(urls)
 	urls = slices.Compact(urls)
-	own := slices.Clone(rows)
+	vendor, name, _ := strings.Cut(product, "|")
+	var own []string
+	for _, r := range rec.Rows {
+		if productid.Norm(r.Vendor) == productid.Norm(vendor) && productid.Norm(r.Product) == productid.Norm(name) {
+			own = append(own, strings.TrimSpace(r.Text))
+		}
+	}
 	slices.Sort(own)
 	return hashHex(strings.Join([]string{"rf1", strconv.Itoa(researchReader), rec.Description, rec.Solution, rec.Workaround, strings.Join(own, "\n"),
 		strings.Join(urls, "\n"), extra}, "\x1f"))
+}
+
+// adoptStanding records in the ledger, without asking, the box's own research of every line the ledger does not know yet whose CVE
+// record has not changed since that research (the reading's record identity is the record's stamp now): the answer stands for the
+// record as it is, so the line is not asked again for it. It runs once per start of the service, before the first automatic research
+// (dueUnits): after it, a line the ledger does not know whose record moved is researched once. A reading made to be researched once
+// (an older research version, the old-CVE rule, a research a stop cut, a shared reading) is never adopted.
+func (s *Service) adoptStanding(ctx context.Context) error {
+	l := s.ledger()
+	if l == nil {
+		return nil
+	}
+	sts, err := statementsWhere(ctx, s.rd(ctx), `1 = 1`)
+	if err != nil {
+		return err
+	}
+	newest := map[string]LineStatement{} // by research item: the line's newest reading
+	for _, st := range sts {
+		it := researchItem(st.CVE, CheckID{Product: st.Product, Line: st.Line})
+		if was, ok := newest[it]; !ok || st.AskedAt.After(was.AskedAt) {
+			newest[it] = st
+		}
+	}
+	for it, st := range newest {
+		if st.Research == nil || st.IsCommunity() || st.toResearch() || st.webBeforeOldRule() || st.Research.Detail.Partial != "" {
+			delete(newest, it) // not the box's own research, or one made to be researched once
+		}
+	}
+	if len(newest) == 0 {
+		return nil
+	}
+	known, err := l.AskHeld(ctx, AskKindResearch, slices.Collect(maps.Keys(newest)))
+	if err != nil {
+		return err
+	}
+	var cves []string
+	for it, st := range newest {
+		if _, ok := known[it]; ok {
+			delete(newest, it)
+		} else if !slices.Contains(cves, st.CVE) {
+			cves = append(cves, st.CVE)
+		}
+	}
+	recs := map[string]CVERecordText{}
+	if rr, ok := s.cfg.Checker.(RecordsReader); ok {
+		if got, err := rr.Records(ctx, cves); err == nil {
+			recs = got
+		}
+	}
+	var adopt []AskQuery
+	for it, st := range newest {
+		rec, ok := recs[st.CVE]
+		if !ok {
+			if rec, err = s.cfg.Checker.Record(ctx, st.CVE); err != nil {
+				continue // unread: the line is looked at when it is due
+			}
+		}
+		if st.RecordHash != recordHash(rec.Stamp) {
+			continue // the record moved since the research: it is researched once
+		}
+		adopt = append(adopt, AskQuery{Item: it, Print: researchPrint(rec, st.Product, ""), Have: true})
+	}
+	return l.AskAdopt(ctx, AskKindResearch, adopt)
 }
 
 // askHeldOf is the Held a list shows for a ledger state: until a time, or (zero Until) until a person checks it. ok false when the

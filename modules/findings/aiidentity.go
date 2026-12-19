@@ -646,6 +646,7 @@ func (s *Service) identityAsks(ctx context.Context, due []identityDue, ids *iden
 		return nil, err
 	}
 	var adopt []AskQuery
+	var tagged []identityRow
 	out := due[:0]
 	for _, d := range due {
 		st := states[d.q.Item]
@@ -653,7 +654,10 @@ func (s *Service) identityAsks(ctx context.Context, due []identityDue, ids *iden
 		switch {
 		case !st.Known && stored && !strings.HasPrefix(r.Candidates, "p1:") &&
 			!(r.Choice == ChoiceProduct && !slices.ContainsFunc(d.cands, func(c identityCandidate) bool { return c.Product.key() == r.product().key() })):
-			adopt = append(adopt, d.q) // an answer from before the ledger: it stands for this input
+			// an answer from before the ledger: it stands for this input, and is tagged with it so the next pass holds it as such
+			adopt = append(adopt, d.q)
+			r.Candidates = identityTag(d.q.Print)
+			tagged = append(tagged, r)
 		case st.Due:
 			d.alone = st.Alone
 			out = append(out, d)
@@ -662,7 +666,28 @@ func (s *Service) identityAsks(ctx context.Context, due []identityDue, ids *iden
 	if err := l.AskAdopt(ctx, AskKindSoftware, adopt); err != nil {
 		return nil, err
 	}
+	if err := s.tagIdentities(ctx, tagged); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// tagIdentities writes, on each stored answer, the print it now stands for (fnd_identity.candidates; identityTag).
+func (s *Service) tagIdentities(ctx context.Context, rows []identityRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	err := s.write(ctx, func(tx *sql.Tx, _ time.Time, _ func(string, any)) error {
+		for _, r := range rows {
+			if _, err := tx.ExecContext(ctx, `UPDATE fnd_identity SET candidates = ? WHERE publisher = ? AND name = ? AND kind = 'ai'`, r.Candidates, r.Publisher,
+				r.Name); err != nil {
+				return fmt.Errorf("findings: tagging an identity: %w", err)
+			}
+		}
+		return nil
+	})
+	s.idCache.drop()
+	return err
 }
 
 // identityBatches cuts due into calls of identityBatch names, a name to be asked alone in a call of its own.

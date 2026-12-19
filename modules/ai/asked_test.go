@@ -311,3 +311,24 @@ func TestResearch_AStopAfterAPaidAnswerKeepsItAndFinishesOnlyTheRestLater(t *tes
 		t.Fatalf("a whole research: %+v, want not due", st)
 	}
 }
+
+// An answer cut mid-stream (a server or network error after the provider began its answer) may be billed: it is a paid try of the
+// question, never a free refusal of the provider that holds the job and leaves the question to be paid again every day.
+func TestAsked_AnAnswerCutMidStreamIsAPaidTry(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	for _, kind := range []error{provider.ErrServer, provider.ErrNetwork} {
+		q := planAsk("cut-"+kind.Error(), "A", true)
+		a.fake.failWith("Claude", &provider.Error{Kind: kind, Status: 200, Started: true})
+		if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+			t.Fatal("the answer was cut")
+		}
+		if st := askState(t, a, a.svc, q[0]); st.Due || st.Until.IsZero() || st.Fail != "provider" {
+			t.Fatalf("%v after the answer began: %+v, want a paid try that waits", kind, st)
+		}
+		a.fake.failWith("Claude", nil)
+		if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(planAsk("other-"+kind.Error(), "A", true))); err != nil {
+			t.Fatalf("%v after the answer began held the job: %v", kind, err)
+		}
+	}
+}

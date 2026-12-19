@@ -399,13 +399,18 @@ func (s *Service) askable(ctx context.Context, may []*readText, kept map[string]
 		return nil, err
 	}
 	var adopt []AskQuery
+	var tagged []KeptReading
 	out := may[:0]
 	for _, t := range may {
 		st := states[t.hash]
 		k, found := kept[t.hash]
 		switch {
 		case !st.Known && found && !strings.HasPrefix(k.Set, "p1:"):
-			adopt = append(adopt, t.q) // a reading from before the ledger stands for this text
+			// a reading from before the ledger stands for this text, and is tagged with its print so the next pass holds it as such
+			adopt = append(adopt, t.q)
+			k.Set = textTag(t.q.Print)
+			kept[t.hash] = k
+			tagged = append(tagged, k)
 		case st.Due:
 			t.alone = st.Alone
 			out = append(out, t)
@@ -413,6 +418,11 @@ func (s *Service) askable(ctx context.Context, may []*readText, kept map[string]
 	}
 	if err := l.AskAdopt(ctx, adopt); err != nil {
 		return nil, err
+	}
+	if len(tagged) > 0 {
+		if err := s.reader.Keep(ctx, tagged); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

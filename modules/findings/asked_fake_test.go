@@ -26,6 +26,7 @@ type fakeAsk struct {
 	until  time.Time
 	final  bool
 	alone  bool   // a batch it was in failed in a way one item may cause: asked alone once more
+	lost   bool   // asked once more because the caller held another input's answer (Have false): never again
 	resume string // a research a stop cut after a paid answer: due once for the rest
 }
 
@@ -45,8 +46,11 @@ func (l *fakeLedger) state(kind string, q AskQuery) AskState {
 		st.Until = l.now().Add(time.Hour)
 	case r.state == "kept":
 		st.Kept = true
-		if r.resume != "" {
+		switch {
+		case r.resume != "":
 			st.Due, st.Resume = true, r.resume
+		case !q.Have && !r.lost: // the caller holds another input's answer: asked once
+			st.Due = true
 		}
 	case r.final:
 		st.Final = true
@@ -131,6 +135,9 @@ func (l *fakeLedger) ask(kind string, q *AskQuery, person bool) error {
 	r := l.rows[kind+"|"+q.Item+"|"+q.Print]
 	if r == nil {
 		r = &fakeAsk{}
+	}
+	if r.state == "kept" && r.resume == "" && !q.Have {
+		r.lost = true
 	}
 	r.state, r.final, r.until = "asking", false, time.Time{}
 	l.put(kind, *q, r)

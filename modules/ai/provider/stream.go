@@ -59,6 +59,8 @@ func (h *httpClient) postEvents(ctx context.Context, timeout time.Duration, path
 		_, err := h.readAll(ctx, resp)
 		return nil, false, err
 	}
+	// from here the provider had begun its answer: any error is one the provider may bill (Error.Started)
+	defer func() { markStarted(err) }()
 	raw := &countingReader{r: resp.Body, left: h.maxBody * streamRawFactor, read: func() { idle.Reset(streamIdle) }}
 	rd := bufio.NewReaderSize(raw, 64<<10)
 	if first, perr := firstByte(rd); perr == nil && first == '{' { // a plain body: the server ignored "stream"

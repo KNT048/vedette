@@ -214,35 +214,106 @@ func TestLineReading_ASharedNotAffectedBesideARejectedOwnReadingIsNotDue(t *test
 	}
 }
 
-// After the upgrade that brings the ledger, an answer from before it is adopted when only the record's stamp moved (no call), while a
-// reading made to be researched once (one from before the research, deciding nothing) is still researched once.
+// After the upgrade that brings the ledger, an answer from before it whose record did not move is adopted at the first start (no call
+// when only the record's stamp moves later), while a reading made to be researched once (one from before the research, deciding
+// nothing) is still researched once.
 func TestCheckCVE_AReadingFromBeforeTheLedgerIsAdoptedOrResearchedOnce(t *testing.T) {
 	t.Parallel()
 	e, fc := unsureWorld(t)
+	fc.records = map[string]CVERecordText{askedCVE: {Description: "A flaw in Synology DiskStation Manager.", Stamp: "s0"}}
+	restampCVE(t, e, askedCVE, "s0") // the match and the catalogue hold the same record
 	ledger := fc.asks
 	fc.asks = nil // the box before the upgrade: no ledger
 	autoReadToEnd(t, e)
-	fc.asks = ledger
-	restampCVE(t, e, askedCVE, "after-upgrade")
-	autoReadIfDue(t, e)
-	if n := sentFor(fc, askedCVE); n != 1 {
-		t.Errorf("%d calls: a stamp-only change after the upgrade asked again", n)
-	}
-	// a reading from before the research (no research behind it, unsure) on another line is researched once, ledger or not
+	// a reading from before the research (no research behind it, unsure) on another line, made before the upgrade
 	q := possibleByCVE(t, e)["CVE-2026-82003"].Question
 	if q.Detail.Check == nil {
-		t.Skip("no checkable question of the second CVE in this world")
+		t.Fatal("no checkable question of the second CVE in this world")
 	}
 	legacy := LineStatement{CVE: "CVE-2026-82003", Product: q.Detail.Check.Product, Line: q.Detail.Check.Line, RecordHash: cmpNonEmpty(q.Detail.Check.Record, recordHash("")),
-		PageHash: pageHash(""), Status: StatementUnsure, Reason: "Nothing for this line.", AskedAt: e.svc.now(), Model: "m", Profile: "p", AskedBy: SystemUser}
+		PageHash: pageHash(""), Status: StatementUnsure, Reason: "Nothing for this line.", AskedAt: e.svc.now().Add(time.Minute), Model: "m", Profile: "p", AskedBy: SystemUser}
 	legacy.Key = legacy.identity()
 	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error { return storeStatement(context.Background(), tx, legacy) }); err != nil {
 		t.Fatal(err)
 	}
 	before := sentFor(fc, "CVE-2026-82003")
+	upgrade(t, e, fc, ledger)
+	autoReadIfDue(t, e)                                                                                       // the first start on the release: the answer that stands for its record is adopted
+	fc.records[askedCVE] = CVERecordText{Description: "A flaw in Synology DiskStation Manager.", Stamp: "s1"} // a new stamp, the same words
+	restampCVE(t, e, askedCVE, "s1")
+	autoReadIfDue(t, e)
+	if n := sentFor(fc, askedCVE); n != 1 {
+		t.Errorf("%d calls: a stamp-only change after the upgrade asked again", n)
+	}
+	// the reading from before the research is researched once after the upgrade
 	e.advance(25 * time.Hour) // past the day a CVE whose pages could not be read waits
 	autoReadIfDue(t, e)
 	if n := sentFor(fc, "CVE-2026-82003"); n != before+1 {
 		t.Errorf("%d calls: a reading from before the research is researched once after the upgrade", n-before)
+	}
+}
+
+// upgrade is the box's start on the release that brings the ledger: the service starts again over the same database with it.
+func upgrade(t *testing.T, e *env, fc *fakeChecker, ledger *fakeLedger) {
+	t.Helper()
+	fc.asks = ledger
+	e.restart()
+	e.svc.SetChecker(fc)
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// After the upgrade, a real change of what the research reads of the record (here the description; a vendor advisory's address the
+// record adds is the same) is researched once, whether or not the ledger knew the line before: only an answer whose record did not
+// move since it was made is adopted.
+func TestCheckCVE_ARealRecordChangeAfterTheUpgradeIsResearchedOnce(t *testing.T) {
+	t.Parallel()
+	e, fc := unsureWorld(t)
+	fc.records = map[string]CVERecordText{askedCVE: {Description: "A flaw in Synology DiskStation Manager.", Stamp: "s0"}}
+	restampCVE(t, e, askedCVE, "s0") // the match and the catalogue hold the same record
+	ledger := fc.asks
+	fc.asks = nil
+	autoReadToEnd(t, e)
+	upgrade(t, e, fc, ledger)
+	autoReadIfDue(t, e) // the first start on the release: the answer that stands for its record is adopted
+	fc.records[askedCVE] = CVERecordText{Description: "A flaw in Synology DiskStation Manager.", Stamp: "s1",
+		Refs: []RefLink{{URL: "https://www.synology.com/security/advisory/Synology_SA_26_01", Tags: []string{"vendor-advisory"}}}}
+	restampCVE(t, e, askedCVE, "s1")
+	autoReadIfDue(t, e)
+	if n := sentFor(fc, askedCVE); n != 2 {
+		t.Fatalf("%d calls after a real change of the record after the upgrade, want 2", n)
+	}
+}
+
+// An identification stored before the ledger (its candidates written the old way) is adopted at the first pass after the upgrade and
+// tagged with its input: no pass after it asks the name again.
+func TestIdentify_AnAnswerFromBeforeTheLedgerIsNotAskedAgain(t *testing.T) {
+	t.Parallel()
+	e, fc, fi := identityWorld(t)
+	ledger := fc.asks
+	fc.asks, fi.asks = nil, nil
+	runIdentify(t, e)
+	if len(fi.sent) != 1 {
+		t.Fatalf("%d calls before the upgrade, want 1", len(fi.sent))
+	}
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE fnd_identity SET candidates = '1a2b3c4d 5e6f7a8b' WHERE kind = 'ai'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fc.asks, fi.asks = ledger, ledger
+	e.restart() // the start on the release that brings the ledger
+	e.svc.SetChecker(fc)
+	e.svc.SetIdentifier(fi)
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		runIdentify(t, e)
+	}
+	if len(fi.sent) != 1 {
+		t.Errorf("%d calls: an answer from before the ledger was asked again after the upgrade", len(fi.sent))
 	}
 }

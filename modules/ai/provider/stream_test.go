@@ -236,6 +236,24 @@ func TestOpenAIStreamCutMidwaySaysSoAndCountsWhatCame(t *testing.T) {
 	if !errors.Is(err, ErrServer) || !strings.Contains(err.Error(), "closed before the answer ended") || !errors.As(err, &pe) || pe.Usage.OutputTokens != 100 {
 		t.Fatalf("%v %+v", err, pe)
 	}
+	// the answer had begun: whatever its kind, this is no refusal before any answer, and the tokens may be billed
+	if !Started(err) {
+		t.Errorf("an answer cut mid-stream is not marked as started: %+v", pe)
+	}
+}
+
+// A refusal before any answer (an error status) is not marked as started: nothing was produced.
+func TestAnErrorStatusIsNotStarted(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = io.WriteString(w, `{"error":{"message":"overloaded"}}`)
+	}))
+	t.Cleanup(srv.Close)
+	_, err := must(t, scfg(t, srv.URL)).Complete(context.Background(), simpleReq)
+	if !errors.Is(err, ErrServer) || Started(err) {
+		t.Fatalf("an error status: %v, started %v", err, Started(err))
+	}
 }
 
 func TestOpenAIStreamThatGoesQuietTimesOut(t *testing.T) { //nolint:paralleltest // sets streamIdle

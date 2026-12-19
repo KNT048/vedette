@@ -131,6 +131,13 @@ func (s *Service) dueUnits(ctx context.Context) []checkUnit {
 	if b := s.cfg.Checker.Budget(ctx); !b.Auto || b.Reached || b.ResearchReached {
 		return nil
 	}
+	if !s.check.adopted.Load() { // once per start: the answers from before the ledger that stand for their record as it is
+		if err := s.adoptStanding(ctx); err != nil {
+			s.cfg.Log.WarnContext(ctx, "findings: recording the research answers that stand failed", "error", err)
+			return nil
+		}
+		s.check.adopted.Store(true)
+	}
 	now := s.now()
 	s.check.mu.Lock()
 	paused := now.Before(s.check.rq.pause)

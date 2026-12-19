@@ -220526,19 +220526,21 @@ type NetworkManaged struct {
 	Detail NilString `json:"detail"`
 	// The network files the reason is about (full paths).
 	Files []string `json:"files"`
-	// While recorded: the host's reason (netplan_file, networkmanager, ifupdown, several_files,
+	// While recorded, or changeable through a tool (ifupdown, networkmanager): the host's reason
+	// (netplan_file, networkmanager, ifupdown, ifupdown_option, nm_profile, several_files,
 	// lib_or_run_netplan, no_netplan_config, networkd_files, several_cards, renamed, renderer,
 	// other_kinds, has_option, waiting, ipv6_only, card_mismatch, not_wired, card_role, cmdline,
 	// cloud_init, no_netplan, not_plain, unreadable); a later release may add one. null otherwise.
 	Reason NilString `json:"reason"`
 	// Vedette's record of the box's network files; null before it made one.
 	Record NilNetworkManagedRecord `json:"record"`
-	// Changeable = Vedette's own network file sets the management card: Box network changes it through the
-	// confirmation window; recorded = another setup holds it (reason says which): Vedette keeps a record
-	// of the box's network files and leaves them as they are, and changing the address here comes in a
-	// later version for that setup; left = the machine carries /etc/vedette-leave-network (a test
-	// machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette
-	// manages its network (run install.sh).
+	// Changeable = Vedette's own network file sets the management card, or (reason ifupdown or
+	// networkmanager) the card's own ifupdown stanza or NetworkManager profile in a shape Vedette carries:
+	// Box network changes it through the confirmation window, and the uninstall gives back the files a
+	// change wrote; recorded = another setup holds it (reason says which): Vedette keeps a record of the
+	// box's network files and leaves them as they are; left = the machine carries
+	// /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card; none =
+	// the box has not agreed that Vedette manages its network (run install.sh).
 	State NetworkManagedState `json:"state"`
 }
 
@@ -220930,12 +220932,13 @@ func (s *NetworkManagedRecord) SetTruncated(val bool) {
 	s.Truncated = val
 }
 
-// Changeable = Vedette's own network file sets the management card: Box network changes it through the
-// confirmation window; recorded = another setup holds it (reason says which): Vedette keeps a record
-// of the box's network files and leaves them as they are, and changing the address here comes in a
-// later version for that setup; left = the machine carries /etc/vedette-leave-network (a test
-// machine): Vedette changes nothing of its management card; none = the box has not agreed that Vedette
-// manages its network (run install.sh).
+// Changeable = Vedette's own network file sets the management card, or (reason ifupdown or
+// networkmanager) the card's own ifupdown stanza or NetworkManager profile in a shape Vedette carries:
+// Box network changes it through the confirmation window, and the uninstall gives back the files a
+// change wrote; recorded = another setup holds it (reason says which): Vedette keeps a record of the
+// box's network files and leaves them as they are; left = the machine carries
+// /etc/vedette-leave-network (a test machine): Vedette changes nothing of its management card; none =
+// the box has not agreed that Vedette manages its network (run install.sh).
 type NetworkManagedState string
 
 const (

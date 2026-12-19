@@ -113,7 +113,7 @@ func notes(t *testing.T, h *healEnv, code string) bool {
 func TestContract_NetHeal_APutsTheFileBackByItselfAndThenLeavesItAlone(t *testing.T) {
 	t.Parallel()
 	h := startHeal(t, func(h *healEnv) { h.putIntent(t, intentText(eth1Intent)) })
-	if got, err := h.m.ReadRoot(spanFile); err != nil || got != spanFileEth1 {
+	if got, err := h.m.ReadRoot(spanFile); err != nil || got != spanWrittenEth1Perm {
 		t.Fatalf("the file = %q, %v; span_os %+v", got, err, spanOSOf(t, h))
 	}
 	if c := h.m.Calls("networkctl"); len(c) != 2 || strings.Join(c[0], " ") != "reload" || strings.Join(c[1], " ") != "reconfigure eth1" {
@@ -173,7 +173,7 @@ func TestContract_NetHeal_BAReinstallThatRemovedTheFileIsRepairedAtStart(t *test
 	o2.Start(context.Background(), e.h.Server)
 	t.Cleanup(o2.Close)
 	h2.look(t)
-	if got, err := e.m.ReadRoot(spanFile); err != nil || got != spanFileEth1 {
+	if got, err := e.m.ReadRoot(spanFile); err != nil || got != spanWrittenEth1Perm {
 		t.Fatalf("the file after the restart = %q, %v", got, err)
 	}
 }
@@ -204,7 +204,7 @@ func TestContract_NetHeal_DACardThatTookAnotherNameGetsTheFile(t *testing.T) {
 		h.putIntent(t, intentText("02:00:00:00:00:03")) // the card the person chose is eth2 now
 		h.m.WriteRoot(spanFile, spanFileEth1)           // the file still names eth1
 	})
-	if got, _ := h.m.ReadRoot(spanFile); got != strings.Replace(spanFileEth1, "Name=eth1", "Name=eth2", 1) {
+	if got, _ := h.m.ReadRoot(spanFile); got != spanWritten("eth2", "PermanentMACAddress", "02:00:00:00:00:03") {
 		t.Fatalf("the file = %q", got)
 	}
 	var argv []string
@@ -300,7 +300,7 @@ func TestContract_NetHeal_FStopsAfterThreeWritesInTenMinutesUntilTheCardIsChosen
 	for i := 1; i <= 2; i++ {
 		h.m.RemoveRoot(spanFile)
 		h.again(t)
-		if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 {
+		if got, _ := h.m.ReadRoot(spanFile); got != spanWrittenEth1Perm {
 			t.Fatalf("write %d: file %q", i+1, got)
 		}
 	}
@@ -449,7 +449,7 @@ func TestContract_NetHeal_JAnEditedFileIsReplacedAfterABackupWhenTheBoxAgreed(t 
 	t.Parallel()
 	edited := strings.Replace(spanFileEth1, "DHCP=no", "DHCP=yes", 1)
 	h := startHeal(t, func(h *healEnv) { h.putIntent(t, intentText(eth1Intent)); h.m.WriteRoot(spanFile, edited) })
-	if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 {
+	if got, _ := h.m.ReadRoot(spanFile); got != spanWrittenEth1Perm {
 		t.Fatalf("the file = %q; span_os %+v", got, spanOSOf(t, h))
 	}
 	wantSpanOS(t, h, api.NetSpanOSHealed, "")
@@ -463,7 +463,7 @@ func TestContract_NetHeal_JAnEditedFileIsReplacedAfterABackupWhenTheBoxAgreed(t 
 	// a person's choice replaces an edited file too
 	h2 := startHeal(t, func(h *healEnv) { h.m.WriteRoot(spanFile, edited) })
 	h2.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
-	if got, _ := h2.m.ReadRoot(spanFile); got != spanFileEth1 {
+	if got, _ := h2.m.ReadRoot(spanFile); got != spanWrittenEth1Perm {
 		t.Fatalf("net.span left %q", got)
 	}
 }

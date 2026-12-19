@@ -581,7 +581,7 @@ func (o *Ops) netChanged(state string) *api.NetChanged {
 	switch {
 	case state == api.NetManagementLeft:
 		c.Why = changedWhyLeft
-	case state != api.NetManagementRecorded:
+	case state != api.NetManagementRecorded && state != api.NetManagementTool:
 		c.Why = changedWhyState
 	case o.netPending():
 		c.Why = changedWhyPending
@@ -669,7 +669,7 @@ func (o *Ops) recordedCheck(a api.NetRecordedArgs) (*api.NetChanged, error) {
 	}
 	u, _ := o.netBackend()
 	state := o.netManagement(ifaces, u).State
-	if state != api.NetManagementRecorded {
+	if state != api.NetManagementRecorded && state != api.NetManagementTool {
 		return nil, refuse412(api.CodeNetBackendUnsupported, "Vedette's own network file sets this box's network: its own record applies.")
 	}
 	c := o.netChanged(state)

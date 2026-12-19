@@ -198,6 +198,11 @@ const (
 	// NetManagementRecorded: another setup holds the card (Reason says which); the host leaves it as it is and refuses every change of
 	// the management card, its DNS or the host's own netplan file.
 	NetManagementRecorded = "recorded"
+	// NetManagementTool: the tool that holds the management card (Reason: NetShapeIfupdown or NetShapeNetworkManager; Detail the
+	// card) is one the host knows how to change: net.apply changes the card's own settings in that tool (the ifupdown stanza, the
+	// NetworkManager profile) through the same confirm window, keeps a copy of every file the change touches, and the uninstall
+	// gives those files back. Unmanaged stays set (an older reader keeps refusing); SpanVia stays net.span.
+	NetManagementTool = "tool"
 	// NetManagementLeft: the box carries the leave marker (/etc/vedette-leave-network, a test machine): the host changes nothing of the
 	// management card or its netplan file on any setup. Time servers (net.ntp), the SPAN card through net.span and the Box address
 	// still work.
@@ -228,18 +233,20 @@ const (
 	NetShapeCardRole       = "card_role"          // a bridge, bond, VLAN, virtual machine or container network uses the card
 	NetShapeCmdline        = "cmdline"            // the kernel command line gives the network
 	NetShapeCloudInit      = "cloud_init"         // cloud-init could write the network file again
+	NetShapeIfupdownOption = "ifupdown_option"    // the card's ifupdown stanza sets something the host cannot carry: Detail names it
+	NetShapeNMProfile      = "nm_profile"         // the card's NetworkManager profile sets something the host cannot carry: Detail names it
 )
 
 // NetShapes lists every NetManagement.Reason, so a reader (core, the screen, a test) can tell a new one from a typo.
 var NetShapes = []string{NetShapeNetplanFile, NetShapeNoNetplan, NetShapeNotPlain, NetShapeUnreadable, NetShapeNetworkManager,
 	NetShapeIfupdown, NetShapeLibOrRun, NetShapeNoConfig, NetShapeNetworkdFiles, NetShapeSeveralFiles, NetShapeSeveralCards,
 	NetShapeRenamed, NetShapeRenderer, NetShapeOtherKinds, NetShapeHasOption, NetShapeWaiting, NetShapeIPv6Only, NetShapeCardMismatch,
-	NetShapeNotWired, NetShapeCardRole, NetShapeCmdline, NetShapeCloudInit}
+	NetShapeNotWired, NetShapeCardRole, NetShapeCmdline, NetShapeCloudInit, NetShapeIfupdownOption, NetShapeNMProfile}
 
 // NetManagement is NetState.Management.
 type NetManagement struct {
 	State string `json:"state"`
-	// Reason is one of NetShapes while State is NetManagementRecorded, else "".
+	// Reason is one of NetShapes while State is NetManagementRecorded or NetManagementTool, else "".
 	Reason string `json:"reason"`
 	// Detail names the key, section or file of the reason ("" when the reason needs none).
 	Detail string `json:"detail"`
@@ -490,10 +497,13 @@ const (
 	CodeNetRestoreCardChanged    = "net_restore_card_changed"
 	CodeNetRestoreRuntimeDiffers = "net_restore_runtime_differs"
 	CodeNetFileDrifted           = "net_file_drifted"
-	DefaultConfirmTimeoutS       = 120
-	MinConfirmTimeoutS           = 30
-	MaxConfirmTimeoutS           = 600
-	MaxNTPServers                = 4
+	// CodeDNSNotSettable (412): on an ifupdown box without a resolver hook (resolvconf, systemd-resolved) /etc/resolv.conf sets the
+	// DNS servers, not the stanza: the host changes the address and keeps the DNS servers as they are.
+	CodeDNSNotSettable     = "dns_not_settable"
+	DefaultConfirmTimeoutS = 120
+	MinConfirmTimeoutS     = 30
+	MaxConfirmTimeoutS     = 600
+	MaxNTPServers          = 4
 )
 
 // NetApplyMgmt is the management card of net.apply.

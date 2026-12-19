@@ -298,7 +298,7 @@ func TestContract_NetOwners_ACardAVirtualMachineUsesIsFinalUnlessAPersonChoosesI
 	}
 	h.refused(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, http.StatusPreconditionFailed, api.CodeSpanCardInUse)
 	h.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1"), Anyway: true}, api.StatusSucceeded, "")
-	if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 {
+	if got, _ := h.m.ReadRoot(spanFile); got != spanWrittenEth1Perm {
 		t.Fatalf("the file = %q", got)
 	}
 	if !strings.Contains(h.intent(), `"anyway":true`) {
@@ -411,7 +411,7 @@ func TestContract_NetOwners_ASwitchFromNetworkManagerToNetworkdWritesTheFileAtOn
 	h.m.WriteRoot("run/systemd/netif/links/3", "ADMIN_STATE=unmanaged\n")
 	h.settle(t)
 	h.again(t)
-	if got, err := h.m.ReadRoot(spanFile); err != nil || got != spanFileEth1 {
+	if got, err := h.m.ReadRoot(spanFile); err != nil || got != spanWrittenEth1Perm {
 		t.Fatalf("the networkd file: %q %v; own %s; span_os %+v", got, err, h.ownFile(), spanOSOf(t, h))
 	}
 	if _, err := h.m.ReadRoot(companion); err == nil {
@@ -426,7 +426,7 @@ func TestContract_NetOwners_ASwitchFromNetworkManagerToNetworkdWritesTheFileAtOn
 	if got, _ := h.m.ReadRoot(keyfile); got != "" {
 		t.Fatalf("the keyfile stayed: own %s", h.ownFile())
 	}
-	if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 {
+	if got, _ := h.m.ReadRoot(spanFile); got != spanWrittenEth1Perm {
 		t.Fatalf("the networkd file went: %q", got)
 	}
 	if strings.Contains(h.ownFile(), `"prev"`) && !strings.Contains(h.ownFile(), `"prev":""`) {
@@ -443,7 +443,7 @@ func TestContract_NetOwners_ASwitchFromNetworkdToNetworkManagerRemovesTheNetwork
 	})
 	h.settle(t)
 	h.again(t)
-	if got, _ := h.m.ReadRoot(spanFile); got != spanFileEth1 {
+	if got, _ := h.m.ReadRoot(spanFile); got != spanWrittenEth1Perm {
 		t.Fatalf("no networkd file: %q; span_os %+v", got, spanOSOf(t, h))
 	}
 	nmBox(h)

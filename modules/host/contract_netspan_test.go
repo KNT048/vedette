@@ -20,6 +20,19 @@ import (
 
 const spanFile = "etc/systemd/network/05-vedette-span.network"
 
+// spanWritten is the file the host writes for card: format 1, matched by the burned-in address (key PermanentMACAddress) where the box
+// lists one, else by the current address (MACAddress). spanFileEth1 (format 0) is what an earlier release wrote.
+func spanWritten(card, key, mac string) string {
+	return "# vedette-span format=1\n# Written by vedette-host. Do not edit: the host puts this file back.\n# The SPAN port (" + card +
+		" when written): up, listening only, with no address (Settings > Box network).\n[Match]\n" + key + "=" + mac + "\n\n" +
+		"[Link]\nRequiredForOnline=no\nActivationPolicy=always-up\n\n[Network]\nDHCP=no\nLinkLocalAddressing=no\nIPv6AcceptRA=no\nConfigureWithoutCarrier=yes\n"
+}
+
+var (
+	spanWrittenEth1Perm = spanWritten("eth1", "PermanentMACAddress", "02:00:00:00:00:02")
+	spanWrittenEth1MAC  = spanWritten("eth1", "MACAddress", "02:00:00:00:00:02")
+)
+
 const spanFileEth1 = "# Written by vedette-host. Do not edit: the host rewrites this file.\n" +
 	"# The SPAN port: up, listening only, with no address (Settings > Box network > Interfaces).\n" +
 	"[Match]\nName=eth1\n\n" +
@@ -111,7 +124,7 @@ func TestContract_NetSpan_SetsAndClearsTheCardWithOneNetworkdFile(t *testing.T) 
 	}
 
 	e.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
-	if got, err := e.m.ReadRoot(spanFile); err != nil || got != spanFileEth1 {
+	if got, err := e.m.ReadRoot(spanFile); err != nil || got != spanWrittenEth1MAC {
 		t.Fatalf("the networkd file = %q, %v", got, err)
 	}
 	if calls := e.m.Calls("networkctl"); len(calls) != 2 || strings.Join(calls[0], " ") != "reload" || strings.Join(calls[1], " ") != "reconfigure eth1" {
@@ -234,7 +247,7 @@ func TestContract_NetSpan_IsUndoneWhenNetworkdFailsOrTheManagementSideMoves(t *t
 		if !strings.Contains(r.Error.Message, "lost its management address or default route with it (eth0: 192.168.1.50/24)") {
 			t.Errorf("message %q", r.Error.Message)
 		}
-		if got, _ := e.m.ReadRoot(spanFile); got != spanFileEth1 {
+		if got, _ := e.m.ReadRoot(spanFile); got != spanWrittenEth1MAC {
 			t.Fatalf("the previous file was not put back: %q", got)
 		}
 	})
@@ -250,7 +263,7 @@ func TestContract_NetSpan_AMomentaryGapOrAGainOnTheManagementSideIsNotUndone(t *
 			e := startSpan(t)
 			e.m.Rule("networkctl", "reload", "", 0, "!"+marker, marker)
 			e.final(t, "net.span", api.NetSpanArgs{Iface: card("eth1")}, api.StatusSucceeded, "")
-			if got, _ := e.m.ReadRoot(spanFile); got != spanFileEth1 {
+			if got, _ := e.m.ReadRoot(spanFile); got != spanWrittenEth1MAC {
 				t.Fatalf("the file = %q", got)
 			}
 			if calls := e.m.Calls("networkctl"); len(calls) != 2 {

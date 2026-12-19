@@ -8,19 +8,21 @@ import (
 )
 
 // A software line with no version is one item, never one possible CVE per CVE its version would decide (INV-4f, P-1): its version_needed
-// question and the every_version questions asked on it are read as waiting for the version (PossibleItem.VersionWaiting). They are
+// question, the every_version questions asked on it and the CVEs asked about on it only for want of its version (undecided no_version: a
+// CVE that reaches the line through NVD's rows, not an exploited list's key, which no version_needed question lists) are read as waiting for the version
+// (PossibleItem.VersionWaiting). They are
 // counted nowhere as possible CVEs (the device badge, Home, Needs review, the audit), and the line is listed once in
 // PossibleCounts.VersionWaiting: the CVEs its version would decide, and the exploited ones whose rows list every version. Derived when
 // read, nothing stored.
 
 // versionWaitingQuestion says an unanswered question waits for the version of a line that has none: the line's version_needed question,
-// or an every-version CVE asked about on it.
+// an every-version CVE asked about on it, or a CVE asked about on it because the line has no version (undecided no_version).
 func versionWaitingQuestion(q Question) bool {
 	if q.Answer != "" || strings.TrimSpace(q.Detail.Version) != "" {
 		return false
 	}
 	u := q.Detail.Undecided
-	return q.Kind == QuestionVersionNeeded || u != nil && u.Reason == UndecidedEveryVersion
+	return q.Kind == QuestionVersionNeeded || u != nil && (u.Reason == UndecidedEveryVersion || u.Reason == UndecidedNoVersion)
 }
 
 // VersionWaitingJS is contract.ts VersionWaiting: one line of one device that waits for its version.
@@ -107,4 +109,12 @@ func (s *Service) versionWaiting(ctx context.Context, items []PossibleItem) ([]V
 		return cmp.Or(cmp.Compare(b.Exploited, a.Exploited), cmp.Compare(b.Count, a.Count), strings.Compare(a.Device.Name, b.Device.Name))
 	})
 	return out, nil
+}
+
+// schemeDecides says the vendor's rows read in the product's version scheme speak for line s (vendorRowsOf: a range of its product, or
+// a row of it the scheme could not read that still raises): a version of the line would decide v, as versionDecides says of the
+// generic rows. Synology's records state each DSM line's affected builds only in that notation.
+func schemeDecides(a Asset, s Software, in swInfo, v Vuln) bool {
+	scheme, spans, _, _, _, st := vendorRowsOf(a, s, in, v)
+	return scheme != nil && len(spans) > 0 || len(st.raise) > 0
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,20 +11,19 @@ import (
 
 	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/internal/release/releasetest"
+	"golang.org/x/crypto/blake2b"
 )
 
+// signTestKey is a throwaway key pair as minisign writes it without a password (minisign -G -W: algorithm "Ed", no KDF, checksum
+// "B2", salt and limits unused, then the key id, the secret key and the BLAKE2b-256 checksum of "Ed", the id and the secret key),
+// made at test time so no secret key file is kept in the repository; public is the "RWQ..." line minisign prints for it.
 func signTestKey(t *testing.T) (secret, public string) {
 	t.Helper()
-	s, err := os.ReadFile("testdata/sign/test.key")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := os.ReadFile("testdata/sign/test.pub")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(strings.TrimSpace(string(p)), "\n")
-	return string(s), lines[len(lines)-1]
+	m := releasetest.NewMinisign(t)
+	sum := blake2b.Sum256(append(append([]byte("Ed"), m.ID[:]...), m.Priv...))
+	b := append([]byte("Ed\x00\x00B2"), make([]byte, 32+16)...)
+	b = append(append(append(b, m.ID[:]...), m.Priv...), sum[:]...)
+	return "untrusted comment: minisign encrypted secret key\n" + base64.StdEncoding.EncodeToString(b) + "\n", m.PubLine()
 }
 
 // sign reads a key minisign made, signs each feed file that has no signature over the statement a box rebuilds, and verify accepts

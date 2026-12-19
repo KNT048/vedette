@@ -181,8 +181,8 @@ func (l *fakeLedger) settleIn(kind string, q *AskQuery, err error, n int) {
 	}
 }
 
-// askedOf is the state of the newest research question of a line of cve in the checker's ledger.
-func askedOf(fc *fakeChecker, cve string) (AskState, bool) {
+// askStateOf is the state of the newest research question of a line of cve in the checker's ledger.
+func askStateOf(fc *fakeChecker, cve string) (AskState, bool) {
 	l := fc.asks
 	l.mu.Lock()
 	defer l.mu.Unlock()

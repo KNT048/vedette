@@ -623,7 +623,7 @@ func TestAutoRead_ARefusedItemDoesNotStopTheNext(t *testing.T) {
 	if n := sentFor(fc, "CVE-2026-82002"); n != 2 {
 		t.Errorf("a person's check did not read the refused item (%d calls)", n)
 	}
-	if st, _ := askedOf(fc, "CVE-2026-82002"); !st.Kept {
+	if st, _ := askStateOf(fc, "CVE-2026-82002"); !st.Kept {
 		t.Errorf("not answered after an answer: %+v", st)
 	}
 }
@@ -697,7 +697,7 @@ func TestPossibleCheck_TheAIFailingInARowStopsTheRun(t *testing.T) {
 	if run.Stopped == nil || !strings.Contains(*run.Stopped, "in a row") || !streakCalls(len(fc.sent), aiFailStreak) {
 		t.Fatalf("run %+v after %d calls: want it stopped after %d failures in a row", run, len(fc.sent), aiFailStreak)
 	}
-	if st, ok := askedOf(fc, "CVE-2026-91000"); !ok || st.Fail == "" || !st.Until.After(e.svc.now()) {
+	if st, ok := askStateOf(fc, "CVE-2026-91000"); !ok || st.Fail == "" || !st.Until.After(e.svc.now()) {
 		t.Errorf("the failed item is not held with its reason and retry time: %+v", st)
 	}
 }
@@ -730,7 +730,7 @@ func TestPossibleCheck_UnusableAnswersInARowStopTheRun(t *testing.T) {
 				t.Fatalf("run %+v after %d calls: want %d calls, stopped %v", run, len(fc.sent), c.calls, c.systemic)
 			}
 			// an unusable answer of a one-line call is final (a person's check reads it); a hook's refusal waits a day
-			if st, ok := askedOf(fc, "CVE-2026-91200"); !ok || c.systemic && !st.Final || !c.systemic && st.Until.Before(e.svc.now().Add(24*time.Hour)) {
+			if st, ok := askStateOf(fc, "CVE-2026-91200"); !ok || c.systemic && !st.Final || !c.systemic && st.Until.Before(e.svc.now().Add(24*time.Hour)) {
 				t.Errorf("the refused item is not held: %+v", st)
 			}
 		})

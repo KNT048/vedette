@@ -179,7 +179,7 @@ func TestResearchWorker_ShutdownKeepsTheQueue(t *testing.T) {
 		}
 		// the cut call had been sent: a try that may have been paid, so the line waits (in the ledger) instead of being asked again at
 		// once by the next start
-		if st, _ := askedOf(fc, cves[1]); !st.Until.After(e.svc.now()) {
+		if st, _ := askStateOf(fc, cves[1]); !st.Until.After(e.svc.now()) {
 			t.Errorf("the cut line is not held: %+v", st)
 		}
 		fc.mu.Lock()
@@ -307,7 +307,7 @@ func TestResearchWorker_ATimedOutLineBacksOff(t *testing.T) {
 		if n := e.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = '` + cves[0] + `'`); n != 0 {
 			t.Error("the timed-out line has a reading")
 		}
-		if st, _ := askedOf(fc, cves[0]); st.Fail == "" || st.Until.Sub(e.svc.now()) != time.Hour {
+		if st, _ := askStateOf(fc, cves[0]); st.Fail == "" || st.Until.Sub(e.svc.now()) != time.Hour {
 			t.Errorf("held %+v: want the failure kept and 1 h", st)
 		}
 		*e.clock = e.clock.Add(30 * time.Minute)
@@ -322,7 +322,7 @@ func TestResearchWorker_ATimedOutLineBacksOff(t *testing.T) {
 		if n := len(researchedCVEs(fc)); n != 3 {
 			t.Fatalf("%d calls after 1 h, want 3", n)
 		}
-		if st, _ := askedOf(fc, cves[0]); st.Until.Sub(e.svc.now()) != 6*time.Hour {
+		if st, _ := askStateOf(fc, cves[0]); st.Until.Sub(e.svc.now()) != 6*time.Hour {
 			t.Errorf("second wait %v, want 6 h", st.Until.Sub(e.svc.now()))
 		}
 		fc.mu.Lock()

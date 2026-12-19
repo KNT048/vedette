@@ -214,8 +214,14 @@ var netplanRootDirRE = regexp.MustCompile(`^(/[A-Za-z0-9_.-]+){2,16}$`)
 
 var systemTopDirs = []string{"bin", "boot", "dev", "etc", "lib", "lib64", "proc", "root", "run", "sbin", "sys", "usr", "var"}
 
-// validateNetplan is the production grammar of netplan: exactly "apply".
-var validateNetplan = exactly("apply")
+// validateNetplan is the production grammar of netplan: exactly "apply", or exactly "generate" (renders netplan's files again after a
+// NetworkManager confirm stated the mode in its netplan file; nothing is applied).
+func validateNetplan(args []string) error {
+	if slices.Equal(args, []string{"apply"}) || slices.Equal(args, []string{"generate"}) {
+		return nil
+	}
+	return errors.New("not the fixed command line")
+}
 
 // chronycSources lists the sources as CSV with names ("-"+"c" is chronyc's CSV flag; it is written
 // in two parts so that the contract test that looks for shell literals does not take it for "sh -c").

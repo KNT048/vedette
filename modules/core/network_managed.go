@@ -33,6 +33,8 @@ type netManagedView struct {
 	Files   []string        `json:"files"`
 	Record  *netRecordView  `json:"record"`
 	Changed *netChangedView `json:"changed"`
+	// DNSFixed: /etc/resolv.conf sets the box's DNS servers (the host's dns_fixed); a change keeps them.
+	DNSFixed bool `json:"dns_fixed"`
 }
 
 type netRecordView struct {
@@ -79,7 +81,7 @@ func managedViewOf(st api.NetState) *netManagedView {
 		return nil
 	}
 	m := st.Management
-	v := &netManagedView{State: s, Files: append([]string{}, m.Files...), Reason: strOrNil(m.Reason), Detail: strOrNil(m.Detail)}
+	v := &netManagedView{State: s, Files: append([]string{}, m.Files...), Reason: strOrNil(m.Reason), Detail: strOrNil(m.Detail), DNSFixed: dnsFixed(st)}
 	if r := m.Record; r != nil {
 		v.Record = &netRecordView{At: r.At, Files: r.Files, Truncated: r.Truncated, Connection: r.Connection}
 	}

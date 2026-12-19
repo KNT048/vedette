@@ -56,6 +56,7 @@ const (
 	CodeSpanNotApplied        = "span_not_applied"
 	CodeSpanNeedsChoice       = "span_needs_choice"
 	CodeManagementDrifted     = "management_drifted"
+	CodeDNSNotSettable        = "dns_not_settable"
 )
 
 // msgNothingPending is what a confirm or a cancel says when no change waits.
@@ -155,9 +156,10 @@ type staticSettings struct {
 // CIDR is the address with its prefix length, "10.0.0.5/24".
 func (s staticSettings) CIDR() string { return netip.PrefixFrom(s.Addr, s.Prefix).String() }
 
-// checkStatic is staticProblem of networkRules.ts: the sentences of the form for a static configuration. The
-// gateway outside the range is its own code.
-func checkStatic(address string, prefix *int, gateway string, dns []string) (staticSettings, *apierr.Error) {
+// checkStaticAddr and checkDNS are staticProblem of networkRules.ts: the sentences of the form for a static configuration, the address,
+// prefix and gateway, then the DNS servers (not asked on a box whose /etc/resolv.conf sets them). The gateway outside the range is
+// its own code.
+func checkStaticAddr(address string, prefix *int, gateway string) (staticSettings, *apierr.Error) {
 	var out staticSettings
 	a, ok := bareIPv4(address)
 	if !ok {
@@ -183,24 +185,29 @@ func checkStatic(address string, prefix *int, gateway string, dns []string) (sta
 	if !hostIn(rng, g) { // the network or broadcast address of the range
 		return out, invalid(CodeGatewayNotHost, "The gateway cannot be the network or broadcast address of the range. Use the address of your router.")
 	}
+	return staticSettings{Addr: a, Prefix: *prefix, Gateway: g}, nil
+}
+
+// checkDNS is the DNS half of the static rules: 1 to 3 distinct IPv4 servers that can answer.
+func checkDNS(dns []string) *apierr.Error {
 	if len(dns) < 1 || len(dns) > 3 {
-		return out, invalid(CodeInvalidStatic, "Give 1 to 3 DNS servers.")
+		return invalid(CodeInvalidStatic, "Give 1 to 3 DNS servers.")
 	}
 	seen := map[string]bool{}
 	for _, d := range dns {
 		x, ok := bareIPv4(d)
 		if !ok {
-			return out, invalid(CodeInvalidStatic, "Each DNS server must be an IPv4 address.")
+			return invalid(CodeInvalidStatic, "Each DNS server must be an IPv4 address.")
 		}
 		if !x.IsGlobalUnicast() { // not loopback, link-local, multicast, 0.0.0.0 or 255.255.255.255 (host/ops)
-			return out, invalid(CodeInvalidStatic, "A DNS server cannot be a loopback, link-local (169.254.x.x) or multicast address.")
+			return invalid(CodeInvalidStatic, "A DNS server cannot be a loopback, link-local (169.254.x.x) or multicast address.")
 		}
 		if seen[d] {
-			return out, invalid(CodeInvalidStatic, "A DNS server is listed twice.")
+			return invalid(CodeInvalidStatic, "A DNS server is listed twice.")
 		}
 		seen[d] = true
 	}
-	return staticSettings{Addr: a, Prefix: *prefix, Gateway: g, DNS: dns}, nil
+	return nil
 }
 
 // hostName is HOST_RE of networkRules.ts plus the host's own limits: letters, digits and hyphens in dot-separated

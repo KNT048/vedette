@@ -592,6 +592,51 @@ func (o *Ops) giveBackMgmt(_ context.Context) error {
 	return errors.Join(errs...)
 }
 
+// restoreNMBefore puts NetworkManager's and netplan's files back exactly as the snapshot before (taken with keep, so every file's
+// bytes are in the copies): a file the change edited or removed gets its bytes, mode and owner back, a file it created goes. It
+// undoes one confirm whose profile did not hold the settings, and only that confirm: an earlier change's files keep that change's
+// bytes, and its record for the uninstall is left as it is. The caller holds spanMu and records afterwards (an empty diff when all
+// went back).
+func (o *Ops) restoreNMBefore(before map[string]snapFile) error {
+	now, err := o.nmSnapshot(false)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	names := make([]string, 0, len(before)+len(now))
+	for f := range before {
+		names = append(names, f)
+	}
+	for f := range now {
+		if _, ok := before[f]; !ok {
+			names = append(names, f)
+		}
+	}
+	slices.Sort(names)
+	for _, f := range names {
+		b, a := before[f], now[f]
+		if b.SHA == a.SHA {
+			continue
+		}
+		r, name, err := o.givenRoot(f)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if b.SHA == "" {
+			if err := r.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+				errs = append(errs, err)
+			}
+		} else if data, ok := o.readCopy(b.SHA); !ok {
+			errs = append(errs, fmt.Errorf("ops: no copy of %s", f))
+		} else if err := o.writeGivenFile(r, f, name, data, fs.FileMode(b.Mode)&fs.ModePerm, b.UID, b.GID); err != nil {
+			errs = append(errs, err)
+		}
+		_ = r.Close()
+	}
+	return errors.Join(errs...)
+}
+
 // errChangedSince: the file's bytes are not the host's last write (someone changed it since).
 var errChangedSince = errors.New("ops: the file changed since the host wrote it")
 

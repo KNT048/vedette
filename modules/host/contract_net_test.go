@@ -160,14 +160,17 @@ func filepathWalkGo(root string, f func(path, src string)) error {
 	})
 }
 
-// The grammar for netplan is "apply" and nothing else: "generate --root-dir" checks a string, so no production argv has it
-// (TestProductionRunnerOnlyAppliesNetplan in host/ops). chronyc has two argv shapes.
+// The grammar for netplan is "apply", or "generate" alone (it renders netplan's files again after a NetworkManager confirm stated
+// the mode in its netplan file; nothing is applied), and nothing else: "generate --root-dir" checks a string, so no production argv
+// has it (TestProductionRunnerOnlyAppliesNetplan in host/ops). chronyc has two argv shapes.
 func TestContract_Net_NetplanAndChronycArgvAreTheFixedGrammar(t *testing.T) {
 	t.Parallel()
-	if err := ops.ValidateNetplan([]string{"apply"}); err != nil {
-		t.Fatal(err)
+	for _, a := range [][]string{{"apply"}, {"generate"}} {
+		if err := ops.ValidateNetplan(a); err != nil {
+			t.Fatal(err)
+		}
 	}
-	for _, a := range [][]string{{"generate", "--root-dir", "/tmp/x/y"}, {"try"}, {"generate"}, {"apply", "--debug"}, {"apply", "extra"}, {"get"}, {"set", "x=y"}, {"ip", "leases", "eth0"}, nil} {
+	for _, a := range [][]string{{"generate", "--root-dir", "/tmp/x/y"}, {"try"}, {"generate", "--debug"}, {"apply", "--debug"}, {"apply", "extra"}, {"get"}, {"set", "x=y"}, {"ip", "leases", "eth0"}, nil} {
 		if err := ops.ValidateNetplan(a); err == nil {
 			t.Errorf("%v was accepted", a)
 		}

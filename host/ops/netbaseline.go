@@ -19,6 +19,8 @@ import (
 	"syscall"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
 )
@@ -65,7 +67,7 @@ func (o *Ops) baselineSources() []baselineSource {
 		baselineSource{Dir: "etc/NetworkManager", File: "NetworkManager.conf"},
 		baselineSource{Dir: "etc/NetworkManager/conf.d"},
 		baselineSource{Dir: "etc/NetworkManager/system-connections"},
-		baselineSource{Dir: "run/NetworkManager/system-connections", RuntimeOnly: true},
+		baselineSource{Dir: nmRuntimeDir, RuntimeOnly: true},
 		baselineSource{Dir: "etc/network", File: "interfaces"},
 		baselineSource{Dir: "etc/network/interfaces.d"},
 		baselineSource{Dir: spanNetDir},
@@ -152,6 +154,7 @@ func (o *Ops) scanNetFiles(withData bool) ([]scannedFile, bool) {
 	var out []scannedFile
 	truncated := false
 	excluded := o.baselineExcluded()
+	var defs map[string]bool // netplan's definitions, read once the runtime folder holds a twin
 	for _, src := range o.baselineSources() {
 		r, err := os.OpenRoot(o.path(src.Dir))
 		if err != nil {
@@ -170,6 +173,14 @@ func (o *Ops) scanNetFiles(withData bool) ([]scannedFile, bool) {
 			p := "/" + src.Dir + "/" + n
 			if slices.Contains(hostOwnNetFiles, p) || (excluded[p] && !withData) {
 				continue
+			}
+			if src.Dir == nmRuntimeDir && strings.HasPrefix(n, netplanTwinPrefix) {
+				if defs == nil {
+					defs = o.netplanDefs()
+				}
+				if isNetplanTwin(n, defs) {
+					continue
+				}
 			}
 			if e.IsDir() {
 				continue
@@ -223,7 +234,7 @@ func (o *Ops) scanOne(r *os.Root, src baselineSource, p, name string, withData b
 			return f, true // too large or gone in between: recorded without a hash
 		}
 		if hostHeaderRE.Match(b) || (src.Cloud && !cloudNetworkKeyRE.Match(b)) || o.isMovedSpanProfile(name, b) ||
-			(strings.HasSuffix(src.Dir, "/system-connections") && o.isVedetteNMProfile(b)) {
+			(strings.HasSuffix(src.Dir, "/system-connections") && o.isVedetteNMProfile(b)) || (src.Dir == nmRuntimeDir && nmGeneratedProfile(b)) {
 			return scannedFile{}, false
 		}
 		f.SHA = shaHex(b)
@@ -315,6 +326,111 @@ func (o *Ops) isVedetteNMProfile(b []byte) bool {
 	return st == intentOK && slices.ContainsFunc(in.Spans, func(s intentSpan) bool { return strings.ToLower(s.MAC) == mac })
 }
 
+// nmRuntimeDir is where NetworkManager keeps the profiles it holds in memory, and where netplan writes the profiles it generates.
+const nmRuntimeDir = "run/NetworkManager/system-connections"
+
+// netplanTwinPrefix starts the name of a profile netplan generates for NetworkManager: netplan-<id>.nmconnection, or
+// netplan-<id>-<SSID>.nmconnection for a Wi-Fi network, <id> being the definition in the netplan file.
+const netplanTwinPrefix = "netplan-"
+
+// nmGeneratedProfile says whether a profile in NetworkManager's runtime folder is one NetworkManager makes up itself, never a
+// person's setting: the loopback profile it generates at every start (with a new uuid each time), or one it marks as its own
+// ([.nmmeta] nm-generated: the "Wired connection 1" it makes for a card no profile covers; external: one that only describes what
+// another program set up). A person's change to such a profile is saved in /etc/NetworkManager/system-connections, which the record
+// covers.
+func nmGeneratedProfile(b []byte) bool {
+	section := ""
+	for line := range strings.SplitSeq(string(b), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			section = line[1 : len(line)-1]
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		switch {
+		case section == "connection" && k == "type" && v == "loopback":
+			return true
+		case section == ".nmmeta" && (k == "nm-generated" || k == "external") && v == "true":
+			return true
+		}
+	}
+	return false
+}
+
+// isNetplanTwin says whether a file of NetworkManager's runtime folder is the profile netplan generated from a definition (defs) of
+// a netplan file the record covers: it is made from that file, so a change of the setting shows on the file (the twin of a file the
+// host wrote or took over changes with it, and is never the person's change).
+func isNetplanTwin(name string, defs map[string]bool) bool {
+	stem, ok := strings.CutSuffix(strings.TrimPrefix(name, netplanTwinPrefix), ".nmconnection")
+	if !ok || !strings.HasPrefix(name, netplanTwinPrefix) {
+		return false
+	}
+	for id := range defs {
+		if stem == id || strings.HasPrefix(stem, id+"-") {
+			return true
+		}
+	}
+	return false
+}
+
+// netplanDefs are the ids of the definitions (network: <kind>: <id>:) in the netplan files of every folder the record covers,
+// the host's own file included. A file that cannot be read adds none.
+func (o *Ops) netplanDefs() map[string]bool {
+	out := map[string]bool{}
+	for _, rel := range append([]string{netplanEtcDir}, o.netplanLibDirs()...) {
+		names, _ := o.netplanYAMLs(rel)
+		for _, n := range names {
+			b, st := o.readNoFollowIn(rel, n, maxNetplan)
+			if st != fileOK {
+				continue
+			}
+			var doc struct {
+				Network map[string]yaml.Node `yaml:"network"`
+			}
+			if yaml.Unmarshal(b, &doc) != nil {
+				continue
+			}
+			for _, kind := range doc.Network {
+				if kind.Kind != yaml.MappingNode {
+					continue
+				}
+				for i := 0; i+1 < len(kind.Content); i += 2 {
+					if id := kind.Content[i].Value; id != "" {
+						out[id] = true
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// derivedRecorded says whether a file of the record is one the compare leaves out now (nmGeneratedProfile, isNetplanTwin): a
+// record made before this rule holds them, and they never count as a change either way.
+func (o *Ops) derivedRecorded(f baselineFile, defs func() map[string]bool) bool {
+	dir, name := path.Split(f.Path)
+	if dir != "/"+nmRuntimeDir+"/" {
+		return false
+	}
+	if strings.HasPrefix(name, netplanTwinPrefix) && isNetplanTwin(name, defs()) {
+		return true
+	}
+	if !f.Copied || f.SHA == "" {
+		return false
+	}
+	r, err := os.OpenRoot(o.baselineDir())
+	if err != nil {
+		return false
+	}
+	defer func() { _ = r.Close() }()
+	b, st := readNoFollow(r, f.SHA, baselineMaxFile)
+	return st == fileOK && nmGeneratedProfile(b)
+}
+
 // baselineExcluded are the files of an ifupdown take-over (net-own.json taken): the host's own edit, put back by its own path.
 func (o *Ops) baselineExcluded() map[string]bool {
 	out := map[string]bool{}
@@ -335,9 +451,16 @@ func (o *Ops) baselineExcluded() map[string]bool {
 // taken), which the current scan leaves out too. Once the host gives such a file back it is compared with the record again.
 func (o *Ops) recordedFiles(bl netBaseline) []baselineFile {
 	excluded := o.baselineExcluded()
+	var defs map[string]bool
+	lazyDefs := func() map[string]bool {
+		if defs == nil {
+			defs = o.netplanDefs()
+		}
+		return defs
+	}
 	out := make([]baselineFile, 0, len(bl.Files))
 	for _, f := range bl.Files {
-		if !excluded[f.Path] {
+		if !excluded[f.Path] && !o.derivedRecorded(f, lazyDefs) {
 			out = append(out, f)
 		}
 	}

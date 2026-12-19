@@ -5,13 +5,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/netip"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
@@ -45,6 +49,9 @@ const (
 	nmTrialName   = "nm.trial"
 	// ifupTrialPath is the trial interfaces file as ifup and ifdown read it (-i): a fixed path, the one argv shape they accept.
 	ifupTrialPath = "/" + trialDirRel + "/" + ifupTrialName
+	// resolvKeepName is /etc/resolv.conf as it was before an ifupdown trial took the card down, on a box where that file sets the DNS
+	// servers: a DHCP client stopped by ifdown (dhcpcd -k) empties it, and nothing else would write it again.
+	resolvKeepName = "resolv.conf.before"
 
 	// givenTool marks an item of net-own.json taken that a management change wrote: a file of the person's the uninstall gives back.
 	givenTool     = "mgmt"
@@ -60,8 +67,15 @@ const (
 
 var (
 	uuidRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-	// resolverHooks are ifupdown's hooks that turn dns-nameservers into the box's resolvers (resolvconf, openresolv, systemd-resolved).
-	resolverHooks = []string{"etc/network/if-up.d/000resolvconf", "etc/network/if-up.d/resolvconf", "etc/network/if-up.d/resolved"}
+	// resolverHooks are ifupdown's hooks that turn dns-nameservers into the box's resolvers, each with what it needs to do anything:
+	// resolvconf's and openresolv's hooks exit unless the resolvconf program is there; the resolved hook ships with ifupdown itself
+	// (Debian 13) and exits unless systemd-resolved runs.
+	resolverHooks = []resolverHook{
+		{Hook: "etc/network/if-up.d/000resolvconf", Programs: resolvconfPrograms},
+		{Hook: "etc/network/if-up.d/resolvconf", Programs: resolvconfPrograms},
+		{Hook: "etc/network/if-up.d/resolved", Process: "systemd-resolve"}, // /proc/<pid>/comm keeps 15 bytes of systemd-resolved
+	}
+	resolvconfPrograms = []string{"sbin/resolvconf", "usr/sbin/resolvconf"}
 	// nmProfileFields is what the host reads of a profile, in this order; connection.uuid last, so the output never ends in a blank.
 	nmProfileFields = "connection.type,ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.dns-search,ipv4.routes,connection.uuid"
 )
@@ -190,21 +204,37 @@ func (o *Ops) netplanFilesAny() bool {
 	return false
 }
 
-// ifupResolverHook says whether a hook turns the stanza's dns-nameservers into the box's resolvers.
-func (o *Ops) ifupResolverHook() bool {
-	for _, h := range resolverHooks {
-		if st, err := os.Stat(o.path(h)); err == nil && st.Mode().IsRegular() {
-			return true
-		}
-	}
-	return false
+// resolverHook is an ifupdown hook that applies dns-nameservers, and what must be on the box for it to act: one of Programs (an
+// executable file), or the process Process running.
+type resolverHook struct {
+	Hook     string
+	Programs []string
+	Process  string
 }
 
-// resolverAddrs are the box's resolvers now, as addresses.
+// ifupResolverHook says whether a hook turns the stanza's dns-nameservers into the box's resolvers: the hook is there and what it
+// tests before it acts is too. A hook that is installed but exits at once (Debian 13's resolved hook without systemd-resolved, a
+// resolvconf hook left by a removed package) applies nothing: /etc/resolv.conf then sets the DNS servers.
+func (o *Ops) ifupResolverHook() bool {
+	return slices.ContainsFunc(resolverHooks, func(h resolverHook) bool {
+		if st, err := os.Stat(o.path(h.Hook)); err != nil || !st.Mode().IsRegular() {
+			return false
+		}
+		if h.Process != "" {
+			return o.processRuns(h.Process)
+		}
+		return slices.ContainsFunc(h.Programs, func(p string) bool {
+			st, err := os.Stat(o.path(p))
+			return err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0
+		})
+	})
+}
+
+// resolverAddrs are the servers /etc/resolv.conf gives now, as addresses (without a hook it is the file the box's programs read).
 func (o *Ops) resolverAddrs() []netip.Addr {
 	var out []netip.Addr
-	for _, s := range o.resolvers() {
-		if a, err := netip.ParseAddr(s); err == nil && len(out) < maxDNS {
+	for _, a := range o.readResolvConf("etc/resolv.conf") {
+		if a.Is4() && !slices.Contains(out, a) && len(out) < maxDNS {
 			out = append(out, a)
 		}
 	}
@@ -547,7 +577,7 @@ func (t *mgmtTool) ifupDNS(m NetplanMgmt, dnsHook bool) []netip.Addr {
 // servers the box uses now, or none (they stay as they are either way).
 func checkTool(t *mgmtTool, want NetplanMgmt) *server.Refusal {
 	if t.Kind == toolIfupdown && t.DNSFixed && want.Mode == api.NetModeStatic && len(want.DNS) > 0 && !slices.Equal(want.DNS, t.Resolver) {
-		return refuse412(api.CodeDNSNotSettable, "On this box /etc/resolv.conf sets the DNS servers (resolvconf is not installed), so Vedette changes the address and keeps the DNS servers as they are. Leave the DNS servers as shown.")
+		return refuse412(api.CodeDNSNotSettable, "On this box /etc/resolv.conf sets the DNS servers (no resolvconf or systemd-resolved applies the ones in /etc/network/interfaces), so Vedette changes the address and keeps the DNS servers as they are. Leave the DNS servers as shown, or empty.")
 	}
 	return nil
 }
@@ -655,10 +685,14 @@ func (o *Ops) toolApply(ctx context.Context, rc *server.RunContext, t *mgmtTool,
 // them to the device only.
 func (o *Ops) toolTrial(ctx context.Context, p netPending, m NetplanMgmt) error {
 	if p.Tool == toolIfupdown {
+		o.saveResolvBefore(ctx)
 		if err := o.ifdownCard(ctx, p.Card); err != nil {
+			o.putResolvBack(ctx)
 			return err
 		}
-		return o.ifupdownTrialRun(ctx, binIfup, p.Card, "already configured", false)
+		err := o.ifupdownTrialRun(ctx, binIfup, p.Card, "already configured", false)
+		o.putResolvBack(ctx)
+		return err
 	}
 	return o.nmBounded(ctx, append([]string{"device", "modify", p.Card}, nmSettings(m)...)...)
 }
@@ -708,7 +742,7 @@ func (o *Ops) undoTool(ctx context.Context, rc *server.RunContext, p netPending)
 		o.rebootAfterFailedRevert(ctx, true)
 		return err
 	}
-	if err := o.removeIn(dir, name); err != nil {
+	if err := o.removeTrial(p); err != nil {
 		o.log.ErrorContext(ctx, "could not remove the trial", "error", err.Error())
 	}
 	if err := o.deletePending(); err != nil {
@@ -736,10 +770,11 @@ func (o *Ops) toolBack(ctx context.Context, p netPending, trial bool) error {
 		if err != nil {
 			err = o.ifdownCard(ctx, p.Card) // no trial, or ifdown could not take the trial down: down as /etc has it
 		}
-		if err != nil {
-			return err
+		if err == nil {
+			err = o.ifupdownRun(ctx, binIfup, p.Card, "already configured")
 		}
-		return o.ifupdownRun(ctx, binIfup, p.Card, "already configured")
+		o.putResolvBack(ctx)
+		return err
 	}
 	return o.nmBounded(ctx, "device", "reapply", p.Card)
 }
@@ -795,16 +830,184 @@ func (o *Ops) confirmTool(ctx context.Context, p netPending) error {
 			// the next confirm, the next start or the uninstall, which then gives the profile back as it was.
 			return errToolConfirm
 		}
-		if rerr := o.recordNMChange(p.RunID, p.Card, before); rerr != nil {
-			o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", rerr.Error())
+		return o.settleNMConfirm(ctx, p, m, before)
+	}
+	return o.settleNMConfirm(ctx, p, m, before)
+}
+
+// settleNMConfirm ends a NetworkManager confirm whose profile was written: the profile as NetworkManager reads it back must hold the
+// new settings, or the box would come up on others at its next start. Where NetworkManager keeps its profiles in netplan (Ubuntu),
+// it writes /etc/netplan/90-NM-<uuid>.yaml with only what differs from netplan's defaults, and netplan merges that with the
+// person's own file for the card: a dhcp4: true there turns the static address into DHCP plus an address (NetworkManager 1.54). So
+// the netplan file this confirm wrote states the mode of the card itself (pinNetplanMode), netplan renders it again and
+// NetworkManager reads it again; when the profile still does not hold the settings, the files the confirm wrote go back and the
+// change is reverted (errToolConfirm) after the files went back to this confirm's snapshot. Whatever stays is recorded for the
+// give-back.
+func (o *Ops) settleNMConfirm(ctx context.Context, p netPending, m NetplanMgmt, before map[string]snapFile) error {
+	record := func() {
+		if err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
+			// the profile holds the change; the copies of what it replaced are in nm-before.json, which the start finishes from
+			o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", err.Error())
+		}
+	}
+	// holds reads the profile back; a profile nmcli does not answer for is taken as written (the write itself succeeded)
+	holds := func() bool {
+		got, detail, err := o.nmProfile(ctx, p.Card, p.UUID)
+		return err != nil || (detail == "" && sameMgmt(got, m))
+	}
+	if holds() {
+		record()
+		return nil
+	}
+	pinned := o.pinNetplanMode(ctx, p.UUID, m.Mode, before)
+	if pinned {
+		o.note(api.CmdNetApply, "netplan_mode_stated", map[string]any{"card": p.Card, "mode": m.Mode})
+		if err := o.netplanGenerate(ctx); err != nil {
+			o.log.WarnContext(ctx, "confirm: netplan generate failed", "error", err.Error())
+		}
+		if err := o.nmBounded(ctx, "connection", "reload"); err != nil {
+			o.log.WarnContext(ctx, "confirm: nmcli connection reload failed", "error", err.Error())
+		}
+		if holds() {
+			record()
+			return nil
+		}
+	}
+	// The profile on disk does not hold the settings: the box would not keep them. The files go back to this confirm's snapshot
+	// (the settings before this change, an earlier confirmed change included), then the caller reverts the card to the profile on
+	// disk, which is the previous one again. Whatever could not go back is recorded for the uninstall.
+	o.log.ErrorContext(ctx, "confirm: NetworkManager's profile does not hold the new settings after the write", "card", p.Card, "pinned", pinned)
+	if err := o.restoreNMBefore(before); err != nil {
+		o.log.ErrorContext(ctx, "confirm: the files the confirm wrote could not all be put back", "error", err.Error())
+	}
+	record()
+	_ = o.netplanGenerate(ctx)
+	_ = o.nmBounded(ctx, "connection", "reload")
+	o.note(api.CmdNetApply, "nm_profile_not_kept", map[string]any{"card": p.Card})
+	return errToolConfirm
+}
+
+// netplanGenerate renders netplan's files again ("netplan generate"; nothing is applied) when netplan is installed.
+func (o *Ops) netplanGenerate(ctx context.Context) error {
+	if _, err := os.Stat(o.path("usr/sbin/netplan")); err != nil {
+		return nil
+	}
+	rctx, cancel := context.WithTimeout(ctx, netStepTimeout)
+	defer cancel()
+	_, code, err := o.exec(rctx, binNetplan, "generate")
+	if err == nil && code != 0 {
+		err = fmt.Errorf("ops: netplan generate exited %d", code)
+	}
+	return err
+}
+
+// pinNetplanMode makes each netplan file in /etc/netplan that the confirm wrote (it differs from the snapshot before) state the mode
+// of the definition that holds the profile (networkmanager: uuid: <uuid>): dhcp4: false for a static address, true for DHCP. It says
+// whether it changed a file. The file keeps its mode and owner; its bytes before the confirm stay in the copies for the give-back.
+func (o *Ops) pinNetplanMode(ctx context.Context, uuid, mode string, before map[string]snapFile) bool {
+	now, err := o.nmSnapshot(false)
+	if err != nil {
+		return false
+	}
+	changed := false
+	for f, sf := range now {
+		dir, name := path.Split(f)
+		if dir != "/"+netplanEtcDir+"/" || before[f].SHA == sf.SHA {
+			continue
+		}
+		b, st := o.readNoFollowIn(netplanEtcDir, name, maxNetplan)
+		if st != fileOK {
+			continue
+		}
+		out, ok := netplanWithMode(b, uuid, mode == api.NetModeDHCP)
+		if !ok {
+			continue
+		}
+		r, err := o.netDir(netplanEtcDir, false)
+		if err != nil {
+			continue
+		}
+		err = writeAtomicAs(r, name, out, fs.FileMode(sf.Mode).Perm(), sf.UID, sf.GID)
+		_ = r.Close()
+		if err != nil {
+			o.log.ErrorContext(ctx, "confirm: the netplan file could not state the mode", "file", f, "error", err.Error())
+			continue
+		}
+		changed = true
+	}
+	return changed
+}
+
+// netplanWithMode is a netplan file with dhcp4 set to dhcp in the definition whose networkmanager uuid is uuid; ok is false when the
+// file has no such definition, already says so, or cannot be read as netplan.
+func netplanWithMode(b []byte, uuid string, dhcp bool) ([]byte, bool) {
+	var doc yaml.Node
+	if yaml.Unmarshal(b, &doc) != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 {
+		return nil, false
+	}
+	child := func(n *yaml.Node, key string) *yaml.Node {
+		if n == nil || n.Kind != yaml.MappingNode {
+			return nil
+		}
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if n.Content[i].Value == key {
+				return n.Content[i+1]
+			}
 		}
 		return nil
 	}
-	if err := o.recordNMChange(p.RunID, p.Card, before); err != nil {
-		// the profile holds the change; the copies of what it replaced are in nm-before.json, which the start finishes from
-		o.log.ErrorContext(ctx, "confirm: the copies of NetworkManager's files could not be recorded", "error", err.Error())
+	want := strconv.FormatBool(dhcp)
+	netw := child(doc.Content[0], "network")
+	if netw == nil || netw.Kind != yaml.MappingNode {
+		return nil, false
 	}
-	return nil
+	for i := 0; i+1 < len(netw.Content); i += 2 {
+		kind := netw.Content[i+1]
+		if kind.Kind != yaml.MappingNode {
+			continue
+		}
+		for j := 0; j+1 < len(kind.Content); j += 2 {
+			def := kind.Content[j+1]
+			if u := child(child(def, "networkmanager"), "uuid"); u == nil || u.Value != uuid {
+				continue
+			}
+			d := child(def, "dhcp4")
+			if d != nil && d.Value == want {
+				return nil, false
+			}
+			// a block mapping is edited as text, one line, so the rest of the file stays byte for byte as NetworkManager wrote it
+			if lines := strings.SplitAfter(string(b), "\n"); def.Style&yaml.FlowStyle == 0 && def.Line >= 1 && def.Line <= len(lines) {
+				if d == nil {
+					at := def.Line - 1
+					line := strings.Repeat(" ", def.Column-1) + "dhcp4: " + want + "\n"
+					return []byte(strings.Join(slices.Insert(lines, at, line), "")), true
+				}
+				if d.Style == 0 && d.Line >= 1 && d.Line <= len(lines) {
+					l := lines[d.Line-1]
+					if c := d.Column - 1; c+len(d.Value) <= len(l) && l[c:c+len(d.Value)] == d.Value {
+						lines[d.Line-1] = l[:c] + want + l[c+len(d.Value):]
+						return []byte(strings.Join(lines, "")), true
+					}
+				}
+			}
+			if d != nil {
+				d.Value, d.Tag, d.Style = want, "!!bool", 0
+			} else {
+				def.Content = append([]*yaml.Node{
+					{Kind: yaml.ScalarNode, Value: "dhcp4", Tag: "!!str"},
+					{Kind: yaml.ScalarNode, Value: want, Tag: "!!bool"},
+				}, def.Content...)
+			}
+			var buf bytes.Buffer
+			enc := yaml.NewEncoder(&buf)
+			enc.SetIndent(2)
+			if enc.Encode(&doc) != nil || enc.Close() != nil {
+				return nil, false
+			}
+			return buf.Bytes(), true
+		}
+	}
+	return nil, false
 }
 
 // toolConfirmReached says whether the confirm of p already reached the tool's files (the host died inside net.confirm): the stanza
@@ -904,7 +1107,7 @@ func (o *Ops) revertPendingTool(ctx context.Context) error {
 	dir, name := trialLoc(p)
 	if ps == pendOK && o.confirmReached(ctx, p) {
 		o.finishToolConfirmLocked(p)
-		_ = o.removeIn(dir, name)
+		_ = o.removeTrial(p)
 		return o.deletePending()
 	}
 	_, trial := o.readNoFollowIn(dir, name, maxIfupFile)
@@ -916,7 +1119,7 @@ func (o *Ops) revertPendingTool(ctx context.Context) error {
 	err := o.toolBack(rctx, p, trial == fileOK)
 	o.note(api.CmdNetApply, "pending_reverted_at_release", map[string]any{"card": p.Card, "ok": err == nil})
 	if err == nil {
-		_ = o.removeIn(dir, name)
+		_ = o.removeTrial(p)
 		return o.deletePending()
 	}
 	if p.Tool == toolIfupdown && trial == fileOK {
@@ -924,10 +1127,67 @@ func (o *Ops) revertPendingTool(ctx context.Context) error {
 		// keeps an address until the next restart runs /etc. Never a card left with nothing.
 		_ = o.ifupdownTrialRun(rctx, binIfdown, p.Card, "not configured", true)
 		ferr := o.ifupdownTrialRun(rctx, binIfup, p.Card, "already configured", false)
+		o.putResolvBack(rctx)
 		o.note(api.CmdNetApply, "pending_kept_until_restart", map[string]any{"card": p.Card, "ok": ferr == nil})
 		return errors.Join(err, ferr)
 	}
 	return err // the note stays: /etc holds the old settings, the next restart runs them
+}
+
+// removeTrial removes a tool change's trial and what goes with it (the copy of /etc/resolv.conf).
+func (o *Ops) removeTrial(p netPending) error {
+	_ = o.removeIn(trialDirRel, resolvKeepName)
+	return o.removeIn(trialLoc(p))
+}
+
+// saveResolvBefore keeps /etc/resolv.conf before an ifupdown trial takes the card down, when that file sets the box's DNS servers:
+// a plain file with a server, and no hook of ifupdown's that applies dns-nameservers. Otherwise no copy is kept (an older one goes).
+func (o *Ops) saveResolvBefore(ctx context.Context) {
+	_ = o.removeIn(trialDirRel, resolvKeepName)
+	if o.ifupResolverHook() {
+		return
+	}
+	b, st := o.readNoFollowIn("etc", "resolv.conf", maxResolvBytes)
+	if st != fileOK || !hasNameserver(b) {
+		return
+	}
+	if err := o.writeIn(trialDirRel, resolvKeepName, b, 0o600); err != nil {
+		o.log.WarnContext(ctx, "a copy of /etc/resolv.conf could not be kept", "error", err.Error())
+	}
+}
+
+// putResolvBack runs after each ifup of a tool change (the trial, a revert, the uninstall's): when the DHCP client that ifdown
+// stopped emptied /etc/resolv.conf (Debian's dhcpcd writes it without a server) and nothing wrote a server since, the copy from
+// before the trial goes back, so the box keeps resolving names. A file that names a server (a new DHCP lease's, or one nothing
+// emptied) and a link (a resolver's own file) are left as they are.
+func (o *Ops) putResolvBack(ctx context.Context) {
+	keep, ks := o.readNoFollowIn(trialDirRel, resolvKeepName, maxResolvBytes)
+	if ks != fileOK || !hasNameserver(keep) {
+		return
+	}
+	cur, cs := o.readNoFollowIn("etc", "resolv.conf", maxResolvBytes)
+	if (cs == fileOK && hasNameserver(cur)) || (cs != fileOK && cs != fileAbsent) {
+		return
+	}
+	perm := os.FileMode(0o644)
+	if st, err := os.Lstat(o.path("etc/resolv.conf")); err == nil {
+		perm = st.Mode().Perm()
+	}
+	err := o.writeIn("etc", "resolv.conf", keep, perm)
+	if err != nil {
+		o.log.ErrorContext(ctx, "/etc/resolv.conf could not be put back", "error", err.Error())
+	}
+	o.note(api.CmdNetApply, "resolv_conf_put_back", map[string]any{"ok": err == nil})
+}
+
+// hasNameserver says whether a resolv.conf names a server.
+func hasNameserver(b []byte) bool {
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if f := strings.Fields(line); len(f) >= 2 && f[0] == "nameserver" {
+			return true
+		}
+	}
+	return false
 }
 
 // --- ifupdown and NetworkManager argv ------------------------------------------------------------------------------------------
@@ -967,6 +1227,7 @@ func (o *Ops) trialOfDisk() (netPending, bool) {
 func (o *Ops) toolConfig(_ context.Context, ifaces []HostIface, view *api.NetManagement) (NetplanMgmt, bool) {
 	if p, ps := o.loadPending(); ps == pendOK && p.Tool != "" {
 		if m, ok := p.New.mgmt(p.Card); ok {
+			view.DNSFixed = p.Tool == toolIfupdown && !o.ifupResolverHook()
 			return m, true
 		}
 	}
@@ -975,6 +1236,7 @@ func (o *Ops) toolConfig(_ context.Context, ifaces []HostIface, view *api.NetMan
 		return NetplanMgmt{}, false
 	}
 	if t.Kind == toolIfupdown {
+		view.DNSFixed = t.DNSFixed
 		return t.Cur, true
 	}
 	cur, detail, err := o.lastNMProfile(t.Card, t.UUID) // GET net runs no program (NET-1): the upkeep reads it

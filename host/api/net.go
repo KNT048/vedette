@@ -256,6 +256,10 @@ type NetManagement struct {
 	Record *NetRecord `json:"record"`
 	// Changed lists the network files that differ from the record; null when none does (or there is no record).
 	Changed *NetChanged `json:"changed"`
+	// DNSFixed (State NetManagementTool, Reason NetShapeIfupdown): /etc/resolv.conf sets the box's DNS servers, because no hook of
+	// ifupdown's applies the stanza's (resolvconf not installed, systemd-resolved not running). net.apply keeps them: a static
+	// setting names the servers Config shows, or none, else CodeDNSNotSettable. False elsewhere; an older host does not send it.
+	DNSFixed bool `json:"dns_fixed,omitempty"`
 }
 
 // NetRecord is NetManagement.Record. No byte of any file is in it.

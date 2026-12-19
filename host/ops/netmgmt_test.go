@@ -533,3 +533,30 @@ func TestGiveBackAfterTheSPANStanzaWasPutBackByAnUpdate(t *testing.T) {
 		t.Fatalf("given back %q", got)
 	}
 }
+
+// The mode goes into the definition of the profile's uuid as one line (the rest of the file stays as NetworkManager wrote it), a
+// wrong value is replaced in place, a file that already says so or holds another profile is left alone, a flow mapping is re-encoded.
+func TestNetplanWithModeStatesDHCP4InTheProfilesDefinition(t *testing.T) {
+	t.Parallel()
+	const uuid = "7c5b8f4e-1b2a-4c3d-9e8f-0a1b2c3d4e5f"
+	nm := "network:\n  version: 2\n  ethernets:\n    eth0:\n      renderer: NetworkManager\n      match: {}\n      addresses:\n      - \"192.168.1.60/24\"\n" +
+		"      networkmanager:\n        uuid: \"" + uuid + "\"\n        name: \"netplan-eth0\"\n"
+	out, ok := netplanWithMode([]byte(nm), uuid, false)
+	if want := strings.Replace(nm, "    eth0:\n", "    eth0:\n      dhcp4: false\n", 1); !ok || string(out) != want {
+		t.Fatalf("%v %q", ok, out)
+	}
+	if _, ok := netplanWithMode(out, uuid, false); ok {
+		t.Fatal("a file that says so already was changed")
+	}
+	out, ok = netplanWithMode(out, uuid, true)
+	if want := strings.Replace(nm, "    eth0:\n", "    eth0:\n      dhcp4: true\n", 1); !ok || string(out) != want {
+		t.Fatalf("%v %q", ok, out)
+	}
+	if _, ok := netplanWithMode([]byte(nm), "00000000-1b2a-4c3d-9e8f-0a1b2c3d4e5f", false); ok {
+		t.Fatal("another profile's file was changed")
+	}
+	flow := "network: {version: 2, ethernets: {eth0: {networkmanager: {uuid: \"" + uuid + "\"}}}}\n"
+	if out, ok := netplanWithMode([]byte(flow), uuid, false); !ok || !strings.Contains(string(out), "dhcp4: false") {
+		t.Fatalf("%v %q", ok, out)
+	}
+}

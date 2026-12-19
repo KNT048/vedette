@@ -1,6 +1,8 @@
 package core
 
 import (
+	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/knt048/vedette/host/api"
@@ -40,5 +42,14 @@ func TestManagementByToolIsChangeable(t *testing.T) {
 	}
 	if !managementByTool(tool) || managementByTool(api.NetState{Management: &api.NetManagement{State: api.NetManagementOwnFile}}) {
 		t.Fatal("managementByTool")
+	}
+}
+
+// dns_not_settable of the host (the box's /etc/resolv.conf sets its DNS servers) reaches the page as 412 with the host's sentence.
+func TestHostDNSNotSettableIsPassedOn(t *testing.T) {
+	t.Parallel()
+	e := mapHostCode(context.Background(), slog.Default(), api.CodeDNSNotSettable, "the host's sentence", 0)
+	if e.Status != 412 || e.Code != CodeDNSNotSettable || e.Message != "the host's sentence" {
+		t.Fatalf("mapped %+v", e)
 	}
 }

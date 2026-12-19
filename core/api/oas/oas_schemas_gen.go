@@ -220924,6 +220924,10 @@ type NetworkManaged struct {
 	Changed NilNetworkManagedChanged `json:"changed"`
 	// The file, key, section or card the reason names; null when none.
 	Detail NilString `json:"detail"`
+	// The box's /etc/resolv.conf sets its DNS servers (an ifupdown box where neither resolvconf nor
+	// systemd-resolved applies the stanza's servers): a static change keeps them, so send the servers
+	// management.dns shows, or none (412 dns_not_settable otherwise).
+	DNSFixed bool `json:"dns_fixed"`
 	// The network files the reason is about (full paths).
 	Files []string `json:"files"`
 	// While recorded, or changeable through a tool (ifupdown, networkmanager): the host's reason
@@ -220954,6 +220958,11 @@ func (s *NetworkManaged) GetDetail() NilString {
 	return s.Detail
 }
 
+// GetDNSFixed returns the value of DNSFixed.
+func (s *NetworkManaged) GetDNSFixed() bool {
+	return s.DNSFixed
+}
+
 // GetFiles returns the value of Files.
 func (s *NetworkManaged) GetFiles() []string {
 	return s.Files
@@ -220982,6 +220991,11 @@ func (s *NetworkManaged) SetChanged(val NilNetworkManagedChanged) {
 // SetDetail sets the value of Detail.
 func (s *NetworkManaged) SetDetail(val NilString) {
 	s.Detail = val
+}
+
+// SetDNSFixed sets the value of DNSFixed.
+func (s *NetworkManaged) SetDNSFixed(val bool) {
+	s.DNSFixed = val
 }
 
 // SetFiles sets the value of Files.

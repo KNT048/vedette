@@ -1212,6 +1212,40 @@ func TestNetworkOnABoxWhoseIfupdownStanzaVedetteCarries(t *testing.T) {
 	}
 }
 
+// A Debian box whose /etc/resolv.conf sets the DNS servers (no resolvconf, systemd-resolved not running, though ifupdown's own
+// resolved hook is there): the page says so (managed.dns_fixed) and shows the servers; a static change needs none (the box keeps
+// them), the servers shown pass too, and others are refused with dns_not_settable before the host is asked.
+func TestNetworkOnAnIfupdownBoxWhoseResolvConfSetsTheDNSServers(t *testing.T) {
+	t.Parallel()
+	e := newNetEnv(t, netOpts{})
+	e.m.RemoveRoot(driftMarker)
+	e.m.WriteRoot("usr/sbin/ifup", "")
+	e.m.WriteRoot("etc/network/if-up.d/resolved", "#!/bin/sh\n")
+	e.m.WriteRoot("etc/network/interfaces", "auto lo\niface lo inet loopback\n\nallow-hotplug eth0\niface eth0 inet dhcp\n")
+	e.m.WriteRoot("etc/resolv.conf", "nameserver 1.1.1.1\n")
+	e.box.leased.Store(true)
+	r := e.admin.get("/core/network")
+	wantOK(t, r, 200)
+	if jval(r, "managed", "dns_fixed") != true || fmt.Sprint(jval(r, "management", "dns")) != "[1.1.1.1]" {
+		t.Fatalf("managed %v management %v", r.JSON["managed"], r.JSON["management"])
+	}
+	wantStatus(t, e.admin.put("/core/network/management", nwBody(map[string]any{"dns": []any{"9.9.9.9"}, "confirm": true})), 412, "dns_not_settable")
+	if len(e.m.Calls("ifup")) != 0 {
+		t.Fatalf("the host was asked: %v", e.m.Calls("ifup"))
+	}
+	wantStatus(t, e.admin.put("/core/network/management", nwBody(map[string]any{"address": "192.168.1.50", "dns": nil})), 409, "confirm_required")
+	r = e.admin.put("/core/network/management", nwBody(map[string]any{"address": "192.168.1.50", "dns": nil, "confirm": true}))
+	wantOK(t, r, 200)
+	if r.JSON["pending"] == nil {
+		t.Fatalf("no pending change: %v", r.JSON)
+	}
+	wantOK(t, e.admin.post("/core/network/management/confirm", nil), 200)
+	got, _ := e.m.ReadRoot("etc/network/interfaces")
+	if !strings.Contains(got, "iface eth0 inet static\n\taddress 192.168.1.50/24\n\tgateway 192.168.1.1\n") || strings.Contains(got, "dns-nameservers") {
+		t.Fatalf("the stanza after the confirm: %q", got)
+	}
+}
+
 // A Debian box whose cards ifupdown configures, and one NetworkManager runs: netplan is installed (the package needs it) and its
 // folders are empty, yet the page says which tool sets the network and a management change is refused before the host is asked.
 func TestNetworkOnABoxWhereAnotherToolConfiguresTheCards(t *testing.T) {

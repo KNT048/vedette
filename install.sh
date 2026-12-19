@@ -760,10 +760,12 @@ revert_trial() {
 		if [ -n "$c" ] && have ifdown; then
 			ifdown --force -i /run/vedette-net/interfaces.trial "$c" >/dev/null 2>&1 || ifdown "$c" >/dev/null 2>&1 || true
 			ifup "$c" >/dev/null 2>&1 || warn "ifup $c did not bring the card back: the next restart does"
+			resolv_back "$run/resolv.conf.before" || rb_keep=1
 			say "network: the change of $c that waited for confirmation was undone"
 		fi
 		rm -f "$run/interfaces.trial"
 	fi
+	[ -n "${rb_keep:-}" ] || rm -f "$run/resolv.conf.before" # kept when it could not go back: the warning names it
 	if [ -f "$run/nm.trial" ] && [ ! -L "$run/nm.trial" ]; then
 		c=$(sed -n 's/^card=\([A-Za-z0-9][A-Za-z0-9_.@-]\{0,14\}\)$/\1/p' "$run/nm.trial" | head -n 1)
 		if [ -n "$c" ] && have nmcli; then
@@ -771,6 +773,25 @@ revert_trial() {
 			say "network: the change of $c that waited for confirmation was undone"
 		fi
 		rm -f "$run/nm.trial"
+	fi
+}
+
+# resolv_back puts /etc/resolv.conf back from the copy the host kept before an ifupdown trial ($1), when the DHCP client that ifdown
+# stopped emptied it (dhcpcd -k leaves no nameserver line) and nothing wrote a server since: the box keeps resolving names. A file
+# that names a server, and a link (a resolver's own file), stay as they are.
+resolv_back() {
+	{ [ -f "$1" ] && [ ! -L "$1" ] && grep -q '^[[:space:]]*nameserver[[:space:]]' "$1"; } || return 0
+	rc=${NET_ROOT:-}/etc/resolv.conf
+	[ ! -L "$rc" ] || return 0
+	if [ -f "$rc" ] && grep -q '^[[:space:]]*nameserver[[:space:]]' "$rc"; then
+		return 0
+	fi
+	if cp "$1" "$rc.vedette-tmp" && chmod 644 "$rc.vedette-tmp" && mv -f "$rc.vedette-tmp" "$rc"; then
+		say "network: /etc/resolv.conf was put back as it was before the change (the DHCP client had emptied it)"
+	else
+		rm -f "$rc.vedette-tmp"
+		warn "/etc/resolv.conf could not be put back: copy $1 there to resolve names again (it stays until the next restart)"
+		return 1
 	fi
 }
 

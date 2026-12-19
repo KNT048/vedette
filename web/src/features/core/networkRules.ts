@@ -21,8 +21,9 @@ export interface StaticInput { address?: unknown; prefix?: unknown; gateway?: un
 /** What is wrong with a static management configuration: the API code, and a sentence for the person. */
 export interface StaticProblem { code: 'invalid_static' | 'gateway_outside_subnet' | 'gateway_not_host'; message: string }
 const bad = (message: string): StaticProblem => ({ code: 'invalid_static', message })
-/** Problem with a static management configuration, or null. The gateway outside the range is its own code. */
-export function staticProblem(v: StaticInput): StaticProblem | null {
+/** Problem with a static management configuration, or null. The gateway outside the range is its own code. With dnsFixed (the box's
+ * /etc/resolv.conf sets its DNS servers and a change keeps them) no DNS server is needed. */
+export function staticProblem(v: StaticInput, dnsFixed = false): StaticProblem | null {
   if (typeof v.address !== 'string' || !isBareIp(v.address)) return bad('The IP address must be an IPv4 address like 192.168.10.250.')
   const prefix = typeof v.prefix === 'number' ? v.prefix : Number(v.prefix)
   if (!Number.isInteger(prefix) || prefix < 8 || prefix > 30) return bad('The prefix length must be a whole number from 8 to 30 (24 means 255.255.255.0).')
@@ -32,6 +33,7 @@ export function staticProblem(v: StaticInput): StaticProblem | null {
   if (!sameSubnet(v.address, v.gateway, prefix)) return { code: 'gateway_outside_subnet', message: 'The gateway must be inside the address range you entered.' }
   if (!isHostIn(v.gateway, prefix)) return { code: 'gateway_not_host', message: 'The gateway cannot be the network or broadcast address of the range. Use the address of your router.' }
   const dns = Array.isArray(v.dns) ? v.dns : null
+  if (dnsFixed && (!dns || dns.length === 0)) return null
   if (!dns || dns.length < 1 || dns.length > 3) return bad('Give 1 to 3 DNS servers.')
   if (dns.some((d) => typeof d !== 'string' || !isBareIp(d))) return bad('Each DNS server must be an IPv4 address.')
   if (dns.some((d) => !isDnsServer(d as string))) return bad('A DNS server cannot be a loopback, link-local (169.254.x.x) or multicast address.')

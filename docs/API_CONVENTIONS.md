@@ -543,11 +543,12 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `approver_not_ready` | 409 | This message went to one approver, who can no longer approve (why). It was not sent again. | `POST /notify/history/{id}/resend` (module notify INV-11) |
 | `telegram_busy` | 409 | Another program is already reading this bot's messages (a webhook is set, or other software uses the same token). Type the Chat ID by hand, or stop the other reader and try again. Also: Approval buttons are on for this bot, so Vedette is already reading its messages. Switch approvals off and save, press Find my chat, then switch them on again; or type the Chat ID by hand. | `POST /notify/telegram/chats` |
 
-#### HTTP 412 (1 code)
+#### HTTP 412 (2 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
 | `transition_pending` | 412 | An update of Vedette is waiting to be completed or could not be recovered, so the box cannot be wiped now. Nothing was deleted. See the RUNBOOK (update journal) and finish or roll back the update first. (backend only: the host answers it to `backup.purge`) | `POST /core/data/purge`; as 409 with "An earlier version change on the box has not been completed yet. Wait a few minutes; if it stays, see the RUNBOOK (update journal, or "vedette-host self-update stopped half way")." in `run.error` of `POST /core/updates/apply` and `/rollback` and for the other host calls (also every helper action after a system helper update that stopped half way) |
+| `dns_not_settable` | 412 | On this box the file /etc/resolv.conf sets the DNS servers, so Vedette keeps them as they are. Leave the DNS servers as shown, or empty. Backend: an ifupdown box where neither resolvconf nor systemd-resolved applies the stanza's servers (`managed.dns_fixed`); a static change names the servers `management.dns` shows, or none (host `dns_not_settable`, 412, its sentence passed on). | `PUT /core/network/management` |
 
 #### HTTP 413 (1 code)
 

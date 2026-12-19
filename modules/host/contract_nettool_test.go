@@ -3,6 +3,7 @@ package host_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"os"
@@ -32,7 +33,8 @@ const (
 	ifupDHCP   = "source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n\n# The primary network interface\nallow-hotplug eth0\niface eth0 inet dhcp\n"
 	ifupStatic = "source /etc/network/interfaces.d/*\n\nauto lo\niface lo inet loopback\n\n# The primary network interface\nallow-hotplug eth0\n" +
 		"iface eth0 inet static\n\taddress 192.168.1.60/24\n\tgateway 192.168.1.1\n"
-	nmProfileDHCP = "[connection]\nid=Wired connection 1\nuuid=" + nmUUID + "\ntype=ethernet\n\n[ipv4]\nmethod=auto\n"
+	netplanCloudNM = "network:\n  version: 2\n  ethernets:\n    eth0:\n      renderer: NetworkManager\n      dhcp4: true\n"
+	nmProfileDHCP  = "[connection]\nid=Wired connection 1\nuuid=" + nmUUID + "\ntype=ethernet\n\n[ipv4]\nmethod=auto\n"
 )
 
 // toolBox is the fake network of a box a tool sets: eth0 holds what the running settings give it (the trial in /run while a change
@@ -54,13 +56,15 @@ func (b *toolBox) interfaces() ([]ops.HostIface, error) {
 		if err != nil {
 			nm, _ = b.m.ReadRoot(nmMemory)
 		}
-		text = ifs + nm
+		cloud, _ := b.m.ReadRoot("etc/netplan/50-cloud-init.yaml")
+		nmPlan, _ := b.m.ReadRoot("etc/netplan/90-NM-" + nmUUID + ".yaml")
+		text = ifs + nm + cloud + nmPlan
 	}
 	var addrs, dyn []netip.Prefix
 	for _, a := range addrRE.FindAllString(text, -1) {
 		addrs = append(addrs, netip.MustParsePrefix(a))
 	}
-	if strings.Contains(text, "inet dhcp") || strings.Contains(text, "method=auto") || strings.Contains(text, "ipv4.method\nauto") {
+	if strings.Contains(text, "inet dhcp") || strings.Contains(text, "method=auto") || strings.Contains(text, "ipv4.method\nauto") || strings.Contains(text, "dhcp4: true") {
 		lease := netip.MustParsePrefix("192.168.1.77/24")
 		addrs, dyn = append(addrs, lease), append(dyn, lease)
 	}
@@ -140,6 +144,31 @@ case "$*" in
   [ ! -e '`+e.m.Rec+`/mark.modfail' ] || exit 1 ;;
 "-t -g "*" connection show "*)
   m=$(sed -n 's/^method=//p' "$k"); a=$(sed -n 's/^address1=//p' "$k"); g=$(sed -n 's/^gateway=//p' "$k"); d=$(sed -n 's/^dns=//p' "$k")
+  printf '802-3-ethernet\n%s\n%s\n%s\n%s\n\n\n%s\n' "$m" "$a" "$g" "$d" "$6" ;;
+esac`)
+	}
+	if kind == "nm-netplan" {
+		// Ubuntu 26.04: NetworkManager keeps its profiles in netplan. The person's 50-cloud-init.yaml sets eth0 by DHCP; "connection
+		// modify" makes NetworkManager write /etc/netplan/90-NM-<uuid>.yaml with only what differs from netplan's defaults (no dhcp4:
+		// false); "connection show" answers as netplan merges both files (dhcp4 true from the person's file wins unless the 90-NM
+		// file says false).
+		e.m.WriteRoot("proc/731/comm", "NetworkManager\n")
+		e.m.WriteRoot("usr/sbin/netplan", "#!/bin/sh\n")
+		e.m.WriteRoot("run/NetworkManager/devices/2", "[device]\nmanaged=true\nperm-hw-addr-fake=02:00:00:00:00:01\nconnection-uuid="+nmUUID+"\n")
+		e.m.WriteRoot("etc/netplan/50-cloud-init.yaml", netplanCloudNM)
+		nm, cloud := filepath.Join(e.m.Root, "etc/netplan/90-NM-"+nmUUID+".yaml"), filepath.Join(e.m.Root, "etc/netplan/50-cloud-init.yaml")
+		e.m.FakeWithTail("nmcli", `
+case "$*" in
+"connection modify "*)
+  printf 'network:\n  version: 2\n  ethernets:\n    eth0:\n      renderer: NetworkManager\n      match: {}\n      addresses:\n      - "%s"\n      nameservers:\n        addresses:\n        - %s\n      gateway4: %s\n      networkmanager:\n        uuid: "%s"\n        name: "netplan-eth0"\n' "$7" "${11}" "$9" "$3" > '`+nm+`'
+  chmod 600 '`+nm+`' ;;
+"-t -g "*" connection show "*)
+  f='`+nm+`'; m=auto; a=; g=; d=
+  if [ -f "$f" ]; then
+    a=$(sed -n 's/^      - "\(.*\)"$/\1/p' "$f"); g=$(sed -n 's/^      gateway4: //p' "$f"); d=$(sed -n 's/^        - //p' "$f")
+    if grep -q 'dhcp4: false' "$f" || ! grep -q 'dhcp4: true' '`+cloud+`'; then m=manual; fi
+  fi
+  [ ! -e '`+e.m.Rec+`/mark.stuck' ] || m=auto
   printf '802-3-ethernet\n%s\n%s\n%s\n%s\n\n\n%s\n' "$m" "$a" "$g" "$d" "$6" ;;
 esac`)
 	}
@@ -353,9 +382,13 @@ func TestContract_NetTool_IfupdownRefusalsAndAFailedCheck(t *testing.T) {
 	if e.read(ifupFile) != ifupDHCP {
 		t.Fatal("/etc changed")
 	}
-	// A hook that applies dns-nameservers (resolvconf) makes the DNS servers part of the change.
+	// A hook that applies dns-nameservers (resolvconf, with its program) makes the DNS servers part of the change.
 	e.probe.set(func(p *fakeProber) { p.gwErrFor = nil })
 	e.m.WriteRoot("etc/network/if-up.d/000resolvconf", "#!/bin/sh\n")
+	e.m.WriteRoot("usr/sbin/resolvconf", "#!/bin/sh\n")
+	if err := os.Chmod(filepath.Join(e.m.Root, "usr/sbin/resolvconf"), 0o755); err != nil { //nolint:gosec // a fake program
+		t.Fatal(err)
+	}
 	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
 	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
 	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
@@ -614,4 +647,186 @@ func TestContract_NetTool_NetworkManagerALateWriteIsStillGivenBack(t *testing.T)
 	if got := e.read(nmKeyfile); got != nmProfileDHCP {
 		t.Fatalf("the late write was not given back: %q", got)
 	}
+}
+
+// A hook only counts when it acts: Debian 13's ifupdown ships if-up.d/resolved, which does nothing unless systemd-resolved runs, and
+// a resolvconf hook does nothing without the resolvconf program. Without one that acts /etc/resolv.conf sets the DNS servers: the
+// state shows its servers for a static stanza that names none, says so (dns_fixed), and a change of the servers is refused.
+func TestContract_NetTool_IfupdownDNSIsFixedUnlessAResolverHookActs(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "ifupdown", func(e *toolEnv) {
+		e.m.WriteRoot(ifupFile, ifupStatic)
+		e.m.WriteRoot("etc/network/if-up.d/resolved", "#!/bin/sh\n")
+		e.m.WriteRoot("etc/network/if-up.d/000resolvconf", "#!/bin/sh\n")
+	})
+	fixed := func(want bool) {
+		t.Helper()
+		st := e.state(t)
+		if st.Management == nil || st.Management.State != api.NetManagementTool || st.Management.DNSFixed != want {
+			t.Fatalf("management %+v, want dns_fixed %v", st.Management, want)
+		}
+		if want && (st.Config.Mgmt == nil || len(st.Config.Mgmt.DNS) != 1 || st.Config.Mgmt.DNS[0] != "192.168.1.1") {
+			t.Fatalf("config %+v: the servers of /etc/resolv.conf", st.Config.Mgmt)
+		}
+	}
+	fixed(true)
+	e.refused(t, "net.apply", toolArgs("192.168.1.61/24", "9.9.9.9"), http.StatusPreconditionFailed, api.CodeDNSNotSettable)
+	e.m.WriteRoot("proc/812/comm", "systemd-resolve\n")
+	fixed(false)
+	e.m.RemoveRoot("proc/812/comm")
+	fixed(true)
+	e.m.WriteRoot("usr/sbin/resolvconf", "#!/bin/sh\n")
+	if err := os.Chmod(filepath.Join(e.m.Root, "usr/sbin/resolvconf"), 0o755); err != nil { //nolint:gosec // a fake program
+		t.Fatal(err)
+	}
+	fixed(false)
+}
+
+// Debian's dhcpcd empties /etc/resolv.conf when ifdown stops it, and on a box where that file sets the DNS servers nothing writes it
+// again: the trial, the revert and the uninstall's revert put back the copy from before the trial whenever they leave it without a
+// server, so the box keeps resolving names after a confirm and after a restart. A file a DHCP lease wrote is left as it is.
+func TestContract_NetTool_IfupdownADHCPClientThatEmptiesResolvConfKeepsTheBoxResolving(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "ifupdown", func(e *toolEnv) {
+		rc, etc := filepath.Join(e.m.Root, "etc/resolv.conf"), filepath.Join(e.m.Root, ifupFile)
+		// ifdown of a DHCP stanza runs dhcpcd -k; ifup of one writes the lease's server
+		pick := `f='` + etc + `'; for a in "$@"; do case "$a" in /run/*) f='` + e.m.Root + `'"$a" ;; esac; done; grep -q 'inet dhcp' "$f" || exit 0`
+		e.m.FakeWithTail("ifdown", pick+"\nprintf '# Generated by dhcpcd\\n' >'"+rc+"'")
+		e.m.FakeWithTail("ifup", pick+"\nprintf '# Generated by dhcpcd from eth0.dhcp\\nnameserver 192.168.1.1\\n' >'"+rc+"'")
+	})
+	const before, lease = "nameserver 192.168.1.1\n", "# Generated by dhcpcd from eth0.dhcp\nnameserver 192.168.1.1\n"
+	keep := "run/vedette-net/resolv.conf.before"
+	// DHCP -> static, the DNS servers kept (none named): the trial's ifdown emptied the file, the copy went back
+	run := e.apply(t, toolArgs("192.168.1.60/24"))
+	if got := e.read("etc/resolv.conf"); got != before {
+		t.Fatalf("resolv.conf in the window %q", got)
+	}
+	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
+	if got := e.read("etc/resolv.conf"); got != before {
+		t.Fatalf("resolv.conf after the confirm %q", got)
+	}
+	e.noFile(t, keep)
+	// static -> DHCP: the lease's file stays; the revert's ifdown empties it and the copy from before the trial goes back
+	run = e.apply(t, api.NetApplyArgs{Mgmt: api.NetApplyMgmt{Iface: "eth0", Mode: api.NetModeDHCP}, ConfirmTimeoutS: 60})
+	if got := e.read("etc/resolv.conf"); got != lease {
+		t.Fatalf("resolv.conf with the DHCP trial %q", got)
+	}
+	e.ok(t, "net.revert", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusReverted)
+	if got := e.read("etc/resolv.conf"); got != before {
+		t.Fatalf("resolv.conf after the revert %q", got)
+	}
+	e.noFile(t, keep)
+	// the same at the uninstall's revert
+	e.apply(t, api.NetApplyArgs{Mgmt: api.NetApplyMgmt{Iface: "eth0", Mode: api.NetModeDHCP}, ConfirmTimeoutS: 60})
+	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.read("etc/resolv.conf"); got != before {
+		t.Fatalf("resolv.conf after the uninstall %q", got)
+	}
+	e.noFile(t, keep)
+}
+
+// Ubuntu 26.04 (NetworkManager 1.54, netplan 1.2): the confirm's netplan file names the static address but not dhcp4: false, and the
+// person's file keeps dhcp4: true, so NetworkManager reads the profile back as DHCP with an address and the box would come up by DHCP
+// at its next start. The host reads the profile back, makes its netplan file state dhcp4: false, renders netplan again and reloads
+// NetworkManager: the profile holds the static address, the box stays changeable, and the uninstall still removes the file it made.
+func TestContract_NetTool_NetworkManagerInNetplanKeepsTheConfirmedStaticAddress(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "nm-netplan")
+	if st := e.state(t); st.Management == nil || st.Management.State != api.NetManagementTool || st.Management.Reason != api.NetShapeNetworkManager {
+		t.Fatalf("management %+v", st.Management)
+	}
+	nmYAML := "etc/netplan/90-NM-" + nmUUID + ".yaml"
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
+	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
+	if got := e.read(nmYAML); !strings.Contains(got, "dhcp4: false") || !strings.Contains(got, "192.168.1.60/24") || !strings.Contains(got, nmUUID) {
+		t.Fatalf("the netplan file the confirm wrote %q", got)
+	}
+	nmcli := strings.Join(callsOf(e, "nmcli"), "\n")
+	if !strings.Contains(nmcli, "connection reload") || len(e.m.Calls("netplan")) == 0 || strings.Join(e.m.Calls("netplan")[0], " ") != "generate" {
+		t.Fatalf("netplan %v nmcli %s", e.m.Calls("netplan"), nmcli)
+	}
+	st := e.state(t)
+	if st.Management == nil || st.Management.State != api.NetManagementTool || st.Config.Mgmt == nil || st.Config.Mgmt.Mode != api.NetModeStatic || st.Config.Mgmt.Address != "192.168.1.60/24" {
+		t.Fatalf("after the confirm: %+v %+v", st.Management, st.Config.Mgmt)
+	}
+	if got := e.given(); !strings.Contains(got, " /"+nmYAML+"\n") {
+		t.Fatalf("the given list %q", got)
+	}
+	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e.noFile(t, nmYAML)
+	if e.read("etc/netplan/50-cloud-init.yaml") != netplanCloudNM {
+		t.Fatal("the person's netplan file changed")
+	}
+}
+
+// A profile that still does not hold the settings after the host stated the mode: the confirm puts the file it wrote back (the
+// person's own file is untouched), NetworkManager reads its files again, and the change is reverted to the profile on disk, never
+// kept as a confirmed change the box would lose at its next start.
+func TestContract_NetTool_NetworkManagerAProfileThatDoesNotHoldTheSettingsIsReverted(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "nm-netplan")
+	e.m.Mark("stuck", true)
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
+	if _, err := e.h.Client.Run(context.Background(), "net.confirm", api.NetRunArgs{RunID: run.RunID}, e.id(), "admin@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if done := waitStatus(t, e.h, run.RunID, api.StatusReverted); done.Error == nil || done.Error.Code != api.CodeConfirmFailed {
+		t.Fatalf("run %+v %+v", done, done.Error)
+	}
+	e.noFile(t, "etc/netplan/90-NM-"+nmUUID+".yaml")
+	if e.given() != "" || e.read("etc/netplan/50-cloud-init.yaml") != netplanCloudNM {
+		t.Fatalf("given %q", e.given())
+	}
+	if got := callsOf(e, "nmcli"); got[len(got)-1] != "device reapply eth0" {
+		t.Fatalf("nmcli %v", got)
+	}
+}
+
+// A second change whose profile does not hold the settings goes back to the first change, not to the box's own settings: the
+// netplan file keeps the bytes the first confirm left, its record for the uninstall stays, the card is back on the first change's
+// address (the run ends confirm_failed, not revert_failed), and the uninstall still gives the file back.
+func TestContract_NetTool_NetworkManagerASecondChangeThatDoesNotHoldGoesBackToTheFirst(t *testing.T) {
+	t.Parallel()
+	e := startTool(t, "nm-netplan")
+	nmYAML := "etc/netplan/90-NM-" + nmUUID + ".yaml"
+	run := e.apply(t, toolArgs("192.168.1.60/24", "9.9.9.9"))
+	e.ok(t, "net.confirm", api.NetRunArgs{RunID: run.RunID})
+	waitStatus(t, e.h, run.RunID, api.StatusSucceeded)
+	first, given := e.read(nmYAML), e.given()
+	if !strings.Contains(first, "dhcp4: false") || !strings.Contains(given, " /"+nmYAML+"\n") {
+		t.Fatalf("after the first confirm: %q %q", first, given)
+	}
+	run = e.apply(t, toolArgs("192.168.1.61/24", "9.9.9.9"))
+	e.m.Mark("stuck", true) // from the second confirm's write on, the profile reads back as DHCP with an address
+	if _, err := e.h.Client.Run(context.Background(), "net.confirm", api.NetRunArgs{RunID: run.RunID}, e.id(), "admin@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if done := waitStatus(t, e.h, run.RunID, api.StatusReverted); done.Error == nil || done.Error.Code != api.CodeConfirmFailed {
+		t.Fatalf("run %+v %+v", done, done.Error)
+	}
+	if got := e.read(nmYAML); got != first {
+		t.Fatalf("the netplan file is not the first change's: %q", got)
+	}
+	if got := e.given(); got != given {
+		t.Fatalf("the record of the first change changed: %q, was %q", got, given)
+	}
+	// the revert applied the profile on disk again: the first change's static address
+	if got := callsOf(e, "nmcli"); got[len(got)-1] != "device reapply eth0" {
+		t.Fatalf("nmcli %v", got)
+	}
+	ifs, _ := e.box.interfaces()
+	if a := fmt.Sprint(ifs[1].Addrs); !strings.Contains(a, "192.168.1.60/24") || strings.Contains(a, "192.168.1.61") {
+		t.Fatalf("eth0 %s", a)
+	}
+	if err := e.o.ReleaseNetwork(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e.noFile(t, nmYAML)
 }

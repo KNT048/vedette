@@ -142,6 +142,8 @@ function ManagementForm({ d }: { d: NetworkState }) {
   const [prefix, setPrefix] = useState(m.mode === 'static' ? String(m.prefix ?? 24) : '24')
   const [gateway, setGateway] = useState(m.mode === 'static' ? (m.gateway ?? '') : '')
   const [dns, setDns] = useState(m.mode === 'static' ? m.dns.join(', ') : '')
+  // The box's /etc/resolv.conf sets its DNS servers and a change keeps them: the field shows them and the form sends none.
+  const dnsFixed = !!d.managed?.dns_fixed
   const [error, setError] = useState<string | null>(null)
   // The address the box will have; null with DHCP (it is not known until the server answers). `ask` is set while the confirm dialog is open.
   const [ask, setAsk] = useState<{ ip: string | null } | null>(null)
@@ -153,7 +155,7 @@ function ManagementForm({ d }: { d: NetworkState }) {
   }
   const send = (confirm: boolean) => {
     setError(null)
-    const body = mode === 'dhcp' ? { mode, confirm } : { mode, address: address.trim(), prefix: Number(prefix), gateway: gateway.trim(), dns: list(dns), confirm }
+    const body = mode === 'dhcp' ? { mode, confirm } : { mode, address: address.trim(), prefix: Number(prefix), gateway: gateway.trim(), dns: dnsFixed ? [] : list(dns), confirm }
     management.mutate(body, {
       onSuccess: (n) => { setAsk(null); toast.success(t(n.pending ? 'network.management.pendingSaved' : 'network.management.saved')) },
       onError: (e) => {
@@ -183,7 +185,7 @@ function ManagementForm({ d }: { d: NetworkState }) {
               <Field label={t('network.management.prefix')} htmlFor="mgmt-prefix"><Input id="mgmt-prefix" type="number" min={8} max={30} value={prefix} disabled={locked} onChange={(e) => setPrefix(e.target.value)} /></Field>
             </div>
             <Field label={t('network.management.gateway')} htmlFor="mgmt-gateway"><Input id="mgmt-gateway" inputMode="decimal" autoComplete="off" value={gateway} disabled={locked} placeholder="192.168.10.1" onChange={(e) => setGateway(e.target.value)} /></Field>
-            <Field label={t('network.management.dns')} htmlFor="mgmt-dns" hint={t('network.management.dnsHint')}><Input id="mgmt-dns" autoComplete="off" value={dns} disabled={locked} placeholder="192.168.10.1" onChange={(e) => setDns(e.target.value)} /></Field>
+            <Field label={t('network.management.dns')} htmlFor="mgmt-dns" hint={t(dnsFixed ? 'network.management.dnsFixedHint' : 'network.management.dnsHint')}><Input id="mgmt-dns" autoComplete="off" value={dnsFixed ? m.dns.join(', ') : dns} disabled={locked || dnsFixed} placeholder={dnsFixed ? '' : '192.168.10.1'} onChange={(e) => setDns(e.target.value)} /></Field>
           </>
         )}
         {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}

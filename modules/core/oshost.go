@@ -205,6 +205,8 @@ func mapHostCode(ctx context.Context, log *slog.Logger, code, hostMsg string, re
 		return apierr.New(409, code, hostMsg)
 	case api.CodeNetFileDrifted:
 		return apierr.New(409, CodeManagementDrifted, hostMsg)
+	case api.CodeDNSNotSettable: // the box's /etc/resolv.conf sets its DNS servers: the host's sentence says what to do
+		return apierr.New(412, CodeDNSNotSettable, hostMsg)
 	}
 	if e := mapNetCode(code); e != nil { // the network commands (S-CORE-8)
 		return e

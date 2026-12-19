@@ -26,7 +26,7 @@ export function networkView() {
     management: m, box_address: { address: s.box_address || null, default: m.address, previous: s.box_previous ?? [], link_base: linkBase(), self_signed: true }, span: s.span, span_status: spanStatusOf(s), span_os: s.span_os ? { owner: null, ...s.span_os } : null, update_notice: s.update_notice ?? false, ntp: s.ntp, default_ntp: 'pool.ntp.org', decoy_ips: decoyIps(),
     pending: s.pending ? { expires_at: s.pending.expires_at, previous_address: s.pending.previous.address, window_s: CONFIRM_SECONDS, reboot_at: s.pending.reboot_at ?? null } : null,
     unmanaged: s.unmanaged ?? null,
-    managed: s.managed ?? null,
+    managed: s.managed ? { ...s.managed, dns_fixed: s.managed.dns_fixed ?? false } : null,
     management_drift: s.management_drift ?? null,
   }
 }
@@ -84,11 +84,13 @@ export const networkHandlers = [
       if (b.address !== undefined || b.prefix !== undefined || b.gateway !== undefined || b.dns !== undefined) return fail(400, 'dhcp_no_static', 'With DHCP the address, gateway and DNS come from your DHCP server. Remove the static fields.')
       next = s.mgmt.mode === 'dhcp' ? s.mgmt : { mode: 'dhcp', address: lease(s.mgmt), prefix: s.mgmt.prefix ?? 24, gateway: s.mgmt.gateway, dns: s.mgmt.dns }
     } else if (b.mode === 'static') {
-      const problem = staticProblem(b)
+      const fixed = !!s.managed?.dns_fixed
+      const problem = staticProblem(b, fixed)
       if (problem) return fail(400, problem.code, problem.message)
+      if (fixed && b.dns?.length && b.dns.join() !== s.mgmt.dns.join()) return fail(412, 'dns_not_settable', 'On this box the file /etc/resolv.conf sets the DNS servers, so Vedette keeps them as they are. Leave the DNS servers as shown, or empty.')
       const ip = b.address!
       if (ip !== s.mgmt.address && (assetsStore.get().some((a) => a.ip === ip) || decoyIps().includes(ip))) return fail(409, 'ip_in_use', `${ip} is already used by a device in the inventory or by a decoy. Pick a free address.`)
-      next = { mode: 'static', address: ip, prefix: Number(b.prefix), gateway: b.gateway!, dns: b.dns! }
+      next = { mode: 'static', address: ip, prefix: Number(b.prefix), gateway: b.gateway!, dns: fixed ? s.mgmt.dns : b.dns! }
     } else return fail(400, 'invalid_mode', 'The mode must be dhcp or static.')
     const m = s.mgmt
     const moves = next.mode !== m.mode || next.address !== m.address || next.prefix !== m.prefix || next.gateway !== m.gateway

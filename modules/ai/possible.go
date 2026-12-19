@@ -432,13 +432,14 @@ func (s *Service) researchAllowed(daily int) (allowed int, next time.Time) {
 	return (daily*k + researchSlots - 1) / researchSlots, next
 }
 
-// floorLeft is the part of the identifications' floor still held now: the floor released evenly over the day (what they did not use
-// goes to the other jobs by the evening), less the reads they already made today.
+// floorLeft is the part of the identifications' floor still held now: the floor released evenly over the day in whole reads, rounded
+// down (what they did not use goes to the other jobs by the evening, the last read too, so a small daily number never holds the other
+// jobs all day), less the reads they already made today.
 func (s *Service) floorLeft(daily, used int) int {
 	start := s.meter.DayStart()
 	end := start.AddDate(0, 0, 1)
 	rest := float64(end.Sub(s.cfg.Clock())) / float64(end.Sub(start))
-	return max(0, int(math.Ceil(float64(identifyFloor(daily))*min(1, max(0, rest))))-used)
+	return max(0, int(math.Floor(float64(identifyFloor(daily))*min(1, max(0, rest))))-used)
 }
 
 // refMaxLinks caps the links kept of one page.

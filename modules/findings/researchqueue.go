@@ -1,9 +1,11 @@
 package findings
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -369,7 +371,7 @@ func orderFresh(units []checkUnit, added map[string]time.Time, now time.Time) {
 		db, fb := fresh(b.cve)
 		switch {
 		case fa && fb:
-			return db.Compare(da)
+			return cmp.Or(db.Compare(da), strings.Compare(a.cve, b.cve)) // one day's additions by id: a CVE's units stay together
 		case fa:
 			return -1
 		case fb:

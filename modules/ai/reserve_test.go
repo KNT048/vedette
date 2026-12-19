@@ -2,6 +2,7 @@ package ai_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -70,18 +71,39 @@ func TestAutoRead_ResearchLeavesTheIdentificationsTheirPendingReads(t *testing.T
 	}
 }
 
-// Nothing pending holds only what is left of the identifications' floor (a fifth of the day, released over it: 1 of 2 at 18:00), and
-// a report of 0 replaces an earlier one.
+// Nothing pending holds only what is left of the identifications' floor (a fifth of the day, released over it in whole reads: 1 of 2
+// at 10:00, none at 18:00), and a report of 0 replaces an earlier one.
 func TestAutoRead_NothingPendingHoldsOnlyTheFloor(t *testing.T) {
 	a := reserveSetup(t)
-	a.clock.Add(8 * time.Hour) // 18:00 in the box's zone: every part of the research's reads is released
 	a.svc.ReportIdentifyPending(ai.IdentifySoftware, 4)
 	a.svc.ReportIdentifyPending(ai.IdentifySoftware, 0)
 	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 1 || st.OtherLeft != 9 {
-		t.Fatalf("state %+v: want the floor's last read held once nothing is pending", st)
+		t.Fatalf("state %+v: want the floor's 1 read held at 10:00 once nothing is pending", st)
 	}
-	if n := researchUntilHeld(t, a); n != 9 {
-		t.Errorf("%d automatic researches ran, want 9", n)
+	a.clock.Add(8 * time.Hour) // 18:00 in the box's zone: every part of the research's reads is released, and the whole floor
+	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 0 || st.OtherLeft != 10 {
+		t.Fatalf("state %+v: want nothing held at 18:00", st)
+	}
+	if n := researchUntilHeld(t, a); n != 10 {
+		t.Errorf("%d automatic researches ran, want 10", n)
+	}
+}
+
+// With a small daily number the floor never holds the research all day: one read a day goes to the research in the morning, three by
+// the evening (the floor is released in whole reads, rounded down).
+func TestAutoRead_ASmallDailyNumberIsNotHeldByTheFloor(t *testing.T) {
+	for _, c := range []struct {
+		daily, want int
+		late        bool
+	}{{1, 1, false}, {3, 3, true}} {
+		a := reserveSetup(t)
+		a.want("PUT", "/ai/config", "admin", fmt.Sprintf(`{"tier":"med","monthly_budget":150000000,"redact_pii":true,"research_mode":"economy","auto_read":true,"daily_reads":%d,"repeat_limit":null}`, c.daily), 200, "")
+		if c.late {
+			a.clock.Add(8 * time.Hour) // 18:00
+		}
+		if n := researchUntilHeld(t, a); n != c.want {
+			t.Errorf("daily %d: %d automatic researches ran, want %d", c.daily, n, c.want)
+		}
 	}
 }
 
@@ -115,7 +137,7 @@ func TestAutoRead_StaleReportHoldsOnlyTheFloor(t *testing.T) {
 		t.Fatalf("state %+v: a report of 23 hours ago still holds", st)
 	}
 	a.clock.Add(time.Hour + time.Minute)
-	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 2 || st.OtherLeft != 8 {
+	if st := a.svc.AutoReadState(a.ctx()); st.Reserved != 1 || st.OtherLeft != 9 {
 		t.Errorf("state %+v: a report older than a day holds only the floor", st)
 	}
 }
@@ -143,9 +165,9 @@ func TestAutoRead_TheResearchComesInPartsAndLeavesTheIdentificationsTheirFloor(t
 	if n := researchUntilHeld(t, a); n != 11 {
 		t.Fatalf("%d more automatic researches ran by 10:00, want 11 (25 released, 14 used)", n)
 	}
-	a.clock.Add(8 * time.Hour) // 18:00: the last part; the floor still holds ceil(10 x 6/24) = 3
-	if n := researchUntilHeld(t, a); n != 22 {
-		t.Fatalf("%d automatic researches ran in the evening, want 22: the floor's 3 reads stay", n)
+	a.clock.Add(8 * time.Hour) // 18:00: the last part; the floor still holds floor(10 x 6/24) = 2
+	if n := researchUntilHeld(t, a); n != 23 {
+		t.Fatalf("%d automatic researches ran in the evening, want 23: the floor's 2 reads stay", n)
 	}
 	a.fake.setAnswer(`{"items":[{"index":1,"cpe_vendor":"hp","cpe_product":"ilo","cves":[],"reason":"x"}]}`)
 	if _, err := a.svc.CheckFirstMatch(a.ctx(), "system", firstMatchItems()); err != nil {
@@ -155,7 +177,7 @@ func TestAutoRead_TheResearchComesInPartsAndLeavesTheIdentificationsTheirFloor(t
 	if _, err := a.svc.IdentifyProducts(a.ctx(), "system", askItems(identifyItems())); err != nil {
 		t.Fatalf("an identification after the research's day: %v", err)
 	}
-	if st := a.svc.AutoReadState(a.ctx()); st.IdentifyUsed != 2 || st.ResearchUsed != 47 || st.Left != 1 || st.OtherLeft != 0 {
-		t.Errorf("state %+v: want 47 researches, 2 identifications and the last read held for them", st)
+	if st := a.svc.AutoReadState(a.ctx()); st.IdentifyUsed != 2 || st.ResearchUsed != 48 || st.Left != 0 {
+		t.Errorf("state %+v: want 48 researches and 2 identifications: the day's reads used", st)
 	}
 }

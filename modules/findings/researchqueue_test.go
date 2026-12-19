@@ -81,3 +81,18 @@ func TestResearch_AFreshlyExploitedCVEGoesFirst(t *testing.T) {
 		t.Errorf("order %v, want %v", got, want)
 	}
 }
+
+// Two CVEs an exploited list added the same day go in id order, so the units of one CVE stay together whatever order they came in.
+func TestResearch_FreshCVEsOfOneDayStayTogether(t *testing.T) {
+	now := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+	day := now.Truncate(24 * time.Hour)
+	units := []checkUnit{{key: "b1", cve: "CVE-2026-0009"}, {key: "a1", cve: "CVE-2026-0008"}, {key: "b2", cve: "CVE-2026-0009"}, {key: "a2", cve: "CVE-2026-0008"}}
+	orderFresh(units, map[string]time.Time{"CVE-2026-0008": day, "CVE-2026-0009": day}, now)
+	var got []string
+	for _, u := range units {
+		got = append(got, u.key)
+	}
+	if want := []string{"a1", "a2", "b1", "b2"}; !slices.Equal(got, want) {
+		t.Errorf("order %v, want %v", got, want)
+	}
+}

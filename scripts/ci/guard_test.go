@@ -373,12 +373,12 @@ func TestTheWorkflowMatchesTheShardsAndTheCache(t *testing.T) {
 		t.Errorf("only the flaky job may write issues (%d jobs ask for it)", n)
 	}
 	if !regexp.MustCompile(`(?m)^SKIPTESTS \?= 1$`).MatchString(mk) ||
-		len(regexp.MustCompile(`(?m)^\t.*go test \$\(RACE\) .*-skip "\$\$skip"`).FindAllString(mk, -1)) != 2 {
-		t.Error("make test-go-shard must skip the skip list by default (SKIPTESTS ?= 1) in both go test calls")
+		len(regexp.MustCompile(`(?m)^\t.*go test \$\(RACE\) .*-skip "\$\$skip(all)?"`).FindAllString(mk, -1)) != 3 {
+		t.Error("make test-go-shard must skip the skip list by default (SKIPTESTS ?= 1) in its three go test calls (cached, uncached, split tests)")
 	}
 	if !regexp.MustCompile(`(?m)^RACE \?= -race$`).MatchString(mk) || len(regexp.MustCompile(`(?m)^\s*(override\s+|export\s+)?RACE\s*[:+?!]?=`).FindAllString(mk, -1)) != 1 ||
-		len(regexp.MustCompile(`(?m)^\t.*go test \$\(RACE\) `).FindAllString(mk, -1)) != 2 {
-		t.Error("make test-go-shard must run both go test calls with $(RACE), set once in the Makefile to -race unless given")
+		len(regexp.MustCompile(`(?m)^\t.*go test \$\(RACE\) `).FindAllString(mk, -1)) != 3 {
+		t.Error("make test-go-shard must run its three go test calls with $(RACE), set once in the Makefile to -race unless given")
 	}
 	// Every go test with the race detector turns checkptr off for the SQLite driver alone (the Makefile's NOCHECKPTR says why).
 	raced := regexp.MustCompile(`(?m)^\t.*go test (?:-race|\$\(RACE\)).*$`).FindAllString(mk, -1)

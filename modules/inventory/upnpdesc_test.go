@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/observe"
-	"github.com/knt048/vedette/modules/inventory"
 )
 
 func upnpSay(id, text string, at time.Time) observe.Says {
@@ -100,8 +99,8 @@ func okUPnPSettings(e *env, excl ...string) {
 	}
 }
 
-// The box asks a device for its description only when the device is not fragile, not excluded, not ignored, not set to never, and
-// (unknown kind) once it is settled; the scan switch, the scope commitment and the window do not matter.
+// The box asks a device for its description when it is not excluded, not ignored, not set to never and its network scan is not turned
+// off, fragile or not, of a known kind or not; the scan switch, the scope commitment and the window do not matter.
 func TestUPnPPolicy(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -126,7 +125,8 @@ func TestUPnPPolicy(t *testing.T) {
 	e.exec(`UPDATE inv_asset SET ignored_at = ? WHERE id = ?`, "2026-11-09T10:00:00.000Z", ignored)
 	off := dev(16, "server")
 	e.exec(`UPDATE inv_asset SET scan_source = 'off' WHERE id = ?`, off)
-	want := map[string]string{plain: "", unknown: "settling", fragileMark: "fragile", camera: "fragile", never: "never", excluded: "excluded", ignored: "ignored", off: "turned_off"}
+	// reading a device's firmware is no scan (decision of 19/12): a fragile device and one of unknown kind are read too
+	want := map[string]string{plain: "", unknown: "", fragileMark: "", camera: "", never: "never", excluded: "excluded", ignored: "ignored", off: "turned_off"}
 	for id, reason := range want {
 		d, err := e.svc.UPnPPolicy(e.ctx(), id)
 		if err != nil {
@@ -136,9 +136,8 @@ func TestUPnPPolicy(t *testing.T) {
 			t.Errorf("%s: %+v, want %q", id, d, reason)
 		}
 	}
-	e.tick(inventory.UPnPSettle)
 	if d, _ := e.svc.UPnPPolicy(e.ctx(), unknown); !d.Allowed || d.MAC != "52:54:00:76:6f:11" || d.IP.String() != "192.168.30.11" {
-		t.Errorf("settled: %+v", d)
+		t.Errorf("unknown kind: %+v", d)
 	}
 	if err := e.svc.SetRecogEnabled(e.ctx(), admin, false); err != nil {
 		t.Fatal(err)

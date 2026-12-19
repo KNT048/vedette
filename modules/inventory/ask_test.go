@@ -163,8 +163,7 @@ func TestAskObservationsAreBounded(t *testing.T) {
 	}
 }
 
-// The ask switch: an admin's, audited, on, off or back to the default; an ignored device cannot be turned on; joins keep off and never
-// carry on from the row that goes.
+// The switch: an admin's, audited, on, off or back to the default (which reads, as on does).
 func TestSourcesPutAskAudited(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -176,7 +175,7 @@ func TestSourcesPutAskAudited(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.set_source' AND detail = 'asking the device: on'`); n != 1 {
 		t.Fatalf("%d audit rows", n)
 	}
-	if r, err = e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("default")}); err != nil || r.Ask != "off" {
+	if r, err = e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("default")}); err != nil || r.Ask != "on" {
 		t.Fatalf("%v %+v", err, r)
 	}
 	if n := e.count(`SELECT count(*) FROM inv_asset WHERE id = ? AND ask_source IS NULL`, id); n != 1 {
@@ -187,20 +186,24 @@ func TestSourcesPutAskAudited(t *testing.T) {
 	}
 }
 
-// Inventory hands sensor-active every printer an admin switched on, and only those: never one left at the default, never another kind.
-func TestAskCandidatesOnlySwitchedPrinters(t *testing.T) {
+// Inventory hands sensor-active every printer whose firmware may be read, by default: never one an admin turned off, never another
+// kind.
+func TestAskCandidatesEveryPrinterByDefault(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id := printerSeen(e)
-	if c, err := e.svc.AskCandidates(e.ctx(), inventory.ReaderIPP); err != nil || len(c) != 0 {
-		t.Fatalf("%v %v", err, c)
-	}
-	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("on")}); err != nil {
-		t.Fatal(err)
-	}
 	c, err := e.svc.AskCandidates(e.ctx(), inventory.ReaderIPP)
 	if err != nil || len(c) != 1 || c[0].ID != id || c[0].MAC != printerMAC || c[0].IP.String() != printerIP {
-		t.Fatalf("%v %+v", err, c)
+		t.Fatalf("default: %v %+v", err, c)
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("off")}); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := e.svc.AskCandidates(e.ctx(), inventory.ReaderIPP); len(c) != 0 {
+		t.Fatalf("off: %+v", c)
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("default")}); err != nil {
+		t.Fatal(err)
 	}
 	e.record(observe.Observation{AssetHint: observe.AssetHint{IP: netip.MustParseAddr(printerIP), MAC: printerMAC}, Field: observe.Kind, Value: "router", Source: observe.SNMP, Confidence: 0.9})
 	if c, _ := e.svc.AskCandidates(e.ctx(), inventory.ReaderIPP); len(c) != 0 {
@@ -208,21 +211,13 @@ func TestAskCandidatesOnlySwitchedPrinters(t *testing.T) {
 	}
 }
 
-// A printer is never asked without an admin's switch, whatever an operator sets of its kind or fragile mark; on, it is asked even while
-// fragile; off refuses the UPnP description too. The switch changes no scan policy.
-func TestIPPNeverWithoutSwitch(t *testing.T) {
+// A printer's firmware is read by default, fragile or not, with no admin's click; only an admin's "off" stops it, for the UPnP
+// description too. Reading it changes no scan policy.
+func TestFirmwareReadDefaultAndOffWins(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id := printerSeen(e)
-	fragile := false
-	if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{Fragile: &fragile}); err != nil {
-		t.Fatal(err)
-	}
-	d, err := e.svc.AskPolicy(e.ctx(), id, inventory.ReaderIPP)
-	if err != nil || d.Allowed || d.Reason != inventory.AskReasonNotOn {
-		t.Fatalf("%v %+v", err, d)
-	}
-	fragile = true
+	fragile := true
 	if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{Fragile: &fragile}); err != nil {
 		t.Fatal(err)
 	}
@@ -230,11 +225,10 @@ func TestIPPNeverWithoutSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("on")}); err != nil {
-		t.Fatal(err)
-	}
-	if d, err = e.svc.AskPolicy(e.ctx(), id, inventory.ReaderIPP); err != nil || !d.Allowed || d.MAC != printerMAC || d.IP.String() != printerIP {
-		t.Fatalf("on: %v %+v", err, d)
+	for _, reader := range []string{inventory.ReaderIPP, inventory.ReaderUPnP} {
+		if d, err := e.svc.AskPolicy(e.ctx(), id, reader); err != nil || !d.Allowed || d.MAC != printerMAC || d.IP.String() != printerIP {
+			t.Fatalf("%s, a fragile printer at the default: %v %+v", reader, err, d)
+		}
 	}
 	after, _ := e.svc.ScanPolicy(e.ctx(), id)
 	if after.Allowed != before.Allowed || after.Reason != before.Reason || after.Rate != before.Rate {
@@ -362,11 +356,24 @@ func TestAskRowSaysWhyItIsNotAsked(t *testing.T) {
 			t.Errorf("%s: %s %q, want %s %q", name, r.State, why(r), c.state, c.why)
 		}
 	}
-	// the default: a printer the policy would refuse anyway is not offered the switch's read either
-	e := newEnv(t)
+	// the default reads: a printer the policy refuses says why
+	e := newEnv(t, func(c *inventory.Config) {
+		c.AskOf = func(context.Context, string) (inventory.AskFact, error) {
+			return inventory.AskFact{State: "waiting"}, nil
+		}
+	})
 	id := printerSeen(e)
-	if r := row(e, id); r.State != "not_on" {
+	if r := row(e, id); r.State != "waiting" || r.Switch == nil || *r.Switch != "on" {
 		t.Fatalf("default: %+v", r)
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("off")}); err != nil {
+		t.Fatal(err)
+	}
+	if r := row(e, id); r.State != "off" || *r.Switch != "off" {
+		t.Fatalf("off: %+v", r)
+	}
+	if _, err := e.svc.ChangeSources(e.ctx(), "admin@acme.example", id, inventory.SourcesChange{Ask: ptr("default")}); err != nil {
+		t.Fatal(err)
 	}
 	if err := e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{RegularScan: ptr("never")}); err != nil {
 		t.Fatal(err)

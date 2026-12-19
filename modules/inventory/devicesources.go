@@ -42,7 +42,6 @@ const (
 	StateBox           = "box"            // the Vedette box itself: it reads its own packages and ports; it is not scanned or read over SNMP
 	StateIgnored       = "ignored"        // a person ignored the device: the box does not scan or read it until they stop ignoring it
 	StateListenerOff   = "listener_off"   // ask: on, but the network listener is off, so nothing is sent
-	StateNotOn         = "not_on"         // ask: the default, nothing asked until an admin turns it on
 	StateNoVersion     = "no_version"     // ask: it answered without a firmware version the box can read
 	StateNotAsked      = "not_asked"      // ask: the policy will not let the box ask it (SourceRow.Why says why)
 	StateNotOnLink     = "not_on_link"    // ask: its address is not on a network of the box's own cards, so the question was not sent
@@ -366,8 +365,9 @@ func (s *Service) certChanged(ctx context.Context, d Device, f AgentFact, r *Sou
 	return true
 }
 
-// askRow is the row of the box asking a printer about itself (INV-70): the admin's switch, and when it is on what came of the
-// questions. It never says a question will go out while it cannot: the network listener's switch governs them (sensor-active INV-48).
+// askRow is the row of the box reading a printer's firmware (INV-70): by default it reads, at most once a day; the admin's switch turns
+// it off for the device; what came of the reads. It never says a read will go out while it cannot: the network listener's switch
+// governs them (sensor-active INV-48).
 func (s *Service) askRow(ctx context.Context, d Device) (SourceRow, error) {
 	r := SourceRow{Source: RowAsk}
 	var stored string
@@ -395,8 +395,6 @@ func (s *Service) askRow(ctx context.Context, d Device) (SourceRow, error) {
 		switch {
 		case dec.Reason == AskReasonOff:
 			r.State = StateOff
-		case dec.Reason == AskReasonNotOn:
-			r.State = StateNotOn
 		case !dec.Allowed:
 			r.State, r.Why = StateNotAsked, ptrTo(dec.Reason)
 		case s.askOf == nil:

@@ -149,8 +149,10 @@ func oldTierSkips(vendor, product string) bool {
 }
 
 // scopeRule names the rule Keep reads a row's product by. Products holds it, so every box whose last fill of the older CVEs read under an
-// earlier rule fills once more (feeds reads a fill for a name its last fill's scope lacks); a change of Keep's rule changes the name.
-const scopeRule = "rule:kindfold-1"
+// earlier rule fills once more (feeds reads a fill for a name its last fill's scope lacks); a change of Keep's rule changes the name: 2 is
+// the kind fold and the short model names of NVD's CPE dictionary (productid MatchModelOf), the stamp of whose data the name carries, so a
+// regenerated alias file fills every box once more by itself.
+var scopeRule = "rule:names-2-" + productid.ModelAliasesStamp()
 
 // Products are the names of the products the scope's devices run, one string each and sorted: a catalogue product (its key), a name a CVE
 // record writes, a Windows release, a firmware line's model, an alias that matches a prefix, and the rule Keep reads them by (scopeRule).

@@ -1,0 +1,279 @@
+// Command modelaliases builds content/catalog/model-aliases.json: the short names NVD's CPE dictionary gives a device's firmware in
+// its title ("HP Integrated Lights-Out 4 (iLO 4) Firmware"), so a device that states its model as "iLO 4" meets the rows NVD writes as
+// integrated_lights-out_4. It reads the dictionary's bulk file (public domain, NVD), keeps the names of device firmware and hardware
+// (part h, or part o whose product ends in _firmware: never an operating system), and takes from each English title a parenthesised
+// token that is a model: four or more letters and digits, two or more letters, one or more digits, not a version, and the initials of a
+// run of the product's own words, a number word whole ("ilo4": integrated lights out 4). A firmware code or a part number in a title
+// ("(ABQX10)", "(JL818A)") is not such a token. A token that names two products of one maker (any spelling of it: hp and hpe; two
+// stems once a trailing firmware, hardware or software word is dropped, the part ignored) is dropped. Run it with `make model-aliases`; the result is committed and
+// reviewed, the product never downloads the dictionary. Network, for a maintainer only: nvd.nist.gov, 10 minutes limit.
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/knt048/vedette/core/productid"
+)
+
+const (
+	dictURL  = "https://nvd.nist.gov/feeds/json/cpe/2.0/nvdcpe-2.0.tar.gz"
+	maxBody  = 512 << 20 // the archive is about 90 MB
+	maxEntry = 256 << 20 // one chunk of it is about 50 MB
+)
+
+func main() {
+	in := flag.String("in", "", "read this local nvdcpe-2.0.tar.gz instead of downloading it")
+	out := flag.String("out", "content/catalog/model-aliases.json", "file to write")
+	flag.Parse()
+	if err := run(*in, *out); err != nil {
+		fmt.Fprintln(os.Stderr, "modelaliases:", err)
+		os.Exit(1)
+	}
+}
+
+func run(in, out string) error {
+	var raw []byte
+	var err error
+	source := dictURL
+	if in != "" {
+		raw, err = os.ReadFile(in) //nolint:gosec // a developer tool: the path is the operator's argument
+		source = "local copy of " + dictURL
+	} else {
+		raw, err = fetch(dictURL)
+	}
+	if err != nil {
+		return err
+	}
+	names, stamp, err := readArchive(raw)
+	if err != nil {
+		return err
+	}
+	if len(names) < 50000 {
+		return fmt.Errorf("only %d device names: the source looks broken, refusing to replace the file", len(names))
+	}
+	aliases, dropped := build(names)
+	sum := sha256.Sum256(raw)
+	f := file{
+		About: "Model aliases of device firmware read from NVD's CPE dictionary titles (scripts/modelaliases, `make model-aliases`): " +
+			"maker|token -> the product's stem (normalised, without a trailing firmware, hardware or software word). Read by " +
+			"core/productid (MatchModelOf). NVD data is public domain; this product uses NVD data but is not endorsed or certified by the NVD.",
+		Source: source, SourceSHA256: hex.EncodeToString(sum[:]), SourceTimestamp: stamp, Dropped: dropped, Aliases: aliases,
+	}
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(f); err != nil {
+		return err
+	}
+	return os.WriteFile(out, b.Bytes(), 0o644) //nolint:gosec // a committed data file, read by everyone
+}
+
+// file is model-aliases.json.
+type file struct {
+	About           string            `json:"_about"`
+	Source          string            `json:"source"`
+	SourceSHA256    string            `json:"source_sha256"`
+	SourceTimestamp string            `json:"source_timestamp"`
+	Dropped         int               `json:"dropped"`
+	Aliases         map[string]string `json:"aliases"`
+}
+
+// name is one device name of the dictionary: its part, vendor, product and English titles.
+type name struct {
+	part, vendor, product string
+	titles                []string
+}
+
+func fetch(u string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	client := &http.Client{Timeout: 10 * time.Minute} // the bulk file is large; never wait without end
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s: %s", u, resp.Status)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, maxBody))
+}
+
+// readArchive reads every chunk of the dictionary's archive: the device names (not deprecated) and the newest timestamp of the chunks.
+func readArchive(raw []byte) ([]name, string, error) {
+	zr, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		return nil, "", err
+	}
+	tr := tar.NewReader(zr)
+	var out []name
+	stamp := ""
+	for {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		if h.Typeflag != tar.TypeReg || !strings.HasSuffix(h.Name, ".json") {
+			continue
+		}
+		b, err := io.ReadAll(io.LimitReader(tr, maxEntry))
+		if err != nil {
+			return nil, "", err
+		}
+		names, ts, err := readChunk(b)
+		if err != nil {
+			return nil, "", fmt.Errorf("%s: %w", h.Name, err)
+		}
+		out = append(out, names...)
+		stamp = max(stamp, ts)
+	}
+	return out, stamp, nil
+}
+
+// readChunk reads one chunk of the dictionary (NVD_CPE 2.0): its device names, deprecated ones left out.
+func readChunk(b []byte) ([]name, string, error) {
+	var c struct {
+		Timestamp string `json:"timestamp"`
+		Products  []struct {
+			CPE struct {
+				Deprecated bool   `json:"deprecated"`
+				Name       string `json:"cpeName"`
+				Titles     []struct {
+					Title string `json:"title"`
+					Lang  string `json:"lang"`
+				} `json:"titles"`
+			} `json:"cpe"`
+		} `json:"products"`
+	}
+	if err := json.Unmarshal(b, &c); err != nil {
+		return nil, "", err
+	}
+	var out []name
+	for _, p := range c.Products {
+		f := strings.Split(p.CPE.Name, ":")
+		if p.CPE.Deprecated || len(f) < 6 || !device(f[2], f[4]) {
+			continue
+		}
+		n := name{part: f[2], vendor: f[3], product: f[4]}
+		for _, t := range p.CPE.Titles {
+			if t.Lang == "en" {
+				n.titles = append(n.titles, t.Title)
+			}
+		}
+		out = append(out, n)
+	}
+	return out, c.Timestamp, nil
+}
+
+// device says a name is a device's: hardware, or the firmware of a device (an operating system's name is not).
+func device(part, product string) bool {
+	return part == "h" || part == "o" && strings.HasSuffix(product, "_firmware")
+}
+
+var (
+	parenRE     = regexp.MustCompile(`\(([^()]{1,40})\)`)
+	versionRE   = regexp.MustCompile(`(?i)^(v|ver|version|rev|revision|build|fw|r)?\s*[0-9][0-9a-z.\-_ ]*$`)
+	firmwareEnd = regexp.MustCompile(`[ _-]*firmware$`)
+	wordsRE     = regexp.MustCompile(`[^a-z0-9]+`)
+)
+
+// build is the aliases of names, "vendor|token" -> the product's stem, and how many tokens were dropped for naming two stems.
+func build(names []name) (map[string]string, int) {
+	stems := map[string][]string{}
+	for _, n := range names {
+		base := firmwareEnd.ReplaceAllString(strings.ToLower(strings.ReplaceAll(n.product, `\`, "")), "")
+		words := wordsRE.Split(base, -1)
+		for _, tok := range tokens(n.titles) {
+			if tok == productid.Norm(base) || tok == productid.Norm(n.product) || !abbreviates(tok, words) {
+				continue
+			}
+			k, stem := productid.ModelAliasMaker(n.vendor)+"|"+tok, productid.WithoutKind(productid.Norm(n.product)) // one maker, whatever its spelling
+			if !slices.Contains(stems[k], stem) {
+				stems[k] = append(stems[k], stem)
+			}
+		}
+	}
+	out, dropped := map[string]string{}, 0
+	for k, s := range stems {
+		if len(s) != 1 {
+			dropped++
+			continue
+		}
+		out[k] = s[0]
+	}
+	return out, dropped
+}
+
+// tokens are the model tokens of a name's titles: each parenthesised text that is no version, normalised, of four or more characters
+// with two or more letters and one or more digits.
+func tokens(titles []string) []string {
+	var out []string
+	for _, t := range titles {
+		for _, m := range parenRE.FindAllStringSubmatch(t, -1) {
+			tok := strings.TrimSpace(m[1])
+			if versionRE.MatchString(tok) {
+				continue
+			}
+			n := productid.Norm(tok)
+			letters := len(n) - len(strings.Map(func(r rune) rune {
+				if r >= 'a' && r <= 'z' {
+					return -1
+				}
+				return r
+			}, n))
+			if len(n) < 4 || letters < 2 || !strings.ContainsAny(n, "0123456789") || slices.Contains(out, n) {
+				continue
+			}
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// abbreviates says alias is the initials of a run of the product's words, a number word whole ("ilo4" of integrated lights out 4).
+func abbreviates(alias string, words []string) bool {
+	for i := range words {
+		acc := ""
+		for _, w := range words[i:] {
+			if w == "" {
+				continue
+			}
+			if strings.Trim(w, "0123456789") == "" {
+				acc += w
+			} else {
+				acc += w[:1]
+			}
+			if acc == alias {
+				return true
+			}
+			if !strings.HasPrefix(alias, acc) {
+				break
+			}
+		}
+	}
+	return false
+}

@@ -1933,14 +1933,23 @@ func matchOne(a Asset, s Software, in swInfo, v Vuln, keyed bool, key []identity
 // NVD lists for Windows Server 2025 with a fixed build). Whether the device is affected is NVD's answer only: a version inside a
 // range or at an exact version NVD lists is a finding (basis version), a proof that it is outside closes one, and anything else
 // (no comparable version, a list of every version) says nothing: no product finding and no "add the version" item, because CISA
-// never named this software. A row its distribution may have built (a package database row, the Linux kernel) goes only by the
+// never named this software. The one exception is a line with no version whose product's ranges the vendor's own rows state in its notation
+// (schemeDecides): its version decides the CVE, which joins the line's version item. A row its distribution may have built (a package database row, the Linux kernel) goes only by the
 // distribution's own word: NVD's upstream ranges do not see the fixes it backports (an Android entry that also lists
 // linux_kernel on Ubuntu's kernel). An Edge Legacy row is never reached: NVD writes Chromium Edge's ranges under microsoft:edge too.
 func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outcome) {
-	if !nvdReaches(a, s, in, v) {
+	reaches := nvdReaches(a, s, in, v)
+	if !reaches && (in.given || !schemeDecides(a, s, in, v)) {
 		return Match{}, outNone
 	}
 	m, out := judge(a, s, in, v, nil, now)
+	if !reaches { // a line with no version whose product's ranges the vendor states in its own notation (Synology's DSM builds): only
+		// its version decides v, which joins the line's one "add the version" item as an exploited CVE does; nothing else is read
+		if out == outNeedVersion {
+			return m, out
+		}
+		return Match{}, outNone
+	}
 	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !m.stated && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
 		!describedJudge(s, in, v).decides() && !in.ruledOutByRunningOn(&v) {
 		if _, ok := distroVerdict(in, v); !ok {
@@ -2456,7 +2465,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, agreed: agreed,
 			gate: gate, provedOn: strings.TrimSpace(in.ver), stated: stated != nil}
 		return m, outNotAffected
-	case tri == Unknown && !in.given && !askEvery && versionDecides(in, v, key) && ps.ask != askPlatform:
+	case tri == Unknown && !in.given && !askEvery && (versionDecides(in, v, key) || schemeDecides(a, s, in, v)) && ps.ask != askPlatform:
 		// (a platform question comes first: "Another system" settles it in one click, without the version)
 		return Match{}, outNeedVersion // One "add the version" item per software, not one finding per CVE
 		// #939: no NVD entry for the row gives a version, so adding one would decide nothing: a product match, which

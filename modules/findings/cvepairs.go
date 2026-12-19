@@ -79,19 +79,28 @@ func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string, decid
 	return out, nil
 }
 
-// DecidesClear says the matcher, run now on device a for entry v alone, reaches a line of it with a version (the entry names its
-// product: MatchResult.Reached) and leaves nothing open: no finding, no question, no version to add, no product-name match. A device
-// whose lines the entry does not name (a maker's name alone ties it to the CVE, a CVE the catalogue does not have) is never clear, nor
-// is any device for an entry whose evidence aged (evidenceAged: the match no longer opens it, which says nothing of the version). A
-// device with no line that has a version is answered before the matcher runs.
+// DecidesClear says the matcher, run now on device a for entry v alone, compared a line of it that has a version with the ranges the
+// entry states for that line's product and proved it outside every one (outNotAffected), or a person answered that the line runs on
+// another system than the rows name (outSaid), and leaves nothing open: no finding, no question, no version to add, no product-name
+// match. A line the entry only reaches by its vendor (a "Multiple Products" entry and a
+// product its rows do not name: FortiClient beside rows of FortiOS) proves nothing, nor does a maker's name alone or a CVE the catalogue
+// does not have; and no device is clear for an entry whose evidence aged (evidenceAged: the match no longer opens it, which says nothing
+// of the version). A device with no line that has a version is answered before the matcher runs.
 func DecidesClear(a Asset, v Vuln, now time.Time) bool {
 	if !ValidCVE(v.CVE) || evidenceAged(v, now) {
 		return false
 	}
 	if !slices.ContainsFunc(deviceSoftware(a.atNow(now)), func(s Software) bool { return strings.TrimSpace(s.Version) != "" }) {
-		return false // Reached needs a row with a version
+		return false // a proof needs a row with a version
 	}
-	r := MatchAsset(a, []Vuln{v}, nil, now)
-	return len(r.Reached) > 0 && len(r.New) == 0 && len(r.Existing) == 0 && len(r.NeedVersion) == 0 && len(r.Unchecked) == 0 &&
-		len(r.Unlisted) == 0 && len(r.NameOnly) == 0 && len(r.Asked) == 0 && len(r.NotComparable) == 0
+	d := newDevMatch(a, []Vuln{v}, now)
+	r := d.result(nil, nil)
+	if len(r.New) != 0 || len(r.Existing) != 0 || len(r.NeedVersion) != 0 || len(r.Unchecked) != 0 || len(r.Unlisted) != 0 ||
+		len(r.NameOnly) != 0 || len(r.Asked) != 0 || len(r.NotComparable) != 0 {
+		return false
+	}
+	return slices.ContainsFunc(d.read(0).outs, func(o rowOut) bool {
+		// a proof of the version, or a person's answer that the line runs on another system than the rows name (outSaid)
+		return (o.out == outNotAffected || o.out == outSaid) && strings.TrimSpace(d.sws[o.row].Version) != ""
+	})
 }

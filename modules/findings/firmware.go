@@ -149,7 +149,8 @@ func (f *fwName) applies(c CPE) (match, known bool) {
 	if v, ok := c.Vendor.Literal(); !ok || !f.vendorIs(v) {
 		return false, true
 	}
-	switch productid.MatchModel(f.model, c.Product.Value) {
+	v, _ := c.Vendor.Literal()
+	switch productid.MatchModelOf(v, f.model, c.Product.Value) { // the model's grammar, or the short name NVD's dictionary gives it
 	case productid.ModelExact:
 		return true, true
 	case productid.ModelSeries:
@@ -315,7 +316,7 @@ func (f *fwName) hardwareHolds(entry string) bool {
 		return true
 	}
 	v, p, ok := strings.Cut(entry, ":")
-	return ok && f.vendorIs(v) && productid.MatchModel(f.model, p) == productid.ModelExact
+	return ok && f.vendorIs(v) && productid.MatchModelOf(v, f.model, p) == productid.ModelExact
 }
 
 // scopeNames is the firmware lines of a scope (MatchScope.fw) by maker: which catalogue products the devices' firmware may be. A site
@@ -356,7 +357,7 @@ func (sn scopeNames) keeps(vendor, product string) bool {
 			continue
 		}
 		for _, model := range m.models {
-			if productid.MatchModel(model, product) != productid.ModelNone {
+			if productid.MatchModelOf(vendor, model, product) != productid.ModelNone {
 				return true
 			}
 		}

@@ -71,6 +71,29 @@ func sharedProduct(k communityfeed.IdentityKey, pub, name string) *AIProduct {
 // the feed does not agree on it. The feed is never written to fnd_identity. When it gives a name another product than before, or none
 // any more, the kept identities are dropped and every device whose last match had a line of that name is matched again at once.
 func (s *Service) SetIdentityFeed(ctx context.Context, version string, items []communityfeed.FeedIdentity) int {
+	next := sharedNames(items)
+	s.sharedIDs.mu.Lock()
+	defer s.sharedIDs.mu.Unlock()
+	old := s.sharedIDs.current().by
+	changed := changedNames(old, next)
+	if len(next) == 0 {
+		next = nil
+	}
+	s.sharedIDs.snap.Store(&sharedSnapshot{by: next, loaded: true})
+	if len(changed) == 0 {
+		s.idCache.drop() // a feed that changes no name still turns loaded on: the kept identities say otherwise
+	}
+	if len(changed) > 0 {
+		s.idCache.drop() // after the store: a read of the identities from here on holds the new feed
+		s.cfg.Log.InfoContext(ctx, "findings: the shared identifications changed", "version", communityfeed.Clip(version, 40), "names", len(next),
+			"changed", len(changed))
+		s.rematch(ctx, s.covers.withNames(changed), "the shared identifications changed")
+	}
+	return len(next)
+}
+
+// sharedNames is the product the identity feed's items give each name, as SetIdentityFeed keeps them.
+func sharedNames(items []communityfeed.FeedIdentity) map[nameKey]communityfeed.IdentityKey {
 	next := map[nameKey]communityfeed.IdentityKey{}
 	conflict := map[nameKey]bool{}
 	for _, it := range items {
@@ -95,9 +118,11 @@ func (s *Service) SetIdentityFeed(ctx context.Context, version string, items []c
 			delete(next, k)
 		}
 	}
-	s.sharedIDs.mu.Lock()
-	defer s.sharedIDs.mu.Unlock()
-	old := s.sharedIDs.current().by
+	return next
+}
+
+// changedNames are the names whose product differs between old and next, or that only one of them gives a product.
+func changedNames(old, next map[nameKey]communityfeed.IdentityKey) map[nameKey]bool {
 	changed := map[nameKey]bool{}
 	for k, key := range next {
 		if o, ok := old[k]; !ok || o != key {
@@ -109,20 +134,7 @@ func (s *Service) SetIdentityFeed(ctx context.Context, version string, items []c
 			changed[k] = true
 		}
 	}
-	if len(next) == 0 {
-		next = nil
-	}
-	s.sharedIDs.snap.Store(&sharedSnapshot{by: next, loaded: true})
-	if len(changed) == 0 {
-		s.idCache.drop() // a feed that changes no name still turns loaded on: the kept identities say otherwise
-	}
-	if len(changed) > 0 {
-		s.idCache.drop() // after the store: a read of the identities from here on holds the new feed
-		s.cfg.Log.InfoContext(ctx, "findings: the shared identifications changed", "version", communityfeed.Clip(version, 40), "names", len(next),
-			"changed", len(changed))
-		s.rematch(ctx, s.covers.withNames(changed), "the shared identifications changed")
-	}
-	return len(next)
+	return changed
 }
 
 // sharedRow is one row of fnd_identity SharedIdentities looks at.

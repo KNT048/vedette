@@ -173,6 +173,11 @@ func verifyMinisign(msg, sig []byte, t Trust) (minisignResult, error) {
 // verifyMinisignWith is verifyMinisign that, when allowRetired is set, also accepts the retired keys
 // of t (VerifyStoredIndex only: a retired key never signs anything new).
 func verifyMinisignWith(msg, sig []byte, t Trust, allowRetired bool) (minisignResult, error) {
+	return verifyMinisignKeys(msg, sig, t, allowRetired, nil)
+}
+
+// verifyMinisignKeys is verifyMinisignWith that also accepts the keys of extra (the feed keys, for a feed file only).
+func verifyMinisignKeys(msg, sig []byte, t Trust, allowRetired bool, extra []MinisignKey) (minisignResult, error) {
 	var res minisignResult
 	if len(msg) > MaxDocBytes {
 		return res, wrap(ErrTooLarge, "document")
@@ -181,12 +186,17 @@ func verifyMinisignWith(msg, sig []byte, t Trust, allowRetired bool) (minisignRe
 	if err != nil {
 		return res, err
 	}
-	switch f.keyID {
-	case t.Active.ID:
+	switch {
+	case len(t.Active.Key) == 32 && f.keyID == t.Active.ID:
 		res.key = t.Active
-	case t.Backup.ID:
+	case len(t.Backup.Key) == 32 && f.keyID == t.Backup.ID:
 		res.key, res.backup = t.Backup, true
 	default:
+		for _, k := range extra {
+			if k.ID == f.keyID {
+				res.key = k
+			}
+		}
 		if allowRetired {
 			for _, k := range t.Retired {
 				if k.ID == f.keyID {

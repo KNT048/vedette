@@ -53,8 +53,9 @@ func feedsService(d deps) (*feeds.Service, error) {
 			}}
 	}
 	db := d.DB
-	fd.Pins = func(ctx context.Context) ([]string, error) { return findings.PinnedCVEs(ctx, db) } // the catalogue keeps a finding's CVE
-	fd.Reach = oldReachHoldOf(db).read                                                            // the older CVEs of the software the devices run (feeds old tier)
+	fd.Pins = func(ctx context.Context) ([]string, error) { return findings.PinnedCVEs(ctx, db) }          // the catalogue keeps a finding's CVE
+	fd.OpenCVEs = func(ctx context.Context) (map[string]bool, error) { return findings.OpenCVEs(ctx, db) } // a feed release that would close too much is held
+	fd.Reach = oldReachHoldOf(db).read                                                                     // the older CVEs of the software the devices run (feeds old tier)
 	// the CVEs this network's intrusion alerts named: the reporting window keeps them for 12 months after the latest alert
 	fd.Attacked = func(ctx context.Context, since time.Time) ([]feeds.AttackSeen, error) {
 		if d.Reg != nil && !d.Reg.Enabled(idsmodule.ModuleID) {
@@ -171,8 +172,9 @@ func attacksSeen(ctx context.Context, db *store.DB, since time.Time) ([]feeds.At
 	return out, nil
 }
 
-// releaseVerifier checks a detached minisign signature over a statement with the release keys (trust; nil: the keys pinned in the
-// build, release.Embedded), as the shared research feed and the mitigation packs are checked.
+// releaseVerifier checks a detached minisign signature over a feed file's statement with the release keys or the feed key (trust;
+// nil: the keys pinned in the build, release.Embedded), as the shared research feed is checked (release.VerifyFeedContent: the feed
+// key signs the project's feed files and nothing else).
 func releaseVerifier(trust func() (release.Trust, error)) func(msg, sig []byte) error {
 	if trust == nil {
 		trust = release.Embedded
@@ -182,6 +184,6 @@ func releaseVerifier(trust func() (release.Trust, error)) func(msg, sig []byte) 
 		if err != nil {
 			return err
 		}
-		return release.VerifyContent(msg, sig, t)
+		return release.VerifyFeedContent(msg, sig, t)
 	}
 }

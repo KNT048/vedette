@@ -540,6 +540,9 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	if errors.Is(perr, errDistroWaits) || errors.Is(perr, errDistroNoDevice) { // No CISA list yet; no device needs it. Nothing to keep; the feed stays due
 		return src, 0, nil, nil
 	}
+	if perr == nil && p.hasLines && p.out.OK {
+		perr = s.heldRelease(ctx, src, actor, p.out.CatalogVersion, p.lines) // a project feed's release that would close too much (guard.go)
+	}
 	if perr != nil {
 		s.Log.WarnContext(ctx, "feed pull failed", "feed", src.ID, "name", src.Name, "error", perr) // the name too: an admin knows the feed by it
 		p = pullPlan{out: outcome{Err: userError(perr, src.URL), Copies: p.out.Copies}}             // what each copy of the CISA list said is kept

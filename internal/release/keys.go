@@ -35,6 +35,16 @@ KTprVWOY3EIHh6AAysr2ncwvWLztYFqP1hoFK19WWSnT+svtyjSBL+2HZA==
 // lines). They only re-verify the stored index (Trust.Retired). Empty until the first key rotation.
 var prodMinisignRetired []string
 
+// prodMinisignFeed lists the minisign public keys that sign the project's feed files only (the research and identity feeds, the
+// OpenJDK, bulletin and advisory facts: VerifyFeedContent), never index.json, a release manifest or a mitigation pack. The feed is
+// built and signed every day by the feed repository's scheduled workflow, so its key lives in that workflow's secrets, apart from
+// the release keys, which never leave the maintainer (docs/RELEASE_KEYS.md, "The feed key"). Rotating it adds the new line here in
+// one release and removes the old one in a later one.
+var prodMinisignFeed = []string{
+	// minisign public key BABAD8B26BAF7E07
+	"RWQHfq9rsti6uiLKrL89aiRgLaj8d0DGZeXcOnGyBdVPQBAt3Ez/ah/p",
+}
+
 // MinSequenceText is the minimum index sequence of this build, a decimal number. The release job sets it
 // with -ldflags "-X github.com/knt048/vedette/internal/release.MinSequenceText=<n>" (a linker can only
 // set strings) to the sequence of the index current at build time; the default 0 sets no floor.
@@ -64,6 +74,9 @@ func EmbeddedMinisignKeys() (active, backup string, testOnly bool) {
 	return a, b, t
 }
 
+// EmbeddedFeedKeys returns the feed key lines compiled into this build (none in a test-key build).
+func EmbeddedFeedKeys() []string { return embeddedFeedKeys() }
+
 // embeddedTrust is Embedded with the "inside a test binary" fact passed in, so a test can prove
 // that test-only keys are refused everywhere else.
 func embeddedTrust(inTest bool) (Trust, error) {
@@ -80,6 +93,16 @@ func embeddedTrust(inTest bool) (Trust, error) {
 				break
 			}
 			t.Retired = append(t.Retired, rk)
+		}
+	}
+	if err == nil {
+		for _, k := range embeddedFeedKeys() {
+			fk, kerr := ParseMinisignPublicKey(k)
+			if kerr != nil {
+				err = kerr
+				break
+			}
+			t.Feed = append(t.Feed, fk)
 		}
 	}
 	if err == nil {

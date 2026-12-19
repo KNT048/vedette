@@ -119,9 +119,12 @@ type Deps struct {
 	// CISA list load pulls the NVD and CVE records of its new entries itself (tests).
 	Wake func(job string)
 	// VerifyRelease checks a detached minisign signature over a statement the module built from a file it downloaded, with the release
-	// keys pinned in the build (wiring: internal/release's VerifyContent): the OpenJDK facts (lines_openjdk.go) are read only after it
+	// keys or the feed key pinned in the build (wiring: internal/release's VerifyFeedContent): the OpenJDK facts (lines_openjdk.go) are read only after it
 	// accepts their signature. nil: such a source is refused (tests that do not read it).
 	VerifyRelease func(msg, sig []byte) error
+	// OpenCVEs are the CVEs of the box's open findings (wiring: findings.OpenCVEs): a scheduled pull holds a release of a project
+	// feed that would take away what an abnormal share of them stand on (guard.go). nil: no release is held (tests).
+	OpenCVEs func(ctx context.Context) (map[string]bool, error)
 }
 
 // Service is the module: the pull logic, the jobs and the data the handlers read. Build it with NewService,
@@ -130,8 +133,9 @@ type Service struct {
 	Deps
 	st *Store
 
-	mu    sync.Mutex
-	locks map[string]*feedGate // one pull at a time per feed; entries live while a pull holds or waits
+	heldTold sync.Map // the held project feed releases already told to the administrators (guard.go), by notice id
+	mu       sync.Mutex
+	locks    map[string]*feedGate // one pull at a time per feed; entries live while a pull holds or waits
 
 	reqMu    sync.Mutex
 	requests map[string]pullRequest // the pulls asked for (Fetch all, a CISA list load), by feed (lanes.go)

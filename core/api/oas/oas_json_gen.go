@@ -36921,6 +36921,10 @@ func (s *CoreGetCoreNetworkOKUnmanagedReason) Decode(d *jx.Decoder) error {
 		*s = CoreGetCoreNetworkOKUnmanagedReasonNoNetplan
 	case CoreGetCoreNetworkOKUnmanagedReasonUnreadable:
 		*s = CoreGetCoreNetworkOKUnmanagedReasonUnreadable
+	case CoreGetCoreNetworkOKUnmanagedReasonIfupdown:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonIfupdown
+	case CoreGetCoreNetworkOKUnmanagedReasonNetworkManager:
+		*s = CoreGetCoreNetworkOKUnmanagedReasonNetworkManager
 	default:
 		*s = CoreGetCoreNetworkOKUnmanagedReason(v)
 	}
@@ -65125,6 +65129,10 @@ func (s *CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason) Decode(d *jx.Deco
 		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNoNetplan
 	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonUnreadable
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonIfupdown
+	case CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePostCoreNetworkBoxAddressForgetOKUnmanagedReason(v)
 	}
@@ -68166,6 +68174,10 @@ func (s *CorePostCoreNetworkManagementConfirmOKUnmanagedReason) Decode(d *jx.Dec
 		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNoNetplan
 	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonUnreadable
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonIfupdown
+	case CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePostCoreNetworkManagementConfirmOKUnmanagedReason(v)
 	}
@@ -71111,6 +71123,10 @@ func (s *CorePostCoreNetworkManagementRestoreOKUnmanagedReason) Decode(d *jx.Dec
 		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNoNetplan
 	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonUnreadable
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonIfupdown
+	case CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePostCoreNetworkManagementRestoreOKUnmanagedReason(v)
 	}
@@ -74169,6 +74185,10 @@ func (s *CorePostCoreNetworkManagementRevertOKUnmanagedReason) Decode(d *jx.Deco
 		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonNoNetplan
 	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonUnreadable
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonIfupdown
+	case CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePostCoreNetworkManagementRevertOKUnmanagedReason(v)
 	}
@@ -77114,6 +77134,10 @@ func (s *CorePostCoreNetworkNoticeDismissOKUnmanagedReason) Decode(d *jx.Decoder
 		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNoNetplan
 	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonUnreadable
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonIfupdown
+	case CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePostCoreNetworkNoticeDismissOKUnmanagedReason(v)
 	}
@@ -80059,6 +80083,10 @@ func (s *CorePostCoreNetworkSpanReapplyOKUnmanagedReason) Decode(d *jx.Decoder) 
 		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNoNetplan
 	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonUnreadable
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonIfupdown
+	case CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePostCoreNetworkSpanReapplyOKUnmanagedReason(v)
 	}
@@ -83067,6 +83095,10 @@ func (s *CorePostCoreNetworkSpanReleaseOKUnmanagedReason) Decode(d *jx.Decoder) 
 		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNoNetplan
 	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable:
 		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonUnreadable
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonIfupdown
+	case CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager:
+		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePostCoreNetworkSpanReleaseOKUnmanagedReason(v)
 	}
@@ -105165,6 +105197,10 @@ func (s *CorePutCoreNetworkBoxAddressOKUnmanagedReason) Decode(d *jx.Decoder) er
 		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonNoNetplan
 	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonUnreadable
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonIfupdown
+	case CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePutCoreNetworkBoxAddressOKUnmanagedReason(v)
 	}
@@ -108206,6 +108242,10 @@ func (s *CorePutCoreNetworkInterfacesOKUnmanagedReason) Decode(d *jx.Decoder) er
 		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonNoNetplan
 	case CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonUnreadable
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonIfupdown
+	case CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkInterfacesOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePutCoreNetworkInterfacesOKUnmanagedReason(v)
 	}
@@ -111341,6 +111381,10 @@ func (s *CorePutCoreNetworkManagementOKUnmanagedReason) Decode(d *jx.Decoder) er
 		*s = CorePutCoreNetworkManagementOKUnmanagedReasonNoNetplan
 	case CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkManagementOKUnmanagedReasonUnreadable
+	case CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonIfupdown
+	case CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkManagementOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePutCoreNetworkManagementOKUnmanagedReason(v)
 	}
@@ -114518,6 +114562,10 @@ func (s *CorePutCoreNetworkNtpOKUnmanagedReason) Decode(d *jx.Decoder) error {
 		*s = CorePutCoreNetworkNtpOKUnmanagedReasonNoNetplan
 	case CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkNtpOKUnmanagedReasonUnreadable
+	case CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonIfupdown
+	case CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkNtpOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePutCoreNetworkNtpOKUnmanagedReason(v)
 	}
@@ -117626,6 +117674,10 @@ func (s *CorePutCoreNetworkSpanOKUnmanagedReason) Decode(d *jx.Decoder) error {
 		*s = CorePutCoreNetworkSpanOKUnmanagedReasonNoNetplan
 	case CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable:
 		*s = CorePutCoreNetworkSpanOKUnmanagedReasonUnreadable
+	case CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonIfupdown
+	case CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager:
+		*s = CorePutCoreNetworkSpanOKUnmanagedReasonNetworkManager
 	default:
 		*s = CorePutCoreNetworkSpanOKUnmanagedReason(v)
 	}

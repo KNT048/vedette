@@ -507,6 +507,21 @@ describe('box network: what the host can refuse', () => {
     expect(sp.json!.span.interface).toBe('eth2')
   })
 
+  it.each([
+    ['ifupdown', 'ifupdown sets this server\'s network (/etc/network/interfaces).', 'by ifupdown (/etc/network/interfaces)'],
+    ['network_manager', 'NetworkManager sets this server\'s network.', 'by NetworkManager'],
+  ] as const)('a box whose cards %s configures: the page names the tool, says a later version changes it here, and a management save is refused', async (reason, text, where) => {
+    asAdmin()
+    networkStore.update((s) => ({ ...s, unmanaged: { reason, files: [] } }))
+    await open()
+    const note = screen.getByTestId('network-unmanaged')
+    expect(note).toHaveTextContent(text)
+    expect(note).toHaveTextContent('changing it here on such a server comes in a later version')
+    const r = await call('PUT', '/management', { mode: 'dhcp', confirm: true })
+    expect(r.status).toBe(409)
+    expect(r.json!.error.message).toContain(where)
+  })
+
   it('persona: "I installed with a fixed address": the page says where the address is set, greys out the management address, and Time and the SPAN port still save', async () => {
     const u = user()
     asAdmin()

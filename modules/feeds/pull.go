@@ -175,6 +175,7 @@ type pullPlan struct {
 
 	lines      []lineStatement   // nodejs-security-wg: what the line source states, replaced whole (applyLines)
 	guard      *feedguard.Ledger // a project feed's hold ledger to store with its lines (guard.go); nil: none
+	factsHash  string            // a project feed: the hash of the file and signature downloaded (factsHash)
 	hasLines   bool
 	support    []lineSupport // endoflife-date: the line support of the catalogue's products, replaced whole (applySupport)
 	releases   []releaseLine // endoflife-date: the release lines of every product it names by CPE, replaced whole (applyReleaseLines)
@@ -543,7 +544,7 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 		return src, 0, nil, nil
 	}
 	if perr == nil && p.hasLines && p.out.OK { // a project feed's release that would close too much (guard.go)
-		p.guard, perr = s.heldRelease(ctx, src, actor, p.out.CatalogVersion, p.lines)
+		p.guard, perr = s.heldRelease(ctx, src, actor, p.out.CatalogVersion, p.factsHash, p.lines)
 	}
 	if perr != nil {
 		s.Log.WarnContext(ctx, "feed pull failed", "feed", src.ID, "name", src.Name, "error", perr) // the name too: an admin knows the feed by it

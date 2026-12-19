@@ -111,6 +111,8 @@ type communityState struct {
 	// The hold on each feed (core/feedguard): the hash of the content applied, and what the releases applied in the last week closed.
 	ResearchGuard feedguard.Ledger `json:"research_guard,omitzero"`
 	IdentityGuard feedguard.Ledger `json:"identity_guard,omitzero"`
+	// AcceptHeld: an administrator switched receiving off (forgetFeedGuards): the next download applies whatever it brings, once.
+	AcceptHeld bool `json:"accept_held,omitempty"`
 }
 
 // keyIdentityApplied is the core_setting key of the identity feed applied (its file as downloaded, or null): handed to findings again
@@ -518,12 +520,13 @@ func (m *Community) Feed(ctx context.Context) error {
 	case communityfeed.NewerVersion(s.FeedVersion, f.Version):
 		rec.Error = fmt.Sprintf("The feed offered (%s) is older than the one already applied (%s), so it was refused.", f.Version, s.FeedVersion)
 	case m.held(ctx, "research", "The shared research feed "+communityfeed.Clip(f.Version, 40), "CVEs", &s.ResearchGuard, sha,
-		f.Version == s.FeedVersion, func() ([]string, int, error) { return m.c.Source.CommunityClosing(ctx, f.Claims) }, &rec, &closing):
+		f.Version == s.FeedVersion, s.AcceptHeld, func() ([]string, int, error) { return m.c.Source.CommunityClosing(ctx, f.Claims) }, &rec, &closing):
 	default:
 		rec.Version, rec.Items = f.Version, len(f.Claims)
 		rec.Matched = m.c.Source.SetCommunityFeed(ctx, f.Version, f.Claims)
 		s.FeedVersion = f.Version
 		s.ResearchGuard.Applied(m.c.Clock(), sha, closing)
+		s.AcceptHeld = false // the administrator's one acceptance is used
 	}
 	s.Feed = &rec
 	if err := m.save(ctx, s, nil); err != nil {
@@ -566,7 +569,7 @@ func (m *Community) identityFeed(ctx context.Context, s *communityState) {
 	case communityfeed.NewerVersion(s.IdentityVersion, version):
 		rec.Error = fmt.Sprintf("The feed offered (%s) is older than the one already applied (%s), so it was refused.", version, s.IdentityVersion)
 	case m.held(ctx, "identity", "The shared identifications "+communityfeed.Clip(version, 40), "program names", &s.IdentityGuard,
-		sha256Hex(data), version == s.IdentityVersion, func() ([]string, int, error) { return m.c.Source.IdentityClosing(ctx, f.Items) }, &rec, &closing):
+		sha256Hex(data), version == s.IdentityVersion, s.AcceptHeld, func() ([]string, int, error) { return m.c.Source.IdentityClosing(ctx, f.Items) }, &rec, &closing):
 	default:
 		if err := m.saveIdentityApplied(ctx, data); err != nil { // kept before findings has it: a start hands findings this feed again
 			rec.Error = "The shared identifications could not be stored, so they were not applied; Vedette tries again at the next run."
@@ -588,12 +591,16 @@ func (m *Community) identityFeed(ctx context.Context, s *communityState) {
 // cannot be made holds the release too (the next run counts again). closing is set to what the release takes away, for l.Applied.
 // The way to take a held release is to switch receiving off and on under Privacy: with it off nothing stands on the feed and the
 // hold forgets the applied content, so the next download applies.
-func (m *Community) held(ctx context.Context, kind, what, unit string, l *feedguard.Ledger, sha string, sameVersion bool,
+func (m *Community) held(ctx context.Context, kind, what, unit string, l *feedguard.Ledger, sha string, sameVersion, accept bool,
 	count func() ([]string, int, error), rec *feedRecord, closing *[]string) bool {
 	if l.SHA != "" && l.SHA == sha {
 		return false
 	}
 	c, standing, err := count()
+	if accept { // an administrator accepted the held release: applied whatever it closes, its closes still recorded
+		*closing = c
+		return false
+	}
 	if err != nil {
 		m.c.Log.WarnContext(ctx, "core: counting what a shared feed release would close failed; it is not applied this run", "feed", kind, "error", err)
 		rec.Error = what + " was not applied: what it would close could not be counted. Vedette tries again at the next run."
@@ -604,12 +611,12 @@ func (m *Community) held(ctx context.Context, kind, what, unit string, l *feedgu
 	if !v.Hold {
 		return false
 	}
-	const accept = "To take it anyway, switch \"Use the shared feed\" off and on again under Settings → Privacy; otherwise wait for the next release."
+	const howToTake = "To take it, switch \"Use the shared feed\" off and on again under Settings → Privacy: the next download (within 6 hours) then applies it once, whatever it closes."
 	if v.SameVersion {
-		rec.Error = feedguard.SameVersionNotice(what, accept)
+		rec.Error = feedguard.SameVersionNotice(what, howToTake)
 	} else {
 		rec.Error = feedguard.Notice(what, v.Closing, v.Standing, unit,
-			"switch \"Use the shared feed\" off and on again under Settings → Privacy to take it; otherwise wait for the next release.")
+			"switch \"Use the shared feed\" off and on again under Settings → Privacy: the next download (within 6 hours) then applies it once, whatever it closes.")
 	}
 	m.c.Log.WarnContext(ctx, "core: a shared feed release was held", "feed", kind, "same_version", v.SameVersion, "closing", v.Closing, "standing", v.Standing)
 	if m.c.Alert != nil {
@@ -671,6 +678,28 @@ func (m *Community) receivingOff(ctx context.Context) error {
 		return err
 	}
 	return m.save(ctx, s, nil)
+}
+
+// forgetFeedGuards is the administrator's acceptance of a held release, in the transaction that switches receiving off (Privacy): the
+// hold forgets the applied content and the week's closes, and the next download applies whatever it brings, once (AcceptHeld), even
+// when receiving is switched on again before the feed job runs.
+func forgetFeedGuards(ctx context.Context, q *coredb.Queries, at, by string) error {
+	var s communityState
+	raw, err := q.GetSetting(ctx, keyCommunity)
+	if err != nil && !isNoRows(err) {
+		return fmt.Errorf("core: read setting %s: %w", keyCommunity, err)
+	}
+	if err == nil {
+		if err := json.Unmarshal([]byte(raw), &s); err != nil {
+			return fmt.Errorf("core: setting %s is not valid: %w", keyCommunity, err)
+		}
+	}
+	s.ResearchGuard, s.IdentityGuard, s.AcceptHeld = feedguard.Ledger{}, feedguard.Ledger{}, true
+	b, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return q.UpsertSetting(ctx, coredb.UpsertSettingParams{Key: keyCommunity, Value: string(b), UpdatedAt: at, UpdatedBy: by})
 }
 
 func sha256Hex(b []byte) string {

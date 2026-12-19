@@ -202,3 +202,35 @@ func TestCommunity_AnIdentityReleaseIsHeldAfterARestart(t *testing.T) {
 		t.Fatalf("after a restart an abnormal identity release was applied: %q %d, notices %q", e.src.idVersion, len(e.src.idFeed), notices)
 	}
 }
+
+// Switching receiving off and on again under Privacy accepts a held release at once: the next feed run applies it, even when the
+// switch was on again seconds later, before any feed run saw it off. The acceptance is used once.
+func TestCommunity_TheSwitchAcceptsAHeldReleaseAtOnce(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	admin := w.setupAdmin()
+	e := &communityEnv{db: w.env.DB, src: &fakeShare{items: []communityfeed.Claim{shareItem()}, newest: time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)},
+		now: time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC), relay: newRelay(t), feed: newReleaseServer(t)}
+	var notices []string
+	m := guardedCommunity(t, e, &notices)
+	item := communityfeed.FeedClaim{Claim: shareItem(), Contributors: 2}
+	signedFeed(t, e, "2026.12.18.1", []communityfeed.FeedClaim{item})
+	if err := m.Feed(t.Context()); err != nil || e.src.version != "2026.12.18.1" {
+		t.Fatalf("first feed: %v %q", err, e.src.version)
+	}
+	e.src.closing, e.src.standing = cves(9), 10
+	signedFeed(t, e, "2026.12.19.1", nil)
+	if err := m.Feed(t.Context()); err == nil || !strings.Contains(err.Error(), "off and on again under Settings → Privacy") || e.src.version != "2026.12.18.1" {
+		t.Fatalf("not held, or the notice does not say how to take it: %v %q", err, e.src.version)
+	}
+	wantOK(t, admin.patch("/core/privacy", map[string]any{"community_feed": false}), 200)
+	wantOK(t, admin.patch("/core/privacy", map[string]any{"community_feed": true}), 200)
+	if err := m.Feed(t.Context()); err != nil || e.src.version != "2026.12.19.1" {
+		t.Fatalf("the accepted release was not applied: %v %q", err, e.src.version)
+	}
+	// used once: the next abnormal release is held again
+	signedFeed(t, e, "2026.12.20.1", []communityfeed.FeedClaim{item})
+	if err := m.Feed(t.Context()); err == nil || e.src.version != "2026.12.19.1" {
+		t.Fatalf("the acceptance was used twice: %v %q", err, e.src.version)
+	}
+}

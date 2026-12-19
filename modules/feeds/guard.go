@@ -26,12 +26,13 @@ var projectFeeds = map[string]bool{openjdkFeedID: true, bulletinsFeedID: true, a
 // statements applied, and what the releases applied in the last week took away.
 const guardSettingKey = "feeds.release_guard"
 
-// heldRelease judges the release a pull of src read (stmts, version) against the statements applied, whatever its version: it is held
+// heldRelease judges the release a pull of src read (sha: factsHash of its file; stmts, version) against the release applied, whatever
+// its version: it is held
 // (the failure returned) when it has the version applied but other statements, or when with what the releases applied in the last
 // week took away it would close an abnormal share of the open findings. ledger is what to store with the statements once they are
 // written (nil: nothing to store). Not judged: a source that is not a project feed, or no open findings known (Deps.OpenCVEs nil). An
 // administrator's pull (actor) is never held, and is recorded like any other.
-func (s *Service) heldRelease(ctx context.Context, src sourceRow, actor, version string, stmts []lineStatement) (ledger *feedguard.Ledger, err error) {
+func (s *Service) heldRelease(ctx context.Context, src sourceRow, actor, version, sha string, stmts []lineStatement) (ledger *feedguard.Ledger, err error) {
 	if !projectFeeds[src.ID] || s.OpenCVEs == nil {
 		return nil, nil
 	}
@@ -40,7 +41,9 @@ func (s *Service) heldRelease(ctx context.Context, src sourceRow, actor, version
 		return nil, err
 	}
 	l := all[src.ID]
-	sha := statementsHash(stmts)
+	if sha == "" {
+		return nil, errors.New("feeds: a project feed's release has no file hash") // every project feed's builder sets it
+	}
 	if l.SHA != "" && l.SHA == sha {
 		return nil, nil
 	}
@@ -62,7 +65,7 @@ func (s *Service) heldRelease(ctx context.Context, src sourceRow, actor, version
 	}
 	s.Log.WarnContext(ctx, "feeds: a feed release was held", "feed", src.ID, "version", version, "same_version", v.SameVersion,
 		"closing", v.Closing, "standing", v.Standing)
-	id := "feed-held-" + src.ID + "-" + version + "-" + sha[:12]
+	id := "feed-held-" + src.ID + "-" + version + "-" + sha[:min(12, len(sha))]
 	if _, told := s.heldTold.LoadOrStore(id, true); !told && s.Alert != nil { // one notice per release (since the start)
 		if err := s.Alert(ctx, id, "A feed release was held", text, false); err != nil {
 			s.Log.InfoContext(ctx, "feeds: the notice of a held feed release was not sent", "error", err)
@@ -71,11 +74,14 @@ func (s *Service) heldRelease(ctx context.Context, src sourceRow, actor, version
 	return nil, fail(ErrBadSample, "%s", text)
 }
 
-// statementsHash is the hash of what a release states, as the pull read it.
-func statementsHash(stmts []lineStatement) string {
-	b, _ := json.Marshal(stmts)
-	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:])
+// factsHash is the hash of a project feed's release as published: its file and its signature. A new Vedette build that reads the same
+// file into other statements (its catalogue or a scheme changed) sees the same release, never "the same version with other content".
+func factsHash(data, sig []byte) string {
+	h := sha256.New()
+	d, g := sha256.Sum256(data), sha256.Sum256(sig)
+	h.Write(d[:])
+	h.Write(g[:])
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 type guardQuerier interface {

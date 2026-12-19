@@ -909,8 +909,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-10** Feeds works without inventory: `you_have` is `null`, `matched_assets` empty, nothing fails.
 - **INV-11** `you_have` is `yes` for a device with a firm product match, `maybe` for a vendor-only match of a "multiple products"
   entry, else `no`. On the CVE page, a device the findings platform rule proves unaffected is counted in `not_affected`, and so is a
-  device matched by vendor only (`maybe`) that the findings checked and hold neither a finding nor a question of the CVE for
-  (`FindingsWord`, findings `CVEWords`: its own lines decided it); such a device with an open finding is `yes`, one with a question stays
+  device matched by vendor only (`maybe`) whose own versioned line the CVE's entry names and the matcher decides not affected, with
+  neither a finding nor a question of the CVE (`FindingsWord`, findings `CVEWords`, `DecidesClear`); such a device with an open finding is `yes`, one with a question stays
   `maybe`, one not checked stays `maybe` (`TestCVEPage_AVendorMatchReadsTheFindingsWord`).
 - **INV-14** "I have this" (`answer=have`) creates exactly one manually declared device through `feeds.Inventory.AddManualDevice`,
   inside feeds' own transaction; findings matches that product on that device from `have_since` (`Store.HaveSince`).

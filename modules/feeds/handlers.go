@@ -290,10 +290,10 @@ func (s *Service) withoutNotAffected(ctx context.Context, v VulnRow, m []Matched
 	return slices.DeleteFunc(slices.Clone(m), func(a MatchedAsset) bool { return out[a.ID] })
 }
 
-// byFindingsWord reads the findings' word (FindingsWord) on the devices a vendor's name alone matched (maybe): a device the findings
-// checked with neither a finding nor a question of the CVE leaves the list (its own lines decided it: counted in not_affected), one with
-// an open finding is a yes, a question stays a maybe. A device matched by its product keeps its answer. A failed read keeps the list as
-// it is (INV-10).
+// byFindingsWord reads the findings' word (FindingsWord) on the devices a vendor's name alone matched (maybe): a device whose own
+// versioned line the CVE names and the matcher decides, with neither a finding nor a question of the CVE, leaves the list (counted in
+// not_affected), one with an open finding is a yes, a question stays a maybe. A device matched by its product keeps its answer. A
+// failed read keeps the list as it is (INV-10).
 func (s *Service) byFindingsWord(ctx context.Context, v VulnRow, m []MatchedAsset) []MatchedAsset {
 	fw, ok := s.Inventory.(FindingsWord)
 	if !ok || !slices.ContainsFunc(m, func(a MatchedAsset) bool { return a.How == HaveMaybe }) {

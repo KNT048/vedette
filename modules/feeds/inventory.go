@@ -85,7 +85,7 @@ type Word string
 const (
 	WordFinding  Word = "finding"  // an open finding of the CVE (or one handled as still affected)
 	WordQuestion Word = "question" // an open question about it: still a maybe
-	WordClear    Word = "clear"    // the device was checked and has neither: its own lines decided the CVE
+	WordClear    Word = "clear"    // neither, and a versioned line of the device the CVE names is outside it: its own lines decided the CVE
 )
 
 func youHave(matched []MatchedAsset) YouHave {

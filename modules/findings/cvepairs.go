@@ -3,27 +3,28 @@ package findings
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"slices"
+	"time"
 
 	"github.com/knt048/vedette/core/store"
 )
 
 // What the findings decided for one CVE on each of some devices: the CVE page's "Do you have it?" (feeds KF-CVEPAGE) reads it before it
-// offers "Maybe" for a device a vendor or product name alone ties to the CVE, so the page never says "maybe" of a device whose own lines
-// the match read and that the device page shows as checked. Read from what the match wrote (findings, questions, the device's check),
-// nothing stored.
+// offers "Maybe" for a device a vendor or product name alone ties to the CVE, so the page never says "maybe" of a device the match
+// decided for this CVE, and never "not affected" of one it did not. Read from what the match wrote (findings, questions) and, for
+// "clear", from the matcher run now on the device for this CVE alone (DecidesClear), nothing stored.
 const (
 	CVEWordFinding  = "finding"  // an open finding of the CVE, or one a person handled as still affected (mitigated, risk accepted)
 	CVEWordQuestion = "question" // an unanswered question about the CVE on the device (the version a line waits for included)
-	// CVEWordClear: the device's last match read a line with a version (fnd_device_check readable, not failed since), no line waits for
-	// its version, and the device has neither: its lines decided the CVE (outside every range, another product) or a person answered
+	// CVEWordClear: the device has neither, no line of it waits for its version, and the matcher decides this CVE on a line of it with
+	// a version, leaving nothing open (DecidesClear): its own lines decided the CVE
 	CVEWordClear = "clear"
 )
 
-// CVEWords is the findings' word on cve for each of ids; a device with none (never matched, nothing readable, a line waiting for its
-// version, a last match that failed) is absent.
-func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string) (map[string]string, error) {
+// CVEWords is the findings' word on cve for each of ids; a device with none (a line waiting for its version, or no line with a version
+// that decides this CVE) is absent. decides is DecidesClear of the device as the match reads it, for the CVE's entry as the match reads
+// it (cmd reads both); nil decides nothing.
+func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string, decides func(ctx context.Context, id string) (bool, error)) (map[string]string, error) {
 	out := map[string]string{}
 	if len(ids) == 0 || !ValidCVE(cve) {
 		return out, nil
@@ -33,8 +34,7 @@ func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string) (map[
 		return nil, err
 	}
 	q := db.Reader()
-	in := ` IN (SELECT value FROM json_each(?2))`
-	fs, err := queryFindings(ctx, q, `cve = ?1 AND asset_id`+in, cve, string(list))
+	fs, err := queryFindings(ctx, q, `cve = ?1 AND asset_id IN (SELECT value FROM json_each(?2))`, cve, string(list))
 	if err != nil {
 		return nil, err
 	}
@@ -43,12 +43,12 @@ func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string) (map[
 			out[f.AssetID] = CVEWordFinding
 		}
 	}
-	waits := map[string]bool{}
 	for _, id := range ids {
 		qs, err := questionsOf(ctx, q, id)
 		if err != nil {
 			return nil, err
 		}
+		waits := false
 		for _, x := range qs {
 			if x.Answer != "" {
 				continue
@@ -56,23 +56,30 @@ func CVEWords(ctx context.Context, db *store.DB, cve string, ids []string) (map[
 			if out[id] == "" && (x.CVE == cve || x.CVE == "" && slices.Contains(x.Detail.CVEList, cve)) {
 				out[id] = CVEWordQuestion
 			}
-			waits[id] = waits[id] || versionWaitingQuestion(x)
+			waits = waits || versionWaitingQuestion(x)
 		}
-	}
-	rows, err := q.QueryContext(ctx, `SELECT device_id FROM fnd_device_check WHERE readable = 1 AND (failed_at IS NULL OR failed_at <= checked_at)
-		AND device_id`+in, nil, string(list))
-	if err != nil {
-		return nil, fmt.Errorf("findings: reading when devices were checked: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("findings: reading when devices were checked: %w", err)
+		if out[id] != "" || waits || decides == nil {
+			continue
 		}
-		if out[id] == "" && !waits[id] {
+		ok, err := decides(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			out[id] = CVEWordClear
 		}
 	}
-	return out, rows.Err()
+	return out, nil
+}
+
+// DecidesClear says the matcher, run now on device a for entry v alone, reaches a line of it with a version (the entry names its
+// product: MatchResult.Reached) and leaves nothing open: no finding, no question, no version to add, no product-name match. A device
+// whose lines the entry does not name (a maker's name alone ties it to the CVE, a CVE the catalogue does not have) is never clear.
+func DecidesClear(a Asset, v Vuln, now time.Time) bool {
+	if !ValidCVE(v.CVE) {
+		return false
+	}
+	r := MatchAsset(a, []Vuln{v}, nil, now)
+	return len(r.Reached) > 0 && len(r.New) == 0 && len(r.Existing) == 0 && len(r.NeedVersion) == 0 && len(r.Unchecked) == 0 &&
+		len(r.Unlisted) == 0 && len(r.NameOnly) == 0 && len(r.Asked) == 0 && len(r.NotComparable) == 0
 }

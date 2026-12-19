@@ -2156,8 +2156,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   matching is untouched, never ignore); the next match clears it when a version or another software line is there. Only devices a
   person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`. The CVE page reads the same facts for
   one CVE (`CVEWords`, through cmd's `feedsInventoryWord`, feeds INV-11): `finding` (open, or handled as still affected), `question`
-  (unanswered, a version-waiting one included) or `clear` (readable, the last match not failed, no line waiting for its version, neither
-  of the others); no word otherwise (`TestCVEWords_WhatTheFindingsDecidedForEachDevice`).
+  (unanswered, a version-waiting one included) or `clear`: neither of the others, no line waiting for its version, and the matcher run
+  now on the device for this CVE's entry alone reaches a line with a version and leaves nothing open (`DecidesClear`); a device-wide
+  "checked" is never enough (a camera tied to a CVE by its maker, whose only versioned line is another product, has no word). No word
+  otherwise, also for a CVE the catalogue does not have (`TestCVEWords_WhatTheFindingsDecidedForEachDevice`,
+  `TestCVEWords_AMakerOnlyDeviceWithAnUnrelatedLineHasNoWord`).
 - **INV-65** **A request to match every device again never fails because a pass runs**: it is queued and the job runs it right after
   (`RequestRematch`, `Jobs`); one waits at most, a second is the first. After a start, the first pass and the first event matches
   wait for the catalogue job's identification of the stored lines (`Config.StartGate`, bounded by cmd's gate), only when the catalogue

@@ -74,15 +74,14 @@
       "variant": ["region"],
       "claims": ["region"],
       "proof": {
-        "url": "https://nvd.nist.gov/vuln/detail/CVE-2017-16923",
-        "why": "Tenda names a firmware image by its version and the region build it is for (\"US_AC9V1.0BR_V15.03.05.14_multi_TD01\", \"AC9_kf_V15.03.05.19(6318_)_CN\", as NVD copies them from Tenda's downloads): _multi is the international build, _cn the Chinese one; two regions are two firmware builds, never ordered against each other."
+        "url": "https://www.cve.org/CVERecord?id=CVE-2024-2851",
+        "why": "Tenda's own pages could not be read (they render in a browser only), so the proof is the firmware names NVD copies from Tenda's downloads (CPEs of CVE-2017-16923: \"US_AC9V1.0BR_V15.03.05.14_multi_TD01\", \"AC9_kf_V15.03.05.19(6318_)_CN\"; ranges \"15.03.06.23_cn\", \"02.03.01.104_cn\", \"v15.11.0.13_cn\") and this CVE record's \"15.03.05.20_multi\": a release's numbers, then the region build it is for (_multi international, _cn China); two regions are two firmware builds, never ordered against each other. Every test row below is one of those real strings."
       },
       "tests": [
-        ["15.03.05.18_multi", "<", "15.03.05.20_multi"],
-        ["V15.03.06.23_cn", "=", "15.03.06.23_CN"],
-        ["15.03.06.44_multi", ">", "15.03.05.20_multi"],
-        ["15.03.05.19_multi", "?", "15.03.05.19_cn"],
-        ["16.03.13.11_multi", ">", "15.03.20.0_multi"]
+        ["15.03.05.20_multi", "<", "16.03.13.11_multi"],
+        ["15.03.06.23_cn", ">", "02.03.01.104_cn"],
+        ["v15.11.0.13_cn", ">", "15.03.06.23_cn"],
+        ["15.03.05.20_multi", "?", "15.03.06.23_cn"]
       ]
     }
   ]

@@ -9,9 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/crypto/blake2b"
+
 	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/internal/release/releasetest"
-	"golang.org/x/crypto/blake2b"
 )
 
 // signTestKey is a throwaway key pair as minisign writes it without a password (minisign -G -W: algorithm "Ed", no KDF, checksum
@@ -62,10 +63,10 @@ func TestSignAndVerify(t *testing.T) {
 	if err := runSign([]string{"--dir", dir, "--pubkey", pub}, &out, &out, env(secret)); err != nil {
 		t.Fatalf("sign: %v %s", err, out.String())
 	}
-	if got, _ := os.ReadFile(filepath.Join(dir, "identity.json.minisig")); !bytes.Equal(got, carried) {
+	if got, _ := os.ReadFile(filepath.Join(dir, "identity.json.minisig")); !bytes.Equal(got, carried) { //nolint:gosec // a file this test made in its own temporary directory
 		t.Error("a carried signature was replaced")
 	}
-	sig, _ := os.ReadFile(filepath.Join(dir, "research.json.minisig"))
+	sig, _ := os.ReadFile(filepath.Join(dir, "research.json.minisig")) //nolint:gosec // a file this test made in its own temporary directory
 	if !strings.Contains(string(sig), "trusted comment: file:research.json version:2026.12.19.1\n") {
 		t.Errorf("signature: %s", sig)
 	}

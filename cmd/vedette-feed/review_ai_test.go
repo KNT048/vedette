@@ -237,7 +237,7 @@ func TestReview_AFactsFileThatDropsTooMuchIsCarried(t *testing.T) {
 		var fs []bulletinfacts.Fact
 		for i := range n {
 			fs = append(fs, bulletinfacts.Fact{Source: "mikrotik-changelog", URL: "https://mikrotik.com/download/changelogs", Date: "2026-11-02",
-				CVE: "CVE-2026-" + itoa(70000+i), Product: "mikrotik|routeros", Fixed: "7.25"})
+				CVE: "CVE-2026-" + itoa(70000+i), Product: "mikrotik|routeros", Fixed: "7.25"}) //nolint:misspell // RouterOS, the product's name
 		}
 		b, err := bulletinfacts.Encode(bulletinfacts.Facts{Schema: bulletinfacts.Schema, Version: version, Facts: fs})
 		if err != nil {
@@ -297,12 +297,12 @@ func TestReview_TheBudgetIsWrittenAroundEveryCall(t *testing.T) {
 	path := filepath.Join(dir, "budget.json")
 	read := func() aiBudget {
 		var b aiBudget
-		data, _ := os.ReadFile(path)
+		data, _ := os.ReadFile(path) //nolint:gosec // a file this test made in its own temporary directory
 		_ = json.Unmarshal(data, &b)
 		return b
 	}
 	var during aiBudget
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		during = read() // what is on disk while the call runs
 		ans, _ := json.Marshal(map[string]any{"content": []map[string]string{{"type": "text", "text": `{"verdict":"ok","category":"none","reason":"x"}`}},
 			"stop_reason": "end_turn", "usage": map[string]int{"input_tokens": 1000, "output_tokens": 50}})

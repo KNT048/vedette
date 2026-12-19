@@ -682,13 +682,13 @@ func applyRefused(claims []communityfeed.FeedClaim, items []claimItem, refused m
 	var out []communityfeed.FeedClaim
 	done := 0
 	for _, c := range claims {
-		k := string(canonical(c))
-		if !refused[k] {
+		key := canonical(c)
+		if !refused[string(key)] {
 			out = append(out, c)
 			continue
 		}
 		done++
-		if o, ok := revert[k]; ok {
+		if o, ok := revert[string(key)]; ok {
 			out = append(out, o)
 		}
 	}
@@ -806,10 +806,9 @@ func (r *reviewRun) summary(plan reviewPlan, budget *aiBudget) string {
 	}
 	fmt.Fprintf(&b, "Submitted items: %d released after review, %d quarantined, %d waiting for the next run, %d only gained contributors.\n\n",
 		r.passed, r.newlyQuarantined, r.waited, r.skipped)
-	switch {
-	case r.ai == nil:
+	if r.ai == nil {
 		b.WriteString("Trust review: no API key, so nothing new from the boxes was released.\n\n")
-	default:
+	} else {
 		fmt.Fprintf(&b, "Trust review (%s): %s this run (%d input and %d output tokens); %s of the day's cap %s spent in %d calls.\n\n", trModel,
 			usdText(r.ai.runNano), r.ai.inTok, r.ai.outTok, usdText(budget.SpentNano), usdText(r.ai.capNano), budget.Calls)
 		if r.ai.stopped != "" {

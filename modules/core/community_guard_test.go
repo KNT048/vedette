@@ -63,7 +63,7 @@ func TestCommunity_AReleaseThatClosesTooMuchIsHeld(t *testing.T) {
 	var notices []string
 	m, err := core.NewCommunity(core.CommunityConfig{DB: e.db, Audit: audit.New(nil), Log: slog.New(slog.DiscardHandler), Clock: func() time.Time { return e.now },
 		Version: "0.1.12", Source: e.src, RelayClient: e.relay.client(), FeedClient: e.feed.Client(), FeedBase: e.feed.URL, Trust: e.feed.rel.Keys,
-		Alert: func(_ context.Context, id, title, text string) error { notices = append(notices, text); return nil }})
+		Alert: func(_ context.Context, _, _, text string) error { notices = append(notices, text); return nil }})
 	if err != nil {
 		t.Fatal(err)
 	}

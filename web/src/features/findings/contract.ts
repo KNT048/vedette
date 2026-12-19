@@ -139,7 +139,7 @@ export const FixedIn = z.object({
 export const KnownVersion = z.object({
   software: z.string().describe('Display name of the software the finding was matched on'),
   version: z.string(),
-  source: z.enum(['agent', 'snmp', 'stated', 'scan', 'manual']).describe('Who gave the version: the device\'s agent, its answer to Vedette\'s SNMP read, its own statement on the network (LLDP), a network scan, or a person on the Devices page'),
+  source: z.enum(['agent', 'snmp', 'stated', 'scan', 'manual']).describe('Who gave the version: the device\'s agent, its answer to Vedette\'s SNMP read, its own statement (on the network over LLDP, or its answer to the box\'s IPP question), a network scan, or a person on the Devices page'),
   seen_at: iso.nullable().describe('When that source last gave the version: the agent\'s last list, the last scan or SNMP read that returned it, or when a person entered it; null when not known. Not the same as the finding\'s last_seen'),
 }).describe('The version the box has for the matched software; the page says it and how a newer one reaches Vedette, never "find which version"')
 export const FindingDetail = FindingRow.extend({

@@ -68,7 +68,7 @@ type DeviceCheck struct {
 func checkReading(a Asset, m MatchResult) (readable bool, known int) {
 	readable = len(m.Reached) > 0
 	if len(a.Software) == 0 && strings.TrimSpace(a.OS) == "" && strings.TrimSpace(a.AgentOS) == "" && strings.TrimSpace(a.SNMPOS) == "" &&
-		strings.TrimSpace(a.ManualOS) == "" && len(a.StatedOS) == 0 && strings.TrimSpace(a.Model) == "" && strings.TrimSpace(a.SNMPModel) == "" {
+		strings.TrimSpace(a.ManualOS) == "" && len(a.StatedOS) == 0 && len(a.AskedOS) == 0 && strings.TrimSpace(a.Model) == "" && strings.TrimSpace(a.SNMPModel) == "" {
 		return readable, knownNothing
 	}
 	versioned := func(v string) bool { return strings.ContainsAny(v, "0123456789") }
@@ -78,7 +78,8 @@ func checkReading(a Asset, m MatchResult) (readable bool, known int) {
 		}
 		return readable, knownSome
 	}
-	if versioned(a.AgentOS) || versioned(a.SNMPOS) || versioned(a.ManualOS) || slices.ContainsFunc(a.StatedOS, func(x Announcement) bool { return versioned(x.OS) }) {
+	if versioned(a.AgentOS) || versioned(a.SNMPOS) || versioned(a.ManualOS) || slices.ContainsFunc(a.StatedOS, func(x Announcement) bool { return versioned(x.OS) }) ||
+		slices.ContainsFunc(a.AskedOS, func(x Announcement) bool { return versioned(x.OS) }) {
 		return readable, knownVersioned
 	}
 	return readable, knownSome

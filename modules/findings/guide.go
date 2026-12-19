@@ -327,7 +327,7 @@ func knownVersion(a Asset, s Software) *KnownVersion {
 		src = s.Source
 	case s.Source == "scan", s.Source == "nmap":
 		src = VersionByScan
-	case s.Source == "passive":
+	case s.Source == "passive", s.Source == "ask": // its own statement: an announcement, or its answer to the box's question
 		src = VersionByStated
 	default:
 		return nil

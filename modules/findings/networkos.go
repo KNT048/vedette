@@ -468,7 +468,7 @@ func cpeProductID(c CPE) string {
 // withStated is rows with every row that holds the release the device states (statedRow) marked as its own word (Software.stated).
 // rows itself is never changed: a marked copy comes back when one is marked.
 func withStated(a Asset, rows []Software) []Software {
-	if a.SNMPOS == "" && len(a.StatedOS) == 0 {
+	if a.SNMPOS == "" && len(a.StatedOS) == 0 && len(a.AskedOS) == 0 {
 		return rows
 	}
 	var out []Software

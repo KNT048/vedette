@@ -78,6 +78,9 @@ func (s *Service) AskPolicy(ctx context.Context, assetID, reader string) (AskDec
 
 // decideAsk is AskPolicy's rule over the device row: ask is the stored switch ("on", "off" or "" for the default).
 func decideAsk(f scanFacts, st Settings, box []netip.Addr, mac, firstSeen string, suggestions bool, settled, ask, reader string) UPnPDecision {
+	if reader == ReaderUPnP && ask != SourceOn && ask != SourceOff { // the default: the UPnP rule of before, exactly
+		return decideUPnP(f, st, box, mac, firstSeen, suggestions, settled)
+	}
 	d := UPnPDecision{MAC: mac, IP: f.addr}
 	sc := ScopeOf(f, st, box)
 	switch sc.Reason {
@@ -99,14 +102,10 @@ func decideAsk(f scanFacts, st Settings, box []netip.Addr, mac, firstSeen string
 		d.Reason = AskReasonNotPrinter
 	case reader == ReaderIPP:
 		d.Allowed = true
-	case ask == SourceOn: // the UPnP description of a device an admin allowed: fragile or of unknown kind, still nothing unless read
-		if suggestions {
-			d.Allowed = true
-		} else {
-			d.Reason = "suggestions_off"
-		}
+	case suggestions: // the UPnP description of a device an admin allowed: fragile or of unknown kind; nothing reads it without suggestions
+		d.Allowed = true
 	default:
-		return decideUPnP(f, st, box, mac, firstSeen, suggestions, settled)
+		d.Reason = "suggestions_off"
 	}
 	return d
 }

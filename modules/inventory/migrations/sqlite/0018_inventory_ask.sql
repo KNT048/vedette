@@ -5,7 +5,8 @@
 -- line "<maker> <model> firmware <version>"), so inv_observation's source CHECK gains 'ask' and the table is rebuilt with the same
 -- columns, ids, indexes and its append-only trigger. No foreign key references the table. inv_source is not touched: a device's
 -- answer is no discovery source and records no first contact. Forward-only: there is no Down section.
-ALTER TABLE inv_asset ADD COLUMN ask_source TEXT CHECK (ask_source IN ('on', 'off'));
+-- The column is plain (a CHECK on an added column makes a rollback unsafe): ChangeSources writes only 'on' and 'off'.
+ALTER TABLE inv_asset ADD COLUMN ask_source TEXT;
 
 CREATE TABLE inv_observation_new (
     id         TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),

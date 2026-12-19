@@ -1266,6 +1266,39 @@ func TestContract_NetNTP_WorksOnABoxWhoseNetworkWasNotHandedOver(t *testing.T) {
 	}
 }
 
+// A Debian box whose cards ifupdown configures (netplan installed by the package, its folders empty), and a box NetworkManager runs:
+// the state says which tool, and net.apply is refused before anything is written or run, so the card never gets a second
+// configuration next to the other tool's.
+func TestContract_NetApply_IsRefusedWhereAnotherToolConfiguresTheCards(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, reason string
+		box          func(n *netEnv)
+	}{
+		{"ifupdown", api.NetUnmanagedIfupdown, func(n *netEnv) {
+			n.m.WriteRoot("usr/sbin/ifup", "")
+			n.m.WriteRoot("etc/network/interfaces", "auto lo\niface lo inet loopback\n\nallow-hotplug eth0\niface eth0 inet dhcp\n")
+		}},
+		{"NetworkManager", api.NetUnmanagedNetworkManager, func(n *netEnv) { n.m.WriteRoot("proc/731/comm", "NetworkManager\n") }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			n := startNet(t)
+			c.box(n)
+			if st := n.state(t); st.Unmanaged == nil || st.Unmanaged.Reason != c.reason || len(st.Unmanaged.Files) != 0 || st.SpanVia != api.NetSpanViaSpan {
+				t.Fatalf("state/net unmanaged %+v span_via %q", st.Unmanaged, st.SpanVia)
+			}
+			n.refused(t, "net.apply", staticArgs("10.0.0.5/24", "10.0.0.1"), http.StatusPreconditionFailed, api.CodeNetBackendUnsupported)
+			n.refused(t, "net.apply", api.NetApplyArgs{Mgmt: api.NetApplyMgmt{Iface: "eth0", Mode: api.NetModeDHCP}}, http.StatusPreconditionFailed, api.CodeNetBackendUnsupported)
+			n.gone(t, etcNetplan)
+			n.gone(t, runNetplan)
+			if n.applies() != 0 {
+				t.Fatal("a refused net.apply ran netplan")
+			}
+		})
+	}
+}
+
 // net.ntp is a write command: while a management change waits for its confirmation it is refused like every other.
 func TestContract_NetNTP_WaitsForAPendingNetworkChange(t *testing.T) {
 	t.Parallel()

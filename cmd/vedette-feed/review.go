@@ -133,6 +133,9 @@ func runReview(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		return err
 	}
 	r.ai = newTrustReviewer(getenv, int64(math.Round(*capUSD*1e9)), budget)
+	if r.ai != nil {
+		r.ai.persist = func() error { return r.save(*stateDir, budgetPath, budget) }
+	}
 	plan, err := r.review(ctx, *base, *runDir, *out, *idMaint)
 	// the reviews made are kept whatever happens next: they were paid for
 	if serr := r.save(*stateDir, budgetPath, budget); serr != nil {
@@ -832,5 +835,9 @@ func (r *reviewRun) summary(plan reviewPlan, budget *aiBudget) string {
 // reviewCell is s safe in a Markdown table cell of a public page.
 func reviewCell(s string) string {
 	s = oneLine(s, 200)
-	return strings.NewReplacer("|", "\\|", "<", "&lt;", ">", "&gt;", "`", "'").Replace(s)
+	if s == "" {
+		return ""
+	}
+	// a code span: a box's or the model's text never renders as a link or markup on the public page
+	return "`" + strings.NewReplacer("|", "\\|", "`", "'").Replace(s) + "`"
 }

@@ -24,12 +24,12 @@ func TestCommunity_ClosingCountsWhatANewFeedTakesAway(t *testing.T) {
 		t.Fatal("the shared affected item opened no finding")
 	}
 	closing, standing, err := b.svc.CommunityClosing(t.Context(), []communityfeed.FeedClaim{item})
-	if err != nil || closing != 0 || standing != 1 {
-		t.Fatalf("the same feed: closing %d standing %d %v", closing, standing, err)
+	if err != nil || len(closing) != 0 || standing != 1 {
+		t.Fatalf("the same feed: closing %v standing %d %v", closing, standing, err)
 	}
 	closing, standing, err = b.svc.CommunityClosing(t.Context(), nil)
-	if err != nil || closing != 1 || standing != 1 {
-		t.Fatalf("an empty feed: closing %d standing %d %v", closing, standing, err)
+	if err != nil || len(closing) != 1 || closing[0] != cveQuill || standing != 1 {
+		t.Fatalf("an empty feed: closing %v standing %d %v", closing, standing, err)
 	}
 	// counting changes nothing: the finding is still open
 	if quillFindings(t, b) != 1 {
@@ -44,8 +44,8 @@ func TestCommunity_IdentityClosingCountsWhatANewFeedTakesAway(t *testing.T) {
 	t.Parallel()
 	e, _, _ := identityWorld(t)
 	item := widgetItem(widgetKey)
-	if closing, standing, err := e.svc.IdentityClosing(t.Context(), nil); err != nil || closing != 0 || standing != 0 {
-		t.Fatalf("no feed applied yet: closing %d standing %d %v", closing, standing, err)
+	if closing, standing, err := e.svc.IdentityClosing(t.Context(), nil); err != nil || len(closing) != 0 || standing != 0 {
+		t.Fatalf("no feed applied yet: closing %v standing %d %v", closing, standing, err)
 	}
 	e.svc.SetIdentityFeed(t.Context(), "2026.12.18", []communityfeed.FeedIdentity{item})
 	if n := sharedWidgetFindings(t, e); n != 2 {
@@ -62,8 +62,8 @@ func TestCommunity_IdentityClosingCountsWhatANewFeedTakesAway(t *testing.T) {
 		"the name stays kept": {[]communityfeed.FeedIdentity{item, feedItem("zyxo labs", "zyxo orbital notes", communityfeed.IdentityKey{Kind: communityfeed.KeyCPE, Vendor: "zyxo", Product: "orbital_notes"})}, 0, 1},
 	} {
 		closing, standing, err := e.svc.IdentityClosing(t.Context(), c.next)
-		if err != nil || closing != c.closing || standing != c.standing {
-			t.Errorf("%s: closing %d standing %d %v, want %d of %d", name, closing, standing, err, c.closing, c.standing)
+		if err != nil || len(closing) != c.closing || standing != c.standing {
+			t.Errorf("%s: closing %v standing %d %v, want %d of %d", name, closing, standing, err, c.closing, c.standing)
 		}
 	}
 	if n := sharedWidgetFindings(t, e); n != 2 {
@@ -72,7 +72,7 @@ func TestCommunity_IdentityClosingCountsWhatANewFeedTakesAway(t *testing.T) {
 	// once no device with the name has an open finding, nothing stands on the name
 	e.exec(`UPDATE fnd_finding SET state = 'handled', resolution = 'not_relevant', via = 'data_corrected', resolved_by = 'system',
 		resolved_at = '2026-11-01T00:00:00.000Z' WHERE state = 'open'`)
-	if closing, standing, err := e.svc.IdentityClosing(t.Context(), nil); err != nil || closing != 0 || standing != 0 {
-		t.Errorf("no open finding: closing %d standing %d %v, want nothing", closing, standing, err)
+	if closing, standing, err := e.svc.IdentityClosing(t.Context(), nil); err != nil || len(closing) != 0 || standing != 0 {
+		t.Errorf("no open finding: closing %v standing %d %v, want nothing", closing, standing, err)
 	}
 }

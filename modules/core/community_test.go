@@ -42,8 +42,8 @@ type fakeShare struct {
 	idVersion string
 	idFeed    []communityfeed.FeedIdentity
 	// what a new feed would close: closing of standing (CommunityClosing, IdentityClosing)
-	closing, standing     int
-	idClosing, idStanding int
+	closing, idClosing   []string
+	standing, idStanding int
 }
 
 // after is the entries of n marked after since, at most limit, with their marks and the mark of the last (since when none).
@@ -104,15 +104,18 @@ func (f *fakeShare) SetIdentityFeed(_ context.Context, version string, items []c
 	return len(items)
 }
 
-func (f *fakeShare) CommunityClosing(context.Context, []communityfeed.FeedClaim) (int, int, error) {
+func (f *fakeShare) CommunityClosing(context.Context, []communityfeed.FeedClaim) ([]string, int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.closing, f.standing, nil
 }
 
-func (f *fakeShare) IdentityClosing(context.Context, []communityfeed.FeedIdentity) (int, int, error) {
+func (f *fakeShare) IdentityClosing(context.Context, []communityfeed.FeedIdentity) ([]string, int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.idVersion == "" { // as findings: nothing stands on a feed it was not handed since the start
+		return nil, 0, nil
+	}
 	return f.idClosing, f.idStanding, nil
 }
 

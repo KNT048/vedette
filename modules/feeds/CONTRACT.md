@@ -877,10 +877,13 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-65** A release of a project feed file (`openjdk-advisories`, `vendor-bulletins`, `vendor-advisories`: `projectFeeds`, built
   and signed every day by the feed repository's workflow) that a **scheduled** pull reads is held when it would take away the stored
   `affected` rows of an abnormal share of the CVEs of the box's open findings (`Deps.OpenCVEs`; `core/feedguard.Abnormal`: at least 3
-  CVEs and 20% of those with a stored affected row, or 25 or more): the pull fails with the reason (`feedguard.Notice`), the stored
+  CVEs and 20% of those with a stored affected row, or 25 or more), counted with what the releases applied in the last 7 days took
+  away (`feedguard.Ledger`, core_setting `feeds.release_guard`: per source the hash of the statements applied and those closes), or that
+  has the version applied but other statements, whatever it closes: the pull fails with the reason (`feedguard.Notice`), the stored
   statements and `catalog_version` stay, and `Deps.Alert` sends one notice per release. An administrator's Fetch now (a pull with an
   actor) applies it; so does any release that adds or keeps rows. The signature of every facts file is checked with the release keys
-  or the feed key (`release.VerifyFeedContent`, wired as `Deps.VerifyRelease`). `TestHeldRelease`.
+  or the feed key (`release.VerifyFeedContent`, wired as `Deps.VerifyRelease`). `TestHeldRelease`,
+  `TestHeldRelease_TheSameVersionWithOtherContent`, `TestHeldRelease_ClosesSplitAcrossDays`.
 - **INV-43** NVD's change history dates the fixes NVD states (`nvd-fix-history`, `fixhistory.go`): NVD keeps modifying old records
   (references, scores, SSVC), so its last modification is no bound on when a fix of an old CVE was stated. The feed asks NVD's CVE
   Change History API 2.0 (`services.nvd.nist.gov/rest/json/cvehistory/2.0`, the same host, pause and busy handling as the NVD feeds:

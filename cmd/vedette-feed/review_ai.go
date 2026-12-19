@@ -79,6 +79,9 @@ type trustReviewer struct {
 	key     provider.Secret
 	capNano int64
 	budget  *aiBudget
+	// persist writes the day's spending (and the reviews so far) to the state directory: before each call with its worst case, and
+	// right after it with its real cost, so a run cut in the middle never lets the next run of the day spend the cap again.
+	persist func() error
 
 	runNano       int64 // spent by this run
 	inTok, outTok int64
@@ -156,10 +159,19 @@ func (r *trustReviewer) review(ctx context.Context, it reviewItem) (v trVerdict,
 		r.stopped = fmt.Sprintf("the day's cap (%s) is reached: %s spent, the next call could cost %s", usdText(r.capNano), usdText(r.budget.SpentNano), usdText(worst))
 		return v, false
 	}
-	cost, text, err := r.call(ctx, body, worst)
-	r.budget.SpentNano += cost
-	r.runNano += cost
+	r.budget.SpentNano += worst // counted before the call: if the run stops during it, the worst case stays spent
 	r.budget.Calls++
+	if err := r.save(); err != nil {
+		r.budget.SpentNano -= worst
+		r.stopped = "the day's spending could not be written: " + err.Error()
+		return v, false
+	}
+	cost, text, err := r.call(ctx, body, worst)
+	r.budget.SpentNano += cost - worst
+	r.runNano += cost
+	if serr := r.save(); serr != nil && err == nil {
+		err = errors.New("the day's spending could not be written: " + serr.Error())
+	}
 	if err != nil {
 		r.stopped = err.Error()
 		return v, false
@@ -172,6 +184,13 @@ func (r *trustReviewer) review(ctx context.Context, it reviewItem) (v trVerdict,
 		v.Category = "none"
 	}
 	return v, true
+}
+
+func (r *trustReviewer) save() error {
+	if r.persist == nil {
+		return nil
+	}
+	return r.persist()
 }
 
 func validCategory(c string) bool {

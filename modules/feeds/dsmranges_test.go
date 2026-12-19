@@ -77,3 +77,46 @@ func TestDSMRanges(t *testing.T) {
 		}
 	}
 }
+
+// Synology's records state "defaultStatus: affected" beside each line's affected builds ("7.2.1" lessThan "7.2.1-69057-12", read in the
+// DSM scheme) and an "unknown" range below the oldest line. The ranges are the vendor's word on where the flaw stops: they are kept,
+// read in the scheme, and a version they do not list is unknown, never every version (CVE-2026-13639's own entry).
+func TestDSMRanges_DefaultAffectedBesideStatedBuildsKeepsThem(t *testing.T) {
+	t.Parallel()
+	entry := `{"defaultStatus":"affected","product":"DiskStation Manager (DSM)","vendor":"Synology","versions":[` +
+		`{"lessThan":"7.4-90075","status":"affected","version":"7.4","versionType":"semver"},` +
+		`{"lessThan":"7.3.2-86009-4","status":"affected","version":"7.3.2","versionType":"semver"},` +
+		`{"lessThan":"7.2.2-72806-9","status":"affected","version":"7.2.2","versionType":"semver"},` +
+		`{"lessThan":"7.2.1-69057-12","status":"affected","version":"7.2.1","versionType":"semver"},` +
+		`{"lessThan":"7.2.1","status":"unknown","version":"0","versionType":"semver"}]}`
+	rec, err := ParseCVERecord(record(entry), "CVE-2026-1000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range rec.Ranges {
+		if r.Unread() {
+			continue
+		}
+		if r.DefaultStatus == DefaultAffected || r.StartIncl == "" && r.EndExcl == "" && r.EndIncl == "" {
+			t.Fatalf("row %+v: the entry reads as every version", r)
+		}
+		got = append(got, r.StartIncl+" < "+r.EndExcl)
+	}
+	if want := []string{"7.4 < 7.4-90075", "7.3.2 < 7.3.2-86009-4", "7.2.2 < 7.2.2-72806-9", "7.2.1 < 7.2.1-69057-12"}; !slices.Equal(got, want) {
+		t.Fatalf("rows %v, want %v", got, want)
+	}
+	installed, ok := versionscheme.SynologyDSM.Installed("7.2.2-72806-8", "")
+	if !ok {
+		t.Fatal("7.2.2-72806-8")
+	}
+	var spans []versionscheme.Span
+	for _, r := range rec.Ranges {
+		if _, sp, _, ok := RangeScheme(r); ok {
+			spans = append(spans, sp)
+		}
+	}
+	if v := versionscheme.Judge(installed, spans); v.State != versionscheme.Affected {
+		t.Fatalf("7.2.2-72806-8 against the stated builds: %+v", v)
+	}
+}

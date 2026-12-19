@@ -415,7 +415,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   instead: the entry gives its ranges with unknown for the versions it does not list, plus one row before the lowest version the ranges
   start at, up to and including it, per set of systems (`belowStarts`: the CNA's "affected" for older lines stands; an included end, so
   no reader takes it for a fix; none when a range starts at the oldest version). Only when the list reads whole as bounded ranges and
-  the starts can be ordered, and no version is left out (a letter-release range it cannot read); else every version, as before. The
+  the starts can be ordered, and no version is left out (a letter-release range it cannot read); else every version, as before, except
+  when every affected version is a range that ends and reads, generically or in the product's version scheme, beside versions of
+  unknown status only (`endsStated`: Synology's DSM records, "7.2.1" lessThan "7.2.1-69057-12" with "0" to "7.2.1" unknown): the listed
+  ranges stand with unknown for the rest and no older-lines row, the scheme's product's rows kept in its notation (`statedRows`), never
+  every version (reader `ranges-25`, `TestDSMRanges_DefaultAffectedBesideStatedBuildsKeepsThem`). The
   older-lines row is the product's, before the lowest start of all its entries (one entry per line does not call an older line's fix
   affected). Its excluded ends are the vendor's fixes as NVD reads them (`FixBounds`, `pastRecordFix`). A version above every listed
   line is read as the same list without `defaultStatus` reads it: past the record's fix when a range starts at the oldest version
@@ -909,7 +913,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-10** Feeds works without inventory: `you_have` is `null`, `matched_assets` empty, nothing fails.
 - **INV-11** `you_have` is `yes` for a device with a firm product match, `maybe` for a vendor-only match of a "multiple products"
   entry, else `no`. On the CVE page, a device the findings platform rule proves unaffected is counted in `not_affected`, and so is a
-  device matched by vendor only (`maybe`) whose own versioned line the CVE's entry names and the matcher decides not affected, with
+  device matched by vendor only (`maybe`) one of whose versioned lines the matcher compared with the ranges the CVE's entry states for
+  that line's own product and found outside every one (a line ruled out only because the rows name other products is no such proof), with
   neither a finding nor a question of the CVE (`FindingsWord`, findings `CVEWords`, `DecidesClear`); such a device with an open finding is `yes`, one with a question stays
   `maybe`, one not checked stays `maybe` (`TestCVEPage_AVendorMatchReadsTheFindingsWord`).
 - **INV-14** "I have this" (`answer=have`) creates exactly one manually declared device through `feeds.Inventory.AddManualDevice`,

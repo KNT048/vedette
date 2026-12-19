@@ -773,3 +773,46 @@ func TestMatchInputMACAtAnAddress(t *testing.T) {
 		t.Fatalf("LLDP-only device: %d found", n)
 	}
 }
+
+// A device's maker is spelled by its card ("Fortinet, Inc."), a program's publisher ("Fortinet Technologies Inc") and CISA's list
+// ("Fortinet"): the CVE page's "Do you have it?" and the firewall vendor check read every spelling as the one maker.
+func TestDevicesRunning_AMakersLegalNameIsTheListsMaker(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, withKEV(fakeKEV{cves: map[string][]string{}}))
+	card := e.addDevice(inventory.AddInput{Vendor: "Acme", Product: "Box", IP: "192.168.30.7"})
+	line := e.addDevice(inventory.AddInput{Vendor: "Acme", Product: "Gate", IP: "192.168.30.8"})
+	err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(e.ctx(), `UPDATE inv_asset SET vendor = 'Fortinet, Inc.', kind = 'firewall' WHERE id = ?`, card); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(e.ctx(), `UPDATE inv_software SET vendor = 'Fortinet Technologies Inc', product = 'FortiOS', product_key = 'fortinet technologies inc|fortios' WHERE asset_id = ?`, line)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.svc.DevicesRunning(e.ctx(), []inventory.ProductQuery{{Vendor: "Fortinet", Product: "FortiOS"}, {Vendor: "Fortinet", Product: "Multiple Products"}, {Vendor: "Fortinet", Product: "FortiClient"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := got["fortinet|fortios"]; len(m) != 1 || m[0].ID != line || !m[0].Exact {
+		t.Errorf("FortiOS: %+v, want the line of the publisher's legal name, exact", m)
+	}
+	m := got["fortinet|multiple products"]
+	ids := []string{}
+	for _, d := range m {
+		ids = append(ids, d.ID)
+		if d.Exact {
+			t.Errorf("a maker-only entry matched %s exactly", d.ID)
+		}
+	}
+	if slices.Sort(ids); !slices.Equal(ids, slices.Sorted(slices.Values([]string{card, line}))) {
+		t.Errorf("Multiple Products: %v, want the card maker's device and the publisher's line", ids)
+	}
+	if _, ok := got["fortinet|forticlient"]; ok {
+		t.Errorf("another product of the maker matched: %+v", got["fortinet|forticlient"])
+	}
+	if ok, err := e.svc.HasDevice(e.ctx(), []string{"firewall", "router"}, "Fortinet"); !ok || err != nil {
+		t.Errorf("HasDevice(Fortinet) = %v, %v; want the firewall whose card says Fortinet, Inc.", ok, err)
+	}
+}

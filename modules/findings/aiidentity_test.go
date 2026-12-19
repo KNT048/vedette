@@ -97,7 +97,7 @@ const (
 )
 
 // identityWorld is two Windows PCs that run the same program no standard data names (no CPE, no catalogue alias, no CVE record that
-// writes its names): "Widget Studio 3.2.1 (x64)" of "Acme Software, Inc.", whose catalogue product is acme:widget_studio, plus a
+// writes its names): "Widget Studio Suite 3.2.1 (x64)" of "Acme Software, Inc.", whose catalogue product is acme:widget_studio, plus a
 // program no catalogue names at all. The catalogue holds two CVEs of acme:widget_studio, one the version is inside and one it is past.
 func identityWorld(t *testing.T) (*env, *fakeChecker, *fakeIdentifier) {
 	t.Helper()
@@ -108,7 +108,7 @@ func identityWorld(t *testing.T) (*env, *fakeChecker, *fakeIdentifier) {
 	}
 	pc := func(id string) Asset {
 		return Asset{ID: id, Name: id, OS: "Microsoft Windows 11 Pro 10.0.26100.4061", Software: []Software{
-			{ID: "sw-" + id + "-widget", Display: "Widget Studio 3.2.1 (x64)", Vendor: "Acme Software, Inc.", Product: "Widget Studio 3.2.1 (x64)", Version: "3.2.1", Source: "agent"},
+			{ID: "sw-" + id + "-widget", Display: "Widget Studio Suite 3.2.1 (x64)", Vendor: "Acme Software, Inc.", Product: "Widget Studio Suite 3.2.1 (x64)", Version: "3.2.1", Source: "agent"},
 			{ID: "sw-" + id + "-orbital", Display: "Zyxo Orbital Notes", Vendor: "Zyxo Labs", Product: "Zyxo Orbital Notes", Version: "2.0.1", Source: "agent"},
 		}}
 	}
@@ -181,7 +181,7 @@ func TestAIIdentity_AChoiceOpensALabelledFindingOnEveryDevice(t *testing.T) {
 	if n := runIdentify(t, e); n != 1 {
 		t.Fatalf("%d names identified, want 1", n)
 	}
-	if asked := fi.asked(); len(asked) != 1 || asked[0] != "Widget Studio 3.2.1 (x64)" || len(fi.sent) != 1 {
+	if asked := fi.asked(); len(asked) != 1 || asked[0] != "Widget Studio Suite 3.2.1 (x64)" || len(fi.sent) != 1 {
 		t.Fatalf("asked %v in %d calls: want the widget once for both devices, never the program no catalogue names", asked, len(fi.sent))
 	}
 	it := fi.sent[0].Items[0]
@@ -476,7 +476,7 @@ func TestAIIdentity_NoAIIsCountedNone(t *testing.T) {
 // finding of that CVE on the line is not closed by a proof from it, and no question comes of it.
 func TestAIIdentity_ANoOnTheAIsIdentityProvesNothing(t *testing.T) {
 	t.Parallel()
-	sw := Software{ID: "s-1", Display: "Widget Studio 3.2.1 (x64)", Vendor: "Acme Software, Inc.", Product: "Widget Studio 3.2.1 (x64)", Version: "3.2.1", Source: "agent",
+	sw := Software{ID: "s-1", Display: "Widget Studio Suite 3.2.1 (x64)", Vendor: "Acme Software, Inc.", Product: "Widget Studio Suite 3.2.1 (x64)", Version: "3.2.1", Source: "agent",
 		AIProduct: &AIProduct{Vendor: "acme", Product: "widget_studio", Title: "Acme Widget Studio", Publisher: "acme", Name: "widget studio"}}
 	a := Asset{ID: "pc-01", Name: "pc-01", OS: "Microsoft Windows 11 Pro", Software: []Software{sw}}
 	vulns := []Vuln{

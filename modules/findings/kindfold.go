@@ -7,7 +7,8 @@ import (
 	"github.com/knt048/vedette/core/productid"
 )
 
-// A kind word does not split one product. NVD writes many products both with and without a trailing "firmware", "hardware" or "software"
+// Spelling does not split one product (the loose name, withFold): a maker's legal-form words, a version written after a program's
+// name and a kind word are spelling. A kind word does not split one product. NVD writes many products both with and without a trailing "firmware", "hardware" or "software"
 // (HPE's iLO 4 firmware is "integrated_lights-out_4_firmware" until 2019 and "integrated_lights-out_4" from 2020 on), and a device's
 // line carries whichever spelling its source wrote. Every line is also known by each of its names without the kind word (identity.fold),
 // for every maker alike: the match scope keeps a catalogue row under either spelling (MatchScope.keep), and the matcher reads a row
@@ -19,14 +20,21 @@ import (
 // (otherNotation), which also keeps the closing gate from proving anything beside it (rangeProofs). A row read is read exactly like a
 // row of the line's own name, so what opened a finding also closes it once the version leaves the range.
 
-// withFold adds the kind fold of vendor and product (normalised) to ids, once: it names the product's other spellings, never the product
-// itself (a CPE's own name is read with its part, CPE.SameProduct).
+// withFold adds the loose name of vendor and product to ids, once: the maker as any list spells it (productid.MakerKey: "Fortinet, Inc."
+// and NVD's fortinet are one) and the product's stem (productid.ProductStem: without a version or bitness note written after it, the
+// maker's name in front and a trailing kind word). It names the product's other spellings, never the product itself (a CPE's own name
+// is read with its part, CPE.SameProduct). Raw names give the best maker key (word boundaries); normalised ones work too.
 func withFold(ids []identity, vendor, product string) []identity {
-	f := identity{vendor: vendor, product: productid.WithoutKind(product), fold: true, from: product}
+	f := identity{vendor: productid.MakerKey(vendor), product: productid.ProductStem(product, vendor), fold: true, from: productid.NormKey(vendor, product)}
 	if !f.ok() || slices.Contains(ids, f) {
 		return ids
 	}
 	return append(ids, f)
+}
+
+// foldMatches is identity.matches of a loose name (withFold): the row's vendor and product (normalised) are another spelling of it.
+func (i identity) foldMatches(vendor, product string) bool {
+	return productid.MakerKey(vendor) == i.vendor && productid.ProductStem(product, vendor) == i.product && productid.NormKey(vendor, product) != i.from
 }
 
 // foldRead is how a row that only a kind fold of the line's names reaches is read.
@@ -155,5 +163,6 @@ func foldNote(in swInfo, v Vuln) string {
 	if named == "" {
 		return ""
 	}
-	return fmt.Sprintf("NVD writes this product as %s; Vedette reads a product name with or without a trailing \"firmware\", \"hardware\" or \"software\" as one product.", clean(named))
+	return fmt.Sprintf("NVD writes this product as %s; Vedette reads one maker's product as one however each list spells it: "+
+		"the maker's legal-form words, a version or note after the name, and a trailing \"firmware\", \"hardware\" or \"software\" aside.", clean(named))
 }

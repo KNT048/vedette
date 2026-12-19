@@ -234,6 +234,9 @@ func TestMatch_ExactOnlyListClosesNothing(t *testing.T) {
 		if tc.closes {
 			continue
 		}
+		if len(res.Unchecked) == 0 && len(res.New)+len(res.Existing) == 1 && tc.vendor == "Oracle" {
+			continue // Oracle's trains read a listed release as every earlier one of its train (vendorRowsOf): a finding, never closed
+		}
 		if len(res.Unchecked) != 1 || res.Unchecked[0].undecided == nil {
 			t.Errorf("%s: not visible as could-not-be-checked (%d unchecked)", tc.name, len(res.Unchecked))
 			continue

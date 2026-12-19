@@ -23,6 +23,7 @@ var makerClasses = [][]string{
 	{"dlink", "dlinksystems"},
 	{"zyxel", "zyxelcommunications"},
 	{"netgear"},
+	{"mikrotik", "routerboard", "routerboardcom"},
 }
 
 // notBrand are the words of a maker's legal name that say where it is or what kind of company it is, not which one: "Hangzhou Hikvision
@@ -93,14 +94,14 @@ func withoutCompanySuffix(n string) string {
 }
 
 // SameMaker says whether a device's maker (the name its card or its own text gives) and a vendor of a product list are one maker:
-// their brands are equal (MakerBrand), or they share a reviewed class, or the list's vendor is a whole word run of five characters
+// their brands are equal (MakerBrand) or their comparison keys are (MakerKey), or they share a reviewed class, or the list's vendor is a whole word run of five characters
 // or more of the maker's name that is not a place or a kind of company ("hikvision" in "Hangzhou Hikvision Digital Technology").
 func SameMaker(maker, listVendor string) bool {
 	a, b := MakerBrand(maker), MakerBrand(listVendor)
 	if a == "" || b == "" {
 		return false
 	}
-	if a == b {
+	if a == b || SameMakerName(maker, listVendor) {
 		return true
 	}
 	nb := Norm(listVendor)

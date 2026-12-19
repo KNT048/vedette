@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/modules/exposure"
 	"github.com/knt048/vedette/modules/findings"
@@ -180,8 +181,8 @@ func applianceDevice(d inventory.Device, q exposure.ApplianceQuery) bool {
 		return true
 	}
 	for _, s := range d.Running() {
-		for _, k := range s.Kev {
-			if slices.Contains(q.KevKeys, strings.ToLower(k)) {
+		for _, k := range s.Kev { // the family's key under any spelling of its maker (productid.SameProductKey)
+			if slices.ContainsFunc(q.KevKeys, func(f string) bool { return productid.SameProductKey(f, k) }) {
 				return true
 			}
 		}

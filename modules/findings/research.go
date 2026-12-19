@@ -577,7 +577,8 @@ const (
 )
 
 // keyProduct says a product the CVE's rows name (as a CPE names it) is the catalogue product key: one of the catalogue product's NVD
-// names, or, for a product the catalogue does not list, the key's own vendor and product, compared as productid.NormKey.
+// names, or, for a product the catalogue does not list, the key's own vendor and product, compared as productid.NormKey or as one
+// productid.LooseKey.
 func keyProduct(key string) func(ProductRef) bool {
 	var keys []string
 	if p, ok := productid.ByKey(key); ok && p.HasCPE() {
@@ -589,8 +590,17 @@ func keyProduct(key string) func(ProductRef) bool {
 	} else if v, pr, _ := strings.Cut(key, "|"); productid.Norm(v) != "" && productid.Norm(pr) != "" {
 		keys = append(keys, productid.NormKey(v, pr))
 	}
+	loose := make([]string, 0, len(keys)) // the same products under any spelling of their maker (productid.LooseKey)
+	for _, k := range keys {
+		if l := productid.LooseOfKey(k); l != "" {
+			loose = append(loose, l)
+		}
+	}
 	return func(r ProductRef) bool {
-		return productid.Norm(r.Vendor) != "" && productid.Norm(r.Product) != "" && slices.Contains(keys, productid.NormKey(r.Vendor, r.Product))
+		if productid.Norm(r.Vendor) == "" || productid.Norm(r.Product) == "" {
+			return false
+		}
+		return slices.Contains(keys, productid.NormKey(r.Vendor, r.Product)) || slices.Contains(loose, productid.LooseKey(r.Vendor, r.Product))
 	}
 }
 

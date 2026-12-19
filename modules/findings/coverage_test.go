@@ -56,8 +56,7 @@ func syntheticProducts() []synthetic {
 		{name: "NVD NA row alone", sw: line("s-glow", "Glowmere", "Relay", "2.3.0"),
 			vuln: nvd("CVE-2026-990008", Affected{CPE: "cpe:2.3:a:glowmere:relay:-:*:*:*:*:*:*:*"}), cause: CauseNeedsReading},
 		{name: "NVD CPE without the vendor's prefix the publisher puts in the name", sw: line("s-fenn", "Fennwick Labs", "Fennwick Draw", "7.2.0"),
-			vuln: nvd("CVE-2026-990007", r("cpe:2.3:a:fennwick:draw:*:*:*:*:*:*:*:*", "7.0", "7.3")), by: RangeNVD, affect: true,
-			pending: "nothing links the line to NVD's fennwick:draw yet: identified once identity reaches the product NVD names (a learned alias or the AI's choice among NVD's candidates)"},
+			vuln: nvd("CVE-2026-990007", r("cpe:2.3:a:fennwick:draw:*:*:*:*:*:*:*:*", "7.0", "7.3")), by: RangeNVD, affect: true},
 	}
 }
 
@@ -117,12 +116,12 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 	// beside NVD's row of the product with no version is no proof to the closing gate (that row states the product affected): it
 	// counts undecided, with what the gate read.
 	unproved := CoverageCause{Cause: CoverageUnproved, Count: 1, Details: []CoverageDetail{{Detail: UnprovedAffectedStated, Count: 1}}}
-	want := Coverage{Devices: 1, Lines: len(cases), Pairs: 7,
-		Decided: []CoverageSource{{By: RangeCNA, Affected: 1, NotAffected: 1}, {By: RangeNVD, Affected: 1, NotAffected: 1}},
+	want := Coverage{Devices: 1, Lines: len(cases), Pairs: 8,
+		Decided: []CoverageSource{{By: RangeNVD, Affected: 2, NotAffected: 1}, {By: RangeCNA, Affected: 1, NotAffected: 1}},
 		Possible: []CoverageCause{{Cause: CauseNeedsReading, Count: 2, Details: []CoverageDetail{{Detail: UndecidedNoRanges, Count: 1},
 			{Detail: UndecidedThirdPartyBuild, Count: 1}}}, unproved},
-		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 7}, {IdentityConfirmed, 0}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 1}}, NoFix: []CoverageNoFix{},
-		Unjudged:     &CoverageUnjudged{Installations: len(cases), Causes: []CoverageUnjudgedCause{{Cause: UnjudgedIdentityNone, Installations: 1}}, Named: []CoverageNamed{}},
+		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 8}, {IdentityConfirmed, 0}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 0}}, NoFix: []CoverageNoFix{},
+		Unjudged:     &CoverageUnjudged{Installations: len(cases), Causes: []CoverageUnjudgedCause{}, Named: []CoverageNamed{}},
 		DistroMissed: &CoverageDistroMissed{Packages: []CoverageMissedPackage{}}}
 	checkCoverage(t, e.svc, want)
 	// A person's answer decides its pair; a pass that finds the device unchanged keeps its counts
@@ -138,7 +137,7 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 		if _, err := e.svc.Reconcile(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		want.Decided = []CoverageSource{{By: RangeCNA, Affected: 1, NotAffected: 1}, {By: RangeNVD, Affected: 1, NotAffected: 1}, {By: RangePerson, NotAffected: 1}}
+		want.Decided = []CoverageSource{{By: RangeNVD, Affected: 2, NotAffected: 1}, {By: RangeCNA, Affected: 1, NotAffected: 1}, {By: RangePerson, NotAffected: 1}}
 		want.Possible = []CoverageCause{{Cause: CauseNeedsReading, Count: 1, Details: []CoverageDetail{{Detail: UndecidedThirdPartyBuild, Count: 1}}}, unproved}
 		checkCoverage(t, e.svc, want)
 	}

@@ -683,7 +683,7 @@ export const Undecided = z.object({
   url: z.string().optional().describe('The page text is from'),
 }).describe('Why a CVE stays possible and what blocked the decision')
 export const PossibleHeld = z.object({
-  until: iso.describe('The automatic reading reads it again after this time; a person\'s check reads it at once'),
+  until: iso.nullable().describe('The automatic reading reads it again after this time; null: it does not read it again by itself (its tries are used up), until the input changes or another AI model is routed; a person\'s check reads it at once'),
   reason: z.enum(['hook_refused', 'answer_unusable', 'ai_failed'])
     .describe('Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), answer_unusable (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks could not finish in time)'),
 }).describe('The automatic AI reading leaves this CVE until a time, and why')

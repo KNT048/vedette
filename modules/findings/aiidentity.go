@@ -27,7 +27,7 @@ import (
 // read the list, which one the software is: a candidate's id, none or unsure, whether it is that product itself or only a part of its
 // family (an agent, a client), with a short reason, by schema. The box keeps a product only when it is one it offered and its name
 // shares a word that may tell the product with the line's name. The answer is stored per cleaned publisher and name (fnd_identity), so
-// one answer serves every device, and asked again only when it no longer fits the candidates (askAgain).
+// one answer serves every device, and is asked once for the same input (identityPrint, the ai module's ledger).
 //
 // What it may do: the chosen product's ranges only open, and only for the program itself (a family match opens nothing yet; it is
 // counted as identity ai_family). A version inside them is a finding labelled "Identified by AI as <title>"
@@ -50,13 +50,9 @@ const (
 
 // The limits of the automatic identification.
 const (
-	identityAutoMax    = 100                 // the most names one run asks about
-	identityBatch      = 5                   // the names of one AI call
-	identityRecheck    = 30 * 24 * time.Hour // an answer of none or unsure is asked again after this, whatever the candidates
-	identityNewTop     = 7 * 24 * time.Hour  // ... or after this, when a new candidate entered the top identityTopN
-	identityTopN       = 5                   // the candidates whose change may ask again about none or unsure
-	identityFailedWait = 24 * time.Hour      // the names of a call that failed wait this long before they are asked again
-	identityRunTimeout = 45 * time.Minute    // up to 20 calls one after another; a reasoning model may take two minutes on one
+	identityAutoMax    = 100              // the most names one run asks about
+	identityBatch      = 5                // the names of one AI call
+	identityRunTimeout = 45 * time.Minute // up to 20 calls one after another; a reasoning model may take two minutes on one
 	identityReasonMax  = 200
 )
 
@@ -173,6 +169,8 @@ type IdentifyItem struct {
 	Index                    int
 	Publisher, Name, Version string
 	Candidates               []IdentifyCandidate
+	// Ask is the name's question in the ai module's ledger (identityItem, identityPrint).
+	Ask *AskQuery
 }
 
 // IdentifyCandidate is one product offered: its id in the request, its readable name, its catalogue names and CVE count.
@@ -422,32 +420,6 @@ func aiPackage(s Software) bool {
 type identityState struct {
 	mu      sync.Mutex
 	running bool
-	failed  map[nameKey]time.Time // names of a call that failed, until when they wait (identityFailedWait); kept in memory only
-}
-
-// waiting says whether name k waits after a failed call at now.
-func (st *identityState) waiting(k nameKey, now time.Time) bool {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	until, ok := st.failed[k]
-	return ok && now.Before(until)
-}
-
-// fail makes the names of a failed call wait until until.
-func (st *identityState) fail(keys []nameKey, until time.Time) {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	if st.failed == nil {
-		st.failed = map[nameKey]time.Time{}
-	}
-	for k, t := range st.failed { // forget what no longer waits
-		if !t.After(until.Add(-identityFailedWait)) {
-			delete(st.failed, k)
-		}
-	}
-	for _, k := range keys {
-		st.failed[k] = until
-	}
 }
 
 // AutoIdentify starts the identification of the lines the last match pass left without an identity, in the background: when the AI can
@@ -487,17 +459,39 @@ func (s *Service) AutoIdentify(ctx context.Context) bool {
 	return true
 }
 
-// identityDue is one name to ask about, with its candidates.
+// identityDue is one name to ask about, with its candidates and its question; alone: a call of its own (a batch it was in failed in
+// a way one name may cause).
 type identityDue struct {
 	ask   identityAsk
 	cands []identityCandidate
-	set   string
+	q     AskQuery
+	alone bool
 }
 
-// identify asks the AI about the names of asks that are due (askAgain), the names whose candidates include an exploited-list product
+// identityItem is the question key of a name: what one identification answers.
+func identityItem(k nameKey) string { return k.publisher + "\x1f" + k.name }
+
+// identityPrint is the fingerprint of what an identification of a name reads beyond the name: the products a person said it is not,
+// and, for an answer that named a product, whether the catalogue still offers it. The candidates coming and going with the catalogue
+// (CVE counts, new products of the same words) and the age of the answer ask nothing (the measure of the candidate list's monthly churn
+// is in the change that made this rule).
+func identityPrint(rejected map[string]bool, r identityRow, stored bool, cands []identityCandidate) string {
+	parts := []string{"if1"}
+	parts = append(parts, slices.Sorted(maps.Keys(rejected))...)
+	if stored && r.Choice == ChoiceProduct && !slices.ContainsFunc(cands, func(c identityCandidate) bool { return c.Product.key() == r.product().key() }) {
+		parts = append(parts, "gone:"+r.product().key())
+	}
+	return hashHex(strings.Join(parts, "\x1f"))
+}
+
+// identityTag is how a stored answer names the print it was made for (fnd_identity.candidates): another print's answer is not this
+// one's.
+func identityTag(input string) string { return "p1:" + input[:32] }
+
+// identify asks the AI about the names of asks that are due (identityAsks), the names whose candidates include an exploited-list product
 // first, then the most CVEs; stores what the box verified, and matches again the devices (devices: by name) whose lines got a product.
 // It returns how many names got one that opens. A budget or a missing profile stops it; what was stored stays. A call that fails after
-// it was sent costs its names a day's wait (identityFailedWait) and the run goes on with the next names; aiFailStreak such calls in a row
+// it was sent leaves its names to the ledger's wait and the run goes on with the next names; aiFailStreak such calls in a row
 // (a hook's refusal of a call's text aside) stop it. It reports the calls the names due need (Identifier.ReportPending, at most one
 // run's) before it asks, and again when it ends, the calls of the names no call took: pending after today's reads ran out, none after
 // a stop of an AI that cannot run, so a lasting failure holds no read of the other jobs.
@@ -514,19 +508,20 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	now := s.now()
 	var due []identityDue
 	for _, a := range asks {
-		if s.ident.waiting(a.key, now) {
-			continue // a call about it failed less than a day ago
-		}
 		cands := withIndex(a.index, ix.identityCandidates(strings.Fields(a.key.publisher), strings.Fields(a.key.name), ids.rejected[a.key]),
 			ids.rejected[a.key])
 		if len(cands) == 0 {
 			continue // no catalogue product shares a word with it and its metadata names none: it stays none, and nothing is asked
 		}
-		if r, ok := ids.ai[a.key]; ok && !askAgain(r, cands, now) {
-			continue
-		}
-		due = append(due, identityDue{ask: a, cands: cands, set: topSet(cands)})
+		r, stored := ids.ai[a.key]
+		pr := identityPrint(ids.rejected[a.key], r, stored, cands)
+		due = append(due, identityDue{ask: a, cands: cands, q: AskQuery{Item: identityItem(a.key), Print: pr, Have: stored && r.Candidates == identityTag(pr)}})
 	}
+	due, err = s.identityAsks(ctx, due, ids)
+	if err != nil {
+		return 0, err
+	}
+	_ = now
 	slices.SortStableFunc(due, func(a, b identityDue) int {
 		_, sa := ids.shared[a.ask.key] // a name the identity feed covers goes last: it is asked when the budget allows, and the answer wins
 		_, sb := ids.shared[b.ask.key]
@@ -566,12 +561,11 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	linked := 0
 	touched := map[string]bool{}
 	streak := 0 // calls in a row that failed with no answer between (aiFailStreak, as the reading of advisories)
-	for i := 0; i < len(due); i += identityBatch {
-		batch := due[i:min(i+identityBatch, len(due))]
+	for _, batch := range identityBatches(due) {
 		req := IdentifyRequest{}
 		for k, d := range batch {
 			it := IdentifyItem{Index: k + 1, Publisher: scrub.clean(cmpNonEmpty(d.ask.maker, d.ask.vendor)), Name: scrub.clean(cmpNonEmpty(d.ask.display, d.ask.product)),
-				Version: scrub.clean(d.ask.version)}
+				Version: scrub.clean(d.ask.version), Ask: &d.q}
 			for _, c := range d.cands {
 				it.Candidates = append(it.Candidates, IdentifyCandidate{ID: c.ID, Title: c.Title, Product: c.Product.Vendor + ":" + c.Product.Product, CVEs: c.Product.CVEs})
 			}
@@ -585,14 +579,8 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 				}
 				break // no profile, or a budget: what was stored stays, the rest waits for the next pass
 			}
-			pending -= len(batch) // a call that reached the provider and failed: its names wait a day, not pending
-			// the call failed after it was sent (an answer outside the schema, the provider): its names wait a day, the rest go on
-			keys := make([]nameKey, len(batch))
-			for k, d := range batch {
-				keys[k] = d.ask.key
-			}
-			s.ident.fail(keys, now.Add(identityFailedWait))
-			s.cfg.Log.WarnContext(ctx, "findings: an identification call failed; its software waits a day", "names", len(batch), "error", err)
+			pending -= len(batch) // a call that reached the provider and failed: the ledger keeps when its names may be asked again
+			s.cfg.Log.WarnContext(ctx, "findings: an identification call failed; the AI module keeps when its software is asked again", "names", len(batch), "error", err)
 			if refused := (*ItemRefused)(nil); !errors.As(err, &refused) || refused.Systemic {
 				streak++
 			}
@@ -607,6 +595,15 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 		rows := verifyChoices(batch, ans, now)
 		if err := s.storeIdentities(ctx, rows); err != nil {
 			return linked, err
+		}
+		if l := s.ledger(); l != nil {
+			qs := make([]AskQuery, len(batch))
+			for k, d := range batch {
+				qs[k] = d.q
+			}
+			if err := l.AskDone(ctx, AskKindSoftware, qs); err != nil {
+				s.cfg.Log.WarnContext(ctx, "findings: recording kept identifications failed", "error", err)
+			}
 		}
 		for _, r := range rows {
 			k := nameKey{r.Publisher, r.Name}
@@ -631,27 +628,85 @@ func identityCalls(n int) int {
 	return min((n+identityBatch-1)/identityBatch, identityAutoMax/identityBatch)
 }
 
-// askAgain says whether the stored answer r is asked again with the candidates offered now: a product only when it left the
-// candidates; none or unsure after identityRecheck, or after identityNewTop when a candidate the answer was not offered entered the
-// top identityTopN. The rest of the candidates coming and going (the catalogue changes every day) asks nothing.
-func askAgain(r identityRow, cands []identityCandidate, now time.Time) bool {
-	if r.Choice == ChoiceProduct {
-		return !slices.ContainsFunc(cands, func(c identityCandidate) bool { return c.Product.key() == r.product().key() })
+// identityAsks is the names of due the ai module's ledger lets the automatic identification ask: a name asked before for the same
+// print is not asked again (none and unsure stay until a person rejects a product or the name's answer names a product the catalogue
+// no longer offers); a failed one waits as the ledger says. A name answered before the ledger keeps its answer (adopted, not asked).
+// Without a ledger, a name is asked when the box holds no answer made for its print.
+func (s *Service) identityAsks(ctx context.Context, due []identityDue, ids *identities) ([]identityDue, error) {
+	l := s.ledger()
+	if l == nil {
+		return slices.DeleteFunc(due, func(d identityDue) bool { return d.q.Have }), nil
 	}
-	age := now.Sub(r.At)
-	if age >= identityRecheck {
-		return true
+	qs := make([]AskQuery, len(due))
+	for i, d := range due {
+		qs[i] = d.q
 	}
-	if age < identityNewTop {
-		return false
+	states, err := l.AskStates(ctx, AskKindSoftware, qs)
+	if err != nil {
+		return nil, err
 	}
-	was := strings.Fields(r.Candidates)
-	for _, h := range strings.Fields(topSet(cands)) {
-		if !slices.Contains(was, h) {
-			return true
+	var adopt []AskQuery
+	var tagged []identityRow
+	out := due[:0]
+	for _, d := range due {
+		st := states[d.q.Item]
+		r, stored := ids.ai[d.ask.key]
+		switch {
+		case !st.Known && stored && !strings.HasPrefix(r.Candidates, "p1:") &&
+			!(r.Choice == ChoiceProduct && !slices.ContainsFunc(d.cands, func(c identityCandidate) bool { return c.Product.key() == r.product().key() })):
+			// an answer from before the ledger: it stands for this input, and is tagged with it so the next pass holds it as such
+			adopt = append(adopt, d.q)
+			r.Candidates = identityTag(d.q.Print)
+			tagged = append(tagged, r)
+		case st.Due:
+			d.alone = st.Alone
+			out = append(out, d)
 		}
 	}
-	return false
+	if err := l.AskAdopt(ctx, AskKindSoftware, adopt); err != nil {
+		return nil, err
+	}
+	if err := s.tagIdentities(ctx, tagged); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// tagIdentities writes, on each stored answer, the print it now stands for (fnd_identity.candidates; identityTag).
+func (s *Service) tagIdentities(ctx context.Context, rows []identityRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	err := s.write(ctx, func(tx *sql.Tx, _ time.Time, _ func(string, any)) error {
+		for _, r := range rows {
+			if _, err := tx.ExecContext(ctx, `UPDATE fnd_identity SET candidates = ? WHERE publisher = ? AND name = ? AND kind = 'ai'`, r.Candidates, r.Publisher,
+				r.Name); err != nil {
+				return fmt.Errorf("findings: tagging an identity: %w", err)
+			}
+		}
+		return nil
+	})
+	s.idCache.drop()
+	return err
+}
+
+// identityBatches cuts due into calls of identityBatch names, a name to be asked alone in a call of its own.
+func identityBatches(due []identityDue) [][]identityDue {
+	var out [][]identityDue
+	var cur []identityDue
+	for _, d := range due {
+		if d.alone {
+			out = append(out, []identityDue{d})
+			continue
+		}
+		if cur = append(cur, d); len(cur) == identityBatch {
+			out, cur = append(out, cur), nil
+		}
+	}
+	if len(cur) > 0 {
+		out = append(out, cur)
+	}
+	return out
 }
 
 func exploitedCand(cs []identityCandidate) bool {
@@ -669,7 +724,7 @@ func mostCVEs(cs []identityCandidate) int {
 // verifyChoices is the rows the box keeps of the AI's answer for a batch: a product only when its id is one the item was offered and
 // its name shares a word that may tell the product with the line's name; none and unsure as they are; a choice that is neither (an id
 // not offered, a product that fails the check, no answer for the item) is kept as unsure with the box's own reason, so the same
-// candidates are not asked again before askAgain says so. A product the AI did not say is the program itself is a family match.
+// candidates are not asked again for the same input (the ledger). A product the AI did not say is the program itself is a family match.
 func verifyChoices(batch []identityDue, ans IdentifyAnswer, now time.Time) []identityRow {
 	by := map[int]IdentifyChoice{}
 	for _, c := range ans.Choices {
@@ -679,7 +734,7 @@ func verifyChoices(batch []identityDue, ans IdentifyAnswer, now time.Time) []ide
 	}
 	out := make([]identityRow, 0, len(batch))
 	for k, d := range batch {
-		r := identityRow{Publisher: d.ask.key.publisher, Name: d.ask.key.name, Kind: "ai", Choice: ChoiceUnsure, Candidates: d.set,
+		r := identityRow{Publisher: d.ask.key.publisher, Name: d.ask.key.name, Kind: "ai", Choice: ChoiceUnsure, Candidates: identityTag(d.q.Print),
 			Model: clipRunes(ans.Model, 80), ActivityID: ans.ActivityID, By: SystemUser, At: now}
 		c, ok := by[k+1]
 		switch {

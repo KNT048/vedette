@@ -767,6 +767,7 @@
     },
     "held": {
       "line": "The AI reads this again after {{when}}: {{reason}}.",
+      "linePerson": "The AI does not read this again by itself: {{reason}}. Check it yourself, or route another AI model to research.",
       "reason": {
         "hook_refused": "a hook in Settings, AI stopped the text it would send",
         "answer_unusable": "its last answer was not in the format Vedette needs or was cut off",
@@ -1635,6 +1636,7 @@
       "distro": "Waiting on distro",
       "olderBuild": "Older-build only: tested on {{builds}}",
       "held": "Reads it again after {{when}}",
+      "heldPerson": "Waits for you to check it",
       "needs_reading": "Waiting for your AI to read the vendor's page",
       "needs_readingNoAi": "Needs an AI provider to read the vendor's page",
       "ai_budget": "Waiting for this month's AI budget",

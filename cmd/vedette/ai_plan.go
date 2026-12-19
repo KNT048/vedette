@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/modules/ai"
@@ -107,7 +108,7 @@ func (p responsePlanner) Plan(ctx context.Context, a response.PlanAsk) (response
 	var d response.PlanDraft
 	ready := p.svc.Ready(ai.JobResponsePlan)
 	res, err := p.svc.RunJob(ctx, ai.JobSpec{
-		Job: ai.JobResponsePlan, Actor: "system", Task: planTask,
+		Job: ai.JobResponsePlan, Actor: "system", Task: planTask, Ask: []ai.AskQuery{{Asked: planAsked(a)}}, // asked only for a finding with no plan: a plan kept before was lost
 		Question: "Write the response plan for this finding.",
 		// The catalog is data, not Task: the before-AI hooks look at every data block, and they do not look at Task.
 		Data: []ai.DataBlock{ai.Untrusted(ai.SourceFeed, "CVE brief "+t.CVE, p.factsOf(ctx, t.CVE)), ai.Untrusted(ai.SourceDevice, "the device of the finding", dev),
@@ -126,6 +127,37 @@ func (p responsePlanner) Plan(ctx context.Context, a response.PlanAsk) (response
 	}
 	d.Model, d.Profile = res.Model, res.Profile
 	return d, nil
+}
+
+// planAsked is the plan's question in the ai module's ledger: the finding, and as its input the CVE, the device and the actions offered
+// (a plan is asked once for them; a new device, CVE or action set is a new input).
+func planAsked(a response.PlanAsk) ai.Asked {
+	ids := make([]string, 0, len(a.Actions))
+	for _, x := range a.Actions {
+		ids = append(ids, x.ID)
+	}
+	slices.Sort(ids)
+	return ai.Asked{Kind: ai.AskResponsePlan, Item: a.Target.FindingID, Print: strings.Join(append([]string{"rp1", a.Target.CVE, a.Target.AssetID}, ids...), "\x1f")}
+}
+
+var _ response.PlanLedger = responsePlanner{}
+
+func (p responsePlanner) PlanState(ctx context.Context, a response.PlanAsk) (bool, time.Time, error) {
+	q := ai.AskQuery{Asked: planAsked(a)} // the plan job asks only for a finding with no plan (a deleted one is asked once more)
+	got, err := p.svc.AskStates(ctx, []ai.AskQuery{q})
+	if err != nil {
+		return false, time.Time{}, err
+	}
+	st := got[q.Asked]
+	return st.Due, st.Until, nil
+}
+
+func (p responsePlanner) PlanKept(ctx context.Context, a response.PlanAsk) error {
+	return p.svc.AskDone(ctx, []ai.Asked{planAsked(a)})
+}
+
+func (p responsePlanner) PlanDiscarded(ctx context.Context, a response.PlanAsk) error {
+	return p.svc.AskDiscard(ctx, []ai.Asked{planAsked(a)})
 }
 
 // readsOf lists, as text, the reads the box made in the last 24 hours through the connections of the offered actions: the only
@@ -179,10 +211,10 @@ func aiConfigRead(svc *ai.Service) func(ctx context.Context, id string) (respons
 // only: the caller backs the finding off and goes on.
 func planError(err, ready error) error {
 	ae, ok := apierr.As(err)
-	if ok && (ready != nil || ae.Code == "budget_reached" || ae.Code == "rate_limited" || ae.Code == "ai_paused") {
+	if ok && (ready != nil || ae.Code == "budget_reached" || ae.Code == "rate_limited" || ae.Code == "ai_paused") { // rate_limited: also the job held after its provider refused
 		return fmt.Errorf("%w: %s", response.ErrPlanUnavailable, ae.Message)
 	}
-	if ok && (ae.Code == "repeat_limit" || ae.Code == "run_limit") { // a safety limit of the ai module stopped this finding's plan: say which
+	if ok && (ae.Code == "repeat_limit" || ae.Code == "run_limit" || ae.Code == "already_asked") { // a safety limit of the ai module stopped this finding's plan: say which
 		return planRefused{err: err, why: ae.Message}
 	}
 	return err

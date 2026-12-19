@@ -136,6 +136,9 @@ type ResearchRequest struct {
 	// ProductClaims: the box shares its research (the Privacy switch), so the answer also lists what the sources state about the
 	// product for every release train and what they say of the versions they do not list (research_claims.go).
 	ProductClaims bool
+	// Ask is the question this research answers (asked.go: kind research, the line as item, the caller's fingerprint of what it
+	// reads as print): required for the automatic research, which is refused when it is not due; a person's research is recorded.
+	Ask *AskQuery
 }
 
 // RefExcerpt is one passage findings cut from a page the box read (pagetext.Cut): Source is the page's number in Pages (1-based).
@@ -239,7 +242,13 @@ type ResearchAnswer struct {
 	// Read are the pages the research's tools read, each with its text as the model read it (the provider's web_fetch, or the box's
 	// fetch_page after the customer's hooks): findings hands them to the research of the CVE's other release lines (Researched).
 	Read []RefPage
+	// Partial is the layer a stop left to run after an answer was paid for (LayerStrong: the escalation; LayerWeb: the web call of the
+	// first layer): the answer stands for now, and the next automatic research runs only that layer. "" when the research ran whole.
+	Partial string
 }
+
+// LayerWeb names the web call of a research's first layer as the part a stop left to run (ResearchAnswer.Partial).
+const LayerWeb = "web"
 
 // needsWeb says a research goes to the web after an answer from the excerpts (v; zero before any; releaseCheck where the box found its
 // ReleaseQuote): the excerpts named nothing and the record has no rows the vendor wrote, or the answer is unsure and no page of the
@@ -390,8 +399,8 @@ func (s *Service) ResearchMode() string {
 // the research share of this month's budget is not used up, at the automatic pace. Errors are those of RunJob for the first layer
 // (409 ai_unavailable, 429 budget_reached or rate_limited, blocked_by_hook, ai_bad_format …); a strong layer that fails after a quick
 // answer leaves the quick answer standing, with the failure in its step.
-func (s *Service) Research(ctx context.Context, actor string, req ResearchRequest) (ResearchAnswer, error) {
-	if !cveRE.MatchString(req.CVE) || strings.TrimSpace(req.Product) == "" {
+func (s *Service) Research(ctx context.Context, actor string, req ResearchRequest) (ans ResearchAnswer, err error) {
+	if !cveRE.MatchString(req.CVE) || strings.TrimSpace(req.Product) == "" || actor == "system" && req.Ask == nil {
 		return ResearchAnswer{}, errors.New("ai: research: invalid request")
 	}
 	if actor == "system" { // the automatic research's share of the hour, checked once: a research that starts runs whole
@@ -399,11 +408,41 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 			return ResearchAnswer{}, err
 		}
 	}
+	// the research's question is claimed once for all its layers and settled once by what they did (asked.go)
+	var cl *askClaim
+	if req.Ask != nil {
+		if req.Ask.Kind != AskResearch {
+			return ResearchAnswer{}, errors.New("ai: research: invalid request")
+		}
+		if cl, err = s.claim(ctx, JobResearchCVEs, []AskQuery{*req.Ask}, actor != "system"); err != nil {
+			return ResearchAnswer{}, err
+		}
+	}
+	tally := &askTally{}
+	ctx = withAskTally(ctx, tally)
+	defer func() {
+		if cl == nil {
+			return
+		}
+		o := tally.research()
+		if ans.Layer != "" { // an answer stands, a whole one or the paid part of one a stop cut short
+			o = askOutcome{v: askAnswered, profile: tally.prof, activity: ans.ActivityID, resume: ans.Partial}
+		} else if err == nil {
+			o = askOutcome{v: askRelease}
+		}
+		if serr := s.settle(ctx, nil, cl, JobResearchCVEs, o); serr != nil {
+			s.cfg.Log.WarnContext(ctx, "ai: could not record the outcome of a research", "error", serr)
+		}
+	}()
+	resume := ""
+	if cl != nil {
+		resume = cl.resume
+	}
 	// one research of a CVE is one run for the run limit (guards.go): its layers share one meter, so a research that escalates cannot
 	// spend the limit once per layer
 	ctx = withRunMeter(ctx, s.snap.Load().cfg.RunLimit)
 	mode := s.ResearchMode()
-	ans := ResearchAnswer{Mode: mode}
+	ans = ResearchAnswer{Mode: mode}
 	if before, at := s.ResearchBoxOnlyBefore(), publishedOrIDYear(req.CVE, req.Published); !before.IsZero() && !at.IsZero() && at.Before(before) {
 		req.boxOnly = true
 		ans.Note = "The CVE was published more than 24 months ago, so it was researched from the box's own data only, with no web search or fetch (Settings, AI)."
@@ -417,8 +456,24 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 			ans.Note = strings.TrimSpace(ans.Note + " " + "The strong layer needs a second AI model in Task routing (Research CVEs); the first model answered.")
 		}
 	}
-	v, step, text, err := s.researchLayers(ctx, actor, req, mode, first, &ans)
+	if resume == LayerStrong && hasStrong { // a research a stop cut before its escalation: only the strong layer is left
+		v, step, text, err := s.researchLayers(ctx, actor, req, mode, LayerStrong, false, &ans)
+		if err != nil {
+			if v.Verdict != "" && stopsResearch(err) {
+				ans.take(v, step, text)
+				ans.Partial = LayerWeb
+			}
+			return ans, err
+		}
+		ans.take(v, step, text)
+		return ans, nil
+	}
+	v, step, text, err := s.researchLayers(ctx, actor, req, mode, first, resume == LayerWeb, &ans)
 	if err != nil {
+		if v.Verdict != "" && stopsResearch(err) { // the excerpts' answer was paid for: it stands, the web call is left for later
+			ans.take(v, step, text)
+			ans.Partial = LayerWeb
+		}
 		return ans, err
 	}
 	ans.take(v, step, text)
@@ -427,9 +482,10 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 			ans.Note = strings.TrimSpace(ans.Note + " " + "The quick answer was not good enough to stand alone; escalating to a strong model needs a second AI model in Task routing (Research CVEs).")
 			return ans, nil
 		}
-		v2, step2, text2, err := s.researchLayers(ctx, actor, req, mode, LayerStrong, &ans)
+		v2, step2, text2, err := s.researchLayers(ctx, actor, req, mode, LayerStrong, false, &ans)
 		if err != nil {
-			if stopsResearch(err) {
+			if stopsResearch(err) { // the quick answer stands; the escalation is left for later
+				ans.Partial = LayerStrong
 				return ans, err
 			}
 			return ans, nil // the quick answer stands; the strong layer's failure is in its step
@@ -442,13 +498,13 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 // researchLayers runs one layer: one call with the digest and the excerpts and no tools, then, once per research, a call with web tools
 // when its answer is unsure and no vendor page was read. When the excerpts named nothing and the record has no vendor rows, the layer
 // goes to the web at once (the excerpts alone have nothing to decide on). Every call is a step of ans.
-func (s *Service) researchLayers(ctx context.Context, actor string, req ResearchRequest, mode, layer string, ans *ResearchAnswer) (ResearchVerdict, ResearchStep, string, error) {
+func (s *Service) researchLayers(ctx context.Context, actor string, req ResearchRequest, mode, layer string, webOnly bool, ans *ResearchAnswer) (ResearchVerdict, ResearchStep, string, error) {
 	var (
 		v    ResearchVerdict
 		step ResearchStep
 		text string
 	)
-	if !needsWeb(req, ResearchVerdict{}, "") {
+	if !webOnly && !needsWeb(req, ResearchVerdict{}, "") {
 		var err error
 		v, step, text, err = s.researchLayer(ctx, actor, req, mode, layer, false)
 		ans.add(step)
@@ -462,8 +518,10 @@ func (s *Service) researchLayers(ctx context.Context, actor string, req Research
 	switch {
 	case err == nil:
 		return v2, step2, text2, nil
-	case step.Layer == "" || stopsResearch(err): // no answer from the excerpts to fall back on
+	case step.Layer == "": // no answer from the excerpts to fall back on
 		return v2, step2, text2, err
+	case stopsResearch(err): // the excerpts' answer was paid for: it comes back with the stop, which ends the research
+		return v, step, text, err
 	}
 	return v, step, text, nil // the answer from the excerpts stands; the web call's failure is in its step
 }
@@ -548,7 +606,7 @@ func (s *Service) researchLayer(ctx context.Context, actor string, req ResearchR
 		tag = autoResearchSummary
 	}
 	res, err := s.RunJob(ctx, JobSpec{
-		Job: JobResearchCVEs, Actor: actor, Task: task, publicOnly: true, countTag: tag, callTools: run.tools,
+		Job: JobResearchCVEs, Actor: actor, Task: task, publicOnly: true, countTag: tag, callTools: run.tools, askInner: true,
 		Question:  instructionf("Are the installed releases in the data block of the installed software affected by %s?", mustCVE(req.CVE)),
 		Data:      data,
 		Schema:    &provider.Schema{Name: "cve_research", JSON: json.RawMessage(schema)},

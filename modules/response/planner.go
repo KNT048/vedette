@@ -80,6 +80,17 @@ type Planner interface {
 	Proposed(ctx context.Context, t PlanTarget, sent []SentProposal)
 }
 
+// PlanLedger is the ai module's ledger of the questions the box asks by itself, as the plan job uses it; a Planner that has one
+// implements it (the binary's adapter). A plan is asked once for the same finding, device, CVE and actions offered; a failed or refused
+// plan waits as the ledger says (kept in the database: a restart asks nothing again). Without it nothing is held.
+type PlanLedger interface {
+	// PlanState says whether the plan of a may be asked now, else until when it waits (zero: not by itself any more).
+	PlanState(ctx context.Context, a PlanAsk) (due bool, until time.Time, err error)
+	// PlanKept records that the plan was stored (or another run's plan stands for it); PlanDiscarded that the box's checks refused it.
+	PlanKept(ctx context.Context, a PlanAsk) error
+	PlanDiscarded(ctx context.Context, a PlanAsk) error
+}
+
 // SentProposal is one proposal of a stored plan that the plan job sent through Propose, and its outcome: request, suggestion or digest,
 // or the code of the refusal. RequestID is set for a request.
 type SentProposal struct {
@@ -154,9 +165,6 @@ func (s *Service) PlanOpen(ctx context.Context) (int, error) {
 		case have[t.FindingID]:
 			status.add(t, OutcomeHasPlan, "A plan was written for it on an earlier run (one plan per finding): its actions, and any request made from them, are in the plan below and in the Response log.")
 			continue
-		case s.backedOff(t.FindingID):
-			status.add(t, OutcomeBackedOff, s.backoffReason(ctx, t.FindingID))
-			continue
 		case asked >= maxPlansPerRun:
 			status.add(t, OutcomeLater, "Waiting for a later run: the AI is asked about at most 3 findings per run, every 5 minutes.")
 			continue
@@ -174,9 +182,21 @@ func (s *Service) PlanOpen(ctx context.Context) (int, error) {
 				}
 			}
 		}
+		ask := PlanAsk{Target: t, Actions: offeredFor(actions, t)}
+		ledger, _ := s.cfg.Planner.(PlanLedger)
+		if ledger != nil {
+			due, until, err := ledger.PlanState(ctx, ask)
+			if err != nil {
+				return saved, err
+			}
+			if !due {
+				status.add(t, OutcomeBackedOff, s.backoffReason(ctx, until))
+				continue
+			}
+		}
 		asked++
 		status.Asked = asked
-		d, err := s.cfg.Planner.Plan(ctx, PlanAsk{Target: t, Actions: offeredFor(actions, t)})
+		d, err := s.cfg.Planner.Plan(ctx, ask)
 		if errors.Is(err, ErrPlanUnavailable) {
 			// the sentence of the ai module (budget used up, a fuse), never the provider's text; the rest of this run is not asked either
 			stopped = "The AI cannot be used now (this month's AI budget, or a fuse of the AI module), so this run stopped."
@@ -188,11 +208,15 @@ func (s *Service) PlanOpen(ctx context.Context) (int, error) {
 		}
 		if err != nil {
 			s.cfg.Log.WarnContext(ctx, "response: the AI could not make a plan", "finding", t.FindingID, "error", err)
-			s.planFailed(t.FindingID)
-			why := "The AI call failed or its answer could not be read (see AI activity); it is asked again after 1 hour."
+			why := "The AI call failed or its answer could not be read (see AI activity)."
 			var refused interface{ PlanReason() string } // a safety limit of the ai module: its own sentence (cmd/vedette planRefused)
 			if errors.As(err, &refused) {
-				why = refused.PlanReason() + " It is asked again after 1 hour."
+				why = refused.PlanReason()
+			}
+			if ledger != nil { // when the ai module's ledger lets the job ask again
+				if _, until, err := ledger.PlanState(ctx, ask); err == nil {
+					why += " " + s.backoffReason(ctx, until)
+				}
 			}
 			status.add(t, OutcomeAIFailed, why)
 			continue
@@ -202,7 +226,15 @@ func (s *Service) PlanOpen(ctx context.Context) (int, error) {
 			return saved, err
 		}
 		if steps == nil {
-			s.planFailed(t.FindingID)
+			if ledger != nil {
+				keep := ledger.PlanDiscarded
+				if why == "" {
+					keep = ledger.PlanKept // another run's plan stands for it
+				}
+				if err := keep(ctx, ask); err != nil {
+					s.cfg.Log.WarnContext(ctx, "response: recording the outcome of a plan failed", "finding", t.FindingID, "error", err)
+				}
+			}
 			if why == "" { // another run stored a plan for it first
 				status.add(t, OutcomeHasPlan, "A plan was written for it at the same time by another run.")
 				continue
@@ -211,6 +243,11 @@ func (s *Service) PlanOpen(ctx context.Context) (int, error) {
 			continue
 		}
 		saved++
+		if ledger != nil {
+			if err := ledger.PlanKept(ctx, ask); err != nil {
+				s.cfg.Log.WarnContext(ctx, "response: recording a stored plan failed", "finding", t.FindingID, "error", err)
+			}
+		}
 		if !slices.ContainsFunc(steps, func(x storedStep) bool { return x.Proposal != nil }) {
 			status.add(t, OutcomeNoAction, s.noActionReason(ctx, t, offeredFor(actions, t)))
 			continue
@@ -314,38 +351,8 @@ func (s *Service) citedReads(ctx context.Context, ids []string, offered []AIActi
 	return out
 }
 
-// planBackoff is how long a finding waits after its 1st, 2nd and 3rd failed or refused plan; after the 4th it is not asked again.
-// ponytail: the counters live in memory, so a restart starts them again (the monthly AI budget and the runaway fuse of the ai module
-// bound what that can cost); a table is the upgrade if restarts turn out to be frequent.
 // planEvidenceRE is the form of the id of a read the AI cites (the ai module's ids); Propose looks every one up again.
 var planEvidenceRE = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,96}$`)
-
-var planBackoff = []time.Duration{time.Hour, 6 * time.Hour, 24 * time.Hour}
-
-type planAttempt struct {
-	n  int
-	at time.Time
-}
-
-func (s *Service) backedOff(id string) bool {
-	s.limitMu.Lock()
-	defer s.limitMu.Unlock()
-	f, ok := s.planFails[id]
-	if !ok {
-		return false
-	}
-	return f.n > len(planBackoff) || s.now().Sub(f.at) < planBackoff[f.n-1]
-}
-
-func (s *Service) planFailed(id string) {
-	s.limitMu.Lock()
-	defer s.limitMu.Unlock()
-	if s.planFails == nil || len(s.planFails) > 2000 {
-		s.planFails = map[string]planAttempt{}
-	}
-	f := s.planFails[id]
-	s.planFails[id] = planAttempt{n: f.n + 1, at: s.now()}
-}
 
 // savePlan checks the draft and, if it passes, stores it; if not, nothing is stored and the refusal is written to the log and the audit
 // (INV-19, FORBID-5). It returns the stored steps (one per step of the draft, in order), or nil and the reason when no plan was stored.

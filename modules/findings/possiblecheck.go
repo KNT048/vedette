@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,7 +33,8 @@ import (
 //     decides nothing and keeps the AI's reason.
 //
 // Each check is stored once per evidence identity (fnd_possible_check) with how it was decided, and the CVE's undecided reason and
-// blocking evidence when it stays undecided. A check that failed (no answer, a budget, the provider) stores nothing.
+// blocking evidence when it stays undecided. A check that failed (no answer, a budget, the provider) stores nothing here: the ai
+// module's ledger keeps the failure and when the line may be asked again.
 
 // possibleCheckMax is the most evidence identities a person's check takes at once.
 const (
@@ -89,9 +91,9 @@ type CheckStop struct {
 
 func (e *CheckStop) Error() string { return e.Reason }
 
-// ItemRefused is a Propose error about the items of that one call only (a hook stopped its text, the answer was not usable): the check
-// goes on with the next item, and the automatic reading leaves these items until RetryAfter has passed, so one item that cannot be read
-// is never first again at every run. Reason is the sentence a person reads. Systemic is set when the provider's answer was not usable
+// ItemRefused is a Propose error about the items of that one call only (a hook stopped its text, the answer was not usable, a safety
+// limit of the ai module stopped that call's input, or its question was asked before): the check goes on with the next item, and the
+// ai module's ledger keeps when these items are asked again, so one item that cannot be read is never first again at every run. Reason is the sentence a person reads. Systemic is set when the provider's answer was not usable
 // (outside the schema, cut off): that may be the model rather than the item, so such calls count toward aiFailStreak too; a hook's
 // refusal is about the item's own text and does not.
 type ItemRefused struct {
@@ -103,7 +105,7 @@ type ItemRefused struct {
 func (e *ItemRefused) Error() string { return e.Reason }
 
 // A call that failed for a reason Propose did not name (the provider answered an error or timed out, the hooks could not finish in
-// time) leaves its items for retryBackoff (researchqueue.go). aiFailStreak such calls in a row, or
+// time) leaves its items to the ai module's ledger, which keeps when they are asked again. aiFailStreak such calls in a row, or
 // answers that could not be used (ItemRefused Systemic), with no answer between, mean the AI is not answering at all: the run stops
 // there instead of failing every item that is left. The identification of software keeps the same streak.
 const aiFailStreak = 3
@@ -469,10 +471,9 @@ type checkState struct {
 	mu     sync.Mutex
 	run    *CheckRun
 	unread map[string]time.Time // check keys whose pages could not be read, when (the next check tries again)
-	// held is the check keys whose AI call was refused or failed, until when the automatic reading leaves them and why (a person's
-	// check reads them at once)
-	held map[string]heldItem
-	rq   researchQueue // the research worker's queue (researchqueue.go)
+	rq     researchQueue        // the research worker's queue (researchqueue.go)
+	// adopted: adoptStanding ran since the start (dueUnits)
+	adopted atomic.Bool
 	// lines is the release lines of the last dueUnits and how many have an answer (CheckRun.LinesTotal, LinesDone)
 	lines struct{ total, done int }
 	// due is the lines a finding the AI's reading opened stands on whose reading is due again (the record changed, or the page was not
@@ -628,15 +629,6 @@ func (s *Service) markUnread(keys []string, unread bool, now time.Time) {
 	}
 }
 
-// heldItem is why the automatic reading leaves an item for now, and until when: kind is one of HeldReasons (what a person reads),
-// reason the error of the call (the log's).
-type heldItem struct {
-	until  time.Time
-	kind   string
-	reason string
-	tries  int // failed calls in a row (retryBackoff); kept after until passes, cleared by an answer
-}
-
 // Why the automatic reading leaves an item for now (Held.Reason), a closed list a person reads as a label (never the provider's words).
 const (
 	HeldHookRefused    = "hook_refused"    // a hook stopped the text of its call
@@ -647,51 +639,11 @@ const (
 // HeldReasons is the closed list of Held.Reason.
 var HeldReasons = []string{HeldHookRefused, HeldAnswerUnusable, HeldAIFailed}
 
-// Held is until when the automatic reading leaves an item, and why (one of HeldReasons).
+// Held is until when the automatic reading leaves an item, and why (one of HeldReasons); a zero Until: until a person checks it (the
+// ledger's final failure).
 type Held struct {
 	Until  time.Time
 	Reason string
-}
-
-// heldKind is the HeldReasons entry of a call's error.
-func heldKind(err error) string {
-	if refused := (*ItemRefused)(nil); errors.As(err, &refused) {
-		if refused.Systemic {
-			return HeldAnswerUnusable
-		}
-		return HeldHookRefused
-	}
-	return HeldAIFailed
-}
-
-// heldKeys is the check keys the automatic reading leaves at now, with until when and why.
-func (s *Service) heldKeys(now time.Time) map[string]Held {
-	s.check.mu.Lock()
-	defer s.check.mu.Unlock()
-	out := map[string]Held{}
-	for k, h := range s.check.held {
-		if now.Before(h.until) {
-			out[k] = Held{Until: h.until, Reason: h.kind}
-		}
-	}
-	return out
-}
-
-// hold notes the keys whose call was refused or failed (until the time given, kind one of HeldReasons), or clears them after an answer
-// (zero until).
-func (s *Service) hold(keys []string, until time.Time, kind, reason string) {
-	s.check.mu.Lock()
-	defer s.check.mu.Unlock()
-	if s.check.held == nil {
-		s.check.held = map[string]heldItem{}
-	}
-	for _, k := range keys {
-		if until.IsZero() {
-			delete(s.check.held, k)
-		} else {
-			s.check.held[k] = heldItem{until: until, kind: kind, reason: reason, tries: s.check.held[k].tries + 1}
-		}
-	}
 }
 
 // ReadState is how the AI's reading stands now, as PossibleCause reads it.
@@ -993,6 +945,13 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 			if err != nil {
 				s.cfg.Log.WarnContext(ctx, "findings: storing checks of possible findings failed", "cve", group[0].cve, "error", err)
 				failed, checks, readings = len(group), nil, nil
+			} else if l := s.ledger(); l != nil && len(res.done) > 0 {
+				// the answers are kept: their questions are answered (an answer not stored stays a claim the ledger counts as a failed try)
+				wctx, cancel := context.WithTimeout(store.Detach(ctx), eventWriteTimeout)
+				if err := l.AskDone(wctx, AskKindResearch, res.done); err != nil {
+					s.cfg.Log.WarnContext(ctx, "findings: recording kept research answers failed", "cve", group[0].cve, "error", err)
+				}
+				cancel()
 			}
 		}
 		// The match reads the checks and the readings. A look that found every reading still standing (the same page, or a new record
@@ -1144,6 +1103,10 @@ type cveCheck struct {
 	promote []string
 	// stopAfter is when the AI can be asked again after the stop (CheckStop.RetryAfter); 0 when the stop does not say
 	stopAfter time.Duration
+	// done are the questions answered: the ledger records them kept once their readings are stored (AskDone)
+	done []AskQuery
+	// held is the units the ledger did not let the automatic research ask (answered for this input, held or final)
+	held int
 }
 
 // rehash is a reading kept across a re-read of the CVE record: its key, the record's new identity and the versions of the line it
@@ -1263,39 +1226,117 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		boxOnly = !at.IsZero() && at.Before(before)
 	}
 	asks := lines[:0]
+	var (
+		askOf []lineQuestion // the question of each line of asks
+		adopt []AskQuery     // lines whose reading stands for the record as it is now: answered without asking (the ledger)
+	)
 	for _, l := range lines {
 		id := l.units[0].id
 		if rec.Stamp != "" {
 			id.Record = recordHash(rec.Stamp) // the record as it is now, what the research reads
 		}
+		q := lineQuestion{item: researchItem(cve, id), mark: researchMark(id)}
 		st := l.last
 		unsureAgain := st != nil && st.RejectedBy == "" && st.Status == StatementUnsure && st.Research == nil && now.Sub(st.AskedAt) >= statementRecheck
 		// only a reading that decides nothing is redone: a decided answer (a quote the box found) is kept, its version moved on
 		redoOld := boxOnly && st != nil && st.webBeforeOldRule() && (st.Status == StatementUnsure || !st.QuoteFound)
+		// a research a stop cut after a paid answer: the layer it left is run once (the ledger's resume)
+		partial := st != nil && st.RejectedBy == "" && !st.IsCommunity() && st.Research != nil && st.Research.Detail.Partial != ""
 		if st != nil && st.webBeforeOldRule() && !redoOld {
 			res.promote = append(res.promote, st.Key)
 		}
-		if st != nil && !unsureAgain && !st.toResearch() && !redoOld {
+		stands := func() {
+			adopt = append(adopt, AskQuery{Item: q.item, Print: researchPrint(rec, id.Product, ""), Have: true})
+		}
+		q.reason = askOnce
+		if st == nil {
+			q.reason = askNew
+		}
+		if st != nil && !unsureAgain && !st.toResearch() && !redoOld && !partial {
 			sameRecord := st.RecordHash == cmpNonEmpty(id.Record, recordHash(""))
+			q.reason = askChanged
 			switch {
 			case sameRecord && st.Research != nil && !onPages(st, okPages):
 				// a page only the AI's tools read: the box never had its text to compare, so a quote it found must still be on it (no
 				// tokens); an answer no found quote backs has nothing on the page to change, and is researched again only on a new record
 				if now.Sub(st.SeenAt) < statementRecheck || !st.QuoteFound || stillQuoted(st, okPages, recText, fetchOne) {
 					res.seen = append(res.seen, st.Key)
+					stands()
 					continue
 				}
-			case sameRecord: // the record or a page the box read: the same text
-				if text, ok := pageText(st, okPages, recText); ok && pageHash(text) == st.PageHash {
+				q.reason = askGone
+			case sameRecord: // the record or a page the box read
+				text, ok := pageText(st, okPages, recText)
+				// the same text; or a changed one where an answer that decides nothing has nothing to lose, or the quote still stands:
+				// the page's other words (dates, counters, other products) are no new input
+				if ok && (pageHash(text) == st.PageHash || !decidedReading(st) || stillQuoted(st, okPages, recText, fetchOne)) {
 					res.seen = append(res.seen, st.Key)
+					stands()
 					continue
+				}
+				if ok {
+					q.reason = askGone // a decided reading whose quote left its page: asked once for that page
 				}
 			case stillQuoted(st, okPages, recText, fetchOne): // the record was read again and the quote still stands
 				res.rehash = append(res.rehash, rehash{key: st.Key, record: cmpNonEmpty(id.Record, recordHash("")), ids: unitIDs(l.units)})
+				stands()
 				continue
 			}
 		}
+		extra := ""
+		switch {
+		case q.reason == askGone:
+			extra = "gone:" + hashHex(st.URL+"\x1f"+st.Quote)
+		case redoOld:
+			extra = "boxonly"
+		}
+		q.print = researchPrint(rec, id.Product, extra)
+		q.last = st
+		q.id = id
 		asks = append(asks, l)
+		askOf = append(askOf, q)
+	}
+	// The ledger (system only: a person's check always asks): a line whose question was answered for this input is not asked again
+	// (its reading moves to the record as it is now), one held or final waits. A person's check, and a line the ledger has no word on
+	// (the answers from before the ledger whose record did not move were adopted at the start, adoptStanding), asks.
+	if l := s.ledger(); l != nil {
+		if err := l.AskAdopt(ctx, AskKindResearch, adopt); err != nil {
+			s.cfg.Log.WarnContext(ctx, "findings: recording research answers that stand failed", "cve", cve, "error", err)
+		}
+		if actor == SystemUser && len(asks) > 0 {
+			qs := make([]AskQuery, len(askOf))
+			for i, q := range askOf {
+				qs[i] = AskQuery{Item: q.item, Print: q.print, Have: true}
+			}
+			states, err := l.AskStates(ctx, AskKindResearch, qs)
+			if err != nil {
+				res.failed += unitsOf(asks)
+				return res
+			}
+			keep, kq := asks[:0], askOf[:0]
+			var marks []string
+			var mark string
+			for i, ln := range asks {
+				q, st := askOf[i], states[askOf[i].item]
+				switch {
+				case !st.Due && st.Kept && q.reason == askChanged && q.last != nil:
+					// the record changed in nothing the research reads: the reading stands for it, with no call
+					res.rehash = append(res.rehash, rehash{key: q.last.Key, record: cmpNonEmpty(q.id.Record, recordHash("")), ids: unitIDs(ln.units)})
+					continue
+				case st.Due:
+					keep, kq = append(keep, ln), append(kq, q)
+					continue
+				}
+				marks, mark = append(marks, q.item), q.mark // not asked by itself: not taken again until the record moves on
+				res.held += len(ln.units)
+			}
+			if len(marks) > 0 {
+				if err := l.AskMark(ctx, AskKindResearch, marks, mark); err != nil {
+					s.cfg.Log.WarnContext(ctx, "findings: marking research questions failed", "cve", cve, "error", err)
+				}
+			}
+			asks, askOf = keep, kq
+		}
 	}
 	// the dates Vedette's own data holds of the CVE, for the research beside the digest (researchFacts): read once, only when a line is asked
 	var entry Vuln
@@ -1363,8 +1404,12 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 			Excerpts: researchExcerpts(cve, rec, linePages, id.Product), VendorRows: slices.ContainsFunc(rec.Rows, func(r RecordRow) bool { return r.VendorCNA }),
 			VendorPage: slices.ContainsFunc(linePages, func(p FetchedPage) bool { return p.Vendor }), Researched: webRead[vendor],
 			Published: rec.Published}
+		q := askOf[i]
+		req.Ask = &AskQuery{Item: q.item, Print: q.print, Have: true}
 		ans, err := s.cfg.Checker.Research(ctx, actor, req)
-		if err != nil {
+		var stopErr *CheckStop
+		paidStop := err != nil && errors.As(err, &stopErr) && ans.Layer != "" // a stop after a paid answer: it is kept, then the run stops
+		if err != nil && !paidStop {
 			n := 0
 			for _, l := range asks[i:] {
 				n += len(l.units)
@@ -1373,29 +1418,26 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 				res.left += n
 				return res
 			}
-			var stopErr *CheckStop
-			if errors.As(err, &stopErr) {
+			if stopErr != nil {
 				res.failed += n
 				res.stop, res.stopAfter = stopErr.Reason, stopErr.RetryAfter
 				return res
 			}
-			// only this line's items: noted with the reason and a retry time, and the check goes on with the next line
+			// only this line's items: the ai module's ledger keeps the failure and when the line may be asked again (a restart does
+			// not ask it again), and the check goes on with the next line
 			res.failed += len(keys)
+			why := err.Error()
 			s.check.mu.Lock()
-			wait, why := s.retryWait(keys), err.Error()
 			s.check.lastFail = &CheckFailure{At: store.FormatTS(now), Reason: clipBytes(why, 400)}
 			s.check.mu.Unlock()
 			if refused := (*ItemRefused)(nil); errors.As(err, &refused) {
-				wait = max(refused.RetryAfter, wait)
 				if refused.Systemic {
 					streak.Add(1)
 				}
 			} else {
 				streak.Add(1)
 			}
-			s.hold(keys, now.Add(wait), heldKind(err), why)
-			s.cfg.Log.InfoContext(ctx, "findings: an AI research of a possible CVE was not made", "cve", cve,
-				"items", len(keys), "retry_after", wait.String(), "reason", clipBytes(why, 300))
+			s.cfg.Log.InfoContext(ctx, "findings: an AI research of a possible CVE was not made", "cve", cve, "items", len(keys), "reason", clipBytes(why, 300))
 			if n := streak.Load(); n >= aiFailStreak { // the AI answers nothing at all: the run stops here, the items left wait
 				res.failed += unitsOf(asks[i+1:])
 				res.stop = fmt.Sprintf("The AI failed on %d calls in a row (%s); the research goes on later.", n, why)
@@ -1407,7 +1449,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		s.check.mu.Lock()
 		s.check.lastFail = nil // the AI answers again: an older failure no longer explains anything
 		s.check.mu.Unlock()
-		s.hold(keys, time.Time{}, "", "")
+		res.done = append(res.done, *req.Ask)
 		if slices.ContainsFunc(ans.Steps, func(st ResearchStep) bool { return st.Web != "" && st.Web != "none" && st.Error == "" }) {
 			webRead[vendor] = true
 		}
@@ -1479,8 +1521,41 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		r.Detail.Claims = researchClaims(cve, id.Product, rec, ans, now) // page facts for the shared feed, beside the verdict
 		st.Research = &r
 		res.readings = append(res.readings, st)
+		if paidStop { // the paid answer is kept; the rest of the run waits for the stop
+			res.failed += unitsOf(asks[i+1:])
+			res.stop, res.stopAfter = stopErr.Reason, stopErr.RetryAfter
+			return res
+		}
 	}
 	return res
+}
+
+// The reasons a line goes to the research (lineQuestion.reason).
+const (
+	askNew     = "new"     // no reading yet
+	askOnce    = "once"    // a reading an earlier reader made, a shared one, or one a stop cut halfway: researched once
+	askChanged = "changed" // the record changed and the reading's quote is not on it any more
+	askGone    = "gone"    // a decided reading whose quote left the page it cites
+)
+
+// lineQuestion is a line's question as the research asks it (the ledger's item and print), why it is asked, and the change marker
+// the scheduler compares (researchMark).
+type lineQuestion struct {
+	item, print, mark, reason string
+	last                      *LineStatement
+	id                        CheckID
+}
+
+// researchMark is the scheduler's marker of a line: the record as the question names it and the research's version. A line the ledger
+// does not let the automatic research ask is not taken again until it changes.
+func researchMark(id CheckID) string {
+	return hashHex("m1\x1f" + id.Record + "\x1f" + strconv.Itoa(researchReader))
+}
+
+// decidedReading says a reading decides something on a quote the box found: only such a reading is asked again when its quote leaves
+// its page.
+func decidedReading(st *LineStatement) bool {
+	return st.Status != StatementUnsure && st.QuoteFound
 }
 
 // publishedOrIDYear is the day a CVE was published, or, when the box does not know it, the end of the year its id names (CVE-2015-2590:

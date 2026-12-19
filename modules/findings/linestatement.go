@@ -779,8 +779,16 @@ func (r lineReading) due(id CheckID, now time.Time) bool {
 	if id.Record != "" && last.RecordHash != id.Record && last.Line == id.Line {
 		return true
 	}
-	if last.Line == id.Line && (last.toResearch() || last.webBeforeOldRule()) {
+	// a shared "not affected" newer than the box's own research of the line (a reading a person rejected, or one the finding stands on)
+	// waits beside it: the line was researched, and the research's answer did not change (P-14)
+	own := func(st *LineStatement) bool {
+		return st != nil && st != last && !st.IsCommunity() && st.Research != nil
+	}
+	if last.Line == id.Line && (last.toResearch() && (!last.IsCommunity() || !own(r.rejected) && !own(r.held)) || last.webBeforeOldRule()) {
 		return true
+	}
+	if last.Line == id.Line && last.RejectedBy == "" && !last.IsCommunity() && last.Research != nil && last.Research.Detail.Partial != "" {
+		return true // a research a stop cut after a paid answer: the layer it left is run once
 	}
 	if last.RejectedBy == "" && last.Status == StatementUnsure && last.Research == nil && now.Sub(last.AskedAt) >= statementRecheck {
 		return true

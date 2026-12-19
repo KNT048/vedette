@@ -30,6 +30,47 @@ type fakeChecker struct {
 	recorded  []string                                             // the CVE of every Record call, in order
 	tick      func(ctx context.Context, req ResearchRequest) error // run by each research call, outside the lock, before it answers
 	fetched   []string                                             // every address Fetch was asked for, in order
+	asks      *fakeLedger                                          // the ai module's ledger (nil: none, nothing held)
+	paidStop  map[string]*CheckStop                                // by CVE: the research answers and then stops (the budget ran out before the escalation)
+}
+
+func (f *fakeChecker) AskStates(ctx context.Context, kind string, qs []AskQuery) (map[string]AskState, error) {
+	if f.asks == nil {
+		out := map[string]AskState{}
+		for _, q := range qs {
+			out[q.Item] = AskState{Due: true}
+		}
+		return out, nil
+	}
+	return f.asks.AskStates(ctx, kind, qs)
+}
+
+func (f *fakeChecker) AskHeld(ctx context.Context, kind string, items []string) (map[string]AskState, error) {
+	if f.asks == nil {
+		return map[string]AskState{}, nil
+	}
+	return f.asks.AskHeld(ctx, kind, items)
+}
+
+func (f *fakeChecker) AskAdopt(ctx context.Context, kind string, qs []AskQuery) error {
+	if f.asks == nil {
+		return nil
+	}
+	return f.asks.AskAdopt(ctx, kind, qs)
+}
+
+func (f *fakeChecker) AskDone(ctx context.Context, kind string, qs []AskQuery) error {
+	if f.asks == nil {
+		return nil
+	}
+	return f.asks.AskDone(ctx, kind, qs)
+}
+
+func (f *fakeChecker) AskMark(ctx context.Context, kind string, items []string, mark string) error {
+	if f.asks == nil {
+		return nil
+	}
+	return f.asks.AskMark(ctx, kind, items, mark)
 }
 
 func (f *fakeChecker) Ready(context.Context) error { return f.ready }
@@ -91,7 +132,22 @@ func (f *fakeChecker) Fetch(_ context.Context, urls []string) []FetchedPage {
 // Research answers like a careful reader of the box's pages: the verdict set for the CVE and version (unsure otherwise), its quote
 // looked up word for word in the cited page or the record (research overrides it per CVE and version). The call is recorded as the
 // request of one release line.
-func (f *fakeChecker) Research(ctx context.Context, actor string, req ResearchRequest) (ResearchAnswer, error) {
+func (f *fakeChecker) Research(ctx context.Context, actor string, req ResearchRequest) (ans ResearchAnswer, err error) {
+	if f.asks != nil {
+		if err := f.asks.ask(AskKindResearch, req.Ask, actor != SystemUser); err != nil {
+			return ResearchAnswer{}, err
+		}
+		defer func() {
+			outcome := err
+			if ans.Layer != "" {
+				outcome = nil // a stop after a paid answer: answered
+			}
+			f.asks.settle(AskKindResearch, req.Ask, outcome)
+			if ans.Partial != "" {
+				f.asks.partial(AskKindResearch, req.Ask, ans.Partial)
+			}
+		}()
+	}
 	f.mu.Lock()
 	f.sent = append(f.sent, ProposeRequest{CVE: req.CVE, Description: req.Description, Rows: req.Rows, Items: []ProposeItem{req.Item}, Pages: req.Pages})
 	f.research = append(f.research, req)
@@ -120,7 +176,7 @@ func (f *fakeChecker) Research(ctx context.Context, actor string, req ResearchRe
 	if !ok { // a model answers every item: what the text does not state is unsure
 		v = ProposeVerdict{Status: StatementUnsure, Reason: "The text states nothing for this release line."}
 	}
-	ans := ResearchAnswer{Verdict: v, Model: "test-model", Profile: "test", ActivityID: "act-1", Layer: "quick", Mode: "balanced", Confidence: "high",
+	ans = ResearchAnswer{Verdict: v, Model: "test-model", Profile: "test", ActivityID: "act-1", Layer: "quick", Mode: "balanced", Confidence: "high",
 		Basis: BasisStated, QuoteCheck: QuoteNone, TokensIn: 1000, TokensOut: 100}
 	if v.InferredFrom != "" {
 		ans.Basis = BasisInferred
@@ -135,6 +191,10 @@ func (f *fakeChecker) Research(ctx context.Context, actor string, req ResearchRe
 		ans.QuoteCheck, ans.QuotedText = QuoteDigest, text
 	default:
 		ans.QuoteCheck = QuoteNotFound
+	}
+	if stop := f.paidStop[req.CVE]; stop != nil {
+		ans.Partial = "strong"
+		return ans, stop
 	}
 	return ans, nil
 }
@@ -159,6 +219,7 @@ func possibleWorld(t *testing.T) (*env, *fakeChecker) {
 			"CVE-2026-82003|7.2.1-69057-5": {Status: StatementUnsure, Reason: "The advisory could not be read."},
 		},
 	}
+	fc.asks = newFakeLedger(e.svc.now)
 	e.svc.SetChecker(fc)
 	return e, fc
 }

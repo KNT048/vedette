@@ -216,7 +216,7 @@ func schemaSites(t *testing.T) []schemaSite {
 		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
-		src, err := os.ReadFile(path)
+		src, err := os.ReadFile(path) //nolint:gosec // a Go source file of this repository, found by walking its tree
 		if err != nil || !bytes.Contains(src, []byte("Schema{")) {
 			return err
 		}
@@ -252,7 +252,8 @@ func repoRoot(t *testing.T) string {
 		t.Fatal(err)
 	}
 	for {
-		if b, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil && bytes.Contains(b, []byte("module github.com/knt048/vedette\n")) {
+		b, err := os.ReadFile(filepath.Join(dir, "go.mod")) //nolint:gosec // the go.mod of a directory above the test's own
+		if err == nil && bytes.Contains(b, []byte("module github.com/knt048/vedette\n")) {
 			return dir
 		}
 		up := filepath.Dir(dir)

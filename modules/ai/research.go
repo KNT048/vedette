@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/pagetext"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/ai/provider"
@@ -1192,7 +1193,7 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 		if _, next := s.researchAllowed(st.Daily); !next.IsZero() {
 			wait := max(int(math.Ceil(next.Sub(s.cfg.Clock()).Seconds())), 1)
 			return researchSlotError{apierr.New(http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("The automatic research used the part of today's automatic AI reads released so far (%d of %d); the next part comes at %s, so a CVE added to an exploited list later today is still researched today. The CVEs waiting for research stay queued.",
-				st.ResearchAllowed, st.Daily, next.In(s.loc).Format("15:04"))).With("retry_after", wait)}
+				st.ResearchAllowed, st.Daily, orgtime.Clock(next, s.loc))).With("retry_after", wait)}
 		}
 		return s.dailyReadsReached()
 	}

@@ -475,7 +475,27 @@ func prepareRow(cat *Catalog, get func(string) string, export bool) (msg string,
 		return aerr.Message, a, ""
 	}
 	a.entry = entry
+	if export && entry == nil {
+		a.maker = exportedMaker(get)
+	}
 	return "", a, kind
+}
+
+// exportedMaker is the maker a row of a Vedette export carries for a device a person added by its maker alone (INV-4, INV-13): a
+// device added by hand (origin manual) with no product, whose vendor cell is not a value no one confirmed. It is added back as that
+// person's maker, so the device is not imported nameless of what made it. A discovered device's vendor is what a source read: the
+// network reads it again, an import never makes it a person's.
+func exportedMaker(get func(string) string) string {
+	maker := get("vendor")
+	if get("origin") != "manual" || maker == "" || !label(maker) {
+		return ""
+	}
+	for _, v := range strings.Split(get("not_confirmed"), ";") {
+		if f, _, ok := strings.Cut(strings.TrimSpace(v), ":"); ok && strings.TrimSpace(f) == "vendor" {
+			return ""
+		}
+	}
+	return maker
 }
 
 // onlyMAC is the answer to a row of an export that names a device by its MAC alone.

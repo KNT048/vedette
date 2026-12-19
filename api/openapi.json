@@ -81523,14 +81523,15 @@
                                         "type": "string",
                                         "enum": [
                                           "version_unknown",
-                                          "nothing_known"
+                                          "nothing_known",
+                                          "not_matched"
                                         ]
                                       },
                                       {
                                         "type": "null"
                                       }
                                     ],
-                                    "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)"
+                                    "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)"
                                   }
                                 },
                                 "required": [
@@ -82054,7 +82055,7 @@
                     "type": "string"
                   },
                   "vendor": {
-                    "description": "Entered manually when the product is not found; matched by vendor",
+                    "description": "Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the device is added with that maker and no software line, so nothing is matched and it reads as not checked until what it runs is added; it then needs an ip or a name and no version (400 incomplete_product)",
                     "type": "string",
                     "maxLength": 64
                   },
@@ -83507,14 +83508,15 @@
                                   "type": "string",
                                   "enum": [
                                     "version_unknown",
-                                    "nothing_known"
+                                    "nothing_known",
+                                    "not_matched"
                                   ]
                                 },
                                 {
                                   "type": "null"
                                 }
                               ],
-                              "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); nothing_known = nothing is known about what runs on it (grey)"
+                              "description": "cannot_check only: version_unknown = maker and model or a product is known, only the version is missing (amber); not_matched = a version is known (every software line has one, or with no line the OS the device or a person states), but no entry of the vulnerability data names that product (amber); nothing_known = nothing is known about what runs on it (grey)"
                             }
                           },
                           "required": [
@@ -85827,7 +85829,7 @@
                     "type": "string"
                   },
                   "vendor": {
-                    "description": "Entered manually when the product is not found; matched by vendor",
+                    "description": "Entered manually when the product is not found, with product. Alone (no catalog_id, no product): the device is added with that maker and no software line, so nothing is matched and it reads as not checked until what it runs is added; it then needs an ip or a name and no version (400 incomplete_product)",
                     "type": "string",
                     "maxLength": 64
                   },

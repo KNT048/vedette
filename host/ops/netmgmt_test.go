@@ -248,6 +248,17 @@ func TestManagementArgvGrammar(t *testing.T) {
 			t.Errorf("accepted %q", a)
 		}
 	}
+	if err := validateIfdown([]string{"--force", "-i", ifupTrialPath, "enp1s0"}); err != nil {
+		t.Errorf("ifdown --force: %v", err)
+	}
+	for _, a := range [][]string{{"--force", "enp1s0"}, {"--force", "-i", "/etc/network/interfaces", "enp1s0"}, {"--force", "-a"}, {"-i", ifupTrialPath, "enp1s0", "--force"}} {
+		if validateIfdown(a) == nil {
+			t.Errorf("ifdown accepted %q", a)
+		}
+	}
+	if validateIfupdown([]string{"--force", "-i", ifupTrialPath, "enp1s0"}) == nil {
+		t.Error("ifup accepted --force")
+	}
 }
 
 func givenOps(t *testing.T) (*Ops, string) {
@@ -322,7 +333,7 @@ func TestGiveFileWritesAheadAndTheUninstallGivesTheFirstBytesBack(t *testing.T) 
 	if idx != shaHex([]byte(c))+" "+shaHex([]byte(a))+" 600 "+file+"\n" {
 		t.Fatalf("index %q", idx)
 	}
-	if err := o.giveBackMgmt(t.Context(), true); err != nil {
+	if err := o.giveBackMgmt(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if got := readRoot(t, root, "etc/network/interfaces"); got != a {
@@ -337,7 +348,7 @@ func TestGiveFileWritesAheadAndTheUninstallGivesTheFirstBytesBack(t *testing.T) 
 		t.Fatal(err)
 	}
 	put(t, root, "etc/network/interfaces", c)
-	if err := o.giveBackMgmt(t.Context(), true); err != nil {
+	if err := o.giveBackMgmt(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if got := readRoot(t, root, "etc/network/interfaces"); got != c {
@@ -367,7 +378,7 @@ func TestRecordNMChangeRecordsEveryFileTheProfileChangeTouched(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, root, "etc/netplan/90-NM-x.yaml", "network:\n  version: 2\n")
-	if err := o.recordNMChange("rn_0000000000000005", "enp1s0", before); err != nil {
+	if _, err := o.recordNMChange("rn_0000000000000005", "enp1s0", before); err != nil {
 		t.Fatal(err)
 	}
 	own, _ := o.readNetOwn()
@@ -388,7 +399,7 @@ func TestRecordNMChangeRecordsEveryFileTheProfileChangeTouched(t *testing.T) {
 			t.Fatalf("%s: %s, want %s", k, got[k], v)
 		}
 	}
-	if err := o.giveBackMgmt(t.Context(), true); err != nil {
+	if err := o.giveBackMgmt(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if readRoot(t, root, "etc/NetworkManager/system-connections/Wired connection 1.nmconnection") != nmKey("auto") ||
@@ -440,5 +451,85 @@ func TestReleaseGivesTheStanzaBackAroundTheSPANTakeOverOfTheSameFile(t *testing.
 		if own, _ := o.readNetOwn(); len(own.givenItems()) != 0 {
 			t.Fatalf("taken first %v: items stayed", takenFirst)
 		}
+	}
+}
+
+// A person's edit between two changes of the host is kept by the give-back: the copy is re-based on their bytes with the card's
+// stanza as it was before the host's first change (ifupdown), or on their version of the profile (NetworkManager).
+func TestGiveBackKeepsAPersonsEditBetweenTwoChanges(t *testing.T) {
+	t.Parallel()
+	const file = "/etc/network/interfaces"
+	orig := debDHCP
+	first := strings.Replace(orig, "iface enp1s0 inet dhcp\n", "iface enp1s0 inet static\n\taddress 10.0.0.5/24\n", 1)
+	edited := first + "\nauto enp7s0\niface enp7s0 inet static\n\taddress 10.9.0.1/24\n"
+	second := strings.Replace(edited, "address 10.0.0.5/24", "address 10.0.0.6/24", 1)
+	o, root := givenOps(t)
+	put(t, root, "etc/network/interfaces", orig)
+	if err := o.giveFile("rn_0000000000000007", toolIfupdown, "enp1s0", file, []byte(orig), []byte(first)); err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, "etc/network/interfaces", edited) // the person adds a card by hand
+	if err := o.giveFile("rn_0000000000000008", toolIfupdown, "enp1s0", file, []byte(edited), []byte(second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.giveBackMgmt(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readRoot(t, root, "etc/network/interfaces"), orig+"\nauto enp7s0\niface enp7s0 inet static\n\taddress 10.9.0.1/24\n"; got != want {
+		t.Fatalf("given back:\n%s\nwant\n%s", got, want)
+	}
+
+	// NetworkManager: the person changed the profile between two changes; the give-back puts their version back.
+	o, root = givenOps(t)
+	key := "etc/NetworkManager/system-connections/Wired connection 1.nmconnection"
+	put(t, root, key, nmKey("auto"))
+	before, err := o.nmSnapshot(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, key, nmKey("manual"))
+	if _, err := o.recordNMChange("rn_0000000000000009", "enp1s0", before); err != nil {
+		t.Fatal(err)
+	}
+	theirs := nmKey("manual") + "[ipv6]\nmethod=disabled\n"
+	put(t, root, key, theirs)
+	if before, err = o.nmSnapshot(true); err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, key, nmKey("manual")+"address1=10.0.0.6/24\n")
+	if _, err := o.recordNMChange("rn_0000000000000010", "enp1s0", before); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.giveBackMgmt(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := readRoot(t, root, key); got != theirs {
+		t.Fatalf("profile given back %q, want the person's version", got)
+	}
+}
+
+// An installer update (--keep-data) puts the SPAN stanza back without the host's management change; a later full uninstall still
+// recognises the host's write (the comparison ignores the SPAN marker) and gives the file back without the marker.
+func TestGiveBackAfterTheSPANStanzaWasPutBackByAnUpdate(t *testing.T) {
+	t.Parallel()
+	orig := "auto lo\niface lo inet loopback\n\nallow-hotplug enp1s0\niface enp1s0 inet dhcp\n\nallow-hotplug enp2s0\niface enp2s0 inet dhcp\n"
+	taken, _, ok := ifupTakeText([]byte(orig), "enp2s0")
+	if !ok {
+		t.Fatal("take")
+	}
+	change := func(b string) string {
+		return strings.Replace(b, "iface enp1s0 inet dhcp\n", "iface enp1s0 inet static\n\taddress 10.0.0.5/24\n", 1)
+	}
+	o, root := givenOps(t)
+	put(t, root, "etc/network/interfaces", string(taken))
+	if err := o.giveFile("rn_0000000000000011", toolIfupdown, "enp1s0", "/etc/network/interfaces", taken, []byte(change(string(taken)))); err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, "etc/network/interfaces", change(orig)) // the keep-data release stripped the marker
+	if err := o.giveBackMgmt(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := readRoot(t, root, "etc/network/interfaces"); got != orig {
+		t.Fatalf("given back %q", got)
 	}
 }

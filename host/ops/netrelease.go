@@ -81,12 +81,15 @@ func (o *Ops) runNetRelease(ctx context.Context, rc *server.RunContext, _ struct
 func (o *Ops) ReleaseNetwork(ctx context.Context) error {
 	o.spanMu.Lock()
 	defer o.spanMu.Unlock()
+	// A change of the management card that still waits for confirmation is reverted first, whatever else happens: an unconfirmed
+	// trial never outlives the host that would have reverted it.
+	trial := o.revertPendingTool(ctx)
 	kept := o.takeKeepNetworkMarker()
 	in, _ := o.readSpanIntent()
 	own, _ := o.readNetOwn()
 	if kept {
 		o.networkKept.Store(true)
-		return o.putBackIfupdown(context.WithValue(ctx, keepQuietKey{}, true), &own)
+		return errors.Join(trial, o.putBackIfupdown(context.WithValue(ctx, keepQuietKey{}, true), &own))
 	}
 	mac := ""
 	if len(in.Spans) > 0 {
@@ -94,14 +97,11 @@ func (o *Ops) ReleaseNetwork(ctx context.Context) error {
 	} else if own.Owner != nil {
 		mac = own.Owner.MAC
 	}
-	// The files a management change wrote go back as they were (the box takes its own settings from its next restart). An installer
-	// update (the keep-network marker, above) keeps them: Vedette stays in charge. Before and after the SPAN release: a file the SPAN
-	// take-over commented a stanza in before the management change matches the host's last write only now, one it commented after
-	// only once the release took its marker out again.
-	first := o.giveBackMgmt(ctx, false)
-	own, _ = o.readNetOwn()
 	err := o.releaseOS(ctx, &own, mac)
-	return errors.Join(err, first, o.giveBackMgmt(ctx, true))
+	// The files a management change wrote go back as they were, after the SPAN release took its marker out of them (the comparison
+	// ignores that marker either way): the box takes its own settings from its next restart. An installer update (the keep-network
+	// marker, above) keeps them: Vedette stays in charge.
+	return errors.Join(trial, err, o.giveBackMgmt(ctx))
 }
 
 // NetworkKept reports that the last ReleaseNetwork kept the host's own files for a reinstall.

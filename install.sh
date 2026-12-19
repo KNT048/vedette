@@ -711,8 +711,7 @@ own_file_header() {
 release_network_files() {
 	released=
 	given_back=
-	reload_nm=
-	give_back_mgmt
+	revert_trial
 	for f in "$IFUP_ROOT/interfaces" "$IFUP_ROOT/interfaces.d"/*; do
 		{ [ -f "$f" ] && [ ! -L "$f" ]; } || continue
 		grep -q '^#vedette-taken# ' "$f" 2>/dev/null || continue
@@ -724,6 +723,7 @@ release_network_files() {
 			warn "could not put back the lines Vedette commented out in $f"
 		fi
 	done
+	reload_nm=
 	reload_udev=
 	reload_net=
 	if own_file_header "$COMPANION_FILE" "# vedette-span-companion format=" prefix; then
@@ -741,26 +741,51 @@ release_network_files() {
 		released="$released $UDEV_FILE"
 		reload_udev=1
 	fi
-	give_back_mgmt final
-	[ -z "$given_back" ] || released="$released$given_back"
 	if [ -n "$reload_net" ] && have networkctl; then networkctl reload >/dev/null 2>&1 || true; fi
 	if [ -n "$reload_nm" ] && have nmcli; then nmcli connection reload >/dev/null 2>&1 || true; fi
 	if [ -n "$reload_udev" ] && have udevadm; then udevadm control --reload >/dev/null 2>&1 || true; fi
+	# last, and with no reload after it: NetworkManager does not watch its files, so the running connection stays as it is until the
+	# next restart, even when the profile's file goes
+	give_back_mgmt
+	[ -z "$given_back" ] || released="$released$given_back"
+}
+
+# revert_trial brings back from /etc a change of the management card that was still waiting for confirmation when the host went
+# (its trial in /run/vedette-net): ifupdown takes the card down as the trial brought it up (--force: also what a trial that failed
+# half way left) and up from /etc; NetworkManager applies the profile on disk again. The host's release does the same first.
+revert_trial() {
+	run=${NET_ROOT:-}/run/vedette-net
+	if [ -f "$run/interfaces.trial" ] && [ ! -L "$run/interfaces.trial" ]; then
+		c=$(sed -n 's/^iface \([A-Za-z0-9][A-Za-z0-9_.@-]\{0,14\}\) inet .*/\1/p' "$run/interfaces.trial" | head -n 1)
+		if [ -n "$c" ] && have ifdown; then
+			ifdown --force -i /run/vedette-net/interfaces.trial "$c" >/dev/null 2>&1 || ifdown "$c" >/dev/null 2>&1 || true
+			ifup "$c" >/dev/null 2>&1 || warn "ifup $c did not bring the card back: the next restart does"
+			say "network: the change of $c that waited for confirmation was undone"
+		fi
+		rm -f "$run/interfaces.trial"
+	fi
+	if [ -f "$run/nm.trial" ] && [ ! -L "$run/nm.trial" ]; then
+		c=$(sed -n 's/^card=\([A-Za-z0-9][A-Za-z0-9_.@-]\{0,14\}\)$/\1/p' "$run/nm.trial" | head -n 1)
+		if [ -n "$c" ] && have nmcli; then
+			nmcli device reapply "$c" >/dev/null 2>&1 || warn "NetworkManager did not apply $c's profile again: the next restart does"
+			say "network: the change of $c that waited for confirmation was undone"
+		fi
+		rm -f "$run/nm.trial"
+	fi
 }
 
 # give_back_mgmt puts back, by shell, the files a change of the management card wrote (an ifupdown stanza, NetworkManager's profile)
 # when the host package is already gone: what vedette-host -release-network does by itself. The host's list
 # ($HOST_STATE/net/given/index, one line "<sha after|-> <sha before|-> <mode> <path>") names each file and the copy of its bytes
-# before the first change ($HOST_STATE/net/given/<sha before>). A file the change created goes; nothing is applied (the box takes its
-# own settings from its next restart). Only paths under /etc/network, /etc/NetworkManager/system-connections and /etc/netplan are
-# touched. A file whose bytes are not the host's last write stays on the list for the next pass (the stanzas commented for the SPAN
-# card may be put back in between); with $1 = final it stays as it is, with a warning. given_back lists what went back; reload_nm is
-# set when a NetworkManager file did.
+# before the first change ($HOST_STATE/net/given/<sha before>). An ifupdown file is compared and written without the SPAN take-over's
+# marker (the hash in the list is of the host's write without it), so a SPAN stanza put back before or after does not hide the
+# host's write. A file the change created goes; nothing is applied and NetworkManager is not told: the box takes its own settings
+# from its next restart. Only paths under /etc/network, /etc/NetworkManager/system-connections and /etc/netplan are touched. A file
+# someone changed after the host's last write stays as it is, with a warning. given_back lists what went back.
 give_back_mgmt() {
 	idx=$HOST_STATE/net/given/index
 	{ [ -f "$idx" ] && [ ! -L "$idx" ]; } || return 0
 	r=${NET_ROOT:-}
-	left=
 	while read -r after before mode f; do
 		case $f in
 		/etc/network/?* | /etc/NetworkManager/system-connections/?* | /etc/netplan/?*) ;;
@@ -771,14 +796,9 @@ give_back_mgmt() {
 		p=$r$f
 		[ ! -L "$p" ] || continue
 		cur=-
-		if [ -f "$p" ]; then cur=$(sha256sum <"$p" | cut -d' ' -f1); fi
+		if [ -f "$p" ]; then cur=$(sed 's/^#vedette-taken# //' "$p" | sha256sum | cut -d' ' -f1); fi
 		if [ "$cur" != "$after" ]; then
-			if [ "${1:-}" = final ]; then
-				warn "$f changed after Vedette wrote it: it stays as it is"
-			else
-				left="$left$after $before $mode $f
-"
-			fi
+			warn "$f changed after Vedette wrote it: it stays as it is"
 			continue
 		fi
 		if [ "$before" = - ]; then
@@ -792,16 +812,15 @@ give_back_mgmt() {
 			# the temp file of an ifupdown file is made in /etc/network itself: "source interfaces.d/*" would read one beside it
 			case $f in /etc/network/*) tdir=$r/etc/network ;; *) tdir=${p%/*} ;; esac
 			t=$(mktemp "$tdir/.vedette-restore.XXXXXX") || continue
-			if cp "$copy" "$t" && chmod "$mode" "$t" && mv -f "$t" "$p"; then :; else
+			if sed 's/^#vedette-taken# //' "$copy" >"$t" && chmod "$mode" "$t" && mv -f "$t" "$p"; then :; else
 				rm -f "$t"
 				warn "could not put $f back"
 				continue
 			fi
 		fi
 		given_back="$given_back $f"
-		case $f in /etc/NetworkManager/* | /etc/netplan/*) reload_nm=1 ;; esac
 	done <"$idx"
-	printf '%s' "$left" >"$idx"
+	: >"$idx"
 }
 
 # own_span_files: one of the host's own files for the SPAN card is in place (by path)

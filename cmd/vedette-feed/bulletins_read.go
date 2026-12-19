@@ -5,19 +5,28 @@ package main
 // <id>.reading.json. A page whose text and reader are unchanged is not read again. The aggregate step still checks every statement
 // on the page itself before it becomes a fact.
 //
-// The reader knows the shapes vendors write fixes in, not any one vendor:
-//   - a fix phrase followed by a list of releases: "fixed in 7.24.2, 7.23.4 and 6.49.21", "upgrade to RouterOS 6.49.18, 7.18, or a
-//     newer version", "v7 long-term - fixed, since 7.23.8", "The fix is included in:" with one release per following line
-//     ("7.22.2 (stable)"); a label in brackets after a release is skipped, and so is a bracket that names other releases;
-//   - an affected bound: "versions before 7.21", "prior to 6.49.18 and 7.18", "below 7.19.2"; the bound is the CVE's fixed release
-//     only when the page gives the CVE no fix phrase, and it is the statement's affected text when it names the fixed release;
-//   - a release heading ("What's new in 7.25.3 (2026-12-07):", "6.49.16 (2025-Jan-10)") over lines that name CVEs with no fix
-//     phrase: a changelog's line fixes its CVEs in the heading's release (in a release-changelog source with no heading, the page's
-//     own release).
-//
-// A release found by a fix phrase belongs to the CVEs its sentence names, else to those its line names, else to the CVE of the
-// heading line above it (a line that is only CVE ids), else to the page's one CVE when the page names one only; a release that
-// belongs to none is not used. A CVE the page names that gets no statement is listed in the reading's note, which the review shows.
+// The reader knows the shapes vendors write fixes in, not any one vendor. When it cannot tell which release fixes which CVE it
+// states no fix: the CVE is then listed in the reading's note, which the release review shows, and a person reads the page.
+//   - A notice (any source but a changelog): a fix phrase followed by a list of releases ("fixed in 7.24.2, 7.23.4 and 6.49.21",
+//     "upgrade to RouterOS 6.49.18, 7.18, or a newer version", "v7 long-term - fixed, since 7.23.8", "The fix is included in:"
+//     with one release per following line, "7.22.2 (stable)"); a label in brackets after a release is skipped, and so is a bracket
+//     that names other releases. A phrase with a negation before it ("not fixed in", "no fix", "until"), a sentence that says there
+//     is no fix yet, a list followed by "when available" or "will be", and a clause that names another component or product before
+//     the phrase ("The Winbox app is fixed in 3.41", "Firmware upgrade to 7.9") or after the list ("7.9 of the mobile agent", "3.1
+//     for macOS") give no fix. A release a sentence says did not fix ("the fix in 7.24.2 was incomplete", "7.5 does not fix it",
+//     bypassed, regressed) is no fix of that sentence's CVEs, whatever else says so. An affected bound ("Who is affected:
+//     versions before 7.21") is the fix only when the CVE has no fix phrase and the same sentence says the versions under it are
+//     affected, with no negation and nothing such as "added" or "feature" between them; otherwise it is only the affected text
+//     of the statement whose fixed release it names.
+//   - Which CVE a release belongs to: in a sentence that names one CVE, that CVE; in a sentence that names several, the CVEs
+//     between the previous fix phrase and this one ("CVE-A is fixed in 7.5 and CVE-B is fixed in 7.6"), and none for
+//     "respectively"; in a sentence that names none, the line's CVE, else the page's, when the line or the page names exactly one.
+//     Several CVEs with several releases and no pairing give no fix.
+//   - A changelog (a release-changelog source): a bullet line that names CVEs is fixed in the release of the heading above it
+//     ("What's new in 7.25.3 (2026-12-07):", "Release 7.18", "6.49.16 (2025-Jan-10)"), and in the page's own release when the page
+//     has neither a heading nor a section; a section title ("Credits", or a line that is no bullet and ends with ":", such as
+//     "Known issues in 7.18:") ends a heading's scope; a line that says "not", "revert", "incomplete", "affected", "open",
+//     "known", "already" or "still" gives no fix.
 
 import (
 	"context"
@@ -36,7 +45,7 @@ import (
 
 const (
 	// crReader is the reader a reading names: a change to what the reader reads changes it, so every page is read again once.
-	crReader        = "vedette-feed code reader 1"
+	crReader        = "vedette-feed code reader 3"
 	brMaxStatements = 300
 	crQuoteRunes    = 200
 	crMaxNoted      = 10 // CVEs named in a note; the rest counted
@@ -153,9 +162,53 @@ var (
 	crReleaseRE = regexp.MustCompile(`^[vV]?([0-9]{1,6}(?:\.[0-9]{1,6}){1,3}(?:(?:alpha|beta|rc)[0-9]{1,3})?)`)
 	crSepRE     = regexp.MustCompile(`(?i)^(?:,\s*(?:and|or)\b|,|/|&|and\b|or\b)`)
 	crFillerRE  = regexp.MustCompile(`(?i)^(?:versions?|releases?|builds?)\b`)
-	crCVEOnlyRE = regexp.MustCompile(`(?i)^[\s,;:/]*(?:CVE-[0-9]{4}-[0-9]{4,7}[\s,;:/]*)+$`)
-	crHeadingRE = regexp.MustCompile(`(?i)^(?:([^0-9]{0,60}?)\s+)?v?([0-9]{1,6}(?:\.[0-9]{1,6}){1,3}(?:(?:alpha|beta|rc)[0-9]{1,3})?)\s*(\([^()]{0,60}\))?\s*:?$`)
+	// crNegBeforeRE, in the words just before a fix phrase or bound, says the phrase does not state a fix ("not fixed in", "no
+	// fix ... until").
+	crNegBeforeRE = regexp.MustCompile(`(?i)\b(?:not|no|never|until|unless|yet|remains?|still|cannot|without)\b|n['’]t\b`)
+	// crNoFixRE, anywhere in a sentence, says it states no fix.
+	crNoFixRE = regexp.MustCompile(`(?i)\bnot\s+(?:yet\s+)?(?:been\s+)?(?:fixed|patched|resolved|addressed)\b|\bno\s+(?:fix|patch|fixed\s+release)\b|` +
+		`\bunfixed\b|\bnot\s+yet\b|\b(?:when|once)\s+(?:a\s+fix\s+is\s+|it\s+is\s+|they\s+are\s+)?(?:available|released|ready)\b|\brespectively\b`)
+	// crLaterRE, after a list of releases, says they are not out yet.
+	crLaterRE = regexp.MustCompile(`(?i)\b(?:when|once)\s+(?:\w+\s+){0,3}(?:available|released|ready)\b|\bwill\s+be\b|\bplanned\b|\bupcoming\b|\bexpected\b|\bnot\s+yet\b`)
+	// crAffectedRE before a bound says the versions under it are affected; crNegRE anywhere in its sentence says otherwise.
+	crAffectedRE = regexp.MustCompile(`(?i)\b(?:affected|vulnerable|impacted|affecting|affects)\b`)
+	crNegRE      = regexp.MustCompile(`(?i)\b(?:not|no|never|unaffected)\b|n['’]t\b`)
+	// crBoundOffRE between "affected" and a bound says the bound is of something else ("the feature added in versions before 7.30").
+	crBoundOffRE = regexp.MustCompile(`(?i)\b(?:added|introduced|since|features?|supports?|support|available)\b`)
+	// crPartialRE says a fix did not fix: its releases are no fix ("the fix in 7.24.2 was incomplete", "7.5 does not fix it").
+	crPartialRE = regexp.MustCompile(`(?i)\b(?:incomplete|insufficient|partial(?:ly)?|bypass(?:ed|es)?|regress(?:ed|ion|es)?|reintroduc\w*)\b|` +
+		`\b(?:does|did|do)(?:\s+not|n['’]t)\s+(?:fully\s+|completely\s+)?(?:fix|address|resolve|mitigate|correct)\b`)
+	// crAfterRE starts the words after a list of releases that may name what they are releases of ("of the mobile agent", "for macOS").
+	crAfterRE = regexp.MustCompile(`(?i)^\s*(?:of|for|on|in)\s+([^.,;:()]{0,60})`)
+	// crHeadingRE is a changelog's release heading: "What's new in", "Changes in", "Changelog for", "Release (notes for)", "Version"
+	// and the release, or the release and a bracket that holds a date; an optional bracket and colon after it.
+	crHeadingRE = regexp.MustCompile(`(?i)^(?:(?:what['’]?s\s+new\s+in|changes\s+in|changelog(?:\s+for)?|release(?:\s+notes)?(?:\s+for)?|version)\s+)?` +
+		`v?([0-9]{1,6}(?:\.[0-9]{1,6}){1,3}(?:(?:alpha|beta|rc)[0-9]{1,3})?)\s*(\([^()]{0,60}\))?\s*:?$`)
+	crHeadingBadRE = regexp.MustCompile(`(?i)\b(?:affected|vulnerable|impacted|not|from|through|up\s+to|fixed|before|prior)\b`)
+	// crSectionRE is a changelog's section title that is no release heading ("Credits", "Known issues:").
+	crSectionRE = regexp.MustCompile(`^[A-Za-z][A-Za-z '’&/-]{0,38}:?$`)
+	crBulletRE  = regexp.MustCompile(`^(?:[*!+•-]\)?|[0-9]{1,3}[.)])\s`)
+	// crLineNegRE on a changelog line says it does not fix the CVEs it names.
+	crLineNegRE = regexp.MustCompile(`(?i)\b(?:not|revert(?:ed|s)?|incomplete|partial(?:ly)?|unfixed|affected|vulnerable|open|known|already|earlier|` +
+		`still|pending|unresolved)\b|n['’]t\b`)
+	crWordRE = regexp.MustCompile(`[A-Za-z][A-Za-z0-9'’]*`)
 )
+
+// crComponents are words that name a part other than the product itself: a release after them in the same clause is not the
+// product's.
+var crComponents = []string{"app", "apps", "application", "applications", "agent", "client", "clients", "plugin", "plugins", "plug-in",
+	"extension", "package", "packages", "module", "modules", "tool", "tools", "utility", "driver", "drivers", "library", "libraries",
+	"firmware", "bootloader", "bios", "uefi", "sdk", "modem", "controller", "appliance", "browser", "mobile", "windows", "macos", "mac",
+	"linux", "android", "ios", "ipados", "iphone", "ipad", "desktop"}
+
+// crCommon are capitalised words a sentence about the product itself starts with; any other capitalised word in the clause before
+// a fix phrase (a name the source does not give its product) is taken as another product's name.
+var crCommon = []string{"the", "this", "these", "that", "those", "it", "its", "a", "an", "all", "who", "if", "please", "we", "our",
+	"users", "user", "customers", "devices", "device", "note", "current", "recommended", "update", "updates", "updating", "upgrade",
+	"upgrading", "fixed", "fix", "fixes", "affected", "version", "versions", "release", "releases", "vulnerable", "impacted", "issue",
+	"patch", "in", "for", "to", "since", "and", "or", "status", "solution", "remediation", "resolution", "action", "actions",
+	"workaround", "important", "summary", "stable", "long-term", "development", "testing", "beta", "lts", "you", "your", "customer",
+	"administrators", "admins", "vendor", "fully", "completely", "now", "also", "finally", "first"}
 
 // crReleaseAt is the release at the start of s (a "v" before it is not part of it) and its length; false when s does not start with
 // one that is a token of its own ("7.25" of "7.25.x" is not one).
@@ -227,15 +280,19 @@ func lineSentences(line string) []string {
 	return append(out, line[start:])
 }
 
-// headingRelease is the release a heading line names ("What's new in 7.25.3 (2026-12-07):", "6.49.16 (2025-Jan-10)"): at most five
-// words with no digit and no fix phrase, the release, a bracket; the words or a bracket holding a date must be there, so a list line
-// such as "7.22.2 (stable)" is no heading, and neither is "Fixed in 7.24.2".
+// headingRelease is the release a changelog's heading line names ("What's new in 7.25.3 (2026-12-07):", "Version 7.18",
+// "6.49.16 (2025-Jan-10)"): one of the heading forms, or the release alone with a bracket that holds a date; never a line whose
+// bracket says affected, not, from or fixed.
 func headingRelease(line string) (string, bool) {
-	m := crHeadingRE.FindStringSubmatch(strings.TrimSpace(line))
-	if m == nil || crFixRE.MatchString(m[1]) || crBeforeRE.MatchString(m[1]) || len(strings.Fields(m[1])) > 5 || m[1] == "" && !strings.ContainsAny(m[3], "0123456789") {
+	t := strings.TrimSpace(line)
+	m := crHeadingRE.FindStringSubmatch(t)
+	if m == nil || crHeadingBadRE.MatchString(m[2]) {
 		return "", false
 	}
-	return m[2], true
+	if !strings.HasPrefix(strings.TrimLeft(t, "vV"), m[1]) || m[2] != "" && strings.ContainsAny(m[2], "0123456789") {
+		return m[1], true // a heading form, or the release with a dated bracket
+	}
+	return "", false
 }
 
 func cvesIn(s string) []string {
@@ -253,6 +310,7 @@ type crFind struct {
 	cves   []string
 	rel    string
 	before bool   // a first unaffected release ("before 7.21"), not a fix phrase's
+	bad    bool   // a release the page says did not fix the CVEs (all of the page's when cves is empty)
 	status string // stAffected for a fix phrase or a bound, stFixed for a changelog line
 	phrase string // for a bound, the page's words ("before 7.21")
 	quote  string
@@ -261,99 +319,223 @@ type crFind struct {
 
 // readPage reads one page's statements.
 func readPage(s bulletinSource, p savedPage) pageReading {
-	var names []string
+	pageCVEs := cvesIn(p.text)
+	lines := strings.Split(p.text, "\n")
+	if s.Index.Kind == kindChangelog {
+		return statementsOf(s, readChangelog(p, lines), pageCVEs)
+	}
+	return statementsOf(s, readNotice(s, lines, pageCVEs), pageCVEs)
+}
+
+// readChangelog: each bullet line that names CVEs is fixed in the release of the heading above it.
+func readChangelog(p savedPage, lines []string) []crFind {
+	var finds []crFind
+	heading, seen, sectioned := "", false, false
+	for _, line := range lines {
+		t := strings.TrimSpace(line)
+		if rel, ok := headingRelease(t); ok {
+			heading, seen = rel, true
+			continue
+		}
+		// a section that is no release's ("Credits", "Known issues in 7.18:"): its lines fix nothing
+		if !crBulletRE.MatchString(t) && (crSectionRE.MatchString(t) && len(strings.Fields(t)) <= 4 && len(cvesIn(t)) == 0 ||
+			strings.HasSuffix(t, ":") && line != "" && line[0] != ' ' && line[0] != '\t') {
+			heading, sectioned = "", true
+			continue
+		}
+		cves := cvesIn(t)
+		if len(cves) == 0 {
+			continue
+		}
+		rel := heading
+		if !seen && !sectioned {
+			rel = p.id // a changelog without a heading or a section is its own release's
+		}
+		if rel == "" || !crBulletRE.MatchString(t) || crLineNegRE.MatchString(t) {
+			continue
+		}
+		finds = append(finds, crFind{cves: cves, rel: rel, status: stFixed, quote: t, line: t})
+	}
+	return finds
+}
+
+// crNames is a source's names: those a list may hold before a release (no digit), and every word that names the product or the
+// vendor.
+type crNames struct {
+	list  []string
+	words map[string]bool
+}
+
+func namesOf(s bulletinSource) crNames {
+	n := crNames{words: map[string]bool{}}
+	for _, w := range crWordRE.FindAllString(s.Vendor, -1) {
+		n.words[strings.ToLower(w)] = true
+	}
 	for _, pr := range s.Products {
-		for _, n := range pr.Names {
-			if !strings.ContainsAny(n, "0123456789") {
-				names = append(names, n)
+		for _, name := range append(slices.Clone(pr.Names), pr.PageNames...) {
+			if !strings.ContainsAny(name, "0123456789") && !slices.Contains(n.list, name) {
+				n.list = append(n.list, name)
+			}
+			for _, w := range crWordRE.FindAllString(name, -1) {
+				n.words[strings.ToLower(w)] = true
 			}
 		}
 	}
-	slices.SortFunc(names, func(a, b string) int { return len(b) - len(a) }) // the longest first: "MikroTik RouterOS" before "RouterOS"
-	pageCVEs := cvesIn(p.text)
-	lines := strings.Split(p.text, "\n")
+	slices.SortFunc(n.list, func(a, b string) int { return len(b) - len(a) }) // the longest first: "MikroTik RouterOS" before "RouterOS"
+	return n
+}
+
+// otherProduct says the clause of sent before at names a component or a product other than the source's.
+func otherProduct(sent string, at int, names crNames) bool {
+	start := max(strings.LastIndexAny(sent[:at], ",;:()"), strings.LastIndex(sent[:at], " - ")) + 1
+	return namesOther(sent[start:at], names)
+}
+
+// otherAfter says the words after a list of releases name what they are releases of, and it is not the product ("of the mobile
+// agent", "for macOS").
+func otherAfter(rest string, names crNames) bool {
+	m := crAfterRE.FindStringSubmatch(rest)
+	return m != nil && namesOther(m[1], names)
+}
+
+// namesOther says text holds a component word or a capitalised word that is not the source's product or vendor name.
+func namesOther(text string, names crNames) bool {
+	for _, w := range crWordRE.FindAllString(text, -1) {
+		lw := strings.ToLower(w)
+		switch {
+		case names.words[lw] || cveTokenRE.MatchString(w) || lw == "cve":
+		case slices.Contains(crComponents, lw):
+			return true
+		case w[0] >= 'A' && w[0] <= 'Z' && strings.ToUpper(w) != w && !slices.Contains(crCommon, lw):
+			return true
+		}
+	}
+	return false
+}
+
+// readNotice reads the fix phrases and affected bounds of a page that is not a changelog.
+func readNotice(s bulletinSource, lines, pageCVEs []string) []crFind {
+	names := namesOf(s)
 	var finds []crFind
-	heading, headCVEs := "", []string(nil)
-	for li := 0; li < len(lines); li++ {
-		line := lines[li]
-		if rel, ok := headingRelease(line); ok {
-			heading = rel
-			continue
-		}
+	for li, line := range lines {
 		lineCVEs := cvesIn(line)
-		if len(lineCVEs) > 0 && crCVEOnlyRE.MatchString(line) {
-			headCVEs = lineCVEs
-			continue
-		}
-		owners := func(sent string) []string {
-			switch {
-			case len(cvesIn(sent)) > 0:
-				return cvesIn(sent)
-			case len(lineCVEs) > 0:
-				return lineCVEs
-			case len(headCVEs) > 0:
-				return headCVEs
-			case len(pageCVEs) == 1:
-				return pageCVEs
+		for _, sent := range clauses(line) {
+			if crNoFixRE.MatchString(sent) {
+				continue
 			}
-			return nil
-		}
-		fixes := 0
-		sents := lineSentences(line)
-		for si, sent := range sents {
-			cves := owners(sent)
+			// a fix that did not fix: its releases are no fix of the sentence's CVEs (of every CVE when it names no owner)
+			for _, m := range crPartialRE.FindAllStringIndex(sent, -1) {
+				scope := sent
+				if open := strings.LastIndexByte(sent[:m[0]], '('); open >= 0 && !strings.Contains(sent[open:m[0]], ")") {
+					scope = sent[open:]
+					if end := strings.IndexByte(scope, ')'); end >= 0 {
+						scope = scope[:end]
+					}
+				}
+				cves := owners(sent, 0, len(sent), lineCVEs, pageCVEs, 1)
+				for _, rel := range bVersionTokenRE.FindAllString(scope, -1) {
+					finds = append(finds, crFind{cves: cves, rel: rel, bad: true})
+				}
+			}
+			last := 0 // where the previous fix phrase's list ended
 			for _, m := range crFixRE.FindAllStringIndex(sent, -1) {
+				if m[0] < last {
+					continue
+				}
 				after := strings.TrimLeft(sent[m[1]:], " \t:")
-				rels, _ := releaseList(after, names)
+				rels, rest := releaseList(after, names.list)
+				end := len(sent) - len(rest)
+				cves := owners(sent, last, m[0], lineCVEs, pageCVEs, len(rels))
+				last = max(end, m[1])
+				if crNegBeforeRE.MatchString(sent[max(0, m[0]-40):m[0]]) || otherProduct(sent, m[0], names) || crLaterRE.MatchString(rest) ||
+					otherAfter(rest, names) {
+					continue
+				}
 				for _, rel := range rels {
 					finds = append(finds, crFind{cves: cves, rel: rel, status: stAffected, quote: sent, line: line})
-					fixes++
 				}
 				// "fixed in:" at the end of a line: the releases are listed one per following line
-				if len(rels) == 0 && si == len(sents)-1 && strings.TrimSpace(strings.Trim(strings.TrimSpace(sent[m[1]:]), ":")) == "" {
+				if len(rels) == 0 && strings.TrimSpace(strings.Trim(strings.TrimSpace(sent[m[1]:]), ":")) == "" && strings.HasSuffix(strings.TrimSpace(line), strings.TrimSpace(sent)) {
+					var more []string
+					var quotes []string
 					for lj := li + 1; lj < len(lines); lj++ {
-						more, rest := releaseList(strings.TrimSpace(lines[lj]), names)
-						if len(more) == 0 || strings.Trim(strings.TrimSpace(rest), ".;,") != "" {
+						got, tail := releaseList(strings.TrimSpace(lines[lj]), names.list)
+						if len(got) == 0 || strings.Trim(strings.TrimSpace(tail), ".;,") != "" {
 							break
 						}
-						for _, rel := range more {
-							finds = append(finds, crFind{cves: cves, rel: rel, status: stAffected, quote: lines[lj], line: lines[lj]})
-							fixes++
+						for _, rel := range got {
+							more, quotes = append(more, rel), append(quotes, strings.TrimSpace(lines[lj]))
 						}
+					}
+					cves := owners(sent, 0, m[0], lineCVEs, pageCVEs, len(more))
+					for k, rel := range more {
+						finds = append(finds, crFind{cves: cves, rel: rel, status: stAffected, quote: quotes[k], line: quotes[k]})
 					}
 				}
 			}
 			for _, m := range crBeforeRE.FindAllStringIndex(sent, -1) {
-				rels, rest := releaseList(sent[m[1]:], names)
-				if len(rels) == 0 {
+				rels, rest := releaseList(sent[m[1]:], names.list)
+				aff := crAffectedRE.FindAllStringIndex(sent[:m[0]], -1)
+				if len(rels) == 0 || len(aff) == 0 || crBoundOffRE.MatchString(sent[aff[len(aff)-1][1]:m[0]]) || crNegRE.MatchString(sent) ||
+					otherProduct(sent, m[0], names) || otherAfter(rest, names) {
 					continue
 				}
 				phrase := sent[m[0] : len(sent)-len(rest)]
 				phrase = phrase[:strings.LastIndex(phrase, rels[len(rels)-1])+len(rels[len(rels)-1])]
+				cves := owners(sent, 0, m[0], lineCVEs, pageCVEs, len(rels))
 				for _, rel := range rels {
 					finds = append(finds, crFind{cves: cves, rel: rel, before: true, status: stAffected, phrase: phrase, quote: sent, line: line})
 				}
 			}
 		}
-		// a line that names CVEs and states no fix: a changelog's line, fixed in the release of the heading above it
-		if fixes == 0 && len(lineCVEs) > 0 {
-			rel := heading
-			if rel == "" && s.Index.Kind == kindChangelog {
-				rel = p.id
-			}
-			if rel != "" {
-				finds = append(finds, crFind{cves: lineCVEs, rel: rel, status: stFixed, quote: strings.TrimSpace(line), line: line})
-			}
-		}
 	}
-	return statementsOf(s, finds, pageCVEs)
+	return finds
+}
+
+// owners is the CVEs the releases of a phrase at at of sent belong to (from is where the previous phrase's list ended): see the
+// file's comment. Several CVEs with several releases give none.
+func owners(sent string, from, at int, lineCVEs, pageCVEs []string, releases int) []string {
+	var group []string
+	switch all := cvesIn(sent); {
+	case len(all) == 1:
+		group = all
+	case len(all) > 1:
+		group = cvesIn(sent[from:at])
+	case len(lineCVEs) == 1:
+		group = lineCVEs
+	case len(lineCVEs) == 0 && len(pageCVEs) == 1:
+		group = pageCVEs
+	}
+	if len(group) > 1 && releases > 1 {
+		return nil
+	}
+	return group
+}
+
+// clauses is a line's sentences (lineSentences), each cut again at ";".
+func clauses(line string) []string {
+	var out []string
+	for _, s := range lineSentences(line) {
+		out = append(out, strings.Split(s, ";")...)
+	}
+	return out
 }
 
 // statementsOf makes the finds statements: a CVE's fix phrases first; its bounds only when it has none. One statement per CVE,
 // product and release.
 func statementsOf(s bulletinSource, finds []crFind, pageCVEs []string) pageReading {
 	hasFix := map[string]bool{}
+	bad := map[string]bool{} // CVE + " " + release; "* " + release for every CVE
 	for _, f := range finds {
+		if f.bad {
+			if len(f.cves) == 0 {
+				bad["* "+f.rel] = true
+			}
+			for _, c := range f.cves {
+				bad[c+" "+f.rel] = true
+			}
+			continue
+		}
 		if !f.before {
 			for _, c := range f.cves {
 				hasFix[c] = true
@@ -366,7 +548,7 @@ func statementsOf(s bulletinSource, finds []crFind, pageCVEs []string) pageReadi
 	stated := map[string]bool{}
 	for _, f := range finds {
 		for _, cve := range f.cves {
-			if f.before && hasFix[cve] {
+			if f.bad || f.before && hasFix[cve] || bad[cve+" "+f.rel] || bad["* "+f.rel] {
 				continue
 			}
 			prod, ok := productFor(s, f.rel, f.line)

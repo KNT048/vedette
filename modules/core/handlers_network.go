@@ -38,6 +38,8 @@ type NetHost interface {
 	NetSpan(ctx context.Context, args api.NetSpanArgs, requestID, actor string) (api.Run, error)
 	NetRelease(ctx context.Context, requestID, actor string) (api.Run, error)
 	NetRestore(ctx context.Context, expectedSHA, foundSHA, requestID, actor string) (api.Run, error)
+	NetRecordedRestore(ctx context.Context, expected, found, requestID, actor string) (api.Run, error)
+	NetRecordedKeep(ctx context.Context, found, requestID, actor string) (api.Run, error)
 	GetRun(ctx context.Context, runID string) (api.Run, error)
 	Events(ctx context.Context, runID string, after uint64) *client.Stream
 }
@@ -584,6 +586,8 @@ type netView struct {
 	DecoyIPs   []string          `json:"decoy_ips"`
 	Pending    *netPendingView   `json:"pending"`
 	Unmanaged  *netUnmanagedView `json:"unmanaged"`
+	// Managed is what Vedette does with the box's own connection (the host's management state, its record and what changed).
+	Managed *netManagedView `json:"managed"`
 	// ManagementDrift is set while the network file Vedette keeps is missing, edited or not a plain file (the host's net_drift).
 	ManagementDrift *netDriftView `json:"management_drift"`
 	// UpdateNotice is the one-time notice that an update made the box keep its network cards set up by itself (until an administrator dismisses it).
@@ -705,6 +709,7 @@ func (h *NetworkHandlers) composeNet(st api.NetState, rec *pendingRecord, sp Spa
 		v.Unmanaged = &netUnmanagedView{Reason: u.Reason, Files: append([]string{}, u.Files...)}
 	}
 	v.ManagementDrift = driftViewOf(st.NetDrift)
+	v.Managed = managedViewOf(st)
 	if p := st.Pending; p != nil {
 		pv := &netPendingView{ExpiresAt: store.FormatTS(p.RevertAt.UTC()), WindowS: confirmWindow}
 		if rec != nil {

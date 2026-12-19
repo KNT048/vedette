@@ -783,3 +783,33 @@ func TestContract_INV15_SetupDoesNotOfferAFlatNetwork(t *testing.T) {
 		t.Fatalf("lan = %v, want null for a /10", got)
 	}
 }
+
+// While setup is open the network step is told what Vedette does with the box's own connection (no card, no address); a box already
+// set up, or one with nothing to say, gives null.
+func TestSetupSaysWhatVedetteDoesWithTheBoxsConnection(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		box  func(context.Context) (string, bool)
+		want any
+	}{
+		{"changeable", func(context.Context) (string, bool) { return "changeable", true }, "changeable"},
+		{"recorded", func(context.Context) (string, bool) { return "recorded", true }, "recorded"},
+		{"left", func(context.Context) (string, bool) { return "left", true }, "left"},
+		{"nothing to say", func(context.Context) (string, bool) { return "", false }, nil},
+		{"no host", nil, nil},
+	} {
+		w := newWorldWith(t, func(hc *core.HandlersConfig) { hc.BoxNetwork = tc.box })
+		r := w.client().get("/core/setup/modules")
+		wantOK(t, r, 200)
+		if got, has := r.JSON["box_network"]; !has || got != tc.want {
+			t.Errorf("%s: box_network = %v (present %v), want %v", tc.name, got, has, tc.want)
+		}
+		if tc.name == "changeable" {
+			wantOK(t, w.client().post("/core/setup", setupBody(w.openSetup())), 200)
+			if got := w.client().get("/core/setup/modules").JSON["box_network"]; got != nil {
+				t.Errorf("after setup box_network = %v, want null", got)
+			}
+		}
+	}
+}

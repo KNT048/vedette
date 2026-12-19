@@ -26,6 +26,7 @@ export function networkView() {
     management: m, box_address: { address: s.box_address || null, default: m.address, previous: s.box_previous ?? [], link_base: linkBase(), self_signed: true }, span: s.span, span_status: spanStatusOf(s), span_os: s.span_os ? { owner: null, ...s.span_os } : null, update_notice: s.update_notice ?? false, ntp: s.ntp, default_ntp: 'pool.ntp.org', decoy_ips: decoyIps(),
     pending: s.pending ? { expires_at: s.pending.expires_at, previous_address: s.pending.previous.address, window_s: CONFIRM_SECONDS, reboot_at: s.pending.reboot_at ?? null } : null,
     unmanaged: s.unmanaged ?? null,
+    managed: s.managed ?? null,
     management_drift: s.management_drift ?? null,
   }
 }
@@ -124,6 +125,32 @@ export const networkHandlers = [
   }),
 
   // The host writes its recorded file back; nothing is applied, so there is no window. The shas are the page's own view.
+  // The recorded network files (managed.changed): Restore writes them back, Keep records the files as they are; both clear the change.
+  http.post(`${API}/core/network/recorded/restore`, async ({ request }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const b = await body<{ expected?: string; found?: string }>(request)
+    const s = networkStore.get()
+    if (s.pending) return fail(409, 'change_pending', 'A change is waiting for confirmation. Confirm it from the new address or cancel it first.')
+    const c = s.managed?.changed
+    if (!s.managed || !c || c.expected !== b.expected) return fail(409, 'net_record_changed', 'The settings Vedette recorded for this box changed since you opened this page. Reload the page and look again.')
+    if (c.found !== b.found) return fail(409, 'net_file_changed', 'The network files changed since you opened this page. Reload the page and look again.')
+    if (!c.restorable) return fail(409, 'net_restore_runtime_differs', 'The box already runs the changed settings, so Vedette will not write the old ones back.')
+    const keep = c.files.filter((f) => f.restore === 'keep')
+    networkStore.set({ ...s, managed: { ...s.managed, changed: keep.length ? { ...c, files: keep, restorable: false, why: 'keep_only' } : null } })
+    audit('network.files_restored', 'network files', c.files.map((f) => f.path).join(', '))
+    return ok()
+  }),
+  http.post(`${API}/core/network/recorded/keep`, async ({ request }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const b = await body<{ found?: string }>(request)
+    const s = networkStore.get()
+    if (s.pending) return fail(409, 'change_pending', 'A change is waiting for confirmation. Confirm it from the new address or cancel it first.')
+    const c = s.managed?.changed
+    if (!s.managed || !c || c.found !== b.found) return fail(409, 'net_file_changed', 'The network files changed since you opened this page. Reload the page and look again.')
+    networkStore.set({ ...s, managed: { ...s.managed, changed: null } })
+    audit('network.files_kept', 'network files', c.files.map((f) => f.path).join(', '))
+    return ok()
+  }),
   http.post(`${API}/core/network/management/restore`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
     const b = await body<{ expected_sha?: string; found_sha?: string }>(request)

@@ -1,5 +1,6 @@
 // Mock API of the core module (S-CORE-1..4, S-MCP-1, initial setup). The core handlers (sign-in, /me, /modules) are in src/mocks/core.ts.
 import { matchPass } from '@/mocks/match'
+import { networkStore } from '@/mocks/network'
 import { http, HttpResponse } from 'msw'
 import { logExportHandlers } from './logExport'
 import { API, audit, body, currentUser, fail, guard, EMAIL_RE } from '@/mocks/http'
@@ -41,7 +42,7 @@ const TERMS_REFUSED = 'Read the terms of use and tick that you agree to them bef
 
 const setupHandlers = [
   // Public, only id/tier/dependencies (it does not reveal which modules are on) so the bundle step can draw the list.
-  http.get(`${API}/core/setup/modules`, () => HttpResponse.json({ modules: modulesStore.get().map(({ id, tier, depends }) => ({ id, tier, depends, available: moduleAvailable(id) })), install: installStore.get().kind, lan: installStore.get().kind === 'appliance' && !orgStore.get().setup_complete ? '192.168.10.0/24' : null, community_relay: builtInRelayStore.get().url })),
+  http.get(`${API}/core/setup/modules`, () => HttpResponse.json({ modules: modulesStore.get().map(({ id, tier, depends }) => ({ id, tier, depends, available: moduleAvailable(id) })), install: installStore.get().kind, lan: installStore.get().kind === 'appliance' && !orgStore.get().setup_complete ? '192.168.10.0/24' : null, box_network: installStore.get().kind === 'appliance' && !orgStore.get().setup_complete ? boxNetworkOf() : null, community_relay: builtInRelayStore.get().url })),
 
   // Restore from a backup file on a new box. Mock: any gzip file is a backup of the sample organization, a key is any
   // 32 bytes, a password-protected file carries the key (as one the box downloaded does), and the restore puts the sample
@@ -1324,3 +1325,9 @@ const dataHandlers = [
 ]
 
 export const handlers = [...logExportHandlers, ...setupHandlers, ...generalHandlers, ...accountHandlers, ...usersHandlers, ...auditHandlers, ...updatesHandlers, ...privacyHandlers, ...networkHandlers, ...connectionsHandlers, ...mcpHandlers, ...dataHandlers, ...schedulesHandlers]
+
+/** box_network of GET /core/setup/modules: the coarse state of the box's own connection (no card, no address). */
+function boxNetworkOf(): 'changeable' | 'recorded' | 'left' | null {
+  const st = networkStore.get().managed?.state ?? 'changeable'
+  return st === 'none' ? null : st
+}

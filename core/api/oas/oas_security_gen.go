@@ -143,6 +143,8 @@ var operationRolesSession = map[string][]string{
 	CorePostCoreNetworkManagementRestoreOperation:                    []string{},
 	CorePostCoreNetworkManagementRevertOperation:                     []string{},
 	CorePostCoreNetworkNoticeDismissOperation:                        []string{},
+	CorePostCoreNetworkRecordedKeepOperation:                         []string{},
+	CorePostCoreNetworkRecordedRestoreOperation:                      []string{},
 	CorePostCoreNetworkSpanReapplyOperation:                          []string{},
 	CorePostCoreNetworkSpanReleaseOperation:                          []string{},
 	CorePostCoreOidcTestOperation:                                    []string{},

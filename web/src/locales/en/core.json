@@ -605,7 +605,12 @@
       "network.span_reapply_failed": "Setting up the SPAN port again failed",
       "network.span_released": "Stopped managing the SPAN port",
       "network.span_released_failed": "Stopping the management of the SPAN port failed",
-      "network.management_on_by_update": "An update made the box keep its network cards set up",
+      "network.management_on_by_update": "An update made Vedette manage this box's network",
+      "network.changed_outside": "The box's network files changed outside Vedette",
+      "network.files_restored": "Write the recorded network files back",
+      "network.files_restored_failed": "Writing the recorded network files back failed",
+      "network.files_kept": "Keep the box's network files as they are",
+      "network.files_kept_failed": "Recording the box's network files failed",
       "network.span_restored": "The box set up the saved SPAN port again",
       "network.span_restore_failed": "The box could not set up the saved SPAN port again",
       "network.span_healed": "The box put its SPAN port setting back",
@@ -2061,6 +2066,12 @@
       "codeError": "Enter the setup code from the box's log."
     },
     "network": {
+      "box": {
+        "title": "This box's own connection",
+        "changeable": "Vedette manages this box's network from now on and left it exactly as it was. Change it later in Settings > Box network.",
+        "recorded": "Vedette manages this box's network from now on and left it exactly as it was. For this setup, changing its address from Vedette comes in a later version; Settings > Box network says why.",
+        "left": "Vedette leaves this box's connection as it is."
+      },
       "devicesOnlyInfo": "Add devices under Devices with Scan this device automatically ticked, or include them under Scans, Scan policy. A network can be added there later too.",
       "devicesOnly": "Ticked, with no network: Vedette scans only the devices you include or pick.",
       "lanNone": "No network: Vedette sweeps nothing and scans only the devices you include or pick.",
@@ -2254,17 +2265,71 @@
       "restartNote": "If the box restarts before you confirm, it comes back on the old address.",
       "reverted": "The change was not confirmed in time, so the box went back to the old settings."
     },
-    "unmanaged": {
-      "title": "Vedette does not change this box's network",
-      "foreign_netplan": "The server's own settings give it its address: <code>{{files}}</code>. Vedette shows the address and leaves it as it is; to change it, edit that file on the box. The time servers, the Box address and the mirror (SPAN) port are still set here.",
-      "no_netplan": "The server sets its network with its own tools, not with a netplan file. Vedette shows the address and leaves it as it is; to change it, use those tools on the box. The time servers, the Box address and the mirror (SPAN) port are still set here.",
-      "unreadable": "Vedette cannot read the server's network settings as plain files, so it leaves the network as it is. The time servers, the Box address and the mirror (SPAN) port are still set here.",
-      "ifupdown": "ifupdown sets this server's network (<code>/etc/network/interfaces</code>). Vedette shows the address and leaves it as it is; changing it here on such a server comes in a later version. Until then, change it with ifupdown on the box. The time servers, the Box address and the mirror (SPAN) port are still set here.",
-      "network_manager": "NetworkManager sets this server's network. Vedette shows the address and leaves it as it is; changing it here on such a server comes in a later version. Until then, change it with NetworkManager on the box. The time servers, the Box address and the mirror (SPAN) port are still set here.",
-      "left": "This machine is marked as a test machine (<code>/etc/vedette-leave-network</code>), so Vedette does not change its management card, its DNS servers or its network file. That includes the mirror (SPAN) port when Vedette's own network file sets it; elsewhere the mirror (SPAN) port is still set here. The time servers and the Box address are still set here.",
-      "info": "Vedette changes a box's address only when the installer handed its network over: a box with one wired card on DHCP, installed with --network-handover. A mirror (SPAN) port is chosen here on any box: Vedette brings that one card up with no address and leaves the others as they are.",
-      "short": "Set outside Vedette, in the server's own network settings",
-      "mgmtTip": "This is the port you reach this page through. Its address is set outside Vedette, in the server's own network settings."
+    "managed": {
+      "chip": "Managed by Vedette",
+      "changeable": "Vedette's own network file sets this box's connection: change it below.",
+      "recorded": "Vedette keeps a record of these settings. Changing the address here comes in a later version for this setup ({{why}}); until then use the server's own tools. The time servers, the Box address and the mirror (SPAN) port are set here.",
+      "recordedInfo": "Installing and updating Vedette changed nothing in this box's network. Vedette recorded its network files and tells you when they change. Uninstalling Vedette gives back the files it changed on its own; files you restore here stay as restored, and the copies of what they replaced are saved in /var/backups.",
+      "leftTitle": "Test machine",
+      "left": "This machine is marked as a test machine (/etc/vedette-leave-network), so Vedette does not change its management card, its DNS servers or its own network file. That includes the mirror (SPAN) port when Vedette's own network file sets it; elsewhere the mirror (SPAN) port, the time servers and the Box address are still set here.",
+      "noneTitle": "Not managed by Vedette",
+      "none": "This box was not installed with install.sh, so Vedette does not manage its network. Run install.sh to let Vedette manage it.",
+      "short": "Changing the address here comes in a later version for this setup",
+      "mgmtTip": "This is the port you reach this page through. Vedette manages its settings and leaves them as they are; changing them here comes in a later version for this setup.",
+      "why": {
+        "netplan_file": "it is set in the netplan file {{detail}}",
+        "no_netplan": "netplan is not installed",
+        "not_plain": "a netplan folder or file is a link or not a plain file",
+        "unreadable": "Vedette cannot read the netplan file",
+        "networkmanager": "NetworkManager sets it",
+        "ifupdown": "it is set in /etc/network/interfaces",
+        "lib_or_run_netplan": "a netplan file outside /etc/netplan sets it",
+        "no_netplan_config": "no netplan file sets it",
+        "networkd_files": "it is set in /etc/systemd/network",
+        "several_files": "several netplan files set it",
+        "several_cards": "the netplan file sets more than one card",
+        "renamed": "the netplan file matches the card by its address or renames it",
+        "renderer": "the netplan file hands the card to another tool",
+        "other_kinds": "the netplan file sets {{detail}}",
+        "has_option": "the netplan file sets {{detail}}",
+        "waiting": "Vedette is waiting for this box's connection",
+        "ipv6_only": "the box reaches its network by IPv6 only",
+        "card_mismatch": "the box connects by another card than the one the file sets",
+        "not_wired": "the connection is not a wired card",
+        "card_role": "a bridge, VM or container network uses the card",
+        "cmdline": "the boot command line gives the network",
+        "cloud_init": "cloud-init could write the network file again",
+        "other": "it is set outside Vedette"
+      }
+    },
+    "changed": {
+      "title": "You changed this box's network settings",
+      "text": "{{files}} differ from what Vedette recorded.",
+      "keep": "Keep these settings",
+      "keepHint": "Vedette records them as they are now.",
+      "kept": "Vedette recorded the network files as they are now.",
+      "restore": "Restore",
+      "restoreHint": "Vedette writes back the recorded files and keeps a copy of the current ones on the box. Nothing restarts now; the box uses them from the next restart.",
+      "restored": "The recorded files are back. The box uses them from the next restart.",
+      "action": {
+        "write_back": "written back",
+        "remove": "removed (new since recorded; a copy stays on the box)",
+        "keep": "left as it is (Vedette never writes it back)"
+      },
+      "why": {
+        "truncated": "Vedette could not keep a copy of every file, so it cannot write them back.",
+        "runtime_differs": "The box already runs the changed settings, so Vedette will not write the old ones back.",
+        "no_connection": "Vedette has not seen this box's connection since it recorded the files, so it will not write them back yet.",
+        "keep_only": "Only files Vedette never writes back changed (cloud-init settings, files in /run).",
+        "left": "This is a test machine: Vedette does not write its network files.",
+        "pending": "A network change is waiting for confirmation."
+      },
+      "dialog": {
+        "title": "Write the recorded network files back?",
+        "body": "Vedette writes back the recorded files and keeps a copy of the current ones on the box.",
+        "when": "Nothing restarts now; the box uses them from the next restart.",
+        "files": "What happens to each file"
+      }
     },
     "drift": {
       "title": "The network file Vedette keeps for this box changed",
@@ -2399,8 +2464,8 @@
       "turnOff": "Turn off SPAN capture",
       "turnedOff": "SPAN capture turned off.",
       "notice": {
-        "title": "The box now keeps its network cards set up",
-        "text": "Vedette now keeps the network cards it uses, such as the SPAN card, set up by itself and puts its settings back if something removes them. To stop, open Box network and choose Stop managing.",
+        "title": "Vedette now manages this box's network",
+        "text": "This update made Vedette responsible for this box's network. Nothing in it was changed. Box network shows what Vedette can change on this box. Uninstalling Vedette gives back the network files it changes on its own.",
         "dismiss": "Got it"
       },
       "upkeep": {

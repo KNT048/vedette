@@ -27,7 +27,7 @@ func TestContract_NetRelease_StopManagingPutsTheCardBackAndForgetsIt(t *testing.
 	if !strings.Contains(h.intent(), `"spans":[]`) {
 		t.Fatalf("intent %s", h.intent())
 	}
-	if !strings.Contains(h.ownFile(), `"released":{"mac":"`+eth1Intent+`"`) || !strings.Contains(h.ownFile(), `"consent":{"v":1`) {
+	if !strings.Contains(h.ownFile(), `"released":{"mac":"`+eth1Intent+`"`) || !strings.Contains(h.ownFile(), `"consent":{"v":2`) {
 		t.Fatalf("net-own.json %s", h.ownFile())
 	}
 	calls := len(h.m.AllCalls())

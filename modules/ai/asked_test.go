@@ -351,3 +351,62 @@ func TestAsked_ARateLimitEventBeforeAnyAnswerHoldsTheJob(t *testing.T) {
 		t.Fatalf("a background call after the refusal: %v, want the job held", err)
 	}
 }
+
+// A provider's refusal of the request (a 400 for a schema keyword it does not take) is refused the same way every time: the questions
+// wait like a transient failure, together, so the next passes of a scheduler send nothing; after the waits the question is final, and
+// a new build asks it once more (a restart of the same build does not).
+func TestAsked_ARequestTheProviderRefusedIsNotSentAgainOnEveryPass(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":50}`, 200, "")
+	a.build = "1.0.0"
+	a.svc = a.newService() // the box restarted on a build (the HTTP handler keeps the first service: not used below)
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrRequest, Status: 400, Message: "output_config.format.schema: For 'array' type, property 'maxItems' is not supported"})
+	items := append(firstMatchItems(), ai.FirstMatchItem{Index: 2, Maker: "TP-Link", Product: "Archer AX53", Version: "1.9.0", Kind: "router", Ask: freshAsk(ai.AskFirstMatch)})
+	check := func() error { _, err := a.svc.CheckFirstMatch(a.ctx(), "system", items); return err }
+	if err := check(); err == nil {
+		t.Fatal("the provider refused the request")
+	}
+	if n := a.fake.total(); n != 1 {
+		t.Fatalf("%d calls, want 1", n)
+	}
+	st := askState(t, a, a.svc, *items[0].Ask)
+	if st.Due || st.Alone || st.Final || st.Fail != "request_refused" || !st.Until.Equal(a.clock.Now().Add(time.Hour)) {
+		t.Fatalf("after the refusal: %+v, want a wait of an hour for the batch together", st)
+	}
+	for pass := range 3 { // three passes of the scheduler within the hour
+		a.clock.Add(5 * time.Minute)
+		if err := check(); err == nil {
+			t.Fatalf("pass %d: the waiting questions were taken", pass+1)
+		}
+	}
+	if n := a.fake.total(); n != 1 {
+		t.Fatalf("%d calls after three more passes, want still 1", n)
+	}
+	a.clock.Add(time.Hour)
+	if err := check(); err == nil || a.fake.total() != 2 {
+		t.Fatalf("after the wait: %v, %d calls, want the batch sent once more", err, a.fake.total())
+	}
+	if st := askState(t, a, a.svc, *items[1].Ask); st.Due || st.Until.Sub(a.clock.Now()) != 6*time.Hour {
+		t.Fatalf("after the second refusal: %+v, want a wait of 6 hours", st)
+	}
+	a.clock.Add(7 * time.Hour)
+	_ = check()
+	if st := askState(t, a, a.svc, *items[0].Ask); !st.Final || a.fake.total() != 3 {
+		t.Fatalf("after the third refusal: %+v, %d calls, want final", st, a.fake.total())
+	}
+	a.svc = a.newService() // a restart of the same build
+	if st := askState(t, a, a.svc, *items[0].Ask); !st.Final {
+		t.Fatalf("a restart of the same build: %+v, want still final", st)
+	}
+	a.build = "1.0.1"
+	a.svc = a.newService()
+	if st := askState(t, a, a.svc, *items[0].Ask); !st.Due {
+		t.Fatalf("a new build: %+v, want due once", st)
+	}
+	a.fake.failWith("Claude", nil)
+	a.fake.setAnswer(`{"items":[{"index":1,"cpe_vendor":"hp","cpe_product":"ilo","cves":[],"reason":"x"},{"index":2,"cpe_vendor":"","cpe_product":"","cves":[],"reason":"x"}]}`)
+	if err := check(); err != nil || a.fake.total() != 4 {
+		t.Fatalf("the new build's try: %v, %d calls", err, a.fake.total())
+	}
+}

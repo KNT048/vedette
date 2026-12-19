@@ -205,6 +205,9 @@ type Config struct {
 	AskTimeout time.Duration
 	// HookTimeout bounds the after_ai hooks of one call and one hook test. 0 = 5 seconds. Tests set a tiny one to run out of time.
 	HookTimeout time.Duration
+	// Build is the version of the running build. A new one asks once more the questions that failed on the box's own request or
+	// reading of the answer (askNewBuild): a new build is what can change them. "" = never.
+	Build string
 }
 
 // stored is a profile as the service holds it: the library profile (with its key opened) and the id of its sealed key.
@@ -378,6 +381,9 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 	}
 	if err := s.recoverKnowledge(ctx); err != nil {
 		cfg.Log.WarnContext(ctx, "ai: could not end the documents a restart cut off; they stay unfinished until the next start", "error", err)
+	}
+	if err := s.askNewBuild(ctx); err != nil {
+		cfg.Log.WarnContext(ctx, "ai: could not mark the questions a new build may ask again; they keep their wait", "error", err)
 	}
 	return s, nil
 }

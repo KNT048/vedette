@@ -33,7 +33,7 @@ func newAI(ctx context.Context, d *deps, facts ai.Facts, data ai.Data, updates a
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cfg := ai.Config{DB: d.DB, Secrets: d.Secrets, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Zone: orgZone(d), Facts: facts, ChainPruner: aiChainPruner{}, Data: data,
-		Updates: updates, BoxAddrs: machineAddrs(d), SelfAddrs: vedetteSelf(d)} // No profile on Vedette itself
+		Updates: updates, BoxAddrs: machineAddrs(d), SelfAddrs: vedetteSelf(d), Build: version} // No profile on Vedette itself
 	if d.ConnReader != nil { // the read tools of the connections (core/conn/read); a nil *read.Reader in the interface would not compare equal to nil
 		cfg.Conns = d.ConnReader
 		cfg.ConnTargets = func(ctx context.Context) (map[string]string, error) {

@@ -6,7 +6,7 @@ package main
 // changes.csv. Only documents changed on or after the source's since day and not saved yet in that version are fetched, newest
 // first, at most --max-docs a source and run; a document whose file name names CVEs none of which is on the KEV catalogue given
 // (--kev) is not fetched (Microsoft's and Palo Alto's per-CVE documents). Every request is a plain HTTPS GET with the project's
-// User-Agent, one a second per host, redirects only within the host, size caps on every answer, a document only from the host of
+// User-Agent, one a second per host, robots.txt honoured for every address (advisories_web.go), redirects only within the host, size caps on every answer, a document only from the host of
 // the list that names it. Nothing works around a site's bot protection: an answer other than 200 is a note, never retried, and a 429
 // or 403 ends the source's run (the rest waits for the next one). A source
 // whose terms allow no automated reading has no fetch: its documents are saved by hand.
@@ -75,12 +75,21 @@ func readFetchIndex(sdir string) (fetchIndex, error) {
 // listEntry is one document a list names.
 type listEntry struct {
 	url, updated string
+	name         string // the saved file's name; "" for docFileName of url
+}
+
+func (e listEntry) file() string {
+	if e.name != "" {
+		return e.name
+	}
+	return docFileName(e.url)
 }
 
 type advFetch struct {
 	*fetchRun
 	maxDocs int
 	kev     map[string]bool // nil: every document
+	robots  map[string]*robotsRules
 }
 
 func runAdvisoriesFetch(ctx context.Context, args []string, stdout, stderr io.Writer) error {
@@ -147,7 +156,7 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 	var want []listEntry
 	skipped := 0
 	for _, e := range entries {
-		name := docFileName(e.url)
+		name := e.file()
 		if name == "" || s.Since != "" && e.updated != "" && e.updated[:min(10, len(e.updated))] < s.Since {
 			continue
 		}
@@ -166,6 +175,13 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 			capped = true
 			break
 		}
+		if !f.allowed(ctx, e.url) {
+			failed++
+			if len(notes) < 20 {
+				notes = append(notes, e.url+": robots.txt disallows it")
+			}
+			continue
+		}
 		body, _, status, err := f.get(ctx, e.url, asMaxDocBytes)
 		if status == 429 || status == 403 { // the site asks to slow down or refuses: stop, the rest waits for the next run
 			failed++
@@ -182,7 +198,7 @@ func (f *advFetch) source(ctx context.Context, s advisorySource) {
 			}
 			continue
 		}
-		name := docFileName(e.url)
+		name := e.file()
 		if err := writeFile(filepath.Join(sdir, name), body); err != nil {
 			failed++
 			continue
@@ -251,6 +267,12 @@ func docFileName(raw string) string {
 
 // lists reads the source's lists of documents: its provider-metadata's distributions, or its one directory.
 func (f *advFetch) lists(ctx context.Context, s advisorySource) ([]listEntry, []string) {
+	if s.Fetch.Sitemap != "" {
+		return f.sitemaps(ctx, s)
+	}
+	if start := s.Fetch.ProviderMetadata + s.Fetch.Directory; !f.allowed(ctx, start) {
+		return nil, []string{start + ": robots.txt disallows it"}
+	}
 	if s.Fetch.Directory != "" {
 		es, err := f.changes(ctx, s.Fetch.Directory)
 		if err != nil {

@@ -8,7 +8,7 @@ package main
 //	HPE Integrated Lights-Out 4 (iLO 4) - Prior to v2.81
 //	HPE ProLiant DL580 Gen10 Server -Prior to iLO 5 v2.72
 //
-// A line "<product> - Prior to [version] [v]<release>" states every release of the product below <release> affected; "<product> -
+// A line "<product> - Prior to [version] [v]<release>" (the dash may be left out: "... ROM firmware prior to v1.26") states every release of the product below <release> affected; "<product> -
 // <release> and earlier" (or "or earlier", "and prior") every release up to it. A line whose release is preceded by any other word
 // ("Prior to iLO 5 v2.72": a server's iLO, not the server's own release) or that names no release ("Varies, based on server
 // platform") states nothing a fact holds. Each such line holds for every CVE the page names: a bulletin lists its products for all of
@@ -29,7 +29,7 @@ import (
 )
 
 var (
-	listPriorRE  = regexp.MustCompile(`(?i)^(.{2,200}?)\s*[-–—:]\s*(?:all\s+versions\s+)?prior\s+to\s+(?:version\s+|release\s+)?[vV]?([0-9]+(?:\.[0-9A-Za-z]+)+)\s*\.?$`)
+	listPriorRE  = regexp.MustCompile(`(?i)^(.{2,200}?)(?:\s*[-–—:]\s*|\s+)(?:all\s+versions\s+)?prior\s+to\s+(?:version\s+|release\s+)?[vV]?([0-9]+(?:\.[0-9A-Za-z]+)+)\s*\.?$`)
 	listEarlyRE  = regexp.MustCompile(`(?i)^(.{2,200}?)\s*[-–—:]\s*(?:version\s+)?[vV]?([0-9]+(?:\.[0-9A-Za-z]+)+)\s+(?:and|or)\s+(?:earlier|prior|below|older)\s*\.?$`)
 	listCVERE    = regexp.MustCompile(`\bCVE-[0-9]{4}-[0-9]{4,7}\b`)
 	listMaxLines = 5000

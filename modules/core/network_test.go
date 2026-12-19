@@ -463,7 +463,7 @@ func newNetEnv(t *testing.T, o netOpts) *netEnv {
 	e.m.WriteRoot(driftMarker, "")
 	// The box agreed at install (as an install with the consent text leaves it), so the host writes no "turned on by an update"
 	// audit row at its first start; the tests of that notice set the consent themselves.
-	if err := os.WriteFile(filepath.Join(e.m.State, "net-own.json"), []byte(`{"v":1,"first_start":"2026-11-09T12:00:00Z","consent":{"v":1,"at":"2026-11-09T12:00:00Z","via":"install"}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(e.m.State, "net-own.json"), []byte(`{"v":1,"first_start":"2026-11-09T12:00:00Z","consent":{"v":2,"at":"2026-11-09T12:00:00Z","via":"install"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	e.m.RuleText("chronyc", "-N", "^,*,203.0.113.7,2,6,377,12,0.0,0.0,0.0\n^,+,ntp1.example.com,2,6,377,12,0.0,0.0,0.0\n", 0, "", "")
@@ -565,7 +565,9 @@ func (e *netEnv) actions() []string {
 		if err := rows.Scan(&a); err != nil {
 			e.t.Fatal(err)
 		}
-		if strings.HasPrefix(a, "network.") {
+		// The row of files changed outside Vedette has its own test (TestNetworkFilesChangedOutsideVedette): the tests that play a box
+		// set outside Vedette write its netplan file after the host recorded the files, which that row reports.
+		if strings.HasPrefix(a, "network.") && a != "network.changed_outside" {
 			out = append(out, a)
 		}
 	}
@@ -685,6 +687,8 @@ func TestNetworkRolesAreEnforced(t *testing.T) {
 		{"POST", "/core/network/management/confirm", nil},
 		{"POST", "/core/network/management/revert", nil},
 		{"POST", "/core/network/management/restore", map[string]any{"expected_sha": strings.Repeat("a", 64), "found_sha": ""}},
+		{"POST", "/core/network/recorded/restore", map[string]any{"expected": strings.Repeat("a", 64), "found": strings.Repeat("b", 64)}},
+		{"POST", "/core/network/recorded/keep", map[string]any{"found": strings.Repeat("b", 64)}},
 		{"PUT", "/core/network/span", spanBody(nil)},
 		{"PUT", "/core/network/ntp", map[string]any{"mode": "default", "servers": []any{}}},
 		{"PUT", "/core/network/box-address", map[string]any{"address": "vedette.office.lan"}},
@@ -1410,6 +1414,9 @@ func TestNetworkAnswersHaveTheShapeOfTheOpenAPIContract(t *testing.T) {
 		t.Helper()
 		var walk func(path string, s map[string]any, v any)
 		walk = func(path string, s map[string]any, v any) {
+			if ref, ok := s["$ref"].(string); ok { // a shared schema (components.schemas)
+				s = doc["components"].(map[string]any)["schemas"].(map[string]any)[strings.TrimPrefix(ref, "#/components/schemas/")].(map[string]any)
+			}
 			if alts, ok := s["anyOf"].([]any); ok {
 				for _, a := range alts {
 					if m := a.(map[string]any); m["type"] != "null" {

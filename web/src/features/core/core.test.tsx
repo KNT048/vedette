@@ -113,6 +113,8 @@ describe('core: initial setup', () => {
     // The box's own network (GET /core/setup/modules lan) is the first row
     expect(screen.getByLabelText('Range 1')).toHaveValue('192.168.10.0/24')
     expect(screen.getByText(/The first row is the box's own network \(192.168.10.0\/24\)/)).toBeInTheDocument()
+    // What Vedette does with the box's own connection: managed from now on, left exactly as it was
+    expect(await screen.findByTestId('setup-box-network')).toHaveTextContent("This box's own connectionVedette manages this box's network from now on and left it exactly as it was. Change it later in Settings > Box network.")
     await u.clear(screen.getByLabelText('Range 1'))
     await u.type(screen.getByLabelText('Range 1'), '192.168.10.0/33')
     await u.click(screen.getByRole('button', { name: 'Continue' }))

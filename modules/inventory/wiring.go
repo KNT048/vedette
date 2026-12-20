@@ -166,6 +166,18 @@ type MatchSoftware struct {
 	// Platform is a person's answer about the system the line runs on (INV-60), on every reading of the line, while the evidence it was
 	// given against holds (lineBasis); nil when there is none or it no longer holds. Never the device's OS.
 	Platform *PlatformSaid
+	// Replaced is, on a line's effective reading, the value a person had given the line that a newer reading replaced within the last
+	// 30 days (INV-73), so the findings history can say why a finding of the line closed or opened at the match after it; nil when
+	// none, or when a person gave the line a value again since.
+	Replaced *ReplacedEntry
+}
+
+// ReplacedEntry is a person's value a newer reading replaced (INV-73), for the findings history: "the agent reports 7.2.7, replacing
+// 7.2.5 entered by it@example.test".
+type ReplacedEntry struct {
+	Entered, EnteredBy string // what the person gave ("7.2.5", or the OS they set), and who ("" when not known)
+	Reads, Source      string // the newer release that replaced it, and the class of the source that reads it (agent, snmp, nmap…)
+	At                 string // when it was replaced (RFC 3339)
 }
 
 // MatchDevice is a device with its software, for the matcher of findings.
@@ -282,7 +294,11 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 			d.AskedOS = []AnnouncedOS{{OS: v, At: d.AskedOS[0].At}}
 		}
 	}
-	if d.Software, d.NotInstalled, err = matchSoftware(ctx, q, id, loc, dev); err != nil {
+	replaced, err := lineReplaced(ctx, q, id, s.clock())
+	if err != nil {
+		return MatchDevice{}, false, err
+	}
+	if d.Software, d.NotInstalled, err = matchSoftware(ctx, q, id, loc, dev, replaced); err != nil {
 		return MatchDevice{}, false, err
 	}
 	return d, true, nil
@@ -292,7 +308,7 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 // Resolve keeps for matching (an older second install, another port: the line's id, the reading's version and source); and the
 // lines a person said are not installed, for MatchDevice.NotInstalled. dev is what the device's own OS sources say (part of the basis of
 // a person's answer about a line's system, INV-60).
-func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location, dev deviceOS) (live, notInstalled []MatchSoftware, err error) {
+func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location, dev deviceOS, replaced map[string]*Replaced) (live, notInstalled []MatchSoftware, err error) {
 	rows, err := q.QueryContext(ctx, `SELECT s.id, s.vendor, s.product, s.product_key, s.state, ifnull(s.not_installed_by, ''), ifnull(s.not_installed_at, ''),
 		ifnull(s.platform, ''), `+guessLine+`, `+readingCols+`, ifnull(r.pkg_meta, '')
 		FROM inv_software s JOIN inv_software_reading r ON r.software_id = s.id
@@ -375,6 +391,9 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 		}
 		sw := row(res.Effective)
 		sw.ReadName = res.ReadName
+		if r := replaced[l.id]; r != nil && !res.Effective.entry() {
+			sw.Replaced = &ReplacedEntry{Entered: r.Entered, EnteredBy: r.EnteredBy, Reads: r.Reads, Source: r.Source, At: r.At}
+		}
 		if res.Effective.entry() && det != nil {
 			sw.Correction = correctionNote(entry, det, entry.Display, entry.SetBy, entry.FirstSeen, false, loc)
 			sw.ReportedSource = sourceClass(det.Source) // the product its source reads: that source's distribution and platform rules hold

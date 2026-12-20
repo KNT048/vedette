@@ -55,6 +55,7 @@ import { CheckWithAiButton } from '@/features/findings/CheckWithAi'
 import { DeleteDialog, seenAtOf } from './DeleteDialog'
 import { VersionDialog } from './VersionDialog'
 import { EnteredNote } from './EnteredNote'
+import { ReplacedNote } from './ReplacedNote'
 import { NotInstalledDialog } from './NotInstalledDialog'
 import { shownKind } from './kinds'
 import { badUserName, declaredSoftwareOnly, hasSourcesCard, namedByApplied, nameOf, neverSeen } from './nameOf'
@@ -160,7 +161,11 @@ function About({ d }: { d: DeviceDetail }) {
           : <KindField d={d} out={out} />, 'kind', edit('kind', t('identity.editKind')))}
         {row(t('detail.maker'), <>{d.applied?.vendor ? <AppliedLine d={d} field="vendor" v={d.applied.vendor} out={out} /> : <Identity v={a.vendor} />}<DetectedNotice d={d} field="vendor" out={out} /></>, 'vendor', edit('vendor', t('identity.editVendor')))}
         {row(t('detail.model'), <>{d.applied?.model ? <AppliedLine d={d} field="model" v={d.applied.model} out={out} /> : <Identity v={a.model} />}<DetectedNotice d={d} field="model" out={out} /></>, 'model', edit('model', t('identity.editModel')))}
-        {row(t('detail.os'), <><OsValue d={d} out={out} can={can} />{osConflict ? null : <DetectedNotice d={d} field="os" out={out} />}</>, 'os', edit('os', t('identity.editOs')))}
+        {row(t('detail.os'), <>
+          <OsValue d={d} out={out} can={can} />
+          {a.os_replaced ? <div className="mt-1"><ReplacedNote assetId={a.id} note={a.os_replaced} field="os" onSet={() => { setSuggested(undefined); setEditing('os') }} /></div> : null}
+          {osConflict ? null : <DetectedNotice d={d} field="os" out={out} />}
+        </>, 'os', edit('os', t('identity.editOs')))}
         {row(hostnameObs(d)?.source === 'manual' ? t('detail.hostnameManual') : t('detail.hostname'), <><HostName d={d} /><DetectedNotice d={d} field="hostname" out={out} /></>, 'hostname')}
         {row(t('detail.mac'), <>
           {a.mac ? <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-mono text-meta">{a.mac}</span>{mac ? <SourceBadge source={mac.source} confidence={mac.confidence} /> : null}</span> : <span className="text-muted">{t('common:unknown')}</span>}
@@ -411,6 +416,7 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
             {sw.version && sw.version !== pkg ? <span className="text-caption text-muted">{t('software.upstreamVersion', { version: sw.version })}</span> : null}
           </span>
         ) : <span>{sw.version || <span className="text-muted">{t(sw.basis === 'guess' ? 'software.guessNoVersion' : 'software.noVersion')}</span>}</span>}
+        {sw.replaced ? <ReplacedNote assetId={d.asset.id} note={sw.replaced} field="version" onSet={() => setEditing(sw)} /> : null}
         <EnteredNote assetId={d.asset.id} sw={sw} />
         {differing ? (
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-warn" data-testid="software-differs">

@@ -20,7 +20,7 @@ import type {
   InventorySettings, KeepSeparateInput, MergeField, MergeInput, MergePreview, MergeSide, ObsField, Observation, OsqueryPackage, PossibleSame, RegularScan, SamePairs, Sensor, SettingsInput,
   DeviceSnmp, DeviceSnmpInput, SnmpAnswer, SnmpAuth, SnmpCheckResult, SnmpNotice, SnmpPriv, SnmpReason, SnmpResponse, SnmpVersion,
   DeviceSourceRow, DeviceSourcesView, SoftwareLine, SoftwareName, SplitInput, WazuhConnection, WazuhInput,
-  DeviceState, Suggestion, AppliedIdentity,
+  DeviceState, Suggestion, AppliedIdentity, Replaced,
 } from './types'
 type ScanScope = NonNullable<DeviceRow['scan_scope']>
 import { KINDS } from './types'
@@ -283,6 +283,10 @@ export const suggestionsStore = collection<Record<string, Suggestion[]>>('inv_su
   'a-unk02': [{ id: 'sysdescr', source_kind: 'sysdescr', heard_at: daysAgo(2), certainty: 0.85, os: 'Cisco IOS 15.0(2)SE11', os_confirmable: true }],
 }), () => ({}))
 const dismissedSuggestions = collection<Record<string, string[]>>('inv_suggestion_dismissed', () => ({}))
+/** INV-73: the replaced notes a person hid (the id of the entry the note is about), and the OS notes by device (the mock lapses no OS
+ *  by itself: a test or a demo puts one here). */
+const hiddenReplaced = collection<string[]>('inv_replaced_hidden', () => [])
+export const replacedOsStore = collection<Record<string, Replaced>>('inv_replaced_os', () => ({}))
 const recogStore = collection<{ enabled: boolean }>('inv_recog', () => ({ enabled: true }))
 // INV-67 (modules/inventory/applied.go): the window of each applying source's field: Recog applies the maker, model and type, the AI
 // layer the maker and model; a test puts its own counts with `identityGatesStore`. A field is demoted at 3 rejections that are 5 % of its values in 30 days.
@@ -595,7 +599,8 @@ export function linesOf(a: Asset): SoftwareLine[] {
     // (the server's resolver); else the strongest source (an agent, then a person's version)
     const entry = g.filter((x) => x.corrects && !x.not_installed).sort((x, y) => (y.set_at ?? '').localeCompare(x.set_at ?? ''))[0]
     const newer = (a?: string | null, b?: string | null) => !!a && !!b && a.localeCompare(b, 'en', { numeric: true }) > 0
-    const outgrown = !!entry && g.some((o) => o.source === 'agent' && newer(o.version, entry.version))
+    const outgrownBy = entry ? g.find((o) => o.source === 'agent' && newer(o.version, entry.version)) : undefined
+    const outgrown = !!outgrownBy
     const top = marked ? (orig ?? marked) : entry && !outgrown ? entry : [...g].sort((x, y) => (LINE_RANK[y.source] ?? 0) - (LINE_RANK[x.source] ?? 0))[0]!
     const at = (x: Software) => x.set_at ?? nowIso()
     const also = g.filter((o) => o !== top && !o.not_installed).map((o) => ({ id: o.id, source: o.source, version: o.version ?? '', pkg_version: o.pkg_version ?? '', seen_at: at(o), same_release: sameRelease(top, o) }))
@@ -609,6 +614,9 @@ export function linesOf(a: Asset): SoftwareLine[] {
       corrected_from: !marked && top === corr && disagrees && det ? { source: det.source, version: det.version ?? '', pkg_version: det.pkg_version ?? '' } : null, can_correct: true,
       package_line: packageLine(a, g),
       ...(!marked && g.some((x) => x.platform) ? { platform: platformLine(g.find((x) => x.platform)!.platform!) } : {}),
+      // INV-73: the agent's newer release replaced the person's version: said once on the line until hidden
+      ...(entry && outgrownBy && !hiddenReplaced.get().includes(entry.id) ? { replaced: { id: entry.id, entered: entry.version ?? '', entered_by: currentUser()?.email ?? '',
+        entered_at: entry.set_at ?? nowIso(), reads: outgrownBy.version ?? '', source: 'agent', at: outgrownBy.set_at ?? nowIso() } } : {}),
       ...(corr ? { correction: { set_at: corr.set_at ?? nowIso(), set_by: currentUser()?.email ?? '', active: true, disagrees, ...(marked ? { not_installed: true } : {}),
         detected: det ? { id: det.id, display: det.display, version: det.version, pkg_version: det.pkg_version ?? null, source: det.source, seen_at: at(det) } : null } } : {}),
     }
@@ -1333,7 +1341,9 @@ export const handlers = [
     const manualAt = [...observations.filter((o) => o.source === 'manual').map((o) => o.seen_at), ...a.software.filter((s) => s.source === 'manual' && s.set_at).map((s) => s.set_at!)]
       .reduce<string | null>((m, t) => (!m || t > m ? t : m), null) ?? (a.origin === 'manual' ? a.first_seen : null)
     const correction = osCorrectionOf(a)
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: deviceCheck(a), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
+    const osNote = replacedOsStore.get()[a.id]
+    const osReplaced = osNote && !correction && !hiddenReplaced.get().includes(osNote.id) ? { os_replaced: osNote } : {}
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}), ...osReplaced }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), check: deviceCheck(a), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), suggestions: suggestionsOf(a), ...(appliedOf(a) ? { applied: appliedOf(a) } : {}), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake') } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {
@@ -1643,6 +1653,21 @@ export const handlers = [
     if (field instanceof Response) return field
     keptStore.update((m) => ({ ...m, [a.id]: [...(m[a.id] ?? []), `${field}\u0000${detected}`] }))
     audit('inventory.keep_entered', nameOf(a, a.kind), `${field}: kept your value, not ${detected}`)
+    return HttpResponse.json({ ok: true })
+  }),
+
+  // INV-73: hide the note of a person's version a newer reading replaced; a second hide writes nothing.
+  http.post(`${API}/inventory/devices/:id/replaced/:rid/dismiss`, ({ params, request }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const a = find(String(params.id))
+    if (!a) return notFound(request)
+    const rid = String(params.rid)
+    const note = linesOf(a).find((l) => l.replaced?.id === rid)?.replaced ?? (replacedOsStore.get()[a.id]?.id === rid ? replacedOsStore.get()[a.id] : undefined)
+    if (!note && !hiddenReplaced.get().includes(rid)) return fail(404, 'not_found', 'No such note on this device.')
+    if (note) {
+      hiddenReplaced.update((l) => [...l, rid])
+      audit('inventory.replaced_note_dismissed', nameOf(a, a.kind), `${note.entered} → ${note.reads}`)
+    }
     return HttpResponse.json({ ok: true })
   }),
 

@@ -315,6 +315,7 @@ var Operations = map[string]Operation{
 	"inventory_post_inventory_devices_id_ignore":                       {Method: "POST", Path: "/inventory/devices/{id}/ignore", MinRole: Operator, Tag: "inventory"},
 	"inventory_post_inventory_devices_id_keep_separate":                {Method: "POST", Path: "/inventory/devices/{id}/keep-separate", MinRole: Admin, Tag: "inventory"},
 	"inventory_post_inventory_devices_id_merge":                        {Method: "POST", Path: "/inventory/devices/{id}/merge", MinRole: Admin, Tag: "inventory"},
+	"inventory_post_inventory_devices_id_replaced_rid_dismiss":         {Method: "POST", Path: "/inventory/devices/{id}/replaced/{rid}/dismiss", MinRole: Operator, Tag: "inventory"},
 	"inventory_post_inventory_devices_id_software":                     {Method: "POST", Path: "/inventory/devices/{id}/software", MinRole: Operator, Tag: "inventory"},
 	"inventory_post_inventory_devices_id_split":                        {Method: "POST", Path: "/inventory/devices/{id}/split", MinRole: Admin, Tag: "inventory"},
 	"inventory_post_inventory_devices_id_suggestions_kind_dismiss":     {Method: "POST", Path: "/inventory/devices/{id}/suggestions/{kind}/dismiss", MinRole: Operator, Tag: "inventory"},

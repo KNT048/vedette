@@ -842,6 +842,9 @@ func (s *Service) deleteDeviceTx(ctx context.Context, tx *sql.Tx, o *outbox, d l
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_software_event WHERE asset_id = ?`, d.Device); err != nil {
 		return fmt.Errorf("inventory: delete the software history of a device: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_replaced WHERE asset_id = ?`, d.Device); err != nil { // the same for its notes (INV-73)
+		return fmt.Errorf("inventory: delete the replaced values of a device: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_asset WHERE id = ?`, d.Device); err != nil {
 		return fmt.Errorf("inventory: delete device: %w", err)
 	}

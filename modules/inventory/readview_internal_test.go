@@ -12,9 +12,10 @@ import (
 // would leave the device's findings as they were.
 func TestReadViewCoversTheMatchInput(t *testing.T) {
 	t.Parallel()
-	// Platform is a person's answer about the line's system (INV-60): their write announces the match, and a lapse of it too.
+	// Platform is a person's answer about the line's system (INV-60): their write announces the match, and a lapse of it too. Replaced
+	// is the person's value a lapse replaced (INV-73): the lapse changes the line's value, which announces the match.
 	ofLine := []string{"ID", "Vendor", "Product", "KevKeys", "Key", "Source", "MarkedAt", "MarkedBy", "ReportedSource", "Correction", "Superseded", "ShadowedBy",
-		"Platform"}
+		"Platform", "Replaced"}
 	// Guess and SelfStated are the reading's instance (nmap's os_guess, the stated mark), part of which reading it is; SeenAt is when it was read, not what (it moves at
 	// every list and decides no verdict). Ports are the device's open ports that name the reading (inv_service), which decide no verdict:
 	// a change of them that lapses a person's answer announces the match (lapsePlatforms). LinePorts and LineReadAt are what every

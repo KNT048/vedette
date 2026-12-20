@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -55,6 +56,9 @@ type SummarySources struct {
 	// Exposure counts what external scans found new in [from, to) that did not alert (no CVE exploited in the wild): the issues and
 	// the open ports (exposure NewSince).
 	Exposure func(ctx context.Context, from, to time.Time) (issues, ports int, err error)
+	// Replaced counts the versions and OS texts people entered that a newer reading replaced in [from, to) (inventory INV-73): each
+	// lapse falls in one span, so it is told once; device is the one device they are all on, "" when more.
+	Replaced func(ctx context.Context, from, to time.Time) (n int, device string, err error)
 }
 
 // ScheduleOwner is what notify registers with core/schedule: the daily summary, off until an administrator turns it on, 08:00 in the
@@ -100,6 +104,8 @@ type summaryOf struct {
 	tokens   int                  // tokens of the AI's research
 	exIssues int                  // new exposure issues with no CVE exploited in the wild
 	exPorts  int                  // new open ports found by external scans
+	replaced int                  // values people entered that a newer reading replaced
+	replDev  string               // the one device of replaced, "" when more
 }
 
 // heldIncident is an incident an alert trigger kept from every channel (unsent=trigger_off), as the summary names it.
@@ -114,7 +120,7 @@ type heldIncident struct {
 const summaryHeldLines = channel.MaxItems
 
 func (m summaryOf) empty() bool {
-	return len(m.ids) == 0 && m.heldN == 0 && m.updates == 0 && m.review == 0 && m.tokens == 0 && m.exIssues == 0 && m.exPorts == 0
+	return len(m.ids) == 0 && m.heldN == 0 && m.updates == 0 && m.review == 0 && m.tokens == 0 && m.exIssues == 0 && m.exPorts == 0 && m.replaced == 0
 }
 
 // RunSummary is the body of the summary job: each summary the schedule marked is taken (sending, so a crash cannot send it twice),
@@ -362,6 +368,11 @@ func (s *Service) buildSummary(ctx context.Context, from, to time.Time) (summary
 			return m, fmt.Errorf("notify: daily summary, external scans: %w", err)
 		}
 	}
+	if src.Replaced != nil {
+		if m.replaced, m.replDev, err = src.Replaced(ctx, from, to); err != nil {
+			return m, fmt.Errorf("notify: daily summary, replaced versions: %w", err)
+		}
+	}
 	if src.AITokens != nil {
 		if m.tokens, err = src.AITokens(ctx, from, to); err != nil {
 			return m, fmt.Errorf("notify: daily summary, AI tokens: %w", err)
@@ -486,9 +497,14 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 		title += ": what external scans found, nothing exploited in the wild"
 	case m.review > 0:
 		title += ": " + plural(m.review, "AI answer waits", "AI answers wait") + " for your review"
+	case m.replaced > 0:
+		title += ": " + replacedWords(m.replaced)
 	}
 	loc := s.loc(ctx)
 	what := []string{fmt.Sprintf("Since %s. Only findings exploited in the wild send an alert at once; this is the rest.", orgtime.Stamp(m.from, loc))}
+	if onlyReplaced(m) { // nothing of the findings or incidents to tell: no word about alerts
+		what = []string{fmt.Sprintf("Since %s.", orgtime.Stamp(m.from, loc))}
+	}
 	if m.heldOff > 0 {
 		what = append(what, fmt.Sprintf("%s exploited in the wild: vulnerability alerts are turned off in the alert settings.", plural(m.heldOff, "finding is", "findings are")))
 	}
@@ -508,6 +524,9 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 	if m.review > 0 {
 		what = append(what, plural(m.review, "new answer of your AI waits", "new answers of your AI wait")+" for your review in Findings.")
 	}
+	if m.replaced > 0 { // one line, never a notice of its own (inventory INV-73)
+		what = append(what, replacedLine(m))
+	}
 	if m.tokens > 0 {
 		what = append(what, fmt.Sprintf("Your AI used %s tokens researching CVEs.", groupDigits(m.tokens)))
 	}
@@ -521,6 +540,8 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 	case m.heldN > 0:
 		msg.Action = "Open Incidents, look at each one, and resolve the ones you know about."
 		msg.Link = s.link("/incidents?sent=no")
+	case onlyReplaced(m):
+		msg.Link = s.link(replacedPath(m.replDev)) // only the replaced versions to tell: the message opens where they are
 	}
 	for _, fid := range m.ids {
 		if len(msg.Items) == channel.MaxItems {
@@ -544,6 +565,37 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 	}
 	msg.More = len(m.ids) + m.heldN - len(msg.Items)
 	return msg, listed
+}
+
+// replacedWords says how many values people entered (a software version, or a device's OS) were replaced ("2 versions or OS people
+// entered were replaced by what the devices now report").
+func replacedWords(n int) string {
+	if n == 1 {
+		return "1 version or OS a person entered was replaced by what the device now reports"
+	}
+	return fmt.Sprintf("%d versions or OS people entered were replaced by what the devices now report", n)
+}
+
+// onlyReplaced says the summary tells nothing but the replaced values.
+func onlyReplaced(m summaryOf) bool {
+	return m.replaced > 0 && len(m.ids)+m.heldN+m.updates+m.exIssues+m.exPorts+m.review+m.tokens == 0
+}
+
+// replacedPath is the page of the replaced values: the device when they are all on one, else the devices list.
+func replacedPath(device string) string {
+	if device != "" {
+		return "/devices/" + url.PathEscape(device)
+	}
+	return "/devices"
+}
+
+// replacedLine is the summary's line of the replaced values. A message's text carries no link (the channels neutralise addresses in
+// it): the device page says each on its row, and the message opens there when the replaced values are all it tells (summaryMessage).
+func replacedLine(m summaryOf) string {
+	if m.replDev != "" {
+		return replacedWords(m.replaced) + ": its device page shows it on the row."
+	}
+	return replacedWords(m.replaced) + ": each device page shows them on the row."
 }
 
 // groupDigits writes n with a comma between thousands (140,000).

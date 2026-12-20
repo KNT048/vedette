@@ -269,6 +269,11 @@ func (s *Service) UseDetected(ctx context.Context, actor, id, field, detected st
 		if err := forgetKept(ctx, tx, id, field); err != nil {
 			return err
 		}
+		if field == "os" { // the person chose the OS the device reads: an open note of a replaced OS is answered (INV-73)
+			if err := endReplacedOS(ctx, tx, id, s.now()); err != nil {
+				return err
+			}
+		}
 		if _, err := s.RecomputeAsset(ctx, tx, id); err != nil {
 			return err
 		}

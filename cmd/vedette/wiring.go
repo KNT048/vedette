@@ -437,6 +437,10 @@ func findingsSoftware(s inventory.MatchSoftware) findings.Software {
 	if p := s.Platform; p != nil { // a person's answer about the line's system (inventory INV-60), while its evidence holds
 		out.Platform = findings.PlatformSaid{Is: p.Is, Not: p.Not, By: p.By, On: p.Day}
 	}
+	if r := s.Replaced; r != nil { // a person's value a newer reading replaced (inventory INV-73)
+		at, _ := time.Parse(time.RFC3339Nano, r.At)
+		out.Replaced = &findings.Replaced{Entered: r.Entered, EnteredBy: r.EnteredBy, Reads: r.Reads, Source: r.Source, At: at}
+	}
 	if t, err := time.Parse(time.RFC3339Nano, s.MarkedAt); err == nil {
 		out.MarkedAt = t
 	}

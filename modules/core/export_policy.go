@@ -153,6 +153,8 @@ var exportPolicy = map[string]tablePolicy{
 	"inv_software_reading":   {export: "software_id source instance display version pkg_version pkg_source packaged cpe confidence set_by first_seen seen_at addr_id item_vendor item_product item_version item_kev item_instance", json: "pkg_meta"},
 	"inv_catalogue_pass":     {export: "id revision target after updated_at"},                                                      // the product catalogue the stored lines were identified under
 	"inv_software_event":     {export: "id asset_id software_id product_key display ts kind from_version to_version source actor"}, // the history of a software line
+	// a person's value a newer reading replaced (INV-73)
+	"inv_replaced":           {export: "id asset_id software_id field display entered entered_by entered_at reads source ts dismissed_at dismissed_by"},
 	"inv_source":             {export: "source first_seen"},
 	"inv_detected_keep":      {export: "asset_id field detected kept_at kept_by"},                                                      // detected values a person chose not to switch to
 	"inv_separate":           {export: "a b decided_by decided_at"},                                                                    // pairs a person kept separate

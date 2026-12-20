@@ -305,6 +305,7 @@ var operationRolesSession = map[string][]string{
 	InventoryPostInventoryDevicesIDIgnoreOperation:                   []string{},
 	InventoryPostInventoryDevicesIDKeepSeparateOperation:             []string{},
 	InventoryPostInventoryDevicesIDMergeOperation:                    []string{},
+	InventoryPostInventoryDevicesIDReplacedRidDismissOperation:       []string{},
 	InventoryPostInventoryDevicesIDSoftwareOperation:                 []string{},
 	InventoryPostInventoryDevicesIDSplitOperation:                    []string{},
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissOperation:   []string{},

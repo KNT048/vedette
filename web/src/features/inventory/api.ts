@@ -188,6 +188,11 @@ export function useDeviceAction(id: string) {
     notInstalled: useMutation({ mutationFn: (sid: string) => api.patch<WithOutcome>(`${base}/software/${encodeURIComponent(sid)}`, { not_installed: true }).then(follow), onSuccess: inv }),
   }
 }
+/** INV-73: hide the note of a value a person entered that a newer reading replaced, for good (one hook per note, not per row). */
+export function useDismissReplaced(id: string) {
+  const inv = useInvalidate(id)
+  return useMutation({ mutationFn: (rid: string) => api.post(`/inventory/devices/${encodeURIComponent(id)}/replaced/${encodeURIComponent(rid)}/dismiss`), onSuccess: inv })
+}
 /** Turn the network scan or the SNMP reads of one device on or off (admin); the answer is both, the default resolved. */
 export function useDeviceSources(id: string) {
   const inv = useInvalidate(id)

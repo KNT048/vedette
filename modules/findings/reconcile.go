@@ -130,6 +130,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 				if v, known := byCVE[x.CVE]; known {
 					resolve(&d, a, lines, v)
 				}
+				d.Replaced = replacedNote(a, lines[storedLine(x.SoftwareID)].sw) // a newer reading replaced a person's version (INV-6d)
 				if ok && s.rates() {
 					d.Urgency = 0 // the urgency pass that follows rates and tells an existing finding's rise (Tell), not the match
 				}
@@ -175,6 +176,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		}
 		seen[k] = true
 		d := dets[k]
+		d.Replaced = replacedNote(a, lines[d.SoftwareID].sw)
 		f, ok := byKey[k]
 		if !ok {
 			cve, _, _ := strings.Cut(k, "\x1f")
@@ -271,6 +273,9 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			// nothing else here opens it: it is decided again, and the current reading does not support it
 			how, note = goneHow{via: ViaDataCorrected}, staleDecisionNote
 			g = gateStaleDecision(a.ID, f)
+		}
+		if how.via == ViaVersionMoved { // the version moved because a newer reading replaced a person's version: the close says so (INV-6d)
+			note = withNote(replacedNote(a, lines[f.SoftwareID].sw), note)
 		}
 		if !g.closes() && g.why == "" && how.via == ViaVersionMoved { // held after an update: say what the device runs now and why
 			g.why = movedWhy(clean(lines[f.SoftwareID].sw.Display), how, byCVE[f.CVE], GateCause(cmp.Or(g.cause, string(CauseNoProof))))

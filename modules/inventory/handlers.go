@@ -406,6 +406,18 @@ func (h *Handlers) InventoryPostInventoryDevicesIDDiffersFieldKeep(ctx context.C
 	return &oas.InventoryPostInventoryDevicesIDDiffersFieldKeepOK{Ok: true}, nil
 }
 
+// InventoryPostInventoryDevicesIDReplacedRidDismiss implements POST /inventory/devices/{id}/replaced/{rid}/dismiss (operator).
+func (h *Handlers) InventoryPostInventoryDevicesIDReplacedRidDismiss(ctx context.Context, params oas.InventoryPostInventoryDevicesIDReplacedRidDismissParams) (*oas.InventoryPostInventoryDevicesIDReplacedRidDismissOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.DismissReplaced(ctx, who, params.ID, params.Rid); err != nil {
+		return nil, fail(err)
+	}
+	return &oas.InventoryPostInventoryDevicesIDReplacedRidDismissOK{Ok: true}, nil
+}
+
 // InventoryPostInventoryDevicesIDSuggestionsKindDismiss implements POST /inventory/devices/{id}/suggestions/{kind}/dismiss (operator).
 func (h *Handlers) InventoryPostInventoryDevicesIDSuggestionsKindDismiss(ctx context.Context, params oas.InventoryPostInventoryDevicesIDSuggestionsKindDismissParams) (*oas.InventoryPostInventoryDevicesIDSuggestionsKindDismissOK, error) {
 	who, err := actor(ctx)

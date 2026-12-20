@@ -130,7 +130,7 @@ func osNewer(reading, person string) bool {
 // correction was set: the same rule as for software, with the history saying so. It reports whether the correction lapsed; the caller
 // folds the observations again.
 func (s *Service) lapseOS(ctx context.Context, tx *sql.Tx, assetID string) (bool, error) {
-	person, setAt, _, ok, err := manualOS(ctx, tx, assetID)
+	person, setAt, setBy, ok, err := manualOS(ctx, tx, assetID)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -172,8 +172,20 @@ func (s *Service) lapseOS(ctx context.Context, tx *sql.Tx, assetID string) (bool
 	if newest == "" {
 		return false, nil
 	}
+	// the line of the stated OS that holds the person's OS as its entry (syncStatedOS), when there is one: the note keeps it, so the
+	// findings of that line the next match opens or closes say why (findings INV-6d); the page still says it at the OS only
+	var line sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT min(r.software_id) FROM inv_software_reading r JOIN inv_software w ON w.id = r.software_id
+		WHERE w.asset_id = ? AND r.source = 'manual' AND r.instance = ?`, assetID, instanceOS).Scan(&line); err != nil {
+		return false, fmt.Errorf("inventory: read the line of the corrected OS: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_observation WHERE asset_id = ? AND field = 'os' AND source = 'manual'`, assetID); err != nil {
 		return false, fmt.Errorf("inventory: lapse the corrected OS: %w", err)
+	}
+	// the person is told once, at the device's OS (INV-73)
+	if err := recordReplaced(ctx, tx, replacedRow{assetID: assetID, softwareID: line.String, field: replacedOS, display: person, entered: person, enteredBy: setBy, enteredAt: setAt,
+		reads: newest, source: from, at: s.now()}); err != nil {
+		return false, err
 	}
 	return true, s.auditTx(ctx, tx, systemActor, "inventory.os_correction_lapsed", deviceName(ctx, tx, assetID), person+" → "+newest+" ("+from+")")
 }

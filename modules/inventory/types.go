@@ -368,6 +368,8 @@ type DetailAsset struct {
 	Software []SoftwareLine `json:"software"`
 	// OSCorrection is the OS a person set (INV-41), with what the sources read now; absent when none.
 	OSCorrection *OSCorrection `json:"os_correction,omitempty"`
+	// OSReplaced is the OS a person set that a newer reading replaced, said once for 30 days (INV-73); absent when none.
+	OSReplaced *Replaced `json:"os_replaced,omitempty"`
 }
 
 // ObservationRow is one observation of a device detail (contract.ts Observation).

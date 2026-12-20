@@ -187340,6 +187340,9 @@ type InventoryGetInventoryDevicesIDOKAsset struct {
 	Os     NilInventoryGetInventoryDevicesIDOKAssetOs  `json:"os"`
 	// The OS a person set (PATCH os, INV-41); absent when none: os is then what the sources read.
 	OsCorrection OptInventoryGetInventoryDevicesIDOKAssetOsCorrection `json:"os_correction"`
+	// INV-73: the OS a person set that a newer reading replaced (the device's agent or SNMP, or the OS it
+	// states), within 30 days of that; absent when none, when the person hid the note or set an OS again.
+	OsReplaced OptInventoryGetInventoryDevicesIDOKAssetOsReplaced `json:"os_replaced"`
 	// The MAC is a private (randomised) address the device picks for itself and changes (locally
 	// administered, not a stable virtual prefix such as QEMU/KVM, Docker or VirtualBox).
 	PrivateMAC bool `json:"private_mac"`
@@ -187473,6 +187476,11 @@ func (s *InventoryGetInventoryDevicesIDOKAsset) GetOs() NilInventoryGetInventory
 // GetOsCorrection returns the value of OsCorrection.
 func (s *InventoryGetInventoryDevicesIDOKAsset) GetOsCorrection() OptInventoryGetInventoryDevicesIDOKAssetOsCorrection {
 	return s.OsCorrection
+}
+
+// GetOsReplaced returns the value of OsReplaced.
+func (s *InventoryGetInventoryDevicesIDOKAsset) GetOsReplaced() OptInventoryGetInventoryDevicesIDOKAssetOsReplaced {
+	return s.OsReplaced
 }
 
 // GetPrivateMAC returns the value of PrivateMAC.
@@ -187628,6 +187636,11 @@ func (s *InventoryGetInventoryDevicesIDOKAsset) SetOs(val NilInventoryGetInvento
 // SetOsCorrection sets the value of OsCorrection.
 func (s *InventoryGetInventoryDevicesIDOKAsset) SetOsCorrection(val OptInventoryGetInventoryDevicesIDOKAssetOsCorrection) {
 	s.OsCorrection = val
+}
+
+// SetOsReplaced sets the value of OsReplaced.
+func (s *InventoryGetInventoryDevicesIDOKAsset) SetOsReplaced(val OptInventoryGetInventoryDevicesIDOKAssetOsReplaced) {
+	s.OsReplaced = val
 }
 
 // SetPrivateMAC sets the value of PrivateMAC.
@@ -190418,6 +190431,95 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSource) Unmars
 	}
 }
 
+// INV-73: the OS a person set that a newer reading replaced (the device's agent or SNMP, or the OS it
+// states), within 30 days of that; absent when none, when the person hid the note or set an OS again.
+type InventoryGetInventoryDevicesIDOKAssetOsReplaced struct {
+	// When it was replaced.
+	At time.Time `json:"at"`
+	// What the person gave: a version ("7.2.5", "10.2p1 (1:10.2p1-2)") or an OS ("Alpine Linux 3.20").
+	Entered string `json:"entered"`
+	// When they gave it.
+	EnteredAt time.Time `json:"entered_at"`
+	// Who gave it (email); "" when not known.
+	EnteredBy string `json:"entered_by"`
+	// The key of Dismiss: POST /inventory/devices/{id}/replaced/{rid}/dismiss.
+	ID string `json:"id"`
+	// The newer release that replaced it, as the source reads it.
+	Reads string `json:"reads"`
+	// The class of the source that reads it: agent, snmp, nmap, scan or passive.
+	Source string `json:"source"`
+}
+
+// GetAt returns the value of At.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) GetAt() time.Time {
+	return s.At
+}
+
+// GetEntered returns the value of Entered.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) GetEntered() string {
+	return s.Entered
+}
+
+// GetEnteredAt returns the value of EnteredAt.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) GetEnteredAt() time.Time {
+	return s.EnteredAt
+}
+
+// GetEnteredBy returns the value of EnteredBy.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) GetEnteredBy() string {
+	return s.EnteredBy
+}
+
+// GetID returns the value of ID.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) GetID() string {
+	return s.ID
+}
+
+// GetReads returns the value of Reads.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) GetReads() string {
+	return s.Reads
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) GetSource() string {
+	return s.Source
+}
+
+// SetAt sets the value of At.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetEntered sets the value of Entered.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) SetEntered(val string) {
+	s.Entered = val
+}
+
+// SetEnteredAt sets the value of EnteredAt.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) SetEnteredAt(val time.Time) {
+	s.EnteredAt = val
+}
+
+// SetEnteredBy sets the value of EnteredBy.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) SetEnteredBy(val string) {
+	s.EnteredBy = val
+}
+
+// SetID sets the value of ID.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) SetID(val string) {
+	s.ID = val
+}
+
+// SetReads sets the value of Reads.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) SetReads(val string) {
+	s.Reads = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAssetOsReplaced) SetSource(val string) {
+	s.Source = val
+}
+
 type InventoryGetInventoryDevicesIDOKAssetOsSource string
 
 const (
@@ -191094,6 +191196,10 @@ type InventoryGetInventoryDevicesIDOKAssetSoftwareItem struct {
 	// {platform: {}}.
 	Platform OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform `json:"platform"`
 	Product  string                                                       `json:"product"`
+	// INV-73: the version a person gave the line that a newer reading replaced, within 30 days of that;
+	// absent when none, when the person hid the note or gave the line a value again (an entry, "not
+	// installed"). One note per lapse: a source reading the line again adds none.
+	Replaced OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced `json:"replaced"`
 	// When the source of the value last read it.
 	SeenAt time.Time `json:"seen_at"`
 	// Who entered the value, when it is a person's entry (source manual); "" otherwise.
@@ -191191,6 +191297,11 @@ func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) GetPlatform() OptInv
 // GetProduct returns the value of Product.
 func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) GetProduct() string {
 	return s.Product
+}
+
+// GetReplaced returns the value of Replaced.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) GetReplaced() OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced {
+	return s.Replaced
 }
 
 // GetSeenAt returns the value of SeenAt.
@@ -191306,6 +191417,11 @@ func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) SetPlatform(val OptI
 // SetProduct sets the value of Product.
 func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) SetProduct(val string) {
 	s.Product = val
+}
+
+// SetReplaced sets the value of Replaced.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItem) SetReplaced(val OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) {
+	s.Replaced = val
 }
 
 // SetSeenAt sets the value of SeenAt.
@@ -191876,6 +191992,96 @@ func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) SetIs(val Op
 // SetNotOn sets the value of NotOn.
 func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) SetNotOn(val []string) {
 	s.NotOn = val
+}
+
+// INV-73: the version a person gave the line that a newer reading replaced, within 30 days of that;
+// absent when none, when the person hid the note or gave the line a value again (an entry, "not
+// installed"). One note per lapse: a source reading the line again adds none.
+type InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced struct {
+	// When it was replaced.
+	At time.Time `json:"at"`
+	// What the person gave: a version ("7.2.5", "10.2p1 (1:10.2p1-2)") or an OS ("Alpine Linux 3.20").
+	Entered string `json:"entered"`
+	// When they gave it.
+	EnteredAt time.Time `json:"entered_at"`
+	// Who gave it (email); "" when not known.
+	EnteredBy string `json:"entered_by"`
+	// The key of Dismiss: POST /inventory/devices/{id}/replaced/{rid}/dismiss.
+	ID string `json:"id"`
+	// The newer release that replaced it, as the source reads it.
+	Reads string `json:"reads"`
+	// The class of the source that reads it: agent, snmp, nmap, scan or passive.
+	Source string `json:"source"`
+}
+
+// GetAt returns the value of At.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) GetAt() time.Time {
+	return s.At
+}
+
+// GetEntered returns the value of Entered.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) GetEntered() string {
+	return s.Entered
+}
+
+// GetEnteredAt returns the value of EnteredAt.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) GetEnteredAt() time.Time {
+	return s.EnteredAt
+}
+
+// GetEnteredBy returns the value of EnteredBy.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) GetEnteredBy() string {
+	return s.EnteredBy
+}
+
+// GetID returns the value of ID.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) GetID() string {
+	return s.ID
+}
+
+// GetReads returns the value of Reads.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) GetReads() string {
+	return s.Reads
+}
+
+// GetSource returns the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) GetSource() string {
+	return s.Source
+}
+
+// SetAt sets the value of At.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetEntered sets the value of Entered.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) SetEntered(val string) {
+	s.Entered = val
+}
+
+// SetEnteredAt sets the value of EnteredAt.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) SetEnteredAt(val time.Time) {
+	s.EnteredAt = val
+}
+
+// SetEnteredBy sets the value of EnteredBy.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) SetEnteredBy(val string) {
+	s.EnteredBy = val
+}
+
+// SetID sets the value of ID.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) SetID(val string) {
+	s.ID = val
+}
+
+// SetReads sets the value of Reads.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) SetReads(val string) {
+	s.Reads = val
+}
+
+// SetSource sets the value of Source.
+func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) SetSource(val string) {
+	s.Source = val
 }
 
 type InventoryGetInventoryDevicesIDOKAssetSoftwareItemSource string
@@ -210545,6 +210751,20 @@ func (s *InventoryPostInventoryDevicesIDMergeReqFieldsKind) UnmarshalText(data [
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type InventoryPostInventoryDevicesIDReplacedRidDismissOK struct {
+	Ok bool `json:"ok"`
+}
+
+// GetOk returns the value of Ok.
+func (s *InventoryPostInventoryDevicesIDReplacedRidDismissOK) GetOk() bool {
+	return s.Ok
+}
+
+// SetOk sets the value of Ok.
+func (s *InventoryPostInventoryDevicesIDReplacedRidDismissOK) SetOk(val bool) {
+	s.Ok = val
 }
 
 type InventoryPostInventoryDevicesIDSoftwareCreated struct {
@@ -271729,6 +271949,52 @@ func (o OptInventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedBasis) Or(d 
 	return d
 }
 
+// NewOptInventoryGetInventoryDevicesIDOKAssetOsReplaced returns new OptInventoryGetInventoryDevicesIDOKAssetOsReplaced with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAssetOsReplaced(v InventoryGetInventoryDevicesIDOKAssetOsReplaced) OptInventoryGetInventoryDevicesIDOKAssetOsReplaced {
+	return OptInventoryGetInventoryDevicesIDOKAssetOsReplaced{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAssetOsReplaced is optional InventoryGetInventoryDevicesIDOKAssetOsReplaced.
+type OptInventoryGetInventoryDevicesIDOKAssetOsReplaced struct {
+	Value InventoryGetInventoryDevicesIDOKAssetOsReplaced
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAssetOsReplaced was set.
+func (o OptInventoryGetInventoryDevicesIDOKAssetOsReplaced) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAssetOsReplaced) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAssetOsReplaced
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAssetOsReplaced) SetTo(v InventoryGetInventoryDevicesIDOKAssetOsReplaced) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAssetOsReplaced) Get() (v InventoryGetInventoryDevicesIDOKAssetOsReplaced, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAssetOsReplaced) Or(d InventoryGetInventoryDevicesIDOKAssetOsReplaced) InventoryGetInventoryDevicesIDOKAssetOsReplaced {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInventoryGetInventoryDevicesIDOKAssetScanScope returns new OptInventoryGetInventoryDevicesIDOKAssetScanScope with value set to v.
 func NewOptInventoryGetInventoryDevicesIDOKAssetScanScope(v InventoryGetInventoryDevicesIDOKAssetScanScope) OptInventoryGetInventoryDevicesIDOKAssetScanScope {
 	return OptInventoryGetInventoryDevicesIDOKAssetScanScope{
@@ -271907,6 +272173,52 @@ func (o OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) Get() (v I
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) Or(d InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform) InventoryGetInventoryDevicesIDOKAssetSoftwareItemPlatform {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced returns new OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced with value set to v.
+func NewOptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced(v InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced {
+	return OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced is optional InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced.
+type OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced struct {
+	Value InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced was set.
+func (o OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) Reset() {
+	var v InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) SetTo(v InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) Get() (v InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) Or(d InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced) InventoryGetInventoryDevicesIDOKAssetSoftwareItemReplaced {
 	if v, ok := o.Get(); ok {
 		return v
 	}

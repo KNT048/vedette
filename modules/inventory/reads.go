@@ -535,6 +535,14 @@ func (s *Service) Detail(ctx context.Context, id string) (Detail, error) {
 	if err != nil {
 		return Detail{}, err
 	}
+	// a value a person entered that a newer reading replaced, said once where they look (INV-73)
+	lineNotes, osNote, err := replacedNotes(ctx, db, id, s.clock(), lines, osc != nil)
+	if err != nil {
+		return Detail{}, err
+	}
+	for i := range lines {
+		lines[i].Replaced = lineNotes[lines[i].ID]
+	}
 	return Detail{
 		Suggestions:     suggestions,
 		Agent:           agent && s.agentsOn(),
@@ -542,7 +550,7 @@ func (s *Service) Detail(ctx context.Context, id string) (Detail, error) {
 		DetectedDiffers: differs,
 		ManualAt:        manualAt,
 		PossibleSame:    same,
-		Asset:           DetailAsset{AssetCore: d.AssetCore, Software: lines, OSCorrection: osc},
+		Asset:           DetailAsset{AssetCore: d.AssetCore, Software: lines, OSCorrection: osc, OSReplaced: osNote},
 		Suspicious:      d.Suspicious,
 		FindingsCount:   d.FindingsCount,
 		Observations:    list,

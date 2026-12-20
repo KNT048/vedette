@@ -1,6 +1,7 @@
 package feeds
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -383,5 +384,173 @@ func TestLanes_AFeedTurnedOnOrGivenAKeyIsPulledAtOnce(t *testing.T) {
 	}
 	if _, asked := e.svc.requestFor("vulncheck-kev"); asked || len(w.all()) != 3 {
 		t.Fatalf("removing the key asked for a pull (woke %v)", w.all())
+	}
+}
+
+// loadedNow marks feeds as having ended a good pull at the env's clock.
+func (e *env) loadedNow(ids ...string) {
+	e.t.Helper()
+	for _, id := range ids {
+		write(e.t, e.db, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(e.t.Context(), `UPDATE feeds_source SET last_success = ?, last_fetch = ?, status = 'ok', failures = 0 WHERE id = ?`,
+				store.FormatTS(e.clock()), store.FormatTS(e.clock()), id)
+			return err
+		})
+	}
+}
+
+// heavyPick is the feed the heavy lane pulls next in run.
+func (e *env) heavyPick(run *laneRun) candidate {
+	e.t.Helper()
+	c, ok, err := e.svc.nextPull(e.t.Context(), true, run)
+	if err != nil || !ok {
+		e.t.Fatalf("no heavy pull: %v", err)
+	}
+	return c
+}
+
+// A source the first load still waits for goes first in the heavy lane, and when its pull paused it goes on at once, not after
+// nvd-fix-history and the CVE Program's whole list (on a new box those took about 20 minutes while the devices waited); a pull that
+// ended within resumeAfter goes on resumeAfter after its end, still first, at most maxQuickResumes times a run; a feed someone asked
+// for goes before a resume; and the feeds nobody waits for get their turn after waitedHold.
+func TestLanes_AWaitedSourceGoesOnBeforeTheOtherHeavyFeeds(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	e.only(nvdFeedID, recentFeedID, fixHistoryFeedID, cveOrgFeedID)
+	e.loadedNow(nvdFeedID, cveOrgFeedID) // the CVE Program's records by ID are in; its whole list still loads (due, nobody waits)
+	t0 := e.clock()
+
+	run := newLaneRun()
+	if c := e.heavyPick(run); c.row.ID != recentFeedID || c.resume {
+		t.Fatalf("first pick %s (resume %v)", c.row.ID, c.resume)
+	}
+	run.done[recentFeedID] = laneTurn{start: t0, end: t0.Add(pullBudget)} // NVD's copy took the whole budget: paused
+	e.setNow(t0.Add(pullBudget))
+	if c := e.heavyPick(run); c.row.ID != recentFeedID || !c.resume {
+		t.Fatalf("after the pause: %s (resume %v), want nvd-recent at once", c.row.ID, c.resume)
+	}
+
+	// a pull that ended within resumeAfter waited for something (nvd-kev pulled by the other lane): spaced, still before the others
+	quick := newLaneRun()
+	quick.done[recentFeedID] = laneTurn{start: t0, end: t0.Add(resumeAfter - time.Second)}
+	if c := e.heavyPick(quick); c.row.ID != recentFeedID || !c.resume || !c.after.Equal(t0.Add(2*resumeAfter-time.Second)) {
+		t.Fatalf("after a quick pull: %s (resume %v, after %v)", c.row.ID, c.resume, c.after)
+	}
+	quick.quick = maxQuickResumes // a run that went on at once that often: whatever the clock, the next feed goes
+	if c := e.heavyPick(quick); c.row.ID != fixHistoryFeedID {
+		t.Fatalf("after %d quick pulls: %s, want %s", maxQuickResumes, c.row.ID, fixHistoryFeedID)
+	}
+
+	// a feed someone asked for (Fetch all) goes before a resume
+	e.svc.request(fixHistoryFeedID, false)
+	if c := e.heavyPick(run); c.row.ID != fixHistoryFeedID || c.resume {
+		t.Fatalf("asked for: %s (resume %v), want %s", c.row.ID, c.resume, fixHistoryFeedID)
+	}
+	e.svc.clearRequest(fixHistoryFeedID, e.clock(), false)
+
+	// no starvation: the waited-for source goes on until the run has resumed it for waitedHold, then the others get their turn
+	held := run.resumingSince
+	if !held.Equal(t0.Add(pullBudget)) {
+		t.Fatalf("held since %v", held)
+	}
+	e.setNow(held.Add(waitedHold - time.Second))
+	run.done[recentFeedID] = laneTurn{start: e.clock().Add(-pullBudget), end: e.clock()}
+	if c := e.heavyPick(run); c.row.ID != recentFeedID {
+		t.Fatalf("within the hold: %s", c.row.ID)
+	}
+	e.setNow(held.Add(waitedHold))
+	run.done[recentFeedID] = laneTurn{start: e.clock().Add(-pullBudget), end: e.clock()}
+	if c := e.heavyPick(run); c.row.ID != fixHistoryFeedID {
+		t.Fatalf("past the hold: %s, want %s", c.row.ID, fixHistoryFeedID)
+	}
+	run.done[fixHistoryFeedID] = laneTurn{start: e.clock(), end: e.clock().Add(pullBudget)}
+	if c := e.heavyPick(run); c.row.ID != cveOrgFeedID {
+		t.Fatalf("then: %s, want %s", c.row.ID, cveOrgFeedID)
+	}
+	run.done[cveOrgFeedID] = laneTurn{start: e.clock(), end: e.clock().Add(pullBudget)}
+	if c, ok, err := e.svc.nextPull(t.Context(), true, run); err != nil || ok {
+		t.Fatalf("the run goes on with %s (%v): each feed had its turn", c.row.ID, err)
+	}
+	// the next run puts the waited-for source first again
+	if c := e.heavyPick(newLaneRun()); c.row.ID != recentFeedID {
+		t.Fatalf("the next run starts with %s", c.row.ID)
+	}
+
+	// loaded: nvd-recent is waited for no more, so a pull of it in this run is its last
+	e.loadedNow(recentFeedID)
+	done := newLaneRun()
+	done.done[recentFeedID] = laneTurn{start: e.clock().Add(-pullBudget), end: e.clock()}
+	if c := e.heavyPick(done); c.row.ID != fixHistoryFeedID {
+		t.Fatalf("after the first load: %s, want %s", c.row.ID, fixHistoryFeedID)
+	}
+}
+
+// While the older-CVE fill is owed, the CVE Program's pull that reads it (its record read first) goes before nvd-fix-history and
+// goes on at once after a pull that stopped on its budget: on an updated box each of its pulls waited 6 to 10 minutes behind it.
+func TestLanes_AnOwedFillGoesBeforeTheFixHistory(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	e.only(recentFeedID, fixHistoryFeedID, cveOrgFeedID)
+	e.loadedNow(recentFeedID, cveOrgFeedID) // the first load is over; nvd-fix-history has its changes to read (due)
+	ctx := t.Context()
+	records := recordCursorURL(e.feed(cveOrgFeedID).URL)
+	write(t, e.db, func(tx *sql.Tx) error { // the whole list read once with this reader: only the fill makes the records owed
+		now := e.clock()
+		return saveNVDCursor(ctx, tx, selectorRecord, recentCursor{URL: records, Mode: modeDone,
+			From: now.Add(-24 * time.Hour), To: now, Until: now})
+	})
+	pick := func(run *laneRun) string { t.Helper(); return e.heavyPick(run).row.ID }
+
+	run := newLaneRun()
+	run.done[recentFeedID] = laneTurn{start: e.clock(), end: e.clock()}
+	if got := pick(run); got != fixHistoryFeedID { // no pass has counted the devices: no fill is owed, the plain order
+		t.Fatalf("without a fill owed: %s", got)
+	}
+	e.svc.Reach = func(context.Context) (Reach, bool, error) {
+		return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil
+	}
+	if got := pick(run); got != cveOrgFeedID {
+		t.Fatalf("a fill owed: %s, want %s first", got, cveOrgFeedID)
+	}
+	run.done[cveOrgFeedID] = laneTurn{start: e.clock(), end: e.clock().Add(pullBudget)}
+	e.setNow(e.clock().Add(pullBudget))
+	write(t, e.db, func(tx *sql.Tx) error { // the pull started the fill (recordsOldTier): it reads the list, half way when it stopped
+		now := e.clock()
+		day := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
+		if err := saveNVDCursor(ctx, tx, selectorRecord, recentCursor{URL: records, Mode: modeFill,
+			From: day, To: day, Until: day}); err != nil {
+			return err
+		}
+		return saveNVDCursor(ctx, tx, selectorOldTier, recentCursor{URL: "old", Mode: modeFill, From: now, To: now, Until: now})
+	})
+	if c := e.heavyPick(run); c.row.ID != cveOrgFeedID || !c.resume {
+		t.Fatalf("the fill's read paused: %s (resume %v), want %s at once", c.row.ID, c.resume, cveOrgFeedID)
+	}
+	write(t, e.db, func(tx *sql.Tx) error { // the list is read: the fill reads NVD's copy, cve-org's pull waits its schedule again
+		now := e.clock()
+		return saveNVDCursor(ctx, tx, selectorOldTier, recentCursor{URL: "old", Mode: modeWalk, From: now, To: now, Until: now})
+	})
+	if waited := e.svc.waitedFor(ctx, e.clock()); !waited[recentFeedID] || waited[cveOrgFeedID] {
+		t.Fatalf("the fill at NVD's copy: waited for %v", waited)
+	}
+}
+
+// Each turn of a lane records when its pull started and ended: the resume of a waited-for feed reads how long its pull ran.
+func TestLanes_ATurnRecordsWhenItsPullEnded(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only("et-open")
+	e.mirror("et-open", o.url("/et.txt"))
+	o.serve("/et.txt", func(w http.ResponseWriter, _ *http.Request) {
+		e.setNow(e.clock().Add(3 * time.Minute)) // the list takes a while
+		_, _ = fmt.Fprint(w, "185.220.101.47\n")
+	})
+	start := e.clock()
+	run := newLaneRun()
+	if err := e.svc.runTurns(t.Context(), false, run); err != nil {
+		t.Fatal(err)
+	}
+	if got := run.done["et-open"]; !got.start.Equal(start) || !got.end.Equal(start.Add(3*time.Minute)) {
+		t.Fatalf("turn %+v, want %v to %v", got, start, start.Add(3*time.Minute))
 	}
 }

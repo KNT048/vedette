@@ -27,6 +27,16 @@ keeps (usually no download: only records without a usable copy make it read the 
 nothing waits for it, and matching goes on with the rows stored so far. Keep it whole (feeds INV-68): ranges an older reader stored
 can be wrong, and guessing which records a new rule changes leaves some of them wrong.
 
+The heavy pull lane (`modules/feeds/lanes.go`) pulls a source the load waits for before nvd-fix-history and the CVE Program's whole
+list, and when its pull pauses on its 10-minute budget it goes on at once, not after those feeds. On a new box the copy of NVD's
+data (below) takes about the whole first pull of `nvd-recent`; its catch-up with NVD's API runs right after it. The same holds for
+the older-CVE fill: while it is owed, the CVE Program's pull that reads it goes before nvd-fix-history. The other heavy feeds wait at
+most about an hour in one run of the lane before they get their turn (feeds INV-44).
+
+A whole-list read that is not a re-read of every record keeps the records the box read after the list's midnight as they are. When
+an older reader read one of them (an update), it is read again from its copy at the end of that read: each stored record counts by
+its own reader, not by the cursor (feeds INV-68).
+
 A box updated from an earlier release counts as loaded at once when it has held the CISA list and the `nvd-kev` records for more
 than a day. Once the data has loaded, a row in `feeds_data_loaded` records it for good. A source switched on later, a reset pull
 state or a failing pull never sends the box back to waiting.
@@ -40,8 +50,8 @@ source the box gave up on, or one turned on after the first load, is listed unde
 
 `nvd-recent` holds most of the records the first load waits for (NVD's CVEs of the last 12 months). A new box reads them from the
 copy of NVD's data that fkie-cad/nvd-json-data-feeds publishes on GitHub (`modules/feeds/nvd_mirror.go`): one 120 MB download
-(`CVE-all.json.xz`, about 450,000 records) instead of about 330 requests of NVD's API. On the test installs a fresh box with the copy
-went from start to checked devices in about 13 minutes.
+(`CVE-all.json.xz`, about 450,000 records) instead of about 330 requests of NVD's API. On the test installs the copy was loaded
+about 13 minutes after the start of a fresh box; the catch-up with NVD's API after it took about 5 more minutes.
 
 The copy is a third party's file, so the box checks it before it writes anything:
 

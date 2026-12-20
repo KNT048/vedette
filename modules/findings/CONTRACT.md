@@ -963,7 +963,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `fnd_identity` serves every device. A line a first-match check linked (P-9f, `Linked`) is not asked (`unlinkedOf`): the link is the
   AI's answer for the line. The two jobs start side by side after a pass, so each takes a line's name before its call and leaves a name
   the other holds or answered since its run began (`aiLines`, `identityTake`, `firstTake`): one AI answer per line, whichever job asks
-  first (`TestFirstOnce_*`). It is asked once per input (`identityPrint`: the products a person rejected for the name, and whether the
+  first (`TestFirstOnce_*`). A line that has both a first-match link of its product and this name's answer (another line of the name,
+  such as an agent's program list, was asked; or a box stored both) is matched under the older of the two (`linkFirst`; the identity
+  feed's product never wins over a link), so a later answer never takes a line's product away and the match and the device page agree
+  (`TestFirstOnce_ALaterIdentificationOfTheSameNameKeepsTheLink`, `TestFirstOnce_ABoxWithBothAnswersKeepsTheOlder`). It is asked once per input (`identityPrint`: the products a person rejected for the name, and whether the
   catalogue still offers the product an answer named); the catalogue's candidates moving and the answer's age ask nothing (a
   candidate-set print moved for 12.6 % of a test box's names in 30 days of catalogue change, over the 5 % gate). A call that fails
   after it was sent leaves its names to the ledger's wait (an answer out of format: each name alone once more a day later; a call a
@@ -1025,7 +1028,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   exploited CVE, end to end).
 - **P-9f A stated line whose first match found no CVE gets one AI check** (`firstmatch.go`). After a match pass, every line a device
   or a person states (not an agent's program list, not a distribution's package, not a guess, not a Windows release; a version the
-  device or a person gave; no product a package's metadata or another box's AI chose) with no open finding and no unanswered question on it
+  device or a person gave; no product a package's metadata, a person's confirmation, another box's AI or a `family` answer chose) with no open finding and no unanswered question on it
   (`silentLines`, at most 3 a device) is asked about (`AutoFirstMatch`, the same switch, readiness and identification share of the daily
   reads as P-9) once per product and release line (`firstKey`: `productKey` and `releaseLine`, shared by every device with the pair;
   ai ledger kind `first-match`, one print, so a pass, a restart or a feed update never asks again and a new version is one more
@@ -1043,7 +1046,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   its spelling; `not_held`; `other_product`, dropped): the AI never opens a finding itself, the normal match decides and what it cannot
   goes to the research. `GET /findings/devices/{id}/first-match` (viewer) says per silent line: `waiting` (only while an AI can run),
   `failed`, or the outcome with the name and the CVEs; a silent line the identification of software placed (up to 3 a device besides
-  the 3 asked about) says `linked` with the product it chose and when, once, whichever job answered
+  the 3 asked about) says `linked` with the product it chose and when, once, whichever job answered, only when NVD's CPE dictionary has
+  that product (`placedName`: a CVE record's product key or an exploited-list name is never called NVD's; such a line is not shown)
   (`TestFirstOnce_AnIdentificationIsTheFirstMatchAnswer`, `TestFirstOnce_TheLinkStaysOnThePageAndANewVersionIsOneCall`). A line with no answer says from the ai ledger and the read budget
   (`firstPending`, `firstGateOf`) `asking` while a call runs, else why its last call failed (`why`: the provider refused the request,
   out of format, unusable, a hook, hooks late, the box's repeat limit (nothing sent), the provider failed: `firstWhyOf`,

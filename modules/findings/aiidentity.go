@@ -348,9 +348,11 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 			}
 			continue // its metadata names its product: the AI is not asked about it
 		}
-		if p := ids.aiProductOf(sws[i], a.OS); p != nil {
-			sws[i].AIProduct, changed = p, true
-		} else if p := ids.linkOf(sws[i]); p != nil { // the NVD name a first-match check kept for the product
+		p := ids.aiProductOf(sws[i], a.OS)
+		if l := ids.linkOf(sws[i]); l != nil && (p == nil || ids.linkFirst(sws[i], p)) { // the NVD name a first-match check kept
+			p = l
+		}
+		if p != nil {
 			sws[i].AIProduct, changed = p, true
 		}
 	}
@@ -358,6 +360,19 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 		a.Software = sws
 	}
 	return nil
+}
+
+// linkFirst says the first-match link of line s's product answered before p, the product the identification chose for s's name (or the
+// identity feed's: another box's AI, which this box's own answer always wins over): the older answer is the line's, so a later answer of
+// the other job, reached through another line of the same name, never takes the line's product away, and a box that stored both keeps
+// the first (one answer per line, whichever job answered first).
+func (ids *identities) linkFirst(s Software, p *AIProduct) bool {
+	if p.Shared {
+		return true
+	}
+	r, ok := ids.ai[nameKey{p.Publisher, p.Name}]
+	l := ids.links[productKey(s)]
+	return !ok || !r.At.Before(l.at)
 }
 
 // identityRejectedBy is the person who said the software of f is not the product the AI chose for it ("Not this product"), "" when f
@@ -726,13 +741,14 @@ func (s *Service) identityTake(ctx context.Context, batch []identityDue) ([]iden
 }
 
 // linked says a first-match check linked the product of line a (identityAsk.link) and no person said a's name is not that product,
-// while no product the identification chose for the name comes first (aiProductOf before linkOf): the line has the AI's answer.
+// while no product the identification chose for the name answered before it (linkFirst): the line has the AI's answer.
 func (ids *identities) linked(a identityAsk) bool {
-	if r, ok := ids.ai[a.key]; ok && r.Choice == ChoiceProduct && !ids.rejected[a.key][r.product().key()] {
+	l, ok := ids.links[a.link]
+	if !ok || a.link == "" || ids.rejected[a.key][productid.NormKey(l.vendor, l.name)] {
 		return false
 	}
-	r, ok := ids.links[a.link]
-	return ok && a.link != "" && !ids.rejected[a.key][productid.NormKey(r.vendor, r.name)]
+	r, ok := ids.ai[a.key]
+	return !ok || r.Choice != ChoiceProduct || ids.rejected[a.key][r.product().key()] || !r.At.Before(l.at)
 }
 
 // identityCalls is the calls n names due need, identityBatch a call, at most one run's (identityAutoMax): a larger backlog is reported

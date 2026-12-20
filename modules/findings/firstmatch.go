@@ -125,6 +125,9 @@ type firstAsk struct {
 	// placed: the identification of software chose the line's product (P-9): its answer is the line's, nothing is asked, and the
 	// device page says what it chose (FirstMatchChecks).
 	placed bool
+	// linked: the line's product is a first-match link (Software.AIProduct Linked): an identification of its name answered after
+	// the link does not replace it (linkFirst), so the line is asked about as any other.
+	linked bool
 }
 
 // firstMatchOf is line s of a match (in its reading) as the first-match check asks about it: ok false when
@@ -140,7 +143,7 @@ func firstMatchOf(s Software, in swInfo) (firstAsk, bool) {
 	if _, win := winDevice(in); win {
 		return firstAsk{}, false
 	}
-	placed := false
+	placed, linked := false, s.AIProduct != nil && s.AIProduct.Linked
 	if p := s.AIProduct; p != nil && !p.Linked {
 		if p.Shared || p.method() != IdentityAI {
 			return firstAsk{}, false
@@ -152,7 +155,8 @@ func firstMatchOf(s Software, in swInfo) (firstAsk, bool) {
 		return firstAsk{}, false
 	}
 	a := firstAsk{key: firstKey{product: clipRunes(product, 500), line: clipRunes(releaseLine(product, s.Version, statedBuild(s)), 200)},
-		maker: s.Vendor, product: s.Product, display: s.Display, version: s.Version, kind: lineKind(s, in), own: map[string]bool{}, placed: placed}
+		maker: s.Vendor, product: s.Product, display: s.Display, version: s.Version, kind: lineKind(s, in), own: map[string]bool{}, placed: placed,
+		linked: linked}
 	if in.hasCPE {
 		v, _ := in.cpe.Vendor.Literal()
 		p, _ := in.cpe.Product.Literal()
@@ -438,7 +442,7 @@ func (s *Service) firstMatch(ctx context.Context, asks []firstAsk, devices map[f
 	}
 	var due []firstDue
 	for _, a := range asks {
-		if a.placed || ids.placed(a.name) { // the identification of software placed it: its product decides
+		if a.placed || !a.linked && ids.placed(a.name) { // the identification of software placed it: its product decides
 			continue
 		}
 		_, have := stored[a.key]
@@ -518,7 +522,7 @@ func (s *Service) firstMatch(ctx context.Context, asks []firstAsk, devices map[f
 
 // firstTake is the lines of batch the check asks about now: it takes each line's name (aiLines) and leaves one the identification of
 // software holds or placed since the run began (read after the take, so a placement stored before the other job let the name go is
-// seen), with the names it took.
+// seen; a linked line keeps its link, linkFirst), with the names it took.
 func (s *Service) firstTake(ctx context.Context, batch []firstDue) ([]firstDue, []nameKey, error) {
 	keys := make([]nameKey, len(batch))
 	for i, d := range batch {
@@ -535,7 +539,7 @@ func (s *Service) firstTake(ctx context.Context, batch []firstDue) ([]firstDue, 
 	for i, d := range batch {
 		switch {
 		case !took[i]:
-		case ids.placed(d.ask.name):
+		case !d.ask.linked && ids.placed(d.ask.name):
 			free = append(free, d.ask.name)
 		default:
 			out, held = append(out, d), append(held, d.ask.name)
@@ -750,6 +754,22 @@ type FirstMatchCheck struct {
 	Final bool `json:"final"`
 }
 
+// placedName is the product the identification of software chose for name k as the device page names it, NVD's CPE dictionary's
+// spelling (the page says the name is NVD's), and when it was chosen; ok false when the identification placed no product, or chose a
+// name the dictionary does not have (a CVE record's product key, an exploited-list entry): the page then says nothing of the line.
+func placedName(ids *identities, k nameKey) (name, at string, ok bool) {
+	r, have := ids.ai[k]
+	if !have || !ids.placed(k) || r.Record {
+		return "", "", false
+	}
+	want := cpenames.Name{Vendor: strings.ToLower(r.Vendor), Product: strings.ToLower(r.Product)}
+	n, found := cpenames.Lookup([]cpenames.Name{want})[want]
+	if !found {
+		return "", "", false
+	}
+	return clipRunes(n.String(), 301), store.FormatTS(r.At), true
+}
+
 // Why a first-match line failed (FirstMatchCheck.Why), from the ai ledger's failure kind.
 const (
 	FirstWhyRefused   = "request_refused" // the AI provider refused the request the box sent (no answer)
@@ -899,12 +919,11 @@ func (s *Service) FirstMatchChecks(ctx context.Context, id string) ([]FirstMatch
 		c := FirstMatchCheck{Line: strings.TrimSpace(cmpNonEmpty(a.display, strings.TrimSpace(a.maker+" "+a.product))), Version: a.version, CVEs: []FirstMatchCVE{}}
 		r, ok := stored[a.key]
 		switch {
-		case a.placed && (!ok || r.outcome != FirstLinked):
-			p, ok := ids.ai[a.name] // the identification of software chose its product: that is what the AI linked it to
-			if !ok || !ids.placed(a.name) {
+		case a.placed: // the identification of software chose its product, which the match uses: that is what the AI linked it to
+			n, at, ok := placedName(ids, a.name)
+			if !ok {
 				continue
 			}
-			n, at := p.Vendor+":"+p.Product, store.FormatTS(p.At)
 			c.State, c.Name, c.At = FirstLinked, &n, &at
 		case ok:
 			c.State, c.CVEs = r.outcome, nonNilCVEs(r.cves)

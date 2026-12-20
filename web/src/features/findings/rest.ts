@@ -14,8 +14,11 @@ function restKind(step: Fix, fix: Fix): RestKind {
   return PACKAGE.has(step.kind) && !PACKAGE.has(fix.kind) ? 'upstream' : 'release'
 }
 
-/** The words for a step's rest: the line under its row ("Not fixed by this update: 1 CVE needs 15.1R7-S7 · 9 CVEs name no fixed
- *  release"), the tag on each of its CVE rows ("Needs 15.1R7-S7"), what one of its CVEs needs, in a sentence ("it needs 15.1R7-S7"), and the notice when the step's release is on another release line. */
+/** The words for a step's rest: the line under its row ("Not known to be fixed by this update: 1 CVE is fixed in 15.1R7-S7 · 9 CVEs
+ *  name no fixed release"), the tag on each of its CVE rows ("Fixed in 15.1R7-S7"), what one of its CVEs needs, in a sentence ("it is
+ *  fixed in 15.1R7-S7"), and the notice when the step's release is on another release line. The rest is what the vendor's data names
+ *  another fix for (often the fix on the release line the device runs) and says nothing of the step's release about: never "not fixed
+ *  by it", which a device moved to a newer line would read as a contradiction. */
 export function useStepWords() {
   const { t } = useTranslation('findings')
   const version = (fix: Fix) => (fix.channel === 'ubuntu_pro' ? t('byFix.rest.pro', { version: fix.version }) : fix.channel === 'esu' ? t('byFix.rest.esu', { version: fix.version }) : fix.version ?? '')

@@ -552,11 +552,11 @@
   "byFix": {
     "handleOf": "Close {{fix}} on {{device}}",
     "rest": {
-      "lead": "Not fixed by this update: {{parts}}.",
-      "leadOf": "This update clears {{cleared}} of {{total}}. Not fixed by it: {{parts}}.",
+      "lead": "Not known to be fixed by this update: {{parts}}.",
+      "leadOf": "This update clears {{cleared}} of {{total}}. Not known to be fixed by it: {{parts}}.",
       "leadAlso": "Also on this software: {{parts}}.",
-      "release_one": "{{count}} CVE needs {{version}}",
-      "release_other": "{{count}} CVEs need {{version}}",
+      "release_one": "{{count}} CVE is fixed in {{version}}",
+      "release_other": "{{count}} CVEs are fixed in {{version}}",
       "upstream_one": "{{count}} CVE has only an upstream fix ({{version}}), no fixed package",
       "upstream_other": "{{count}} CVEs have only an upstream fix ({{version}}), no fixed package",
       "unknown_one": "{{count}} CVE names no fixed release (see the vendor advisory)",
@@ -571,7 +571,7 @@
       "esu": "{{version}} with ESU"
     },
     "need": {
-      "release": "it needs {{version}}",
+      "release": "it is fixed in {{version}}",
       "upstream": "it has only an upstream fix ({{version}}), no fixed package",
       "unknown": "no fixed release is named for it (see the vendor advisory)",
       "noneYet": "it has no fix yet",
@@ -579,7 +579,7 @@
       "noPackage": "it has no fixed package yet"
     },
     "restTag": {
-      "release": "Needs {{version}}",
+      "release": "Fixed in {{version}}",
       "upstream": "Upstream fix {{version}} only",
       "unknown": "No fixed release named",
       "noneYet": "No fix yet",
@@ -588,8 +588,8 @@
     },
     "lineChange": "{{to}} is on another release line than {{from}}: check that this device can run it. If it cannot, protect it another way or plan to replace it.",
     "otherLine": "another release line",
-    "causeRest": "its most urgent CVE needs another fix",
-    "becauseRest": "Most urgent: {{cve}}, which this update does not fix",
+    "causeRest": "its most urgent CVE is fixed in another release",
+    "becauseRest": "Most urgent: {{cve}}, which this update is not known to fix",
     "older_one": "{{count}} of these is an older CVE, published before {{date}}",
     "older_other": "{{count}} of these are older CVEs, published before {{date}}"
   },

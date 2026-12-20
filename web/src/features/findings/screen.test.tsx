@@ -106,7 +106,7 @@ describe('By fix: most urgent first, the versions installed, one machine counted
     await waitFor(() => expect(fixRows(table)).toHaveLength(1), T)
     expect(fixRows(table)[0]).toHaveTextContent('15.1R7.9 installed · another release line')
     await open(table, /Update Juniper Junos OS to 23\.2R2-S7\.7/)
-    expect(await within(table).findByText('23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it. If it cannot, protect it another way or plan to replace it. This update clears 3 of 13. Not fixed by it: 9 CVEs name no fixed release (see the vendor advisory) · 1 CVE needs 15.1R7-S7.', {}, T)).toBeInTheDocument()
+    expect(await within(table).findByText('23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it. If it cannot, protect it another way or plan to replace it. This update clears 3 of 13. Not known to be fixed by it: 9 CVEs name no fixed release (see the vendor advisory) · 1 CVE is fixed in 15.1R7-S7.', {}, T)).toBeInTheDocument()
   })
 })
 

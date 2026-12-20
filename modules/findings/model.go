@@ -277,7 +277,9 @@ func (f Fix) Chan() FixChannel {
 }
 
 // FixKey is the "By fix" group of a fix of product productKey: the same key on every device the same fix applies to; never empty. A
-// fix only a subscription carries (Ubuntu Pro, Windows ESU) is its own group: the key ends in "|<channel>".
+// fix only a subscription carries (Ubuntu Pro, Windows ESU) is its own group: the key ends in "|<channel>". The version is in the key
+// with its letters folded (SameVersion): letter case never names another release, so "20.4R3-S10" and CISA's "20.4r3-s10" are one
+// group; the finding keeps its fix as written for display (the group shows the vendor's spelling, lineGroups).
 func FixKey(productKey string, f Fix) string {
 	k := f.Kind
 	if k == "" {
@@ -286,7 +288,7 @@ func FixKey(productKey string, f Fix) string {
 	if productKey == "" {
 		productKey = "unknown"
 	}
-	key := productKey + "|" + string(k) + "|" + f.Version
+	key := productKey + "|" + string(k) + "|" + foldCase(f.Version)
 	if c := f.Chan(); c != ChannelPublic {
 		key += "|" + string(c)
 	}

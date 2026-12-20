@@ -403,7 +403,7 @@ func fixedBranches(in swInfo, usable []fixedEntry, outside func(string) bool) *F
 		have[l.label] = true
 	}
 	for _, l := range fixes {
-		if k := len(all) - 1; k >= 0 && all[k].Fixed == clean(l.fixed) {
+		if k := len(all) - 1; k >= 0 && SameVersion(all[k].Fixed, clean(l.fixed)) {
 			if c, ok := order(strings.ReplaceAll(l.label, ".x", ".0"), strings.ReplaceAll(all[k].Branch, ".x", ".0")); ok && c < 0 || all[k].Branch != "" && l.label == "" {
 				all[k].Branch = l.label
 			}

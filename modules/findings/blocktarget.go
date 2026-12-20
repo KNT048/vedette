@@ -142,7 +142,7 @@ func planReleases(gs []lineGroup, is []int, product string, j *releaseJudge) {
 		}
 		fx := Fix{Kind: kind, Version: best}
 		for _, i := range is {
-			if gs[i].Fix.Version == best && (fx.Kind != FixOSUpdate || gs[i].Fix.Kind == FixOSUpdate) {
+			if SameVersion(gs[i].Fix.Version, best) && (fx.Kind != FixOSUpdate || gs[i].Fix.Kind == FixOSUpdate) {
 				fx = gs[i].Fix // the stored fix of that release (an OS update keeps its KB)
 				if fx.Kind == FixOSUpdate {
 					break

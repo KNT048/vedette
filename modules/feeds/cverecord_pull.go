@@ -150,7 +150,9 @@ const (
 	// version, with what it leaves unlisted below its lowest affected range still affected (unlistedBelow) (Synology's DSM records).
 	// "ranges-26" writes a third party's version (CISA's container) in the record's CNA spelling when the CNA writes the same version
 	// with other letter case (cnaSpelling): "21.2r3-s8" beside Juniper's "21.2R3-S8" made two fix steps of one release.
-	recordReader = "ranges-26"
+	// "ranges-27" reads an entry that names a product by the words of one of its own NVD CPE names ("Juniper Networks" "Junos":
+	// o:juniper:junos) as that product (core/productid ByRangeName), so its versions are read in the product's version scheme.
+	recordReader = "ranges-27"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 )
@@ -525,6 +527,13 @@ func (s *Service) storeRecords(ctx context.Context, run *recordRun, recs []CVERe
 		return err
 	}
 	packCopies(recs)
+	// which of the batch's records the box keeps, read before the write takes the database writer: reading the keep sets inside it held
+	// the writer about half a second a batch (every step of a re-read after a reader change past a second); a CVE an exploited list adds
+	// meanwhile is kept by the next read of its record
+	k, err := s.recordKeepIn(ctx, s.DB.Reader(), now, pinned, recordCVEs(recs))
+	if err != nil {
+		return err
+	}
 	stale := false
 	err = writeDB(ctx, s.DB, func(tx *sql.Tx) error {
 		row, err := sourceTx(ctx, tx, run.src.ID)
@@ -534,10 +543,6 @@ func (s *Service) storeRecords(ctx context.Context, run *recordRun, recs []CVERe
 		if row.Rev != run.src.Rev || !row.Enabled {
 			stale = true
 			return nil
-		}
-		k, err := s.recordKeepOf(ctx, tx, now, pinned)
-		if err != nil {
-			return err
 		}
 		w, err := writeRecords(ctx, tx, recs, k, now)
 		if err != nil {

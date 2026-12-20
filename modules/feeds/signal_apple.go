@@ -3,6 +3,7 @@ package feeds
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -80,13 +81,24 @@ func appleNoteAdded(ctx context.Context, tx *sql.Tx, cve, description string, ad
 // applyAppleClaims reconciles the rows of Apple's claims with the catalogue's descriptions: a CVE whose description claims it gets a
 // row dated by its publication (now when it has none, one in the future, or when the claim was added to a description the catalogue
 // held without it, added, more than claimSlack after the publication, as Cisco's and Fortinet's late claims); a row whose CVE's
-// description no longer does goes. A row already held keeps its date.
-func applyAppleClaims(ctx context.Context, tx *sql.Tx, now time.Time, added map[string]bool) error {
-	held, err := stringSet(ctx, tx, `SELECT cve FROM feeds_signal WHERE source = '`+appleClaimSource+`' AND kind = '`+SignalExploited+`'`)
+// description no longer does goes. A row already held keeps its date. cves are the CVEs the write wrote (nil: every CVE of the
+// catalogue): only their descriptions changed, so only they are read again. Reading every description of the catalogue that holds
+// Apple's words at each write (a scan of about 140,000 descriptions and a claim read of each Apple CVE) held the database writer about
+// 0.2 s a batch of records, most of a re-read's step.
+func applyAppleClaims(ctx context.Context, tx *sql.Tx, now time.Time, added map[string]bool, cves []string) error {
+	in, only := "", []any{}
+	if cves != nil {
+		part, err := json.Marshal(cves)
+		if err != nil {
+			return err
+		}
+		in, only = ` AND cve IN (SELECT value FROM json_each(?))`, []any{string(part)}
+	}
+	held, err := stringSet(ctx, tx, `SELECT cve FROM feeds_signal WHERE source = '`+appleClaimSource+`' AND kind = '`+SignalExploited+`'`+in, only...)
 	if err != nil {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, appleCandidatesSQL)
+	rows, err := tx.QueryContext(ctx, appleCandidatesSQL+in, only...)
 	if err != nil {
 		return fmt.Errorf("feeds: Apple claims: %w", err)
 	}
@@ -128,6 +140,12 @@ func applyAppleClaims(ctx context.Context, tx *sql.Tx, now time.Time, added map[
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies, url) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
 			c.cve, SignalExploited, appleClaimSource, store.FormatTS(first), stamp, stamp, cveRecordPage+c.cve); err != nil {
+			return fmt.Errorf("feeds: Apple claims: %w", err)
+		}
+	}
+	if cves != nil { // a CVE the catalogue no longer holds (rejected, pruned) has no description left to claim it
+		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_signal WHERE source = ? AND kind = ? AND NOT EXISTS (SELECT 1 FROM feeds_cve c WHERE c.cve = feeds_signal.cve)`,
+			appleClaimSource, SignalExploited); err != nil {
 			return fmt.Errorf("feeds: Apple claims: %w", err)
 		}
 	}

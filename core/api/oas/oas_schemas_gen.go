@@ -282995,6 +282995,10 @@ type ReportsGetReportsDocumentOKSummary struct {
 	// open_before + new - handled - mitigated + reopened differs from open_now only by other changes: a
 	// finding left out since the start.
 	Handled int `json:"handled"`
+	// When this box began keeping findings, only when that is inside the period: nothing was kept before
+	// it, so open_before is 0 and every finding counts as new. Absent otherwise, and in reports sent
+	// before it existed.
+	KeptSince OptDateTime `json:"kept_since"`
 	// Findings a person marked mitigated in the period: a measure blocks the attack, the flaw is still
 	// there, so they are never counted as handled; absent when none and in reports sent before it existed.
 	Mitigated OptInt `json:"mitigated"`
@@ -283023,6 +283027,11 @@ func (s *ReportsGetReportsDocumentOKSummary) GetFirst() []ReportsGetReportsDocum
 // GetHandled returns the value of Handled.
 func (s *ReportsGetReportsDocumentOKSummary) GetHandled() int {
 	return s.Handled
+}
+
+// GetKeptSince returns the value of KeptSince.
+func (s *ReportsGetReportsDocumentOKSummary) GetKeptSince() OptDateTime {
+	return s.KeptSince
 }
 
 // GetMitigated returns the value of Mitigated.
@@ -283068,6 +283077,11 @@ func (s *ReportsGetReportsDocumentOKSummary) SetFirst(val []ReportsGetReportsDoc
 // SetHandled sets the value of Handled.
 func (s *ReportsGetReportsDocumentOKSummary) SetHandled(val int) {
 	s.Handled = val
+}
+
+// SetKeptSince sets the value of KeptSince.
+func (s *ReportsGetReportsDocumentOKSummary) SetKeptSince(val OptDateTime) {
+	s.KeptSince = val
 }
 
 // SetMitigated sets the value of Mitigated.
@@ -289446,6 +289460,10 @@ type ReportsGetReportsHistoryIDOKDocumentSummary struct {
 	// open_before + new - handled - mitigated + reopened differs from open_now only by other changes: a
 	// finding left out since the start.
 	Handled int `json:"handled"`
+	// When this box began keeping findings, only when that is inside the period: nothing was kept before
+	// it, so open_before is 0 and every finding counts as new. Absent otherwise, and in reports sent
+	// before it existed.
+	KeptSince OptDateTime `json:"kept_since"`
 	// Findings a person marked mitigated in the period: a measure blocks the attack, the flaw is still
 	// there, so they are never counted as handled; absent when none and in reports sent before it existed.
 	Mitigated OptInt `json:"mitigated"`
@@ -289474,6 +289492,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) GetFirst() []ReportsGetRep
 // GetHandled returns the value of Handled.
 func (s *ReportsGetReportsHistoryIDOKDocumentSummary) GetHandled() int {
 	return s.Handled
+}
+
+// GetKeptSince returns the value of KeptSince.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummary) GetKeptSince() OptDateTime {
+	return s.KeptSince
 }
 
 // GetMitigated returns the value of Mitigated.
@@ -289519,6 +289542,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetFirst(val []ReportsGetR
 // SetHandled sets the value of Handled.
 func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetHandled(val int) {
 	s.Handled = val
+}
+
+// SetKeptSince sets the value of KeptSince.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetKeptSince(val OptDateTime) {
+	s.KeptSince = val
 }
 
 // SetMitigated sets the value of Mitigated.

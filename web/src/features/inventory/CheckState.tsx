@@ -298,6 +298,8 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   const unmatched = notMatched ? unmatchedLine(d) : undefined
   const ways = waysOf(a, notMatched ? 'version_unknown' : check.reason, d.applied)
   const snmp = ways.includes('snmp') ? snmpWay(snmpRow, !!snmpBlocked && snmpBlocked.reason !== 'snmp_off') : null
+  // the box already read the device's firmware from its own answer: SNMP only adds detail
+  const askSaid = askRow?.state === 'working' && !!askRow.said
   const target = versionTarget(d)
   const reading = target.kind === 'os' ? target.reading : undefined
   const ports = a.services.length
@@ -341,7 +343,7 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
       {askRow ? <AskLine row={askRow} /> : null}
       {snmp || ways.includes('agent') ? (
         <p className="mt-1">
-          {snmp ? <span data-testid="check-snmp">{t(`check.snmp.${snmp}`)} <Link to="?tab=checks#sources" className="link">{t(`check.snmp.${snmp}Link`)}</Link>{ways.includes('agent') ? ' ' : ''}</span> : null}
+          {snmp ? <span data-testid="check-snmp">{t(`check.snmp.${snmp === 'turnOn' && askSaid ? 'turnOnMore' : snmp}`)} <Link to="?tab=checks#sources" className="link">{t(`check.snmp.${snmp}Link`)}</Link>{ways.includes('agent') ? ' ' : ''}</span> : null}
           {ways.includes('agent') ? <>{t('check.wayAgent')} <Link to="/devices/setup?tab=agents" className="link">{t('check.wayAgentLink')}</Link></> : null}
         </p>
       ) : null}
@@ -350,8 +352,8 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
 }
 
 /** The card's line about reading a device's firmware, from its Sources card's ask row. The box reads it by default, once a day (a
- *  printer over IPP, any device's UPnP description); the line says where a printer's read stands (not read yet, answered without a
- *  version, not answering, not on the box's network) and, for any device, why the rules do not let it read (network discovery off with
+ *  printer over IPP, any device's UPnP description); the line says where a printer's read stands (not read yet, the version it stated
+ *  and when, answered without a version, not answering, not on the box's network) and, for any device, why the rules do not let it read (network discovery off with
  *  a link to its switch), the network listener off with a link to its switch, or that an admin turned it off. A device that is not a
  *  printer has no line while its UPnP description is read. */
 export function AskLine({ row }: { row: DeviceSourceRow }) {
@@ -362,6 +364,8 @@ export function AskLine({ row }: { row: DeviceSourceRow }) {
       return <p className="mt-1" data-testid="check-ask">{t('check.ask.listenerOff')} <Link to="/settings/modules#module-sensor-passive" className="link">{t('check.ask.listenerOffLink')}</Link></p>
     case 'off': return <p className="mt-1" data-testid="check-ask">{t('check.ask.off')} <Link to="?tab=checks#sources" className="link">{t('check.ask.offLink')}</Link></p>
     case 'waiting': return line(t('check.ask.waiting'))
+    // it answered with a version: say what and from where, so SNMP reads as more detail, not as the only way to learn it
+    case 'working': return row.said ? line(row.last_at ? t('check.ask.said', { version: row.said, when: fmtRelative(row.last_at) }) : t('check.ask.saidNoTime', { version: row.said })) : null
     case 'not_answering': return line(t('check.ask.notAnswering'))
     case 'no_version': return line(t('check.ask.noVersion'))
     // the rules will not let the box read it: say why

@@ -537,12 +537,16 @@ describe('box network: what the host can refuse', () => {
     networkStore.update((s) => ({ ...s, unmanaged: { reason: 'left', files: [] }, managed: { ...recorded(''), state: 'left', reason: null } }))
     await open()
     const note = screen.getByTestId('network-managed')
-    expect(note).toHaveTextContent('Test machine')
-    expect(note).toHaveTextContent('This machine is marked as a test machine (/etc/vedette-leave-network)')
-    expect(note).toHaveTextContent('That includes the mirror (SPAN) port when Vedette\'s own network file sets it')
+    expect(note).toHaveTextContent('Network kept as it is')
+    expect(note).toHaveTextContent('This machine carries /etc/vedette-leave-network')
+    expect(note).toHaveTextContent('and so is the mirror (SPAN) port unless Vedette\'s own network file sets it')
     const r = await call('PUT', '/management', { mode: 'dhcp', confirm: true })
     expect(r.status).toBe(409)
-    expect(r.json!.error.message).toContain('marked as a test machine')
+    expect(r.json!.error.message).toContain('This machine carries /etc/vedette-leave-network, so Vedette keeps its network as it is')
+    // the Management address tab says on itself why its form is read only, not only the banner above the tabs
+    await user().click(screen.getByRole('tab', { name: 'Management address' }))
+    expect(await screen.findByTestId('mgmt-locked')).toHaveTextContent('These are this machine\'s own settings. Vedette leaves them as they are here')
+    expect(screen.getByRole('button', { name: 'Save management settings' })).toBeDisabled()
   })
 
   it('a box Vedette\'s own file sets: one line, the form below changes it', async () => {

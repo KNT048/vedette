@@ -106,6 +106,9 @@ type docInput struct {
 	detections detectionsIn
 	sources    []SourceOn
 	feeds      []FeedHealth
+	// keptSince is when this box began keeping findings (store.ModuleSince of findings, the day Home's trend starts on); zero when
+	// unknown.
+	keptSince time.Time
 }
 
 type detectionsIn struct {
@@ -368,6 +371,12 @@ func buildDocument(in docInput) Document {
 		doc.Summary = summaryOf(open, len(fresh), len(handled), before)
 		doc.Summary.Reopened = reopened
 		doc.Summary.Mitigated, doc.Summary.StillMitigated = mitigated, len(still)
+		// the box began keeping findings inside the period: nothing was kept before it, so every finding it holds is new in the period
+		// and open_before is 0. The document says so, or "4,598 more than at the start" reads as a week of new flaws.
+		if inPeriod(in.keptSince) {
+			k := ts(in.keptSince)
+			doc.Summary.KeptSince = &k
+		}
 	}
 	if s.Handled {
 		doc.Handled = handledOf(handled)

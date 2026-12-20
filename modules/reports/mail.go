@@ -97,6 +97,9 @@ func ItemLine(it HandledItem, loc *time.Location) string {
 // "Other changes".
 func FlowLine(s ReportSummary) string {
 	line := fmt.Sprintf("Open at the start: %d. New: %d. Handled: %d.", s.OpenBefore, s.New, s.Handled)
+	if s.KeptSince != nil { // nothing was kept before the box began: the new count is everything it found
+		line = "Vedette began keeping findings in this period, so everything it found counts as new. " + line
+	}
 	if s.Mitigated > 0 {
 		line += fmt.Sprintf(" Mitigated (still affected): %d.", s.Mitigated)
 	}

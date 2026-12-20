@@ -975,6 +975,11 @@ func (e *Engine) selfAnnounce(f frame, ip ipv4, now time.Time) {
 	if !f.src.usable() || !e.selfSource(ip) {
 		return
 	}
+	// to a broadcast address (NetBIOS, browse): a relay's copy carries the host's address under the relay's MAC. Multicast (mDNS,
+	// SSDP, LLMNR, WS-Discovery) is sent with a TTL of 1 to 4 or 255 by its own rules and keeps selfSource's test alone.
+	if !ip.dst.IsMulticast() && !e.sentByItsHost(f, ip, now) {
+		return
+	}
 	e.addAddress(now, f.src, observe.SelfIP, ip.src, ConfSelfIP)
 }
 
@@ -1304,10 +1309,8 @@ func (e *Engine) handleBrowse(f frame, ip ipv4, b []byte, now time.Time) {
 	}
 	e.noteDevice(f.src, now)
 	// A switch or router that relays UDP 138 (ip helper-address, a directed broadcast) keeps the PC's addresses, in the IP header and
-	// the datagram, but sends the copy from its own MAC: its name, OS and type would land on the relay (a switch named after a PC). They
-	// go only with an announcement as its computer sent it on its own wire: an initial TTL, to the Ethernet broadcast, and from the MAC
-	// ARP binds the address to when the box heard one.
-	if !initialTTL(ip.ttl) || f.dst != broadcastMAC || e.heldByOther(ip.src, f.src, now) {
+	// the datagram, but sends the copy from its own MAC: its name, OS and type would land on the relay (a switch named after a PC).
+	if !e.sentByItsHost(f, ip, now) {
 		return
 	}
 	if a.name != "" {
@@ -1319,6 +1322,13 @@ func (e *Engine) handleBrowse(f frame, ip ipv4, b []byte, now time.Time) {
 			e.add(now, f.src, netip.Addr{}, observe.Kind, a.windowsKind(), ConfWindowsKind)
 		}
 	}
+}
+
+// sentByItsHost says a broadcast datagram is as its IP source's host sent it on its own wire, not a copy a switch or router relayed
+// under its own MAC (ip helper-address, a directed broadcast): an initial TTL, to the Ethernet broadcast, and from the MAC ARP binds
+// the address to when the box keeps that binding.
+func (e *Engine) sentByItsHost(f frame, ip ipv4, now time.Time) bool {
+	return initialTTL(ip.ttl) && f.dst == broadcastMAC && !e.heldByOther(ip.src, f.src, now)
 }
 
 // windowsTTL is the initial IP TTL of Windows; broadcastMAC the Ethernet broadcast address a browse announcement is sent to.

@@ -467,6 +467,8 @@ type EventDetail struct {
 	Tell          string     `json:"tell,omitempty"`       // urgency_changed by the urgency pass, a rise: news, first_run or backlog (Trigger.Tell)
 	From          string     `json:"from,omitempty"`       // confirmed, unconfirmed: the verification before; fix_changed: the fix key before
 	To            string     `json:"to,omitempty"`         // confirmed, unconfirmed: the verification after; fix_changed: the fix key after
+	// ToFix: fix_changed, the fix's release as written (the key folds its letter case, FixKey); set when the event is stored (writeFinding)
+	ToFix string `json:"to_fix,omitempty"`
 	By            string     `json:"by,omitempty"`         // reopened detected_again, or confirmed by Vedette: the person whose version entry made it so
 }
 

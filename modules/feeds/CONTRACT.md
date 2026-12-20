@@ -760,13 +760,17 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`TestParseCVERecord_ThirdPartyVersionsTakeTheCNASpelling`). Letter case never makes another release anywhere a version is read:
   the generic comparison of record bounds (`cmpVersions`) takes "20.4R3-S10" and "20.4r3-s10" as one, a product's version scheme names a
   release in its vendor's spelling whoever wrote it (`versionscheme` Junos labels: "20.4R3-S10", `TestJunos_OneSpellingPerRelease`), and
-  findings' comparator and fix groups fold case (findings `SameVersion`, `FixKey`); only a distribution package's own order
-  (`debver`, `rpmver`, `apkver`) stays exact, and no stored pair of those differs only by case (0 on both measured box copies).
+  findings' comparator and fix groups fold case for every kind of fix (findings `SameVersion`, `FixKey`); only the package comparators
+  themselves (`debver`, `rpmver`, `apkver`) stay exact when they order two releases of one distribution, and no stored pair of those
+  differs only by case (0 on both measured box copies).
   A CNA that names its product by the words of one of the product's own NVD CPE names ("Juniper Networks" "Junos" for
   o:juniper:junos, "Oracle" "VM VirtualBox") names that catalogue product, for every maker (`core/productid` `ByRangeName`, after every
   name an entry states), so its versions are read in the product's scheme instead of being left out as an unread row, and the
-  third party's copy of them takes its spelling (reader `ranges-27`); `MatchName` reads such a record row as that very CPE name
-  (`TestParseCVERecord_ACPENameInWordsIsTheProduct`, productid `TestByRangeName_CPENamesInWords`).
+  third party's copy of them takes its spelling (reader `ranges-27`); `MatchName` reads such a record row as that very CPE name, also
+  for a stated record name that is one of the product's CPE names (Azul's "Zulu" reads as azul:zulu, no longer oracle:jre, the
+  product's first CPE): a device resolved to the catalogue product carries every one of its CPE names, so it matches either way, and
+  software known only by another of the product's CPE names may lose that record's rows, which name another build
+  (`TestParseCVERecord_ACPENameInWordsIsTheProduct`, productid `TestByRangeName_CPENamesInWords`, `TestCPEWordsNameOneProduct`).
 - **INV-40** Vendor statements per release line come from line sources declared in `content/catalog/line-sources.json` (the feed, its
   catalogue products, what a listed row states (`semver_range`, `last_affected`) and what a line it does not list means:
   `unaffected_if_supported`, `unaffected_if_assessed` or `unknown`; the builds whose releases it numbers and the builds it speaks for at

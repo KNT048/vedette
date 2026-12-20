@@ -314,8 +314,9 @@ func (v version) compare(o version) int {
 // (parseVersion, under CompareVersions, compareBound and VersionRange.Contains) reads letters lower-cased, so the two spellings open,
 // close and order alike; every equality or grouping of versions (FixKey and the fix groups, compareFix, SameVersion) folds case too, so
 // two spellings never make two groups, a contradiction or a "raised" fix. The page shows the vendor's spelling (lineGroups: the CNA's
-// rows first, then the most common, then the first seen). Only a distribution package's own order (core/debver, core/rpmver,
-// core/apkver) keeps its algorithm exact for two releases of one distribution: no stored pair of those differs only by case.
+// rows first, then the most common, then the first seen). Grouping folds case for every kind of fix; only the package comparators
+// themselves (core/debver, core/rpmver, core/apkver: dpkg orders "~RC1" and "~rc1" apart) stay exact when they order two releases of
+// one distribution, and no stored pair of those differs only by case.
 
 // foldCase is s with its ASCII letters lower-cased, as SQLite's lower() folds a stored key (FixKey).
 func foldCase(s string) string {

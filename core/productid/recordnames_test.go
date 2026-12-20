@@ -60,3 +60,25 @@ func TestByRangeName_CPENamesInWords(t *testing.T) {
 		}
 	}
 }
+
+// Each record name taken from the words of a product's CPE name names one product: a catalogue row whose CPE words another product's
+// CPE also gives would silently take that maker's records (the first in file order wins).
+func TestCPEWordsNameOneProduct(t *testing.T) {
+	t.Parallel()
+	owners := map[string]map[string]bool{}
+	for _, p := range Products() {
+		for _, n := range p.CPEs {
+			if k := recordKey(n.Vendor, n.Product); !n.Prefix {
+				if owners[k] == nil {
+					owners[k] = map[string]bool{}
+				}
+				owners[k][p.ID] = true
+			}
+		}
+	}
+	for k, ids := range owners {
+		if len(ids) > 1 {
+			t.Errorf("the CPE words %q name %v: one product only", k, ids)
+		}
+	}
+}

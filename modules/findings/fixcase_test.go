@@ -1,6 +1,8 @@
 package findings
 
 import (
+	"database/sql"
+	"strings"
 	"testing"
 
 	"github.com/knt048/vedette/core/versionscheme"
@@ -73,5 +75,59 @@ func TestFixCase_OneGroupOnADevice(t *testing.T) {
 	var changed int
 	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM fnd_finding_event WHERE kind = ?`, string(EvFixChanged)).Scan(&changed); err != nil || changed != 0 {
 		t.Fatalf("fix_changed events %d, %v", changed, err)
+	}
+}
+
+// A fix change names the new release as written, not as its folded key: "20.4R3-S12" and Windows' "24H2" stay as the vendor writes them.
+func TestFixCase_HistoryNamesTheFixAsWritten(t *testing.T) {
+	t.Parallel()
+	for _, f := range []Fix{{Kind: FixUpdate, Version: "20.4R3-S12"}, {Kind: FixFeatureUpdate, Version: "24H2"}} {
+		h := historyEntry(Event{Kind: EvFixChanged, Detail: EventDetail{To: FixKey("p|q", f), ToFix: f.Version}})
+		if !strings.Contains(h.Note, f.Version) {
+			t.Errorf("%s: %q", f.Version, h.Note)
+		}
+	}
+	// a pass that moves the fix stores the release as written on its event
+	e := newEnv(t)
+	v := qnapVuln(Affected{CPE: qnapCPE, Range: VersionRange{EndExcl: "V6.1.2"}})
+	e.feeds.vulns = []Vuln{v}
+	e.device(nas("6.1.1"))
+	e.match()
+	v.Affected[0].Range.EndExcl = "V6.1.3"
+	e.feeds.vulns = []Vuln{v}
+	e.match()
+	var detail string
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT detail FROM fnd_finding_event WHERE kind = ?`, string(EvFixChanged)).Scan(&detail); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(detail, `"to_fix":"V6.1.3"`) {
+		t.Fatalf("event detail %s", detail)
+	}
+}
+
+// A fix group whose findings spell one release two ways is named as the vendor's own (CNA) rows spell it, even when they are the fewest.
+func TestFixCase_TheVendorsSpellingWins(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	vuln := func(cve, end string) Vuln {
+		v := qnapVuln(Affected{CPE: qnapCPE, Range: VersionRange{EndExcl: end}})
+		v.CVE = cve
+		return v
+	}
+	e.feeds.vulns = []Vuln{vuln("CVE-2022-27593", "V6.1.2"), vuln("CVE-2022-27594", "V6.1.2"), vuln("CVE-2022-27595", "v6.1.2")}
+	e.device(nas("6.1.1"))
+	e.match()
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error { // the one row the vendor's own record gave
+		_, err := tx.ExecContext(t.Context(), `UPDATE fnd_finding SET range_origin = 'cna' WHERE cve = 'CVE-2022-27595'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	gs, err := e.svc.lineGroups(t.Context(), ListFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gs) != 1 || gs[0].All != 3 || gs[0].Fix.Version != "v6.1.2" {
+		t.Fatalf("groups %+v, want one group named as the CNA's row writes it", gs)
 	}
 }

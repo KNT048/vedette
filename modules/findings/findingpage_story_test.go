@@ -112,16 +112,16 @@ func TestFindingPage_EveryHistoryActionHasALabel(t *testing.T) {
 // "update to … or later" tells a person to install something that is not the fix (a restart into a kernel that is already installed).
 func TestFindingPage_EveryFixKindHasItsOwnHistoryNote(t *testing.T) {
 	t.Parallel()
-	generic := fixChangeNote("p|" + string(FixUpdate) + "|7.0.0-44.44")
+	generic := fixChangeNote("p|" + string(FixUpdate) + "|7.0.0-44.44", "")
 	for _, k := range knownFixKinds {
 		if k == FixUpdate {
 			continue
 		}
-		if got := fixChangeNote("ubuntu|linux kernel|" + string(k) + "|7.0.0-44.44"); got == generic || got == "" {
+		if got := fixChangeNote("ubuntu|linux kernel|" + string(k) + "|7.0.0-44.44", ""); got == generic || got == "" {
 			t.Errorf("fix kind %q: history note %q is the generic update sentence", k, got)
 		}
 	}
-	if got, want := fixChangeNote("ubuntu|linux kernel|restart|7.0.0-44.44"), "Now: restart the device to run the installed 7.0.0-44.44."; got != want {
+	if got, want := fixChangeNote("ubuntu|linux kernel|restart|7.0.0-44.44", ""), "Now: restart the device to run the installed 7.0.0-44.44."; got != want {
 		t.Errorf("restart note = %q, want %q", got, want)
 	}
 }
@@ -135,7 +135,7 @@ func TestFindingPage_HistoryNoteOfAChannelFix(t *testing.T) {
 		FixKey("microsoft|windows 10", Fix{Kind: FixOSUpdate, Version: "19045.6456", Channel: ChannelESU}):                        "Now: install the operating system update to build 19045.6456 or later (only with Extended Security Updates).",
 		FixKey("ubuntu|python3-pip", Fix{Kind: FixDistroUpdate, Version: "25.1.1+dfsg-1ubuntu2.1"}):                               "Now: install the distribution's package 25.1.1+dfsg-1ubuntu2.1 or later.",
 	} {
-		if got := fixChangeNote(key); got != want {
+		if got := fixChangeNote(key, ""); got != want {
 			t.Errorf("fixChangeNote(%q) = %q, want %q", key, got, want)
 		}
 	}

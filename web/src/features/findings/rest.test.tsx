@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import '@/lib/i18n'
+import i18n from '@/lib/i18n'
 import { useStepWords } from './rest'
 import { useFixTitle } from './parts'
 import type { Fix } from './types'
@@ -43,5 +43,11 @@ describe('useStepWords', () => {
     expect(result.current.tag(fix('update', '7.2'), fix('end_of_life', null))).toBe('End of life')
     const title = renderHook(() => useFixTitle()).result.current
     expect(title(fix('end_of_life', null))).toBe('Replace Juniper Junos OS: end of life, no fix will come')
+  })
+
+  it('the card of a step whose most urgent CVE is in its rest claims no fix for that CVE: it may have none yet', () => {
+    const said = i18n.t('findings:byFix.causeRest')
+    expect(said).toBe('its most urgent CVE is not known to be fixed by this update')
+    expect(said).not.toMatch(/fixed in|another release/)
   })
 })

@@ -79,6 +79,16 @@ func TestCVERecords_ReadOfTheWholeListGoesOnWhereItStopped(t *testing.T) {
 	if run, err := read(0); err != nil || run.fromBulk != 7 {
 		t.Fatalf("another file: %v, %d read, want all 7", err, run.fromBulk)
 	}
+	// nor one kept for another feed address (an admin pointed the feed at a mirror): the same day's file of another source
+	if _, err := read(3); !errors.Is(err, errRecordsLater) {
+		t.Fatal(err)
+	}
+	moved := src
+	moved.URL = "https://mirror.example/cvelistV5"
+	run = &recordRun{src: moved, tl: newTally()}
+	if err := e.svc.readArchive(ctx, run, path, midnight, now, false, nil); err != nil || run.fromBulk != 7 {
+		t.Fatalf("another feed address: %v, %d read, want all 7", err, run.fromBulk)
+	}
 }
 
 // A CVE the catalogue takes in while a read of the whole list is split over pulls (here: the CISA list adds an older CVE), whose entry
@@ -128,6 +138,14 @@ func TestCVERecords_AResumedReadReadsACVEKeptSinceItsEntryWasRead(t *testing.T) 
 		vuln("CVE-2026-0005", "Acme", "Router", "2026-11-03"),
 		vuln("CVE-2019-7000", "Acme", "Old", "2026-11-20"),
 	}, false)
+	// a pull whose budget is spent before it reaches the entry reads nothing again and keeps the place where it was
+	run := &recordRun{src: src, tl: newTally()}
+	if err := e.svc.readArchive(ctx, run, path, midnight, now, false, func() bool { return true }); !errors.Is(err, errRecordsLater) || run.fromBulk != 0 {
+		t.Fatalf("budget spent at once: %v, %d read", err, run.fromBulk)
+	}
+	if at, _ := e.svc.st.nvdCursor(ctx, selectorRecordRead); at == nil || at.NextIndex != 2 {
+		t.Fatalf("the place moved: %+v, want entry 2", at)
+	}
 	if err := read(0); err != nil {
 		t.Fatal(err)
 	}

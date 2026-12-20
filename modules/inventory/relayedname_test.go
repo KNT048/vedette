@@ -39,12 +39,14 @@ func (e kindEnv) column(id, col string) string {
 // it is a switch running Junos: when the last relayed frame wrote both copies at the same instant and the PC had the name first (an
 // update right after the relay stopped), or when the PC was heard announcing it an hour or more after the switch last was. The PC
 // keeps its name and OS, the switch falls back to what it states itself, and a person's name is never touched. Timing alone never
-// takes a name: two PCs cloned with one name (one off for hours), a laptop's dock and Wi-Fi cards used in turn, and a PC replaced
-// under its old name all keep the name, OS and type they announced.
+// takes a name, nor a system other than Windows: two PCs cloned with one name (one off for hours), a laptop's dock and Wi-Fi cards
+// used in turn, a PC replaced under its old name, a NAS replaced under its old name (it states Linux over SNMP), a NAS with one of
+// its two ports unplugged and a Linux Samba server with an idle second card (it states Linux over LLDP) all keep what they announced.
 func TestRelayedBrowseNameLeavesTheRelay(t *testing.T) {
 	t.Parallel()
 	e := newKindEnv(t, true)
-	for _, id := range []string{"pc", "switch", "pc2", "router2", "named", "cloneOn", "cloneOff", "dock", "wifi", "oldPC", "newPC"} {
+	for _, id := range []string{"pc", "switch", "pc2", "router2", "named", "cloneOn", "cloneOff", "dock", "wifi", "oldPC", "newPC",
+		"oldNAS", "newNAS", "nasA", "nasB", "sambaA", "sambaB"} {
 		e.device(id, "", "", "")
 	}
 	const browse = 0.4
@@ -80,6 +82,19 @@ func TestRelayedBrowseNameLeavesTheRelay(t *testing.T) {
 	e.obsAt("oldPC", "os", "passive", "Microsoft Windows", browse, e.now.Add(-3*day), t0)
 	e.obsAt("oldPC", "kind", "nmap", "router", 0.9, e.now.Add(-3*day), t0)
 	e.obsAt("newPC", "hostname", "passive", "RECEPTION", browse, e.now.Add(-7*time.Minute), e.now.Add(-2*day))
+	// a NAS replaced under its old name: both state Linux over SNMP, the old one has been silent for 2 hours
+	e.obsAt("oldNAS", "hostname", "passive", "FILES", browse, e.now.Add(-2*time.Hour), t0)
+	e.obsAt("oldNAS", "os", "snmp", "Linux 4.4.302+", 0.9, e.now.Add(-2*time.Hour), t0)
+	e.obsAt("newNAS", "hostname", "passive", "FILES", browse, e.now.Add(-4*time.Minute), e.now.Add(-time.Hour))
+	e.obsAt("newNAS", "os", "snmp", "Linux 4.4.302+", 0.9, e.now.Add(-4*time.Minute), e.now.Add(-time.Hour))
+	// a NAS with two ports on the network, one unplugged since yesterday; it states its storage type over its own announcement
+	e.obsAt("nasA", "hostname", "passive", "BACKUP", browse, e.now.Add(-6*time.Minute), t0)
+	e.obsAt("nasB", "hostname", "passive", "BACKUP", browse, e.now.Add(-20*time.Hour), t0)
+	e.obsAt("nasB", "os", "snmp", "Linux 5.10.55+", 0.9, e.now.Add(-20*time.Hour), t0)
+	// a Linux Samba server with lldpd: its idle second card states Linux over LLDP
+	e.obsAt("sambaA", "hostname", "passive", "FILESRV", browse, e.now.Add(-8*time.Minute), t0)
+	e.obsAt("sambaB", "hostname", "passive", "FILESRV", browse, e.now.Add(-day), t0)
+	e.obsAt("sambaB", "os", "passive", "Debian GNU/Linux 12", 0.5, e.now.Add(-day), t0)
 	if got := e.column("switch", "hostname"); got != "OFFICE-PC-01" {
 		t.Fatalf("before the job the switch is named %q", got)
 	}
@@ -88,7 +103,8 @@ func TestRelayedBrowseNameLeavesTheRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, want := range map[string]string{"pc": "OFFICE-PC-01", "switch": "", "pc2": "ACCT-PC", "router2": "", "named": "OFFICE-PC-01",
-		"cloneOn": "USER-PC", "cloneOff": "USER-PC", "dock": "LAPTOP-7", "wifi": "LAPTOP-7", "oldPC": "RECEPTION", "newPC": "RECEPTION"} {
+		"cloneOn": "USER-PC", "cloneOff": "USER-PC", "dock": "LAPTOP-7", "wifi": "LAPTOP-7", "oldPC": "RECEPTION", "newPC": "RECEPTION",
+		"oldNAS": "FILES", "newNAS": "FILES", "nasA": "BACKUP", "nasB": "BACKUP", "sambaA": "FILESRV", "sambaB": "FILESRV"} {
 		if got := e.column(id, "hostname"); got != want {
 			t.Errorf("%s: host name %q, want %q", id, got, want)
 		}

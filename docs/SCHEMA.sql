@@ -1146,6 +1146,8 @@ BEGIN
     SELECT RAISE(ABORT, 'inv_observation is append-only');
 END;
 
+CREATE INDEX inv_observation_name_ix ON inv_observation (value) WHERE field = 'hostname';
+
 -- module agent-intake
 
 CREATE TABLE intake_agent_tokens (

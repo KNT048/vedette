@@ -61,7 +61,8 @@ The list is `builtinSources` in [`modules/feeds/sources.go`](../modules/feeds/so
 
 **CVE record reader updates.** When a release changes how CVE records are turned into affected ranges (the reader revision,
 `recordReader` in `modules/feeds/cverecord_pull.go`), every box reads every stored record again once with the new reader. It reads
-the copies of the records it keeps, so nothing is downloaded: about 130,000 records, about 5 to 6 minutes on 2 CPU threads, spread
+the copies of the records it keeps, so usually nothing is downloaded (only records stored without a copy, by an old release or with
+a damaged copy, make it read the CVE Program's whole list again): about 130,000 records, about 5 to 6 minutes on 2 CPU threads, spread
 over several pulls. Matching and the first-load wait do not stop for it. The full re-read is on purpose: ranges an older reader stored
 can miss or misplace affected versions, and there is no safe way to guess which records a new rule changes. Do not skip it or limit it
 to some products (feeds INV-68).

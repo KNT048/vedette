@@ -723,7 +723,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   intended and must stay whole: ranges an older reader stored can miss or misplace affected versions, and which stored records a new
   rule changes cannot be told in advance, so skipping the re-read, narrowing it to "changed" products or to the records a new rule
   seems to touch leaves old wrong ranges in place. Only a way that provably re-derives every stored record may replace it. It reads
-  the copies the box keeps (INV-42, no download): about 130,000 records, about 5 to 6 minutes on 2 CPU threads, split across pulls
+  the copies the box keeps (INV-42: no download unless a record has no usable copy, then the whole list is read again): about
+  130,000 records, about 5 to 6 minutes on 2 CPU threads, split across pulls
   (`recordReparseReserve`, it goes on where it stopped). Matching does not wait for it (findings matches with the rows stored so far,
   and each record re-read names its changed CVEs to findings), and neither does the first-load wait (`DataLoadState` reads only
   whether each source ended a pull; a pull that re-reads ends as a success).
@@ -738,13 +739,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   whole list again as before (`TestCVERecords_ReaderChangeWithoutCopiesReadsTheWholeList`); that read keeps the copies.
 - **INV-66** A read of the CVE Program's whole list never loses a pull to its budget. The archive downloads over as many pulls as it
   needs (the download leaves `recordReadReserve`, 4 minutes, for the read); the read of the downloaded file (`readArchive`, about 5
-  minutes on 2 CPU cores for 135,000 records, about 9 on a 2-CPU VM under load) stops `recordReadMargin`, 1 minute, before the pull's
+  minutes on 2 CPU cores for about 130,000 records (134,497 measured), about 9 on a 2-CPU VM under load) stops `recordReadMargin`, 1 minute, before the pull's
   deadline, writes what it read, keeps the archive entry it reached (`feeds_nvd_cursor` row `cve_record_read`: the file, the reader and
   the size it was read with) and ends the pull as a success that "goes on from there at the next check"; the next pull skips the
   entries before it unread and goes on, except the entries of CVEs the catalogue took in since without a record yet, which it reads
   again so the end of the read does not stamp them not in the list (`TestCVERecords_AResumedReadReadsACVEKeptSinceItsEntryWasRead`); a
-  read that ends forgets the place, and a place kept for another file, feed address, reader or size is not used
-  (`TestCVERecords_ReadOfTheWholeListGoesOnWhereItStopped`). The place is also kept every 30 seconds, so a restart goes on from
+  read that ends forgets the place, and a place kept for another file, feed address, reader or size is not used (`recordReadKey`;
+  another file and another feed address: `TestCVERecords_ReadOfTheWholeListGoesOnWhereItStopped`). A part that meets its budget
+  while it reads such late entries again keeps the place where it was. The place is also kept every 30 seconds, so a restart goes on from
   there. The count of stored records that closes a pull runs on 30 seconds of its own when the budget ran out in the pull's last
   write, so a pull that stored records is never reported failed by the count alone (`recordCountAfter`,
   `TestRecordCountAfter_ABudgetThatRanOutStillCounts`).

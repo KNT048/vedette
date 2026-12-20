@@ -316,8 +316,7 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 		}
 		clean[i].claims = claimed[clean[i].hintKey()]
 	}
-	defer s.checkRelayedNames(ctx, clean) // a computer's announcement may show at once that another device holds a relay's copy
-	return s.write(ctx, func(tx *sql.Tx, o *outbox) error {
+	err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
 		if err := handClaims(ctx, tx, clean); err != nil {
 			return err
 		}
@@ -492,6 +491,10 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 		}
 		return nil
 	})
+	if err == nil { // a computer's announcement may show at once that another device holds a relay's copy (INV-72)
+		s.checkRelayedNames(ctx, clean)
+	}
+	return err
 }
 
 // aboutBox reports whether the observation names the MAC or the address of the box device.

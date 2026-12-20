@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils'
 import { categoryLabel, categoryOf, kindLabel } from '@/lib/deviceTypes'
 import { AddDialog, METHODS, type Method } from './AddDialog'
 import { usePossibleSame, useDevices, useDevicesWhere, useSettings, useSoftwareMatches } from './api'
-import { deviceKeys, feedsOfRow, filterDevices, fromOldUrl, matchSoftware, scanValues, softwareMatches, softwareValues, type SameIds, type ScanIds, type SoftwareMatches } from './deviceQuery'
+import { deviceKeys, feedsOfRow, filterDevices, fromOldUrl, matchSoftware, scanValues, SOURCE_WORDS, SOURCES, softwareMatches, softwareValues, type SameIds, type ScanIds, type SoftwareMatches } from './deviceQuery'
 import { kindIcon, shownKind } from './kinds'
 import { cardVendor, declaredSoftwareOnly, makerModel, namedByApplied, nameOf, neverSeen } from './nameOf'
 import { RiskMarker, riskRank } from './RiskMarker'
@@ -103,15 +103,14 @@ function HardwareLine({ d }: { d: DeviceRow }) {
   )
 }
 
-const FEED_ORDER = ['osquery', 'wazuh', 'snmp', 'scan', 'passive', 'manual', 'recog'] as const
-/** Sources cell (#849): which feeds report on the device, in words, in the order they win (agent, SNMP, scan, passive), and "low
+/** Sources cell (#849): which feeds report on the device, in the device page's words and in the order they win (SOURCE_WORDS), and "low
  *  confidence" when the weakest value is a guess. The whole list, never "+2": a desktop row has the room (it is the column that
  *  takes the width left), and a cut list hides the one source the reader looks for. The device page has every value with its source. */
 function SourcesCell({ d }: { d: DeviceRow }) {
   const { t } = useTranslation('inventory')
   const feeds = feedsOfRow(d)
   const said = firstApplied(d.applied) // what the device says of itself, in the words the device page uses ("mDNS announcement")
-  const list = FEED_ORDER.filter((f) => feeds.has(f)).map((f) => (f === 'recog' && said ? appliedSourceWords(t, said) : t(`search.short.${f}`)))
+  const list = SOURCES.filter((f) => feeds.has(f)).map((f) => (f === 'recog' && said ? appliedSourceWords(t, said) : t(SOURCE_WORDS[f])))
   if (!list.length) return <span className="text-faint">–</span>
   // a value an applying source gave shows where the weak one was: the row says "not confirmed", never a confidence for it
   const low = !d.applied && (d.summary?.confidence ?? 1) < 0.5
@@ -354,7 +353,7 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
         )
       },
     } satisfies ColumnDef<DeviceRow>] : []),
-    { id: 'source', header: t('col.sources'), accessorFn: (d) => FEED_ORDER.filter((f) => feedsOfRow(d).has(f)).join(' '), cell: ({ row }) => <SourcesCell d={row.original} /> },
+    { id: 'source', header: t('col.sources'), accessorFn: (d) => SOURCES.filter((f) => feedsOfRow(d).has(f)).join(' '), cell: ({ row }) => <SourcesCell d={row.original} /> },
     // a hand-added device no report has seen sorts as the oldest and reads Never, its added time in the tooltip; a device seen in the
     // last hour says nothing, and while every device is, the column is not there (the page's summary counts them)
     ...(stale ? [{ id: 'seen', header: t('col.lastSeen'), accessorFn: (d: DeviceRow) => (neverSeen(d) ? 0 : new Date(d.last_seen).getTime()), cell: ({ row }: { row: { original: DeviceRow } }) => <LastSeen d={row.original} now={now} /> } satisfies ColumnDef<DeviceRow>] : []),

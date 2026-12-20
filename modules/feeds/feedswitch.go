@@ -56,7 +56,7 @@ func (s *Service) applySwitch(ctx context.Context, tx *sql.Tx, cur sourceRow, en
 // new to fetch is asked for and its lane woken (a VulnCheck key saved during setup is pulled in seconds, not minutes later).
 func (s *Service) afterSwitch(ctx context.Context, a switchAfter) {
 	if a.pull {
-		s.request(a.id, false)
+		s.personRequest(a.id)
 		if s.Wake != nil {
 			job := JobPull
 			if isHeavy(a.id) {

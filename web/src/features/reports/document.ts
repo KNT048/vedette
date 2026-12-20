@@ -191,6 +191,8 @@ export function buildDocument(def: ReportDefinition, at = Date.now()): ReportDoc
       feeds: [
         { id: 'cisa-kev', name: 'CISA KEV', last_ok_at: new Date(at - 3600e3).toISOString(), stale: false },
         { id: 'nvd', name: 'NVD', last_ok_at: new Date(at - 3 * DAY).toISOString(), stale: true },
+        // a distribution feed no device runs: not updated on purpose, listed last (reports coverageOf)
+        { id: 'redhat-osv', name: 'Red Hat security data', last_ok_at: null, stale: false, not_needed: true },
       ],
     }
   }

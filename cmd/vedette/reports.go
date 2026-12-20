@@ -339,6 +339,13 @@ func (a reportsFeeds) Health(ctx context.Context) ([]reports.FeedHealth, error) 
 	if err != nil {
 		return nil, err
 	}
+	return feedHealthOf(srcs, st, clockOf(a.d))
+}
+
+// feedHealthOf is the health of the enabled vulnerability feeds from the feeds module's answers: GET /feeds/sources (srcs) and GET
+// /feeds/status (st), at now. A feed in state not_needed is the feeds module's answer at its last check of what the devices run, the
+// one the Feeds page shows: a device of that system added since reads so until the next check.
+func feedHealthOf(srcs, st json.Marshaler, now time.Time) ([]reports.FeedHealth, error) {
 	var list struct {
 		Items []struct {
 			ID            string `json:"id"`
@@ -346,6 +353,7 @@ func (a reportsFeeds) Health(ctx context.Context) ([]reports.FeedHealth, error) 
 			Kind          string `json:"kind"`
 			Enabled       bool   `json:"enabled"`
 			IntervalHours int    `json:"interval_hours"`
+			State         string `json:"state"`
 		} `json:"items"`
 	}
 	var status struct {
@@ -364,14 +372,14 @@ func (a reportsFeeds) Health(ctx context.Context) ([]reports.FeedHealth, error) 
 	for _, s := range status.Sources {
 		ok[s.Name] = s.FetchedAt
 	}
-	now := clockOf(a.d)
 	var out []reports.FeedHealth
 	for _, f := range list.Items {
 		if !f.Enabled || f.Kind != string(feeds.KindVulnerabilities) || !feedSlug.MatchString(f.ID) {
 			continue
 		}
 		last := ok[f.Name]
-		out = append(out, reports.FeedHealth{ID: f.ID, Name: f.Name, LastOK: last, Stale: feeds.IsStale(now, last, f.IntervalHours)})
+		out = append(out, reports.FeedHealth{ID: f.ID, Name: f.Name, LastOK: last, Stale: feeds.IsStale(now, last, f.IntervalHours),
+			NotNeeded: f.State == feeds.StateNotNeeded})
 	}
 	return out, nil
 }

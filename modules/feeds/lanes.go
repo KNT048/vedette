@@ -52,8 +52,16 @@ func isHeavy(id string) bool {
 }
 
 // pullRequest is a pull someone asked for: it goes at the lane's next turn whatever the feed's schedule or back-off says (never
-// sooner than a source allows, nor while NVD asked to wait).
-type pullRequest struct{ at time.Time }
+// sooner than a source allows, nor while NVD asked to wait). at is the latest ask; personAt the latest ask of a person (Fetch all, a
+// feed turned on or given a new key), zero when only the box itself asked (a CISA list's hand-off, the older-CVE fill, a
+// distribution's listing) or a pull since answered the person: only a person's request goes before a feed the first load or the fill
+// waits for (nextPull). Each is answered by the first pull that starts after it (clearRequest).
+type pullRequest struct {
+	at, personAt time.Time
+}
+
+// byPerson says a person's ask is still waiting for its pull.
+func (r pullRequest) byPerson() bool { return !r.personAt.IsZero() }
 
 // requestKey names a request: the feed's id, or for cve-org's records of the new entries by ID, the id with byIDSuffix (it keeps its
 // place right after nvd-kev even when the whole pull is asked for too).
@@ -66,14 +74,26 @@ func requestKey(id string, urgentOnly bool) string {
 
 const byIDSuffix = "#by-id"
 
-// request asks for a pull of feed id at the lane's next turn; urgentOnly: cve-org's records of the new entries by ID only.
-func (s *Service) request(id string, urgentOnly bool) {
+// request asks, for the box itself, for a pull of feed id at the lane's next turn; urgentOnly: cve-org's records of the new entries
+// by ID only.
+func (s *Service) request(id string, urgentOnly bool) { s.ask(id, urgentOnly, false) }
+
+// personRequest asks for a pull of feed id at the lane's next turn for a person (Fetch all, a feed turned on or given a new key).
+func (s *Service) personRequest(id string) { s.ask(id, false, true) }
+
+func (s *Service) ask(id string, urgentOnly, person bool) {
 	s.reqMu.Lock()
 	defer s.reqMu.Unlock()
 	if s.requests == nil {
 		s.requests = map[string]pullRequest{}
 	}
-	s.requests[requestKey(id, urgentOnly)] = pullRequest{at: s.now()}
+	key := requestKey(id, urgentOnly)
+	r := s.requests[key] // a person's ask still waiting stays one when the box asks too
+	r.at = s.now()
+	if person {
+		r.personAt = r.at
+	}
+	s.requests[key] = r
 }
 
 // requestFor is the request named key (requestKey), if any.
@@ -85,8 +105,9 @@ func (s *Service) requestFor(key string) (pullRequest, bool) {
 }
 
 // clearRequest forgets the requests of feed id once a pull that started at started is over, whatever it did (pulled, failed, waited
-// for NVD or the distribution's devices, was refused as too soon): a request made after that pull started stays for the next one. A
-// pull of the records by ID answers only a request for them; a whole pull answers both.
+// for NVD or the distribution's devices, was refused as too soon): a request made after that pull started stays for the next one, and
+// stays a person's only when a person made it after that start (the box asking while the pull a person asked for runs stays the
+// box's). A pull of the records by ID answers only a request for them; a whole pull answers both.
 func (s *Service) clearRequest(id string, started time.Time, urgentOnly bool) {
 	s.reqMu.Lock()
 	defer s.reqMu.Unlock()
@@ -95,8 +116,14 @@ func (s *Service) clearRequest(id string, started time.Time, urgentOnly bool) {
 		keys = append(keys, id)
 	}
 	for _, k := range keys {
-		if r, ok := s.requests[k]; ok && !r.at.After(started) {
+		r, ok := s.requests[k]
+		switch {
+		case !ok:
+		case !r.at.After(started):
 			delete(s.requests, k)
+		case !r.personAt.After(started):
+			r.personAt = time.Time{}
+			s.requests[k] = r
 		}
 	}
 }
@@ -223,7 +250,7 @@ type candidate struct {
 	rank   int
 	turn   turn
 	resume bool      // a feed someone waits for, pulled again in this run after a pull that paused
-	asked  bool      // someone asked for it (a request made after its last pull in this run started)
+	asked  bool      // a person asked for it (a request made after its last pull in this run started)
 	after  time.Time // a resume after a pull that ended within resumeAfter: not started before this
 }
 
@@ -294,7 +321,9 @@ func (s *Service) waitedFor(ctx context.Context, now time.Time) map[string]bool 
 // nextPull picks the feed lane heavy pulls next, ok false when none is due. Each feed goes once a run (run.done), unless someone asked
 // for it again after that pull started, or, in the heavy lane, someone waits for it (waitedFor) and it is still owed: then it goes on
 // at once (after resumeAfter when its pull ended sooner: candidate.after), before the other heavy feeds, until waitedHold says they
-// had to wait long enough. A feed someone asked for never waits behind such a resume: it goes first.
+// had to wait long enough. A feed a person asked for never waits behind such a resume: it goes first. The box's own requests (the
+// older-CVE fill's, a CISA list's hand-off) rank as the feed's plain pull: on a new box the fill's request for the CVE Program's whole
+// list went before nvd-recent's catch-up after NVD's copy, and the devices waited 9 more minutes.
 func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candidate, bool, error) {
 	rows, err := s.sources(ctx)
 	if err != nil {
@@ -326,7 +355,7 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candi
 		key := requestKey(r.ID, t.urgentOnly)
 		c := candidate{row: r, key: key, turn: t, rank: 100 + i}
 		req, asked := s.requestFor(key)
-		c.asked = asked
+		c.asked = asked && req.byPerson()
 		if at, pulled := run.done[key]; pulled {
 			switch {
 			case asked && req.at.After(at.start):
@@ -362,7 +391,7 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candi
 	if slices.ContainsFunc(picks, func(c candidate) bool { return c.asked }) {
 		for i := range picks {
 			if picks[i].resume {
-				picks[i].rank += 1000 // a request goes next, as Fetch all and a new key promise; the resume right after it
+				picks[i].rank += 1000 // a person's request goes next, as Fetch all and a new key promise; the resume right after it
 			}
 		}
 	}

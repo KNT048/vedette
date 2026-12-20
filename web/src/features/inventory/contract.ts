@@ -132,7 +132,7 @@ const ScanInfo = z.object({
 })
 /** #849: what feeds a device, in the words of the Devices search (source:…). scan = nmap or a vulnerability scan; osquery and Wazuh are
  * told apart (both are source agent in observations): osquery by the device's agent binding, Wazuh by its sync. */
-export const DeviceSource = z.enum(['manual', 'passive', 'scan', 'snmp', 'osquery', 'wazuh', 'recog']).describe('recog: the row shows a maker, model or type Recog applied from what the device says (INV-67)')
+export const DeviceSource = z.enum(['manual', 'passive', 'scan', 'snmp', 'ask', 'osquery', 'wazuh', 'recog']).describe('ask: the box read the device\'s firmware (its printer or UPnP description, INV-70); recog: the row shows a maker, model or type Recog applied from what the device says (INV-67)')
 /** A device's badge in every list (like Defender's exposure level): findings' device status, the one function the findings lists,
  * the device page and Home read. Its most urgent open finding status with the open findings at it, else possible with the items
  * waiting for a person. null when it has none. */

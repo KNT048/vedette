@@ -336,7 +336,7 @@ func (s *Store) stillGivenUp(ctx context.Context, gave []string) ([]string, erro
 	if err != nil {
 		return nil, fmt.Errorf("feeds: reading the sources given up on: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	missing := map[string]bool{}
 	for rows.Next() {
 		var id string

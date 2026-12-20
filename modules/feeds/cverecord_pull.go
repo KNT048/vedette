@@ -292,7 +292,7 @@ func recordCountAfter(ctx context.Context, q interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }) (int, error) {
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordCountGrace)
+		cctx, cancel := context.WithTimeout(store.Detach(ctx), recordCountGrace)
 		defer cancel()
 		return recordCount(cctx, q)
 	}

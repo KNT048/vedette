@@ -1771,6 +1771,11 @@ func buildServices(ctx context.Context, d *deps) error {
 	if err != nil {
 		return fmt.Errorf("feeds: %w", err)
 	}
+	// The built-in feeds are rows from the first start on: a job that reads a feed's state before any request or pull asked for them
+	// (the warm reads, four seconds after a fresh install) finds them, not "feeds: not found".
+	if err := fs.Seed(ctx); err != nil {
+		return fmt.Errorf("feeds: %w", err)
+	}
 	// The stored Windows releases are known before findings exists, so no match (an event's or the hourly pass's, a run the start
 	// resumes, a sensor's report) ever reads a build with the hand table alone and decides it differently from the next one.
 	learnWindowsReleases(ctx, *d)

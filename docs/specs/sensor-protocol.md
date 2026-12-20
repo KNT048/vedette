@@ -84,6 +84,7 @@ There is no interface for active revocation; revocation = rotation (the old seri
 | `passive`, `active` | `POST /sensor/v1/heartbeat` | ≤ 64 KiB | `200 {instance}` |
 | `active` | `GET /sensor/v1/jobs?wait=<0..30>&running=<id[,id]>` (`running` empty or omitted when idle; ≤ 2 ids, version 2; ≤ 7 ids, version 6: `sensorlink.MaxRunning`) | — | `200 {instance, jobs[], cancel[]}` |
 | `active` | `POST /sensor/v1/jobs/{id}/result` | ≤ 11 MiB | `204` |
+| `active` | `POST /sensor/v1/jobs/{id}/progress` (§6.6) | ≤ 1 KiB | `204` |
 
 Every other (method, path) pair, including the other role's routes → `403 forbidden_route`, checked **before reading the body**. Each role has at most **one** long-poll open; a second one → `409 poll_in_progress`. The role's module turned off (`sensor-passive` for `passive`, `sensor-active` for `active`) → every route of the role gives `409 module_off`.
 

@@ -128,7 +128,7 @@ flowchart LR
 
 Feeds pull each source on its schedule ([`DATA_PIPELINE.md`](DATA_PIPELINE.md)). Findings matches devices against the catalogue:
 when a device or its software changes (`inventory.software.changed`, `inventory.match.changed`, read by the `findings.match` reader),
-when feeds announce news (`feeds.vuln.updated`, `feeds.ranges.updated`, `feeds.sync.baseline`, read by `inventory.rematch`), when a
+when feeds announce news (`feeds.vuln.new_kev`, `feeds.vuln.updated`, `feeds.ranges.updated`, `feeds.sync.baseline`, read by `inventory.rematch`), when a
 person asks (**Rematch now**), and in an hourly pass that catches anything missed. A new device is matched at once against the
 whole catalogue already held. **No device is matched before the first full
 data load ends**, and the findings of that load are told as one first-run summary
@@ -159,10 +159,10 @@ traffic itself (`DATA_PIPELINE.md` §3).
 
 ## 6. Separable sensor / server
 
-- Same Go codebase; on the appliance, two sensor containers sit beside `core`: `sensor` (role `passive`: passive packet capture) and `scan` (role `active`: the nmap worker). Both speak the same protocol (`specs/sensor-protocol.md`). Moving a sensor to another machine in the LAN is **later**: it is not exposed in the GUI, and there is no enrolment, LAN listener or disk queue.
-- A sensor **only calls out** to `core` over mTLS; `core` never calls into a sensor; commands (capture configuration, nmap jobs, cancel) arrive by long-poll. There is no inbound port on `sensor`/`scan`. The honeypot does not use this protocol: hits travel through a file.
+- Same Go codebase; on the appliance, two sensor containers sit beside `core`: `sensor` (role `passive`: passive packet capture) and `scan` (role `active`: the worker of nmap, nuclei, SNMP and the firmware reads). Both speak the same protocol (`specs/sensor-protocol.md`). Moving a sensor to another machine in the LAN is **later**: it is not exposed in the GUI, and there is no enrolment, LAN listener or disk queue.
+- A sensor **only calls out** to `core` over mTLS; `core` never calls into a sensor; commands (capture configuration, jobs, cancel) arrive by long-poll. There is no inbound port on `sensor`/`scan`. The honeypot does not use this protocol: hits travel through a file.
 - PKI: `core` is a private internal CA for sensors (key held through `core/secrets`); 7-day leaf certificates, URI SAN `vedette:sensor:passive|active`, separate server/client EKUs, serial checked on every request. `core` hands out keys as files in a per-role volume; the host never sees the keys.
-- Permissions by role: `passive` only `config`/`observations`/`heartbeat`, `active` only `jobs`/`result`/`heartbeat`; scan policy, scope and consent live only in `core`; flood-protection limits are applied again in `core`.
+- Permissions by role: `passive` only `config`/`observations`/`metadata`/`heartbeat`, `active` only `jobs`/`result`/`progress`/`heartbeat`; scan policy, scope and consent live only in `core`; flood-protection limits are applied again in `core`.
 - Observations follow OTLP semantics: batches are idempotent by `(epoch, seq)`, partial success is not retried, 429/503 carry `Retry-After`; no write-ahead log on the sensor, because observations repeat themselves. A 30 s heartbeat feeds the sensor and SPAN state.
 - On the appliance, port `8444` is published only as `127.0.0.1:8444` and is not opened to the LAN (`DEPLOYMENT.md` §7).
 

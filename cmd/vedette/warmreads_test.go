@@ -259,3 +259,13 @@ func TestWiringTheServiceStoppingEndsTheRead(t *testing.T) {
 		t.Fatalf("a read when the service stopped: %v, want it cancelled", err)
 	}
 }
+
+// A box right after its first start has no pulled feed yet: the warm-reads job has nothing to read and says nothing. The wiring
+// seeds the built-in feeds, so the job finds their rows before any request or pull asked for them.
+func TestWarmReads_FreshBoxBeforeAnyPullIsNotAnError(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	if err := warmReadsJob(*s.d).Run(t.Context()); err != nil {
+		t.Fatalf("fresh box, no feed pulled: %v", err)
+	}
+}

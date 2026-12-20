@@ -2,7 +2,9 @@
 
 This document describes the system as built for v1. Each module's exact rules are in its `CONTRACT.md`; where this overview and a contract differ, the contract and the code win.
 
-Related documents: [`DEPLOYMENT.md`](DEPLOYMENT.md) (containers, installation, upgrades) · [`DATA_MODEL.md`](DATA_MODEL.md) (tables, relations) · [`API_CONVENTIONS.md`](API_CONVENTIONS.md) (REST, errors, pagination, SSE) · [`specs/`](specs/) (`specs/*.md`, including [`specs/host-api.md`](specs/host-api.md)) · `modules/<id>/CONTRACT.md` (per-module contracts, `MODULE_CONTRACTS.md`) · `UPDATES.md` · `DATA_PIPELINE.md` · `AI_ASSISTANT.md` · `../PRIVACY.md` · `../SECURITY.md`.
+Related documents: [`DEPLOYMENT.md`](DEPLOYMENT.md) (containers, installation, upgrades) · [`DATA_MODEL.md`](DATA_MODEL.md) (tables, relations) · [`API_CONVENTIONS.md`](API_CONVENTIONS.md) (REST, errors, pagination) · [`specs/`](specs/) (`specs/*.md`, including [`specs/host-api.md`](specs/host-api.md)) · `modules/<id>/CONTRACT.md` (per-module contracts, `MODULE_CONTRACTS.md`) · `UPDATES.md` · `DATA_PIPELINE.md` · `AI_ASSISTANT.md` · `../PRIVACY.md` · `../SECURITY.md`.
+
+Flows that cross several modules have a page of their own in [`architecture/`](architecture/): [the first data load](architecture/first-data-load.md), [how a device gets its identity](architecture/device-identification.md) and [the box's own network](architecture/box-network.md).
 
 ## 1. Overview
 
@@ -14,20 +16,20 @@ Vedette is an **appliance** placed in a business's LAN (one site): it pulls expl
    │ feed sources (CISA, FIRST, NVD, abuse.ch…)        GitHub Releases + registry │
    │ the customer's AI provider (BYOK)                 (signed software only)     │
    │ channels: the customer's Slack/Telegram/Zalo/SMTP                            │
-   │ the project's shared-research relay and signed research feed (flow 17)       │
+   │ the project's shared-research relay and signed feed files (flow 17)          │
    └──────────────────────────────▲──────────────────────────────────────────────┘
                                   │ only the box opens connections
 ┌─────────────────────────────────┴────────────────── customer LAN ───────────────┐
 │  VEDETTE BOX (Debian/Ubuntu + vedette-host + Podman)                             │
 │                                                                                  │
 │   vedette-host (systemd, root, very small)   ◄── internal socket, fixed commands │
-│     OS update · netplan · image pull + cosign · start/rollback container · backup│
+│     OS update · network files · image pull + cosign · start/rollback · backup    │
 │        │ manages                                                                 │
 │   ┌────▼─────────────────────────────────────────────────────────────────────┐  │
 │   │ core   (Go + embedded SPA + SQLite)   ◄── mTLS poll ── sensor  (host net)│  │
-│   │  module registry, feeds, inventory,           ◄───── honeypot (macvlan)  │  │
-│   │  mitigation, notify, ai, response,            ◄─ mTLS ── scan (host net) │  │
-│   │  reports, logs-analysis, mcp-server           ◄───── greenbone (optional)│  │
+│   │  module registry, feeds, inventory, findings, ◄───── honeypot (macvlan)  │  │
+│   │  mitigation, notify, logs, ids, ai, response, ◄─ mTLS ── scan (host net) │  │
+│   │  reports, exposure, mcp-server                ◄───── greenbone (optional)│  │
 │   └──────────────────────────────────────────────────────────────────────────┘  │
 │        ▲ HTTPS 8443        ▲ syslog 514      ▲ SPAN/TAP        ▲ trap (2nd IP)   │
 └────────┼───────────────────┼─────────────────┼─────────────────┼─────────────────┘
@@ -43,11 +45,11 @@ The box is **not** on the network path: it is a host in the LAN that optionally 
 
 | Component | Role | Runs where | Privileges | Basis |
 |---|---|---|---|---|
-| `vedette-host` | OS update, network configuration (management NIC, SPAN, secondary IPs), pull + verify images, start/stop/rollback containers, backup, read dpkg for "This box" | systemd process on the host | root, very small surface (fixed commands, SYS-1) | — |
+| `vedette-host` | OS update, network configuration (the management card through its own netplan file or the card's own ifupdown or NetworkManager setup; the SPAN card through whichever tool owns it; secondary IPs; NTP), pull + verify images, start/stop/rollback containers, backup, read dpkg for "This box" ([`architecture/box-network.md`](architecture/box-network.md)) | systemd process on the host | root, very small surface (fixed commands, SYS-1) | — |
 | `core` | Go + embedded SPA + SQLite: auth, module registry, jobs, audit, secrets, feeds, inventory, matching, mitigation, notify, ai, response, reports, mcp-server | Container, internal bridge network, publishes 8443 | non-root, cap_drop ALL, read-only rootfs | — |
 | `sensor` | passive packet capture: the `capture` half of `sensor-passive` (DHCP/ARP/mDNS/SSDP/WS-Discovery/Hikvision SADP/UniFi/LLDP/CDP/MNDP/browse, a SPAN metadata analyzer written in Go; member of the discovery multicast group on the box's own card, where it asks fixed discovery questions (SSDP, WS-Discovery, mDNS and the Hikvision SADP inquiry, to their multicast groups) about every 30 minutes and reads the announcements UniFi devices broadcast, and which it also reads for discovery when a SPAN card is set), `vedette-sensor passive`, sends observations and heartbeats to `core` over the sensor protocol; syslog is received by `core` (the `logs` module), not by the sensor | Container, **host network** | `User=<sensor_uid>:<sensor_gid>`, no `UserNS`, only `CAP_NET_RAW` (ambient; no `NET_BIND_SERVICE`, no `NET_ADMIN`) | — |
 | `honeypot` | One OpenCanary process + honey tokens; configuration read from a file `core` writes, hits written to a file `core` reads | Container in the `vedette-hp` namespace held by the host: each secondary IP/decoy gets its own **macvlan** link and MAC, nft blocks new outbound connections | no capabilities (`ip_unprivileged_port_start=0` in the namespace) | — |
-| `scan` | the nmap worker of `sensor-active` (`vedette-sensor active`): receives nmap jobs by long-poll, returns XML; policy and consent live in `core`. Also: the `scan` module's nuclei jobs, and the nmap and nuclei steps of External exposure's deep scans, on the same channel (exposure's own surface runner, pure Go, runs inside `core`) | Container, host network; image **built on the box** from the signed base image + nmap from the OS package repository | like `sensor`: `User=<sensor_uid>:<sensor_gid>`, no `UserNS`, only `CAP_NET_RAW` | — |
+| `scan` | the worker of `sensor-active` (`vedette-sensor active`): receives nmap, read-only SNMP, UPnP description and printer (IPP) jobs by long-poll and returns their results (nmap as XML); policy and consent live in `core`. Also: the `scan` module's nuclei jobs, and the nmap and nuclei steps of External exposure's deep scans, on the same channel (exposure's own surface runner, pure Go, runs inside `core`) | Container, host network; image **built on the box** from the signed base image + nmap from the OS package repository | like `sensor`: `User=<sensor_uid>:<sensor_gid>`, no `UserNS`, only `CAP_NET_RAW` | — |
 | `greenbone` | OpenVAS (Greenbone Community Edition): a step of External exposure's deep scan, run without logging in on every verified public address of a target (credentialed scanning, S-SCAN-5, is not offered in v1) | Upstream container group that `vedette-host` starts; on by default from the first proven target, never on a box below its memory or disk floor; an administrator can turn it off (PRIVACY flow 16) | GPL/AGPL, unmodified | S-EXP-2 |
 | `zap` | ZAP: the passive web scan of External exposure's pages and, when the scan's settings turn it on, the active web scan | One-shot container that `vedette-host` starts per page (`zap.baseline`, `zap.active`, `specs/host-api.md`), pulled by digest the first time a scan needs it | Apache-2.0, unmodified; only its JSON report is read | S-EXP-2 |
 | SPA (`web/`) | React, a single `en` locale via i18next | Embedded in `core` | — | — |
@@ -75,46 +77,73 @@ Not used: Zeek, Suricata, a central builder or CDN, A/B binary slots, fleet/tena
 
 Modules are switched on and off individually (`MODULES.md`): off = no routes, no jobs, no ports, data kept (SYS-5; except jobs that delete by retention period or storage cap). The "Container" column shows which process actually runs.
 
-| Module | Tier | Container | Depends on | Ports/permissions | Story |
+| Module | Tier | Container | Depends on (soft) | Ports/permissions | Story |
 |---|---|---|---|---|---|
-| `core` | core | core | — | 8443 | S-CORE-1…7 |
+| `core` | core | core | — | 8443; outbound HTTPS, LAN | S-CORE-1…7, S-AI-7, S-RESP-4 |
 | `feeds` | standard | core | core | outbound HTTPS | S-FEED-1…5 |
-| `inventory` | standard | core | core, feeds | — | S-INV-1…5 |
-| `notify` | standard | core | core | outbound HTTPS/SMTP | S-NOT-1, S-NOT-2, S-ALERT-1, S-ALERT-3 |
-| `sensor-passive` | standard | sensor (capture) + core (`sp_*`) | inventory | raw socket; SPAN | S-INV-1, S-INV-3, S-LOG-4 |
-| `sensor-active` | standard | core (policy) + scan (nmap) | inventory | raw socket; nmap | S-INV-1, S-SCAN-4 |
-| `mitigation` | standard | core | feeds, inventory | — | S-MIT-1, S-MIT-3, S-MIT-4 (S-MIT-2 dropped) |
-| `exposure` | optional | core (its surface runner runs in `core`; the nmap and nuclei steps run in `scan`, ZAP and OpenVAS in containers `vedette-host` starts) | inventory | outbound to the Internet | S-EXP-1, S-EXP-2 |
-| `scan` | optional | scan | inventory, feeds | LAN/Internet within scope | S-SCAN-1…4 |
-| `scan-credentialed` | optional | greenbone | scan | separate container | S-SCAN-5 |
-| `honeypot` | optional | honeypot | inventory | the service ports of each Trap IP (INV-2: 18 TCP/UDP services) | S-HP-1, S-HP-2 |
-| `logs` | optional | core (receive, aggregate, baseline, IOC) | feeds, inventory | UDP/TCP 514, TLS 6514 | S-LOG-1…4 |
-| `response` | optional | core | notify, inventory (soft: ai) | writes through approved connections | S-RESP-1…4 |
-| `agent-intake` | optional | core | inventory | HTTPS (osquery TLS) | S-INV-4 |
-| `ai` | optional | core | core | outbound to the provider | S-AI-1…8 |
-| `reports` | optional | core | inventory, feeds | — | S-REP-1, S-REP-2 |
-| `mcp-server` | optional | core | core | localhost | S-MCP-1 |
+| `inventory` | standard | core | core, feeds | — | S-INV-1…3, S-INV-5, S-FEED-1 |
+| `findings` | standard | core | core, feeds, inventory | — | S-MIT-1, S-INV-2, S-SCAN-3, S-ALERT-1, S-TIER-1, S-TIER-2, S-TIER-4 |
+| `mitigation` | standard | core | core, findings, inventory | — | S-MIT-1, S-MIT-3, S-MIT-4, S-AI-2 |
+| `notify` | standard | core | core | outbound HTTPS/SMTP | S-NOT-1, S-NOT-2, S-ALERT-1, S-ALERT-3, S-RESP-2 |
+| `sensor-passive` | standard | sensor (capture) + core (`sp_*`) | core, inventory | raw socket, pcap; IGMP membership and discovery questions on the box's own link | S-INV-1, S-INV-3, S-LOG-4 |
+| `sensor-active` | standard | core (policy) + scan (nmap, SNMP, firmware reads) | core, inventory | raw socket; nmap | S-INV-1, S-SCAN-4 |
+| `exposure` | optional | core (its surface runner runs in `core`; the nmap and nuclei steps run in `scan`, ZAP and OpenVAS in containers `vedette-host` starts) | core, inventory | outbound to the Internet | S-EXP-1, S-EXP-2 |
+| `scan` | optional | scan | core, inventory, feeds | LAN/Internet within scope | S-SCAN-1…4 |
+| `scan-credentialed` | optional | greenbone | core, inventory, scan | separate container; no backend yet | S-SCAN-5 |
+| `honeypot` | optional | honeypot (needs `vedette-host`) | core, inventory (notify, response) | the service ports of each Trap IP (18 TCP/UDP services) | S-HP-1, S-HP-2 |
+| `logs` | optional | core (receive, aggregate, baseline, IOC) | core, feeds, inventory (notify, ai, response, sensor-passive) | UDP/TCP 514, TLS 6514; SIEM forwarding | S-LOG-1…4 |
+| `ids` | optional | core | core, inventory, logs (notify, findings) | — | S-IDS-1 |
+| `response` | optional | core | core, notify, inventory (ai, findings, honeypot, logs, exposure, scan, sensor-passive) | writes through approved connections | S-RESP-1…4, S-AI-8 |
+| `agent-intake` | optional | core | core, inventory | HTTPS (osquery TLS) | S-INV-4 |
+| `ai` | optional | core | core (feeds, inventory, logs, scan, notify, honeypot) | outbound to the provider | S-AI-1…8 |
+| `reports` | optional | core | core, inventory, feeds (notify, exposure, ai, scan, logs, honeypot, sensor-passive, ids) | — | S-REP-1, S-REP-2 |
+| `mcp-server` | optional | core | core (inventory, findings, feeds) | 127.0.0.1:8765 | S-MCP-1 |
 | `auth-oidc` | optional | core | core | outbound to the IdP | S-CORE-3 |
-| `fleet` | — | — | — | — | S-FLEET-1 dropped |
+| `host` | core (component) | none: `vedette-host` on the host | — | root; systemd, apt, podman, netlink | S-CORE-7, S-INV-5 |
 
-Conventions still in force: DB tables carry a module prefix, and no module reads another module's tables directly, only through an interface in `core/`. Table details: `DATA_MODEL.md`.
+The table follows each module's `MANIFEST.yaml` (which wins on a difference). `fleet` (S-FLEET-1) was dropped.
+
+**How modules talk.** Each module is a Go package that the one binary `cmd/vedette` builds and wires. A module rarely imports another
+(today: `mitigation` imports `findings`, `exposure` and `sensor-active` import small packages of `scan`, `sensor-active` imports the
+`capture` package of `sensor-passive`, `ids` and `response` import packages of `logs`). The binary connects them through small
+interfaces (ports) written in `cmd/vedette/*.go`, and through the event log (§5.9).
+
+Conventions still in force: DB tables carry a module prefix, and a module writes only its own tables; another module's data is read through its service, wired by the binary. The few read-only exceptions are listed in the owning module's `CONTRACT.md` (Tables owned). Table details: `DATA_MODEL.md`.
 
 ## 5. Main data flows
 
-**5.1 Feed → detection → incident (S-FEED-1, S-ALERT-1)**
+**5.1 Feed → matching → finding → alert (S-FEED-1, S-ALERT-1)**
 
+```mermaid
+flowchart LR
+    SRC[feed publishers<br/>CISA, NVD, CVE Program, vendors...] -->|HTTPS, fail-closed parsers| FEEDS[feeds<br/>feeds_* catalogue]
+    PROJ[signed feed files<br/>research, identity, bulletins...] -->|signature first| FEEDS
+    INV[inventory<br/>devices, software lines] --> FIND[findings<br/>fnd_* findings and questions]
+    FEEDS --> FIND
+    FIND -->|findings.finding.*| NOTIFY[notify<br/>incidents, channels]
+    FIND --> MIT[mitigation<br/>what to do]
+    FIND --> REP[reports]
+    FIND -->|findings.finding.*| RESP[response]
 ```
-feed source ─HTTPS(ETag, size/time limits)─► feeds (fail-closed parser)
-   ─► normalise ─► deduplicate ─► score ─► feeds_* ─► matching ─► inv_finding
-   ─► notify (quiet hours, grouped by product; Critical is sent immediately)
-```
-A new device (manual entry, CSV, osquery, scan) is matched at once against the entire feed already held. "Confirmed" only when there is safe-scan evidence (S-SCAN-3); everything else is "suspected" (by version) or "product match only". An indicator on a whitelisted domain gets no verdict, and Vedette never blocks traffic itself (`DATA_PIPELINE.md` §3).
 
-**5.2 Device inventory (S-INV-1…5)**: observation sources (manual > agent > snmp > nmap > passive) write to `inv_observation` (append-only), and a device is the merged view. Passive: DHCP/ARP/mDNS/SSDP/WS-Discovery/LLDP/CDP/MNDP/browse + SPAN metadata (DNS queries, TLS SNI, HTTP Host, IP flows; **payloads are not stored**); the sensor is a member of the SSDP/WS-Discovery group 239.255.255.250 on the box's own card, so that an IGMP-snooping switch delivers device announcements to it, and asks fixed discovery questions about every 30 minutes (an SSDP search, three WS-Discovery Probes and an mDNS query, to their multicast groups, never to a device, never on a mirror port; not a scan, LEGAL.md §3). Active: nmap only inside a confirmed `inv_scope` (a CIDR must carry its prefix), fragile devices get one light scan and are then not scanned again. Agents: osquery (the box is the TLS server) or the read-only Wazuh API. **"This box"** is the first device, with its package list read from dpkg through `vedette-host` (S-INV-5).
+Feeds pull each source on its schedule ([`DATA_PIPELINE.md`](DATA_PIPELINE.md)). Findings matches devices against the catalogue:
+when a device or its software changes (`inventory.software.changed`, `inventory.match.changed`, read by the `findings.match` reader),
+when feeds announce news (`feeds.vuln.updated`, `feeds.ranges.updated`, `feeds.sync.baseline`, read by `inventory.rematch`), when a
+person asks (**Rematch now**), and in an hourly pass that catches anything missed. A new device is matched at once against the
+whole catalogue already held. **No device is matched before the first full
+data load ends**, and the findings of that load are told as one first-run summary
+([`architecture/first-data-load.md`](architecture/first-data-load.md)). A match opens a finding, asks a person a question, or proves the
+version outside every range (findings `CONTRACT.md`). An open finding is confirmed when the device itself reports the
+affected version (its agent, its SNMP answer), a safe check confirms it (S-SCAN-3) or a person does; otherwise it is suspected (a
+version read from a banner, a package list read by name; `Verified` in `modules/findings/model.go`). Notify turns new and rising findings into incidents and messages
+(quiet hours, grouping; critical goes at once). An indicator on a whitelisted domain gets no verdict, and Vedette never blocks
+traffic itself (`DATA_PIPELINE.md` §3).
+
+**5.2 Device inventory (S-INV-1…5)**: observation sources write to `inv_observation` (append-only), and a device is the merged view: a person's value first, then agent, SNMP, the device's answer to the firmware read, a scan, and the passive sensor, with what a device states about itself above a scan's guess ([`DATA_MODEL.md`](DATA_MODEL.md) §5.1). Passive: DHCP/ARP/mDNS/SSDP/WS-Discovery/SADP/UniFi/LLDP/CDP/MNDP/browse + SPAN metadata (DNS queries, TLS SNI, HTTP Host, IP flows; **payloads are not stored**); the sensor is a member of the SSDP/WS-Discovery group 239.255.255.250 on the box's own card, so that an IGMP-snooping switch delivers device announcements to it, and asks fixed discovery questions about every 30 minutes (SSDP, WS-Discovery, mDNS and the Hikvision SADP inquiry, to their multicast groups, never to a device, never on a mirror port; not a scan, LEGAL.md §3). Active: nmap only inside the confirmed scan scope (`scope_confirmed_at`, the ranges with an explicit prefix), fragile and unclassified devices get one light scan and are then not scanned again; read-only SNMP per device; the firmware read (one IPP or UPnP request a day). Agents: osquery (the box is the TLS server) or the read-only Wazuh API. What a device states in short texts is read by Recog's fingerprints and the customer's AI, and applied only where a measured gate allows it. **"This box"** is the first device, with its package list read from dpkg through `vedette-host` (S-INV-5). The whole flow: [`architecture/device-identification.md`](architecture/device-identification.md).
 
 **5.3 Confirming scans (S-SCAN-1…4)**: `core` queues the work → `scan` polls and receives it → nuclei (safe tags) / nmap → condensed evidence → `core`. External targets only once verified: a domain by DNS TXT, an IP the box itself uses to reach the Internet (probed every 60 minutes and renewed on its own), or a typed IP by a token file or reverse DNS; a proof holds for 90 days from its last pass and is read from what is stored, once, when a scan is queued and when its run starts (exposure INV-1); the box looks for it again by itself before it runs out. Adding a target accepts its testing terms, so every scan of a proven target is a deep scan (every port, nmap service detection and safe scripts, nuclei, ZAP, OpenVAS); the disruptive checks run in a scan a person starts, and in automatic scans (only those an administrator set up) only when turned on and confirmed for them. Every probe is logged (SYS-7).
 
-**5.4 Log / SPAN → IOC → incident (S-LOG-1…4)**: `core` receives syslog (UDP/TCP 514, TLS 6514) and `sensor` reads SPAN metadata → `core` aggregates by window, 7-day baseline, matches IOCs → incident. Raw logs are not kept long term.
+**5.4 Log / SPAN → IOC → incident (S-LOG-1…4)**: `core` receives syslog (UDP/TCP 514, TLS 6514) and `sensor` reads SPAN metadata → `core` aggregates by window, 7-day baseline, matches IOCs → incident. Raw logs are not kept long term. IPS/IDS events in the firewall lines (FortiGate, Suricata/Snort, Sophos, SonicWall, Palo Alto, Meraki) become alerts of the `ids` module, one per signature, source, destination and hour, raised to "under attack" on the targeted device's open finding of that CVE (S-IDS-1).
 
 **5.5 Traps (S-HP-1, S-HP-2)**: `honeypot` writes JSON hits to a file and `core` reads it (not through the sensor protocol) → incident + (if any) response rule.
 
@@ -122,7 +151,11 @@ A new device (manual entry, CSV, osquery, scan) is matched at once against the e
 
 **5.7 Update**: `core` asks `vedette-host` over the socket → the host pulls the signed manifest → verifies cosign → backs up the DB → swaps images by digest → health check → on failure, goes back to the old tag. Details in `DEPLOYMENT.md` §9 and `UPDATES.md`.
 
-**5.8 CVE research and the shared research feed**: for a possible CVE the box's own data cannot decide (no range it can compare with the installed version), `findings` first fetches the CVE's public reference pages and reads the vendor's ranges itself; when that does not decide it, the `research-cves` job of the `ai` module asks the customer's own profile once per CVE and release line, and the box looks up the quote the answer relies on in what it read. An affected answer with a quote the box found opens a finding labelled "Found by your AI"; a "not affected" answer never closes anything and waits for a person. While sharing is on, what the public pages the research read state about the product (the CVE, the product's CPE, version bounds the quote names, the page and the quote; never the installed version or anything of the box) goes at most once a day to the project's relay (`core/communityfeed`, schema `vedette.research.v2`); every 6 hours the box downloads the signed feed that `cmd/vedette-feed` builds from every box's claims in the public feed repository, verifies it with the release keys and reads it as it reads its own research: a shared affected range opens a finding only with a quote the box can check, and a shared "not affected" is a proposal for a person. What leaves the box: `PRIVACY.md` flows 3 and 17.
+**5.8 CVE research and the shared research feed**: for a possible CVE the box's own data cannot decide (no range it can compare with the installed version), `findings` first fetches the CVE's public reference pages and reads the vendor's ranges itself; when that does not decide it, the `research-cves` job of the `ai` module asks the customer's own profile once per CVE and release line, and the box looks up the quote the answer relies on in what it read. An affected answer with a quote the box found opens a finding labelled "Found by your AI"; a "not affected" answer never closes anything and waits for a person. While sharing is on, what the public pages the research read state about the product (the CVE, the product's CPE, version bounds the quote names, the page and the quote; never the installed version or anything of the box) goes at most once a day to the project's relay (`core/communityfeed`, schema `vedette.research.v2`); every 6 hours the box downloads the signed feed that `cmd/vedette-feed` builds from every box's claims in the public feed repository, verifies it with the release keys or the feed key and reads it as it reads its own research: a shared affected range opens a finding only with a quote the box can check, and a shared "not affected" is a proposal for a person. Software identifications the box's AI made are shared and received the same way (`identity.json`). A feed release that would close an abnormal share of the box's open findings is held for the administrator (`core/feedguard`). What leaves the box: `PRIVACY.md` flows 3 and 17; the details: [`DATA_PIPELINE.md`](DATA_PIPELINE.md) §5.
+
+**5.9 Events between modules**: an event is a row of the event log (`core_event_log`), written in the same transaction as the change it announces, with names `<module>.<object>.<verb>` (`core/events`). The binary subscribes the readers (`subscribe` in `cmd/vedette/wiring.go`); each reader reads the log in order on its own goroutine. A **durable** reader stores its place (`core_event_cursor`) and is handed a row again until it succeeds, so its handler must be safe to run twice; a **hint** reader names the job that rebuilds what it keeps when it misses one (for example, findings' hourly pass). A reader acts only while its module is on (SYS-5). Each module's `CONTRACT.md` lists the events it emits and receives.
+
+**5.10 The box's own network (S-CORE-8)**: installing Vedette means Vedette manages the box's network; installing and updating change no network file. A person changes the management card in Box network, in a 5-minute confirmation window, where the host's own netplan file or the card's own ifupdown or NetworkManager setup holds it; elsewhere the host records the network files and shows what changed, with Keep or Restore. The SPAN card is set through whichever tool owns it. The uninstall gives back only what Vedette changed. [`architecture/box-network.md`](architecture/box-network.md).
 
 ## 6. Separable sensor / server
 
@@ -191,9 +224,9 @@ The exception does not extend to `vedette-host`: AI never calls `vedette-host`; 
 
 ### 7.5 Authentication, authorisation, API
 
-- REST JSON `/api/v1`, OpenAPI 3.1 **spec-first**: the contract `api/openapi.json` is generated from the Zod schemas in `web/src/features/*/contract.ts` (the file name is fixed in `API_CONVENTIONS.md`). Go generates types/handlers; CI checks they match. SSE `/api/v1/events`. Standard error `{"error": {"code","message"}}`.
+- REST JSON `/api/v1`, OpenAPI 3.1 **spec-first**: the contract `api/openapi.json` is generated from the Zod schemas in `web/src/features/*/contract.ts` (the file name is fixed in `API_CONVENTIONS.md`). Go generates types/handlers (ogen, `core/api/oas`) and the route table with each operation's minimum role (`core/api/routes`); CI checks they match. There is no server push yet: the SPA polls while something runs (`API_CONVENTIONS.md` §10). Standard error `{"error": {"code","message"}}`.
 - 3 roles: viewer / operator / admin; real permissions are always checked on the server (the GUI only hides buttons). Enabling response execution: admin + 2FA only.
-- Passwords argon2id (minimum 12 characters); 2FA TOTP or email code; OIDC optional (`auth-oidc`); API tokens read-only, scoped; MCP read-only, localhost by default.
+- Passwords argon2id (minimum 12 characters); 2FA TOTP or email code; OIDC optional (`auth-oidc`); no general API tokens: the MCP server's tokens are read-only and scoped, and it listens on localhost.
 - Secrets: `core/secrets` AES-256-GCM, the UI shows only the last 4 characters. Headers: strict CSP, no external CDN resources, only three login cookies (session, CSRF, device), no analytics.
 
 ## 8. AI harness
@@ -208,6 +241,14 @@ The box does **not** embed an external agent; Vedette's own harness wraps every 
 | Hooks | Block PII, block out-of-scope-for-security work, write tools need approval (lock always on); hooks the customer adds |
 | Log | one entry per call with hashes of what was sent and received, hash chain, kept 365 days by default (at least 90), downloadable (S-AI-8, S-CORE-6) |
 | Label | Every output is marked "AI-generated, needs human review", cannot be removed |
+
+Besides what a person asks, the box asks the customer's AI by itself, only while the AI module and its automatic reading are on:
+it identifies devices from what they say about themselves and software lines no standard data names, checks a stated line whose
+first match found no CVE, and researches CVEs its data cannot decide. These background calls share a daily number of automatic
+calls (`daily_reads`), with the identifications' pending calls kept aside before research takes its part (released in four parts
+of the box's day). Each question is asked once per input, through a ledger kept in the database (`ai_asked`, ai INV-4c), so a
+restart or a new pass asks nothing again. The AI's answer never decides alone: the box checks it against its own data first
+([`architecture/device-identification.md`](architecture/device-identification.md)).
 
 Mitigation recommendations have two sources that are not mixed: the pack the maintainers confirm (shipped with the release) and the customer's own AI answer when there is no pack.
 
@@ -255,8 +296,9 @@ A new dependency/feed → update `../THIRD_PARTY_NOTICES.md` in the same commit.
 
 ## 12. Settled design questions
 
-- **Operating systems**: the appliance runs on Ubuntu 24.04, Ubuntu 26.04 and Debian 13, all with netplan (`networkd` renderer) and
-  chrony (`DEPLOYMENT.md` §4).
+- **Operating systems**: the appliance runs on Ubuntu 24.04, Ubuntu 26.04 and Debian 13, with chrony (`DEPLOYMENT.md` §4). The
+  box's network may be set by netplan, ifupdown or NetworkManager; `vedette-host` changes it only through its own files or, for the
+  management card, through the tool that holds it ([`architecture/box-network.md`](architecture/box-network.md)).
 - **nmap**: not redistributed; `vedette-host` builds the `scan` image on the box from the signed base image, with nmap from the
   distribution's package repository.
 - **Images**: `ghcr.io/knt048/vedette-<service>`, signed with a cosign key; the signature travels in the signed manifest and is

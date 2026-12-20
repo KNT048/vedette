@@ -1,0 +1,72 @@
+# The first data load and the older-CVE fill
+
+A new box has no vulnerability data. If it matched devices while the data was still arriving, an exploited-list entry could match a
+device on its product name before NVD's affected versions for it are in, and the finding would then stay open: the closing gate
+does not close an exploited finding on data weaker than a statement. So **no device is matched before the first full data load
+ends**. This page explains the flow. The rules are in feeds [`CONTRACT.md`](../../modules/feeds/CONTRACT.md) (older tier, INV-34)
+and findings [`CONTRACT.md`](../../modules/findings/CONTRACT.md) (INV-64).
+
+## When the data counts as loaded
+
+`feeds.Store.DataLoadState` (`modules/feeds/store_kev.go`) decides it. The data is loaded when both of these hold:
+
+- **at least one exploited list** that is switched on (`cisa-kev`, `vulncheck-kev`) has ended a successful pull, and
+- **every vulnerability source** that is switched on (`nvd-kev`, `nvd-recent`, `cve-org`) has ended its first successful pull.
+
+A paused pull does not count. The paged NVD pulls write nothing while paused, so their first success means NVD's affected versions
+are loaded whole. For `cve-org`, the first success is the pull of the records the box asks for by ID (the newest exploited-list
+entries first). The CVE Program's whole list, which brings every other record and the older CVEs, loads in the background and adds
+findings later. Nothing waits for it.
+
+The box stops waiting for a source that failed 5 pulls in a row, or that gave nothing 6 hours after the box first knew it. Such a
+source is named in the device's check (`missing_data`).
+
+A box updated from an earlier release counts as loaded at once when it has held the CISA list and the `nvd-kev` records for more
+than a day. Once the data has loaded, a row in `feeds_data_loaded` records it for good. A source switched on later, a reset pull
+state or a failing pull never sends the box back to waiting.
+
+## While the data loads
+
+`modules/findings/datawait.go` holds every path that matches a device: the hourly pass (`Reconcile`), the `findings.match` event
+reader and a person's write (`matchDevice`).
+
+- Each device shows the check state `waiting_data`, with the sources still awaited.
+- The pass still tells feeds which products the devices run (`Deps.Reach`), so the load keeps their older CVEs as it stores them.
+- A person's change is saved, and its outcome says the device is matched when the load ends.
+- **Rematch now** is accepted and kept for later (`waiting_data: true` in the answer). It runs when the load ends.
+
+## When the load ends
+
+A watcher asks every 30 seconds whether the load has ended, for at most 7 hours. When it has, the watcher asks for the match pass at
+once. The pass matches every device under the first-load baseline mark: what the first load finds is told as **one first-run
+summary**, not one alert per finding (`firstLoadMark`, the binary's backlog mark `events.WithBaseline`). After that, matching follows the normal triggers: the inventory and feed
+events read by `findings.match` and `inventory.rematch` (`cmd/vedette/wiring.go`), and the hourly pass.
+
+```mermaid
+sequenceDiagram
+    participant F as feeds
+    participant D as findings (datawait)
+    participant N as notify
+    Note over F: first pulls run (exploited lists, NVD, CVE records by ID)
+    D->>F: DataLoadState? (each match path, then every 30 s)
+    F-->>D: waiting [nvd-kev, ...]
+    Note over D: devices show waiting_data, no match runs
+    F-->>D: loaded (row in feeds_data_loaded)
+    D->>D: match pass over every device (first-load baseline mark)
+    D->>N: findings.finding.created (baseline)
+    N-->>N: one first-run summary
+    D->>F: ReachMoved (products the devices run)
+    F->>F: older-CVE fill, if owed (CVE Program list, then NVD's copy)
+```
+
+## The older-CVE fill
+
+The reporting window drops a CVE published more than 12 months ago unless an exploited list, a signal or a recent public exploit
+keeps it. The older tier (`modules/feeds/oldtier.go`) keeps those older CVEs, but only for the products the devices run. The fill
+reads the CVE Program's whole list and NVD's copy once for those products, and keeps a record only when one of its rows names one
+of them.
+
+After each match pass that counted every device, findings calls `feeds.ReachMoved`. When a fill is owed (never done, a product the
+devices gained, or a rule a release added), feeds asks for the CVE Program pull at once, as **Fetch now** does. It still keeps the
+source's rate rules and NVD's waits, and asks at most once every 6 hours. A box updated from a release without the tier therefore
+gets its older CVEs soon after its first full pass, not at the feed's next scheduled pull.

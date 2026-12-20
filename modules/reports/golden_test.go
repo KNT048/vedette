@@ -525,3 +525,27 @@ func TestDocumentCountsWholeGroupsBeyondTheListedRows(t *testing.T) {
 		t.Errorf("new = total %d, open %d, listed %d; want 150, 150, %d", doc.New.Total, doc.New.Open, len(doc.New.Items), MaxRows)
 	}
 }
+
+// A box that began keeping findings inside the period held none before it: every finding it holds is new and none was open at the
+// start. The summary says when it began, so "N more than at the start" is not read as N new flaws in a week, and the mail says it too.
+// A box older than the period says nothing of it.
+func TestDocumentSaysTheBoxBeganInsideThePeriod(t *testing.T) {
+	t.Parallel()
+	f := FindingView{ID: "f-new", CVE: "CVE-2024-0001", Device: devWeb, Product: "OpenSSH", Status: "exploited", Urgency: 2, Severity: sev("high", 8.1),
+		Verification: byBanner, Fix: fix("update", "OpenSSH", "9.8"), FirstSeen: t0.Add(-48 * time.Hour), Events: []FindingEvent{{At: t0.Add(-48 * time.Hour), Kind: "created"}}}
+	began := t0.Add(-72 * time.Hour)
+	doc := buildDocument(docInput{def: defaultDefinition(), now: t0, loc: time.UTC, findings: []FindingView{f}, keptSince: began})
+	s := doc.Summary
+	if s.KeptSince == nil || *s.KeptSince != ts(began) || s.OpenBefore != 0 || s.New != 1 {
+		t.Fatalf("began inside the period: summary %+v (kept since %v)", s, s.KeptSince)
+	}
+	if got := FlowLine(*s); !strings.HasPrefix(got, "Vedette began keeping findings in this period, so everything it found counts as new. ") {
+		t.Fatalf("FlowLine = %q", got)
+	}
+	for name, since := range map[string]time.Time{"before the period": t0.Add(-60 * 24 * time.Hour), "unknown": {}} {
+		doc := buildDocument(docInput{def: defaultDefinition(), now: t0, loc: time.UTC, findings: []FindingView{f}, keptSince: since})
+		if doc.Summary.KeptSince != nil {
+			t.Errorf("%s: kept since %v, want none", name, *doc.Summary.KeptSince)
+		}
+	}
+}

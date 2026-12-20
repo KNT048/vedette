@@ -164,10 +164,15 @@ function ManagementForm({ d }: { d: NetworkState }) {
       },
     })
   }
+  // the form shows the box's own settings, read only, when Vedette does not set this card: the tab says why, not only the banner above
+  const state = d.managed?.state ?? (d.unmanaged?.reason === 'left' ? 'left' : d.unmanaged ? 'recorded' : 'changeable')
+  const why = !d.unmanaged ? null : state === 'left' ? t('network.management.lockedLeft') : state === 'none' ? t('network.management.lockedNone')
+    : `${t(toolReason(d.managed?.reason) ? 'network.managed.shortTool' : 'network.managed.short')}.`
   return (
     <>
       <Card className="max-w-xl">
       <form className="grid gap-4" noValidate onSubmit={(e) => { e.preventDefault(); send(false) }}>
+        {why ? <p className="text-sm text-muted" data-testid="mgmt-locked">{why}</p> : null}
         <Field label={t('network.management.mode')} htmlFor="mgmt-mode">
           <Select id="mgmt-mode" value={mode} disabled={locked} onChange={(e) => pick(e.target.value as Management['mode'])}>
             <option value="static">{t('network.management.static')}</option>

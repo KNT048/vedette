@@ -177,7 +177,12 @@ function Trend({ o }: { o: Overview }) {
   const from = Math.max(0, Math.min(all - 1, Array.from({ length: all }, (_, i) => i).find((i) => isoOf(i) >= o.trend_start) ?? all - 1))
   const trend = o.trend.slice(from)
   const first = trend[0]!, last = trend[trend.length - 1]!
-  const delta = last - first
+  // "since 16 Dec" counts from the start of that day. When the box began keeping findings inside the 30 days, it held none when it
+  // began (the day before its first holds 0), so the change is everything it found, as the report of that week says; otherwise the
+  // first day's count is the base.
+  const began = from > 0
+  const base = began ? o.trend[from - 1]! : first
+  const delta = last - base
   const days = trend.length
   const dayOf = (i: number) => (i === days - 1 ? t('dash.now') : fmtDayMonth(isoOf(from + i)))
   const since = fmtDayMonth(o.trend_start)
@@ -188,7 +193,7 @@ function Trend({ o }: { o: Overview }) {
         <Sparkline values={trend} tone={last ? 'accent' : 'ok'} label={t('dash.trendLabel', { days, first, last })}
           point={(i) => t('dash.trendDay', { day: dayOf(i), count: trend[i] })} />
       </span>
-      <span title={t('dash.trendWas', { first })}>{delta === 0 ? t('dash.trendSame', { since }) : t(delta > 0 ? 'dash.trendUp' : 'dash.trendDown', { count: Math.abs(delta), formatted: fmtNumber(Math.abs(delta)), since })}</span>
+      <span title={began ? t('dash.trendStart', { since: fmtDate(o.trend_start) }) : t('dash.trendWas', { first })}>{delta === 0 ? t('dash.trendSame', { since }) : t(delta > 0 ? 'dash.trendUp' : 'dash.trendDown', { count: Math.abs(delta), formatted: fmtNumber(Math.abs(delta)), since })}</span>
     </>
   )
 }

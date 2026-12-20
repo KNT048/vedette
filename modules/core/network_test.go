@@ -1155,7 +1155,7 @@ func TestNetworkOnATestMachineWithTheLeaveMarker(t *testing.T) {
 	} {
 		r := e.admin.put(c.p, c.b)
 		wantStatus(t, r, 409, "net_backend_unsupported")
-		if !strings.Contains(jstr(r, "error", "message"), "marked as a test machine (/etc/vedette-leave-network)") {
+		if !strings.Contains(jstr(r, "error", "message"), "This machine carries /etc/vedette-leave-network, so Vedette keeps its network as it is") {
 			t.Errorf("%s message = %q", c.p, jstr(r, "error", "message"))
 		}
 	}

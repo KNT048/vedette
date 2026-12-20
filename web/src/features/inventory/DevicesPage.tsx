@@ -467,7 +467,7 @@ function ReviewList({ rows, seen, top, now, notifyNew, notifyAvailable, query, s
   const seenShown = useMemo(() => filterDevices(seen, deferred, now, same.ids, matches, scanIds), [seen, deferred, now, same.ids, matches, scanIds])
   return (
     <section className="grid min-w-0 gap-3">
-      <PendingPanel items={shown} seen={seenShown} total={rows.length} notifyNew={notifyNew} notifyAvailable={notifyAvailable} sameAs={same.others}
+      <PendingPanel items={shown} seen={seenShown} seenTotal={seen.length} total={rows.length} notifyNew={notifyNew} notifyAvailable={notifyAvailable} sameAs={same.others}
         search={<DeviceSearch rows={rows} top={top} now={now} query={query} same={same.ids} bar={bar} shown={shown.length} count={false} />} filtered={!!q} onClear={clear}
         none={sw.waiting || sw.error ? <SoftwareNote {...sw} /> : undefined} />
     </section>

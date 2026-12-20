@@ -69,6 +69,17 @@ describe('reports: the security report (S-REP-1)', () => {
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Security report' })).toBeNull()) // the finding's page opened
   })
 
+  it('a box that began keeping findings in the period says so instead of "N more than at the start"', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    const doc0 = await (await api('/reports/document')).json() as ReportDocument
+    const doc = { ...doc0, summary: { ...doc0.summary!, open_before: 0, kept_since: '2026-12-16T04:29:59.000Z' } }
+    server.use(http.get('*/api/v1/reports/document', () => HttpResponse.json(doc)))
+    renderApp('/reports')
+    const kpi = within(await report()).getByLabelText('Key figures')
+    expect(within(kpi).getByText(/^Vedette began keeping findings on \d{1,2} Dec 2026, in this period: all it found is new$/)).toBeInTheDocument()
+    expect(within(kpi).queryByText(/more than at the start/)).toBeNull()
+  })
+
   it("coverage says how many added devices Vedette can't check yet", async () => {
     renderApp('/reports')
     const cov = within(await report()).getByRole('region', { name: 'Coverage' })

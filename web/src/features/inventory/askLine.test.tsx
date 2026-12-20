@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { renderApp } from '@/test/render'
+import { server } from '@/test/server'
 import { assetsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import type { Asset } from '@/lib/types'
 import { checkMuted, checkWindow } from '@/features/findings/checkMocks'
@@ -48,6 +50,18 @@ describe('the check card of a printer: reading its firmware version', () => {
     const card = await screen.findByTestId('check-card', undefined, T)
     await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The box reads this printer\'s firmware version soon, then once a day.'), T)
     expect(within(card).queryByRole('button', { name: /allow/i })).toBeNull()
+  })
+
+  it('a printer that stated its firmware: the card says which version and from where, and SNMP only as more detail', async () => {
+    const real = await (await fetch(`${location.origin}/api/v1/inventory/devices/${PRN.id}/sources`)).json() as { rows: { source: string; state: string }[] }
+    const hours5 = new Date(Date.now() - 5 * 3600_000).toISOString()
+    const rows = real.rows.map((r) => (r.source === 'ask' ? { ...r, state: 'working', dot: 'green', said: '1.23:7FC5', last_at: hours5 } : r.source === 'snmp' ? { ...r, state: 'not_set_up' } : r))
+    server.use(http.get('*/api/v1/inventory/devices/:id/sources', () => HttpResponse.json({ ...real, rows })))
+    renderApp(`/devices/${PRN.id}`, { role: 'admin' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    await waitFor(() => expect(within(card).getByTestId('check-ask')).toHaveTextContent('The printer itself states firmware 1.23:7FC5: the box read it 5 hours ago.'), T)
+    expect(within(card).getByTestId('check-snmp')).toHaveTextContent('SNMP can add more detail: turn on SNMP')
+    expect(card).not.toHaveTextContent('Or let Vedette read it')
   })
 
   it('an admin turns it off on the Sources row; the card then says so and links to that switch', async () => {

@@ -87,6 +87,7 @@ func (s *Service) loadDevices(ctx context.Context, q querier, where string, limi
 		if d.Model != nil {
 			d.Model.Basis = modelBasis(d.Model.Source, frameOS.String, mac.String)
 		}
+		d.Vendor = vendorStated(d.Vendor, d.OS) // the maker the device's vouched announcement states reads as its model and OS do
 		d.ident = []*Observed{h.observed(), x.observed()}
 		d.Approved, d.Fragile, d.Suspicious, d.IsBox = approved, fragile, suspicious, box
 		d.PrivateMAC = mac.Valid && PrivateMAC(mac.String)

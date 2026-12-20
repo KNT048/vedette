@@ -258,7 +258,7 @@ export const Readiness = z.object({
   total: z.number().int().min(0).describe('Feeds the first load waits for'),
   settled: z.number().int().min(0),
   waiting: z.array(ReadinessFeed).describe('Feeds of the first load not settled yet'),
-  background: z.array(ReadinessFeed).describe('Long loads that go on without holding findings back (the NVD catalogue of the last 12 months, NVD fix dates, the CVE Program\'s whole list), while they load'),
+  background: z.array(ReadinessFeed).describe('Loads that go on without holding findings back, while they load: the long loads (the NVD catalogue of the last 12 months, NVD fix dates, the CVE Program\'s whole list once its records by ID are in), and a source the findings wait for no longer because the box gave up waiting for it or it was turned on after the first load, until it ends a good pull'),
   recent: z.array(ReadinessLine).describe('The latest finished pulls, newest first (at most 5)'),
 })
 export const FeedPatch = z.object({

@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useOutcomeWords } from '@/components/common/ActionResult'
-import { SourceBadge } from '@/components/common/SourceBadge'
 import { Button } from '@/components/ui/button'
 import { errorText } from '@/lib/errorText'
 import { fmtRelative } from '@/lib/format'
@@ -29,13 +28,6 @@ export function NotConfirmed({ v }: { v: AppliedValue }) {
   return <span className="whitespace-nowrap text-caption text-faint" title={t('applied.markerTitle', { source: appliedSourceWords(t, v) })}>{t('applied.marker')}</span>
 }
 
-/** A value read from the device's LLDP announcement when that announcement is one its own network card vouches for (its OS or model there
- *  has basis "stated"): the device announced it as it announced its model and OS, so it reads as they do ("Announced by the device
- *  (LLDP)"), not as a guess; Not this still withdraws it. Any other applied value says where it was read from, not confirmed. */
-function statedFrame(d: DeviceDetail, v: AppliedValue): boolean {
-  return v.source === 'recog' && v.text_kind === 'lldp' && (d.asset.os?.basis === 'stated' || d.asset.model?.basis === 'stated')
-}
-
 /** A value of the device's identity an applying source gave (INV-67): "<value> · from its <source>, not confirmed", one line, with Not this
  *  (withdrawn at once, a toast with Undo). The row's own Edit opens the field's editor with the value typed in (a person's value
  *  outranks every source). `shown` is the value as the page words it (a type's label). */
@@ -57,15 +49,9 @@ export function AppliedLine({ d, field, v, shown, out }: { d: DeviceDetail; fiel
   const busy = act.notThis.isPending || act.undoNotThis.isPending
   return (
     <span className="grid gap-1" data-testid={`applied-${field}`}>
-      {statedFrame(d, v) ? (
-        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" title={fmtRelative(v.heard_at)}>
-          <span className="[overflow-wrap:anywhere]">{value}</span><SourceBadge source="passive" basis="stated" />
-        </span>
-      ) : (
-        <span className="[overflow-wrap:anywhere]" title={fmtRelative(v.heard_at)}>
-          {v.source === 'recog' ? t('applied.line', { value, source: source(v) }) : t('applied.lineAi', { value })}
-        </span>
-      )}
+      <span className="[overflow-wrap:anywhere]" title={fmtRelative(v.heard_at)}>
+        {v.source === 'recog' ? t('applied.line', { value, source: source(v) }) : t('applied.lineAi', { value })}
+      </span>
       <span>
         <Button size="sm" variant="ghost" className="-ml-2" disabled={!can || busy} busy={act.notThis.isPending} busyLabel={t('common:busy.saving')} title={needRole}
           aria-label={t('applied.notThisLabel', { value })} onClick={() => void notThis()}>{t('applied.notThis')}</Button>

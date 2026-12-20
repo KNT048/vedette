@@ -1200,7 +1200,8 @@ func effectiveIdentity(a AssetCore, osc *OSCorrection, applied map[AppliedSource
 		return observed(o)
 	}
 	var out EffectiveIdentity
-	out.Vendor = pick(a.Vendor, a.Vendor != nil && CardVendor(a.Vendor.Source), "vendor")
+	// a card's maker is below an applied one, unless the device's own vouched announcement states it (vendorStated)
+	out.Vendor = pick(a.Vendor, a.Vendor != nil && CardVendor(a.Vendor.Source) && a.Vendor.Basis != basisStated, "vendor")
 	out.Model = pick(a.Model, false, "model")
 	if osc != nil {
 		out.OS = &IdentityValue{Value: osc.Value, Source: "manual", HeardAt: osc.SetAt}

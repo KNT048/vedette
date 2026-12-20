@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/versionscheme"
 )
@@ -129,5 +130,60 @@ func TestFixCase_TheVendorsSpellingWins(t *testing.T) {
 	}
 	if len(gs) != 1 || gs[0].All != 3 || gs[0].Fix.Version != "v6.1.2" {
 		t.Fatalf("groups %+v, want one group named as the CNA's row writes it", gs)
+	}
+}
+
+// A reading that only spells the device's release another way ("V6.1.1", then "v6.1.1") changes nothing: no event, the finding stays
+// as it was; and a finding a person's version change closed is not reopened in their name by a spelling of the version they set.
+func TestFixCase_ASpellingIsNoChange(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.feeds.vulns = []Vuln{qnapVuln(Affected{CPE: qnapCPE, Range: VersionRange{EndExcl: "6.1.2"}})}
+	a := nas("V6.1.1")
+	a.Software[0].Source = "agent"
+	e.device(a)
+	e.match()
+	events := func() int {
+		var n int
+		if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM fnd_finding_event`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := events()
+	fs, _ := e.svc.Findings(t.Context(), "a-1")
+	if len(fs) != 1 || fs[0].State != StateOpen {
+		t.Fatalf("%+v", fs)
+	}
+	a.Software[0].Version = "v6.1.1"
+	e.device(a)
+	e.match()
+	after, _ := e.svc.Findings(t.Context(), "a-1")
+	if n := events(); n != before || len(after) != 1 || after[0].State != StateOpen || after[0].Basis != fs[0].Basis ||
+		after[0].FixKey != fs[0].FixKey || after[0].Urgency != fs[0].Urgency {
+		t.Fatalf("a spelling made %d events, finding %+v (was %+v)", n-before, after, fs)
+	}
+
+	at := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	moved := fs[0]
+	moved.State, moved.Resolution, moved.Via, moved.ResolvedBy, moved.ResolvedAt = StateHandled, ResolutionPatched, ViaVersionMoved, "qa@example.com", at
+	moved.FromVersion, moved.ToVersion = "6.1.1", "V6.2"
+	d := Detection{SoftwareID: "s-1", Basis: DetectStatement, Verified: VerifiedNo, RangeOrigin: RangeNVD, MatchedVersion: "v6.2",
+		SetBy: "qa@example.com", ReadAt: at.Add(time.Hour), Urgency: UrgencyUpdate}
+	_, evs, err := Transition(moved, Trigger{Kind: TrDetected, At: at.Add(time.Hour), Detection: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened := false
+	for _, ev := range evs {
+		if ev.Kind == EvReopened {
+			reopened = true
+			if ev.Detail.By != "" {
+				t.Errorf("reopened by %q for a spelling of the version they set", ev.Detail.By)
+			}
+		}
+	}
+	if !reopened {
+		t.Fatalf("events %+v, want the finding detected again", evs)
 	}
 }

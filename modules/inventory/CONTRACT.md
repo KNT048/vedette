@@ -624,7 +624,10 @@ detail is in its doc comment.
   (`TestPassiveKindExpiryWaitsForTheSensor`). OS: a person >
   agent > SNMP > announcement on the vendor's card (its own LLDP, CDP or MNDP announcement) > nmap's fingerprint > other passive
   hints. On the pages only, an applied identity (INV-67) shows between a stated value and a scan's guess, and a maker above a card's
-  IEEE maker; matching reads this order unchanged. The card is
+  IEEE maker; matching reads this order unchanged. The maker an OS statement the card vouches for names (its row's maker) is stated by
+  the device as that OS and the model of its frame are (`vendorStated`, basis stated): a maker only a card gave keeps its words and
+  reads "Announced by the device (LLDP)", no observed maker takes the statement's, and an applied maker does not show above it
+  (`TestVendorStated`, `TestEffectiveRankTable`, `TestStatedOSOutranksTheScanGuess`). The card is
   the one confirmed at its address (INV-64), checked against the row's `card_ouis` of `content/catalog/network-os.json` by the one
   check findings reads too (`core/productid` `Statement.OnCard`). Which announcement counts for matching (`announcedOS`, the one
   reading of `MatchInput.StatedOS` and of the "os" software lines): an announcement can only add what is checked, never take away a

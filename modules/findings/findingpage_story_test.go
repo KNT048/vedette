@@ -112,12 +112,12 @@ func TestFindingPage_EveryHistoryActionHasALabel(t *testing.T) {
 // "update to … or later" tells a person to install something that is not the fix (a restart into a kernel that is already installed).
 func TestFindingPage_EveryFixKindHasItsOwnHistoryNote(t *testing.T) {
 	t.Parallel()
-	generic := fixChangeNote("p|" + string(FixUpdate) + "|7.0.0-44.44", "")
+	generic := fixChangeNote("p|"+string(FixUpdate)+"|7.0.0-44.44", "")
 	for _, k := range knownFixKinds {
 		if k == FixUpdate {
 			continue
 		}
-		if got := fixChangeNote("ubuntu|linux kernel|" + string(k) + "|7.0.0-44.44", ""); got == generic || got == "" {
+		if got := fixChangeNote("ubuntu|linux kernel|"+string(k)+"|7.0.0-44.44", ""); got == generic || got == "" {
 			t.Errorf("fix kind %q: history note %q is the generic update sentence", k, got)
 		}
 	}

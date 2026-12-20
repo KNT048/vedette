@@ -2,6 +2,7 @@ package findings
 
 import (
 	"database/sql"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -43,7 +44,7 @@ func TestMigrationFixKeyCaseFoldsTheStoredKeys(t *testing.T) {
 			_, err := tx.ExecContext(ctx, `INSERT INTO fnd_finding (id, asset_id, cve, software_id, detected, basis, verified, range_origin, matched_version,
 				fix_kind, fix_version, fix_key, fix_channel, state, urgency, urgency_at, first_seen, last_seen, updated_at)
 				VALUES (?1, 'a-1', ?2, 's-kernel', 1, 'version', 'device', 'nvd', '1.0', ?3, ?4, ?5, ?6, 'open', 5, ?7, ?7, ?7, ?7)`,
-				"f-"+string(rune('a'+i)), "CVE-2026-9100"+string(rune('1'+i)), string(f.Kind), f.Version, key, string(f.Chan()), ts)
+				"f-"+strconv.Itoa(i), "CVE-2026-9100"+strconv.Itoa(i+1), string(f.Kind), f.Version, key, string(f.Chan()), ts)
 			return err
 		}); err != nil {
 			t.Fatal(err)

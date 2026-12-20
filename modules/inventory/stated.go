@@ -59,6 +59,39 @@ func markStated(list []obs) {
 	}
 }
 
+// statedMaker is the maker of the device as its own announcement states it: when its OS is a statement its card vouches for (basis
+// stated, lldpStated), the maker of that statement's row ("Juniper" for "JUNOS 15.1R7.9"), "" otherwise. The row names the maker whose
+// card the announcement came with, so the maker is announced as the model and the OS of that frame are, and reads alike
+// (vendorStated).
+func statedMaker(os *Observed) string {
+	if os == nil || os.Basis != basisStated {
+		return ""
+	}
+	st, ok := productid.ReadStatement(os.Value)
+	if !ok {
+		return ""
+	}
+	return st.Product.Vendor
+}
+
+// vendorStated gives the device's maker the basis stated when its own vouched announcement states it (statedMaker): a maker only a
+// network card gave (CardVendor: nmap's or the listener's card maker, the same company, card_ouis) keeps its words and is stated; no
+// observed maker takes the statement's. A maker a person, an agent or the device's SNMP answer gave stays as it is.
+func vendorStated(vendor, os *Observed) *Observed {
+	maker := statedMaker(os)
+	switch {
+	case maker == "":
+		return vendor
+	case vendor == nil:
+		return &Observed{Value: maker, Source: os.Source, Confidence: os.Confidence, SeenAt: os.SeenAt, Basis: basisStated}
+	case CardVendor(vendor.Source) && vendor.Basis == "":
+		v := *vendor
+		v.Basis = basisStated
+		return &v
+	}
+	return vendor
+}
+
 // modelBasis is the basis of a model observation: "stated" when it is passive and came with an OS statement of the same LLDP frame
 // (frameOS: the device's passive OS seen at the same moment, "" when none) that its card vouches for (lldpStated), so the model
 // and the OS of one frame read alike; "" otherwise (an mDNS or SSDP model, a frame on another vendor's card).

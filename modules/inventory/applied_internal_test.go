@@ -289,6 +289,7 @@ func TestEffectiveRankTable(t *testing.T) {
 		{"vendor: snmp", AssetCore{Vendor: obs("snmp", "")}, nil, both, "vendor", "held-snmp"},
 		{"vendor: nmap's card maker is below", AssetCore{Vendor: obs("nmap", "")}, nil, both, "vendor", "R-maker"},
 		{"vendor: the passive card maker is below", AssetCore{Vendor: obs("passive", "")}, nil, both, "vendor", "R-maker"},
+		{"vendor: a card maker the device's announcement states", AssetCore{Vendor: obs("nmap", basisStated)}, nil, both, "vendor", "held-nmapstated"},
 		{"vendor: none", AssetCore{}, nil, both, "vendor", "R-maker"},
 		{"vendor: the AI below Recog", AssetCore{}, nil, onlyAI, "vendor", "A-maker"},
 		{"vendor: no applied value keeps the card maker", AssetCore{Vendor: obs("nmap", "")}, nil, nil, "vendor", "held-nmap"},
@@ -921,5 +922,27 @@ func TestDismissWritesTheSharedRejectionAndRulesOfTheSet(t *testing.T) {
 	e.set("a1", SourceRecog, val("os", "Linux", ev1, e.ts()), val("os", "Junos 15.1R7.9", ev2, e.ts()))
 	if got := e.applied("a1", SourceRecog); len(got) != 0 {
 		t.Errorf("an OS without a catalogue line: %v", got)
+	}
+}
+
+// The maker a device's own vouched announcement states (its OS statement's row) is stated like its model and OS: a card maker keeps
+// its words and is stated, no maker takes the statement's, a maker of a stronger source or a statement nothing vouches for stays.
+func TestVendorStated(t *testing.T) {
+	t.Parallel()
+	stated := &Observed{Value: "JUNOS 15.1R7.9", Source: "passive", Confidence: 0.5, Basis: basisStated}
+	card := &Observed{Value: "Juniper Networks", Source: "nmap", Confidence: 0.6}
+	if v := vendorStated(card, stated); v.Value != "Juniper Networks" || v.Basis != basisStated || card.Basis != "" {
+		t.Errorf("card maker: %+v (input %+v)", v, card)
+	}
+	if v := vendorStated(nil, stated); v == nil || v.Value != "Juniper" || v.Source != "passive" || v.Basis != basisStated {
+		t.Errorf("no maker: %+v", v)
+	}
+	snmp := &Observed{Value: "Juniper Networks, Inc.", Source: "snmp", Confidence: 0.9}
+	if v := vendorStated(snmp, stated); v != snmp {
+		t.Errorf("an SNMP maker: %+v", v)
+	}
+	hint := &Observed{Value: "JUNOS 15.1R7.9", Source: "passive"} // the same text on a card that does not vouch for it: no basis
+	if v := vendorStated(card, hint); v != card || vendorStated(nil, nil) != nil {
+		t.Errorf("an unvouched statement: %+v", v)
 	}
 }

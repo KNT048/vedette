@@ -97586,8 +97586,10 @@ func (s *FeedsGetFeedsHotWindow) UnmarshalText(data []byte) error {
 }
 
 type FeedsGetFeedsReadinessOK struct {
-	// Long loads that go on without holding findings back (the NVD catalogue of the last 12 months, NVD
-	// fix dates, the CVE Program's whole list), while they load.
+	// Loads that go on without holding findings back, while they load: the long loads (the NVD catalogue
+	// of the last 12 months, NVD fix dates, the CVE Program's whole list once its records by ID are in),
+	// and a source the findings wait for no longer because the box gave up waiting for it or it was turned
+	// on after the first load, until it ends a good pull.
 	Background []FeedsGetFeedsReadinessOKBackgroundItem `json:"background"`
 	// The data findings need is on the box: the exploited lists, their NVD and CVE records and the
 	// security data of the distributions the devices run are loaded, and every other vulnerability feed
@@ -109531,7 +109533,8 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	// Ransomware tag, on a device or a public target alike.
 	Ransomware bool `json:"ransomware"`
 	// The CVE's own fix when the step it is listed under names a release not known to fix it (part of the
-	// step's rest): the row says what it needs instead ("needs 15.1R7-S7", "no fixed release named"). null
+	// step's rest): the row says its own fix instead ("fixed in 15.1R7-S7", "no fixed release named"): the
+	// vendor's data says nothing of the step's release for it, so it is not known to be fixed by it. null
 	// when the step's release fixes it.
 	RestFix NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemRestFix `json:"rest_fix"`
 	// A safe check exists for the CVE and can reach the device: a vulnerability check of the device can
@@ -130119,7 +130122,8 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	// Ransomware tag, on a device or a public target alike.
 	Ransomware bool `json:"ransomware"`
 	// The CVE's own fix when the step it is listed under names a release not known to fix it (part of the
-	// step's rest): the row says what it needs instead ("needs 15.1R7-S7", "no fixed release named"). null
+	// step's rest): the row says its own fix instead ("fixed in 15.1R7-S7", "no fixed release named"): the
+	// vendor's data says nothing of the step's release for it, so it is not known to be fixed by it. null
 	// when the step's release fixes it.
 	RestFix NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemRestFix `json:"rest_fix"`
 	// A safe check exists for the CVE and can reach the device: a vulnerability check of the device can
@@ -189788,8 +189792,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetKindSource) UnmarshalText(data []b
 
 type InventoryGetInventoryDevicesIDOKAssetModel struct {
 	// Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-	// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-	// never as a confidence level; absent: the source and confidence say it all.
+	// network card, the model of the same frame, and the maker that statement names: a network card's
+	// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+	// level; absent: the source and confidence say it all.
 	Basis      OptInventoryGetInventoryDevicesIDOKAssetModelBasis `json:"basis"`
 	Confidence float64                                            `json:"confidence"`
 	SeenAt     time.Time                                          `json:"seen_at"`
@@ -189862,8 +189867,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetModel) SetValue(val string) {
 }
 
 // Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-// never as a confidence level; absent: the source and confidence say it all.
+// network card, the model of the same frame, and the maker that statement names: a network card's
+// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+// level; absent: the source and confidence say it all.
 type InventoryGetInventoryDevicesIDOKAssetModelBasis string
 
 const (
@@ -190038,8 +190044,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOrigin) UnmarshalText(data []byte)
 
 type InventoryGetInventoryDevicesIDOKAssetOs struct {
 	// Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-	// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-	// never as a confidence level; absent: the source and confidence say it all.
+	// network card, the model of the same frame, and the maker that statement names: a network card's
+	// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+	// level; absent: the source and confidence say it all.
 	Basis      OptInventoryGetInventoryDevicesIDOKAssetOsBasis `json:"basis"`
 	Confidence float64                                         `json:"confidence"`
 	SeenAt     time.Time                                       `json:"seen_at"`
@@ -190112,8 +190119,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOs) SetValue(val string) {
 }
 
 // Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-// never as a confidence level; absent: the source and confidence say it all.
+// network card, the model of the same frame, and the maker that statement names: a network card's
+// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+// level; absent: the source and confidence say it all.
 type InventoryGetInventoryDevicesIDOKAssetOsBasis string
 
 const (
@@ -190224,8 +190232,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOsCorrection) SetValue(val string)
 
 type InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetected struct {
 	// Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-	// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-	// never as a confidence level; absent: the source and confidence say it all.
+	// network card, the model of the same frame, and the maker that statement names: a network card's
+	// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+	// level; absent: the source and confidence say it all.
 	Basis      OptInventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedBasis `json:"basis"`
 	Confidence float64                                                           `json:"confidence"`
 	SeenAt     time.Time                                                         `json:"seen_at"`
@@ -190298,8 +190307,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetected) SetValue(val
 }
 
 // Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-// never as a confidence level; absent: the source and confidence say it all.
+// network card, the model of the same frame, and the maker that statement names: a network card's
+// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+// level; absent: the source and confidence say it all.
 type InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedBasis string
 
 const (
@@ -192222,8 +192232,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetState) UnmarshalText(data []byte) 
 
 type InventoryGetInventoryDevicesIDOKAssetVendor struct {
 	// Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-	// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-	// never as a confidence level; absent: the source and confidence say it all.
+	// network card, the model of the same frame, and the maker that statement names: a network card's
+	// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+	// level; absent: the source and confidence say it all.
 	Basis      OptInventoryGetInventoryDevicesIDOKAssetVendorBasis `json:"basis"`
 	Confidence float64                                             `json:"confidence"`
 	SeenAt     time.Time                                           `json:"seen_at"`
@@ -192296,8 +192307,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetVendor) SetValue(val string) {
 }
 
 // Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-// never as a confidence level; absent: the source and confidence say it all.
+// network card, the model of the same frame, and the maker that statement names: a network card's
+// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+// level; absent: the source and confidence say it all.
 type InventoryGetInventoryDevicesIDOKAssetVendorBasis string
 
 const (
@@ -199888,8 +199900,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSource) Unmar
 
 type InventoryGetInventoryDevicesOKItemsItemModel struct {
 	// Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-	// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-	// never as a confidence level; absent: the source and confidence say it all.
+	// network card, the model of the same frame, and the maker that statement names: a network card's
+	// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+	// level; absent: the source and confidence say it all.
 	Basis      OptInventoryGetInventoryDevicesOKItemsItemModelBasis `json:"basis"`
 	Confidence float64                                              `json:"confidence"`
 	SeenAt     time.Time                                            `json:"seen_at"`
@@ -199962,8 +199975,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemModel) SetValue(val string) {
 }
 
 // Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-// never as a confidence level; absent: the source and confidence say it all.
+// network card, the model of the same frame, and the maker that statement names: a network card's
+// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+// level; absent: the source and confidence say it all.
 type InventoryGetInventoryDevicesOKItemsItemModelBasis string
 
 const (
@@ -200244,8 +200258,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemOrigin) UnmarshalText(data []byt
 
 type InventoryGetInventoryDevicesOKItemsItemOs struct {
 	// Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-	// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-	// never as a confidence level; absent: the source and confidence say it all.
+	// network card, the model of the same frame, and the maker that statement names: a network card's
+	// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+	// level; absent: the source and confidence say it all.
 	Basis      OptInventoryGetInventoryDevicesOKItemsItemOsBasis `json:"basis"`
 	Confidence float64                                           `json:"confidence"`
 	SeenAt     time.Time                                         `json:"seen_at"`
@@ -200318,8 +200333,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemOs) SetValue(val string) {
 }
 
 // Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-// never as a confidence level; absent: the source and confidence say it all.
+// network card, the model of the same frame, and the maker that statement names: a network card's
+// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+// level; absent: the source and confidence say it all.
 type InventoryGetInventoryDevicesOKItemsItemOsBasis string
 
 const (
@@ -201387,8 +201403,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemSummarySource) UnmarshalText(dat
 
 type InventoryGetInventoryDevicesOKItemsItemVendor struct {
 	// Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-	// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-	// never as a confidence level; absent: the source and confidence say it all.
+	// network card, the model of the same frame, and the maker that statement names: a network card's
+	// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+	// level; absent: the source and confidence say it all.
 	Basis      OptInventoryGetInventoryDevicesOKItemsItemVendorBasis `json:"basis"`
 	Confidence float64                                               `json:"confidence"`
 	SeenAt     time.Time                                             `json:"seen_at"`
@@ -201461,8 +201478,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemVendor) SetValue(val string) {
 }
 
 // Stated: the device announced it about itself (the OS in its LLDP description on its own vendor's
-// network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and
-// never as a confidence level; absent: the source and confidence say it all.
+// network card, the model of the same frame, and the maker that statement names: a network card's
+// maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence
+// level; absent: the source and confidence say it all.
 type InventoryGetInventoryDevicesOKItemsItemVendorBasis string
 
 const (

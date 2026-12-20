@@ -379,8 +379,8 @@ func (t *transition) detected(d Detection, answered bool) error {
 	case was.Via == ViaScanClear && (d.Basis == DetectBannerVersion || d.Basis == DetectStatement):
 		// a banner or a person's statement does not overrule a clear safe check; the device's own reading or another check does
 	default: // Vedette closed it, a person's version change closed it, or a person said the software is not installed: detected again
-		by := "" // a person is named only when their entry took the version back from the one it had moved to
-		if was.Via == ViaVersionMoved && d.MatchedVersion != was.ToVersion {
+		by := ""                                                                         // a person is named only when their entry took the version back from the one it had moved to
+		if was.Via == ViaVersionMoved && !SameVersion(d.MatchedVersion, was.ToVersion) { // a spelling of the same release took nothing back
 			by = d.SetBy
 		}
 		note := "" // a close the reporting window made, which no longer closes anything (M-15), is undone with its reason

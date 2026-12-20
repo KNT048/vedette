@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
-import { assetsStore, auditStore, sessionStore } from '@/mocks/stores'
+import { auditStore, sessionStore } from '@/mocks/stores'
 import { appliedStore, ensureBox, identityGatesStore } from './mocks'
 import type { AppliedValue } from './types'
 
@@ -26,18 +26,6 @@ describe('an applied identity on the device page', () => {
     expect(screen.getByTestId('applied-vendor')).toHaveTextContent(/^Fortinet · from its SNMP description, not confirmed/)
     expect(screen.getByTestId('applied-kind')).toHaveTextContent(/^Firewall · from its SNMP description, not confirmed/)
     expect(screen.getByText('Firewall (not confirmed)')).toBeVisible() // the header says it the same way, not "(likely)"
-  })
-
-  it('a maker read from an LLDP announcement its card vouches for reads as announced, as the model and OS of that announcement do', async () => {
-    sessionStore.set({ userId: 'u-admin' })
-    const heard = new Date(Date.now() - 864e5).toISOString()
-    assetsStore.set(assetsStore.get().map((x) => (x.id === ID ? { ...x, os: { value: 'JUNOS 15.1R7.9', source: 'passive' as const, confidence: 0.5, seen_at: heard, basis: 'stated' as const } } : x)))
-    appliedStore.set({ [ID]: { vendor: { ...v('Juniper', 'juniper'), text_kind: 'lldp' } } })
-    renderApp(`/devices/${ID}`, { role: 'admin' })
-    const maker = await screen.findByTestId('applied-vendor', undefined, T)
-    expect(maker).toHaveTextContent(/^JuniperAnnounced by the device \(LLDP\)/)
-    expect(maker).not.toHaveTextContent('not confirmed')
-    expect(within(maker).getByRole('button', { name: 'Not this: Juniper' })).toBeVisible()
   })
 
   it('the editor says the applied value is not confirmed and where it came from', async () => {

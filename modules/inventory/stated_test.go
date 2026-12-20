@@ -79,6 +79,9 @@ func TestStatedOSOutranksTheScanGuess(t *testing.T) {
 			if d.Model == nil || d.Model.Value != "EX4200-48T" || d.Model.Basis != "stated" {
 				t.Errorf("model %+v, want EX4200-48T stated over LLDP like the OS of its frame", d.Model)
 			}
+			if d.Vendor == nil || d.Vendor.Basis != "stated" || !strings.HasPrefix(d.Vendor.Value, "Juniper") {
+				t.Errorf("maker %+v, want Juniper stated by the same announcement as its model and OS", d.Vendor)
+			}
 			list, match := shown(e, id)
 			for _, l := range [][]string{list, match} { // the stated OS is a software line of its own
 				if len(l) != 2 || l[0] != "Junos OS" || l[1] != "openssh" {

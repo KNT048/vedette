@@ -380,6 +380,18 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   Updates, else `public`. A non-public channel ends the `fix_key` (`|ubuntu_pro`), so it is its own By fix group and never combines with
   a public fix, and every place that says the fix (`FixWords`, the web fix line, the report and its mail) says the subscription and
   what a person without it can do.
+- **M-8a Letter case never makes another release.** "20.4R3-S10" and CISA's "20.4r3-s10", a maker's "V7.2.8.5" and "v7.2.8.5" are one
+  release everywhere a version is ordered, compared or grouped: the comparator reads letters lower-cased (`parseVersion`, under
+  `CompareVersions`, `compareBound`, `VersionRange.Contains`), and every equality of versions folds case (`SameVersion`): the version
+  in `fix_key` (`FixKey`; migration 0020 folded the stored keys), `compareFix` and the block combination, the reading a match compared
+  (`readRow`, the device's own word in `detectionOf`), and the reopen of a finding a person's version change closed (`transition`:
+  a spelling of the version they set names nobody). So two spellings never split a fix group, open or close a finding differently,
+  read as a contradiction, raise a fix or log a fix change. What is shown is the vendor's spelling: a fix group's version is the one
+  the CNA's rows gave, then the most common, then the first seen (`vendorSpelling`), and a fix_changed event keeps the release as
+  written (`EventDetail.ToFix`). Only the package comparators themselves (`debver`, `rpmver`, `apkver`) stay exact when they order two
+  releases of one distribution; no stored pair of those differs only by case. `TestFixCase_TwoSpellingsAreOneRelease`,
+  `TestFixCase_OneGroupOnADevice`, `TestFixCase_TheVendorsSpellingWins`, `TestFixCase_HistoryNamesTheFixAsWritten`,
+  `TestFixCase_ASpellingIsNoChange`, `TestMigrationFixKeyCaseFoldsTheStoredKeys`.
 - **M-9 One urgency.** `Urgency(cve, facts, target, attacks, now)` is the only rule of a finding's layer: 1 an intrusion alert in
   the last 14 days named the CVE of a flaw exploitable over the network (an AV:L or AV:P flaw is never under attack from network
   traffic); 2 a qualifying exploited signal; 3 a qualifying public-exploit signal; 4 CVSS ≥ 9, network, no

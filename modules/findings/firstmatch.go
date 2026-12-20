@@ -122,12 +122,17 @@ type firstAsk struct {
 	compared                               []string        // the names the line was compared under, vendor:product as a CPE writes them
 	own                                    map[string]bool // productid.NormKey of every name the line's own identities read
 	name                                   nameKey         // IdentityKey of the line ("" when it has none)
+	// placed: the identification of software chose the line's product (P-9): its answer is the line's, nothing is asked, and the
+	// device page says what it chose (FirstMatchChecks).
+	placed bool
 }
 
 // firstMatchOf is line s of a match (in its reading) as the first-match check asks about it: ok false when
 // the line is not one the check is for. It is a line the device or a person states (not an agent's program list: the identification of
 // software is for those; not a distribution's package, whose distribution's data speaks for it; not a guess; not a Windows release,
-// whose Microsoft data speaks for it) with a version the device or a person gave, and no product the AI or a package's metadata chose.
+// whose Microsoft data speaks for it) with a version the device or a person gave, and no product a package's metadata, another box's AI
+// or a person chose. A line whose product this box's AI chose through the identification of software is one (placed): the AI answered
+// for it, so it is only shown, never asked about.
 func firstMatchOf(s Software, in swInfo) (firstAsk, bool) {
 	if s.ID == "" || s.Guess || s.Packaged || s.Source == "agent" || !in.given || !strings.ContainsAny(s.Version, "0123456789") {
 		return firstAsk{}, false
@@ -135,15 +140,19 @@ func firstMatchOf(s Software, in swInfo) (firstAsk, bool) {
 	if _, win := winDevice(in); win {
 		return firstAsk{}, false
 	}
+	placed := false
 	if p := s.AIProduct; p != nil && !p.Linked {
-		return firstAsk{}, false
+		if p.Shared || p.method() != IdentityAI {
+			return firstAsk{}, false
+		}
+		placed = true
 	}
 	product := productKey(s)
 	if product == "" {
 		return firstAsk{}, false
 	}
 	a := firstAsk{key: firstKey{product: clipRunes(product, 500), line: clipRunes(releaseLine(product, s.Version, statedBuild(s)), 200)},
-		maker: s.Vendor, product: s.Product, display: s.Display, version: s.Version, kind: lineKind(s, in), own: map[string]bool{}}
+		maker: s.Vendor, product: s.Product, display: s.Display, version: s.Version, kind: lineKind(s, in), own: map[string]bool{}, placed: placed}
 	if in.hasCPE {
 		v, _ := in.cpe.Vendor.Literal()
 		p, _ := in.cpe.Product.Literal()
@@ -183,7 +192,8 @@ func lineKind(s Software, in swInfo) string {
 }
 
 // silentLines is, for device dm.a matched with rows, the lines whose match found no CVE: no open finding and no unanswered question
-// is on them. At most firstMatchPerDevice, in the order of the match.
+// is on them. At most firstMatchPerDevice to ask about, and as many the identification placed (firstAsk.placed), in the order of the
+// match.
 func silentLines(dm *devMatch, rows deviceRows) map[firstKey]firstAsk {
 	busy := map[string]bool{}
 	for _, f := range rows.findings {
@@ -197,26 +207,33 @@ func silentLines(dm *devMatch, rows deviceRows) map[firstKey]firstAsk {
 		}
 	}
 	var out map[firstKey]firstAsk
+	var asked, placed int
 	for i, s := range dm.sws {
-		if s.ID == "" || busy[s.ID] || len(out) >= firstMatchPerDevice {
+		if s.ID == "" || busy[s.ID] {
 			continue
 		}
 		a, ok := firstMatchOf(s, dm.infos[i])
 		if !ok {
 			continue
 		}
+		n := &asked
+		if a.placed {
+			n = &placed
+		}
+		if _, ok := out[a.key]; ok || *n >= firstMatchPerDevice {
+			continue
+		}
 		if out == nil {
 			out = map[firstKey]firstAsk{}
 		}
-		if _, ok := out[a.key]; !ok {
-			out[a.key] = a
-		}
+		out[a.key] = a
+		*n++
 	}
 	return out
 }
 
-// firsts is every silent line of the devices' last full matches, once per key (the first device's reading, by device id), with the
-// devices that have it.
+// firsts is every silent line of the devices' last full matches the check may ask about (not placed), once per key (the first
+// device's reading, by device id), with the devices that have it.
 func (c *covers) firsts() ([]firstAsk, map[firstKey][]string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -224,6 +241,9 @@ func (c *covers) firsts() ([]firstAsk, map[firstKey][]string) {
 	devices := map[firstKey][]string{}
 	for _, id := range slices.Sorted(maps.Keys(c.m)) {
 		for k, a := range c.m[id].firsts {
+			if a.placed {
+				continue
+			}
 			if _, ok := devices[k]; !ok {
 				out = append(out, a)
 			}
@@ -418,7 +438,7 @@ func (s *Service) firstMatch(ctx context.Context, asks []firstAsk, devices map[f
 	}
 	var due []firstDue
 	for _, a := range asks {
-		if r, ok := ids.ai[a.name]; ok && r.Choice == ChoiceProduct { // the identification of software placed it: its product decides
+		if a.placed || ids.placed(a.name) { // the identification of software placed it: its product decides
 			continue
 		}
 		_, have := stored[a.key]
@@ -440,6 +460,13 @@ func (s *Service) firstMatch(ctx context.Context, asks []firstAsk, devices map[f
 	linked, streak := 0, 0
 	touched := map[string]bool{}
 	for _, batch := range firstBatches(due) {
+		batch, keys, err := s.firstTake(ctx, batch)
+		if err != nil {
+			return linked, err
+		}
+		if len(batch) == 0 {
+			continue
+		}
 		req := FirstMatchRequest{}
 		for k, d := range batch {
 			req.Items = append(req.Items, FirstMatchItem{Index: k + 1, Maker: scrub.clean(d.ask.maker), Product: scrub.clean(cmpNonEmpty(d.ask.display, d.ask.product)),
@@ -447,6 +474,7 @@ func (s *Service) firstMatch(ctx context.Context, asks []firstAsk, devices map[f
 		}
 		ans, err := checker.CheckFirstMatch(ctx, SystemUser, req)
 		if err != nil {
+			s.aiLines.leave(AskKindFirstMatch, keys)
 			if stop := (*CheckStop)(nil); errors.As(err, &stop) {
 				break // no profile, or a budget: what was stored stays, the rest waits for the next pass
 			}
@@ -461,7 +489,9 @@ func (s *Service) firstMatch(ctx context.Context, asks []firstAsk, devices map[f
 		}
 		streak = 0
 		rows := s.verifyFirst(ctx, batch, ans, s.now())
-		if err := s.storeFirst(ctx, rows); err != nil {
+		err = s.storeFirst(ctx, rows)
+		s.aiLines.leave(AskKindFirstMatch, keys) // after the store: the identification reads the link from here on
+		if err != nil {
 			return linked, err
 		}
 		if l := s.ledger(); l != nil {
@@ -484,6 +514,42 @@ func (s *Service) firstMatch(ctx context.Context, asks []firstAsk, devices map[f
 	}
 	s.rematch(ctx, slices.Sorted(maps.Keys(touched)), "the first-match check linked its product") // the names apply now, through the match
 	return linked, nil
+}
+
+// firstTake is the lines of batch the check asks about now: it takes each line's name (aiLines) and leaves one the identification of
+// software holds or placed since the run began (read after the take, so a placement stored before the other job let the name go is
+// seen), with the names it took.
+func (s *Service) firstTake(ctx context.Context, batch []firstDue) ([]firstDue, []nameKey, error) {
+	keys := make([]nameKey, len(batch))
+	for i, d := range batch {
+		keys[i] = d.ask.name
+	}
+	took := s.aiLines.take(AskKindFirstMatch, keys)
+	ids, err := s.identities(ctx)
+	if err != nil {
+		s.aiLines.leave(AskKindFirstMatch, keys)
+		return nil, nil, err
+	}
+	var out []firstDue
+	var held, free []nameKey
+	for i, d := range batch {
+		switch {
+		case !took[i]:
+		case ids.placed(d.ask.name):
+			free = append(free, d.ask.name)
+		default:
+			out, held = append(out, d), append(held, d.ask.name)
+		}
+	}
+	s.aiLines.leave(AskKindFirstMatch, free)
+	return out, held, nil
+}
+
+// placed says the identification of software chose a product for name k that no person rejected: its answer is the line's, the
+// first-match check asks nothing. The zero name (a line with no IdentityKey) is never placed.
+func (ids *identities) placed(k nameKey) bool {
+	r, ok := ids.ai[k]
+	return ok && k != (nameKey{}) && r.Choice == ChoiceProduct && !ids.rejected[k][r.product().key()]
 }
 
 // firstAsks is the lines of due the ledger lets the box ask now (a line asked before is never asked again by itself); without a ledger,
@@ -813,7 +879,7 @@ func (s *Service) FirstMatchChecks(ctx context.Context, id string) ([]FirstMatch
 	if l := s.ledger(); l != nil {
 		var qs []AskQuery
 		for _, a := range asks {
-			if _, ok := stored[a.key]; !ok {
+			if _, ok := stored[a.key]; !ok && !a.placed {
 				qs = append(qs, AskQuery{Item: a.key.item(), Print: firstPrint, Have: false})
 			}
 		}
@@ -833,6 +899,13 @@ func (s *Service) FirstMatchChecks(ctx context.Context, id string) ([]FirstMatch
 		c := FirstMatchCheck{Line: strings.TrimSpace(cmpNonEmpty(a.display, strings.TrimSpace(a.maker+" "+a.product))), Version: a.version, CVEs: []FirstMatchCVE{}}
 		r, ok := stored[a.key]
 		switch {
+		case a.placed && (!ok || r.outcome != FirstLinked):
+			p, ok := ids.ai[a.name] // the identification of software chose its product: that is what the AI linked it to
+			if !ok || !ids.placed(a.name) {
+				continue
+			}
+			n, at := p.Vendor+":"+p.Product, store.FormatTS(p.At)
+			c.State, c.Name, c.At = FirstLinked, &n, &at
 		case ok:
 			c.State, c.CVEs = r.outcome, nonNilCVEs(r.cves)
 			at := store.FormatTS(r.at)

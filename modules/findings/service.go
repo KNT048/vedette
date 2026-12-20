@@ -137,6 +137,7 @@ type Service struct {
 	idCache    identityCache       // fnd_identity as the match reads it (aiidentity.go)
 	ident      identityState       // the one identification run at a time (aiidentity.go)
 	first      firstState          // the one first-match run at a time (firstmatch.go)
+	aiLines    aiLines             // the lines the identification or the first-match check asks the AI about now (aiidentity.go)
 	community  communityState      // the shared research feed core received, and the one pass that applies it (community.go)
 	sharedIDs  sharedIdentityState // the signed identity feed's identifications, in memory only (community_identity.go)
 	matches    matchLedger         // each device's match lock, the matches a person's write waits for, each device's last match (outcome.go)

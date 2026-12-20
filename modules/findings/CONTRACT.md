@@ -19,6 +19,7 @@ the product reads findings from.
 | `GET /findings/review` (Review AI answers, P-12) | viewer |
 | `POST /findings/review/confirm` (bulk confirm of AI "not affected" answers) | operator |
 | `POST /findings/handle`, `POST /findings/mitigation-ports` (the open ports a Mitigated mark offers), `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk` | operator |
+| `POST /findings/devices/{id}/check-mute` (hide or show again a device's "can't check yet" marker and its count on Home; a light mute that changes no matching, 409 `not_applicable` when the device is not in that state, INV-64) | operator |
 | `POST /findings/{id}/verify`, `POST /findings/{id}/unverify`, `GET /findings/coverage`, `POST /findings/questions/mitigate` (it records affected on a person's word) | admin |
 
 The queue of items waiting for an answer (no endpoint of its own since the Needs your input tab was removed: the number is `GET /findings/overview` `input`, and the questions are listed by `GET /findings/possible`) is one card per added device (`device_needs`), collapsed by default: its entries are what runs
@@ -1422,12 +1423,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   by name or key alone, which the finding leaves out (`nameOnlyBeside`, with the reason the name-only path gives;
   `TestCoverage_ANameOnlyLineBesideAVersionFindingIsAsked`). A line NVD names only at exact
   releases older than its own is not asked either: the release numbers each side starts with decide, whatever update or build
-  follows them (ESXi 8.0.3 is later than `esxi:6.5:update1`, not than `esxi:8.0:update_3`). Nor is one NVD's exact list leaves out
-  by its release line, in a notation whose lines are known (`lineOrder`: Junos 25.4R1 against 24.4 and 25.2 releases, Java 8
-  Update 491 against 8u441 and Java 11, 17 and 21): the list enumerates the affected releases. Only a line newer than or between the
-  listed ones is left out: a line older than every listed one stays asked (end-of-life lines are often not evaluated: Junos 15.1R7.9,
-  Java 7 Update 401), and so does an older update of a listed line (Oracle's "8u77 and earlier").
-  `TestUnchecked_OtherReleaseLinesAreNotListed`, `TestUnchecked_OlderLineThanEveryListedStaysAsked`. A release the product's version
+  follows them (ESXi 8.0.3 is later than `esxi:6.5:update1`, not than `esxi:8.0:update_3`). A release line that NVD's exact list does not name stays asked, whether it is newer than, between or older than
+  the listed lines (Junos 25.4R1 against 24.4 and 25.2 releases, Java 8 Update 491 against 8u441 and Java 11, 17 and 21, Junos
+  15.1R7.9): the list does not say what an unlisted release is, and vendors often do not evaluate end-of-life lines; so does an
+  older update of a listed line (Oracle's "8u77 and earlier"). Only the vendor's own complete record decides an unlisted release.
+  `TestUnchecked_OtherReleaseLinesStayAsked`, `TestUnchecked_OlderLineThanEveryListedStaysAsked`. A release the product's version
   scheme reads as written (Junos "15.1R7.9", `schemeReads`) that NVD's rows do not decide is `no_range_data` listed (answered per CVE),
   never `not_comparable`, whose only action is to type the version again. NVD's NA in an edition ("-") is the plain
   edition, one of the alternatives. The build attributes NVD pins after the version (sw_edition, target_sw, target_hw) are derived
@@ -2424,6 +2424,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **FORBID-7** A read of every finding of the box, or of every event, for a caller that needs one device, one CVE or a count:
   `Service.List` and `Service.Findings` need a device; scan reads `OpenFindingsOfCVE`, `FindingIDsOfCVE` and `CheckCounts`; a
   finding's history is read for that finding. The only whole-table readers are named in `TestWholeTableReadsAreNamed`.
+
+## Tables owned (`fnd_`)
+`fnd_coverage_run`, `fnd_device_check`, `fnd_finding`, `fnd_finding_event`, `fnd_first_check`, `fnd_identity`, `fnd_identity_confirmed`, `fnd_line_research`, `fnd_line_statement`, `fnd_overview_kept`, `fnd_possible_check`, `fnd_question`, `fnd_reach_run`, `fnd_reads_kept` (main database; migrations in `modules/findings/migrations/sqlite`, the schema of a fresh install in `docs/SCHEMA.sql`). No other module writes them; the read-only exceptions are a few queries of `fnd_finding` and `fnd_finding_event` in the binary's wiring (`cmd/vedette/urgency.go`, `cmd/vedette/notifyfindings.go`, `cmd/vedette/risestold.go`). Everything else goes through the `findings` service.
 
 ## Events
 

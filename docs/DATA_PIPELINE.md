@@ -2,9 +2,12 @@
 
 Each box pulls every feed **directly from its publisher**, parses it on the box and keeps one vulnerability catalogue plus the signals
 that make a CVE urgent. No feed data goes through the project's repository or a server of the project. The project's GitHub
-publishes signed software updates ([UPDATES.md](UPDATES.md)), with the confirmed recommendation packs inside them (§4), and two
-data files of its own: the signed shared research feed, built from what boxes' research read on public pages (§5), and the signed
-facts of the OpenJDK Vulnerability Group's advisories (§6).
+publishes signed software updates ([UPDATES.md](UPDATES.md)), with the confirmed recommendation packs inside them (§4), and a few
+signed data files of its own, attached to the releases of the feed repository (`github.com/KNT048/vedette-feed`): the shared research
+feed `research.json` and the shared identification feed `identity.json`, built from what boxes read and identified (§5); the facts of
+the OpenJDK Vulnerability Group's advisories `openjdk.json` (§6); and the facts of device makers' bulletins and advisories
+(`bulletins.json`, `advisories.json`, §2), read by code from the makers' public pages. Every one is checked against its signature
+before it is parsed (§5.1).
 The rules the code holds to are in [`modules/feeds/CONTRACT.md`](../modules/feeds/CONTRACT.md); every host a pull reaches, and what it
 sends, is flow 1 of [PRIVACY.md](../PRIVACY.md).
 
@@ -140,13 +143,29 @@ reading of a product serves the others (`core/communityfeed`, `modules/core/comm
    repository (`github.com/KNT048/vedette-feed`). `cmd/vedette-feed aggregate`, run by that repository's workflow, reads every cited
    page again with the box's own page reader and quote check, groups the claims that state the same fact and counts the distinct
    boxes; an affected range needs one checked quote, an unaffected range two boxes that agree or a checked quote on the vendor's own
-   site, a default the vendor's own site; contradicting claims are held back. A maintainer reviews the result, can withdraw a
-   published fact, and signs `research.json` with the release key.
+   site, a default the vendor's own site; contradicting claims are held back. The result goes through the review step (deterministic
+   checks, then a model review that can only quarantine an item), a maintainer can withdraw a published fact, and `research.json` is
+   signed with the feed key (§5.1).
 3. **Receiving** (switch on by default): every 6 hours the box downloads `research.json` and its signature from the feed
    repository's latest release and reads it only after the signature verifies. A shared affected range opens a finding (marked as
    coming from the shared research) only with a quote the box can check; a version inside a shared "not affected" range or past a
    shared fix is a proposal for a person in Review AI answers, and the box's own research still runs beside it. A fact the maintainer
    withdraws leaves the feed, and a finding only that fact opened closes.
+4. **Shared identifications** (`identity.json`, schema `vedette.identity.v1`, `core/communityfeed/identity.go`): when the box's AI
+   identified an installed program (its cleaned publisher and name) as a product the public CVE data names, the box shares that
+   identification on its own daily timer (relay route `/v1/submit-identity`), only when every word of the publisher and name is a
+   word of the chosen product or a closed set of generic words; anything else stays on the box. Other boxes use a shared
+   identification without an AI call of their own; the box's own AI answer and a person's "Not this product" always win over it.
+
+### 5.1 Signing and the hold on a release that closes many findings
+
+The feed repository's scheduled workflow builds, reviews, signs and publishes the feed files once a day (`cmd/vedette-feed`). A feed
+file is signed by a feed-only key or by the release keys (`cmd/vedette-feed/sign.go`, `releaseVerifier` in `cmd/vedette/feeds.go`);
+the feed key is never accepted for the update index, a manifest or a recommendation pack. A box does not apply on its own a release
+that would close an abnormal number of its open findings (`core/feedguard`: at least 3 CVEs, or program names for the identity feed,
+and either 20 % of those that stand on the applied release or 25 or more, counted over the releases applied in the last 7 days), nor
+one that keeps the applied version but changes the file: it keeps the applied data, records why and tells the administrator once.
+Turning the shared feed off and on again accepts a held release. Opening a finding is never held.
 
 ## 6. The OpenJDK advisories' facts
 

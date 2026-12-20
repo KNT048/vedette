@@ -82,6 +82,13 @@ is always shown as confirmed; an AI answer never is.
   model and version as the text writes them; the box keeps a value only when the text holds it, and an OS only from an SNMP
   description, as a catalogue product. The values show as the AI's, below every source that states them, and a person's "Not this"
   undoes them. Same job, switch and daily share as identifying software.
+- **First-match check**: a software line a device or a person states with a version, whose first match found no CVE, gets one
+  check per product and release line. The box sends the line's maker, product and version and the NVD names it was already compared
+  under; the AI answers an NVD product name and the CVEs it believes affect that version. The box keeps the name only when NVD's CPE
+  dictionary has it, and a CVE only when the catalogue's record names that product, so the AI's word alone decides nothing. Same
+  job, switch and daily share as identifying software (findings P-9f, ai INV-4d).
+- Every automatic question (research, identification, first-match) is asked once per input: a ledger in the database (`ai_asked`)
+  keeps what was asked, so a restart, a new match pass or a feed update asks nothing again; a changed input is a new question.
 
 ## 3. Context: rules, memories and documents
 

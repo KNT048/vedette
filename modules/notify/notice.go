@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/knt048/vedette/core/textfmt"
 	"github.com/knt048/vedette/modules/notify/channel"
 )
 
@@ -269,17 +270,17 @@ func (b Batch) Message() (channel.Message, error) {
 			if p == "" {
 				p = "other products"
 			}
-			names = append(names, fmt.Sprintf("%s (%d)", p, c))
+			names = append(names, fmt.Sprintf("%s (%s)", p, textfmt.GroupDigits(c)))
 		}
 		link := b.link
 		if link == "" {
 			link = first.Link
 		}
-		title := fmt.Sprintf("%d exploited vulnerabilities match your devices", len(b.Notices))
-		what := fmt.Sprintf("%d vulnerabilities that attackers are using match devices in your network: %s.", len(b.Notices), strings.Join(names, ", "))
+		title := fmt.Sprintf("%s exploited vulnerabilities match your devices", textfmt.GroupDigits(len(b.Notices)))
+		what := fmt.Sprintf("%s vulnerabilities that attackers are using match devices in your network: %s.", textfmt.GroupDigits(len(b.Notices)), strings.Join(names, ", "))
 		if !allExploited { // some are urgent for another reason (a public exploit, a critical flaw on an edge device)
-			title = fmt.Sprintf("%d vulnerabilities need patching on your devices", len(b.Notices))
-			what = fmt.Sprintf("%d vulnerabilities match devices in your network: %s.", len(b.Notices), strings.Join(names, ", "))
+			title = fmt.Sprintf("%s vulnerabilities need patching on your devices", textfmt.GroupDigits(len(b.Notices)))
+			what = fmt.Sprintf("%s vulnerabilities match devices in your network: %s.", textfmt.GroupDigits(len(b.Notices)), strings.Join(names, ", "))
 		}
 		return channel.Message{
 			ID: first.ID, Kind: first.Kind, Severity: string(b.Severity()),
@@ -289,11 +290,11 @@ func (b Batch) Message() (channel.Message, error) {
 			Action: "Open the findings in Vedette and start with the critical ones.", Items: items, More: more, Link: link,
 		}, nil
 	}
-	title := fmt.Sprintf("%s: %d vulnerabilities are being exploited", first.Product, len(b.Notices))
-	what := fmt.Sprintf("%d vulnerabilities in %s are being exploited and match your devices.", len(b.Notices), first.Product)
+	title := fmt.Sprintf("%s: %s vulnerabilities are being exploited", first.Product, textfmt.GroupDigits(len(b.Notices)))
+	what := fmt.Sprintf("%s vulnerabilities in %s are being exploited and match your devices.", textfmt.GroupDigits(len(b.Notices)), first.Product)
 	if !allExploited {
-		title = fmt.Sprintf("%s: %d vulnerabilities need patching", first.Product, len(b.Notices))
-		what = fmt.Sprintf("%d vulnerabilities in %s match your devices.", len(b.Notices), first.Product)
+		title = fmt.Sprintf("%s: %s vulnerabilities need patching", first.Product, textfmt.GroupDigits(len(b.Notices)))
+		what = fmt.Sprintf("%s vulnerabilities in %s match your devices.", textfmt.GroupDigits(len(b.Notices)), first.Product)
 	}
 	// One "What to do first" for every finding the message names: the action they share, else the way to each one's fix (a
 	// finding's action names its own fixed release, which may leave the others open).
@@ -392,7 +393,7 @@ func joinDevices(all []string) string {
 		}
 	}
 	if len(ds) > maxBatchDevices {
-		return strings.Join(ds[:maxBatchDevices], ", ") + fmt.Sprintf(" and %d more", len(ds)-maxBatchDevices)
+		return strings.Join(ds[:maxBatchDevices], ", ") + fmt.Sprintf(" and %s more", textfmt.GroupDigits(len(ds)-maxBatchDevices))
 	}
 	return strings.Join(ds, ", ")
 }

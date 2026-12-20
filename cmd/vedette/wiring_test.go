@@ -163,14 +163,7 @@ func stackOn(t *testing.T, db *store.DB, log *slog.Logger, tune func(*deps)) *st
 		s.got[e.Name]++
 		return nil
 	}, inventory.EventAssetUpdated, inventory.EventMatchChanged, inventory.EventSoftwareChanged, "findings.finding.created")
-	fs, err := feedsService(*d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := fs.Seed(ctx); err != nil {
-		t.Fatal(err)
-	}
-	return s
+	return s // buildServices seeded the built-in feeds, as a start does
 }
 
 func (s *stack) do(method, path, user, body string) (int, map[string]any) {

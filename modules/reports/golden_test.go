@@ -549,3 +549,24 @@ func TestDocumentSaysTheBoxBeganInsideThePeriod(t *testing.T) {
 		}
 	}
 }
+
+// A count of a thousand or more reads with a thousands separator in the digest's title and in its text, like on the report page.
+func TestDigestGroupsThousands(t *testing.T) {
+	t.Parallel()
+	doc := Document{Title: "Security report", Period: DocPeriod{From: "2026-11-01T00:00:00.000Z", To: "2026-11-08T00:00:00.000Z", TZ: "UTC"},
+		Summary: &ReportSummary{OpenNow: 1338, OpenBefore: 1200, New: 1500, Handled: 1362, OpenByStatus: []StatusCount{{Status: "open", N: 1338}}}}
+	m := digest(doc, "rep-1")
+	for _, want := range []string{"1,338 open", "1,362 handled"} {
+		if !strings.Contains(m.Title, want) {
+			t.Errorf("title %q lacks %q", m.Title, want)
+		}
+	}
+	for _, want := range []string{"Open at the start: 1,200.", "New: 1,500.", "Open now: 1,338."} {
+		if !strings.Contains(m.What, want) {
+			t.Errorf("text %q lacks %q", m.What, want)
+		}
+	}
+	if strings.Contains(m.Title+m.What, "1338") {
+		t.Errorf("a raw 1338 is left in %q / %q", m.Title, m.What)
+	}
+}

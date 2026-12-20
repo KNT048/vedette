@@ -15,6 +15,7 @@ import (
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/textfmt"
 	"github.com/knt048/vedette/modules/notify/channel"
 )
 
@@ -528,7 +529,7 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 		what = append(what, replacedLine(m))
 	}
 	if m.tokens > 0 {
-		what = append(what, fmt.Sprintf("Your AI used %s tokens researching CVEs.", GroupDigits(m.tokens)))
+		what = append(what, fmt.Sprintf("Your AI used %s tokens researching CVEs.", textfmt.GroupDigits(m.tokens)))
 	}
 	msg = channel.Message{ID: id, Kind: channel.KindSummary, Severity: "info", Title: title, What: strings.Join(what, " "),
 		Link: s.link(findingsListOf(summaryLayers(m)))}
@@ -573,7 +574,7 @@ func replacedWords(n int) string {
 	if n == 1 {
 		return "1 version or OS a person entered was replaced by what the device now reports"
 	}
-	return fmt.Sprintf("%d versions or OS people entered were replaced by what the devices now report", n)
+	return fmt.Sprintf("%s versions or OS people entered were replaced by what the devices now report", textfmt.GroupDigits(n))
 }
 
 // onlyReplaced says the summary tells nothing but the replaced values.
@@ -596,20 +597,4 @@ func replacedLine(m summaryOf) string {
 		return replacedWords(m.replaced) + ": its device page shows it on the row."
 	}
 	return replacedWords(m.replaced) + ": each device page shows them on the row."
-}
-
-// GroupDigits writes n with a comma between thousands (140,000).
-func GroupDigits(n int) string {
-	s := fmt.Sprint(n)
-	if n < 0 {
-		return s
-	}
-	var b strings.Builder
-	for i, r := range s {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
 }

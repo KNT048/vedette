@@ -84,7 +84,7 @@ describe('reports: the security report (S-REP-1)', () => {
     expect(rows[1]).not.toHaveTextContent(/Fixed in/)
     const notes = within(doc).getByRole('list', { name: 'Notes on the fixes to do first' })
     expect(within(notes).getAllByRole('listitem')).toHaveLength(1)
-    expect(notes).toHaveTextContent('1. It is not known to fix CVE-2020-1631, the reason it comes first: it is fixed in 15.1R7-S11. 23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it.')
+    expect(notes).toHaveTextContent('1. It is not known to fix CVE-2020-1631, the CVE it is ranked by: it is fixed in 15.1R7-S11. 23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it.')
   })
 
   it('a box that began keeping findings in the period says so instead of "N more than at the start"', async () => {
@@ -102,6 +102,17 @@ describe('reports: the security report (S-REP-1)', () => {
     renderApp('/reports')
     const cov = within(await report()).getByRole('region', { name: 'Coverage' })
     expect(within(cov).getByText("2 can't be checked yet: add their versions.")).toBeInTheDocument()
+  })
+
+  it('coverage: a feed no device needs says so, after the others, and is never read as out of date or never updated', async () => {
+    renderApp('/reports')
+    const cov = within(await report()).getByRole('region', { name: 'Coverage' })
+    const feeds = within(cov).getByText('Vulnerability data').nextElementSibling as HTMLElement
+    const rows = within(feeds).getAllByRole('listitem')
+    expect(rows.map((r) => r.firstElementChild?.textContent)).toEqual(['CISA KEV', 'NVD', 'Red Hat security data'])
+    expect(rows[2]).toHaveTextContent('Not needed: no device runs it')
+    expect(rows[2]).not.toHaveTextContent(/Never updated|Out of date/)
+    expect(rows[1]).toHaveTextContent('Out of date: last update')
   })
 
   it('a long period: each list shows its ten largest groups and says how many more, with thousands separators', async () => {

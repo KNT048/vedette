@@ -103,9 +103,12 @@ export function fmtRelative(iso: string | null | undefined, now = Date.now()) {
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour')
   return rtf.format(Math.round(diff / 86400), 'day')
 }
+/** One number format for the app, built once: every count in a sentence goes through it (i18n numberFormatter), a list of thousands
+ *  of rows included. */
+const numberFormat = new Intl.NumberFormat(loc())
 export function fmtNumber(n: number | null | undefined) {
   if (n === null || n === undefined) return '–'
-  return new Intl.NumberFormat(loc()).format(n)
+  return numberFormat.format(n)
 }
 export function fmtPercent(n: number | null | undefined, digits = 1) {
   if (n === null || n === undefined) return '–'

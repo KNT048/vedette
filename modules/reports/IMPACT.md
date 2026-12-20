@@ -30,7 +30,9 @@
 
 ## Modifying: `feeds` `GET /feeds/sources`, `GET /feeds/status`, `feeds.IsStale`
 - Coverage lists the enabled vulnerability feeds with their last good pull (status `sources[].fetched_at`, joined by name) and
-  staleness by their schedule. A change of those answers changes Coverage.
+  staleness by their schedule; a feed whose `sources[].state` is `not_needed` (a distribution feed no device ran at the feeds module's last check, as the Feeds page shows it) is listed last as
+  not needed, never out of date (`TestCoverageListsAFeedNoDeviceNeedsAfterTheOthersAndNeverStale`). A change of those answers changes
+  Coverage.
 
 ## Modifying: `core/schedule` (Owner, Fire, Skip)
 - `ScheduleOwner` registers `reports.def`; `startSend` runs inside the schedule's transaction and writes `rep_definition.send_due_at`.

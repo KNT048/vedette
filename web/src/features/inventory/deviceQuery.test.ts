@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import '@/lib/i18n'
-import { feedsOfRow, filterDevices, fromOldUrl } from './deviceQuery'
+import i18n from '@/lib/i18n'
+import { DeviceSource } from './contract'
+import { deviceKeys, feedsOfRow, filterDevices, fromOldUrl, SOURCE_WORDS, SOURCES } from './deviceQuery'
 import type { DeviceRow } from './types'
 
 // #849: the Devices search runs in the client over the loaded list (MaxListed = 2000).
@@ -57,6 +58,23 @@ describe('Devices search (#849)', () => {
   it('feedsOfRow is the box\'s own list (#855): osquery and Wazuh are told apart', () => {
     expect([...feedsOfRow(SRV)].sort()).toEqual(['osquery', 'passive'])
     expect(ids('source:wazuh')).toEqual([])
+  })
+})
+
+describe('the words of a device\'s sources', () => {
+  it('every source the box sends has words in the Sources column and in the search, those of the device page', () => {
+    expect([...SOURCES].sort()).toEqual([...DeviceSource.options].sort())
+    const source = deviceKeys([], NOW).find((k) => k.key === 'source')!
+    for (const s of DeviceSource.options) {
+      const words = i18n.t(SOURCE_WORDS[s])
+      expect(words, s).not.toMatch(/^(inventory|common):|\./)
+      const offered = source.values!.find((v) => v.value === s)
+      expect(offered?.label, s).toBeTruthy()
+      expect(offered!.label, s).not.toMatch(/^inventory:|search\./)
+    }
+    // the device page's words: a printer read three ways is "Firmware read, Network scan, Listening", never "Scan, Passive"
+    expect(['ask', 'scan', 'passive'].map((s) => i18n.t(SOURCE_WORDS[s as (typeof SOURCES)[number]]))).toEqual(['Firmware read', 'Network scan', 'Listening'])
+    expect(SOURCES.indexOf('ask')).toBeLessThan(SOURCES.indexOf('scan'))
   })
 })
 

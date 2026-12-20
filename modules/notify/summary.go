@@ -528,7 +528,7 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 		what = append(what, replacedLine(m))
 	}
 	if m.tokens > 0 {
-		what = append(what, fmt.Sprintf("Your AI used %s tokens researching CVEs.", groupDigits(m.tokens)))
+		what = append(what, fmt.Sprintf("Your AI used %s tokens researching CVEs.", GroupDigits(m.tokens)))
 	}
 	msg = channel.Message{ID: id, Kind: channel.KindSummary, Severity: "info", Title: title, What: strings.Join(what, " "),
 		Link: s.link(findingsListOf(summaryLayers(m)))}
@@ -598,8 +598,8 @@ func replacedLine(m summaryOf) string {
 	return replacedWords(m.replaced) + ": each device page shows them on the row."
 }
 
-// groupDigits writes n with a comma between thousands (140,000).
-func groupDigits(n int) string {
+// GroupDigits writes n with a comma between thousands (140,000).
+func GroupDigits(n int) string {
 	s := fmt.Sprint(n)
 	if n < 0 {
 		return s

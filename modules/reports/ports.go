@@ -135,9 +135,10 @@ type Detections interface {
 
 // FeedHealth is one enabled vulnerability feed: when it last loaded and whether that is older than its schedule allows.
 type FeedHealth struct {
-	ID, Name string
-	LastOK   time.Time // zero = never
-	Stale    bool
+	ID, Name  string
+	LastOK    time.Time // zero = never
+	Stale     bool
+	NotNeeded bool // a distribution feed no device needs now (the feeds module's state not_needed): not updated on purpose
 }
 
 // Feeds reads the health of the vulnerability feeds.

@@ -332215,6 +332215,8 @@ func (s *InventoryGetInventoryDevicesOKItemsItemSourcesItem) Decode(d *jx.Decode
 		*s = InventoryGetInventoryDevicesOKItemsItemSourcesItemScan
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemSnmp:
 		*s = InventoryGetInventoryDevicesOKItemsItemSourcesItemSnmp
+	case InventoryGetInventoryDevicesOKItemsItemSourcesItemAsk:
+		*s = InventoryGetInventoryDevicesOKItemsItemSourcesItemAsk
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemOsquery:
 		*s = InventoryGetInventoryDevicesOKItemsItemSourcesItemOsquery
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemWazuh:
@@ -424270,16 +424272,23 @@ func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) encodeFields(e *jx.Encode
 		e.Str(s.Name)
 	}
 	{
+		if s.NotNeeded.Set {
+			e.FieldStart("not_needed")
+			s.NotNeeded.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("stale")
 		e.Bool(s.Stale)
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKCoverageFeedsItem = [4]string{
+var jsonFieldsNameOfReportsGetReportsDocumentOKCoverageFeedsItem = [5]string{
 	0: "id",
 	1: "last_ok_at",
 	2: "name",
-	3: "stale",
+	3: "not_needed",
+	4: "stale",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKCoverageFeedsItem from json.
@@ -424325,8 +424334,18 @@ func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
+		case "not_needed":
+			if err := func() error {
+				s.NotNeeded.Reset()
+				if err := s.NotNeeded.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"not_needed\"")
+			}
 		case "stale":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.Stale = bool(v)
@@ -424347,7 +424366,7 @@ func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) Decode(d *jx.Decoder) err
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -435793,16 +435812,23 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) encodeFields(e *
 		e.Str(s.Name)
 	}
 	{
+		if s.NotNeeded.Set {
+			e.FieldStart("not_needed")
+			s.NotNeeded.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("stale")
 		e.Bool(s.Stale)
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem = [4]string{
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem = [5]string{
 	0: "id",
 	1: "last_ok_at",
 	2: "name",
-	3: "stale",
+	3: "not_needed",
+	4: "stale",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem from json.
@@ -435848,8 +435874,18 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) Decode(d *jx.Dec
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
+		case "not_needed":
+			if err := func() error {
+				s.NotNeeded.Reset()
+				if err := s.NotNeeded.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"not_needed\"")
+			}
 		case "stale":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.Stale = bool(v)
@@ -435870,7 +435906,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) Decode(d *jx.Dec
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

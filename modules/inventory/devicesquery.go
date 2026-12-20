@@ -20,8 +20,9 @@ import (
 // SourceWords are the words of the search's source: filter and of DeviceRow.sources, in this order (contract.ts DeviceSource).
 // scan is nmap or a vulnerability scan. osquery and Wazuh both write source agent: osquery is the device its node key is bound to
 // (inv_asset.agent_key), Wazuh a device at an address or MAC the saved Wazuh connection delivered to (Config.WazuhAgents).
-// recog is a device whose row shows a maker, model or type Recog applied (INV-67).
-var SourceWords = []string{"manual", "passive", "scan", "snmp", "osquery", "wazuh", "recog"}
+// ask is a device the box read the firmware of (its printer or UPnP description, INV-70). recog is a device whose row shows a maker,
+// model or type Recog applied (INV-67).
+var SourceWords = []string{"manual", "passive", "scan", "snmp", "ask", "osquery", "wazuh", "recog"}
 
 // DeviceFilter is the query of the Devices search. Every set field narrows the list (AND); a list matches any of its values (OR).
 // The zero filter keeps every device (Devices, for the other modules: the honeypot names an ignored device too).
@@ -276,7 +277,7 @@ func (f DeviceFilter) where(sources map[string][]string, risks map[string]*Risk,
 }
 
 // deviceSources says, for every device, what feeds it in the words of SourceWords: a device added manually is manual; passive,
-// snmp and nmap or scan (as scan) when that source left an observation, software or an open port on it; osquery when an osquery node
+// snmp, ask (the firmware read) and nmap or scan (as scan) when that source left an observation, software or an open port on it; osquery when an osquery node
 // is bound to it; Wazuh when it has data of source agent and its address or MAC is one the saved Wazuh connection delivered
 // to. The box's own software (vedette-host's dpkg list) is source agent too and is neither.
 func (s *Service) deviceSources(ctx context.Context, q querier) (map[string][]string, error) {
@@ -300,7 +301,7 @@ func (s *Service) deviceSources(ctx context.Context, q querier) (map[string][]st
 			return nil, fmt.Errorf("inventory: read sources: %w", err)
 		}
 		switch src {
-		case "passive", "snmp", "agent":
+		case "passive", "snmp", "ask", "agent":
 			mark(id, src)
 		case "nmap", "scan":
 			mark(id, "scan")

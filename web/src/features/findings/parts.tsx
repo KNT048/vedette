@@ -9,7 +9,7 @@ import { Tag } from '@/components/common/Tag'
 import { StatusBadge } from '@/components/common/status'
 import { kindIcon } from '@/features/inventory/kinds'
 import type { DeviceRef, DeviceStatus, Fix, Handled, SeverityCounts, SoftwareRef } from './types'
-import { useStepWords } from './rest'
+import { useStepWords, type FixWords } from './rest'
 import { NotAddedChip } from './NotAdded'
 import { deviceFindingsLink } from '@/features/inventory/RiskMarker'
 import { fmtDate } from '@/lib/format'
@@ -32,6 +32,13 @@ export function ExternalTag() {
 export function RestTag({ step, fix }: { step: Fix; fix: Fix }) {
   const words = useStepWords()
   return <Tag tone="warn">{words.tag(step, fix)}</Tag>
+}
+
+/** The short note of a fix row whose step comes first for a CVE it is not known to fix: the CVE and what it needs ("CVE-2023-36845 ·
+ *  No fixed release named"), on Home's After that rows and the report's Do these first rows alike; the sentence is in the row's notes. */
+export function CauseNote({ step, cve, fix }: { step: FixWords; cve: string; fix: FixWords | null }) {
+  const words = useStepWords()
+  return <><code className="font-mono">{cve}</code>{fix ? <> · {words.tag(step, fix)}</> : null}</>
 }
 
 /** The tag of a CVE row whose CVE is an older CVE with no evidence of exploitation (CveRow.older): published more than 12 months ago,

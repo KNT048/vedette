@@ -80834,7 +80834,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Comma-separated: manual, passive, scan, snmp, osquery, wazuh, recog. Unknown value: 400 bad_filter",
+              "description": "Comma-separated: manual, passive, scan, snmp, ask, osquery, wazuh, recog. Unknown value: 400 bad_filter",
               "type": "string",
               "maxLength": 200
             }
@@ -81801,11 +81801,12 @@
                                 "passive",
                                 "scan",
                                 "snmp",
+                                "ask",
                                 "osquery",
                                 "wazuh",
                                 "recog"
                               ],
-                              "description": "recog: the row shows a maker, model or type Recog applied from what the device says (INV-67)"
+                              "description": "ask: the box read the device's firmware (its printer or UPnP description, INV-70); recog: the row shows a maker, model or type Recog applied from what the device says (INV-67)"
                             },
                             "description": "Every source that told Vedette something about the device and is still kept (its details, software or open ports), plus manual for a device added manually, in the order of DeviceSource (#849 source: filter, #829 sources of the device page)"
                           },
@@ -87527,7 +87528,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Comma-separated: manual, passive, scan, snmp, osquery, wazuh, recog. Unknown value: 400 bad_filter",
+              "description": "Comma-separated: manual, passive, scan, snmp, ask, osquery, wazuh, recog. Unknown value: 400 bad_filter",
               "type": "string",
               "maxLength": 200
             }
@@ -100971,6 +100972,10 @@
                               },
                               "stale": {
                                 "type": "boolean"
+                              },
+                              "not_needed": {
+                                "description": "True for a distribution feed no device needed at the feeds module's last check of what the devices run (the feed's state not_needed, as the Feeds page shows it): not updated on purpose, never out of date, listed after the others; absent otherwise and in reports sent before it existed",
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -103646,6 +103651,10 @@
                                     ]
                                   },
                                   "stale": {
+                                    "type": "boolean"
+                                  },
+                                  "not_needed": {
+                                    "description": "True for a distribution feed no device needed at the feeds module's last check of what the devices run (the feed's state not_needed, as the Feeds page shows it): not updated on purpose, never out of date, listed after the others; absent otherwise and in reports sent before it existed",
                                     "type": "boolean"
                                   }
                                 },

@@ -10,7 +10,7 @@ import (
 // "Do these first" is Home's "Fix first": the same step for a software line (one release, the one the lists name), in Home's order,
 // so the report never leads with another update than Home does. A switch on Junos OS 15.1R7.9 whose step is 23.2R2-S7.7 comes first
 // as Home says it, not with the 15.1R7-S11 fix of its most urgent CVE; that CVE's own fix comes with it (cause_fix), as Home's
-// headline says "It is not known to fix CVE-2020-1631, the reason it comes first: it is fixed in 15.1R7-S11.", and so does the mail.
+// headline says "It is not known to fix CVE-2020-1631, the CVE it is ranked by: it is fixed in 15.1R7-S11.", and so does the mail.
 // A step counts only the findings the report lists as open, a step with none is left out, and a device the report leaves out (not
 // added, with "include devices not added yet" off) is not asked for.
 func TestDocumentDoTheseFirstIsHomesFixFirst(t *testing.T) {
@@ -65,7 +65,7 @@ func TestDocumentDoTheseFirstIsHomesFixFirst(t *testing.T) {
 	}
 
 	m := digest(doc, "rep-1")
-	want := "Exploited: CVE-2020-1631 in Juniper Junos OS on EX4200-48T: update to 23.2R2-S7.7. It is not known to fix CVE-2020-1631, the reason it comes first: it is fixed in 15.1R7-S11. " +
+	want := "Exploited: CVE-2020-1631 in Juniper Junos OS on EX4200-48T: update to 23.2R2-S7.7. It is not known to fix CVE-2020-1631, the CVE it is ranked by: it is fixed in 15.1R7-S11. " +
 		"23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it. If it cannot, protect it another way or plan to replace it."
 	if m.Action != want {
 		t.Errorf("mail action = %q\nwant          %q", m.Action, want)
@@ -89,7 +89,7 @@ func TestFirstNoteSaysWhatTheCauseNeeds(t *testing.T) {
 		{Fix{Kind: "end_of_life"}, "the product is at its end of life: no fix will come"},
 	} {
 		got := FirstNote(FirstThing{CVE: "CVE-2020-1631", Fix: step, CauseFix: &tc.own})
-		if want := "It is not known to fix CVE-2020-1631, the reason it comes first: " + tc.want + "."; got != want {
+		if want := "It is not known to fix CVE-2020-1631, the CVE it is ranked by: " + tc.want + "."; got != want {
 			t.Errorf("%+v: %q, want %q", tc.own, got, want)
 		}
 	}

@@ -3,17 +3,37 @@ import { actsAs, categoryLabel, categoryOf, DEVICE_CATEGORIES, DEVICE_TYPES, kin
 import { parseQuery, type TokenKey, type TokenValue } from '@/components/common/TokenSearch'
 import { shownKind } from './kinds'
 import { nameOf } from './nameOf'
-import type { DeviceRow, ListSoftware, SoftwareName } from './types'
+import type { DeviceRow, DeviceSource, ListSoftware, SoftwareName } from './types'
 
 // The Devices search (#849): free text over name, IP, MAC, vendor, model and OS, plus tokens. Same key twice = either
 // (`source:snmp source:osquery`), different keys = both. The list is bounded (MaxListed = 2000) and loaded whole, so this runs in the client,
 // except `software:`: the list carries no software lines, so the server says which lines of which devices hold the words (SoftwareMatches).
 
 /** The feeds a customer names (#849): DeviceRow.sources from the box (#855: osquery is a bound node key, wazuh an address the Wazuh
- *  connection delivered), so `source:osquery` and `source:wazuh` are exact. */
-export const SOURCES = ['snmp', 'osquery', 'wazuh', 'scan', 'passive', 'manual', 'recog'] as const
-export type SourceToken = (typeof SOURCES)[number]
+ *  connection delivered), so `source:osquery` and `source:wazuh` are exact. Every value of the contract's DeviceSource, so a source
+ *  the box adds is a filter value at once. */
+export type SourceToken = DeviceSource
 export const feedsOfRow = (d: DeviceRow): ReadonlySet<SourceToken> => new Set(d.sources)
+
+/** Each source of a device in the words its device page uses (common.json `source`: "Listening", "Network scan", "Firmware read");
+ *  osquery, Wazuh and Recog are what the page names apart. In the order the Sources column lists them, the order they win (agent,
+ *  SNMP, the firmware read, scan, passive). A record over DeviceSource: a new source does not compile until it has its words and its
+ *  place, so the column and the search never leave one out. */
+export const SOURCE_WORDS = {
+  osquery: 'inventory:search.short.osquery',
+  wazuh: 'inventory:search.short.wazuh',
+  snmp: 'common:source.snmp',
+  ask: 'common:source.ask',
+  scan: 'common:source.nmap',
+  passive: 'common:source.passive',
+  manual: 'common:source.manual',
+  recog: 'inventory:search.short.recog',
+} as const satisfies Record<SourceToken, string>
+/** The sources in the Sources column's order (SOURCE_WORDS). */
+export const SOURCES = Object.keys(SOURCE_WORDS) as SourceToken[]
+/** A source as the search offers it: the column's words, or longer ones where a filter needs them ("osquery agent", "What devices say
+ *  (not confirmed)": search.source). */
+export const sourceFilterWords = (s: SourceToken) => i18n.t(`inventory:search.source.${s}`, { defaultValue: i18n.t(SOURCE_WORDS[s]) })
 
 /** The lines of each device that the search's `software:` words hold, as GET /inventory/devices?software= answered (matched_software). */
 export type SoftwareMatches = ReadonlyMap<string, ListSoftware[]>
@@ -127,7 +147,7 @@ export function deviceKeys(rows: DeviceRow[], now: number, same: SameIds = NONE,
   const count = (key: string, value: string | null) => rows.filter((d) => tokenMatch(d, key, value, now, same)).length
   return [
     { key: 'type', label: t('key.type'), values: typeValues },
-    { key: 'source', label: t('key.source'), values: SOURCES.map((s) => ({ value: s, label: t(`source.${s}`), count: count('source', s) })) },
+    { key: 'source', label: t('key.source'), values: SOURCES.map((s) => ({ value: s, label: sourceFilterWords(s), count: count('source', s) })) },
     { key: 'fragile', label: t('key.fragile') },
     { key: 'has', label: t('key.has'), values: (['findings', 'software', 'ports'] as const).map((v) => ({ value: v, label: t(`has.${v}`), count: count('has', v) })) },
     // the software most devices run, as examples; any text still works (free)

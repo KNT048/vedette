@@ -341,10 +341,11 @@ type SourceOn struct {
 
 // FeedState is one vulnerability feed's health.
 type FeedState struct {
-	ID       string  `json:"id"`
-	Name     string  `json:"name"`
-	LastOKAt *string `json:"last_ok_at"`
-	Stale    bool    `json:"stale"`
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	LastOKAt  *string `json:"last_ok_at"`
+	Stale     bool    `json:"stale"`
+	NotNeeded bool    `json:"not_needed,omitempty"` // no device ran its system at the feeds' last check (as the Feeds page): not updated on purpose, never a failure
 }
 
 // ReportCoverage is section 7: what Vedette can and cannot see.

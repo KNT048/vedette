@@ -24,6 +24,7 @@ import type {
 } from './types'
 type ScanScope = NonNullable<DeviceRow['scan_scope']>
 import { KINDS } from './types'
+import { DeviceSource as DeviceSourceEnum } from './contract'
 import { cidrRange, hasHostBits, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from './validate'
 import { badUserName, declaredSoftwareOnly, nameOf, neverSeen } from './nameOf'
 import { deviceRisk, exploitedFindingsOf } from '@/features/findings/modelMocks'
@@ -498,12 +499,12 @@ export const stateOf = (a: Asset): DeviceState => metaStore.get()[a.id]?.ignored
 const live = (a: Asset) => ({ ...a, private_mac: isPrivateMac(a.mac), state: stateOf(a), name: a.name ?? null, ...(a.id === BOX_ID ? { last_seen: nowIso() } : {}), kind_source: a.kind_source ?? (a.kind === 'unknown' ? null : a.origin === 'manual' ? 'manual' as const : 'nmap' as const), guess: a.kind === 'unknown' ? a.guess ?? null : null, os: a.os && osGuess(a.os) ? { ...a.os, basis: 'guess' as const } : a.os })
 /** #849: what feeds a device, in the words of the Devices search. Agent data is osquery's when osquery reports the device (its node is
  * bound to it) and Wazuh's when the saved Wazuh connection delivered it (both when both do); not Wazuh's once that connection is gone. */
-const DEVICE_SOURCES: readonly DeviceSource[] = ['manual', 'passive', 'scan', 'snmp', 'osquery', 'wazuh', 'recog']
+const DEVICE_SOURCES: readonly DeviceSource[] = DeviceSourceEnum.options
 function sourcesOf(a: Asset): DeviceSource[] {
   const has = new Set<DeviceSource>()
   if (a.origin === 'manual') has.add('manual')
   for (const src of [...obsOf(a).map((o) => o.source), ...a.software.map((x) => x.source), ...a.services.map((x) => x.source)]) {
-    if (src === 'passive' || src === 'snmp') has.add(src)
+    if (src === 'passive' || src === 'snmp' || src === 'ask') has.add(src)
     else if (src === 'nmap' || src === 'scan') has.add('scan')
     else if (src === 'agent' && a.id !== BOX_ID) {
       const mark = agentFeedStore.get()[a.id]

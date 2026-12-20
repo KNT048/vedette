@@ -52,8 +52,13 @@ func isHeavy(id string) bool {
 }
 
 // pullRequest is a pull someone asked for: it goes at the lane's next turn whatever the feed's schedule or back-off says (never
-// sooner than a source allows, nor while NVD asked to wait).
-type pullRequest struct{ at time.Time }
+// sooner than a source allows, nor while NVD asked to wait). person: a person asked (Fetch all, a feed turned on or given a new key),
+// not the box itself (a CISA list's hand-off, the older-CVE fill, a distribution's listing): only a person's request goes before a
+// feed the first load or the fill waits for (nextPull).
+type pullRequest struct {
+	at     time.Time
+	person bool
+}
 
 // requestKey names a request: the feed's id, or for cve-org's records of the new entries by ID, the id with byIDSuffix (it keeps its
 // place right after nvd-kev even when the whole pull is asked for too).
@@ -66,14 +71,24 @@ func requestKey(id string, urgentOnly bool) string {
 
 const byIDSuffix = "#by-id"
 
-// request asks for a pull of feed id at the lane's next turn; urgentOnly: cve-org's records of the new entries by ID only.
-func (s *Service) request(id string, urgentOnly bool) {
+// request asks, for the box itself, for a pull of feed id at the lane's next turn; urgentOnly: cve-org's records of the new entries
+// by ID only.
+func (s *Service) request(id string, urgentOnly bool) { s.ask(id, urgentOnly, false) }
+
+// personRequest asks for a pull of feed id at the lane's next turn for a person (Fetch all, a feed turned on or given a new key).
+func (s *Service) personRequest(id string) { s.ask(id, false, true) }
+
+func (s *Service) ask(id string, urgentOnly, person bool) {
 	s.reqMu.Lock()
 	defer s.reqMu.Unlock()
 	if s.requests == nil {
 		s.requests = map[string]pullRequest{}
 	}
-	s.requests[requestKey(id, urgentOnly)] = pullRequest{at: s.now()}
+	key := requestKey(id, urgentOnly)
+	if old, ok := s.requests[key]; ok && old.person { // a person's request still waiting stays one when the box asks too
+		person = true
+	}
+	s.requests[key] = pullRequest{at: s.now(), person: person}
 }
 
 // requestFor is the request named key (requestKey), if any.
@@ -223,7 +238,7 @@ type candidate struct {
 	rank   int
 	turn   turn
 	resume bool      // a feed someone waits for, pulled again in this run after a pull that paused
-	asked  bool      // someone asked for it (a request made after its last pull in this run started)
+	asked  bool      // a person asked for it (a request made after its last pull in this run started)
 	after  time.Time // a resume after a pull that ended within resumeAfter: not started before this
 }
 
@@ -294,7 +309,9 @@ func (s *Service) waitedFor(ctx context.Context, now time.Time) map[string]bool 
 // nextPull picks the feed lane heavy pulls next, ok false when none is due. Each feed goes once a run (run.done), unless someone asked
 // for it again after that pull started, or, in the heavy lane, someone waits for it (waitedFor) and it is still owed: then it goes on
 // at once (after resumeAfter when its pull ended sooner: candidate.after), before the other heavy feeds, until waitedHold says they
-// had to wait long enough. A feed someone asked for never waits behind such a resume: it goes first.
+// had to wait long enough. A feed a person asked for never waits behind such a resume: it goes first. The box's own requests (the
+// older-CVE fill's, a CISA list's hand-off) rank as the feed's plain pull: on a new box the fill's request for the CVE Program's whole
+// list went before nvd-recent's catch-up after NVD's copy, and the devices waited 9 more minutes.
 func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candidate, bool, error) {
 	rows, err := s.sources(ctx)
 	if err != nil {
@@ -326,7 +343,7 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candi
 		key := requestKey(r.ID, t.urgentOnly)
 		c := candidate{row: r, key: key, turn: t, rank: 100 + i}
 		req, asked := s.requestFor(key)
-		c.asked = asked
+		c.asked = asked && req.person
 		if at, pulled := run.done[key]; pulled {
 			switch {
 			case asked && req.at.After(at.start):
@@ -362,7 +379,7 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candi
 	if slices.ContainsFunc(picks, func(c candidate) bool { return c.asked }) {
 		for i := range picks {
 			if picks[i].resume {
-				picks[i].rank += 1000 // a request goes next, as Fetch all and a new key promise; the resume right after it
+				picks[i].rank += 1000 // a person's request goes next, as Fetch all and a new key promise; the resume right after it
 			}
 		}
 	}

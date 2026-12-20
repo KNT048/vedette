@@ -441,8 +441,8 @@ func TestLanes_AWaitedSourceGoesOnBeforeTheOtherHeavyFeeds(t *testing.T) {
 		t.Fatalf("after %d quick pulls: %s, want %s", maxQuickResumes, c.row.ID, fixHistoryFeedID)
 	}
 
-	// a feed someone asked for (Fetch all) goes before a resume
-	e.svc.request(fixHistoryFeedID, false)
+	// a feed a person asked for (Fetch all) goes before a resume
+	e.svc.personRequest(fixHistoryFeedID)
 	if c := e.heavyPick(run); c.row.ID != fixHistoryFeedID || c.resume {
 		t.Fatalf("asked for: %s (resume %v), want %s", c.row.ID, c.resume, fixHistoryFeedID)
 	}
@@ -552,5 +552,38 @@ func TestLanes_ATurnRecordsWhenItsPullEnded(t *testing.T) {
 	}
 	if got := run.done["et-open"]; !got.start.Equal(start) || !got.end.Equal(start.Add(3*time.Minute)) {
 		t.Fatalf("turn %+v, want %v to %v", got, start, start.Add(3*time.Minute))
+	}
+}
+
+// On a new box the older-CVE fill asks for the CVE Program's whole list (ReachMoved) minutes before NVD's copy is loaded. That request is
+// the box's own: when nvd-recent's pull pauses after the copy, its catch-up goes on first (the devices wait for it), and the whole list
+// after it. A person's request for the same feed (Fetch all) still goes first.
+func TestLanes_TheBoxsOwnRequestWaitsBehindAWaitedResume(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	e.only(nvdFeedID, recentFeedID, fixHistoryFeedID, cveOrgFeedID)
+	e.loadedNow(nvdFeedID, cveOrgFeedID) // the CISA list's NVD records and the CVE records by ID are in
+	e.svc.Reach = func(context.Context) (Reach, bool, error) {
+		return Reach{Keep: acmeOnly, Products: []string{"acme:box"}}, true, nil
+	}
+	e.svc.request(cveOrgFeedID, false) // the first pass handed what the devices run: the fill asks for the whole list
+	t0 := e.clock()
+
+	run := newLaneRun()
+	if c := e.heavyPick(run); c.row.ID != recentFeedID {
+		t.Fatalf("first pick %s, want %s (NVD's copy)", c.row.ID, recentFeedID)
+	}
+	run.done[recentFeedID] = laneTurn{start: t0, end: t0.Add(pullBudget)} // the copy took the whole budget: paused
+	e.setNow(t0.Add(pullBudget))
+	if c := e.heavyPick(run); c.row.ID != recentFeedID || !c.resume {
+		t.Fatalf("after the pause: %s (resume %v), want the catch-up before the fill's whole list", c.row.ID, c.resume)
+	}
+	e.svc.personRequest(cveOrgFeedID) // Fetch all
+	if c := e.heavyPick(run); c.row.ID != cveOrgFeedID || c.resume {
+		t.Fatalf("a person asked: %s (resume %v), want %s", c.row.ID, c.resume, cveOrgFeedID)
+	}
+	e.svc.request(cveOrgFeedID, false) // the box asking again keeps the person's request
+	if r, _ := e.svc.requestFor(cveOrgFeedID); !r.person {
+		t.Fatal("the box's request replaced a person's")
 	}
 }

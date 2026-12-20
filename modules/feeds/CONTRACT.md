@@ -287,8 +287,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   budget) goes on at once, before the other heavy feeds: on a new box nvd-recent's catch-up waited about 20 minutes behind
   nvd-fix-history and the CVE Program's whole list after NVD's copy took the first pull's budget. A pull of it that ended sooner
   than `resumeAfter` (1 minute: it waited for something, such as nvd-kev pulled by the other lane) goes on `resumeAfter` after its
-  end, still before the others, at most `maxQuickResumes` (60) times a run. A feed someone asked for goes before such a resume. No
-  feed starves: a run resumes the waited-for feeds for at most `waitedHold` (1 hour); past it they go back to once a run, so a
+  end, still before the others, at most `maxQuickResumes` (60) times a run. A feed a person asked for (Fetch all, a feed turned on
+  or given a new key: `personRequest`) goes before such a resume; the box's own requests (the older-CVE fill's, a CISA list's
+  hand-off: `request`) rank as the feed's plain pull (`TestLanes_TheBoxsOwnRequestWaitsBehindAWaitedResume`). No feed starves: a run resumes the waited-for feeds for at most `waitedHold` (1 hour); past it they go back to once a run, so a
   held-back feed is pulled before the next run puts them first again. NVD's own waits keep a feed from being due at all
   (`TestLanes_AWaitedSourceGoesOnBeforeTheOtherHeavyFeeds`, `TestLanes_AnOwedFillGoesBeforeTheFixHistory`,
   `TestLanes_ATurnRecordsWhenItsPullEnded`).

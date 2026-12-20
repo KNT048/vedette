@@ -224,7 +224,13 @@ func listedFix(own reports.Fix, l findings.ListedFix) (reports.Fix, *reports.Fix
 		if fx.Kind != "" {
 			kind = string(fx.Kind)
 		}
-		return reports.Fix{Key: key, Kind: kind, Product: own.Product, Version: optionalText(fx.Version), Ref: optionalText(fx.Ref), URL: own.URL,
+		// The finding's advisory link belongs to its own block (one family of fixes): a step from another block names a release that
+		// advisory may not cover, so it carries no link; the rest line keeps it.
+		url := own.URL
+		if key != l.Key {
+			url = nil
+		}
+		return reports.Fix{Key: key, Kind: kind, Product: own.Product, Version: optionalText(fx.Version), Ref: optionalText(fx.Ref), URL: url,
 			Channel: string(fx.Chan())}
 	}
 	step := named(l.Step, l.StepFix)

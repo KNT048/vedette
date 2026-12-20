@@ -204,7 +204,7 @@ func TestReportListedFixIsTheStepRelease(t *testing.T) {
 	}
 	other := findings.Fix{Kind: findings.FixUpdate, Version: "9.0.1.0300"}
 	got, rest = listedFix(own, findings.ListedFix{Key: "vmware|vcenter|update|9.0.1.0300", Fix: other, Step: "vmware|vcenter|update|9.0.2.0200", StepFix: step})
-	if got.Key != "vmware|vcenter|update|9.0.2.0200" || rest == nil || rest.Key != "vmware|vcenter|update|9.0.1.0300" || rest.Version == nil || *rest.Version != "9.0.1.0300" {
+	if got.Key != "vmware|vcenter|update|9.0.2.0200" || got.URL != nil || rest == nil || rest.Key != "vmware|vcenter|update|9.0.1.0300" || rest.Version == nil || *rest.Version != "9.0.1.0300" || rest.URL != &url {
 		t.Fatalf("step %+v, rest %+v", got, rest)
 	}
 }

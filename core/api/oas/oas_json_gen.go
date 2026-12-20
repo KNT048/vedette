@@ -432070,6 +432070,12 @@ func (s *ReportsGetReportsDocumentOKSummary) encodeFields(e *jx.Encoder) {
 		e.Int(s.Handled)
 	}
 	{
+		if s.KeptSince.Set {
+			e.FieldStart("kept_since")
+			s.KeptSince.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
 		if s.Mitigated.Set {
 			e.FieldStart("mitigated")
 			s.Mitigated.Encode(e)
@@ -432109,16 +432115,17 @@ func (s *ReportsGetReportsDocumentOKSummary) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKSummary = [9]string{
+var jsonFieldsNameOfReportsGetReportsDocumentOKSummary = [10]string{
 	0: "first",
 	1: "handled",
-	2: "mitigated",
-	3: "new",
-	4: "open_before",
-	5: "open_by_status",
-	6: "open_now",
-	7: "reopened",
-	8: "still_mitigated",
+	2: "kept_since",
+	3: "mitigated",
+	4: "new",
+	5: "open_before",
+	6: "open_by_status",
+	7: "open_now",
+	8: "reopened",
+	9: "still_mitigated",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKSummary from json.
@@ -432160,6 +432167,16 @@ func (s *ReportsGetReportsDocumentOKSummary) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"handled\"")
 			}
+		case "kept_since":
+			if err := func() error {
+				s.KeptSince.Reset()
+				if err := s.KeptSince.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kept_since\"")
+			}
 		case "mitigated":
 			if err := func() error {
 				s.Mitigated.Reset()
@@ -432171,7 +432188,7 @@ func (s *ReportsGetReportsDocumentOKSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"mitigated\"")
 			}
 		case "new":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.New = int(v)
@@ -432183,7 +432200,7 @@ func (s *ReportsGetReportsDocumentOKSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"new\"")
 			}
 		case "open_before":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.OpenBefore = int(v)
@@ -432195,7 +432212,7 @@ func (s *ReportsGetReportsDocumentOKSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"open_before\"")
 			}
 		case "open_by_status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.OpenByStatus = make([]ReportsGetReportsDocumentOKSummaryOpenByStatusItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -432213,7 +432230,7 @@ func (s *ReportsGetReportsDocumentOKSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"open_by_status\"")
 			}
 		case "open_now":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.OpenNow = int(v)
@@ -432254,7 +432271,7 @@ func (s *ReportsGetReportsDocumentOKSummary) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b01111011,
+		0b11110011,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -443193,6 +443210,12 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) encodeFields(e *jx.Encoder
 		e.Int(s.Handled)
 	}
 	{
+		if s.KeptSince.Set {
+			e.FieldStart("kept_since")
+			s.KeptSince.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
 		if s.Mitigated.Set {
 			e.FieldStart("mitigated")
 			s.Mitigated.Encode(e)
@@ -443232,16 +443255,17 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) encodeFields(e *jx.Encoder
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentSummary = [9]string{
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentSummary = [10]string{
 	0: "first",
 	1: "handled",
-	2: "mitigated",
-	3: "new",
-	4: "open_before",
-	5: "open_by_status",
-	6: "open_now",
-	7: "reopened",
-	8: "still_mitigated",
+	2: "kept_since",
+	3: "mitigated",
+	4: "new",
+	5: "open_before",
+	6: "open_by_status",
+	7: "open_now",
+	8: "reopened",
+	9: "still_mitigated",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentSummary from json.
@@ -443283,6 +443307,16 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) Decode(d *jx.Decoder) erro
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"handled\"")
 			}
+		case "kept_since":
+			if err := func() error {
+				s.KeptSince.Reset()
+				if err := s.KeptSince.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kept_since\"")
+			}
 		case "mitigated":
 			if err := func() error {
 				s.Mitigated.Reset()
@@ -443294,7 +443328,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"mitigated\"")
 			}
 		case "new":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.New = int(v)
@@ -443306,7 +443340,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"new\"")
 			}
 		case "open_before":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.OpenBefore = int(v)
@@ -443318,7 +443352,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"open_before\"")
 			}
 		case "open_by_status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.OpenByStatus = make([]ReportsGetReportsHistoryIDOKDocumentSummaryOpenByStatusItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -443336,7 +443370,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"open_by_status\"")
 			}
 		case "open_now":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.OpenNow = int(v)
@@ -443377,7 +443411,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) Decode(d *jx.Decoder) erro
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b01111011,
+		0b11110011,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

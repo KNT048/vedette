@@ -83651,6 +83651,54 @@
                                   "at"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "replaced": {
+                                "description": "INV-73: the version a person gave the line that a newer reading replaced, within 30 days of that; absent when none, when the person hid the note or gave the line a value again (an entry, \"not installed\"). One note per lapse: a source reading the line again adds none",
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "The key of Dismiss: POST /inventory/devices/{id}/replaced/{rid}/dismiss"
+                                  },
+                                  "entered": {
+                                    "type": "string",
+                                    "description": "What the person gave: a version (\"7.2.5\", \"10.2p1 (1:10.2p1-2)\") or an OS (\"Alpine Linux 3.20\")"
+                                  },
+                                  "entered_by": {
+                                    "type": "string",
+                                    "description": "Who gave it (email); \"\" when not known"
+                                  },
+                                  "entered_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                    "description": "When they gave it"
+                                  },
+                                  "reads": {
+                                    "type": "string",
+                                    "description": "The newer release that replaced it, as the source reads it"
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "description": "The class of the source that reads it: agent, snmp, nmap, scan or passive"
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                    "description": "When it was replaced"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "entered",
+                                  "entered_by",
+                                  "entered_at",
+                                  "reads",
+                                  "source",
+                                  "at"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -83759,6 +83807,54 @@
                             "set_at",
                             "detected",
                             "disagrees"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "os_replaced": {
+                          "description": "INV-73: the OS a person set that a newer reading replaced (the device's agent or SNMP, or the OS it states), within 30 days of that; absent when none, when the person hid the note or set an OS again",
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "The key of Dismiss: POST /inventory/devices/{id}/replaced/{rid}/dismiss"
+                            },
+                            "entered": {
+                              "type": "string",
+                              "description": "What the person gave: a version (\"7.2.5\", \"10.2p1 (1:10.2p1-2)\") or an OS (\"Alpine Linux 3.20\")"
+                            },
+                            "entered_by": {
+                              "type": "string",
+                              "description": "Who gave it (email); \"\" when not known"
+                            },
+                            "entered_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When they gave it"
+                            },
+                            "reads": {
+                              "type": "string",
+                              "description": "The newer release that replaced it, as the source reads it"
+                            },
+                            "source": {
+                              "type": "string",
+                              "description": "The class of the source that reads it: agent, snmp, nmap, scan or passive"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When it was replaced"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "entered",
+                            "entered_by",
+                            "entered_at",
+                            "reads",
+                            "source",
+                            "at"
                           ],
                           "additionalProperties": false
                         }
@@ -86159,6 +86255,69 @@
                     "moves",
                     "differs",
                     "refusal"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inventory/devices/{id}/replaced/{rid}/dismiss": {
+      "post": {
+        "operationId": "inventory_post_inventory_devices_id_replaced_rid_dismiss",
+        "summary": "Hide the note of a value a person entered that a newer reading replaced (INV-73): it never shows again; a later lapse of a value entered again is a new note. Nothing else changes. One audit row (inventory.replaced_note_dismissed); hiding a hidden note writes nothing. 404 not_found: no device, or no such note on it",
+        "tags": [
+          "inventory"
+        ],
+        "x-stories": [
+          "S-INV-2"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ],
                   "additionalProperties": false
                 }

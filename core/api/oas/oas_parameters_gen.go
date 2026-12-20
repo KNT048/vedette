@@ -14548,6 +14548,124 @@ func decodeInventoryPostInventoryDevicesIDMergeParams(args [1]string, argsEscape
 	return params, nil
 }
 
+// InventoryPostInventoryDevicesIDReplacedRidDismissParams is parameters of inventory_post_inventory_devices_id_replaced_rid_dismiss operation.
+type InventoryPostInventoryDevicesIDReplacedRidDismissParams struct {
+	ID  string
+	Rid string
+}
+
+func unpackInventoryPostInventoryDevicesIDReplacedRidDismissParams(packed middleware.Parameters) (params InventoryPostInventoryDevicesIDReplacedRidDismissParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "rid",
+			In:   "path",
+		}
+		params.Rid = packed[key].(string)
+	}
+	return params
+}
+
+func decodeInventoryPostInventoryDevicesIDReplacedRidDismissParams(args [2]string, argsEscaped bool, r *http.Request) (params InventoryPostInventoryDevicesIDReplacedRidDismissParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: rid.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "rid",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Rid = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "rid",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // InventoryPostInventoryDevicesIDSoftwareParams is parameters of inventory_post_inventory_devices_id_software operation.
 type InventoryPostInventoryDevicesIDSoftwareParams struct {
 	ID string

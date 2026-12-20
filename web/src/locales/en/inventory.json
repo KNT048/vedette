@@ -771,6 +771,25 @@
     "platformClear": "Clear the system answer",
     "platformCleared": "System answer cleared for {{name}}: Vedette asks again which system it runs on."
   },
+  "replaced": {
+    "versionMine": "Your version {{entered}} (set {{date}}) was replaced on {{when}}: {{source}} reports {{reads}}.",
+    "versionBy": "Version {{entered}} (set by {{user}}, {{date}}) was replaced on {{when}}: {{source}} reports {{reads}}.",
+    "versionUnknown": "Version {{entered}} (set {{date}}) was replaced on {{when}}: {{source}} reports {{reads}}.",
+    "osMine": "Your OS {{entered}} (set {{date}}) was replaced on {{when}}: {{source}} reports {{reads}}.",
+    "osBy": "The OS {{entered}} (set by {{user}}, {{date}}) was replaced on {{when}}: {{source}} reports {{reads}}.",
+    "osUnknown": "The OS {{entered}} (set {{date}}) was replaced on {{when}}: {{source}} reports {{reads}}.",
+    "source": {
+      "agent": "the agent",
+      "snmp": "SNMP",
+      "nmap": "a network scan",
+      "scan": "the vulnerability scan",
+      "passive": "the device",
+      "other": "a source"
+    },
+    "setVersion": "Set a version",
+    "setOs": "Set the OS",
+    "hide": "Hide this note"
+  },
   "notes": {
     "title": "Notes",
     "label": "Notes about the device",

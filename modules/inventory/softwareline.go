@@ -60,6 +60,9 @@ type SoftwareLine struct {
 	PackageLine bool `json:"package_line"`
 	// Platform is a person's answer about the system the line runs on (INV-60), as the device page shows it; nil when none.
 	Platform *LinePlatform `json:"platform,omitempty"`
+	// Replaced is the version a person gave the line that a newer reading replaced, said once for 30 days (INV-73); set on the device
+	// page only (Detail), nil when none.
+	Replaced *Replaced `json:"replaced,omitempty"`
 
 	kev   []string // the match keys
 	live  bool     // a present line that is a person's (personsLine; declaredIdentity reads it)

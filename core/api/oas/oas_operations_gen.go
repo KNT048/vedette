@@ -297,6 +297,7 @@ const (
 	InventoryPostInventoryDevicesIDIgnoreOperation                   OperationName = "InventoryPostInventoryDevicesIDIgnore"
 	InventoryPostInventoryDevicesIDKeepSeparateOperation             OperationName = "InventoryPostInventoryDevicesIDKeepSeparate"
 	InventoryPostInventoryDevicesIDMergeOperation                    OperationName = "InventoryPostInventoryDevicesIDMerge"
+	InventoryPostInventoryDevicesIDReplacedRidDismissOperation       OperationName = "InventoryPostInventoryDevicesIDReplacedRidDismiss"
 	InventoryPostInventoryDevicesIDSoftwareOperation                 OperationName = "InventoryPostInventoryDevicesIDSoftware"
 	InventoryPostInventoryDevicesIDSplitOperation                    OperationName = "InventoryPostInventoryDevicesIDSplit"
 	InventoryPostInventoryDevicesIDSuggestionsKindDismissOperation   OperationName = "InventoryPostInventoryDevicesIDSuggestionsKindDismiss"

@@ -130,7 +130,7 @@ func osNewer(reading, person string) bool {
 // correction was set: the same rule as for software, with the history saying so. It reports whether the correction lapsed; the caller
 // folds the observations again.
 func (s *Service) lapseOS(ctx context.Context, tx *sql.Tx, assetID string) (bool, error) {
-	person, setAt, _, ok, err := manualOS(ctx, tx, assetID)
+	person, setAt, setBy, ok, err := manualOS(ctx, tx, assetID)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -174,6 +174,11 @@ func (s *Service) lapseOS(ctx context.Context, tx *sql.Tx, assetID string) (bool
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_observation WHERE asset_id = ? AND field = 'os' AND source = 'manual'`, assetID); err != nil {
 		return false, fmt.Errorf("inventory: lapse the corrected OS: %w", err)
+	}
+	// the person is told once, at the device's OS (INV-73)
+	if err := recordReplaced(ctx, tx, replacedRow{assetID: assetID, field: replacedOS, display: person, entered: person, enteredBy: setBy, enteredAt: setAt,
+		reads: newest, source: from, at: s.now()}); err != nil {
+		return false, err
 	}
 	return true, s.auditTx(ctx, tx, systemActor, "inventory.os_correction_lapsed", deviceName(ctx, tx, assetID), person+" → "+newest+" ("+from+")")
 }

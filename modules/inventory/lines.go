@@ -493,10 +493,28 @@ func (s *Service) settleLine(ctx context.Context, tx *sql.Tx, lineID, now string
 		}
 		out.lapsed = swText(e.Display, e.Version, e.PkgVersion) + " → " + swText(b.Display, b.Version, b.PkgVersion) + " (" + sourceClass(b.Source) + ")"
 		out.changed = true
+		osEnded := false
 		if e.Instance == instanceOS { // the entry was the person's OS of the device (syncStatedOS): it ends with it, or it would come back
-			if err := s.endOSCorrection(ctx, tx, l.assetID, b); err != nil {
+			if osEnded, err = s.endOSCorrection(ctx, tx, l.assetID, lineID, b, now); err != nil {
 				return out, err
 			}
+		}
+		if !osEnded { // the person is told once, on the line (INV-73); the person's OS is told at the OS (endOSCorrection)
+			if err := recordReplaced(ctx, tx, replacedRow{assetID: l.assetID, softwareID: lineID, field: replacedSoftware, display: e.Display,
+				entered: releaseText(e.Version, e.PkgVersion), enteredBy: e.SetBy, enteredAt: e.FirstSeen, reads: releaseText(b.Version, b.PkgVersion),
+				source: sourceClass(b.Source), at: now}); err != nil {
+				return out, err
+			}
+		}
+	} else if en := entryOf(readings); en != nil {
+		// a person's value on the line now: the notes of an earlier lapse are answered (INV-73)
+		if err := endReplacedLine(ctx, tx, lineID, en.FirstSeen, now); err != nil {
+			return out, err
+		}
+	}
+	if l.state == stateNotInstalled && l.notInstalledAt != "" {
+		if err := endReplacedLine(ctx, tx, lineID, l.notInstalledAt, now); err != nil {
+			return out, err
 		}
 	}
 	if res.Unmarked {
@@ -623,18 +641,23 @@ func releaseText(version, pkg string) string {
 }
 
 // endOSCorrection ends a person's OS of a device whose stated-OS line a newer reading outgrew (Resolve rule 1): the manual OS
-// observation goes, the device's columns are folded again, and the audit trail says so as for lapseOS.
-func (s *Service) endOSCorrection(ctx context.Context, tx *sql.Tx, assetID string, by *Reading) error {
-	person, _, _, ok, err := manualOS(ctx, tx, assetID)
+// observation goes, the device's columns are folded again, and the audit trail says so as for lapseOS; the person is told once, at
+// the device's OS (INV-73, the note keeps the line). ended is false when the device has no OS a person set.
+func (s *Service) endOSCorrection(ctx context.Context, tx *sql.Tx, assetID, lineID string, by *Reading, now string) (ended bool, err error) {
+	person, setAt, setBy, ok, err := manualOS(ctx, tx, assetID)
 	if err != nil || !ok {
-		return err
+		return false, err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_observation WHERE asset_id = ? AND field = 'os' AND source = 'manual'`, assetID); err != nil {
-		return fmt.Errorf("inventory: lapse the corrected OS: %w", err)
+		return false, fmt.Errorf("inventory: lapse the corrected OS: %w", err)
 	}
 	if _, err := s.recomputeColumns(ctx, tx, assetID); err != nil {
-		return err
+		return false, err
 	}
-	return s.auditTx(ctx, tx, systemActor, "inventory.os_correction_lapsed", deviceName(ctx, tx, assetID),
-		person+" → "+swText(by.Display, by.Version, by.PkgVersion)+" ("+sourceClass(by.Source)+")")
+	reads := swText(by.Display, by.Version, by.PkgVersion)
+	if err := recordReplaced(ctx, tx, replacedRow{assetID: assetID, softwareID: lineID, field: replacedOS, display: person, entered: person, enteredBy: setBy,
+		enteredAt: setAt, reads: reads, source: sourceClass(by.Source), at: now}); err != nil {
+		return false, err
+	}
+	return true, s.auditTx(ctx, tx, systemActor, "inventory.os_correction_lapsed", deviceName(ctx, tx, assetID), person+" → "+reads+" ("+sourceClass(by.Source)+")")
 }

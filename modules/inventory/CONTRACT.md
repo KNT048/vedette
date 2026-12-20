@@ -10,7 +10,7 @@ inventory service; everything else reads devices and software lines through inve
 | Route | Minimum role |
 |---|---|
 | `GET /inventory/devices`, `/inventory/devices/{id}`, `/inventory/devices/{id}/sources`, `/inventory/possible-same`, `/inventory/catalog`, `/inventory/export.csv`, `/inventory/import-template.csv`, `/inventory/identity/gates`, `/inventory/recog` | viewer |
-| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/suggestions/{kind}/dismiss`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `…/identity/{field}/not-this` (and `…/not-this/undo`), `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
+| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/suggestions/{kind}/dismiss`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `…/replaced/{rid}/dismiss`, `…/identity/{field}/not-this` (and `…/not-this/undo`), `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
 | `GET`/`PUT /inventory/settings`, `PUT /inventory/recog` (`GET` is viewer), `POST /inventory/identity/gates/{source}/{field}/reset`, `PUT /inventory/devices/{id}/sources`, `POST /inventory/devices/{id}/merge`, `GET /inventory/devices/{id}/merge-preview`, `POST /inventory/devices/{id}/split`, `POST /inventory/devices/{id}/keep-separate` | admin |
 
 The other `/inventory/*` routes belong to the modules that serve them: `/inventory/agents/*` (agent-intake), `/inventory/snmp/*`
@@ -472,7 +472,7 @@ detail is in its doc comment.
   only readings without a release becomes its train in place (id kept).
 - **INV-52** The effective reading is written only by `Resolve` (`resolve.go`), in every write path: a person's entry holds until
   a reading first seen after it, or an agent's report after it, reads a newer release (history `entry_lapsed`, audit
-  `inventory.software_correction_lapsed`); a source that reads another release after the entry that is not newer leaves it, said
+  `inventory.software_correction_lapsed`, and the person is told once on the line, INV-73); a source that reads another release after the entry that is not newer leaves it, said
   once per source and release (history `entry_kept`, audit `inventory.software_correction_kept`); otherwise the strongest source,
   newest release among equals. A person's entry without a version names the product, never its release: when a source (not nmap's
   guess) reads a release of the line, that source's release is the line's value under the person's name for it, the entry stays
@@ -483,6 +483,22 @@ detail is in its doc comment.
   the release's, and the source's text stays in the reading's item. The selfcheck
   `inventory.line_value_is_the_resolvers` recomputes `Resolve` on every line, and `inventory.line_is_the_train_of_its_readings` checks
   that every reading's release is of its line's train (`selfcheck.go`).
+- **INV-73** (S-INV-2; `replaced.go`, `inv_replaced`) **A person whose value a newer reading replaced is told once, where they look.**
+  The lapse of a person's version of a line (INV-52) or of their OS of the device (INV-41: `lapseOS`, and `endOSCorrection` for the
+  line of a stated OS) writes one `inv_replaced` row in its own transaction: what the person gave, who and when, the newer release
+  and the class of the source that reads it. Nothing else writes one: a source that reads the line again after the lapse, a line no
+  person gave a value, an entry a reading that is not newer keeps (`entry_kept`) never make a note. The device page shows the newest
+  note of each line on that line (`SoftwareLine.replaced`) and of the OS at the OS (`os_replaced`; a stated OS's line is told at the
+  OS only, never twice) for 30 days after the lapse: "Your version 7.2.5 (set by …, 2 Dec) was replaced on 18 Dec: the agent reports
+  7.2.7", with Set a version and a hide button. A hidden note never shows again (`POST /inventory/devices/{id}/replaced/{rid}/dismiss`,
+  audit `inventory.replaced_note_dismissed`, a second hide writes nothing); a person's new value on the line (an entry, a "not
+  installed" mark, `settleLine`) or a new OS (`setOSTx`) ends the open notes there (`dismissed_at` without `dismissed_by`); a later
+  lapse of that new value is a new note. No notice or e-mail is sent for it. The matcher's input carries the note of a line on its
+  effective reading (`MatchSoftware.Replaced`, hidden notes too, not one a new value ended), so the findings history of a finding the
+  first match after the lapse opens or closes says why (findings INV-6d). The rows move with the device on a merge and with the line on
+  a fold or split, and go with the device. `TestINV73_OneNotePerLapse`, `TestINV73_ASourceOnlyChangeHasNoNote`,
+  `TestINV73_DismissedStaysGone`, `TestINV73_ASecondLapseAfterReEntryIsANewNote`, `TestINV73_ReplacedOSIsSaidAtTheOS`,
+  `TestINV73_AStatedOSIsToldOnceAtTheOS`.
 - **INV-58** A line's product and train are what the product catalogue of the running build says of what its sources sent. Each
   reading keeps the item its source sent (`inv_software_reading.item_*`); when a start finds another catalogue revision than the
   one the lines were identified under (`inv_catalogue_pass`), the job `catalogue-reidentify` identifies every reading again in the
@@ -800,7 +816,7 @@ detail is in its doc comment.
 - **FORBID-5** Sending device data off the box except through a module the customer configured (ai, notify).
 
 ## Tables owned (`inv_`)
-`inv_address_claim`, `inv_asset`, `inv_asset_address`, `inv_catalogue_pass`, `inv_detected_keep`, `inv_hand_seen`, `inv_identity_applied`, `inv_identity_rejected`, `inv_identity_tally`, `inv_merged_from`, `inv_merged_reading`, `inv_observation`, `inv_os_floor`, `inv_recog`, `inv_recog_dismissed`, `inv_recog_state`, `inv_says`, `inv_separate`, `inv_service`, `inv_setting`, `inv_software`, `inv_software_event`, `inv_software_reading`, `inv_source` (main database; migrations in `modules/inventory/migrations/sqlite`, the schema of a fresh install in `docs/SCHEMA.sql`). No other module writes them; the read-only exceptions are findings' self-checks (`modules/findings/selfcheck.go`) and one join on `inv_asset` in the binary's wiring (`cmd/vedette/risestold.go`). Everything else goes through the `inventory` service.
+`inv_address_claim`, `inv_asset`, `inv_asset_address`, `inv_catalogue_pass`, `inv_detected_keep`, `inv_hand_seen`, `inv_identity_applied`, `inv_identity_rejected`, `inv_identity_tally`, `inv_merged_from`, `inv_merged_reading`, `inv_observation`, `inv_os_floor`, `inv_recog`, `inv_recog_dismissed`, `inv_recog_state`, `inv_replaced`, `inv_says`, `inv_separate`, `inv_service`, `inv_setting`, `inv_software`, `inv_software_event`, `inv_software_reading`, `inv_source` (main database; migrations in `modules/inventory/migrations/sqlite`, the schema of a fresh install in `docs/SCHEMA.sql`). No other module writes them; the read-only exceptions are findings' self-checks (`modules/findings/selfcheck.go`) and one join on `inv_asset` in the binary's wiring (`cmd/vedette/risestold.go`). Everything else goes through the `inventory` service.
 
 ## Events
 

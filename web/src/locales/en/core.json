@@ -796,6 +796,7 @@
       "inventory.correct_software": "Correct software a scan or agent reported",
       "inventory.entry_cleaned": "Bring a software entry stored by an earlier release to the current rules",
       "inventory.software_correction_lapsed": "A newer version was read, so a corrected version no longer applies",
+      "inventory.replaced_note_dismissed": "A note that a newer reading replaced a version or OS someone entered was hidden",
       "inventory.software_correction_kept": "A version was read that is not newer, so a corrected version stays",
       "inventory.os_correction_lapsed": "A newer OS version was read, so a corrected OS no longer applies",
       "inventory.clear_software_correction": "Clear a software correction",

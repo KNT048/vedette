@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
@@ -173,6 +174,11 @@ var deviceFeeds = func() map[string]bool {
 // load for its records by ID; its whole-list download shows here while it runs.
 var backgroundFeeds = map[string]bool{recentFeedID: true, fixHistoryFeedID: true, redhatVEXFeedID: true}
 
+// dataLoadSource says id is one of the sources Store.DataLoadState decides about: Readiness settles them as it does.
+func dataLoadSource(id string) bool {
+	return slices.Contains(exploitedSources, id) || slices.Contains(vulnerabilitySources, id)
+}
+
 // mustLoad are the feeds whose first good pull findings need: the exploited lists and their NVD and CVE records. The distribution
 // feeds of the distributions the devices run join them (Readiness).
 var mustLoad = map[string]bool{kevFeedID: true, nvdFeedID: true, cveOrgFeedID: true, vulnCheckFeedID: true}
@@ -205,11 +211,15 @@ type Readiness struct {
 	Recent     []ReadinessLine `json:"recent"`
 }
 
-// Readiness says whether the data findings need is on the box. A feed of mustLoad that is on, and a distribution feed some device
-// needs, settles with its first good pull: findings without the exploited lists' versions or the distribution's word would be wrong,
-// not just incomplete. (A distribution feed given up after DistroGiveUpFailures failures settles too: findings then fall back to
-// NVD's ranges.) Every other vulnerability feed that is on settles once one of its pulls finished, good or not: a failure is skipped
-// and tried again on its schedule. The first time all are settled is recorded, and from then on the answer stays ready.
+// Readiness says whether the data findings need is on the box. The exploited lists and the vulnerability sources the match waits for
+// (exploitedSources, vulnerabilitySources: nvd-recent among them) settle as Store.DataLoadState says, the one answer the devices' check
+// state reads too: this page never says "ready" while a device still shows "waiting for data", nor "loading" once the box stopped
+// waiting for a source it gave up on. Such a source, like one turned on after the first load, is listed with the background loads
+// until it ends a pull. A distribution feed some device needs settles with its first good pull: findings without the distribution's
+// word would be wrong, not just incomplete. (A distribution feed given up after DistroGiveUpFailures failures settles too: findings
+// then fall back to NVD's ranges.) Every other vulnerability feed that is on settles once one of its pulls finished, good or not: a
+// failure is skipped and tried again on its schedule. The first time all are settled is recorded, and from then on the answer stays
+// ready.
 func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 	rows, err := s.sources(ctx)
 	if err != nil {
@@ -220,6 +230,10 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 		return Readiness{}, err
 	}
 	now := s.now()
+	dl, err := s.st.DataLoadState(ctx, now)
+	if err != nil {
+		return Readiness{}, err
+	}
 	needs := s.distroNeedSet(ctx)
 	out := Readiness{Waiting: []ReadinessFeed{}, Background: []ReadinessFeed{}, Recent: []ReadinessLine{}}
 	for _, r := range rows {
@@ -230,7 +244,7 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 		item := func() ReadinessFeed {
 			return ReadinessFeed{ID: r.ID, Name: r.Name, State: state, Note: s.live(ctx, r).Error, NextAt: next}
 		}
-		if backgroundFeeds[r.ID] {
+		if backgroundFeeds[r.ID] && !slices.Contains(dl.Waiting, r.ID) {
 			if r.LastSuccess == nil || state == StatePulling || state == StatePaused || s.loading(ctx, r) {
 				out.Background = append(out.Background, item())
 			}
@@ -238,6 +252,11 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 		}
 		var settled bool
 		switch {
+		case dataLoadSource(r.ID):
+			settled = !slices.Contains(dl.Waiting, r.ID)
+			if settled && r.LastSuccess == nil { // not waited for (given up, or turned on after the first load) and still missing: it loads on
+				out.Background = append(out.Background, item())
+			}
 		case mustLoad[r.ID] || distroFeeds[r.ID]:
 			settled = r.LastSuccess != nil || distroFeeds[r.ID] && r.Failures >= DistroGiveUpFailures
 		default:
@@ -262,7 +281,10 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 			return Readiness{}, err
 		}
 	}
-	out.Ready, out.ReadyAt = at != nil, at
+	out.Ready, out.ReadyAt = at != nil && dl.Ready(), at // a mark an earlier release set while a device still waited does not count
+	if !out.Ready {
+		out.ReadyAt = nil
+	}
 	if out.Recent, err = s.st.recentPulls(ctx, 5); err != nil {
 		return Readiness{}, err
 	}

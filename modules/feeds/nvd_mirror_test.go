@@ -321,10 +321,15 @@ func TestMirror_UntrustedCopyFallsBackToTheAPI(t *testing.T) {
 		{"more than the meta file says", func(f *mirrorFixture) { f.build(); f.badSize = 1000; f.pack() }, "decompresses to more than its meta file says"},
 		{"not xz", func(f *mirrorFixture) { f.build(); f.xzBody = []byte("not an xz file") }, "not a readable xz file"},
 		{"too few records to compare", func(f *mirrorFixture) { f.items = f.items[:10]; f.build() }, "only 10 of its records could be compared"},
-		{"timestamp far from the meta file's time", func(f *mirrorFixture) {
+		{"file built before its newest record", func(f *mirrorFixture) {
 			f.stamp = f.modified.AddDate(0, 0, -2).Format("2006-01-02T15:04:05")
 			f.build()
-		}, "are far apart"},
+		}, "its file was built (3 Nov 2026, 07:00 UTC) before the newest record its meta file names (5 Nov 2026, 07:00 UTC)"},
+		{"file built long after its newest record", func(f *mirrorFixture) {
+			f.modified = envStart.AddDate(0, 0, -6) // the meta file is of an old release; the file is a later one
+			f.stamp = envStart.AddDate(0, 0, 2).Format(time.RFC3339)
+			f.build()
+		}, "more than 7 days after the newest record"},
 		{"no timestamp", func(f *mirrorFixture) { f.stamp = "none"; f.build() }, "no readable timestamp"},
 		{"timestamp not a time", func(f *mirrorFixture) { f.stamp = "yesterday"; f.build() }, "no readable timestamp"},
 		{"older than a week", func(f *mirrorFixture) { f.modified = envStart.AddDate(0, 0, -8); f.build() }, "older than 7 days"},
@@ -353,6 +358,28 @@ func TestMirror_UntrustedCopyFallsBackToTheAPI(t *testing.T) {
 				t.Fatalf("mirror cursor %+v %v", m, err)
 			}
 		})
+	}
+}
+
+// The release of 20 Dec 2026 as GitHub served it: the file was built at 01:00:15 UTC, and NVD's newest change in it was 08:38:36 UTC the
+// day before (a Saturday: NVD changed nothing in between). The file's timestamp is a build time, the meta file's the newest record's, so a
+// gap of a day is how the copy always looks after a quiet spell: the copy is used.
+func TestMirror_QuietDayBeforeTheBuildIsUsed(t *testing.T) {
+	t.Parallel()
+	fix := newMirror(t, envStart, 60)
+	fix.modified = time.Date(2026, 11, 4, 15, 38, 36, 0, time.UTC) // envStart is 5 Nov 12:00: the newest record 20 h 21 min before
+	fix.stamp = "2026-11-05T08:00:15+00:00"                        // built 16 h 22 min after it, as on 20 Dec
+	fix.build()
+	e, _, _, n := mirrorEnv(t, fix)
+	n.agree(fix)
+	if err := e.svc.Fetch(t.Context(), recentFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if got := nvdRowCount(t, e); got != 60 || n.kinds("pub") != 0 {
+		t.Fatalf("stored %d from the copy; NVD's API asked: %v", got, n.requests())
+	}
+	if m, _, err := e.svc.st.mirrorCursor(t.Context(), e.feed(recentFeedID).URL); err != nil || m == nil || m.Mode != mirrorDone {
+		t.Fatalf("mirror cursor %+v %v", m, err)
 	}
 }
 

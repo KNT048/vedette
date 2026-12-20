@@ -62,8 +62,14 @@ const (
 	// what a pull keeps after the last batch it writes.
 	mirrorFirstReadBudget = 5 * time.Minute
 	mirrorWriteReserve    = 20 * time.Second
-	// mirrorStampSkew is the most the file's own timestamp may differ from the meta file's time: the two are separate files of the same release.
-	mirrorStampSkew = 6 * time.Hour
+	// The file's own "timestamp" is when the release was built (daily, about 01:00 UTC); the meta file's lastModifiedDate is the newest
+	// lastModified of the records in it (checked on the release of 20 Dec 2026: 2026-12-20T01:00:15 and 2026-12-19T08:38:36, the newest
+	// record 08:38:36.990, the meta file's sha256 that of the decompressed JSON). So the timestamp is never before the meta file's time,
+	// and it is after it by as long as NVD changed nothing before the build: hours on a weekday, a day or more over a weekend or an NVD
+	// outage. The sha256 already ties the file to its meta file; the bounds only catch a file that cannot be that release's:
+	// mirrorStampEarly is how far before the meta file's time the timestamp may be (clocks of two machines), and the timestamp is at most
+	// mirrorMaxAge after it (a copy NVD changed nothing in for longer is no fresher than mirrorMaxAge allows).
+	mirrorStampEarly = time.Hour
 )
 
 // mirrorStamp reads the "timestamp" of the copy (NVD's layout, or RFC 3339); a time with no zone is UTC.
@@ -628,8 +634,11 @@ func (s *Service) mirrorFirstRead(ctx context.Context, now time.Time) (mirrorSta
 	}
 	if t, ok := mirrorStamp(stamp); !ok {
 		return mirrorState{}, fail(ErrBadSample, "its file has no readable timestamp")
-	} else if d := t.Sub(meta.Modified); d > mirrorStampSkew || -d > mirrorStampSkew {
-		return mirrorState{}, fail(ErrBadSample, "its file's timestamp (%s) and its meta file's time (%s) are far apart", orgtime.CalendarDay(t), orgtime.CalendarDay(meta.Modified))
+	} else if t.Before(meta.Modified.Add(-mirrorStampEarly)) {
+		return mirrorState{}, fail(ErrBadSample, "its file was built (%s) before the newest record its meta file names (%s)", orgtime.StampZone(t, time.UTC), orgtime.StampZone(meta.Modified, time.UTC))
+	} else if t.Sub(meta.Modified) > mirrorMaxAge {
+		return mirrorState{}, fail(ErrBadSample, "its file was built (%s) more than %d days after the newest record its meta file names (%s)", orgtime.StampZone(t, time.UTC),
+			int(mirrorMaxAge/(24*time.Hour)), orgtime.StampZone(meta.Modified, time.UTC))
 	}
 	st.Verified, st.Count, st.Started, st.Samples = true, n, now, res
 	for id, stored := range kev { // the records Vedette asked NVD's API for

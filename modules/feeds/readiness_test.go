@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 // Fetch all asks for the feeds that are on and not up to date, says why it skipped the others, starts both lanes, and a viewer
@@ -81,6 +83,14 @@ func TestReadiness_FirstLoad(t *testing.T) {
 		slices.Sort(ids)
 		return ids
 	}
+	ids := func(list any) []string {
+		var out []string
+		for _, f := range list.([]any) {
+			out = append(out, at(f, "id").(string))
+		}
+		slices.Sort(out)
+		return out
+	}
 	b := read()
 	if b["ready"] != false || at(b, "total") != 2.0 || at(b, "settled") != 0.0 || !slices.Equal(waiting(b), []string{kevFeedID, nodeLineFeedID}) {
 		t.Fatalf("before any pull: %v", b)
@@ -104,11 +114,11 @@ func TestReadiness_FirstLoad(t *testing.T) {
 	if b["ready"] != true || b["ready_at"] == nil || at(b, "settled") != 2.0 || len(waiting(b)) != 0 {
 		t.Fatalf("loaded: %v", b)
 	}
-	// a feed turned on later does not make the box "loading" again
+	// a feed turned on later does not make the box "loading" again: the devices do not wait for it either, so it loads in the background
 	if c, _ := e.put(nvdFeedID, `{"enabled":true}`); c != 200 {
 		t.Fatal(c)
 	}
-	if b2 := read(); b2["ready"] != true || b2["ready_at"] != b["ready_at"] || !slices.Equal(waiting(b2), []string{nvdFeedID}) {
+	if b2 := read(); b2["ready"] != true || b2["ready_at"] != b["ready_at"] || len(waiting(b2)) != 0 || !slices.Equal(ids(b2["background"]), []string{nvdFeedID}) {
 		t.Fatalf("after turning NVD on: %v", b2)
 	}
 }
@@ -140,5 +150,47 @@ func TestReadiness_SkipsADistributionNoDeviceNeeds(t *testing.T) {
 	slices.Sort(ids)
 	if !slices.Equal(ids, []string{kevFeedID, ubuntuOSVFeedID}) || r.Total != 2 {
 		t.Fatalf("waiting %v of %d", ids, r.Total)
+	}
+}
+
+// The readiness answer and the devices' check state read one truth (DataLoadState): on a new box whose NVD catalogue of the last 12
+// months is still loading, the devices wait, so readiness is not ready and names it; once the box gives up on it, both move on and the
+// source loads in the background; a ready mark an earlier release stored while the devices still waited does not make it ready.
+func TestReadiness_FollowsTheDevicesDataWait(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	e.only(kevFeedID, nvdFeedID, recentFeedID, cveOrgFeedID)
+	at := store.FormatTS(e.clock())
+	sqlDo(t, e.db, `UPDATE feeds_source SET last_fetch = ?1, last_success = ?1 WHERE id IN ('cisa-kev', 'nvd-kev', 'cve-org')`, at)
+	sqlDo(t, e.db, `INSERT INTO core_setting (key, value, updated_at, updated_by) VALUES ('`+firstLoadKey+`', ?, ?, 'system')`, `"`+at+`"`, at)
+	read := func() Readiness {
+		t.Helper()
+		r, err := e.svc.Readiness(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	ids := func(fs []ReadinessFeed) []string {
+		var out []string
+		for _, f := range fs {
+			out = append(out, f.ID)
+		}
+		return out
+	}
+	dl := loadState(t, e.svc.st, e.clock())
+	r := read()
+	if !slices.Equal(dl.Waiting, []string{recentFeedID}) || r.Ready || r.ReadyAt != nil || !slices.Equal(ids(r.Waiting), []string{recentFeedID}) ||
+		slices.Contains(ids(r.Background), recentFeedID) {
+		t.Fatalf("while the devices wait for nvd-recent (%+v): ready %v, waiting %v, background %v", dl, r.Ready, ids(r.Waiting), ids(r.Background))
+	}
+	// five failed pulls: the devices stop waiting and name it as missing; readiness is ready and lists it as loading on
+	sqlDo(t, e.db, `UPDATE feeds_source SET failures = 5, status = 'error', last_fetch = ?1 WHERE id = 'nvd-recent'`, at)
+	r = read()
+	if dl := loadState(t, e.svc.st, e.clock()); !dl.Ready() || !slices.Equal(dl.GaveUp, []string{recentFeedID}) {
+		t.Fatalf("data load %+v", dl)
+	}
+	if !r.Ready || len(r.Waiting) != 0 || !slices.Contains(ids(r.Background), recentFeedID) { // (cve-org's whole list loads there too)
+		t.Fatalf("after giving up: ready %v, waiting %v, background %v", r.Ready, ids(r.Waiting), ids(r.Background))
 	}
 }

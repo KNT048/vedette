@@ -43,10 +43,10 @@ func TestStatusErr_AContentRefusalIsTheRequestsNotTheKeys(t *testing.T) {
 			if !errors.Is(err, c.want) {
 				t.Fatalf("%v, want %v", err, c.want)
 			}
-			if content := errors.Is(err, ErrContentRefused); content != (c.want == ErrContentRefused) {
+			if content := errors.Is(err, ErrContentRefused); content != (errors.Is(c.want, ErrContentRefused)) {
 				t.Fatalf("%v: content refusal %v, want %v", err, content, !content)
 			}
-			if c.want == ErrContentRefused && !errors.Is(err, ErrRequest) {
+			if errors.Is(c.want, ErrContentRefused) && !errors.Is(err, ErrRequest) {
 				t.Fatalf("%v: a content refusal is a refusal of the request", err)
 			}
 		})

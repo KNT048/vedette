@@ -133,7 +133,7 @@ func newAskEnv(t *testing.T, n int) *askEnv {
 	e.inv.fakeInv.mu.Lock()
 	for i := range n {
 		e.inv.cands = append(e.inv.cands, printer(i))
-		e.inv.fakeInv.assets[printer(i).ID] = printer(i).IP // the address the inventory knows (askInFlight)
+		e.inv.assets[printer(i).ID] = printer(i).IP // the address the inventory knows (askInFlight)
 	}
 	e.inv.fakeInv.mu.Unlock()
 	e.rd = &ippReader{ready: true, answers: map[string]sensorlink.IPPAnswer{

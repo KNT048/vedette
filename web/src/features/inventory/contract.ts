@@ -287,7 +287,7 @@ export const SameRef = PossibleSame.omit({ why: true, ignored: true, reason: tru
 export const DeviceAddress = z.object({
   ip: z.string().nullable(), mac: z.string().nullable(),
   main: z.boolean().describe('The main address: the one lists show and every scan and read of the device goes to. Exactly one when the device has any address'),
-  source: z.string().describe('What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan, agent, snmp), manual for the address a person typed, merge for one a person\'s merge brought that nothing has seen since'),
+  source: z.enum([...ObsSource.options, 'merge']).describe('What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan, agent, snmp), manual for the address a person typed, merge for one a person\'s merge brought that nothing has seen since'),
   first_seen: dt, last_seen: dt,
   agent: z.boolean().describe('The address the device\'s agent reports from (an osquery node bound to the device, a Wazuh agent): it cannot be split off (409 agent_address), the agent\'s machine keeps it. Offer Split off on the other addresses only'),
 })

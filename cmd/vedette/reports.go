@@ -186,8 +186,8 @@ func (a reportsViews) Views(ctx context.Context) ([]reports.FindingView, error) 
 
 // First is Home's "Fix first" for the report's "Do these first" (findings.Service.FirstSteps, the code Home's list is made by): the same
 // steps in the same order, each with its findings in Home's order and the own fix of those its release is not known to fix.
-func (a reportsViews) First(ctx context.Context, n int, keep func(deviceID string) bool) ([]reports.FirstStep, error) {
-	items, err := a.svc.FirstSteps(ctx, n, keep)
+func (a reportsViews) First(ctx context.Context, n int, keep func(deviceID string) bool, open func(findingID string) bool) ([]reports.FirstStep, error) {
+	items, err := a.svc.FirstSteps(ctx, n, keep, open)
 	if err != nil {
 		return nil, err
 	}

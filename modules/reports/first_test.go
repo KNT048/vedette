@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -94,5 +95,34 @@ func TestFirstNoteSaysWhatTheCauseNeeds(t *testing.T) {
 	}
 	if got := FirstNote(FirstThing{CVE: "CVE-2021-41773", Fix: step}); got != "" {
 		t.Errorf("a step that fixes its CVE: %q", got)
+	}
+}
+
+// Home's first steps may hold only findings the report does not list as open (opened after the period's end: a calendar month read
+// days into the next one). They are left out before the three are counted, so the steps after them are listed: never "Nothing urgent
+// is open." while Still open lists exploited findings.
+func TestDocumentDoTheseFirstReadsPastStepsThePeriodLeavesOut(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	after := t0.Add(time.Hour) // after the period's end (the document is made at t0)
+	var steps []FirstStep
+	for i := range 7 {
+		f := FindingView{ID: fmt.Sprintf("f-%d", i), CVE: fmt.Sprintf("CVE-2026-%04d", i), Device: devWeb, Product: "Apache HTTP Server", Version: "2.4.49",
+			Status: "exploited", Urgency: 2, Severity: sev("high", 7.5), Verification: byBanner, Fix: fix("update", "Apache HTTP Server", fmt.Sprintf("2.4.%d", 51+i)),
+			FirstSeen: after, Events: []FindingEvent{created(after.Format(time.RFC3339))}}
+		if i == 6 { // the one open at the period's end
+			f.FirstSeen, f.Events = at("2026-11-01T09:00:00Z"), []FindingEvent{created("2026-11-01T09:00:00Z")}
+		}
+		e.views.vs = append(e.views.vs, f)
+		steps = append(steps, FirstStep{DeviceID: devWeb.ID, Product: f.Product, Version: f.Version, Fix: f.Fix, Findings: []StepFinding{{ID: f.ID}}})
+	}
+	e.views.first = steps
+	doc, err := e.svc.Document(e.ctx())
+	mustNoErr(t, err)
+	if got := doc.Summary.First; len(got) != 1 || got[0].FindingID != "f-6" {
+		t.Fatalf("first = %+v, want the seventh step, the one open at the period's end", got)
+	}
+	if doc.Open.Total != 1 {
+		t.Errorf("still open %d, want 1", doc.Open.Total)
 	}
 }

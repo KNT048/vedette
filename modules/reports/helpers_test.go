@@ -54,7 +54,7 @@ func (f *fakeViews) Views(ctx context.Context) ([]FindingView, error) {
 	return f.vs, f.err
 }
 
-func (f *fakeViews) First(ctx context.Context, n int, keep func(string) bool) ([]FirstStep, error) {
+func (f *fakeViews) First(ctx context.Context, n int, keep, open func(string) bool) ([]FirstStep, error) {
 	if ctx.Value(readKey{}) == nil {
 		f.outside = append(f.outside, "First")
 	}
@@ -64,7 +64,7 @@ func (f *fakeViews) First(ctx context.Context, n int, keep func(string) bool) ([
 	}
 	var out []FirstStep
 	for _, st := range steps {
-		if len(out) < n && keep(st.DeviceID) {
+		if len(out) < n && keep(st.DeviceID) && slices.ContainsFunc(st.Findings, func(sf StepFinding) bool { return open(sf.ID) }) {
 			out = append(out, st)
 		}
 	}

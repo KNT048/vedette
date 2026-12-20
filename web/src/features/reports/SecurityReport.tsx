@@ -511,7 +511,7 @@ function Coverage({ c, charts }: { c: ReportCoverage; charts: boolean }) {
             <ul className="grid divide-y divide-rule rounded-lg border border-rule bg-surface text-meta">
               {c.sources.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-2">
-                  <span className="text-ink">{t(`sr.source.${s.id}`, { defaultValue: s.id })}</span>
+                  <span className="text-ink">{t(`sr.source.${s.id}`)}</span>
                   <StateDot tone={s.on ? 'ok' : 'off'}>{s.on ? t('sr.cov.on') : t('sr.cov.off')}</StateDot>
                 </li>
               ))}

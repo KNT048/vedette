@@ -347,7 +347,7 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
         if (!m.length) return dash
         const line = (x: ListSoftware) => `${x.display} ${x.version ?? t('software.noVersion')}`
         return (
-          <span className="flex items-center gap-1.5 whitespace-nowrap" title={m.map((x) => `${line(x)} (${t(`common:source.${x.source}`, { defaultValue: x.source })})`).join('\n')}>
+          <span className="flex items-center gap-1.5 whitespace-nowrap" title={m.map((x) => `${line(x)} (${t(`common:source.${x.source}`)})`).join('\n')}>
             <span className="font-medium">{m[0]!.display}</span><span className="tabular-nums">{m[0]!.version ?? <span className="text-muted">{t('software.noVersion')}</span>}</span>
             {m.length > 1 ? <span className="text-meta text-muted tabular-nums">{`+${m.length - 1}`}</span> : null}
           </span>

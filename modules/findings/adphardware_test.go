@@ -94,6 +94,37 @@ func TestMatchAsset_ADPRowsInheritTheCNAsHardware(t *testing.T) {
 		t.Errorf("no CNA row: %+v, want one finding with no note", r.New)
 	}
 
+	// an exploited CVE on a model only an LLDP frame states: the ADP's rows open it as before (any host may send that model), and the
+	// note still says Juniper lists it on the EX4300 only, kept because it is exploited
+	kev := func(nvd bool) Vuln {
+		v := cve202430410(t, nvd)
+		v.Vendor, v.Product, v.Source, v.DateAdded = "Juniper", "Junos OS", "cisa-kev", uncNew
+		return v
+	}
+	for _, nvd := range []bool{false, true} {
+		r := MatchAsset(labEX4200(), []Vuln{kev(nvd)}, nil, t0)
+		if len(r.New) != 1 {
+			t.Fatalf("exploited, LLDP model, NVD's row %v: %d findings, want 1", nvd, len(r.New))
+		}
+		if n := r.New[0].Evidence.Hardware; n == nil || n.Kept != KeptExploited || !slices.Equal(n.Listed, []string{"EX4300"}) {
+			t.Errorf("exploited, LLDP model, NVD's row %v: note %+v, want the EX4300 listed, kept exploited", nvd, n)
+		}
+	}
+	// the model a person set: their word, so the vendor's limit holds for the ADP's rows too (as for the CNA's rows alone)
+	person := labEX4200()
+	person.ModelCorrection = "admin@example.com"
+	if r := MatchAsset(person, []Vuln{kev(false)}, nil, t0); len(r.New) != 0 {
+		t.Errorf("exploited, a person's model: %d findings, want none (Juniper lists the EX4300 only)", len(r.New))
+	}
+	// a Virtual Chassis named by its master: its members may be EX4300s, so the ADP's rows still open it, with no note
+	for _, model := range []string{"EX4200-VC", "Virtual Chassis"} {
+		vc := labEX4200()
+		vc.Model = model
+		if r := MatchAsset(vc, []Vuln{cve202430410(t, false)}, nil, t0); len(r.New) != 1 || r.New[0].Evidence.Hardware != nil {
+			t.Errorf("model %q, no NVD row: %+v, want one finding with no note", model, r.New)
+		}
+	}
+
 	// the shared entry is never written: the ADP's rows keep no hardware
 	for _, row := range withNVD.Schemed {
 		if row.Origin == RangeADP && (row.ModelOnly || row.Platforms != nil) {

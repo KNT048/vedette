@@ -60,6 +60,12 @@ func TestObsSource_TheAPIEnumHoldsEverySourceTheDatabaseKeeps(t *testing.T) {
 			t.Errorf("%s has no source CHECK the test reads", name)
 		}
 	}
+	// an address row's source (free text in the table, held by validAddrSource): merge has its own words, the rest are sources
+	for _, v := range addrSources {
+		if v != addrMerge && !slices.Contains(enum, v) {
+			t.Errorf("an address may carry source %q, which the API enum ObsSource %v does not name", v, enum)
+		}
+	}
 }
 
 // quoted are the values a list of quoted words names ("'a', 'b'" or "'a', \"b\"").

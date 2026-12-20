@@ -125,8 +125,19 @@ func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, 
 // hardware (statements.elsewhere: the "only on other hardware" note, or the closing gate's proof on a model the device states over
 // SNMP) instead of opening the finding as a row for every device. On hardware the CNA names, where a CNA row names none, or where the
 // CNA has no row of p, nothing changes: a wrong match is cheaper than a missed one, and NVD's rows are never narrowed by hardware
-// (otherHardwareOverNVD). rows is returned as it is when nothing changes, else a copy (a cached entry's slice is shared).
-func cnaHardware(model string, p productid.Product, rows []SchemedRange) []SchemedRange {
+// (otherHardwareOverNVD). Nor for a model that is no one chassis (a Virtual Chassis, a stack, a series, more than one model word:
+// its members may be the hardware listed), nor, for the match (note false), for an exploited CVE on a model neither the device's
+// own SNMP answer (trustedModel) nor a person states: an LLDP model may be any host's word, so the ADP's rows open it as before; the
+// hardware note (note true) still reads the record's limit there, and says the finding is kept because it is exploited.
+// rows is returned as it is when nothing changes, else a copy (a cached entry's slice is shared).
+func cnaHardware(a Asset, s Software, v Vuln, p productid.Product, rows []SchemedRange, note bool) []SchemedRange {
+	model := a.Model
+	if stackRE.MatchString(model) || len(deviceModels(model)) != 1 {
+		return rows
+	}
+	if !note && v.exploited() && a.ModelCorrection == "" && trustedModel(a, s) == "" {
+		return rows
+	}
 	of := func(r SchemedRange) bool {
 		return r.Product == p.Key && r.Scheme != nil && r.Scheme.Name == p.Scheme && !r.Unaffected
 	}
@@ -169,6 +180,11 @@ func cnaHardware(model string, p productid.Product, rows []SchemedRange) []Schem
 
 // vendorRowsOf is vendorRows with the row each span was read from (an NVD exact release read as its train: a row of v's origin).
 func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, []versionscheme.Span, []SchemedRange, string, productid.Product, statements) {
+	return vendorRowsFor(a, s, in, v, false)
+}
+
+// vendorRowsFor is vendorRowsOf for the match (note false) or for the hardware note (note true: cnaHardware).
+func vendorRowsFor(a Asset, s Software, in swInfo, v Vuln, note bool) (*versionscheme.Scheme, []versionscheme.Span, []SchemedRange, string, productid.Product, statements) {
 	if len(v.Schemed) == 0 && len(v.Affected) == 0 || in.pkgBuilt() || distroBuilt(in) && linuxDistro(cmpOr(a.OS, in.osName)) != "" {
 		return nil, nil, nil, "", productid.Product{}, statements{}
 	}
@@ -184,7 +200,7 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 	var scheme *versionscheme.Scheme
 	st := statements{modelsTold: true}
 	origin := ""
-	for _, r := range cnaHardware(a.Model, p, v.Schemed) {
+	for _, r := range cnaHardware(a, s, v, p, v.Schemed, note) {
 		if r.Product != p.Key || r.Scheme == nil || r.Scheme.Name != p.Scheme {
 			continue
 		}

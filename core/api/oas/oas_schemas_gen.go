@@ -185340,7 +185340,7 @@ type InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem struct {
 	// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
 	// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
 	// nothing has seen since.
-	Source string `json:"source"`
+	Source InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource `json:"source"`
 }
 
 // GetAgent returns the value of Agent.
@@ -185374,7 +185374,7 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) GetM
 }
 
 // GetSource returns the value of Source.
-func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) GetSource() string {
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) GetSource() InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource {
 	return s.Source
 }
 
@@ -185409,8 +185409,101 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) SetM
 }
 
 // SetSource sets the value of Source.
-func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) SetSource(val string) {
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) SetSource(val InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource) {
 	s.Source = val
+}
+
+// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
+// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
+// nothing has seen since.
+type InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource string
+
+const (
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceManual   InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "manual"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceDeclared InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "declared"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAgent    InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "agent"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceSnmp     InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "snmp"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceNmap     InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "nmap"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourcePassive  InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "passive"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceScan     InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "scan"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAsk      InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "ask"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceMerge    InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "merge"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource values.
+func (InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource) AllValues() []InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource {
+	return []InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource{
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceManual,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceDeclared,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAgent,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceSnmp,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceNmap,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourcePassive,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceScan,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAsk,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceMerge,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceManual:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceDeclared:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAgent:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceSnmp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceNmap:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourcePassive:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAsk:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceMerge:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource(data) {
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceManual:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceManual
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceDeclared:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceDeclared
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAgent:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAgent
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceSnmp:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceSnmp
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceNmap:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceNmap
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourcePassive:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourcePassive
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceScan:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAsk
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceMerge:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceMerge
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The device's badge (findings' device status): null when it has none, for the Vedette box itself, and
@@ -185668,7 +185761,7 @@ type InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem struct {
 	// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
 	// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
 	// nothing has seen since.
-	Source string `json:"source"`
+	Source InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource `json:"source"`
 }
 
 // GetAgent returns the value of Agent.
@@ -185702,7 +185795,7 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) GetMain(
 }
 
 // GetSource returns the value of Source.
-func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) GetSource() string {
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) GetSource() InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource {
 	return s.Source
 }
 
@@ -185737,8 +185830,101 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) SetMain(
 }
 
 // SetSource sets the value of Source.
-func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) SetSource(val string) {
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) SetSource(val InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource) {
 	s.Source = val
+}
+
+// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
+// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
+// nothing has seen since.
+type InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource string
+
+const (
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceManual   InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "manual"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceDeclared InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "declared"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAgent    InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "agent"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceSnmp     InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "snmp"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceNmap     InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "nmap"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourcePassive  InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "passive"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceScan     InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "scan"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAsk      InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "ask"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceMerge    InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "merge"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource values.
+func (InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource) AllValues() []InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource {
+	return []InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource{
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceManual,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceDeclared,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAgent,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceSnmp,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceNmap,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourcePassive,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceScan,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAsk,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceMerge,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceManual:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceDeclared:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAgent:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceSnmp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceNmap:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourcePassive:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAsk:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceMerge:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource(data) {
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceManual:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceManual
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceDeclared:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceDeclared
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAgent:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAgent
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceSnmp:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceSnmp
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceNmap:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceNmap
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourcePassive:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourcePassive
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceScan:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAsk
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceMerge:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceMerge
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The device's badge (findings' device status): null when it has none, for the Vedette box itself, and
@@ -186215,7 +186401,7 @@ type InventoryGetInventoryDevicesIDOKAddressesItem struct {
 	// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
 	// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
 	// nothing has seen since.
-	Source string `json:"source"`
+	Source InventoryGetInventoryDevicesIDOKAddressesItemSource `json:"source"`
 }
 
 // GetAgent returns the value of Agent.
@@ -186249,7 +186435,7 @@ func (s *InventoryGetInventoryDevicesIDOKAddressesItem) GetMain() bool {
 }
 
 // GetSource returns the value of Source.
-func (s *InventoryGetInventoryDevicesIDOKAddressesItem) GetSource() string {
+func (s *InventoryGetInventoryDevicesIDOKAddressesItem) GetSource() InventoryGetInventoryDevicesIDOKAddressesItemSource {
 	return s.Source
 }
 
@@ -186284,8 +186470,101 @@ func (s *InventoryGetInventoryDevicesIDOKAddressesItem) SetMain(val bool) {
 }
 
 // SetSource sets the value of Source.
-func (s *InventoryGetInventoryDevicesIDOKAddressesItem) SetSource(val string) {
+func (s *InventoryGetInventoryDevicesIDOKAddressesItem) SetSource(val InventoryGetInventoryDevicesIDOKAddressesItemSource) {
 	s.Source = val
+}
+
+// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
+// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
+// nothing has seen since.
+type InventoryGetInventoryDevicesIDOKAddressesItemSource string
+
+const (
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceManual   InventoryGetInventoryDevicesIDOKAddressesItemSource = "manual"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceDeclared InventoryGetInventoryDevicesIDOKAddressesItemSource = "declared"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceAgent    InventoryGetInventoryDevicesIDOKAddressesItemSource = "agent"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceSnmp     InventoryGetInventoryDevicesIDOKAddressesItemSource = "snmp"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceNmap     InventoryGetInventoryDevicesIDOKAddressesItemSource = "nmap"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourcePassive  InventoryGetInventoryDevicesIDOKAddressesItemSource = "passive"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceScan     InventoryGetInventoryDevicesIDOKAddressesItemSource = "scan"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceAsk      InventoryGetInventoryDevicesIDOKAddressesItemSource = "ask"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceMerge    InventoryGetInventoryDevicesIDOKAddressesItemSource = "merge"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAddressesItemSource values.
+func (InventoryGetInventoryDevicesIDOKAddressesItemSource) AllValues() []InventoryGetInventoryDevicesIDOKAddressesItemSource {
+	return []InventoryGetInventoryDevicesIDOKAddressesItemSource{
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceManual,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceDeclared,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceAgent,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceSnmp,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceNmap,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourcePassive,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceScan,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceAsk,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceMerge,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAddressesItemSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceManual:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceDeclared:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceAgent:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceSnmp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceNmap:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourcePassive:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceAsk:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceMerge:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAddressesItemSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAddressesItemSource(data) {
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceManual:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceManual
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceDeclared:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceDeclared
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceAgent:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceAgent
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceSnmp:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceSnmp
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceNmap:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceNmap
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourcePassive:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourcePassive
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceScan:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceAsk
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceMerge:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceMerge
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // What the page shows from an applying source, not confirmed; absent when none.
@@ -278469,13 +278748,14 @@ func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) SetStale(val bool) {
 }
 
 type ReportsGetReportsDocumentOKCoverageSourcesItem struct {
-	// The module that sees it: sensor-passive, sensor-active, agent-intake, honeypot, logs, exposure, ids.
-	ID string `json:"id"`
-	On bool   `json:"on"`
+	// The module that sees it (modules/reports coverageSources); each has its words in reports.json
+	// sr.source.
+	ID ReportsGetReportsDocumentOKCoverageSourcesItemID `json:"id"`
+	On bool                                             `json:"on"`
 }
 
 // GetID returns the value of ID.
-func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) GetID() string {
+func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) GetID() ReportsGetReportsDocumentOKCoverageSourcesItemID {
 	return s.ID
 }
 
@@ -278485,13 +278765,91 @@ func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) GetOn() bool {
 }
 
 // SetID sets the value of ID.
-func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) SetID(val string) {
+func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) SetID(val ReportsGetReportsDocumentOKCoverageSourcesItemID) {
 	s.ID = val
 }
 
 // SetOn sets the value of On.
 func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) SetOn(val bool) {
 	s.On = val
+}
+
+// The module that sees it (modules/reports coverageSources); each has its words in reports.json
+// sr.source.
+type ReportsGetReportsDocumentOKCoverageSourcesItemID string
+
+const (
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorPassive ReportsGetReportsDocumentOKCoverageSourcesItemID = "sensor-passive"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorActive  ReportsGetReportsDocumentOKCoverageSourcesItemID = "sensor-active"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDAgentIntake   ReportsGetReportsDocumentOKCoverageSourcesItemID = "agent-intake"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDHoneypot      ReportsGetReportsDocumentOKCoverageSourcesItemID = "honeypot"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDLogs          ReportsGetReportsDocumentOKCoverageSourcesItemID = "logs"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDExposure      ReportsGetReportsDocumentOKCoverageSourcesItemID = "exposure"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDIds           ReportsGetReportsDocumentOKCoverageSourcesItemID = "ids"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKCoverageSourcesItemID values.
+func (ReportsGetReportsDocumentOKCoverageSourcesItemID) AllValues() []ReportsGetReportsDocumentOKCoverageSourcesItemID {
+	return []ReportsGetReportsDocumentOKCoverageSourcesItemID{
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorPassive,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorActive,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDAgentIntake,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDHoneypot,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDLogs,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDExposure,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDIds,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKCoverageSourcesItemID) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorPassive:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorActive:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDAgentIntake:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDHoneypot:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDLogs:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDExposure:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDIds:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKCoverageSourcesItemID) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKCoverageSourcesItemID(data) {
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorPassive:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorPassive
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorActive:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorActive
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDAgentIntake:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDAgentIntake
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDHoneypot:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDHoneypot
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDLogs:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDLogs
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDExposure:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDExposure
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDIds:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDIds
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ReportsGetReportsDocumentOKDetections struct {
@@ -285197,13 +285555,14 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) SetStale(val boo
 }
 
 type ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem struct {
-	// The module that sees it: sensor-passive, sensor-active, agent-intake, honeypot, logs, exposure, ids.
-	ID string `json:"id"`
-	On bool   `json:"on"`
+	// The module that sees it (modules/reports coverageSources); each has its words in reports.json
+	// sr.source.
+	ID ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID `json:"id"`
+	On bool                                                      `json:"on"`
 }
 
 // GetID returns the value of ID.
-func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) GetID() string {
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) GetID() ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID {
 	return s.ID
 }
 
@@ -285213,13 +285572,91 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) GetOn() bool {
 }
 
 // SetID sets the value of ID.
-func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) SetID(val string) {
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) SetID(val ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID) {
 	s.ID = val
 }
 
 // SetOn sets the value of On.
 func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) SetOn(val bool) {
 	s.On = val
+}
+
+// The module that sees it (modules/reports coverageSources); each has its words in reports.json
+// sr.source.
+type ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorPassive ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "sensor-passive"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorActive  ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "sensor-active"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDAgentIntake   ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "agent-intake"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDHoneypot      ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "honeypot"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDLogs          ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "logs"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDExposure      ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "exposure"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDIds           ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "ids"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID values.
+func (ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID) AllValues() []ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID {
+	return []ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID{
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorPassive,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorActive,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDAgentIntake,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDHoneypot,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDLogs,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDExposure,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDIds,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorPassive:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorActive:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDAgentIntake:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDHoneypot:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDLogs:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDExposure:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDIds:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID(data) {
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorPassive:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorPassive
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorActive:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorActive
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDAgentIntake:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDAgentIntake
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDHoneypot:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDHoneypot
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDLogs:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDLogs
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDExposure:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDExposure
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDIds:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDIds
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ReportsGetReportsHistoryIDOKDocumentDetections struct {

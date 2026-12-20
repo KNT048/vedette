@@ -84468,6 +84468,17 @@
                           },
                           "source": {
                             "type": "string",
+                            "enum": [
+                              "manual",
+                              "declared",
+                              "agent",
+                              "snmp",
+                              "nmap",
+                              "passive",
+                              "scan",
+                              "ask",
+                              "merge"
+                            ],
                             "description": "What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan, agent, snmp), manual for the address a person typed, merge for one a person's merge brought that nothing has seen since"
                           },
                           "first_seen": {
@@ -85862,6 +85873,17 @@
                               },
                               "source": {
                                 "type": "string",
+                                "enum": [
+                                  "manual",
+                                  "declared",
+                                  "agent",
+                                  "snmp",
+                                  "nmap",
+                                  "passive",
+                                  "scan",
+                                  "ask",
+                                  "merge"
+                                ],
                                 "description": "What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan, agent, snmp), manual for the address a person typed, merge for one a person's merge brought that nothing has seen since"
                               },
                               "first_seen": {
@@ -86010,6 +86032,17 @@
                                 },
                                 "source": {
                                   "type": "string",
+                                  "enum": [
+                                    "manual",
+                                    "declared",
+                                    "agent",
+                                    "snmp",
+                                    "nmap",
+                                    "passive",
+                                    "scan",
+                                    "ask",
+                                    "merge"
+                                  ],
                                   "description": "What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan, agent, snmp), manual for the address a person typed, merge for one a person's merge brought that nothing has seen since"
                                 },
                                 "first_seen": {
@@ -100888,8 +100921,16 @@
                             "properties": {
                               "id": {
                                 "type": "string",
-                                "pattern": "^[a-z0-9-]{1,40}$",
-                                "description": "The module that sees it: sensor-passive, sensor-active, agent-intake, honeypot, logs, exposure, ids"
+                                "enum": [
+                                  "sensor-passive",
+                                  "sensor-active",
+                                  "agent-intake",
+                                  "honeypot",
+                                  "logs",
+                                  "exposure",
+                                  "ids"
+                                ],
+                                "description": "The module that sees it (modules/reports coverageSources); each has its words in reports.json sr.source"
                               },
                               "on": {
                                 "type": "boolean"
@@ -103556,8 +103597,16 @@
                                 "properties": {
                                   "id": {
                                     "type": "string",
-                                    "pattern": "^[a-z0-9-]{1,40}$",
-                                    "description": "The module that sees it: sensor-passive, sensor-active, agent-intake, honeypot, logs, exposure, ids"
+                                    "enum": [
+                                      "sensor-passive",
+                                      "sensor-active",
+                                      "agent-intake",
+                                      "honeypot",
+                                      "logs",
+                                      "exposure",
+                                      "ids"
+                                    ],
+                                    "description": "The module that sees it (modules/reports coverageSources); each has its words in reports.json sr.source"
                                   },
                                   "on": {
                                     "type": "boolean"

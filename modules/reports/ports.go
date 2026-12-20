@@ -83,9 +83,10 @@ type FindingViews interface {
 	Read(ctx context.Context) context.Context
 	Views(ctx context.Context) ([]FindingView, error)
 	Reasons(ctx context.Context, ids []string) (map[string][]Reason, error)
-	// First is Home's "Fix first" (findings.Service.FirstSteps), the n most urgent steps of the devices keep accepts, in Home's order:
-	// what the summary's "Do these first" lists, so the report and Home never advise another fix first.
-	First(ctx context.Context, n int, keep func(deviceID string) bool) ([]FirstStep, error)
+	// First is Home's "Fix first" (findings.Service.FirstSteps), the n most urgent steps of the devices keep accepts that hold a finding
+	// open accepts, in Home's order, the filters applied before the n are counted: what the summary's "Do these first" lists, so the
+	// report and Home never advise another fix first.
+	First(ctx context.Context, n int, keep func(deviceID string) bool, open func(findingID string) bool) ([]FirstStep, error)
 }
 
 // FirstStep is one step of Home's "Fix first": one device's update of one software line (the one release the lists name for the

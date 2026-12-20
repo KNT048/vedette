@@ -51,6 +51,8 @@
 ## Check that it worked
 
 - The device appears in **Devices** with its product and version, and SNMP or osquery under **Sources**.
+- Each device says where its check stands: **Waiting for data** while Vedette loads its vulnerability data for the first time, right after setup, **Checking**, then checked, or **Can't check yet** with what is missing (most often a version).
+- A printer, and a device that announces itself on the network (UPnP), has its firmware version read by Vedette once a day, with no setting to change. An admin can turn this off for one device: the **Firmware read** row of its **Sources** tab.
 - For an agent: **Devices → Sensor and agents → Agents** lists the token with **Machines enrolled** and the machine under **Machines with an agent**. An agent asks the box for its settings every 5 minutes and counts as quiet after three missed calls.
 
   ![The Agents view](images/02-agents.webp)

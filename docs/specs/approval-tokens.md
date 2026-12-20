@@ -12,7 +12,7 @@ An action request (`ActionRequest`) of the `response` module runs only when it h
 - the approver's identity on the channel is mapped to **one Vedette user** with the operator role or higher;
 - every decision goes into the hash-chain log.
 
-Out of scope: the content/mechanism of the action (`action-packs.md`), and the algorithm that decides whether approval is needed (the response engine).
+Out of scope: the content/mechanism of the action ([`action-templates.md`](action-templates.md)), and the algorithm that decides whether approval is needed (the response engine).
 
 ## 2. Actors
 

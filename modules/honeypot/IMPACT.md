@@ -52,7 +52,7 @@
 ## Modifying: the optional parts of `Host`, the OUI table, the Trap IP state, `ErrHostBusy`
 - **Optional `Host.DecoyLinks(ctx) map[netip.Addr]DecoyLink`** (S-HP-1): `cmd/vedette/honeypothost.go` reads it from the same `state/net` call as `held` (MAC, link `vdh<8 hex>`, the management card); removing it means the GUI does not show MAC/vendor/link, and nothing else changes. **Optional `Host.KeepsPorts(ctx) bool`** (`portKeeper`): false → a listening Trap IP notes an old host and `open_services` = every service that is running.
 - **content/oui** (table, data): the module reads it to produce `mac_vendor`; changing the table → a different vendor is shown (the test `TestVendorOUIsBelongToTheVendor` keeps a vendor's OUIs correct for that vendor).
-- `Trap.state`/`TrapIP.state` also have `starting|stopping|failed`: the GUI (`TrapStateChip`), the mock (`features/honeypot/mocks.ts`) and `api/openapi.json` must change in the same round.
+- `Trap.state`/`TrapIP.state` also have `starting|stopping|failed`: the GUI (`TrapStateDot`, `web/src/features/honeypot/TrapIps.tsx`), the mock (`features/honeypot/mocks.ts`) and `api/openapi.json` must change in the same round.
 - **`ErrHostBusy`**: the host adapter (`cmd/vedette/honeypothost.go` `errHostBusy`) must wrap it for `busy`/`rate_limited`/host busy; without wrapping, after every trap update it shows `failed` "the honeypot container did not start" for ~2 minutes. **cmd/vedette `GET /scanning`** (`honeypotState`) reads `Trap.state` `starting` when no Trap IP is listening yet → the honeypot card is `starting`, not `error`.
 
 ## Modifying: `Service.AddToken` rejects `type=dns`

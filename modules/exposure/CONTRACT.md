@@ -190,7 +190,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestLiveness_ATargetThatStopsAnsweringIsSaidAndIsNotAMiss`, `TestCoverage_AFullPortScanThatDidNotSeeAPortClosesIt`,
   `TestCoverage_AnEmptySweepWithClosedRepliesCounts`, `TestCoverage_AnUntrustworthyFullPortScanNeverClosesAPort`,
   `TestCoverage_AListPortTheRunnerDidNotProbeNeedsTwoSweeps`, `TestCoverage_AScanThatReachedNothingIsNotAMiss`,
-  `TestCoverage_AnEmptyScanOfAnAddressThatAnsweredIsAMiss`, `TestCoverage_EmptyScansWithNoReplyNeverCloseAndRetireAfterThirtyDays`,
+  `TestCoverage_EmptyScansWithNoReplyNeverCloseAndRetireAfterThirtyDays`,
   `TestCoverage_EmptyDeepScansWithNoReplyKeepAPortOutsideTheList`, `TestVerdicts_FilteredStreakAndCleanSighting`.
 - **INV-44** A port answered by the box's own network is not the target's. Some networks answer a TCP connect on a few ports for any
   destination: a firewall's SIP or SCCP helper on 5060 or 2000 or a transparent or SYN proxy accepts it, an egress filter (an ISP
@@ -261,8 +261,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   is not on the box yet (INV-24, INV-25), ends partly done (`core/run` `Partial`, its first problem as the reason), never done.
   `TestLiveness_ATargetThatStopsAnsweringIsSaidAndIsNotAMiss`, `TestLiveness_APortThatStopsAnsweringMakesTheStepIncomplete`, `TestLiveness_NucleiErrorsOnAPortThatStoppedAnsweringMakeItIncomplete`,
   `TestLiveness_TheNATLoopbackHintIsOnlyForTheBoxsOwnIP`, `cmd/vedette` `TestExposureLivenessConnectsAndSendsNothing`. The
-  disruptive step of a domain whose own-box address stopped answering says so ("Not run on <ip>. Results incomplete: …"), never
-  "No open port was found" nor that no address is the box's own (`TestDisruptive_ADomainWhoseOwnAddressStoppedAnsweringSaysSo`).
+  disruptive step of a domain one of whose addresses stopped answering skips that address and says so ("Not run on <ip>. Results
+  incomplete: … stopped answering during the scan."), never "No open port was found"
+  (`TestDisruptive_ADomainAddressThatStoppedAnsweringGetsNoDisruptiveScripts`).
   A scan to which no port of an address with open ports answered at all (its verdict `unreached`, INV-45) ends partly done the same
   way, with one "Not checked" line of kind `unanswered` per address: "No port of <ip> (<names>) answered this box. If the site has a
   WAF or firewall, allow this box's public IP <ip> during deep scans." (the box's own public IP gets the NAT-loopback hint instead).
@@ -316,8 +317,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   exception in nuclei 3.11.1 is an `unsafe: true` raw request with `redirects: true` (its raw client follows them), which the pack
   builder lists as unknown, so such a template is left out too (none in pack 2026.12.1). A server can still answer a request outside
   the prefixes with a page that names a skipped path: nuclei does not follow it; nmap's full sweep runs the script groups the settings of the run's set allow
-  (`ScanTarget.Groups`: an automatic scan's own, never the deep-scan settings') and its disruptive scripts those of the groups the run allows, narrowed again right
-  before the job (`cmd/vedette` `ownGate.GroupsNow`; sensor-active INV-19a), and the ports to skip go to nmap as `--exclude-ports`
+  (`ScanTarget.Groups`: an automatic scan's own, never the deep-scan settings') and its disruptive scripts those of the groups the run allows, decided from the run's
+  mode when it starts (`cmd/vedette` `modeGroups`; sensor-active INV-19a), and the ports to skip go to nmap as `--exclude-ports`
   or are left out of its port lists; ZAP's active pass is skipped with `web_active` off, its disruptive rules run with `dos` or
   `data_change` and the host leaves out the class that is off (`no_dos`, `no_change`), the web paths to skip are excluded by the
   host in both passes (host INV-31d; a web scanner that cannot leave them out, `PathExcluder`, gets no ZAP run), an issue of a rule
@@ -712,6 +713,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **FORBID-11** Sending a deep step to a private address or to IPv6.
 
 FORBID-2 (no typed-in IPs) is retired: typed-in IPs are allowed with proof (INV-35).
+
+## Tables owned (`exp_`)
+`exp_address`, `exp_attempt`, `exp_consent`, `exp_deep_setting`, `exp_host`, `exp_ignored`, `exp_issue`, `exp_scan`, `exp_schedule_setting`, `exp_service`, `exp_setting`, `exp_target` (main database; migrations in `modules/exposure/migrations/sqlite`, the schema of a fresh install in `docs/SCHEMA.sql`). No other module reads or writes them: everything goes through the `exposure` service.
 
 ## Events
 

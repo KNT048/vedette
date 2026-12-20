@@ -1,7 +1,7 @@
 # Scan-credentialed — Change Impact Map
 
 ## Modifying: `scancred.Service` — `Targets()`, `Add(ctx, in)`, `Remove(ctx, id)`, `Test(ctx, id)`
-- **SPA** (`CredentialedTab`, hidden in v1 behind `CREDENTIALED_IN_UI` of `web/src/lib/credentialed.ts`: turn it back on when there is a backend; the module has no Go code yet; `ScanningPage` (Settings → Scanning), `ScansMoved`, and `ModulesSection`/`SetupPage` through `notOffered` of `web/src/lib/v1.ts`, which reads the switch), **core/audit**. Changing the error codes (`not_server`, `exists`, `bad_key`) changes the UI messages; `scan/contract.ts` is the OpenAPI source.
+- **SPA** (`CredentialedTab`, hidden in v1 behind `CREDENTIALED_IN_UI` of `web/src/lib/credentialed.ts`: turn it back on when there is a backend; the module has no Go code yet; `ScanningPage` (the Scans page of the main menu), and `ModulesSection`/`SetupPage` through `notOffered` of `web/src/lib/v1.ts`, which reads the switch), **core/audit**. Changing the error codes (`not_server`, `exists`, `bad_key`) changes the UI messages; `scan/contract.ts` is the OpenAPI source.
 
 ## Modifying: key storage through `secrets.Seal` (purpose `scc_target.private_key`, as the `core_secret` table records)
 - **core** (`/core/data/export|backup` must exclude it). Changing the purpose loses the old keys on upgrade: a migration is needed.

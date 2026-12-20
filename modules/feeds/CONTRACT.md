@@ -977,6 +977,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **FORBID-3** Pulling an undeclared source or one that is off.
 - **FORBID-4** Reading or writing `inv_*` tables; matching goes through `feeds.Inventory`.
 
+## Tables owned (`feeds_`)
+`feeds_cna`, `feeds_cve`, `feeds_cve_copy`, `feeds_cve_metric`, `feeds_cve_old`, `feeds_cve_range`, `feeds_cve_ref`, `feeds_data_loaded`, `feeds_distro_fix`, `feeds_distro_listed`, `feeds_distro_triage`, `feeds_epss`, `feeds_epss_baseline`, `feeds_epss_hist`, `feeds_fetch_log`, `feeds_fix_history`, `feeds_fix_history_read`, `feeds_identity`, `feeds_ioc`, `feeds_ioc_source`, `feeds_kev`, `feeds_line_cve`, `feeds_line_status`, `feeds_line_support`, `feeds_nvd_cursor`, `feeds_old_scope`, `feeds_release_line`, `feeds_signal`, `feeds_source`, `feeds_weekly_answer`, `feeds_winrel`, `feeds_winrel_update` (main database; migrations in `modules/feeds/migrations/sqlite`, the schema of a fresh install in `docs/SCHEMA.sql`). No other module writes them; the read-only exceptions are findings' self-checks (`modules/findings/selfcheck.go`) and two queries of `feeds_signal` in the binary's wiring (`cmd/vedette/urgency.go`, `cmd/vedette/notifyfindings.go`). Everything else goes through the `feeds` service.
+
 ## Events
 
 | Event | When | Subscribers |

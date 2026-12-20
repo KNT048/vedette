@@ -194,7 +194,7 @@ Risks worth noting: (a) the token is on the command line and can leak through `p
 ## 11. Versioning
 
 - The paths `/api/v1/intake/…` and `/api/v1/install/…` are tied to the API version; the script embeds the osquery `VERSION`. Raising the osquery version = a Vedette update (content/software package) that changes `osquery_version` → the script hash changes → the GUI shows a new command; old machines keep working until the script is run again.
-- The osquery TLS protocol is decided by osquery; core accepts the known fields and ignores unknown ones. A change to the schedule contract (§4.2) = recorded in the CONTRACT of the `inventory` module (rule `contracts.md`).
+- The osquery TLS protocol is decided by osquery; core accepts the known fields and ignores unknown ones. A change to the schedule contract (§4.2) = recorded in the CONTRACT of the `inventory` module (rule of [`MODULE_CONTRACTS.md`](../MODULE_CONTRACTS.md)).
 
 ## 12. Open questions
 

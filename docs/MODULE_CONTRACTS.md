@@ -4,10 +4,12 @@ A contract puts **testable statements** at the boundary of each module so that a
 
 ## Location
 ```
-modules/<name>/CONTRACT.md     INV-* / PRE-* / POST-* / FORBID-* + DEPENDS ON / DEPENDED ON BY
-modules/<name>/IMPACT.md       every public function: who calls it (file:line), the consequence of changing it; who is affected when this module is switched off
-modules/<name>/*_contract_test.go   one test per INV/POST
+modules/<name>/CONTRACT.md     INV-* / PRE-* / POST-* / FORBID-*, endpoints owned, tables owned, events, behaviour when off, DEPENDS ON / DEPENDED ON BY
+modules/<name>/IMPACT.md       every public function, event, table and route: who uses it (file), the consequence of changing it; who is affected when this module is switched off
+modules/<name>/*_test.go       the test each INV/POST line names (most are named TestContract_..., `make contract` runs them)
 ```
+
+Cross-module flows have an overview in `docs/ARCHITECTURE.md` and `docs/architecture/`; the contracts stay the source of each rule.
 
 ## Rules
 1. Before changing a module: read CONTRACT + IMPACT. After changing it: every INV/POST still holds; `go test ./modules/<name>/... -run Contract`.

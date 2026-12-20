@@ -9,8 +9,8 @@ inventory service; everything else reads devices and software lines through inve
 
 | Route | Minimum role |
 |---|---|
-| `GET /inventory/devices`, `/inventory/devices/{id}`, `/inventory/devices/{id}/sources`, `/inventory/possible-same`, `/inventory/catalog`, `/inventory/export.csv`, `/inventory/import-template.csv`, `/inventory/removed`, `/inventory/identity/gates` | viewer |
-| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/suggestions/{kind}/dismiss`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
+| `GET /inventory/devices`, `/inventory/devices/{id}`, `/inventory/devices/{id}/sources`, `/inventory/possible-same`, `/inventory/catalog`, `/inventory/export.csv`, `/inventory/import-template.csv`, `/inventory/identity/gates`, `/inventory/recog` | viewer |
+| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/suggestions/{kind}/dismiss`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `…/identity/{field}/not-this` (and `…/not-this/undo`), `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
 | `GET`/`PUT /inventory/settings`, `PUT /inventory/recog` (`GET` is viewer), `POST /inventory/identity/gates/{source}/{field}/reset`, `PUT /inventory/devices/{id}/sources`, `POST /inventory/devices/{id}/merge`, `GET /inventory/devices/{id}/merge-preview`, `POST /inventory/devices/{id}/split`, `POST /inventory/devices/{id}/keep-separate` | admin |
 
 The other `/inventory/*` routes belong to the modules that serve them: `/inventory/agents/*` (agent-intake), `/inventory/snmp/*`
@@ -778,6 +778,9 @@ detail is in its doc comment.
 - **FORBID-3** Guessing the prefix of a network range.
 - **FORBID-4** Another module reading or writing `inv_*` tables.
 - **FORBID-5** Sending device data off the box except through a module the customer configured (ai, notify).
+
+## Tables owned (`inv_`)
+`inv_address_claim`, `inv_asset`, `inv_asset_address`, `inv_catalogue_pass`, `inv_detected_keep`, `inv_hand_seen`, `inv_identity_applied`, `inv_identity_rejected`, `inv_identity_tally`, `inv_merged_from`, `inv_merged_reading`, `inv_observation`, `inv_os_floor`, `inv_recog`, `inv_recog_dismissed`, `inv_recog_state`, `inv_says`, `inv_separate`, `inv_service`, `inv_setting`, `inv_software`, `inv_software_event`, `inv_software_reading`, `inv_source` (main database; migrations in `modules/inventory/migrations/sqlite`, the schema of a fresh install in `docs/SCHEMA.sql`). No other module writes them; the read-only exceptions are findings' self-checks (`modules/findings/selfcheck.go`) and one join on `inv_asset` in the binary's wiring (`cmd/vedette/risestold.go`). Everything else goes through the `inventory` service.
 
 ## Events
 

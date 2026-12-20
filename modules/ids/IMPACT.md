@@ -7,7 +7,7 @@
 - `NativeIPS` decides the overview's `ips_events` watcher (`cmd/vedette/detection.go`) and the mock's `IPS_KINDS` (`web/src/features/detection/mocks.ts`): change them together.
 
 ## Modifying: `Attacked(ctx, since)` — the gate for findings
-- The only reader: the `idsFindings` adapter in `cmd/vedette/ids.go` (`recentlyAttacked`, window `AttackWindow`), which maps findings' state to `under_attack`/`exploited` for `Findings.Linked`; the findings module does not call `Attacked`. Changing the grouping of rows (CVE, destination address) or the meaning of `since` → the finding state in the alert and the critical level become wrong without an error.
+- The readers (through `ReadAttacked`, wired in the binary; the findings module does not import ids): findings' urgency pass (`urgencyAttacks` in `cmd/vedette/urgency.go`, window `AttackWindow`: layer 1, under attack) and feeds (`attacksSeen` in `cmd/vedette/feeds.go`: the CVE's "attacked here" signal). `Findings.Linked` (`idsFindings` in `cmd/vedette/ids.go`) shows each finding's stored urgency layer. Changing the grouping of rows (CVE, destination address) or the meaning of `since` → the finding state in the alert and the critical level become wrong without an error.
 
 ## Modifying: the event `ids.alert.detected` (`AlertEvent`)
 - **notify** (`modules/notify/events.go` `intrusionEvent`): reads through the JSON `source, target, title, what, action, severity, link, at, devices`; `link` must start with `/detection/`. Changing `IncidentKey` → the old incident is no longer counted further and the alert's `incident` read (notify `IncidentOf`) loses its link.

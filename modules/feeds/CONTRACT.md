@@ -719,6 +719,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   older than the one it would read, at most once per 24 hours (the start time is kept in `feeds_nvd_cursor`, row `cve_record_own`, so a
   restart does not reset it), through the same download, rate and fetch log as any whole-list read; that read stamps the CVEs the list
   does not hold, so they start no second one.
+- **INV-68** Every bump of `recordReader` makes each box read every stored CVE record again once, with the new reader. This is
+  intended and must stay whole: ranges an older reader stored can miss or misplace affected versions, and which stored records a new
+  rule changes cannot be told in advance, so skipping the re-read, narrowing it to "changed" products or to the records a new rule
+  seems to touch leaves old wrong ranges in place. Only a way that provably re-derives every stored record may replace it. It reads
+  the copies the box keeps (INV-42, no download): about 130,000 records, about 5 to 6 minutes on 2 CPU threads, split across pulls
+  (`recordReparseReserve`, it goes on where it stopped). Matching does not wait for it (findings matches with the rows stored so far,
+  and each record re-read names its changed CVEs to findings), and neither does the first-load wait (`DataLoadState` reads only
+  whether each source ended a pull; a pull that re-reads ends as a success).
 - **INV-42** A new revision of the record reader (`recordReader`) costs no download when the box keeps the copies of its records:
   every record writeRecords stores keeps its exact bytes in `feeds_cve_copy` (zlib with the fixed dictionary `cverecord_copy.dict`;
   141,000 records of 2026 are about 152 MB), and after a reader change `recordsReparse` reads each copy again with the same
@@ -733,10 +741,13 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   minutes on 2 CPU cores for 135,000 records, about 9 on a 2-CPU VM under load) stops `recordReadMargin`, 1 minute, before the pull's
   deadline, writes what it read, keeps the archive entry it reached (`feeds_nvd_cursor` row `cve_record_read`: the file, the reader and
   the size it was read with) and ends the pull as a success that "goes on from there at the next check"; the next pull skips the
-  entries before it unread and goes on; a read that ends forgets the place, and a place kept for another file, reader or size is not
-  used (`TestCVERecords_ReadOfTheWholeListGoesOnWhereItStopped`). The place is also kept every 30 seconds, so a restart goes on from
+  entries before it unread and goes on, except the entries of CVEs the catalogue took in since without a record yet, which it reads
+  again so the end of the read does not stamp them not in the list (`TestCVERecords_AResumedReadReadsACVEKeptSinceItsEntryWasRead`); a
+  read that ends forgets the place, and a place kept for another file, feed address, reader or size is not used
+  (`TestCVERecords_ReadOfTheWholeListGoesOnWhereItStopped`). The place is also kept every 30 seconds, so a restart goes on from
   there. The count of stored records that closes a pull runs on 30 seconds of its own when the budget ran out in the pull's last
-  write, so a pull that stored records is never reported failed by the count alone.
+  write, so a pull that stored records is never reported failed by the count alone (`recordCountAfter`,
+  `TestRecordCountAfter_ABudgetThatRanOutStillCounts`).
 - **INV-67** A third party's version is written in the record's own CNA spelling when the CNA writes the same version with other letter
   case (`cnaSpelling`, reader `ranges-26`): CISA's container lower-cases Juniper's "21.2R3-S8"; one release then reads one way and
   makes one fix step on a device. A version the CNA does not write, or writes in two spellings, stays as the third party wrote it

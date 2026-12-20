@@ -1,12 +1,15 @@
 package feeds
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 // A read of the whole list that meets the end of its pull's budget writes what it read, keeps the entry it reached and ends without
@@ -75,5 +78,83 @@ func TestCVERecords_ReadOfTheWholeListGoesOnWhereItStopped(t *testing.T) {
 	}
 	if run, err := read(0); err != nil || run.fromBulk != 7 {
 		t.Fatalf("another file: %v, %d read, want all 7", err, run.fromBulk)
+	}
+}
+
+// A CVE the catalogue takes in while a read of the whole list is split over pulls (here: the CISA list adds an older CVE), whose entry
+// an earlier pull read when nothing kept it, is read again from its entry when the read goes on: the end of the read would otherwise
+// stamp it "not in the list" and no ask by ID would ever bring its record.
+func TestCVERecords_AResumedReadReadsACVEKeptSinceItsEntryWasRead(t *testing.T) {
+	t.Parallel()
+	e, _, _ := recordEnv(t, true)
+	now := time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC)
+	e.setNow(now)
+	ctx := t.Context()
+	files := map[string][]byte{ // sorted by name: the 2019 entry comes first
+		"cves/2019/7xxx/CVE-2019-7000.json": recordJSON("CVE-2019-7000", "2019-10-01", `{"vendor":"Acme","product":"Old","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]}`),
+	}
+	for i := 1; i <= 4; i++ {
+		cve := fmt.Sprintf("CVE-2026-700%d", i)
+		files[fmt.Sprintf("cves/2026/7xxx/%s.json", cve)] = recordJSON(cve, "2026-10-01", `{"vendor":"Acme","product":"Box","defaultStatus":"affected"}`)
+	}
+	path := e.svc.recordWorkDir() + "/2026-11-20_all.zip"
+	if err := os.MkdirAll(e.svc.recordWorkDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, dailyArchive(t, files), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	src, err := e.svc.st.source(ctx, cveOrgFeedID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	midnight := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	read := func(stopAfter int) error {
+		t.Helper()
+		calls := 0
+		stop := func() bool { calls++; return stopAfter > 0 && calls > stopAfter }
+		return e.svc.readArchive(ctx, &recordRun{src: src, tl: newTally()}, path, midnight, now, false, stop)
+	}
+	if err := read(2); !errors.Is(err, errRecordsLater) { // the 2019 entry and one more: nothing keeps CVE-2019-7000 yet
+		t.Fatal(err)
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve WHERE cve = 'CVE-2019-7000' AND record_at IS NOT NULL`); n != 0 {
+		t.Fatalf("an older CVE nothing keeps was stored")
+	}
+	applyV(t, e.db, epoch0, "cisa-kev", []Vuln{
+		vuln("CVE-2024-3400", "Palo Alto Networks", "PAN-OS", "2024-04-12"),
+		vuln("CVE-2026-0001", "Acme", "Gateway", "2026-11-01"),
+		vuln("CVE-2026-0004", "Initech", "Portal", "2026-11-02"),
+		vuln("CVE-2026-0005", "Acme", "Router", "2026-11-03"),
+		vuln("CVE-2019-7000", "Acme", "Old", "2026-11-20"),
+	}, false)
+	if err := read(0); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve WHERE cve = 'CVE-2019-7000' AND record_at = ?`, store.FormatTS(midnight)); n != 1 {
+		t.Fatalf("the CVE kept since its entry was read has no record from the archive")
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = 'CVE-2019-7000' AND origin = 'cna'`); n == 0 {
+		t.Fatalf("the CVE kept since its entry was read has no ranges")
+	}
+}
+
+// The count that closes a pull still runs when the pull's budget ran out in its last write (the failure "count CVE records: context
+// deadline exceeded" lost such pulls); a cancelled pull is not counted.
+func TestRecordCountAfter_ABudgetThatRanOutStillCounts(t *testing.T) {
+	t.Parallel()
+	e, _, _ := recordEnv(t, true)
+	spent, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	if _, err := recordCount(spent, e.db.Reader()); err == nil {
+		t.Fatal("the plain count ran on a spent budget; the test proves nothing")
+	}
+	if _, err := recordCountAfter(spent, e.db.Reader()); err != nil {
+		t.Fatalf("budget spent: %v, want the count", err)
+	}
+	stopped, stop := context.WithCancel(t.Context())
+	stop()
+	if _, err := recordCountAfter(stopped, e.db.Reader()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled: %v, want context.Canceled", err)
 	}
 }

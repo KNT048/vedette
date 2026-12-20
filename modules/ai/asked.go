@@ -30,10 +30,13 @@ import (
 //     answer the caller lost is never taken for one it holds;
 //   - a call the box did not send (a budget, a share, the fuse, the box stopping) gives the claim back: it costs the question nothing;
 //   - a provider that refused before any answer (unreachable, overloaded, a key it does not accept) gives the claim back and holds the
-//     job (askHoldSteps, kept in ai_setting): it is the provider's state, not the question's;
-//   - a provider that refused the request itself (a 4xx other than a key or rate problem: a schema or a parameter it does not take)
-//     cost nothing but would be refused the same way: it waits askBackoff as a transient failure does and is final at askMaxTries,
-//     so a scheduler's next pass sends nothing; a new build asks it once more (askNewBuild);
+//     job (askHoldSteps, kept in ai_setting): it is the provider's state, not the question's; unless the same questions are refused so
+//     again by the first call after the hold step ended, which makes it theirs (askHoldRec.Claim): a batch is asked again item by item
+//     at once, an item alone is a refusal of its request, so one question can never hold the job for good;
+//   - a provider that refused the request itself (a 4xx other than a key or rate problem: a schema or a parameter it does not take, its
+//     content filter or moderation, whatever the status: provider.ErrContentRefused) cost nothing but would be refused the same way: it
+//     waits askBackoff as a transient failure does and is final at askMaxTries, so a scheduler's next pass sends nothing; a new build
+//     asks it once more (askNewBuild);
 //   - a call that may have been paid and gave nothing usable counts a try: a deterministic failure (cut off, out of format, a hook on
 //     the answer, the run limit, the model declined) is final for a one-question call and tried once more alone for a batch; a
 //     transient one (a timeout, hooks that could not finish) waits askBackoff and is final at askMaxTries;
@@ -294,6 +297,13 @@ func (r askRow) stale(now time.Time) askRow {
 	return r
 }
 
+// splitOut says a row is a batch's question split out after the provider refused the same batch again by the first call after a hold
+// step (settle): a refused request due at the moment it was refused, which no other path writes (a refusal waits askBackoff; a
+// profile save or a new build makes a row due long after its last call). It is asked alone, at once.
+func (r askRow) splitOut() bool {
+	return r.state == "failed" && r.fail == failRequest && r.nextAt != nil && r.nextAt.Equal(r.lastAt)
+}
+
 func transientNext(at time.Time, tries int) *time.Time {
 	if tries >= askMaxTries {
 		return nil
@@ -335,9 +345,10 @@ func decide(r *askRow, have bool, now time.Time, profile string) AskState {
 		// a batch that failed in a way one item may cause is asked again item by item: a deterministic failure once, a hook's refusal
 		// of the item's own text each time, so one item never holds the others back. A provider's refusal of the request is most often
 		// the request's (its schema or parameters), the same for every item: the batch waits together, and only its last try is item by
-		// item, so an item whose content the provider refuses (a content filter, a prompt over a limit) goes final alone.
+		// item, so an item whose content the provider refuses (a content filter, a prompt over a limit) goes final alone. A batch the
+		// provider refused as an account problem twice across a hold step is asked item by item at once (splitOut).
 		st.Alone = AskFailDeterministic(x.fail) && x.nextAt != nil || x.fail == failHookAsk ||
-			x.fail == failRequest && x.nextAt != nil && x.tries == askMaxTries-1
+			x.fail == failRequest && x.nextAt != nil && x.tries == askMaxTries-1 || x.splitOut()
 	}
 	return st
 }
@@ -550,6 +561,21 @@ type askClaim struct {
 	done   bool
 }
 
+// print is the fingerprint of the claimed questions, whatever their order (askHoldRec.Claim).
+func (cl *askClaim) print() string {
+	keys := make([]string, len(cl.as))
+	for i, a := range cl.as {
+		keys[i] = string(a.Kind) + "\x1f" + a.item() + "\x1f" + a.print()
+	}
+	slices.Sort(keys)
+	return HashContent(strings.Join(keys, "\x1e"))
+}
+
+// splitOut says the claim is one question split out of a batch the provider refused twice across a hold step (askRow.splitOut).
+func (cl *askClaim) splitOut() bool {
+	return len(cl.prev) == 1 && cl.prev[0] != nil && cl.prev[0].splitOut()
+}
+
 // errAlreadyAsked is the gate's refusal of a background call whose question is not due: nothing is sent and no row is written.
 func errAlreadyAsked(msg string) error {
 	return apierr.New(http.StatusConflict, "already_asked", msg)
@@ -563,10 +589,12 @@ type askHeldError struct{ api *apierr.Error }
 func (e askHeldError) Error() string   { return e.api.Error() }
 func (e askHeldError) Unwrap() []error { return []error{e.api, ErrAskHeld} }
 
-// askHoldRec is the job's provider hold as kept in ai_setting (key ask_hold).
+// askHoldRec is the job's provider hold as kept in ai_setting (key ask_hold). Claim is the print of the questions whose call set it
+// (askClaim.print): the same questions refused the same way by the first call after the step ended are refused for themselves (settle).
 type askHoldRec struct {
 	Until time.Time `json:"until"`
 	Step  int       `json:"step"`
+	Claim string    `json:"claim,omitempty"`
 }
 
 const askHoldKey = "ask_hold"
@@ -735,8 +763,8 @@ var accountWords = []string{"credit balance", "credits", "billing", "quota", "pa
 // holds the job as a key or rate problem does (askHold) and counts no try of the questions: an administrator fixes it on the profile.
 func accountState(err error) bool {
 	var pe *provider.Error
-	if !errors.As(err, &pe) || !errors.Is(err, provider.ErrRequest) || provider.Started(err) {
-		return false
+	if !errors.As(err, &pe) || !errors.Is(err, provider.ErrRequest) || provider.Started(err) || errors.Is(err, provider.ErrContentRefused) {
+		return false // a content filter's refusal is the request's, even when its message names credits ("no credits were charged")
 	}
 	if pe.Status == http.StatusPaymentRequired || pe.Status == http.StatusNotFound {
 		return true
@@ -806,20 +834,28 @@ func (s *Service) settle(ctx context.Context, tx *sql.Tx, cl *askClaim, job Job,
 	}
 	now := s.cfg.Clock().UTC()
 	write := func(tx *sql.Tx) error {
+		split := false // the batch is asked again item by item at once, no try counted
 		if o.v == askHold || o.v == askAnswered {
 			holds, err := readHolds(ctx, tx)
 			if err != nil {
 				return err
 			}
 			h, had := holds[string(job)]
+			// A refusal of the key or the account that comes back for the same questions on the first call after the hold step ended,
+			// or for a question split out of such a batch, is the questions' own (a content refusal the provider words as one, or
+			// answers with 403): it does not hold the job again, or the same question would be sent first after every step and the
+			// job's background calls would stop for good. A batch is split, an item alone is a refused request (the request ladder).
+			if o.v == askHold && (cl.splitOut() || had && h.Claim != "" && h.Claim == cl.print() && !now.Before(h.Until)) {
+				o.v, o.fail, split = askFree, failRequest, len(cl.as) > 1
+			}
 			switch {
 			case o.v == askHold:
-				h.Until, h.Step = now.Add(askHoldSteps[min(h.Step, len(askHoldSteps)-1)]), min(h.Step+1, len(askHoldSteps))
+				h.Until, h.Step, h.Claim = now.Add(askHoldSteps[min(h.Step, len(askHoldSteps)-1)]), min(h.Step+1, len(askHoldSteps)), cl.print()
 				holds[string(job)] = h
-			case had:
+			case o.v == askAnswered && had:
 				delete(holds, string(job))
 			}
-			if o.v == askHold || had {
+			if o.v == askHold || o.v == askAnswered && had {
 				if err := upsertSetting(ctx, tx, askHoldKey, holds, now, "system"); err != nil {
 					return err
 				}
@@ -849,6 +885,11 @@ func (s *Service) settle(ctx context.Context, tx *sql.Tx, cl *askClaim, job Job,
 				var next *time.Time
 				switch o.v {
 				case askFree:
+					if split { // due at once, alone (askRow.splitOut: next_at is last_at)
+						t := now
+						next = &t
+						break
+					}
 					if o.fail == failRequest { // the provider refused the request: the same request is refused again, so it waits
 						tries++
 						next = transientNext(now, tries)

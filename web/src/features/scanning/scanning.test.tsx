@@ -77,11 +77,21 @@ describe('Scans: every engine on one page', () => {
     const row = await card(/Network discovery \(nmap\)/)
     await userEvent.click(within(row).getByRole('switch'))
     const dlg = await screen.findByRole('dialog', { name: 'Turn off Network discovery (nmap)?' })
-    expect(dlg).toHaveTextContent('This also stops: Service versions (nmap), SNMP reading.')
+    expect(dlg).toHaveTextContent('This also stops: Service versions (nmap), SNMP reading. The daily firmware reads stop too: printers are no longer asked over IPP and UPnP descriptions are no longer read.')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Turn off' }))
     await waitFor(() => expect(within(row).getByRole('switch')).not.toBeChecked())
     expect(inventorySettingsStore.get().active.enabled).toBe(false)
     expect(auditStore.get().some((a) => a.action === 'inventory.settings')).toBe(true)
+  })
+
+  it('with the network listener off, turning off network discovery does not say the firmware reads stop (they are stopped already)', async () => {
+    modulesStore.update((l) => l.map((m) => (m.id === 'sensor-passive' ? { ...m, enabled: false } : m)))
+    renderApp('/scans?tab=engines')
+    const row = await card(/Network discovery \(nmap\)/)
+    await userEvent.click(within(row).getByRole('switch'))
+    const dlg = await screen.findByRole('dialog', { name: 'Turn off Network discovery (nmap)?' })
+    expect(dlg).toHaveTextContent('This also stops: Service versions (nmap), SNMP reading.')
+    expect(dlg).not.toHaveTextContent('firmware')
   })
 
   it('OpenVAS: the card switch is the OpenVAS flag of External exposure (PUT /exposure/greenbone behind PATCH openvas)', async () => {

@@ -237,6 +237,8 @@ func (h *httpClient) transportErr(ctx context.Context, err error) error {
 func statusErr(status int, body []byte, key Secret) *Error {
 	kind := ErrRequest
 	switch {
+	case (status == http.StatusBadRequest || status == http.StatusForbidden) && contentRefusal(body):
+		kind = ErrContentRefused // a gateway's moderation answers 403: the input's, not the key's
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		kind = ErrAuth
 	case status == http.StatusTooManyRequests:
@@ -263,6 +265,50 @@ func gatewayText(status int) string {
 		return fmt.Sprintf("the gateway in front of the provider could not make a secure connection to it (HTTP %d)", status)
 	}
 	return fmt.Sprintf("the gateway in front of the provider reported an error (HTTP %d)", status)
+}
+
+// contentWords are the words of a provider's own error message about a refusal of the request's content: OpenRouter's moderation ("Your
+// input was flagged ...", "requires moderation"), Azure OpenAI's content filter ("... content management policy"), OpenAI's "your prompt
+// was flagged as potentially violating our usage policy", a gateway's safety filter.
+var contentWords = []string{"flagged", "moderation", "content policy", "content_policy", "content filter", "content_filter", "content management policy", "safety"}
+
+// accountNamed are the words of a message about the account or its key: a message that names them is never read as a content refusal
+// from its words alone (an account "flagged" for abuse is the account's state).
+var accountNamed = []string{"account", "organization", "organisation", "api key", "api_key", "credential"}
+
+// contentRefusal says an error body is a provider's refusal of the request's content rather than of the key, the account or the request's
+// shape: first the structured codes (OpenRouter's moderation metadata, reasons and flagged_input; Azure OpenAI's code content_filter
+// and inner code ResponsibleAIPolicyViolation; OpenAI's content_policy_violation), then the words of its own message (contentWords) when
+// that message names no account or key. A body that is a web page (a gateway's HTML) is never one.
+func contentRefusal(body []byte) bool {
+	var e struct {
+		Error *struct {
+			Code     any    `json:"code"`
+			Message  string `json:"message"`
+			Metadata struct {
+				Reasons      []string `json:"reasons"`
+				FlaggedInput *string  `json:"flagged_input"`
+			} `json:"metadata"`
+			Inner struct {
+				Code string `json:"code"`
+			} `json:"innererror"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &e) == nil && e.Error != nil {
+		code, _ := e.Error.Code.(string)
+		if len(e.Error.Metadata.Reasons) > 0 || e.Error.Metadata.FlaggedInput != nil || code == "content_filter" || code == "content_policy_violation" ||
+			e.Error.Inner.Code == "ResponsibleAIPolicyViolation" {
+			return true
+		}
+	}
+	if t := bytes.TrimSpace(body); len(t) > 0 && t[0] == '<' {
+		return false
+	}
+	m := strings.ToLower(errorText(body))
+	has := func(ws []string) bool {
+		return slices.ContainsFunc(ws, func(w string) bool { return strings.Contains(m, w) })
+	}
+	return has(contentWords) && !has(accountNamed)
 }
 
 // errorText pulls a message out of the common error shapes ({"error":{"message":..}}, {"error":"..."}),

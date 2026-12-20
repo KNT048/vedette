@@ -556,3 +556,138 @@ func TestAsked_ABatchRefusedForOneItemIsolatesItOnTheLastTry(t *testing.T) {
 		}
 	}
 }
+
+// A provider's content filter refuses this request's content, not the key or the account, even when it answers 403 and its message
+// names credits (a moderation flag: "No credits were charged"): the question waits on the request ladder and the job is not held.
+func TestAsked_AContentRefusalIsTheQuestionsNotTheAccount(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrContentRefused, Status: 403, Message: `Your input was flagged for "violence". No credits were charged.`})
+	q := planAsk("flagged", "A", true)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+		t.Fatal("the provider refused")
+	}
+	if st := askState(t, a, a.svc, q[0]); st.Due || st.Fail != "request_refused" || !st.Until.Equal(a.clock.Now().Add(time.Hour).UTC()) {
+		t.Fatalf("the flagged question: %+v, want a refused request that waits an hour", st)
+	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.IsZero() {
+		t.Fatalf("the job is held until %v, want not held", until)
+	}
+	a.fake.failWith("Claude", nil)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(planAsk("next", "A", true))); err != nil {
+		t.Errorf("the next question of the job: %v, want it sent", err)
+	}
+}
+
+// A refusal the box reads as the key's or the account's (a 403 a provider words in no way the box knows) holds the job; when the same
+// question is refused the same way by the first call after the hold, it is that question's: it waits on the request ladder and the
+// job goes on. A refusal for another question still holds the job: the account's state is not lost.
+func TestAsked_AnItemRefusedAgainAfterTheHoldIsHeldAloneNotTheJob(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrAuth, Status: 403, Message: "request denied"})
+	q := planAsk("denied", "A", true)
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); until.IsZero() {
+		t.Fatal("the first refusal: want the job held")
+	}
+	a.clock.Add(16 * time.Minute)
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	if st := askState(t, a, a.svc, q[0]); st.Due || st.Fail != "request_refused" || !st.Until.Equal(a.clock.Now().Add(time.Hour).UTC()) {
+		t.Fatalf("refused again after the hold: %+v, want its own refused request, an hour's wait", st)
+	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.IsZero() {
+		t.Fatalf("refused again after the hold: the job is held until %v, want not held", until)
+	}
+	n := a.fake.total()
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(planAsk("other", "A", true)))
+	if a.fake.total() != n+1 {
+		t.Fatal("another question: want it sent")
+	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.Equal(a.clock.Now().Add(time.Hour).UTC()) {
+		t.Errorf("another question refused: the job is held until %v, want the next hold step (an hour)", until)
+	}
+}
+
+// A batch the provider refuses as a key or account problem because of one item's content (a 403 the box cannot tell from one) holds the
+// job; refused again by the first call after the hold, it is asked item by item at once: the other items are answered, only the one
+// item waits on the request ladder, and the job is not held.
+func TestAsked_ABatchRefusedAgainAfterTheHoldIsAskedItemByItem(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":100}`, 200, "")
+	var items []ai.FirstMatchItem
+	for i := 1; i <= 4; i++ {
+		p := fmt.Sprintf("Router %d", i)
+		if i == 2 {
+			p = "Router FLAGGED"
+		}
+		items = append(items, ai.FirstMatchItem{Index: i, Maker: "Acme", Product: p, Version: "1.0", Kind: "router", Ask: freshAsk(ai.AskFirstMatch)})
+	}
+	a.fake.answerFor = func(req provider.Request) (provider.Response, error) {
+		text := req.System
+		for _, m := range req.Messages {
+			text += m.Text
+		}
+		if strings.Contains(text, "FLAGGED") {
+			return provider.Response{}, &provider.Error{Kind: provider.ErrAuth, Status: 403, Message: "request denied"}
+		}
+		var rs []string
+		for i := 1; i <= 4; i++ {
+			if strings.Contains(text, fmt.Sprintf("Router %d", i)) {
+				rs = append(rs, fmt.Sprintf(`{"index":%d,"cpe_vendor":"","cpe_product":"","cves":[],"reason":"x"}`, i))
+			}
+		}
+		return provider.Response{Text: `{"items":[` + strings.Join(rs, ",") + `]}`, Usage: provider.Usage{InputTokens: 10, OutputTokens: 5}, Stop: provider.StopEnd}, nil
+	}
+	pass := func() { // a scheduler's pass: the due items in one batch, the ones the ledger asks alone each in a call of its own
+		var due, alone []ai.FirstMatchItem
+		for _, it := range items {
+			if st := askState(t, a, a.svc, *it.Ask); st.Due && st.Alone {
+				alone = append(alone, it)
+			} else if st.Due {
+				due = append(due, it)
+			}
+		}
+		calls := [][]ai.FirstMatchItem{}
+		if len(due) > 0 {
+			calls = append(calls, due)
+		}
+		for _, it := range alone {
+			calls = append(calls, []ai.FirstMatchItem{it})
+		}
+		for _, c := range calls {
+			if _, err := a.svc.CheckFirstMatch(a.ctx(), "system", c); err == nil {
+				var as []ai.Asked
+				for _, it := range c {
+					as = append(as, it.Ask.Asked)
+				}
+				_ = a.svc.AskDone(a.ctx(), as)
+			}
+		}
+	}
+	pass()
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); until.IsZero() || a.fake.total() != 1 {
+		t.Fatalf("the first refusal: %d calls, held until %v, want one call and the job held", a.fake.total(), until)
+	}
+	a.clock.Add(16 * time.Minute)
+	pass() // the same batch, refused again: split
+	for _, it := range items {
+		if st := askState(t, a, a.svc, *it.Ask); !st.Due || !st.Alone {
+			t.Fatalf("item %d after the second refusal: %+v, want due at once, alone", it.Index, st)
+		}
+	}
+	pass()
+	if n := a.fake.total(); n != 2+4 {
+		t.Fatalf("%d calls, want the batch twice and then each item alone", n)
+	}
+	for _, it := range items {
+		st := askState(t, a, a.svc, *it.Ask)
+		if it.Index == 2 && (st.Due || st.Fail != "request_refused" || st.Until.IsZero()) || it.Index != 2 && !st.Kept {
+			t.Errorf("item %d: %+v, want only the flagged one waiting as a refused request and the others kept", it.Index, st)
+		}
+	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.IsZero() {
+		t.Errorf("the job is held until %v, want not held once the others answered", until)
+	}
+}

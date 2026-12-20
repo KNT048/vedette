@@ -452,10 +452,12 @@ type AskFact struct {
 	NextAt time.Time
 }
 
-// AskOf reads a device's printer-read state: waiting before the first answer (and while the first questions fail, until the third),
-// working when its last answer stated a firmware version, no_version when it answered without one, not_on_link when the last question
-// was not sent because the address is not on the worker's own networks, not_answering when the last question failed after it once
-// answered or three times in a row. Whether the inventory lets it be asked at all is the inventory's row (AskPolicy), not this.
+// AskOf reads a device's printer-read state: waiting before the first question went out (never asked, or not sent because another card
+// holds the address, until the third time), working when its last answer stated a firmware version, no_version when it answered without
+// one, not_on_link when the last question was not sent because the address is not on the worker's own networks, not_answering when the
+// last question went out and got no usable answer, the first one too: a printer that was asked never reads "not read yet" as if it had
+// not been. While a question is in flight (askInFlight) the row says what it said before the question, with no next time. Whether the
+// inventory lets it be asked at all is the inventory's row (AskPolicy), not this.
 func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
 	var outcome, answered, firmware, lastAt, nextAt sql.NullString
 	var fails int
@@ -475,16 +477,40 @@ func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
 		f.NextAt = s.askNext(ctx, lastAt, nextAt)
 	}
 	switch {
+	case s.askInFlight(ctx, lastAt): // the provisional failure ippJob wrote is no outcome yet: what it said before, no time to promise
+		f.NextAt = time.Time{}
+		switch {
+		case !answered.Valid && fails > 1: // asked before (the provisional write counted this question): it did not answer then
+			f.State = "not_answering"
+		case !answered.Valid:
+			f.State = "waiting"
+		case firmware.Valid:
+			f.State = "working"
+		default:
+			f.State = "no_version"
+		}
 	case outcome.String == sensorlink.IPPOK:
 		f.State = "working"
 	case outcome.String == sensorlink.IPPNoFirmware || outcome.String == sensorlink.IPPAmbiguous:
 		f.State = "no_version"
 	case outcome.String == sensorlink.IPPOffLink: // never sent: the printer is not on a network of the worker's own cards
 		f.State = "not_on_link"
-	case !outcome.Valid || (!answered.Valid && fails < askMaxFails):
+	case !outcome.Valid, outcome.String == sensorlink.IPPMACMoved && !answered.Valid && fails < askMaxFails: // never sent yet
 		f.State = "waiting"
-	default:
+	default: // it was asked and gave no usable answer
 		f.State = "not_answering"
 	}
 	return f, nil
+}
+
+// askInFlight says the question asked at lastAt is still with the worker: its probe row says started and the job's time is not over
+// (a row a restart left started is not in flight once that time has passed).
+func (s *Service) askInFlight(ctx context.Context, lastAt sql.NullString) bool {
+	last, err := time.Parse(time.RFC3339Nano, lastAt.String)
+	if !lastAt.Valid || err != nil || s.clock().Sub(last) > askJobBudget+30*time.Second {
+		return false
+	}
+	var n int
+	err = s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM sa_probe WHERE shape = 'ipp' AND time = ? AND result = 'started'`, lastAt.String).Scan(&n)
+	return err == nil && n > 0
 }

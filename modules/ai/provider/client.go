@@ -237,6 +237,8 @@ func (h *httpClient) transportErr(ctx context.Context, err error) error {
 func statusErr(status int, body []byte, key Secret) *Error {
 	kind := ErrRequest
 	switch {
+	case (status == http.StatusBadRequest || status == http.StatusForbidden) && contentRefusal(body):
+		kind = ErrContentRefused // a gateway's moderation answers 403: the input's, not the key's
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		kind = ErrAuth
 	case status == http.StatusTooManyRequests:
@@ -247,9 +249,21 @@ func statusErr(status int, body []byte, key Secret) *Error {
 		kind = ErrServer
 	}
 	if status >= 520 && status <= 530 { // a gateway's own page (HTML) says nothing useful: say what the code means
-		return newErr(kind, status, gatewayText(status), key)
+		e := newErr(kind, status, gatewayText(status), key)
+		e.NotJSON = true
+		return e
 	}
-	return newErr(kind, status, errorText(body), key)
+	e := newErr(kind, status, errorText(body), key)
+	e.NotJSON = !jsonError(body)
+	return e
+}
+
+// jsonError says body is a JSON error ({"error": ...}): the provider's own word, not a page or a text of something in front of it.
+func jsonError(body []byte) bool {
+	var raw struct {
+		Error json.RawMessage `json:"error"`
+	}
+	return json.Unmarshal(body, &raw) == nil && len(raw.Error) > 0 && string(raw.Error) != "null"
 }
 
 // gatewayText says what a gateway's 52x code means (Cloudflare's codes, also used by other gateways in front of a provider).
@@ -263,6 +277,58 @@ func gatewayText(status int) string {
 		return fmt.Sprintf("the gateway in front of the provider could not make a secure connection to it (HTTP %d)", status)
 	}
 	return fmt.Sprintf("the gateway in front of the provider reported an error (HTTP %d)", status)
+}
+
+// contentWords are the words of a provider's own error message about a refusal of the request's content: OpenRouter's moderation ("Your
+// input was flagged ...", "requires moderation"), Azure OpenAI's content filter ("... content management policy"), OpenAI's "your prompt
+// was flagged as potentially violating our usage policy", a gateway's safety filter.
+var contentWords = []string{"flagged", "moderation", "content policy", "content_policy", "content filter", "content_filter", "content management policy", "safety"}
+
+// accountNamed matches the words of a message about the account or its key, whole words only ("keyword" and "tokens" are not them): a
+// message that names them is never read as a content refusal from its words alone (an account "flagged" for abuse is the account's).
+var accountNamed = regexp.MustCompile(`(?i)\b(?:accounts?|organi[sz]ations?|api_?keys?|keys?|token|credentials?)\b`)
+
+// accountOrAccess matches the words of a message about the account, the key, the project or where the box may use them, whole words
+// only: a 403 that names any of them is the provider's word on the account (NamesAccount).
+var accountOrAccess = regexp.MustCompile(`(?i)\b(?:accounts?|organi[sz]ations?|api_?keys?|keys?|tokens?|credentials?|credits?|billing|quotas?|` +
+	`payments?|permissions?|access|projects?|regions?|country|countries|territory|territories|disabled|not allowed)\b`)
+
+// NamesAccount says a provider's error message names the account, the key, the project, a permission, the access or a place: a 403
+// that says so is about the account (a key without access to the model, an API not enabled for the project, a country not served),
+// never possibly a refusal of the content.
+func NamesAccount(msg string) bool { return accountOrAccess.MatchString(msg) }
+
+// contentRefusal says an error body is a provider's refusal of the request's content rather than of the key, the account or the request's
+// shape: first the structured codes (OpenRouter's moderation metadata, reasons and flagged_input; Azure OpenAI's code content_filter
+// and inner code ResponsibleAIPolicyViolation; OpenAI's content_policy_violation), then the words of the message of its JSON error
+// ({"error": ...}, contentWords) when that message names no account, key or token. A body that is no JSON error (a web filter's page or
+// plain text in front of the provider) is never one: it is not the provider's word on the request.
+func contentRefusal(body []byte) bool {
+	if !jsonError(body) {
+		return false
+	}
+	var e struct {
+		Error *struct {
+			Code     any    `json:"code"`
+			Message  string `json:"message"`
+			Metadata struct {
+				Reasons      []string `json:"reasons"`
+				FlaggedInput *string  `json:"flagged_input"`
+			} `json:"metadata"`
+			Inner struct {
+				Code string `json:"code"`
+			} `json:"innererror"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &e) == nil && e.Error != nil {
+		code, _ := e.Error.Code.(string)
+		if len(e.Error.Metadata.Reasons) > 0 || e.Error.Metadata.FlaggedInput != nil || code == "content_filter" || code == "content_policy_violation" ||
+			e.Error.Inner.Code == "ResponsibleAIPolicyViolation" {
+			return true
+		}
+	}
+	m := strings.ToLower(errorText(body))
+	return slices.ContainsFunc(contentWords, func(w string) bool { return strings.Contains(m, w) }) && !accountNamed.MatchString(m)
 }
 
 // errorText pulls a message out of the common error shapes ({"error":{"message":..}}, {"error":"..."}),

@@ -556,3 +556,193 @@ func TestAsked_ABatchRefusedForOneItemIsolatesItOnTheLastTry(t *testing.T) {
 		}
 	}
 }
+
+// A provider's content filter refuses this request's content, not the key or the account, even when it answers 403 and its message
+// names credits (a moderation flag: "No credits were charged"): the question waits on the request ladder and the job is not held.
+func TestAsked_AContentRefusalIsTheQuestionsNotTheAccount(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrContentRefused, Status: 403, Message: `Your input was flagged for "violence". No credits were charged.`})
+	q := planAsk("flagged", "A", true)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil {
+		t.Fatal("the provider refused")
+	}
+	if st := askState(t, a, a.svc, q[0]); st.Due || st.Fail != "request_refused" || !st.Until.Equal(a.clock.Now().Add(time.Hour).UTC()) {
+		t.Fatalf("the flagged question: %+v, want a refused request that waits an hour", st)
+	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.IsZero() {
+		t.Fatalf("the job is held until %v, want not held", until)
+	}
+	a.fake.failWith("Claude", nil)
+	if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(planAsk("next", "A", true))); err != nil {
+		t.Errorf("the next question of the job: %v, want it sent", err)
+	}
+}
+
+// A refusal the box reads as the key's or the account's (a 403 a provider words in no way the box knows) holds the job; when the same
+// question is refused the same way by the first call after the hold, it is that question's: it waits on the request ladder and the
+// job goes on. A refusal for another question still holds the job: the account's state is not lost.
+func TestAsked_AnItemRefusedAgainAfterTheHoldIsHeldAloneNotTheJob(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrAuth, Status: 403, Message: "request denied"})
+	q := planAsk("denied", "A", true)
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); until.IsZero() {
+		t.Fatal("the first refusal: want the job held")
+	}
+	a.clock.Add(16 * time.Minute)
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	if st := askState(t, a, a.svc, q[0]); st.Due || st.Fail != "request_refused" || !st.Until.Equal(a.clock.Now().Add(time.Hour).UTC()) {
+		t.Fatalf("refused again after the hold: %+v, want its own refused request, an hour's wait", st)
+	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.IsZero() {
+		t.Fatalf("refused again after the hold: the job is held until %v, want not held", until)
+	}
+	n := a.fake.total()
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(planAsk("other", "A", true)))
+	if a.fake.total() != n+1 {
+		t.Fatal("another question: want it sent")
+	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.Equal(a.clock.Now().Add(time.Hour).UTC()) {
+		t.Errorf("another question refused: the job is held until %v, want the next hold step (an hour)", until)
+	}
+}
+
+// A batch the provider refuses as a key or account problem because of one item's content (a 403 the box cannot tell from one) holds the
+// job; refused again by the first call after the hold, it is asked item by item at once: the other items are answered, only the one
+// item waits on the request ladder, and the job is not held.
+func TestAsked_ABatchRefusedAgainAfterTheHoldIsAskedItemByItem(t *testing.T) {
+	a := newAPI(t)
+	a.withProfile()
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"auto_read":true,"daily_reads":100}`, 200, "")
+	var items []ai.FirstMatchItem
+	for i := 1; i <= 4; i++ {
+		p := fmt.Sprintf("Router %d", i)
+		if i == 2 {
+			p = "Router FLAGGED"
+		}
+		items = append(items, ai.FirstMatchItem{Index: i, Maker: "Acme", Product: p, Version: "1.0", Kind: "router", Ask: freshAsk(ai.AskFirstMatch)})
+	}
+	a.fake.answerFor = func(req provider.Request) (provider.Response, error) {
+		text := req.System
+		for _, m := range req.Messages {
+			text += m.Text
+		}
+		if strings.Contains(text, "FLAGGED") {
+			return provider.Response{}, &provider.Error{Kind: provider.ErrAuth, Status: 403, Message: "request denied"}
+		}
+		var rs []string
+		for i := 1; i <= 4; i++ {
+			if strings.Contains(text, fmt.Sprintf("Router %d", i)) {
+				rs = append(rs, fmt.Sprintf(`{"index":%d,"cpe_vendor":"","cpe_product":"","cves":[],"reason":"x"}`, i))
+			}
+		}
+		return provider.Response{Text: `{"items":[` + strings.Join(rs, ",") + `]}`, Usage: provider.Usage{InputTokens: 10, OutputTokens: 5}, Stop: provider.StopEnd}, nil
+	}
+	pass := func() { // a scheduler's pass: the due items in one batch, the ones the ledger asks alone each in a call of its own
+		var due, alone []ai.FirstMatchItem
+		for _, it := range items {
+			if st := askState(t, a, a.svc, *it.Ask); st.Due && st.Alone {
+				alone = append(alone, it)
+			} else if st.Due {
+				due = append(due, it)
+			}
+		}
+		calls := [][]ai.FirstMatchItem{}
+		if len(due) > 0 {
+			calls = append(calls, due)
+		}
+		for _, it := range alone {
+			calls = append(calls, []ai.FirstMatchItem{it})
+		}
+		for _, c := range calls {
+			if _, err := a.svc.CheckFirstMatch(a.ctx(), "system", c); err == nil {
+				var as []ai.Asked
+				for _, it := range c {
+					as = append(as, it.Ask.Asked)
+				}
+				_ = a.svc.AskDone(a.ctx(), as)
+			}
+		}
+	}
+	pass()
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); until.IsZero() || a.fake.total() != 1 {
+		t.Fatalf("the first refusal: %d calls, held until %v, want one call and the job held", a.fake.total(), until)
+	}
+	a.clock.Add(16 * time.Minute)
+	pass() // the same batch, refused again: split
+	for _, it := range items {
+		if st := askState(t, a, a.svc, *it.Ask); !st.Due || !st.Alone {
+			t.Fatalf("item %d after the second refusal: %+v, want due at once, alone", it.Index, st)
+		}
+	}
+	pass()
+	if n := a.fake.total(); n != 2+4 {
+		t.Fatalf("%d calls, want the batch twice and then each item alone", n)
+	}
+	for _, it := range items {
+		st := askState(t, a, a.svc, *it.Ask)
+		if it.Index == 2 && (st.Due || st.Fail != "request_refused" || st.Until.IsZero()) || it.Index != 2 && !st.Kept {
+			t.Errorf("item %d: %+v, want only the flagged one waiting as a refused request and the others kept", it.Index, st)
+		}
+	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.IsZero() {
+		t.Errorf("the job is held until %v, want not held once the others answered", until)
+	}
+}
+
+// Only a hold a 403 set that names nothing of the account can turn into the questions' own refusal: an unreachable provider, a server
+// error, a rate limit, a rejected key (401), an exhausted credit (402 or its words), a 403 that names the key, the project or the API,
+// a gateway's 403 page and a 403 after a hold another cause set hold the job step after step (15 minutes, an hour, 6 hours, a day) for
+// the same question, which never fails and never goes final.
+func TestAsked_AnOutageHoldsTheJobStepAfterStepAndNeverFailsTheQuestion(t *testing.T) {
+	for name, e := range map[string]*provider.Error{
+		"unreachable":  {Kind: provider.ErrNetwork, Message: "connection failed"},
+		"server error": {Kind: provider.ErrServer, Status: 503},
+		"rate limit":   {Kind: provider.ErrRateLimited, Status: 429},
+		"401":          {Kind: provider.ErrAuth, Status: 401, Message: "invalid x-api-key"},
+		"402":          {Kind: provider.ErrRequest, Status: 402, Message: "Insufficient credits"},
+		"credit words": {Kind: provider.ErrRequest, Status: 400, Message: "Your credit balance is too low to access the API."},
+		// 403s that name the key, the project or the API: the account's, never possibly the content's
+		"403 key without permission": {Kind: provider.ErrAuth, Status: 403, Message: "Your API key does not have permission to use the specified resource."},
+		"403 project without access": {Kind: provider.ErrAuth, Status: 403, Message: "Project `proj_abc` does not have access to model `gpt-4o`"},
+		"403 API disabled":           {Kind: provider.ErrAuth, Status: 403, Message: "Generative Language API has not been used in project 123 before or it is disabled."},
+		// a web filter or gateway in front of the provider that blocks the box: its page is not the provider's word
+		"403 page of a gateway": {Kind: provider.ErrAuth, Status: 403, Message: "<html><body>Request denied</body></html>", NotJSON: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newAPI(t)
+			a.withProfile()
+			a.fake.failWith("Claude", e)
+			q := planAsk("outage", "A", true)
+			for i, step := range []time.Duration{15 * time.Minute, time.Hour, 6 * time.Hour, 24 * time.Hour, 24 * time.Hour} {
+				if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil || errors.Is(err, ai.ErrAskHeld) {
+					t.Fatalf("call %d: %v, want sent and refused", i+1, err)
+				}
+				if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.Equal(a.clock.Now().Add(step).UTC()) {
+					t.Fatalf("call %d: the job is held until %v, want %v from now", i+1, until, step)
+				}
+				if st := askState(t, a, a.svc, q[0]); st.Known || !st.Due || st.Final {
+					t.Fatalf("call %d: %+v, want the question given back, no failure", i+1, st)
+				}
+				a.clock.Add(step + time.Minute)
+			}
+		})
+	}
+	// a 403 after a hold another cause set is held again: only two 403s in a row are the questions'
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrServer, Status: 503})
+	q := planAsk("mixed", "A", true)
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	a.clock.Add(16 * time.Minute)
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrAuth, Status: 403, Message: "request denied"})
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	if st := askState(t, a, a.svc, q[0]); st.Known {
+		t.Errorf("a 403 after a server error's hold: %+v, want the question given back", st)
+	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.Equal(a.clock.Now().Add(time.Hour).UTC()) {
+		t.Errorf("a 403 after a server error's hold: held until %v, want the next step", until)
+	}
+}

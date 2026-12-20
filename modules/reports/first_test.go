@@ -126,3 +126,36 @@ func TestDocumentDoTheseFirstReadsPastStepsThePeriodLeavesOut(t *testing.T) {
 		t.Errorf("still open %d, want 1", doc.Open.Total)
 	}
 }
+
+// Still open names one release per device step: findings of one device whose own fixes differ (the step's release, and the fix on the
+// line the device runs) are listed under the step's release, the second one's own fix said once as its rest, none left out.
+func TestDocumentStillOpenIsOneRowPerDeviceStep(t *testing.T) {
+	t.Parallel()
+	sw := DeviceRef{ID: "a-sw", Name: "EX4200-48T", Added: true}
+	step, train := fix("update", "Juniper Junos OS", "23.2R2-S7.7"), fix("update", "Juniper Junos OS", "15.1R7-S11")
+	mk := func(id, cve string, rest *Fix) FindingView {
+		return FindingView{ID: id, CVE: cve, Device: sw, Product: "Juniper Junos OS", Version: "15.1R7.9", Status: "exploited", Urgency: 2,
+			Severity: sev("critical", 9.8), Verification: byBanner, Fix: step, Rest: rest, FirstSeen: at("2026-11-01T09:00:00Z"),
+			Events: []FindingEvent{created("2026-11-01T09:00:00Z")}}
+	}
+	e := newEnv(t)
+	e.views.vs = []FindingView{mk("f-a", "CVE-2023-36845", nil), mk("f-b", "CVE-2020-1631", &train), mk("f-c", "CVE-2024-0001", nil)}
+	doc, err := e.svc.Document(e.ctx())
+	mustNoErr(t, err)
+	keys, rests, n := map[string]bool{}, 0, 0
+	for _, g := range doc.Open.Groups {
+		for _, it := range g.Items {
+			n++
+			keys[it.Fix.Key] = true
+			if it.RestFix != nil {
+				rests++
+				if *it.RestFix.Version != "15.1R7-S11" || it.CVE != "CVE-2020-1631" {
+					t.Errorf("rest %+v on %s", it.RestFix, it.CVE)
+				}
+			}
+		}
+	}
+	if n != 3 || doc.Open.Total != 3 || len(keys) != 1 || !keys[step.Key] || rests != 1 {
+		t.Errorf("open rows %d (total %d), fixes %v, rests %d; want 3 rows under %s, one rest", n, doc.Open.Total, keys, rests, step.Key)
+	}
+}

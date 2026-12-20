@@ -29,7 +29,7 @@ export function ExternalTag() {
 
 /** The tag of a CVE row the exploited list says ransomware campaigns use (CveRow.ransomware), on a device or a public target alike. */
 /** The tag on a CVE row its step's release is not known to fix: what it needs instead. */
-export function RestTag({ step, fix }: { step: Fix; fix: Fix }) {
+export function RestTag({ step, fix }: { step: FixWords; fix: FixWords }) {
   const words = useStepWords()
   return <Tag tone="warn">{words.tag(step, fix)}</Tag>
 }

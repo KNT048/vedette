@@ -191,14 +191,21 @@ func TestWiringReportMailCarriesTheReport(t *testing.T) {
 	}
 }
 
-// An open finding's fix in the report is the block release the Findings lists name, with the finding's own product and advisory.
-func TestReportListedFixIsTheBlockRelease(t *testing.T) {
+// An open finding's fix in the report is its step's release (the one update of its software line By device and Home name), with the
+// finding's own product and advisory; one whose own block is another keeps that fix as the step's rest.
+func TestReportListedFixIsTheStepRelease(t *testing.T) {
 	t.Parallel()
 	url, v := "https://www.vmware.example/advisory", "9.0.2.0100"
 	own := reports.Fix{Key: "vmware|vcenter|update|9.0.2.0100", Kind: "update", Product: "VMware vCenter Server", Version: &v, URL: &url}
-	got := listedFix(own, findings.ListedFix{Key: "vmware|vcenter|update|9.0.2.0200", Fix: findings.Fix{Kind: findings.FixUpdate, Version: "9.0.2.0200"}})
-	if got.Key != "vmware|vcenter|update|9.0.2.0200" || got.Version == nil || *got.Version != "9.0.2.0200" || got.Product != own.Product || got.URL != &url || got.Kind != "update" {
-		t.Fatalf("listed fix %+v", got)
+	step := findings.Fix{Kind: findings.FixUpdate, Version: "9.0.2.0200"}
+	got, rest := listedFix(own, findings.ListedFix{Key: "vmware|vcenter|update|9.0.2.0200", Fix: step, Step: "vmware|vcenter|update|9.0.2.0200", StepFix: step})
+	if got.Key != "vmware|vcenter|update|9.0.2.0200" || got.Version == nil || *got.Version != "9.0.2.0200" || got.Product != own.Product || got.URL != &url || got.Kind != "update" || rest != nil {
+		t.Fatalf("listed fix %+v, rest %+v", got, rest)
+	}
+	other := findings.Fix{Kind: findings.FixUpdate, Version: "9.0.1.0300"}
+	got, rest = listedFix(own, findings.ListedFix{Key: "vmware|vcenter|update|9.0.1.0300", Fix: other, Step: "vmware|vcenter|update|9.0.2.0200", StepFix: step})
+	if got.Key != "vmware|vcenter|update|9.0.2.0200" || got.URL != nil || rest == nil || rest.Key != "vmware|vcenter|update|9.0.1.0300" || rest.Version == nil || *rest.Version != "9.0.1.0300" || rest.URL != &url {
+		t.Fatalf("step %+v, rest %+v", got, rest)
 	}
 }
 

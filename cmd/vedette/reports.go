@@ -177,7 +177,7 @@ func (a reportsViews) Views(ctx context.Context) ([]reports.FindingView, error) 
 	for _, v := range vs {
 		r := reportView(v)
 		if l, ok := listed[v.Finding.ID]; ok && v.Finding.State == findings.StateOpen {
-			r.Fix = listedFix(r.Fix, l)
+			r.Fix, r.Rest = listedFix(r.Fix, l)
 		}
 		out = append(out, r)
 	}
@@ -214,16 +214,31 @@ func (a reportsViews) First(ctx context.Context, n int, keep func(deviceID strin
 	return out, nil
 }
 
-// listedFix is the fix the Findings lists name for an open finding (its block's combined release and kind: a block combines the fixes
-// of one family, so an update to a build and the cumulative update to a later build are one OS update), keeping the product and
-// advisory of the finding's own fix.
-func listedFix(own reports.Fix, l findings.ListedFix) reports.Fix {
-	kind := own.Kind
-	if l.Fix.Kind != "" {
-		kind = string(l.Fix.Kind)
+// listedFix is the fix the Findings lists name for an open finding: its step's release (By device's and Home's one update of the
+// software line; its block combines the fixes of one family, so an update to a build and the cumulative update to a later build are
+// one OS update), keeping the product and advisory of the finding's own fix. When the step's release is not the finding's block's,
+// the block's own fix comes back as the second value (the step's rest), so the report says what the step does not fix.
+func listedFix(own reports.Fix, l findings.ListedFix) (reports.Fix, *reports.Fix) {
+	named := func(key string, fx findings.Fix) reports.Fix {
+		kind := own.Kind
+		if fx.Kind != "" {
+			kind = string(fx.Kind)
+		}
+		// The finding's advisory link belongs to its own block (one family of fixes): a step from another block names a release that
+		// advisory may not cover, so it carries no link; the rest line keeps it.
+		url := own.URL
+		if key != l.Key {
+			url = nil
+		}
+		return reports.Fix{Key: key, Kind: kind, Product: own.Product, Version: optionalText(fx.Version), Ref: optionalText(fx.Ref), URL: url,
+			Channel: string(fx.Chan())}
 	}
-	return reports.Fix{Key: l.Key, Kind: kind, Product: own.Product, Version: optionalText(l.Fix.Version), Ref: optionalText(l.Fix.Ref), URL: own.URL,
-		Channel: string(l.Fix.Chan())}
+	step := named(l.Step, l.StepFix)
+	if l.Key == l.Step {
+		return step, nil
+	}
+	rest := named(l.Key, l.Fix)
+	return step, &rest
 }
 
 // reportView maps one view through its API shape (View.JSON), so the report and the findings pages cannot disagree.

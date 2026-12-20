@@ -146,7 +146,10 @@ type ReportFinding struct {
 	Severity     *CveSeverity `json:"severity"`
 	Verification Verification `json:"verification"`
 	Fix          Fix          `json:"fix"`
-	FirstSeen    string       `json:"first_seen"`
+	// RestFix is the finding's own fix when Fix, its device's one update of the software line (the step Home and "Do these first"
+	// name), is not known to fix it. Absent otherwise, and in documents sent before it existed.
+	RestFix   *Fix   `json:"rest_fix,omitempty"`
+	FirstSeen string `json:"first_seen"`
 }
 
 // HandledItem is one finding handled in the period.

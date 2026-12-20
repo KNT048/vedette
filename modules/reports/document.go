@@ -266,7 +266,7 @@ func (r row) listed(reasons map[string][]Reason) ReportFinding {
 		rs = []Reason{}
 	}
 	out := ReportFinding{FindingID: r.f.ID, CVE: clip(r.f.CVE, 40), Device: r.device(), Product: r.product(), Status: status, Reasons: rs,
-		Severity: r.f.Severity, Verification: r.f.Verification, Fix: r.f.Fix, FirstSeen: ts(r.f.FirstSeen)}
+		Severity: r.f.Severity, Verification: r.f.Verification, Fix: r.f.Fix, RestFix: r.f.Rest, FirstSeen: ts(r.f.FirstSeen)}
 	if v := clip(r.f.Version, 80); v != "" {
 		out.Version = &v
 	}

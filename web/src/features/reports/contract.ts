@@ -134,6 +134,7 @@ export const ReportFinding = z.object({
   version: z.string().max(80).nullable().describe('The version the finding was matched on'),
   status: FindingStatus, reasons: z.array(Reason).describe('Every layer 1 to 4 that applies, most urgent first; empty for layer 5'),
   severity: CveSeverity.nullable(), verification: Verification, fix: Fix, first_seen: iso,
+  rest_fix: Fix.optional().describe("The finding's own fix when fix (its device's one update of the software line, the step Home and Do these first name) is not known to fix it; absent otherwise and in reports sent before it existed"),
 })
 export const HandledItem = z.object({
   finding_id: z.string(), cve: z.string(), product: z.string().max(200), severity: CveSeverity.nullable(),

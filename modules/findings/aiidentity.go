@@ -348,9 +348,11 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 			}
 			continue // its metadata names its product: the AI is not asked about it
 		}
-		if p := ids.aiProductOf(sws[i], a.OS); p != nil {
-			sws[i].AIProduct, changed = p, true
-		} else if p := ids.linkOf(sws[i]); p != nil { // the NVD name a first-match check kept for the product
+		p := ids.aiProductOf(sws[i], a.OS)
+		if l := ids.linkOf(sws[i]); l != nil && (p == nil || ids.linkFirst(sws[i], p)) { // the NVD name a first-match check kept
+			p = l
+		}
+		if p != nil {
 			sws[i].AIProduct, changed = p, true
 		}
 	}
@@ -358,6 +360,19 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 		a.Software = sws
 	}
 	return nil
+}
+
+// linkFirst says the first-match link of line s's product answered before p, the product the identification chose for s's name (or the
+// identity feed's: another box's AI, which this box's own answer always wins over): the older answer is the line's, so a later answer of
+// the other job, reached through another line of the same name, never takes the line's product away, and a box that stored both keeps
+// the first (one answer per line, whichever job answered first).
+func (ids *identities) linkFirst(s Software, p *AIProduct) bool {
+	if p.Shared {
+		return true
+	}
+	r, ok := ids.ai[nameKey{p.Publisher, p.Name}]
+	l := ids.links[productKey(s)]
+	return !ok || !r.At.Before(l.at)
 }
 
 // identityRejectedBy is the person who said the software of f is not the product the AI chose for it ("Not this product"), "" when f
@@ -391,19 +406,25 @@ func (i aiInventory) MatchInput(ctx context.Context, assetID string) (Asset, boo
 
 // identityAsk is one unidentified line as the identification asks about it: its name key, and its names and version as read; and, when
 // its package metadata points at vendors without naming one product (metaTie), those vendors as the AI is told who published it
-// (maker) and their products, offered first (index).
+// (maker) and their products, offered first (index). link is the product key a first-match link of the line would be stored under
+// (identities.linkOf), "" for a line no link applies to.
 type identityAsk struct {
 	key                               nameKey
 	vendor, product, display, version string
 	maker                             string
 	index                             []CatalogueProduct
+	link                              string
 }
 
 // unlinkedOf is line s of a match as the identification asks about it, when s has no identity of its own (none, or only the AI's) and
 // its version is the device's or a person's word (only such a version may open a finding on no exploited list): ok false otherwise. A
-// line the AI identified is asked again only when its product leaves the candidates (identify).
+// line the AI identified is asked again only when its product leaves the candidates (identify). A line a first-match check linked is
+// not asked: the link is the AI's answer for the line (firstmatch.go), one answer per line whichever job asked first.
 func unlinkedOf(s Software, in swInfo, method string) (identityAsk, bool) {
 	if method != IdentityNone && method != IdentityAI && method != IdentityAIFamily || s.Guess || !in.given || !trustedReading(s) || !aiPackage(s) {
+		return identityAsk{}, false
+	}
+	if p := s.AIProduct; p != nil && p.Linked {
 		return identityAsk{}, false
 	}
 	pub, name, ok := IdentityKey(s)
@@ -411,6 +432,9 @@ func unlinkedOf(s Software, in swInfo, method string) (identityAsk, bool) {
 		return identityAsk{}, false
 	}
 	ask := identityAsk{key: nameKey{pub, name}, vendor: s.Vendor, product: s.Product, display: s.Display, version: s.Version}
+	if !s.Packaged && s.Source != "agent" { // the lines linkOf gives a link to
+		ask.link = productKey(s)
+	}
 	if t := s.metaTie; t != nil {
 		ask.maker, ask.index = t.maker, t.cands
 	}
@@ -423,6 +447,48 @@ func unlinkedOf(s Software, in swInfo, method string) (identityAsk, bool) {
 // the distribution's data speaks for it, and an AI's product for it (the distribution itself) would only repeat the device's own OS.
 func aiPackage(s Software) bool {
 	return !s.Packaged || s.PkgOrigin == observe.OriginVendor || s.metaTie != nil
+}
+
+// aiLines is the names (IdentityKey) of the lines an automatic AI job asks about now. The identification of software and the
+// first-match check start side by side after a match pass and may hold the same line: each takes a line's name before its call and
+// leaves a name the other holds; the other's answer, stored before it lets the name go, is then read instead of asked (one AI answer
+// per line, whichever job asks first).
+type aiLines struct {
+	mu sync.Mutex
+	by map[nameKey]string
+}
+
+// take marks for job each name of keys no other job holds, and says which it took. A line with no name (the zero key) is always
+// taken: only the first-match check asks about such a line.
+func (l *aiLines) take(job string, keys []nameKey) []bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := make([]bool, len(keys))
+	for i, k := range keys {
+		if k == (nameKey{}) {
+			out[i] = true
+			continue
+		}
+		if j, ok := l.by[k]; ok && j != job {
+			continue
+		}
+		if l.by == nil {
+			l.by = map[nameKey]string{}
+		}
+		l.by[k], out[i] = job, true
+	}
+	return out
+}
+
+// leave lets go of the names of keys job holds.
+func (l *aiLines) leave(job string, keys []nameKey) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, k := range keys {
+		if l.by[k] == job {
+			delete(l.by, k)
+		}
+	}
 }
 
 // identityState is the one identification run at a time.
@@ -517,6 +583,9 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	now := s.now()
 	var due []identityDue
 	for _, a := range asks {
+		if ids.linked(a) {
+			continue // a first-match check linked the line since the pass: its link is the AI's answer
+		}
 		cands := withIndex(a.index, ix.identityCandidates(strings.Fields(a.key.publisher), strings.Fields(a.key.name), ids.rejected[a.key]),
 			ids.rejected[a.key])
 		if len(cands) == 0 {
@@ -571,6 +640,14 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	touched := map[string]bool{}
 	streak := 0 // calls in a row that failed with no answer between (aiFailStreak, as the reading of advisories)
 	for _, batch := range identityBatches(due) {
+		batch, keys, left, err := s.identityTake(ctx, batch)
+		if err != nil {
+			return linked, err
+		}
+		pending -= left
+		if len(batch) == 0 {
+			continue
+		}
 		req := IdentifyRequest{}
 		for k, d := range batch {
 			it := IdentifyItem{Index: k + 1, Publisher: scrub.clean(cmpNonEmpty(d.ask.maker, d.ask.vendor)), Name: scrub.clean(cmpNonEmpty(d.ask.display, d.ask.product)),
@@ -582,6 +659,7 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 		}
 		ans, err := s.cfg.Identifier.Identify(ctx, SystemUser, req)
 		if err != nil {
+			s.aiLines.leave(AskKindSoftware, keys)
 			if stop := (*CheckStop)(nil); errors.As(err, &stop) {
 				if !stop.DailyReads { // the AI cannot run now: nothing is held for it, the next run reports again
 					pending = 0
@@ -602,7 +680,9 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 		streak = 0
 		pending -= len(batch)
 		rows := verifyChoices(batch, ans, now)
-		if err := s.storeIdentities(ctx, rows); err != nil {
+		err = s.storeIdentities(ctx, rows)
+		s.aiLines.leave(AskKindSoftware, keys) // after the store: the first-match check reads the answer from here on
+		if err != nil {
 			return linked, err
 		}
 		if l := s.ledger(); l != nil {
@@ -629,6 +709,46 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	}
 	s.rematch(ctx, slices.Sorted(maps.Keys(touched)), "its software was identified") // the new answers apply now, through the match (the one detection writer)
 	return linked, nil
+}
+
+// identityTake is the names of batch the identification asks about now: it takes each name (aiLines) and leaves one the first-match
+// check holds or linked since the run began (read after the take, so a link stored before the other job let the name go is seen),
+// with the names it took and how many it left.
+func (s *Service) identityTake(ctx context.Context, batch []identityDue) ([]identityDue, []nameKey, int, error) {
+	keys := make([]nameKey, len(batch))
+	for i, d := range batch {
+		keys[i] = d.ask.key
+	}
+	took := s.aiLines.take(AskKindSoftware, keys)
+	ids, err := s.identities(ctx)
+	if err != nil {
+		s.aiLines.leave(AskKindSoftware, keys)
+		return nil, nil, 0, err
+	}
+	var out []identityDue
+	var held, free []nameKey
+	for i, d := range batch {
+		switch {
+		case !took[i]:
+		case ids.linked(d.ask):
+			free = append(free, d.ask.key)
+		default:
+			out, held = append(out, d), append(held, d.ask.key)
+		}
+	}
+	s.aiLines.leave(AskKindSoftware, free)
+	return out, held, len(batch) - len(out), nil
+}
+
+// linked says a first-match check linked the product of line a (identityAsk.link) and no person said a's name is not that product,
+// while no product the identification chose for the name answered before it (linkFirst): the line has the AI's answer.
+func (ids *identities) linked(a identityAsk) bool {
+	l, ok := ids.links[a.link]
+	if !ok || a.link == "" || ids.rejected[a.key][productid.NormKey(l.vendor, l.name)] {
+		return false
+	}
+	r, ok := ids.ai[a.key]
+	return !ok || r.Choice != ChoiceProduct || ids.rejected[a.key][r.product().key()] || !r.At.Before(l.at)
 }
 
 // identityCalls is the calls n names due need, identityBatch a call, at most one run's (identityAutoMax): a larger backlog is reported

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/textfmt"
 )
 
 // maxMailHandled is how many handled lines the email lists; the page has them all.
@@ -96,20 +97,20 @@ func ItemLine(it HandledItem, loc *time.Location) string {
 // the start: 0. New: 892. Handled: 11. Reopened: 4. Open now: 885." A change no count names (a finding left out since the start) is
 // "Other changes".
 func FlowLine(s ReportSummary) string {
-	line := fmt.Sprintf("Open at the start: %d. New: %d. Handled: %d.", s.OpenBefore, s.New, s.Handled)
+	line := fmt.Sprintf("Open at the start: %s. New: %s. Handled: %s.", textfmt.GroupDigits(s.OpenBefore), textfmt.GroupDigits(s.New), textfmt.GroupDigits(s.Handled))
 	if s.KeptSince != nil { // nothing was kept before the box began: the new count is everything it found
 		line = "Vedette began keeping findings in this period, so everything it found counts as new. " + line
 	}
 	if s.Mitigated > 0 {
-		line += fmt.Sprintf(" Mitigated (still affected): %d.", s.Mitigated)
+		line += fmt.Sprintf(" Mitigated (still affected): %s.", textfmt.GroupDigits(s.Mitigated))
 	}
 	if s.Reopened > 0 {
-		line += fmt.Sprintf(" Reopened: %d.", s.Reopened)
+		line += fmt.Sprintf(" Reopened: %s.", textfmt.GroupDigits(s.Reopened))
 	}
 	if other := s.OpenNow - (s.OpenBefore + s.New - s.Handled - s.Mitigated + s.Reopened); other != 0 {
 		line += fmt.Sprintf(" Other changes: %+d.", other)
 	}
-	return line + fmt.Sprintf(" Open now: %d.", s.OpenNow)
+	return line + fmt.Sprintf(" Open now: %s.", textfmt.GroupDigits(s.OpenNow))
 }
 
 // versionOrUnknown gives the version, or "?" when it is not known.
@@ -124,7 +125,7 @@ func plural(n int, one, many string) string {
 	if n == 1 {
 		return "1 " + one
 	}
-	return fmt.Sprintf("%d %s", n, many)
+	return fmt.Sprintf("%s %s", textfmt.GroupDigits(n), many)
 }
 
 // firstLine is one of the things to do first, as a sentence: what, where and the fix.
@@ -205,11 +206,11 @@ func digest(d Document, sentID string) Mail {
 	m.Title = fmt.Sprintf("%s, %s", d.Title, period)
 	var what, items []string
 	if s := d.Summary; s != nil {
-		m.Title = fmt.Sprintf("%s: %d open, %d handled (%s)", d.Title, s.OpenNow, s.Handled, period)
+		m.Title = fmt.Sprintf("%s: %s open, %s handled (%s)", d.Title, textfmt.GroupDigits(s.OpenNow), textfmt.GroupDigits(s.Handled), period)
 		what = append(what, FlowLine(*s))
 		var parts []string
 		for _, c := range s.OpenByStatus {
-			parts = append(parts, fmt.Sprintf("%s: %d", statusLabels[c.Status], c.N))
+			parts = append(parts, fmt.Sprintf("%s: %s", statusLabels[c.Status], textfmt.GroupDigits(c.N)))
 		}
 		if len(parts) > 0 {
 			what = append(what, strings.Join(parts, ", ")+".")

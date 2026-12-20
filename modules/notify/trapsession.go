@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/textfmt"
 )
 
 // A trap session is every hit of one source address, on any trap service or honey token of the box, with no quiet longer than
@@ -149,13 +150,13 @@ func sessionWords(src string, hits []SessionHit, loc *time.Location) (title, wha
 		case 1:
 			parts = append(parts, one+" "+list[0])
 		default:
-			parts = append(parts, fmt.Sprintf(many, len(list)))
+			parts = append(parts, fmt.Sprintf(many, textfmt.GroupDigits(len(list))))
 		}
 	}
-	some(files, "opened the decoy file", "opened %d decoy files")
-	some(links, "opened the decoy link", "opened %d decoy links")
-	some(accounts, "tried the bait account", "tried %d bait accounts")
-	some(tokens, "used the", "used %d honey tokens")
+	some(files, "opened the decoy file", "opened %s decoy files")
+	some(links, "opened the decoy link", "opened %s decoy links")
+	some(accounts, "tried the bait account", "tried %s bait accounts")
+	some(tokens, "used the", "used %s honey tokens")
 	if len(services) > 0 {
 		parts = append(parts, "touched "+andList(services))
 	}
@@ -167,14 +168,14 @@ func sessionWords(src string, hits []SessionHit, loc *time.Location) (title, wha
 	head := fmt.Sprintf("%s touched the decoy %s between %s and %s (box time). Nobody has a reason to touch it, so a machine there is infected or someone is exploring the network.",
 		src, plural(len(hits), "time", "times"), first, last)
 	if len(hits) == maxSessionHits {
-		head = fmt.Sprintf("%s touched the decoy at least %d times from %s (box time). Nobody has a reason to touch it, so a machine there is infected or someone is exploring the network.",
-			src, len(hits), first)
+		head = fmt.Sprintf("%s touched the decoy at least %s times from %s (box time). Nobody has a reason to touch it, so a machine there is infected or someone is exploring the network.",
+			src, textfmt.GroupDigits(len(hits)), first)
 	}
 	what = head + "\n"
 	budget := maxIncidentText - utf8.RuneCountInString("\n… and 500 more")
 	for k, l := range lines {
 		if utf8.RuneCountInString(what)+1+utf8.RuneCountInString(l) > budget {
-			what += fmt.Sprintf("\n… and %d more", len(lines)-k)
+			what += fmt.Sprintf("\n… and %s more", textfmt.GroupDigits(len(lines)-k))
 			break
 		}
 		what += "\n" + l

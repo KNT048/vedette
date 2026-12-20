@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/textfmt"
 	"github.com/knt048/vedette/modules/findings"
-	"github.com/knt048/vedette/modules/notify"
 	"github.com/knt048/vedette/modules/notify/channel"
 	"github.com/knt048/vedette/modules/reports"
 )
@@ -153,7 +153,7 @@ func reportPlural(n int, one, many string) string {
 }
 
 // reportNum is a count as the report page writes it, with a comma between thousands ("1,338").
-func reportNum(n int) string { return notify.GroupDigits(n) }
+func reportNum(n int) string { return textfmt.GroupDigits(n) }
 
 // reportFindingRow is one finding of Still open or New: the same badge, reasons line and verification line as the finding page.
 func reportFindingRow(f reports.ReportFinding, loc *time.Location, withDevice bool) []string {

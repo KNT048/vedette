@@ -18,6 +18,7 @@ import (
 	"github.com/knt048/vedette/core/lifecycle"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/textfmt"
 )
 
 // Names of the events notify listens to. core/events wants <module>.<object>.<verb>, so the two-part
@@ -886,7 +887,7 @@ func discoveryTitle(count int) string {
 	if count == 1 {
 		return "1 device found on your network: add it in Devices"
 	}
-	return fmt.Sprintf("%d devices found on your network: add them in Devices", count)
+	return fmt.Sprintf("%s devices found on your network: add them in Devices", textfmt.GroupDigits(count))
 }
 
 // tellDiscovery queues the short "N more devices found" update of the discovery summary id when devices were added since its last
@@ -1098,5 +1099,5 @@ func plural(n int, one, many string) string {
 	if n == 1 {
 		return "1 " + one
 	}
-	return fmt.Sprintf("%d %s", n, many)
+	return fmt.Sprintf("%s %s", textfmt.GroupDigits(n), many)
 }

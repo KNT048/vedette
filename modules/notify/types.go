@@ -386,8 +386,9 @@ type FindingDirectory interface {
 
 // SignalDirectory reads the exploitation news the box holds (feeds_signal) for the History page.
 type SignalDirectory interface {
-	// UnmatchedExploited counts the CVEs a source reported as exploited (a qualifying signal the box stored at or after since, not one
-	// that came with a source's first load) that no device has a finding for.
+	// UnmatchedExploited counts the CVEs a source reported as exploited (a qualifying signal the box stored at or after since and dated
+	// in that window too, give or take a day; not one that came with a source's first load, nor an older claim the box caught up on)
+	// that no device has a finding for.
 	UnmatchedExploited(ctx context.Context, since time.Time) (int, error)
 }
 

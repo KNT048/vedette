@@ -11,9 +11,10 @@ import (
 	"github.com/knt048/vedette/modules/inventory"
 )
 
-// noteOf is the replaced note the device page shows on the device's line of a product (nil when none).
-func (c *lineCase) noteOf(product string) *inventory.Replaced {
+// note is the replaced note the device page shows on the device's OpenSSH line (nil when none).
+func (c *lineCase) note() *inventory.Replaced {
 	c.t.Helper()
+	const product = "OpenSSH"
 	d, err := c.e.svc.Detail(c.e.ctx(), c.dev())
 	if err != nil {
 		c.t.Fatal(err)
@@ -50,11 +51,11 @@ func TestINV73_OneNotePerLapse(t *testing.T) {
 	c.send(observe.Nmap, nil, ssh("9.6", "tcp/22"))
 	c.setVersion("9.6p1")
 	setAt := c.line("OpenSSH")
-	if c.noteOf("OpenSSH") != nil {
+	if c.note() != nil {
 		t.Fatalf("no note while the person's version holds: %+v", setAt)
 	}
 	c.send(observe.Nmap, nil, ssh("10.2", "tcp/22"))
-	n := c.noteOf("OpenSSH")
+	n := c.note()
 	if n == nil || n.Entered != "9.6p1" || n.EnteredBy != "op@example.test" || n.Reads != "10.2" || n.Source != "nmap" || n.At == "" || n.EnteredAt == "" ||
 		n.EnteredAt >= n.At {
 		t.Fatalf("note after the lapse: %+v", n)
@@ -63,7 +64,7 @@ func TestINV73_OneNotePerLapse(t *testing.T) {
 	for range 5 {
 		c.send(observe.Nmap, nil, ssh("10.2", "tcp/22"))
 	}
-	if again := c.noteOf("OpenSSH"); again == nil || *again != *n {
+	if again := c.note(); again == nil || *again != *n {
 		t.Fatalf("after 5 reads of the same release: %+v, want the one note %+v", again, n)
 	}
 	if got := c.e.count(`SELECT count(*) FROM inv_replaced`); got != 1 {
@@ -94,7 +95,7 @@ func TestINV73_ASourceOnlyChangeHasNoNote(t *testing.T) {
 	c.send(observe.Nmap, nil, ssh("9.6", "tcp/22"))
 	c.send(observe.Nmap, nil, ssh("10.2", "tcp/22"))
 	c.send(observe.Osquery, nil, ssh("10.3", ""))
-	if n := c.noteOf("OpenSSH"); n != nil {
+	if n := c.note(); n != nil {
 		t.Fatalf("a source-only change shows %+v", n)
 	}
 	if got := c.e.count(`SELECT count(*) FROM inv_replaced`); got != 0 {
@@ -115,7 +116,7 @@ func TestINV73_DismissedStaysGone(t *testing.T) {
 	c.send(observe.Nmap, nil, ssh("9.6", "tcp/22"))
 	c.setVersion("9.6p1")
 	c.send(observe.Osquery, nil, ssh("10.2", ""))
-	n := c.noteOf("OpenSSH")
+	n := c.note()
 	if n == nil || n.Source != "agent" {
 		t.Fatalf("note: %+v", n)
 	}
@@ -137,7 +138,7 @@ func TestINV73_DismissedStaysGone(t *testing.T) {
 	for range 3 {
 		c.send(observe.Osquery, nil, ssh("10.2", ""))
 	}
-	if again := c.noteOf("OpenSSH"); again != nil {
+	if again := c.note(); again != nil {
 		t.Fatalf("a hidden note came back: %+v", again)
 	}
 }
@@ -149,20 +150,20 @@ func TestINV73_ASecondLapseAfterReEntryIsANewNote(t *testing.T) {
 	c.send(observe.Nmap, nil, ssh("9.6", "tcp/22"))
 	c.setVersion("9.6p1")
 	c.send(observe.Nmap, nil, ssh("10.2", "tcp/22"))
-	first := c.noteOf("OpenSSH")
+	first := c.note()
 	if first == nil {
 		t.Fatal("no note after the first lapse")
 	}
 	c.setVersion("10.2p1")
-	if n := c.noteOf("OpenSSH"); n != nil {
+	if n := c.note(); n != nil {
 		t.Fatalf("the person set a version again, the note stays: %+v", n)
 	}
 	c.send(observe.Nmap, nil, ssh("10.2", "tcp/22")) // not newer: the new entry holds, no note
-	if n := c.noteOf("OpenSSH"); n != nil {
+	if n := c.note(); n != nil {
 		t.Fatalf("a reading that is not newer shows %+v", n)
 	}
 	c.send(observe.Nmap, nil, ssh("10.3", "tcp/22"))
-	second := c.noteOf("OpenSSH")
+	second := c.note()
 	if second == nil || second.ID == first.ID || second.Entered != "10.2p1" || second.Reads != "10.3" {
 		t.Fatalf("second lapse: %+v (first %+v)", second, first)
 	}
@@ -170,7 +171,7 @@ func TestINV73_ASecondLapseAfterReEntryIsANewNote(t *testing.T) {
 		t.Fatalf("%d notes stored, want 2", got)
 	}
 	c.e.tick(31 * 24 * time.Hour) // a note shows for 30 days
-	if n := c.noteOf("OpenSSH"); n != nil {
+	if n := c.note(); n != nil {
 		t.Fatalf("a note older than 30 days shows: %+v", n)
 	}
 }
@@ -292,7 +293,7 @@ func TestINV73_ReplacedSinceCountsEachLapseInItsSpan(t *testing.T) {
 	if n, _, err := c.e.svc.ReplacedSince(c.e.ctx(), after, after.Add(24*time.Hour)); err != nil || n != 0 {
 		t.Fatalf("the next span: %d %v, want 0", n, err)
 	}
-	if err := c.e.svc.DismissReplaced(c.e.ctx(), "op@example.test", c.dev(), c.noteOf("OpenSSH").ID); err != nil {
+	if err := c.e.svc.DismissReplaced(c.e.ctx(), "op@example.test", c.dev(), c.note().ID); err != nil {
 		t.Fatal(err)
 	}
 	if n, _, err := c.e.svc.ReplacedSince(c.e.ctx(), before, after); err != nil || n != 0 {

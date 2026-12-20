@@ -52,13 +52,16 @@ func isHeavy(id string) bool {
 }
 
 // pullRequest is a pull someone asked for: it goes at the lane's next turn whatever the feed's schedule or back-off says (never
-// sooner than a source allows, nor while NVD asked to wait). person: a person asked (Fetch all, a feed turned on or given a new key),
-// not the box itself (a CISA list's hand-off, the older-CVE fill, a distribution's listing): only a person's request goes before a
-// feed the first load or the fill waits for (nextPull).
+// sooner than a source allows, nor while NVD asked to wait). at is the latest ask; personAt the latest ask of a person (Fetch all, a
+// feed turned on or given a new key), zero when only the box itself asked (a CISA list's hand-off, the older-CVE fill, a
+// distribution's listing) or a pull since answered the person: only a person's request goes before a feed the first load or the fill
+// waits for (nextPull). Each is answered by the first pull that starts after it (clearRequest).
 type pullRequest struct {
-	at     time.Time
-	person bool
+	at, personAt time.Time
 }
+
+// byPerson says a person's ask is still waiting for its pull.
+func (r pullRequest) byPerson() bool { return !r.personAt.IsZero() }
 
 // requestKey names a request: the feed's id, or for cve-org's records of the new entries by ID, the id with byIDSuffix (it keeps its
 // place right after nvd-kev even when the whole pull is asked for too).
@@ -85,10 +88,12 @@ func (s *Service) ask(id string, urgentOnly, person bool) {
 		s.requests = map[string]pullRequest{}
 	}
 	key := requestKey(id, urgentOnly)
-	if old, ok := s.requests[key]; ok && old.person { // a person's request still waiting stays one when the box asks too
-		person = true
+	r := s.requests[key] // a person's ask still waiting stays one when the box asks too
+	r.at = s.now()
+	if person {
+		r.personAt = r.at
 	}
-	s.requests[key] = pullRequest{at: s.now(), person: person}
+	s.requests[key] = r
 }
 
 // requestFor is the request named key (requestKey), if any.
@@ -100,8 +105,9 @@ func (s *Service) requestFor(key string) (pullRequest, bool) {
 }
 
 // clearRequest forgets the requests of feed id once a pull that started at started is over, whatever it did (pulled, failed, waited
-// for NVD or the distribution's devices, was refused as too soon): a request made after that pull started stays for the next one. A
-// pull of the records by ID answers only a request for them; a whole pull answers both.
+// for NVD or the distribution's devices, was refused as too soon): a request made after that pull started stays for the next one, and
+// stays a person's only when a person made it after that start (the box asking while the pull a person asked for runs stays the
+// box's). A pull of the records by ID answers only a request for them; a whole pull answers both.
 func (s *Service) clearRequest(id string, started time.Time, urgentOnly bool) {
 	s.reqMu.Lock()
 	defer s.reqMu.Unlock()
@@ -110,8 +116,14 @@ func (s *Service) clearRequest(id string, started time.Time, urgentOnly bool) {
 		keys = append(keys, id)
 	}
 	for _, k := range keys {
-		if r, ok := s.requests[k]; ok && !r.at.After(started) {
+		r, ok := s.requests[k]
+		switch {
+		case !ok:
+		case !r.at.After(started):
 			delete(s.requests, k)
+		case !r.personAt.After(started):
+			r.personAt = time.Time{}
+			s.requests[k] = r
 		}
 	}
 }
@@ -343,7 +355,7 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candi
 		key := requestKey(r.ID, t.urgentOnly)
 		c := candidate{row: r, key: key, turn: t, rank: 100 + i}
 		req, asked := s.requestFor(key)
-		c.asked = asked && req.person
+		c.asked = asked && req.byPerson()
 		if at, pulled := run.done[key]; pulled {
 			switch {
 			case asked && req.at.After(at.start):

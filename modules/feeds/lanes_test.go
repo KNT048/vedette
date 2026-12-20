@@ -583,7 +583,29 @@ func TestLanes_TheBoxsOwnRequestWaitsBehindAWaitedResume(t *testing.T) {
 		t.Fatalf("a person asked: %s (resume %v), want %s", c.row.ID, c.resume, cveOrgFeedID)
 	}
 	e.svc.request(cveOrgFeedID, false) // the box asking again keeps the person's request
-	if r, _ := e.svc.requestFor(cveOrgFeedID); !r.person {
+	if r, _ := e.svc.requestFor(cveOrgFeedID); !r.byPerson() {
 		t.Fatal("the box's request replaced a person's")
+	}
+
+	// the pull answering the person starts; the box asks again while it runs: that request stays for the next pull as the box's own,
+	// so it does not jump the waited-for resume
+	started := e.clock()
+	e.setNow(started.Add(time.Minute))
+	e.svc.request(cveOrgFeedID, false)
+	e.svc.clearRequest(cveOrgFeedID, started, false)
+	r, asked := e.svc.requestFor(cveOrgFeedID)
+	if !asked || r.byPerson() {
+		t.Fatalf("the box's ask during the person's pull: asked %v, a person's %v", asked, r.byPerson())
+	}
+	run.done[cveOrgFeedID] = laneTurn{start: started, end: e.clock()}
+	if c := e.heavyPick(run); c.row.ID != recentFeedID || !c.resume {
+		t.Fatalf("after the person's pull: %s (resume %v), want the catch-up first", c.row.ID, c.resume)
+	}
+	// a person asking during a pull keeps the next pull a person's
+	e.setNow(started.Add(2 * time.Minute))
+	e.svc.personRequest(cveOrgFeedID)
+	e.svc.clearRequest(cveOrgFeedID, started, false)
+	if r, _ := e.svc.requestFor(cveOrgFeedID); !r.byPerson() {
+		t.Fatal("a person's ask made during the pull was not kept as one")
 	}
 }

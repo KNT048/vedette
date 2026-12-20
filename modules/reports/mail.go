@@ -165,7 +165,7 @@ func firstLine(f FirstThing) string {
 func FirstNote(f FirstThing) string {
 	var parts []string
 	if c := f.CauseFix; c != nil {
-		parts = append(parts, fmt.Sprintf("It is not known to fix %s, the reason it comes first: %s.", f.CVE, causeNeed(f.Fix, *c)))
+		parts = append(parts, fmt.Sprintf("It is not known to fix %s, the CVE it is ranked by: %s.", f.CVE, causeNeed(f.Fix, *c)))
 	}
 	if f.LineChange && f.Fix.Version != nil && f.Version != nil {
 		parts = append(parts, fmt.Sprintf("%s is on another release line than %s: check that this device can run it. If it cannot, protect it another way or plan to replace it.",

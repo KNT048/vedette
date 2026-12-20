@@ -109,3 +109,15 @@ func TestReportMailCoverageSaysAFeedIsNotNeeded(t *testing.T) {
 		t.Fatalf("feed rows %q", rows)
 	}
 }
+
+// The mail writes counts as the report page does, with a comma between thousands.
+func TestReportMailCountsHaveThousandsSeparators(t *testing.T) {
+	t.Parallel()
+	if got := reportPlural(1338, "finding", "findings"); got != "1,338 findings" {
+		t.Errorf("plural %q", got)
+	}
+	sec := reportCoverageSection(&reports.ReportCoverage{Devices: 1200, WithAgent: 1200}, time.UTC)
+	if want := "Devices: 1,200. With an agent: 1,200 of 1,200. Not added yet: 0."; sec.Paragraphs[0] != want {
+		t.Errorf("coverage line %q, want %q", sec.Paragraphs[0], want)
+	}
+}

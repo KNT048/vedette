@@ -278712,9 +278712,9 @@ type ReportsGetReportsDocumentOKCoverageFeedsItem struct {
 	ID       string      `json:"id"`
 	LastOkAt NilDateTime `json:"last_ok_at"`
 	Name     string      `json:"name"`
-	// True for a distribution feed no device needs now (the feed's state not_needed): not updated on
-	// purpose, never out of date, listed after the others; absent otherwise and in reports sent before it
-	// existed.
+	// True for a distribution feed no device needed at the feeds module's last check of what the devices
+	// run (the feed's state not_needed, as the Feeds page shows it): not updated on purpose, never out of
+	// date, listed after the others; absent otherwise and in reports sent before it existed.
 	NotNeeded OptBool `json:"not_needed"`
 	Stale     bool    `json:"stale"`
 }
@@ -285533,9 +285533,9 @@ type ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem struct {
 	ID       string      `json:"id"`
 	LastOkAt NilDateTime `json:"last_ok_at"`
 	Name     string      `json:"name"`
-	// True for a distribution feed no device needs now (the feed's state not_needed): not updated on
-	// purpose, never out of date, listed after the others; absent otherwise and in reports sent before it
-	// existed.
+	// True for a distribution feed no device needed at the feeds module's last check of what the devices
+	// run (the feed's state not_needed, as the Feeds page shows it): not updated on purpose, never out of
+	// date, listed after the others; absent otherwise and in reports sent before it existed.
 	NotNeeded OptBool `json:"not_needed"`
 	Stale     bool    `json:"stale"`
 }

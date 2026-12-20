@@ -228,7 +228,7 @@ export const ReportCoverage = z.object({
   cannot_check: z.number().int().min(1).optional().describe("Added devices Vedette can't check yet: matched, and nothing it knows of them has a version to match (Home's count, a hidden marker left out); absent when none and in reports sent before it existed"),
   sources: z.array(z.object({ id: z.enum(['sensor-passive', 'sensor-active', 'agent-intake', 'honeypot', 'logs', 'exposure', 'ids']).describe('The module that sees it (modules/reports coverageSources); each has its words in reports.json sr.source'), on: z.boolean() })),
   feeds: z.array(z.object({ id: slug.describe('The feed id: cisa-kev, vulncheck-kev, nvd, or a custom feed id'), name: z.string().max(80), last_ok_at: iso.nullable(), stale: z.boolean(),
-    not_needed: z.boolean().optional().describe('True for a distribution feed no device needs now (the feed\'s state not_needed): not updated on purpose, never out of date, listed after the others; absent otherwise and in reports sent before it existed') })),
+    not_needed: z.boolean().optional().describe('True for a distribution feed no device needed at the feeds module\'s last check of what the devices run (the feed\'s state not_needed, as the Feeds page shows it): not updated on purpose, never out of date, listed after the others; absent otherwise and in reports sent before it existed') })),
 })
 export const ReportDocument = z.object({
   definition_id: z.string(), title: z.string().max(120), generated_at: iso,

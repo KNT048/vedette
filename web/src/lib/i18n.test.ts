@@ -35,3 +35,14 @@ describe('numbers in sentences', () => {
     expect(i18n.t('findings:mitigate.watch', { ports: 3389 })).toBe('Vedette will tell you if port 3389 answers again.')
   })
 })
+
+describe('placeholder formats', () => {
+  // numberFormatter replaces i18next's built-in formatter: it knows `number` only, so a `{{d, datetime}}`, `, list`, `, currency` or
+  // `, number(…)` would print the raw value. Format such a value in code (lib/format) and pass the text instead.
+  it('every format a string names is `number`', () => {
+    const other = Object.entries(en).flatMap(([file, mod]) => strings(mod.default)
+      .flatMap(([k, s]) => [...s.matchAll(/\{\{-?\s*[\w.]+\s*,\s*([^}]*)\}\}/g)].map((m) => [file.split('/').pop(), k, m[1]!.trim()] as const)))
+      .filter(([, , f]) => f !== 'number')
+    expect(other.map(([f, k, fmt]) => `${f} ${k}: ${fmt}`)).toEqual([])
+  })
+})

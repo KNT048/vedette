@@ -8,6 +8,7 @@ import (
 
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/modules/findings"
+	"github.com/knt048/vedette/modules/notify"
 	"github.com/knt048/vedette/modules/notify/channel"
 	"github.com/knt048/vedette/modules/reports"
 )
@@ -148,8 +149,11 @@ func reportPlural(n int, one, many string) string {
 	if n == 1 {
 		return "1 " + one
 	}
-	return fmt.Sprintf("%d %s", n, many)
+	return reportNum(n) + " " + many
 }
+
+// reportNum is a count as the report page writes it, with a comma between thousands ("1,338").
+func reportNum(n int) string { return notify.GroupDigits(n) }
 
 // reportFindingRow is one finding of Still open or New: the same badge, reasons line and verification line as the finding page.
 func reportFindingRow(f reports.ReportFinding, loc *time.Location, withDevice bool) []string {
@@ -197,7 +201,7 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 		if len(s.OpenByStatus) > 0 {
 			t := channel.DocTable{Caption: "Open findings by status", Head: []string{"Status", "Findings"}}
 			for _, c := range s.OpenByStatus {
-				t.Rows = append(t.Rows, []string{reportStatus(c.Status), strconv.Itoa(c.N)})
+				t.Rows = append(t.Rows, []string{reportStatus(c.Status), reportNum(c.N)})
 			}
 			sec.Tables = append(sec.Tables, t)
 		}
@@ -256,7 +260,7 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 		for _, g := range o.Groups {
 			count := reportPlural(len(g.Items), "finding", "findings")
 			if g.Total > len(g.Items) { // the group's own total, as the page says it: a report lists 100 rows at most
-				count = fmt.Sprintf("%d of %s shown", len(g.Items), reportPlural(g.Total, "finding", "findings"))
+				count = fmt.Sprintf("%s of %s shown", reportNum(len(g.Items)), reportPlural(g.Total, "finding", "findings"))
 			}
 			t := channel.DocTable{Caption: g.Label + " · " + count, Head: reportFindingHead}
 			if !byDevice { // grouped by CVE: each row names its device
@@ -277,9 +281,9 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 		if nw.Total == 0 {
 			sec.Paragraphs = append(sec.Paragraphs, "No new finding in this period.")
 		} else {
-			line := reportPlural(nw.Total, "finding", "findings") + fmt.Sprintf(", %d still open", nw.Open)
+			line := reportPlural(nw.Total, "finding", "findings") + fmt.Sprintf(", %s still open", reportNum(nw.Open))
 			if len(nw.Items) < nw.Total {
-				line += fmt.Sprintf("; %d listed", len(nw.Items))
+				line += fmt.Sprintf("; %s listed", reportNum(len(nw.Items)))
 			}
 			sec.Paragraphs = append(sec.Paragraphs, line+".")
 		}
@@ -346,9 +350,9 @@ func reportExposureSection(x *reports.ReportExposure, loc *time.Location) channe
 		}
 		var issues []string
 		for _, is := range t.Issues {
-			line := fmt.Sprintf("%d %s (%s)", is.Open, is.Severity, is.Engine)
+			line := fmt.Sprintf("%s %s (%s)", reportNum(is.Open), is.Severity, is.Engine)
 			if is.New > 0 {
-				line += fmt.Sprintf(", %d new", is.New)
+				line += fmt.Sprintf(", %s new", reportNum(is.New))
 			}
 			issues = append(issues, line)
 		}
@@ -398,7 +402,7 @@ func reportDetectionsSection(x *reports.ReportDetections, loc *time.Location) ch
 	}
 	kinds := channel.DocTable{Head: []string{"What", "Times", "Last"}}
 	for _, k := range x.ByKind {
-		kinds.Rows = append(kinds.Rows, []string{reportKind(k.Kind), strconv.Itoa(k.N), reportDay(k.LastAt, loc)})
+		kinds.Rows = append(kinds.Rows, []string{reportKind(k.Kind), reportNum(k.N), reportDay(k.LastAt, loc)})
 	}
 	sec.Tables = append(sec.Tables, kinds)
 	if len(x.Top) > 0 {
@@ -409,7 +413,7 @@ func reportDetectionsSection(x *reports.ReportDetections, loc *time.Location) ch
 				dev = reportDevice(*t.Device)
 			}
 			if t.DeviceCount > 1 { // one device's name would read as the only one
-				dev = fmt.Sprintf("%d devices", t.DeviceCount)
+				dev = reportNum(t.DeviceCount) + " devices"
 			}
 			top.Rows = append(top.Rows, []string{reportKind(t.Kind) + ": " + t.Title, t.Severity, dev, reportDay(t.At, loc)})
 		}
@@ -423,7 +427,7 @@ var reportSource = map[string]string{"sensor-passive": "Network listening", "sen
 
 func reportCoverageSection(c *reports.ReportCoverage, loc *time.Location) channel.DocSection {
 	sec := channel.DocSection{Title: "Coverage"}
-	sec.Paragraphs = append(sec.Paragraphs, fmt.Sprintf("Devices: %d. With an agent: %d of %d. Not added yet: %d.", c.Devices, c.WithAgent, c.Devices, c.NotAdded))
+	sec.Paragraphs = append(sec.Paragraphs, fmt.Sprintf("Devices: %s. With an agent: %s of %s. Not added yet: %s.", reportNum(c.Devices), reportNum(c.WithAgent), reportNum(c.Devices), reportNum(c.NotAdded)))
 	if no := c.Devices - c.WithAgent; no > 0 {
 		sec.Paragraphs = append(sec.Paragraphs, reportPlural(no, "device has no agent: Vedette knows its software only from scans.",
 			"devices have no agent: Vedette knows their software only from scans."))

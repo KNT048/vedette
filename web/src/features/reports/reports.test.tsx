@@ -84,7 +84,7 @@ describe('reports: the security report (S-REP-1)', () => {
     expect(rows[1]).not.toHaveTextContent(/Fixed in/)
     const notes = within(doc).getByRole('list', { name: 'Notes on the fixes to do first' })
     expect(within(notes).getAllByRole('listitem')).toHaveLength(1)
-    expect(notes).toHaveTextContent('1. It is not known to fix CVE-2020-1631, the reason it comes first: it is fixed in 15.1R7-S11. 23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it.')
+    expect(notes).toHaveTextContent('1. It is not known to fix CVE-2020-1631, the CVE it is ranked by: it is fixed in 15.1R7-S11. 23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it.')
   })
 
   it('a box that began keeping findings in the period says so instead of "N more than at the start"', async () => {

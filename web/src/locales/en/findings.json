@@ -586,8 +586,8 @@
       "endOfLife": "End of life",
       "noPackage": "No fixed package yet"
     },
-    "causeNotFixed": "It is not known to fix {{cve}}, the reason it comes first: {{need}}.",
-    "causeNotFixedBare": "It is not known to fix {{cve}}, the reason it comes first.",
+    "causeNotFixed": "It is not known to fix {{cve}}, the CVE it is ranked by: {{need}}.",
+    "causeNotFixedBare": "It is not known to fix {{cve}}, the CVE it is ranked by.",
     "lineChange": "{{to}} is on another release line than {{from}}: check that this device can run it. If it cannot, protect it another way or plan to replace it.",
     "otherLine": "another release line",
     "causeRest": "its most urgent CVE is not known to be fixed by this update",

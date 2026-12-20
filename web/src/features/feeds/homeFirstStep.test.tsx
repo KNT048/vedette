@@ -34,7 +34,7 @@ describe('home headline when the step does not fix its cause', () => {
     junosFirst(fix('15.1R7-S7'), true)
     renderApp('/')
     const summary = await screen.findByText(/^Do this first\./)
-    expect(summary.textContent).toContain('It is not known to fix CVE-2020-1631, the reason it comes first: it is fixed in 15.1R7-S7.')
+    expect(summary.textContent).toContain('It is not known to fix CVE-2020-1631, the CVE it is ranked by: it is fixed in 15.1R7-S7.')
     expect(summary.textContent).toContain('23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it.')
     expect(summary.textContent).not.toMatch(/\. [a-z]/) // every sentence starts with a capital
     expect(summary.textContent).not.toContain('is installed now') // the line notice already names the installed version
@@ -44,7 +44,7 @@ describe('home headline when the step does not fix its cause', () => {
     junosFirst(fix(null, 'unknown'), false)
     renderApp('/')
     const summary = await screen.findByText(/^Do this first\./)
-    expect(summary.textContent).toContain('It is not known to fix CVE-2020-1631, the reason it comes first: no fixed release is named for it (see the vendor advisory).')
+    expect(summary.textContent).toContain('It is not known to fix CVE-2020-1631, the CVE it is ranked by: no fixed release is named for it (see the vendor advisory).')
     expect(summary.textContent).toContain('Version 15.1R7.9 is installed now.')
     expect(summary.textContent).not.toContain('another release line')
   })
@@ -66,6 +66,6 @@ describe('Home After that, a step that does not fix its cause', () => {
     expect(row).toHaveTextContent(/15\.1R7\.9 installed · CVE-2020-1631 · No fixed release named/)
     await userEvent.click(row)
     const notes = within(after).getByRole('group')
-    expect(notes).toHaveTextContent('It is not known to fix CVE-2020-1631, the reason it comes first: no fixed release is named for it (see the vendor advisory). 23.2R2-S7.7 is on another release line than 15.1R7.9')
+    expect(notes).toHaveTextContent('It is not known to fix CVE-2020-1631, the CVE it is ranked by: no fixed release is named for it (see the vendor advisory). 23.2R2-S7.7 is on another release line than 15.1R7.9')
   })
 })

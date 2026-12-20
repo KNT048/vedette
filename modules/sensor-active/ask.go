@@ -452,10 +452,13 @@ type AskFact struct {
 	NextAt time.Time
 }
 
-// AskOf reads a device's printer-read state: waiting before the first answer (and while the first questions fail, until the third),
-// working when its last answer stated a firmware version, no_version when it answered without one, not_on_link when the last question
-// was not sent because the address is not on the worker's own networks, not_answering when the last question failed after it once
-// answered or three times in a row. Whether the inventory lets it be asked at all is the inventory's row (AskPolicy), not this.
+// AskOf reads a device's printer-read state: waiting before the first question went out (never asked, or not sent because another card
+// holds the address, until the third time), working when its last answer stated a firmware version, no_version when it answered without
+// one or with an answer no version can be read from (askAnsweredUnreadable: a sign-in, no IPP there), not_on_link when the last
+// question was not sent because the address is not on the worker's own networks, not_answering when the last question went out and
+// got no answer (a timeout, a refused connection, another error), the first one too: a printer that was asked never reads "not read yet" as if it had
+// not been. While a question is in flight (askInFlight) the row says what it said before the question, with no next time. Whether the
+// inventory lets it be asked at all is the inventory's row (AskPolicy), not this.
 func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
 	var outcome, answered, firmware, lastAt, nextAt sql.NullString
 	var fails int
@@ -474,17 +477,72 @@ func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
 	if outcome.String != sensorlink.IPPOffLink { // never sent while its address is off the worker's networks: no time to promise
 		f.NextAt = s.askNext(ctx, lastAt, nextAt)
 	}
-	switch {
-	case outcome.String == sensorlink.IPPOK:
-		f.State = "working"
-	case outcome.String == sensorlink.IPPNoFirmware || outcome.String == sensorlink.IPPAmbiguous:
-		f.State = "no_version"
-	case outcome.String == sensorlink.IPPOffLink: // never sent: the printer is not on a network of the worker's own cards
-		f.State = "not_on_link"
-	case !outcome.Valid || (!answered.Valid && fails < askMaxFails):
-		f.State = "waiting"
-	default:
-		f.State = "not_answering"
+	if flying, prev := s.askInFlight(ctx, id, lastAt); flying {
+		// the provisional failure ippJob wrote is no outcome yet: the state of the question before it (its probe row's result; the
+		// provisional write counted this question as a failure), no time to promise
+		f.NextAt = time.Time{}
+		f.State = askStateOf(prev, answered.Valid, max(fails-1, 0))
+		return f, nil
 	}
+	f.State = askStateOf(sql.NullString{String: outcome.String, Valid: outcome.Valid}, answered.Valid, fails)
 	return f, nil
+}
+
+// askStateOf is the state of a printer read whose last question ended with outcome (invalid: none went out yet), answered once or not,
+// after fails failures in a row.
+func askStateOf(outcome sql.NullString, answered bool, fails int) string {
+	switch o := outcome.String; {
+	case o == sensorlink.IPPOK:
+		return "working"
+	case o == sensorlink.IPPNoFirmware || o == sensorlink.IPPAmbiguous || askAnsweredUnreadable(o):
+		return "no_version" // it answered: with no version, or an answer the box cannot read one from (a sign-in, no IPP there)
+	case o == sensorlink.IPPOffLink: // never sent: the printer is not on a network of the worker's own cards
+		return "not_on_link"
+	case !outcome.Valid, o == sensorlink.IPPMACMoved && !answered && fails < askMaxFails: // never sent yet
+		return "waiting"
+	}
+	return "not_answering" // it was asked and did not answer (a timeout, the connection refused, any other error)
+}
+
+// askAnsweredUnreadable says the printer answered the question with something other than an IPP answer the box reads a version from:
+// it wants a sign-in, has no IPP printer at the standard path, answered another HTTP status or a redirect, or an answer that is no
+// IPP, an IPP error, too big or unreadable (no_version, grey). Only no answer at all (a timeout, a refused connection, any other error)
+// is not_answering.
+func askAnsweredUnreadable(o string) bool {
+	switch o {
+	case sensorlink.IPPAuth, sensorlink.IPPNotFound, sensorlink.IPPHTTPStatus, sensorlink.IPPRedirect, sensorlink.IPPNotIPP,
+		sensorlink.IPPStatus, sensorlink.IPPTooBig, sensorlink.IPPParse:
+		return true
+	}
+	return false
+}
+
+// askInFlight says the question asked device id at lastAt is still with the worker: the probe row of that time and the device's address
+// says started and the job's time is not over (a row a restart left started is not in flight once that time has passed). prev is the
+// outcome of the question before it, from the device's previous probe row at that address (invalid: none went out before). A device
+// whose address changed during the flight reads its provisional outcome until the answer lands (at most the job's time).
+func (s *Service) askInFlight(ctx context.Context, id string, lastAt sql.NullString) (bool, sql.NullString) {
+	last, err := time.Parse(time.RFC3339Nano, lastAt.String)
+	if !lastAt.Valid || err != nil || s.clock().Sub(last) > askJobBudget+30*time.Second {
+		return false, sql.NullString{}
+	}
+	a, err := s.inv.Asset(ctx, id)
+	if err != nil || !a.IP.IsValid() {
+		return false, sql.NullString{}
+	}
+	var n int
+	err = s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM sa_probe WHERE shape = 'ipp' AND time = ? AND targets = ? AND result = 'started'`,
+		lastAt.String, a.IP.String()).Scan(&n)
+	if err != nil || n == 0 {
+		return false, sql.NullString{}
+	}
+	var prev string
+	// a probe row's result is the outcome, then " (ipps)", " (card … learned)" or ": " and the error; a job no worker took is "not sent"
+	err = s.db.Reader().QueryRowContext(ctx, `SELECT result FROM sa_probe WHERE shape = 'ipp' AND targets = ? AND time < ? AND result <> 'started'
+		AND result NOT LIKE 'not sent%' ORDER BY time DESC LIMIT 1`, a.IP.String(), lastAt.String).Scan(&prev)
+	words := strings.FieldsFunc(prev, func(r rune) bool { return r == ' ' || r == ':' })
+	if err != nil || len(words) == 0 {
+		return true, sql.NullString{}
+	}
+	return true, sql.NullString{String: words[0], Valid: true}
 }

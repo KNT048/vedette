@@ -79,11 +79,15 @@ type ippReader struct {
 	answers map[string]sensorlink.IPPAnswer
 	ready   bool
 	err     error
+	during  func() // runs while the job is with the worker, before its answers
 }
 
 func (r *ippReader) IPPReady() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.ready }
 
 func (r *ippReader) RunIPP(_ context.Context, job sensorlink.IPPJob) ([]sensorlink.IPPAnswer, error) {
+	if r.during != nil {
+		r.during()
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.jobs = append(r.jobs, job)
@@ -126,9 +130,12 @@ func newAskEnv(t *testing.T, n int) *askEnv {
 	t.Helper()
 	e := &askEnv{env: bareEnv(t, fakeOpts{}), now: time.Date(2026, 12, 19, 14, 0, 0, 0, time.UTC), discovery: true}
 	e.inv = &askInv{fakeInv: e.env.inv, dec: map[string]sa.UPnPDecision{}}
+	e.inv.fakeInv.mu.Lock()
 	for i := range n {
 		e.inv.cands = append(e.inv.cands, printer(i))
+		e.inv.assets[printer(i).ID] = printer(i).IP // the address the inventory knows (askInFlight)
 	}
+	e.inv.fakeInv.mu.Unlock()
 	e.rd = &ippReader{ready: true, answers: map[string]sensorlink.IPPAnswer{
 		printer(0).IP.String(): {Outcome: sensorlink.IPPOK, Maker: "Brother", Model: "DCP-T720DW", Firmware: "1.23:7FC5"},
 	}}
@@ -189,7 +196,7 @@ func TestAskObservationsOnlyOnOK(t *testing.T) {
 	if err != nil || f.State != "working" || f.Said != "1.23:7FC5" || f.AnsweredAt.IsZero() {
 		t.Fatalf("%v %+v", err, f)
 	}
-	if f, _ := e.svc.AskOf(e.ctx(), "p-01"); f.State != "waiting" { // a first timeout: not "not answering" yet
+	if f, _ := e.svc.AskOf(e.ctx(), "p-01"); f.State != "not_answering" { // asked and no answer: never "not read yet"
 		t.Fatalf("%+v", f)
 	}
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.ask_read'`); n != 1 {
@@ -532,6 +539,106 @@ func TestAskHandAddedPrinterLearnsItsCard(t *testing.T) {
 		e.round()
 		if jobs := e.rd.sent(); len(jobs) != 2 || jobs[1].Targets[0] != (sensorlink.IPPTarget{IP: hand.IP.String(), MAC: card}) {
 			t.Fatalf("the next read: %+v", jobs)
+		}
+	}
+}
+
+// A printer the box asked that gave no answer says so from the first question on, with its next read a day later; while the question is
+// with the worker the row still says what it said before (not read yet, not answering, or the firmware it stated), with no next time; a question that
+// was not sent (another card holds the address) is not an ask.
+func TestAskAPrinterAskedWithoutAnswerSaysSo(t *testing.T) {
+	t.Parallel()
+	e := newAskEnv(t, 2)
+	var during []sa.AskFact
+	e.rd.during = func() {
+		for _, id := range []string{"p-00", "p-01"} {
+			f, err := e.svc.AskOf(e.ctx(), id)
+			if err != nil {
+				t.Error(err)
+			}
+			during = append(during, f)
+		}
+	}
+	e.round()
+	for i, f := range during {
+		if f.State != "waiting" || !f.NextAt.IsZero() {
+			t.Errorf("printer %d during its first question: %+v, want not read yet with no next time", i, f)
+		}
+	}
+	e.nowMu.Lock()
+	first := e.now
+	e.nowMu.Unlock()
+	if f, _ := e.svc.AskOf(e.ctx(), "p-01"); f.State != "not_answering" || !f.NextAt.Equal(first.Add(24*time.Hour)) {
+		t.Fatalf("a printer that did not answer its first question: %+v, want not answering, next read a day later", f)
+	}
+	e.tick(24 * time.Hour)
+	during = nil
+	e.round()
+	if len(during) != 2 || during[0].State != "working" || during[1].State != "not_answering" || !during[0].NextAt.IsZero() || !during[1].NextAt.IsZero() {
+		t.Errorf("during the second questions: %+v, want the first printer still working and the other one still not answering, no next time", during)
+	}
+	e.tick(10 * time.Minute) // a row the job left started is no question in flight once the job's time is over
+	if err := e.db.Write(e.ctx(), func(tx dbTx) error {
+		_, err := tx.ExecContext(e.ctx(), `UPDATE sa_probe SET result = 'started' WHERE shape = 'ipp'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := e.svc.AskOf(e.ctx(), "p-01"); f.State != "not_answering" {
+		t.Errorf("a started row after the job's time: %+v, want not answering", f)
+	}
+	if err := e.db.Write(e.ctx(), func(tx dbTx) error {
+		_, err := tx.ExecContext(e.ctx(), `UPDATE sa_ask SET outcome = 'mac_moved', failures = 1, answered_at = NULL WHERE asset_id = 'p-01'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := e.svc.AskOf(e.ctx(), "p-01"); f.State != "waiting" {
+		t.Errorf("a question not sent: %+v, want not read yet", f)
+	}
+}
+
+// A printer that answered the question with something no version can be read from (it wants a sign-in, it has no IPP printer at the
+// standard path, an answer that is no IPP) reads no_version from its first question, never "not answering"; only no answer at all (a
+// timeout, a refused connection, another error) is not_answering.
+func TestAskAnAnswerWithoutAVersionIsNotNotAnswering(t *testing.T) {
+	t.Parallel()
+	outcomes := []string{sensorlink.IPPAuth, sensorlink.IPPNotFound, sensorlink.IPPNotIPP, sensorlink.IPPTimeout, sensorlink.IPPRefused, sensorlink.IPPError}
+	e := newAskEnv(t, len(outcomes))
+	e.rd.answers = map[string]sensorlink.IPPAnswer{}
+	for i, o := range outcomes {
+		e.rd.answers[printer(i).IP.String()] = sensorlink.IPPAnswer{Outcome: o}
+	}
+	e.round()
+	for i, o := range outcomes {
+		want := "no_version"
+		if o == sensorlink.IPPTimeout || o == sensorlink.IPPRefused || o == sensorlink.IPPError {
+			want = "not_answering"
+		}
+		if f, _ := e.svc.AskOf(e.ctx(), printer(i).ID); f.State != want || f.NextAt.IsZero() {
+			t.Errorf("%s: %+v, want %s with a next read", o, f, want)
+		}
+	}
+	// while the next day's questions are with the worker, each row keeps its state (grey stays grey, red stays red)
+	var during []sa.AskFact
+	e.rd.during = func() {
+		for i := range outcomes {
+			f, _ := e.svc.AskOf(e.ctx(), printer(i).ID)
+			during = append(during, f)
+		}
+	}
+	e.tick(24*time.Hour + time.Minute)
+	e.round()
+	if len(during) != len(outcomes) {
+		t.Fatalf("%d rows read during the questions", len(during))
+	}
+	for i, o := range outcomes {
+		want := "no_version"
+		if o == sensorlink.IPPTimeout || o == sensorlink.IPPRefused || o == sensorlink.IPPError {
+			want = "not_answering"
+		}
+		if f := during[i]; f.State != want || !f.NextAt.IsZero() {
+			t.Errorf("%s during the next question: %+v, want %s with no next time", o, f, want)
 		}
 	}
 }

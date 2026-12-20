@@ -948,7 +948,7 @@ func (s *Service) nameLastProfile(entry *ActivityEntry, res CallResult) {
 }
 
 // toolsRefused reports whether every request that was sent was refused by the provider as a bad request: what a profile that does not
-// take tools answers (provider.ErrRequest), and nothing else did.
+// take tools answers (provider.ErrRequest, but never a content filter's refusal: provider.ErrContentRefused), and nothing else did.
 func toolsRefused(res CallResult) bool {
 	sent := 0
 	for _, a := range res.Attempts {
@@ -956,7 +956,7 @@ func toolsRefused(res CallResult) bool {
 			continue
 		}
 		sent++
-		if !errors.Is(a.Err, provider.ErrRequest) {
+		if !errors.Is(a.Err, provider.ErrRequest) || errors.Is(a.Err, provider.ErrContentRefused) { // a content filter's refusal is not about tools
 			return false
 		}
 	}

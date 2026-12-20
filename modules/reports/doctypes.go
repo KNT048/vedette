@@ -201,9 +201,12 @@ type ReportSummary struct {
 	// Mitigated: findings a person marked mitigated in the period. A mitigation is not a close (findings M-3c): the flaw is still there,
 	// so they are not in Handled, and open_now = open_before + new - handled - mitigated + reopened. StillMitigated: findings
 	// mitigated at the end of the period, still affected (Still open lists them apart). Both absent when none.
-	Mitigated      int          `json:"mitigated,omitempty"`
-	StillMitigated int          `json:"still_mitigated,omitempty"`
-	First          []FirstThing `json:"first"`
+	Mitigated      int `json:"mitigated,omitempty"`
+	StillMitigated int `json:"still_mitigated,omitempty"`
+	// KeptSince: when this box began keeping findings, set only when that is inside the period (nothing was kept before it, so
+	// open_before is 0 and every finding counts as new). Absent otherwise, and in documents sent before it existed.
+	KeptSince *string      `json:"kept_since,omitempty"`
+	First     []FirstThing `json:"first"`
 }
 
 // HandledTotal is how many findings were handled one way.

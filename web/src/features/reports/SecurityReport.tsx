@@ -120,7 +120,8 @@ function Summary({ s, handled, charts }: { s: ReportSummary; handled?: ReportHan
     return r ? [{ key: st, label: label(st), value: r.n, tone: LAYER_TONE[st] }] : []
   })
   // How the open findings moved is said once, by the figures: open now (against the start, and how many opened again), new, handled.
-  const change = [delta > 0 ? t('sr.kpi.up', { count: delta }) : delta < 0 ? t('sr.kpi.down', { count: -delta }) : t('sr.kpi.same'),
+  // A box that began keeping findings in the period had none before: "4,598 more than at the start" would read as a week of new flaws.
+  const change = [s.kept_since ? t('sr.kpi.began', { day: fmtDate(s.kept_since) }) : delta > 0 ? t('sr.kpi.up', { count: delta }) : delta < 0 ? t('sr.kpi.down', { count: -delta }) : t('sr.kpi.same'),
     s.reopened ? t('sr.kpi.reopened', { count: s.reopened }) : null].filter(Boolean).join(' · ')
   return (
     <ReportSection k="summary">

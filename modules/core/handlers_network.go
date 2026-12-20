@@ -1018,7 +1018,7 @@ func errNotManaged(u *api.NetUnmanaged) *apierr.Error {
 	case u.Reason == api.NetUnmanagedNetworkManager:
 		where = "by NetworkManager"
 	case u.Reason == api.NetUnmanagedLeft:
-		return apierr.New(409, CodeNetBackendUnsupported, "This machine is marked as a test machine (/etc/vedette-leave-network), so Vedette does not change its management card, its DNS servers or its network file. Time servers and the Box address are still set here.")
+		return apierr.New(409, CodeNetBackendUnsupported, "This machine carries /etc/vedette-leave-network, so Vedette keeps its network as it is: it does not change its management card, its DNS servers or Vedette's own network file. The time servers and the Box address are still set here.")
 	}
 	return apierr.New(409, CodeNetBackendUnsupported, "This box's network is set "+where+", not by Vedette, so Vedette shows it and does not change it. Change it there.")
 }

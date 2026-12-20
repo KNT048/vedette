@@ -117,6 +117,23 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(screen.queryByRole('img', { name: /^Open findings over/ })).toBeNull()
   })
 
+  it('a box that began inside the 30 days counts from its start, when it held none: "+4,597", as that week\'s report says', async () => {
+    const { overview } = await import('@/features/findings/modelMocks')
+    const { dayOf } = await import('@/lib/format')
+    server.use(http.get('*/api/v1/findings/overview', () => {
+      const v = overview()
+      const n = v.trend.length
+      // the box began 4 days before the answer: 2,276 open at the end of its first day, 4,597 now
+      const [y, m, d] = dayOf(v.generated_at).split('-').map(Number) as [number, number, number]
+      const start = new Date(Date.UTC(y, m - 1, d - 4)).toISOString().slice(0, 10)
+      const counts = [2276, 2562, 4551, 4597, 4597]
+      return HttpResponse.json({ ...v, trend: v.trend.map((_, i) => (i < n - 5 ? 0 : counts[i - (n - 5)]!)), trend_start: start })
+    }))
+    renderApp('/')
+    expect(await screen.findByText(/^\+4,597 since \d{1,2} [A-Z][a-z]{2,3}$/)).toHaveAttribute('title', expect.stringMatching(/when this box began keeping findings$/))
+    expect(screen.queryByText(/^\+2,321 since/)).toBeNull()
+  })
+
   it('the devices count counts the box: 3 findings on the box are on 1 device, never on 0 devices', async () => {
     const { overview } = await import('@/features/findings/modelMocks')
     server.use(http.get('*/api/v1/findings/overview', () => {

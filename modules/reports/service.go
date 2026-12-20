@@ -129,6 +129,12 @@ func (s *Service) document(ctx context.Context, def Definition) (Document, error
 		if in.findings, err = s.cfg.Views.Views(ctx); err != nil {
 			return Document{}, fmt.Errorf("reports: reading findings: %w", err)
 		}
+		// the day the box began keeping findings, as Home's trend reads it: a period that starts before it counts everything as new
+		if since, err := s.cfg.DB.ModuleSince(ctx, "findings"); err == nil {
+			in.keptSince = since
+		} else {
+			s.cfg.Log.WarnContext(ctx, "reports: when findings began could not be read", "error", err)
+		}
 		in.reasons = func(ids []string) map[string][]Reason {
 			rs, err := s.cfg.Views.Reasons(ctx, ids)
 			if err != nil { // the status stands on the stored layer; only the reasons line is missing

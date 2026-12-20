@@ -170,6 +170,7 @@ export const ReportSummary = z.object({
   reopened: z.number().int().optional().describe('Findings open at the end that opened again in the period after a handling; absent when none and in reports sent before it existed'),
   mitigated: z.number().int().optional().describe('Findings a person marked mitigated in the period: a measure blocks the attack, the flaw is still there, so they are never counted as handled; absent when none and in reports sent before it existed'),
   still_mitigated: z.number().int().optional().describe('Findings mitigated at the end of the period, still affected (open.mitigated lists them); absent when none'),
+  kept_since: iso.optional().describe('When this box began keeping findings, only when that is inside the period: nothing was kept before it, so open_before is 0 and every finding counts as new. Absent otherwise, and in reports sent before it existed'),
   first: z.array(z.object({
     status: OpenStatus, cve: z.string(), finding_id: z.string().describe('Its most urgent finding'), product: z.string().max(200),
     severity: CveSeverity.nullable(), fix: Fix, devices: z.array(DeviceRef).max(3), device_count: z.number().int(), finding_count: z.number().int(),

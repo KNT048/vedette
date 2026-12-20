@@ -288,6 +288,13 @@ func (e *Engine) bound(a netip.Addr, m mac, now time.Time) bool {
 	return ok && b.m == m && ns-b.at < int64(bindTTL) && (b.conflict == 0 || ns-b.conflict >= int64(bindTTL))
 }
 
+// heldByOther says on-link address a was last heard, within the TTL, from a MAC other than m (an ARP sender, a DHCP ACK): a frame
+// of m from a speaks for another machine. An address never bound says nothing either way.
+func (e *Engine) heldByOther(a netip.Addr, m mac, now time.Time) bool {
+	b, ok := e.binds[a.Unmap()]
+	return ok && b.m != m && now.UnixNano()-b.at < int64(bindTTL)
+}
+
 // spendParse takes one parse of this second's budget.
 func (e *Engine) spendParse(now time.Time) bool {
 	if s := now.Unix(); s != e.hdrSec {

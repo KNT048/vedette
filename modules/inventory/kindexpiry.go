@@ -31,7 +31,8 @@ var errStaysCareful = errors.New("inventory: the expired type keeps the device c
 // expired row and its type. Silence counts only
 // while the passive sensor listens: the pass is skipped unless the sensor-passive module is on and its newest report is less than
 // sensorListening old. One transaction per device, with an audit row when its type changed and inventory.asset.updated when
-// anything of it did. A normal job, not housekeeping: while the inventory is off nothing is heard.
+// anything of it did. A normal job, not housekeeping: while the inventory is off nothing is heard. It then deletes the browse names a
+// switch or router passed on from a computer's announcements (dropRelayedNames, INV-72).
 func (s *Service) PrunePassiveKinds(ctx context.Context) error {
 	now := s.clock().UTC()
 	listening, err := s.passiveListening(ctx, now)
@@ -66,7 +67,7 @@ func (s *Service) PrunePassiveKinds(ctx context.Context) error {
 	if kept > 0 {
 		s.log.InfoContext(ctx, "inventory: expired announced types kept: the type behind them would scan the device less carefully", "devices", kept)
 	}
-	return nil
+	return s.dropRelayedNames(ctx) // and the browse names a relay passed on (INV-72)
 }
 
 // expiredKindDevices are the devices with a passive type observation heard before cut.

@@ -458,7 +458,7 @@ func TestOldTier_FillReadsTheListForTheDevicesProducts(t *testing.T) {
 	read := func() {
 		t.Helper()
 		run := &recordRun{src: src, tl: newTally()}
-		if err := e.svc.readArchive(ctx, run, path, oldNow.Truncate(24*time.Hour), oldNow, false); err != nil {
+		if err := e.svc.readArchive(ctx, run, path, oldNow.Truncate(24*time.Hour), oldNow, false, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -605,7 +605,7 @@ func TestOldTier_ARecordOlderThanTheWindowIsReadOnlyByAFill(t *testing.T) {
 	read := func() *recordRun {
 		t.Helper()
 		run := &recordRun{src: src, tl: newTally()}
-		if err := e.svc.readArchive(ctx, run, path, oldNow.Truncate(24*time.Hour), oldNow, false); err != nil {
+		if err := e.svc.readArchive(ctx, run, path, oldNow.Truncate(24*time.Hour), oldNow, false, nil); err != nil {
 			t.Fatal(err)
 		}
 		return run

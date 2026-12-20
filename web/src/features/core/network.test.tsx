@@ -538,7 +538,10 @@ describe('box network: what the host can refuse', () => {
     await open()
     const note = screen.getByTestId('network-managed')
     expect(note).toHaveTextContent('Network kept as it is')
-    expect(note).toHaveTextContent('This machine carries /etc/vedette-leave-network')
+    // plain words in the text; the marker file's path only in the details an administrator opens to undo it
+    expect(note).toHaveTextContent('An administrator set this machine so that Vedette leaves its network as it is')
+    expect(within(note).getByText(/^An administrator set this machine/)).not.toHaveTextContent('/etc/vedette-leave-network')
+    expect(within(note).getByRole('button', { name: 'About Network kept as it is' })).toHaveAccessibleDescription(/The setting is the file \/etc\/vedette-leave-network on this machine/)
     expect(note).toHaveTextContent('and so is the mirror (SPAN) port unless Vedette\'s own network file sets it')
     const r = await call('PUT', '/management', { mode: 'dhcp', confirm: true })
     expect(r.status).toBe(409)

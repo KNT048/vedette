@@ -146,3 +146,37 @@ func TestDataLoadState_GivesUpAndNamesTheSource(t *testing.T) {
 		t.Fatalf("seven hours in: %+v, want gave up on cve-org", l)
 	}
 }
+
+// The give-up list stays live after the first load: an update of a box installed hours before found nvd-recent known for seven hours
+// with no pull ended, gave it up and wrote the "loaded" row; five minutes later its pull ended. From then on no device names it as
+// missing, though the row stays (the box never waits again). A given-up source a person turns off is not named either; one still
+// failing is.
+func TestDataLoadState_GivenUpSourceThatLoadsLaterIsNoLongerNamed(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	at := store.FormatTS(epoch0.Add(2 * time.Minute))
+	sqlDo(t, db, `UPDATE feeds_source SET last_success = ?1 WHERE id IN ('cisa-kev', 'nvd-kev', 'cve-org')`, at)
+	start := epoch0.Add(6*time.Hour + 57*time.Minute) // the updated release starts: nvd-recent known for 6 h 57 min, nothing loaded
+	if l := loadState(t, s, start); !l.Ready() || !slices.Equal(l.GaveUp, []string{"nvd-recent"}) {
+		t.Fatalf("at the update's start: %+v, want ready with nvd-recent given up", l)
+	}
+	sqlDo(t, db, `UPDATE feeds_source SET last_success = ?1 WHERE id = 'nvd-recent'`, store.FormatTS(start.Add(5*time.Minute)))
+	later := start.Add(time.Hour)
+	if l := loadState(t, s, later); !l.Ready() || len(l.GaveUp) != 0 {
+		t.Fatalf("nvd-recent's pull ended after the give-up: %+v, want ready, nothing named", l)
+	}
+	var n int
+	if err := db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM feeds_data_loaded`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("the loaded row: %d %v, want kept", n, err)
+	}
+	// its pull state reset again: still loaded, nvd-recent named again as missing from the data
+	sqlDo(t, db, `UPDATE feeds_source SET last_success = NULL WHERE id = 'nvd-recent'`)
+	if l := loadState(t, s, later); !l.Ready() || !slices.Equal(l.GaveUp, []string{"nvd-recent"}) {
+		t.Fatalf("pull state reset: %+v, want ready with nvd-recent named", l)
+	}
+	// turned off by a person: no longer part of the data, so not named
+	sqlDo(t, db, `UPDATE feeds_source SET enabled = 0 WHERE id = 'nvd-recent'`)
+	if l := loadState(t, s, later); !l.Ready() || len(l.GaveUp) != 0 {
+		t.Fatalf("given-up source turned off: %+v, want ready, nothing named", l)
+	}
+}

@@ -19,7 +19,13 @@ entries first). The CVE Program's whole list, which brings every other record an
 findings later. Nothing waits for it.
 
 The box stops waiting for a source that failed 5 pulls in a row, or that gave nothing 6 hours after the box first knew it. Such a
-source is named in the device's check (`missing_data`).
+source is named in the device's check (`missing_data`) until it ends a pull or a person turns it off: the list is read live on every
+check, while the fact that the data loaded once stays.
+
+A release that changes the CVE record reader (`recordReader`) makes the box read every stored record again once, from the copies it
+keeps (usually no download: only records without a usable copy make it read the whole list again; about 130,000 records, about 5 to 6 minutes on 2 CPU threads, split across pulls). It is not a first load:
+nothing waits for it, and matching goes on with the rows stored so far. Keep it whole (feeds INV-68): ranges an older reader stored
+can be wrong, and guessing which records a new rule changes leaves some of them wrong.
 
 A box updated from an earlier release counts as loaded at once when it has held the CISA list and the `nvd-kev` records for more
 than a day. Once the data has loaded, a row in `feeds_data_loaded` records it for good. A source switched on later, a reset pull

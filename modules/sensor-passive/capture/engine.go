@@ -35,8 +35,8 @@ const (
 	ConfMDNSKind    = 0.5 // mDNS service type that only one kind of device advertises
 	ConfSSDPKind    = 0.5 // SSDP device type InternetGatewayDevice
 	ConfMDNSIotKind = 0.3
-	ConfBrowseName  = 0.4 // the server name of a Windows browse announcement: a NetBIOS name, cut to 15 characters
-	ConfBrowseOS    = 0.4 // "Microsoft Windows" from a browse announcement's server type: the family, as DHCP option 60 says it
+	ConfBrowseName  = observe.BrowseConfidence // the server name of a Windows browse announcement: a NetBIOS name, cut to 15 characters
+	ConfBrowseOS    = observe.BrowseConfidence // "Microsoft Windows" from a browse announcement's server type: the family, as DHCP option 60 says it
 	// ConfWindowsKind: pc or server from Windows' own DHCP vendor class or a Windows browse announcement (dhcpWindowsKind, windowsKind).
 	// Below every other type the sensor reads, so any other statement wins over it (inventory INV-69): it types only a device nothing
 	// else types.

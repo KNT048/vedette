@@ -161,6 +161,9 @@ type Service struct {
 	ret   retention // the prune job's unbroken-run state (retention.go)
 	// kindWait: passive-kind-prune is skipping its passes because the passive sensor does not listen (kindexpiry.go); logged once.
 	kindWait atomic.Bool
+	// relayAt: when each browse name was last checked for a relay's copy after a sensor wrote it (checkRelayedNames, INV-72).
+	relayMu sync.Mutex
+	relayAt map[string]time.Time
 
 	// recogBg runs Recog's pass over every device in the background, one at a time, for the service's life (applied_recog.go).
 	recogBg recogBackground

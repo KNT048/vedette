@@ -391,6 +391,25 @@ detail is in its doc comment.
   description was read (`upnp_only`, `upnp_read` with the last time); `TestAskRowSaysWhyItIsNotAsked`,
   `TestFirmwareReadRowForEveryDevice`. The device page's check card says where it stands, links to the switch that stops it (an
   admin's off, the network listener, network discovery) and offers nothing else to click.
+- **INV-72** (S-INV-1; sensor-passive INV-16; `relayedname.go`): **a computer's name a switch or router passed on is not the relay's
+  name.** Before the passive sensor refused relayed browse announcements, a switch or router that relays a PC's UDP 138 under its own
+  MAC got the PC's NetBIOS name and "Microsoft Windows" (passive, `observe.BrowseConfidence`), so two devices showed one name and the
+  fixes of the switch read "on" the PC's name. A sensor's write of a browse name (`Record`, once its write committed) checks that name
+  at once, at most once a minute per name (`checkRelayedNames`, `relayCheckEvery`; a check that failed takes no slot; the read uses
+  `inv_observation_name_ix`), so the switch loses it when the PC announces; the job `passive-kind-prune`
+  (at start and every 6 hours, while the sensor listens) sweeps every name. Either deletes such a copy only on a device that states,
+  through a source of its own, that it is a network device that passes frames on (`relayEvidence`: a type of `relayKinds`, a switch,
+  router, modem, SD-WAN box, firewall or access point, from a person, SNMP or its own announcement such as LLDP, CDP or MNDP
+  capabilities, above the Windows type hint; never an OS, never a scan's guess), so two PCs cloned with one name, a laptop's dock and
+  Wi-Fi cards used in turn, a PC or a NAS replaced under its old name, a NAS with a port unplugged and a Linux Samba server with an
+  idle second card keep their names whatever the timing. On such a device it deletes a browse name that another device holds too, when that other device was heard announcing it
+  `relayQuiet` (1 hour) or more after this one last was (the computer goes on announcing every 12 minutes; the relay no longer gets
+  copies), or when the same frame wrote both (the same instant to the millisecond) and the other device had the name first; with it go
+  this device's passive OS and type the same announcement wrote (the same instant, at that confidence or below). It then folds the
+  device again, with an audit row `inventory.relayed_name_dropped` when its name changed and `inventory.asset.updated`. A person's name
+  (source manual) and every other source are never touched; two cards of one computer that both still announce keep the name; a
+  device whose scanning the change would make less careful keeps its rows (INV-8, `lessCareful`). `TestRelayedBrowseNameLeavesTheRelay`,
+  `TestRelayedBrowseNameGoesWhenTheComputerAnnounces`.
 - **INV-71** (S-INV-1; findings INV-4c; `askedos.go`, `statedos.go`, `merge.go`, `wiring.go`): **the firmware a device states in answer to
   the box's question is a stated line of its own source, below its SNMP answer.** Ranks are four times the source's, with the
   device's own statements in between: manual 20 > agent 16 > snmp 12 > **ask 11** > an LLDP-stated OS 10 > nmap, scan 8 > passive 4 >
@@ -773,7 +792,8 @@ detail is in its doc comment.
 
 ## Forbidden
 
-- **FORBID-1** Overwriting or deleting an old observation (except INV-16's trim).
+- **FORBID-1** Overwriting or deleting an old observation (except INV-16's trim, INV-44's expiry of a passive type not heard for 30 days
+  and INV-72's removal of a browse name a relay passed on).
 - **FORBID-2** Deleting the box device.
 - **FORBID-3** Guessing the prefix of a network range.
 - **FORBID-4** Another module reading or writing `inv_*` tables.

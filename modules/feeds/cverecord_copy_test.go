@@ -402,3 +402,75 @@ func stringSetT(t *testing.T, db *store.DB, q string) map[string]bool {
 	}
 	return s
 }
+
+// An updated box had no CVE record cursor and records an earlier release read by ID after the archive's midnight, with that release's
+// reader: its first pull reads the whole list, which keeps those newer records as they are; they are then read again from their copies
+// in the same pull, so no stored record stays an older reader's once the cursor carries the current one (feeds INV-68).
+func TestCVERecords_AWholeReadReadsTheNewerRecordsOfAnOlderReaderAgain(t *testing.T) {
+	t.Parallel()
+	e, o := copyEnv(t)
+	const late = "2026-11-20T16:53:00.000Z" // read by ID the afternoon after the archive's midnight
+	write(t, e.db, func(tx *sql.Tx) error {
+		for _, q := range []string{
+			`UPDATE feeds_cve SET record_at = '` + late + `' WHERE cve = 'CVE-2026-7000'`,
+			`UPDATE feeds_cve_copy SET reader = 'ranges-0', read_at = '` + late + `' WHERE cve = 'CVE-2026-7000'`,
+			`DELETE FROM feeds_nvd_cursor WHERE selector = '` + selectorRecord + `'`, // the earlier release left no cursor
+		} {
+			if _, err := tx.ExecContext(t.Context(), q); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	wipeRecordRows(t, e, "CVE-2026-7000") // the older reader's rows, which the current reader writes otherwise
+	if err := e.svc.Fetch(t.Context(), cveOrgFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if o.count(copyArchivePath) != 2 {
+		t.Fatalf("archive asked %d times, want once more", o.count(copyArchivePath))
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = 'CVE-2026-7000' AND end_excl = '1.2'`); n != 1 {
+		t.Fatalf("the newer record of the older reader was not read again: %d rows, note %q", n, deref(e.feed(cveOrgFeedID).Error))
+	}
+	if left, _ := e.svc.st.recordCopiesLeft(t.Context()); left != 0 {
+		t.Fatalf("%d copies of the older reader left", left)
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve WHERE cve = 'CVE-2026-7000' AND record_at = '`+late+`'`); n != 1 {
+		t.Fatal("the re-read moved the record's read time")
+	}
+	cur, _ := e.svc.st.nvdCursor(t.Context(), selectorRecord)
+	if cur.URL != recordCursorURL(o.url("/repo")) || cur.Mode != modeDone {
+		t.Fatalf("cursor %+v", cur)
+	}
+	if owed, _ := e.svc.st.recordsOwed(t.Context(), o.url("/repo")); owed {
+		t.Fatal("still owed after the re-read")
+	}
+
+	// a re-read that could not finish in that pull leaves the cursor marked: the records are owed a pull at the next check
+	write(t, e.db, func(tx *sql.Tx) error {
+		return saveNVDCursor(t.Context(), tx, selectorRecord, recentCursor{URL: recordCursorURL(o.url("/repo")) + recordCopiesMark, Mode: modeDone,
+			From: cur.From, Until: cur.Until})
+	})
+	if owed, _ := e.svc.st.recordsOwed(t.Context(), o.url("/repo")); !owed {
+		t.Fatal("a marked cursor is not owed a pull")
+	}
+
+	// a box whose cursor carries the current reader while a copy is still an older reader's (a release before this check left it so)
+	// reads it at its next pull, with no download
+	write(t, e.db, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(t.Context(), `UPDATE feeds_cve_copy SET reader = 'ranges-0' WHERE cve = 'CVE-2024-3400'`); err != nil {
+			return err
+		}
+		return saveNVDCursor(t.Context(), tx, selectorRecord, *cur)
+	})
+	wipeRecordRows(t, e, "CVE-2024-3400")
+	if err := e.svc.Fetch(t.Context(), cveOrgFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = 'CVE-2024-3400' AND origin = 'cna'`); n == 0 || o.count(copyArchivePath) != 2 {
+		t.Fatalf("the copy of the older reader: %d rows, archive asked %d times", n, o.count(copyArchivePath))
+	}
+	if left, _ := e.svc.st.recordCopiesLeft(t.Context()); left != 0 {
+		t.Fatalf("%d copies of the older reader left", left)
+	}
+}

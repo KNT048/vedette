@@ -280,7 +280,17 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `next_at` the time the floor ends, never `waiting`. A request (`POST /feeds/fetch-all`, a CISA list's first load, a feed turned on or
   given a new API key through `PUT /feeds/sources/{id}`, which also wakes the feed's lane) lifts a feed's schedule and
   back-off for one pull, never Spamhaus DROP's floor (INV-38), a wait NVD asked for, or the setup gate; Fetch all skips a feed fetched
-  and up to date. The CISA list's first load (one `feeds.sync.baseline`, INV-36) leaves nvd-kev and cve-org to the heavy lane; every
+  and up to date. In the heavy lane a feed someone waits for goes first (`waitedFor`): a source the first load still waits for
+  (`DataLoadState`: the devices stay `waiting_data` until it ends a pull), and the feed of the older-CVE fill's phase (cve-org while a
+  fill is owed or reads the list, its record read first; nvd-recent while the fill reads NVD's copy); heavyRank's order stays among
+  them. Each feed is pulled once a lane run, except that a waited-for feed whose pull ran `resumeAfter` (1 minute) or longer and left
+  it owed (a pull that paused on its 10-minute budget) goes on at once, before the other heavy feeds: on a new box nvd-recent's
+  catch-up waited about 20 minutes behind nvd-fix-history and the CVE Program's whole list after NVD's copy took the first pull's
+  budget. No feed starves: once a run has held a due heavy feed back for `waitedHold` (1 hour), the waited-for feeds go back to once
+  a run, so the held-back feed is pulled before the next run puts them first again; a pull that ended sooner than `resumeAfter`
+  waited for something (NVD's busy answer, the box's addresses) and is not run again in that run
+  (`TestLanes_AWaitedSourceGoesOnBeforeTheOtherHeavyFeeds`, `TestLanes_AnOwedFillGoesBeforeTheFixHistory`).
+  The CISA list's first load (one `feeds.sync.baseline`, INV-36) leaves nvd-kev and cve-org to the heavy lane; every
   later load still pulls them before its events (pull), waiting for a pull of them the heavy lane is running and then asking again. Spamhaus DROP is never asked before first-run setup is complete
   (`core_org.setup_complete`). `TestLanes_*`, `TestDueNow_RequestsAndHolds`, `TestFeedState_AFloorWithoutAGoodPullIsWaiting`, `TestFetchAll_AsksForWhatIsNotUpToDate`.
 - **INV-61** The first load of NVD's records reads NVD's copy on GitHub (`nvd_mirror.go`, `loadMirror`: fkie-cad/nvd-json-data-feeds
@@ -737,7 +747,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`applyAppleClaims`); both were read for the whole catalogue inside every step (about 0.9 s of a 500-record step on a 2-thread
   copy, 0.1 s after, the whole re-read about three times faster). Matching does not wait for it (findings matches with the rows stored so far,
   and each record re-read names its changed CVEs to findings), and neither does the first-load wait (`DataLoadState` reads only
-  whether each source ended a pull; a pull that re-reads ends as a success).
+  whether each source ended a pull; a pull that re-reads ends as a success). Whether the re-read is whole is judged record by record,
+  by the reader each stored copy was last read with (`feeds_cve_copy.reader`), never by the cursor alone: a whole-list read that is
+  not a re-read of every record keeps the records read after its archive's midnight as they are, so when one of them is an older
+  reader's it is read again from its copy at the end of that read (in the same pull; when the budget stops it, the cursor carries
+  `recordCopiesMark` and the records are owed a pull at the next check), and a pull whose cursor is done and carries the current
+  reader re-reads any copy still left at another one (`recordsLeft`). A copy the re-read read is stamped with the current reader
+  whether or not its record was written (`settleCopies`), so none is left to start another
+  (`TestCVERecords_AWholeReadReadsTheNewerRecordsOfAnOlderReaderAgain`).
 - **INV-42** A new revision of the record reader (`recordReader`) costs no download when the box keeps the copies of its records:
   every record writeRecords stores keeps its exact bytes in `feeds_cve_copy` (zlib with the fixed dictionary `cverecord_copy.dict`;
   141,000 records of 2026 are about 152 MB), and after a reader change `recordsReparse` reads each copy again with the same

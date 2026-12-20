@@ -13,7 +13,8 @@ import (
 // The pull job runs in two lanes, each a job of its own, so the feeds that take minutes never hold back the ones that take seconds:
 //   - the heavy lane pulls the NVD records of the exploited lists, the CVE records, the NVD catalogue of the last 12 months and
 //     NVD's change histories, in a fixed order (heavyRank): on a new box each of them takes minutes (NVD's rate limits, a 650 MB
-//     archive), and the exploited lists' versions come first;
+//     archive), and the exploited lists' versions come first; a feed someone waits for (the first load, the older-CVE fill: waitedFor)
+//     goes before the others and, when its pull paused, goes on at once (nextPull);
 //   - the light lane pulls every other feed, the CISA list first, then the distribution feeds (the findings of the packages they
 //     build wait for them; one no device needs returns at once), then the rest in display order.
 // Both lanes look for work again after every pull, so a feed someone asked for (Fetch all, the hand-off of a CISA list load) goes
@@ -217,15 +218,77 @@ func (s *Service) setupDone(ctx context.Context) bool {
 
 // candidate is a feed a lane may pull at this turn.
 type candidate struct {
-	row  sourceRow
-	key  string // the feed's id; cve-org's records by ID count apart from its regular pull
-	rank int
-	turn turn
+	row    sourceRow
+	key    string // the feed's id; cve-org's records by ID count apart from its regular pull
+	rank   int
+	turn   turn
+	resume bool // a feed someone waits for, pulled again in this run after a pull that paused
 }
 
-// nextPull picks the feed lane heavy pulls next, ok false when none is due. done is what this run of the lane has pulled, by key, and
-// when: each feed once a run, unless someone asked for it again after that pull started.
-func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time.Time, behind map[string]bool) (candidate, bool, error) {
+// laneRun is what one run of a lane knows: the pulls it made, the memo of distroBehind (which asks the inventory for every device),
+// and since when a feed someone waits for has been pulled again in this run ahead of another due heavy feed (heldSince).
+type laneRun struct {
+	done      map[string]laneTurn // by key: each feed once a run, unless asked for again or waited for (nextPull)
+	behind    map[string]bool
+	heldSince time.Time
+}
+
+// laneTurn is when a pull of the run started and ended.
+type laneTurn struct{ start, end time.Time }
+
+func newLaneRun() *laneRun {
+	return &laneRun{done: map[string]laneTurn{}, behind: map[string]bool{}}
+}
+
+const (
+	// waitedRank puts a heavy feed someone waits for before every other one; among them heavyRank's order stays.
+	waitedRank = -10
+	// resumeAfter is the least time a pull of a waited-for feed must have run for the lane to pull it again in the same run: a pull
+	// that ended sooner waited for something (NVD's busy answer, the box's addresses) that another pull at once would not change.
+	resumeAfter = time.Minute
+	// waitedHold bounds how long the waited-for feeds may be pulled again in one run while another heavy feed is due: past it, they
+	// go back to once a run, so the feed passed over gets its turn before the next run puts them first again.
+	waitedHold = time.Hour
+)
+
+// waitedFor is the heavy feeds someone waits for now: the sources the first load of the data still waits for (DataLoadState: the
+// devices stay waiting_data until each ends a pull), and the feed of the older-CVE fill's phase (the CVE Program's list while a fill is
+// owed or reads it, its record read first; nvd-recent while the fill reads NVD's copy). A read that fails says none: the plain order.
+func (s *Service) waitedFor(ctx context.Context, now time.Time) map[string]bool {
+	out := map[string]bool{}
+	if d, err := s.st.DataLoadState(ctx, now); err == nil {
+		for _, id := range d.Waiting {
+			if isHeavy(id) {
+				out[id] = true
+			}
+		}
+	} else {
+		s.Log.DebugContext(ctx, "reading which sources the first load waits for failed", "error", err)
+	}
+	if s.Reach == nil {
+		return out
+	}
+	if on, err := s.oldFeedsOn(ctx); err != nil || !on {
+		return out
+	}
+	switch mode, err := s.st.oldTierPhase(ctx); {
+	case err != nil:
+	case mode == modeFill:
+		out[cveOrgFeedID] = true
+	case mode == modeWalk:
+		out[recentFeedID] = true
+	default:
+		if owed, err := s.oldTierOwed(ctx, now); err == nil && owed {
+			out[cveOrgFeedID] = true
+		}
+	}
+	return out
+}
+
+// nextPull picks the feed lane heavy pulls next, ok false when none is due. Each feed goes once a run (run.done), unless someone asked
+// for it again after that pull started, or, in the heavy lane, someone waits for it (waitedFor) and its pull ran resumeAfter or longer
+// and ended unfinished: then it goes on at once, before the other heavy feeds, until waitedHold says they had to wait long enough.
+func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candidate, bool, error) {
 	rows, err := s.sources(ctx)
 	if err != nil {
 		return candidate{}, false, err
@@ -234,6 +297,12 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time
 	if err != nil {
 		return candidate{}, false, err
 	}
+	now := s.now()
+	var waited map[string]bool
+	if heavy {
+		waited = s.waitedFor(ctx, now)
+	}
+	held := !run.heldSince.IsZero() && now.Sub(run.heldSince) >= waitedHold
 	var picks []candidate
 	for i, r := range rows {
 		if isHeavy(r.ID) != heavy {
@@ -243,19 +312,26 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time
 		if e, ok := scheds[scheduleKey(r.ID)]; ok {
 			sched = &e
 		}
-		t := s.dueNow(ctx, r, s.now(), sched, behind)
+		t := s.dueNow(ctx, r, now, sched, run.behind)
 		if !t.due {
 			continue
 		}
 		key := requestKey(r.ID, t.urgentOnly)
-		if at, pulled := done[key]; pulled {
-			if req, asked := s.requestFor(key); !asked || !req.at.After(at) {
+		c := candidate{row: r, key: key, turn: t, rank: 100 + i}
+		if at, pulled := run.done[key]; pulled {
+			switch req, asked := s.requestFor(key); {
+			case asked && req.at.After(at.start):
+			case waited[r.ID] && !held && at.end.Sub(at.start) >= resumeAfter:
+				c.resume = true // still owed after a pull that worked: it paused, and goes on now
+			default:
 				continue
 			}
 		}
-		c := candidate{row: r, key: key, turn: t, rank: 100 + i}
 		if heavy {
 			c.rank, _ = heavyRank(r.ID, t.urgentOnly)
+			if waited[r.ID] {
+				c.rank += waitedRank
+			}
 		} else {
 			switch _, asked := s.requestFor(r.ID); {
 			case r.ID == kevFeedID:
@@ -271,7 +347,11 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time
 	if len(picks) == 0 {
 		return candidate{}, false, nil
 	}
-	return slices.MinFunc(picks, func(a, b candidate) int { return a.rank - b.rank }), true, nil
+	pick := slices.MinFunc(picks, func(a, b candidate) int { return a.rank - b.rank })
+	if pick.resume && run.heldSince.IsZero() && slices.ContainsFunc(picks, func(c candidate) bool { return !waited[c.row.ID] }) {
+		run.heldSince = now // a due feed nobody waits for is passed over from now on
+	}
+	return pick, true, nil
 }
 
 // hasEvent says whether a pull's events hold one named name.

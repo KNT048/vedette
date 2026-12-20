@@ -204,16 +204,17 @@ func (s *Service) recordsReparse(ctx context.Context, run *recordRun, cur recent
 		}
 		after = copies[len(copies)-1].cve
 		recs := make([]CVERecord, 0, len(copies))
-		var unreadable, damaged []string
+		var read, damaged []string // read: every copy the reader read, its record kept or not, readable or not
 		for _, c := range copies {
 			raw, err := unpackRecord(c.body)
 			if err != nil {
 				damaged = append(damaged, c.cve)
 				continue
 			}
+			read = append(read, c.cve)
 			rec, err := ParseCVERecord(raw, c.cve)
 			if err != nil {
-				unreadable, run.unreadable = append(unreadable, c.cve), run.unreadable+1
+				run.unreadable++
 				continue
 			}
 			rec.raw, rec.packed, rec.asOf = nil, c.body, c.readAt
@@ -222,7 +223,7 @@ func (s *Service) recordsReparse(ctx context.Context, run *recordRun, cur recent
 		if err := s.storeRecords(ctx, run, recs, nil, now); err != nil {
 			return err
 		}
-		if err := s.settleCopies(ctx, run, unreadable, damaged); err != nil {
+		if err := s.settleCopies(ctx, run, read, damaged); err != nil {
 			return err
 		}
 		run.reparsed += len(recs)
@@ -237,10 +238,12 @@ func (s *Service) recordsReparse(ctx context.Context, run *recordRun, cur recent
 	return s.saveRecordCursor(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeDone, From: cur.From, To: cur.To, Until: cur.Until})
 }
 
-// settleCopies stamps the copies the current reader could not read with its revision (their rows stay; a re-read that goes on does not
-// try them again) and drops the damaged ones, unless the feed was edited or turned off meanwhile.
-func (s *Service) settleCopies(ctx context.Context, run *recordRun, unreadable, damaged []string) error {
-	if len(unreadable)+len(damaged) == 0 {
+// settleCopies stamps the copies the current reader read with its revision where writeRecords did not (a record it could not read keeps
+// its rows; one the box no longer keeps has none to write, and the catalogue's pruning drops it): a re-read that goes on does not try
+// them again, and none is left to start another (recordsLeft). It drops the damaged ones. Unless the feed was edited or turned off
+// meanwhile.
+func (s *Service) settleCopies(ctx context.Context, run *recordRun, read, damaged []string) error {
+	if len(read)+len(damaged) == 0 {
 		return nil
 	}
 	return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
@@ -261,7 +264,7 @@ func (s *Service) settleCopies(ctx context.Context, run *recordRun, unreadable, 
 			}
 			return nil
 		}
-		if err := mark(`UPDATE feeds_cve_copy SET reader = ? WHERE cve IN (SELECT value FROM json_each(?))`, unreadable, recordReader); err != nil {
+		if err := mark(`UPDATE feeds_cve_copy SET reader = ? WHERE reader <> ? AND cve IN (SELECT value FROM json_each(?))`, read, recordReader, recordReader); err != nil {
 			return err
 		}
 		return mark(`DELETE FROM feeds_cve_copy WHERE cve IN (SELECT value FROM json_each(?))`, damaged)

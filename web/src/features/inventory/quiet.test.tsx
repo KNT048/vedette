@@ -53,6 +53,16 @@ describe('private (randomised) MAC addresses', () => {
     expect(screen.queryByText(/It is not in Not added/)).toBeNull()
   })
 
+  it('the Not added header counts the Seen briefly group, and its link opens the group', async () => {
+    renderApp('/devices?tab=review', { role: 'admin' })
+    const seen = await screen.findByTestId('seen-briefly', undefined, T)
+    const n = Number(/^Seen briefly: (\d+) devices/.exec(seen.textContent ?? '')?.[1])
+    expect(seen).not.toHaveAttribute('open')
+    await userEvent.click(screen.getByRole('button', { name: `${n} seen briefly` }))
+    expect(seen).toHaveAttribute('open')
+    expect(within(seen).getByRole('link', { name: /Johns-iPhone/ })).toBeVisible()
+  })
+
   it('the device page says plainly that the address is private', async () => {
     renderApp('/devices/a-q1', { role: 'admin' })
     expect(await screen.findByTestId('private-mac-note', undefined, T)).toHaveTextContent('private (randomised) MAC address')

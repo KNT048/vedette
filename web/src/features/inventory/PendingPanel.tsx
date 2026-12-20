@@ -83,12 +83,12 @@ function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
 /** A device found and not added that shows nothing to look at (state seen: a private Wi-Fi address, no open service, less than a day):
  *  To review's collapsed Seen briefly group, outside its count and the new-device notice (INV-49). Closed by default, as endpoint
  *  tools keep discovered devices apart from the ones people manage; each row can still be added or ignored. */
-function SeenBriefly({ items, sameAs }: { items: DeviceRow[]; sameAs?: ReadonlyMap<string, string[]> }) {
+function SeenBriefly({ items, sameAs, open, onToggle }: { items: DeviceRow[]; sameAs?: ReadonlyMap<string, string[]>; open: boolean; onToggle: (open: boolean) => void }) {
   const { t } = useTranslation('inventory')
   if (!items.length) return null
   const rows = [...items].sort((a, b) => b.last_seen.localeCompare(a.last_seen))
   return (
-    <details data-testid="seen-briefly" className="rounded-md border border-rule p-3">
+    <details id="seen-briefly" data-testid="seen-briefly" className="rounded-md border border-rule p-3" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
       <summary className="cursor-pointer text-sm font-medium">{t('pending.seenTitle', { count: rows.length })}</summary>
       <InfoLine className="mt-2 text-meta text-muted" topic={t('pending.seenTitle', { count: rows.length })} info={t('pending.seenBody')}>{t('pending.seenLine')}</InfoLine>
       <div className="mt-3">
@@ -117,6 +117,9 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
   const pending = [...items].sort((a, b) => b.first_seen.localeCompare(a.first_seen))
   const approveAll = useApproveAll()
   const [confirmAll, setConfirmAll] = useState(false)
+  // the header names the Seen briefly group under the list, so those devices are counted where the tab opens; its link opens the group
+  const [seenOpen, setSeenOpen] = useState(false)
+  const showSeen = () => { setSeenOpen(true); requestAnimationFrame(() => document.getElementById('seen-briefly')?.scrollIntoView?.({ block: 'start' })) }
   // Devices marked unknown are left for a person to look at one by one
   const ready = pending.filter((d) => !d.suspicious)
   // a stop part-way says how many were added before it, in the dialog, which stays open so the rest can be tried again
@@ -137,6 +140,7 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
         </>
       }>
         <span id="pending-title">{total ? t('pending.title', { count: total }) : t('pending.titleNone')}</span>
+        {seen.length ? <> · <TextAction onClick={showSeen}>{t('pending.seenCount', { count: seen.length })}</TextAction></> : null}
         <InfoTip topic={t('tabs.review')}><p>{t('pending.description')} {t('pending.choiceHint')}</p><p>{t('pending.descriptionInfo')}</p></InfoTip>
       </ListSummary>
       <Dialog open={confirmAll} onOpenChange={setConfirmAll}>
@@ -164,7 +168,7 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
           <span className="inline-flex flex-wrap items-center justify-center gap-x-2">{none ?? t('search.none')}{onClear ? <TextAction onClick={onClear}>{t('search.clear')}</TextAction> : null}</span>
         </Card>
       ) : null}
-      <SeenBriefly items={seen} sameAs={sameAs} />
+      <SeenBriefly items={seen} sameAs={sameAs} open={seenOpen} onToggle={setSeenOpen} />
     </section>
   )
 }

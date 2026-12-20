@@ -57,6 +57,7 @@ next to each entry. The installer a customer runs is `install.sh` at the root of
   others by the mock.
 - `dev/lab-vm.sh`, `dev/lab-vm-test.sh`, `dev/lab-win.sh`: lab VMs under plain QEMU/KVM (Ubuntu 24.04 and Debian 13 cloud images, and
   a Windows Server evaluation VM for the osquery agent).
+- `dev/syslogpeer/` (Go): the listener and sender that `dev/syslog-ports-check.sh` builds and runs; a dev tool, never shipped.
 - `dev/podman-oci.sh`: sourced by `supply-chain.sh` and `install-artifacts.sh` (pushes an image to a local OCI layout).
 - `dev/orphan-reaper.sh`: stops orphaned test/dev processes that overload the machine (Playwright, headless Chromium, vitest,
   `go test` binaries and golangci-lint at once; vite that has been orphaned for more than 2 hours); it looks at the **root of the

@@ -165,7 +165,9 @@ the feed key is never accepted for the update index, a manifest or a recommendat
 that would close an abnormal number of its open findings (`core/feedguard`: at least 3 CVEs, or program names for the identity feed,
 and either 20 % of those that stand on the applied release or 25 or more, counted over the releases applied in the last 7 days), nor
 one that keeps the applied version but changes the file: it keeps the applied data, records why and tells the administrator once.
-Turning the shared feed off and on again accepts a held release. Opening a finding is never held.
+An administrator accepts a held release: for the shared research and identity feeds by switching "Use the shared feed" off and on
+under Settings → Privacy (the next download, within 6 hours, applies it once), for the other feed files with Fetch now on the Feeds
+page. Opening a finding is never held.
 
 ## 6. The OpenJDK advisories' facts
 

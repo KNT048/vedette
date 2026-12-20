@@ -120,7 +120,7 @@ flowchart LR
     PROJ[signed feed files<br/>research, identity, bulletins...] -->|signature first| FEEDS
     INV[inventory<br/>devices, software lines] --> FIND[findings<br/>fnd_* findings and questions]
     FEEDS --> FIND
-    FIND -->|findings.finding.*| NOTIFY[notify<br/>incidents, channels]
+    FIND -->|findings.finding.*| NOTIFY[notify<br/>notices, channels]
     FIND --> MIT[mitigation<br/>what to do]
     FIND --> REP[reports]
     FIND -->|findings.finding.*| RESP[response]
@@ -135,8 +135,9 @@ data load ends**, and the findings of that load are told as one first-run summar
 ([`architecture/first-data-load.md`](architecture/first-data-load.md)). A match opens a finding, asks a person a question, or proves the
 version outside every range (findings `CONTRACT.md`). An open finding is confirmed when the device itself reports the
 affected version (its agent, its SNMP answer), a safe check confirms it (S-SCAN-3) or a person does; otherwise it is suspected (a
-version read from a banner, a package list read by name; `Verified` in `modules/findings/model.go`). Notify turns new and rising findings into incidents and messages
-(quiet hours, grouping; critical goes at once). An indicator on a whitelisted domain gets no verdict, and Vedette never blocks
+version read from a banner, a package list read by name; `Verified` in `modules/findings/model.go`). Notify sends a notice at once only for a finding exploited in the wild or under attack here (notify
+INV-32); every other new finding is in the daily summary. A finding is a notice, not an incident. Notices due in the same delivery
+pass go out as one digest per channel, and quiet hours hold what is not critical (notify INV-3, INV-5). An indicator on a whitelisted domain gets no verdict, and Vedette never blocks
 traffic itself (`DATA_PIPELINE.md` §3).
 
 **5.2 Device inventory (S-INV-1…5)**: observation sources write to `inv_observation` (append-only), and a device is the merged view: a person's value first, then agent, SNMP, the device's answer to the firmware read, a scan, and the passive sensor, with what a device states about itself above a scan's guess ([`DATA_MODEL.md`](DATA_MODEL.md) §5.1). Passive: DHCP/ARP/mDNS/SSDP/WS-Discovery/SADP/UniFi/LLDP/CDP/MNDP/browse + SPAN metadata (DNS queries, TLS SNI, HTTP Host, IP flows; **payloads are not stored**); the sensor is a member of the SSDP/WS-Discovery group 239.255.255.250 on the box's own card, so that an IGMP-snooping switch delivers device announcements to it, and asks fixed discovery questions about every 30 minutes (SSDP, WS-Discovery, mDNS and the Hikvision SADP inquiry, to their multicast groups, never to a device, never on a mirror port; not a scan, LEGAL.md §3). Active: nmap only inside the confirmed scan scope (`scope_confirmed_at`, the ranges with an explicit prefix), fragile and unclassified devices get one light scan and are then not scanned again; read-only SNMP per device; the firmware read (one IPP or UPnP request a day). Agents: osquery (the box is the TLS server) or the read-only Wazuh API. What a device states in short texts is read by Recog's fingerprints and the customer's AI, and applied only where a measured gate allows it. **"This box"** is the first device, with its package list read from dpkg through `vedette-host` (S-INV-5). The whole flow: [`architecture/device-identification.md`](architecture/device-identification.md).
@@ -297,8 +298,9 @@ A new dependency/feed → update `../THIRD_PARTY_NOTICES.md` in the same commit.
 ## 12. Settled design questions
 
 - **Operating systems**: the appliance runs on Ubuntu 24.04, Ubuntu 26.04 and Debian 13, with chrony (`DEPLOYMENT.md` §4). The
-  box's network may be set by netplan, ifupdown or NetworkManager; `vedette-host` changes it only through its own files or, for the
-  management card, through the tool that holds it ([`architecture/box-network.md`](architecture/box-network.md)).
+  box's network may be set by netplan, ifupdown or NetworkManager; `vedette-host` changes it only through its own files, or through the
+  card's own setup (the management card's ifupdown stanza or NetworkManager profile, and a recorded, reversible take-over of a SPAN
+  card's ifupdown stanza) ([`architecture/box-network.md`](architecture/box-network.md)).
 - **nmap**: not redistributed; `vedette-host` builds the `scan` image on the box from the signed base image, with nmap from the
   distribution's package repository.
 - **Images**: `ghcr.io/knt048/vedette-<service>`, signed with a cosign key; the signature travels in the signed manifest and is

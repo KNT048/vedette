@@ -55,7 +55,7 @@ sequenceDiagram
     D->>D: match pass over every device (first-load baseline mark)
     D->>N: findings.finding.created (baseline)
     N-->>N: one first-run summary
-    D->>F: ReachMoved (products the devices run)
+    D->>F: Reached, passed on as ReachMoved (products the devices run)
     F->>F: older-CVE fill, if owed (CVE Program list, then NVD's copy)
 ```
 
@@ -66,7 +66,8 @@ keeps it. The older tier (`modules/feeds/oldtier.go`) keeps those older CVEs, bu
 reads the CVE Program's whole list and NVD's copy once for those products, and keeps a record only when one of its rows names one
 of them.
 
-After each match pass that counted every device, findings calls `feeds.ReachMoved`. When a fill is owed (never done, a product the
+After each match pass that counted every device, findings reports what the devices run (`Reached`), and the binary tells feeds
+(`ReachMoved`, `cmd/vedette/wiring.go`). When a fill is owed (never done, a product the
 devices gained, or a rule a release added), feeds asks for the CVE Program pull at once, as **Fetch now** does. It still keeps the
 source's rate rules and NVD's waits, and asks at most once every 6 hours. A box updated from a release without the tier therefore
 gets its older CVEs soon after its first full pass, not at the feed's next scheduled pull.

@@ -38,7 +38,7 @@ Mitigation is the **"What to do"** part of a finding: the confirmed mitigation p
 `GET /findings/{id}` is served by `findings`; its "What to do" part is supplied by `mitigation` (PRE-1) by registering a "What to do" provider (an interface in `core`) through the `core` module registry; `findings` does not depend on `mitigation`. `POST /findings/{id}/applied|ai` is routed by `mitigation` under the `/findings` prefix and disappears when `mitigation` is off (the provider is absent, and the "What to do" fields are `null`/empty).
 
 ## Tables owned (`mit_`)
-`mit_applied`, `mit_ai_output`, `mit_pack` (packs loaded from an update; the content is a signed file, not customer data), `mit_pack_state` (one row: the version of the update that was loaded, to prevent loading an older one again). `mit_applied` and `mit_ai_output` have an FK to `fnd_finding` (cascade).
+`mit_applied`, `mit_ai_output`, `mit_pack` (packs loaded from an update; the content is a signed file, not customer data), `mit_pack_state` (one row: the version of the update that was loaded, to prevent loading an older one again). `mit_applied` and `mit_ai_output` have an FK to `fnd_finding` (cascade). No other module writes them; the one read-only exception is the binary's `mitigationApplied` (`cmd/vedette/wiring.go`), which reads `mit_applied` inside a device merge's transaction to tell findings which findings have a mitigation a person marked applied.
 
 ## Events
 - **Emits**: none.

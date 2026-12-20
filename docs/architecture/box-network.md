@@ -28,7 +28,7 @@ The host reads, without running a program, which setup holds the card that carri
 | `tool`: the card's own ifupdown stanza or NetworkManager profile, in a shape the host carries (NET-20) | `changeable` | the same, through that tool |
 | `recorded`: anything else (`reason` names the first rule that does not hold, for example `several_files`) | `recorded` | nothing in the form; files are recorded and drift is shown |
 | `left`: the leave marker `/etc/vedette-leave-network` (a test machine) | `left` | nothing; NTP and SPAN outside the host's netplan file still work |
-| any, without consent version 2 | `none` | the page points to `install.sh` |
+| any other state, without consent version 2 | `none` | the page points to `install.sh` |
 
 Every change of the management card runs in a **confirmation window** of 5 minutes (core's `confirmWindow`, `modules/core/handlers_network.go`). The trial runs from `/run` only (a netplan
 overlay, `ifup -i <trial>`, or `nmcli device modify`). It goes back by itself unless a person confirms from the new address. Only the
@@ -47,7 +47,7 @@ as it is). The host never restores by itself.
 ## The SPAN card
 
 The SPAN card has no address and only listens (sensor-passive). The host sets it through whichever tool owns that card, and writes
-only files of its own (INV-8):
+only files of its own, except the recorded, reversible take-over of an ifupdown stanza (INV-8):
 
 | Owner of the card | What the host writes |
 |---|---|
@@ -64,8 +64,10 @@ header.
 
 `install.sh --uninstall --yes` (and `apt remove vedette-host`) gives back only what Vedette changed. It removes the host's own
 files, puts back each file the host edited from the copy kept before the first write (`/var/lib/vedette-host/net/given/`, unless the
-file changed since), and gives back an ifupdown take-over. Nothing is applied: the box takes its own settings at its next restart,
-and the output names what was put back. `--keep-data` keeps the SPAN card's settings.
+file changed since), and gives back an ifupdown take-over. Once the SPAN files are gone it reloads networkd, NetworkManager and udev. The management
+card's settings are not applied: the box takes them at its next restart (a change still waiting for confirmation is undone at
+once, `revert_trial`), and the output names what was put back. `--keep-data` keeps the SPAN card's settings and Vedette's network
+file.
 
 ```mermaid
 flowchart TD

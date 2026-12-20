@@ -139,7 +139,7 @@ func (s *Service) FetchAll(ctx context.Context, actor string) (int, []FetchAllSk
 		case !t.due && r.Status == "ok" && r.LastSuccess != nil && !IsStale(now, *r.LastSuccess, r.IntervalHours):
 			skip(SkipRecent)
 		default:
-			s.request(r.ID, false)
+			s.personRequest(r.ID)
 			requested++
 		}
 	}

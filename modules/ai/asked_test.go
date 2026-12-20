@@ -691,3 +691,51 @@ func TestAsked_ABatchRefusedAgainAfterTheHoldIsAskedItemByItem(t *testing.T) {
 		t.Errorf("the job is held until %v, want not held once the others answered", until)
 	}
 }
+
+// Only a hold a 403 set can turn into the questions' own refusal: an unreachable provider, a server error, a rate limit, a rejected key
+// (401), an exhausted credit (402 or its words) and a 403 after a hold another cause set hold the job step after step (15 minutes, an
+// hour, 6 hours, a day) for the same question, which never fails and never goes final.
+func TestAsked_AnOutageHoldsTheJobStepAfterStepAndNeverFailsTheQuestion(t *testing.T) {
+	for name, e := range map[string]*provider.Error{
+		"unreachable":  {Kind: provider.ErrNetwork, Message: "connection failed"},
+		"server error": {Kind: provider.ErrServer, Status: 503},
+		"rate limit":   {Kind: provider.ErrRateLimited, Status: 429},
+		"401":          {Kind: provider.ErrAuth, Status: 401, Message: "invalid x-api-key"},
+		"402":          {Kind: provider.ErrRequest, Status: 402, Message: "Insufficient credits"},
+		"credit words": {Kind: provider.ErrRequest, Status: 400, Message: "Your credit balance is too low to access the API."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newAPI(t)
+			a.withProfile()
+			a.fake.failWith("Claude", e)
+			q := planAsk("outage", "A", true)
+			for i, step := range []time.Duration{15 * time.Minute, time.Hour, 6 * time.Hour, 24 * time.Hour, 24 * time.Hour} {
+				if _, err := a.svc.RunJob(a.ctx(), askedPlanSpec(q)); err == nil || errors.Is(err, ai.ErrAskHeld) {
+					t.Fatalf("call %d: %v, want sent and refused", i+1, err)
+				}
+				if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.Equal(a.clock.Now().Add(step).UTC()) {
+					t.Fatalf("call %d: the job is held until %v, want %v from now", i+1, until, step)
+				}
+				if st := askState(t, a, a.svc, q[0]); st.Known || !st.Due || st.Final {
+					t.Fatalf("call %d: %+v, want the question given back, no failure", i+1, st)
+				}
+				a.clock.Add(step + time.Minute)
+			}
+		})
+	}
+	// a 403 after a hold another cause set is held again: only two 403s in a row are the questions'
+	a := newAPI(t)
+	a.withProfile()
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrServer, Status: 503})
+	q := planAsk("mixed", "A", true)
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	a.clock.Add(16 * time.Minute)
+	a.fake.failWith("Claude", &provider.Error{Kind: provider.ErrAuth, Status: 403, Message: "request denied"})
+	_, _ = a.svc.RunJob(a.ctx(), askedPlanSpec(q))
+	if st := askState(t, a, a.svc, q[0]); st.Known {
+		t.Errorf("a 403 after a server error's hold: %+v, want the question given back", st)
+	}
+	if until := a.svc.HeldUntil(a.ctx(), ai.JobExplainFinding); !until.Equal(a.clock.Now().Add(time.Hour).UTC()) {
+		t.Errorf("a 403 after a server error's hold: held until %v, want the next step", until)
+	}
+}

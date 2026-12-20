@@ -130,9 +130,12 @@ func newAskEnv(t *testing.T, n int) *askEnv {
 	t.Helper()
 	e := &askEnv{env: bareEnv(t, fakeOpts{}), now: time.Date(2026, 12, 19, 14, 0, 0, 0, time.UTC), discovery: true}
 	e.inv = &askInv{fakeInv: e.env.inv, dec: map[string]sa.UPnPDecision{}}
+	e.inv.fakeInv.mu.Lock()
 	for i := range n {
 		e.inv.cands = append(e.inv.cands, printer(i))
+		e.inv.fakeInv.assets[printer(i).ID] = printer(i).IP // the address the inventory knows (askInFlight)
 	}
+	e.inv.fakeInv.mu.Unlock()
 	e.rd = &ippReader{ready: true, answers: map[string]sensorlink.IPPAnswer{
 		printer(0).IP.String(): {Outcome: sensorlink.IPPOK, Maker: "Brother", Model: "DCP-T720DW", Firmware: "1.23:7FC5"},
 	}}
@@ -592,5 +595,28 @@ func TestAskAPrinterAskedWithoutAnswerSaysSo(t *testing.T) {
 	}
 	if f, _ := e.svc.AskOf(e.ctx(), "p-01"); f.State != "waiting" {
 		t.Errorf("a question not sent: %+v, want not read yet", f)
+	}
+}
+
+// A printer that answered the question with something no version can be read from (it wants a sign-in, it has no IPP printer at the
+// standard path, an answer that is no IPP) reads no_version from its first question, never "not answering"; only no answer at all (a
+// timeout, a refused connection, another error) is not_answering.
+func TestAskAnAnswerWithoutAVersionIsNotNotAnswering(t *testing.T) {
+	t.Parallel()
+	outcomes := []string{sensorlink.IPPAuth, sensorlink.IPPNotFound, sensorlink.IPPNotIPP, sensorlink.IPPTimeout, sensorlink.IPPRefused, sensorlink.IPPError}
+	e := newAskEnv(t, len(outcomes))
+	e.rd.answers = map[string]sensorlink.IPPAnswer{}
+	for i, o := range outcomes {
+		e.rd.answers[printer(i).IP.String()] = sensorlink.IPPAnswer{Outcome: o}
+	}
+	e.round()
+	for i, o := range outcomes {
+		want := "no_version"
+		if o == sensorlink.IPPTimeout || o == sensorlink.IPPRefused || o == sensorlink.IPPError {
+			want = "not_answering"
+		}
+		if f, _ := e.svc.AskOf(e.ctx(), printer(i).ID); f.State != want || f.NextAt.IsZero() {
+			t.Errorf("%s: %+v, want %s with a next read", o, f, want)
+		}
 	}
 }

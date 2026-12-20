@@ -274,13 +274,20 @@ var contentWords = []string{"flagged", "moderation", "content policy", "content_
 
 // accountNamed are the words of a message about the account or its key: a message that names them is never read as a content refusal
 // from its words alone (an account "flagged" for abuse is the account's state).
-var accountNamed = []string{"account", "organization", "organisation", "api key", "api_key", "credential"}
+var accountNamed = []string{"account", "organization", "organisation", "key", "token", "credential"}
 
 // contentRefusal says an error body is a provider's refusal of the request's content rather than of the key, the account or the request's
 // shape: first the structured codes (OpenRouter's moderation metadata, reasons and flagged_input; Azure OpenAI's code content_filter
-// and inner code ResponsibleAIPolicyViolation; OpenAI's content_policy_violation), then the words of its own message (contentWords) when
-// that message names no account or key. A body that is a web page (a gateway's HTML) is never one.
+// and inner code ResponsibleAIPolicyViolation; OpenAI's content_policy_violation), then the words of the message of its JSON error
+// ({"error": ...}, contentWords) when that message names no account, key or token. A body that is no JSON error (a web filter's page or
+// plain text in front of the provider) is never one: it is not the provider's word on the request.
 func contentRefusal(body []byte) bool {
+	var raw struct {
+		Error json.RawMessage `json:"error"`
+	}
+	if json.Unmarshal(body, &raw) != nil || len(raw.Error) == 0 || string(raw.Error) == "null" {
+		return false
+	}
 	var e struct {
 		Error *struct {
 			Code     any    `json:"code"`
@@ -300,9 +307,6 @@ func contentRefusal(body []byte) bool {
 			e.Error.Inner.Code == "ResponsibleAIPolicyViolation" {
 			return true
 		}
-	}
-	if t := bytes.TrimSpace(body); len(t) > 0 && t[0] == '<' {
-		return false
 	}
 	m := strings.ToLower(errorText(body))
 	has := func(ws []string) bool {

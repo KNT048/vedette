@@ -94,6 +94,17 @@ describe('Scans: every engine on one page', () => {
     expect(dlg).not.toHaveTextContent('firmware')
   })
 
+  it('with the suggestions off (no UPnP description is read), turning off network discovery names only the printers\' IPP read', async () => {
+    as('u-admin')
+    expect((await fetch(`${base()}/inventory/recog`, json('PUT', { enabled: false }))).ok).toBe(true) // an admin turned the suggestions off
+    renderApp('/scans?tab=engines')
+    const row = await card(/Network discovery \(nmap\)/)
+    await userEvent.click(within(row).getByRole('switch'))
+    const dlg = await screen.findByRole('dialog', { name: 'Turn off Network discovery (nmap)?' })
+    await waitFor(() => expect(dlg).toHaveTextContent('The daily firmware reads stop too: printers are no longer asked over IPP.'))
+    expect(dlg).not.toHaveTextContent('UPnP')
+  })
+
   it('OpenVAS: the card switch is the OpenVAS flag of External exposure (PUT /exposure/greenbone behind PATCH openvas)', async () => {
     greenboneChoiceStore.set({ enabled: false, changed_by: 'admin@acme.example', changed_at: '2026-11-01T00:00:00.000Z' }) // an administrator turned it off
     renderApp('/scans#openvas')

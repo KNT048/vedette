@@ -454,8 +454,9 @@ type AskFact struct {
 
 // AskOf reads a device's printer-read state: waiting before the first question went out (never asked, or not sent because another card
 // holds the address, until the third time), working when its last answer stated a firmware version, no_version when it answered without
-// one, not_on_link when the last question was not sent because the address is not on the worker's own networks, not_answering when the
-// last question went out and got no usable answer, the first one too: a printer that was asked never reads "not read yet" as if it had
+// one or with an answer no version can be read from (askAnsweredUnreadable: a sign-in, no IPP there), not_on_link when the last
+// question was not sent because the address is not on the worker's own networks, not_answering when the last question went out and
+// got no answer (a timeout, a refused connection, another error), the first one too: a printer that was asked never reads "not read yet" as if it had
 // not been. While a question is in flight (askInFlight) the row says what it said before the question, with no next time. Whether the
 // inventory lets it be asked at all is the inventory's row (AskPolicy), not this.
 func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
@@ -477,7 +478,7 @@ func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
 		f.NextAt = s.askNext(ctx, lastAt, nextAt)
 	}
 	switch {
-	case s.askInFlight(ctx, lastAt): // the provisional failure ippJob wrote is no outcome yet: what it said before, no time to promise
+	case s.askInFlight(ctx, id, lastAt): // the provisional failure ippJob wrote is no outcome yet: what it said before, no time to promise
 		f.NextAt = time.Time{}
 		switch {
 		case !answered.Valid && fails > 1: // asked before (the provisional write counted this question): it did not answer then
@@ -491,26 +492,44 @@ func (s *Service) AskOf(ctx context.Context, id string) (AskFact, error) {
 		}
 	case outcome.String == sensorlink.IPPOK:
 		f.State = "working"
-	case outcome.String == sensorlink.IPPNoFirmware || outcome.String == sensorlink.IPPAmbiguous:
-		f.State = "no_version"
+	case outcome.String == sensorlink.IPPNoFirmware || outcome.String == sensorlink.IPPAmbiguous || askAnsweredUnreadable(outcome.String):
+		f.State = "no_version" // it answered: with no version, or an answer the box cannot read one from (a sign-in, no IPP there)
 	case outcome.String == sensorlink.IPPOffLink: // never sent: the printer is not on a network of the worker's own cards
 		f.State = "not_on_link"
 	case !outcome.Valid, outcome.String == sensorlink.IPPMACMoved && !answered.Valid && fails < askMaxFails: // never sent yet
 		f.State = "waiting"
-	default: // it was asked and gave no usable answer
+	default: // it was asked and did not answer (a timeout, the connection refused, any other error)
 		f.State = "not_answering"
 	}
 	return f, nil
 }
 
-// askInFlight says the question asked at lastAt is still with the worker: its probe row says started and the job's time is not over
-// (a row a restart left started is not in flight once that time has passed).
-func (s *Service) askInFlight(ctx context.Context, lastAt sql.NullString) bool {
+// askAnsweredUnreadable says the printer answered the question with something other than an IPP answer the box reads a version from:
+// it wants a sign-in, has no IPP printer at the standard path, answered another HTTP status or a redirect, or an answer that is no
+// IPP, an IPP error, too big or unreadable (no_version, grey). Only no answer at all (a timeout, a refused connection, any other error)
+// is not_answering.
+func askAnsweredUnreadable(o string) bool {
+	switch o {
+	case sensorlink.IPPAuth, sensorlink.IPPNotFound, sensorlink.IPPHTTPStatus, sensorlink.IPPRedirect, sensorlink.IPPNotIPP,
+		sensorlink.IPPStatus, sensorlink.IPPTooBig, sensorlink.IPPParse:
+		return true
+	}
+	return false
+}
+
+// askInFlight says the question asked device id at lastAt is still with the worker: the probe row of that time and the device's address
+// says started and the job's time is not over (a row a restart left started is not in flight once that time has passed).
+func (s *Service) askInFlight(ctx context.Context, id string, lastAt sql.NullString) bool {
 	last, err := time.Parse(time.RFC3339Nano, lastAt.String)
 	if !lastAt.Valid || err != nil || s.clock().Sub(last) > askJobBudget+30*time.Second {
 		return false
 	}
+	a, err := s.inv.Asset(ctx, id)
+	if err != nil || !a.IP.IsValid() {
+		return false
+	}
 	var n int
-	err = s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM sa_probe WHERE shape = 'ipp' AND time = ? AND result = 'started'`, lastAt.String).Scan(&n)
+	err = s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM sa_probe WHERE shape = 'ipp' AND time = ? AND targets = ? AND result = 'started'`,
+		lastAt.String, a.IP.String()).Scan(&n)
 	return err == nil && n > 0
 }

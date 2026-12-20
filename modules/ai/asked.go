@@ -30,9 +30,10 @@ import (
 //     answer the caller lost is never taken for one it holds;
 //   - a call the box did not send (a budget, a share, the fuse, the box stopping) gives the claim back: it costs the question nothing;
 //   - a provider that refused before any answer (unreachable, overloaded, a key it does not accept) gives the claim back and holds the
-//     job (askHoldSteps, kept in ai_setting): it is the provider's state, not the question's; unless the same questions are refused so
-//     again by the first call after the hold step ended, which makes it theirs (askHoldRec.Claim): a batch is asked again item by item
-//     at once, an item alone is a refusal of its request, so one question can never hold the job for good;
+//     job (askHoldSteps, kept in ai_setting): it is the provider's state, not the question's; only a hold a 403 set (a refusal a
+//     provider may send for the content) is the questions' when the same questions get a 403 again by the first call after the step
+//     (askHoldRec.Claim, Cause): a batch is asked again item by item at once, an item alone is a refusal of its request, so one
+//     question can never hold the job for good;
 //   - a provider that refused the request itself (a 4xx other than a key or rate problem: a schema or a parameter it does not take, its
 //     content filter or moderation, whatever the status: provider.ErrContentRefused) cost nothing but would be refused the same way: it
 //     waits askBackoff as a transient failure does and is final at askMaxTries, so a scheduler's next pass sends nothing; a new build
@@ -590,11 +591,13 @@ func (e askHeldError) Error() string   { return e.api.Error() }
 func (e askHeldError) Unwrap() []error { return []error{e.api, ErrAskHeld} }
 
 // askHoldRec is the job's provider hold as kept in ai_setting (key ask_hold). Claim is the print of the questions whose call set it
-// (askClaim.print): the same questions refused the same way by the first call after the step ended are refused for themselves (settle).
+// (askClaim.print) and Cause why (askOutcome.cause): the same questions refused with a 403 again by the first call after a step that
+// a 403 set are refused for themselves (settle). Any other cause holds the job, step after step, as the provider's state.
 type askHoldRec struct {
 	Until time.Time `json:"until"`
 	Step  int       `json:"step"`
 	Claim string    `json:"claim,omitempty"`
+	Cause string    `json:"cause,omitempty"`
 }
 
 const askHoldKey = "ask_hold"
@@ -746,6 +749,29 @@ type askOutcome struct {
 	profile  string
 	activity string
 	resume   string // askAnswered: the layer a research still has to run
+	// cause is, for askHold, holdForbidden when every refusal was a 403 the client read as the key's (ErrAuth): the one hold a
+	// provider's refusal of the content can hide behind (a moderation the client does not know). Empty for any other cause.
+	cause string
+}
+
+// holdForbidden is the cause of a hold set by HTTP 403 refusals only (askOutcome.cause, askHoldRec.Cause).
+const holdForbidden = "forbidden"
+
+// forbiddenOnly says every attempt that was sent ended in a 403 the client read as the key's (ErrAuth) before any answer: not a
+// network, server, rate, 401, payment or account-words refusal, which are the provider's state whatever the questions.
+func forbiddenOnly(res CallResult) bool {
+	sent := 0
+	for _, a := range res.Attempts {
+		if a.Skipped {
+			continue
+		}
+		sent++
+		var pe *provider.Error
+		if !errors.As(a.Err, &pe) || !errors.Is(a.Err, provider.ErrAuth) || pe.Status != http.StatusForbidden || pe.Started {
+			return false
+		}
+	}
+	return sent > 0
 }
 
 // providerRefusal says an attempt's error is a provider's refusal before any answer: nothing was produced, so nothing was paid.
@@ -811,6 +837,9 @@ func callOutcome(err error, res CallResult) askOutcome {
 		o.v, o.fail = askFree, failRequest
 	default:
 		o.v = askHold
+		if forbiddenOnly(res) {
+			o.cause = holdForbidden
+		}
 	}
 	return o
 }
@@ -841,16 +870,19 @@ func (s *Service) settle(ctx context.Context, tx *sql.Tx, cl *askClaim, job Job,
 				return err
 			}
 			h, had := holds[string(job)]
-			// A refusal of the key or the account that comes back for the same questions on the first call after the hold step ended,
-			// or for a question split out of such a batch, is the questions' own (a content refusal the provider words as one, or
-			// answers with 403): it does not hold the job again, or the same question would be sent first after every step and the
+			// A 403 that comes back for the same questions on the first call after a hold step a 403 set, or for a question split out
+			// of such a batch, is the questions' own (a refusal of their content the provider answers with 403 and words in no way
+			// the client knows): it does not hold the job again, or the same question would be sent first after every step and the
 			// job's background calls would stop for good. A batch is split, an item alone is a refused request (the request ladder).
-			if o.v == askHold && (cl.splitOut() || had && h.Claim != "" && h.Claim == cl.print() && !now.Before(h.Until)) {
+			// Every other hold (unreachable, a server error, a rate limit, 401, payment, account words) is the provider's state and
+			// holds the job step after step whatever the questions: none of them ever makes a question fail.
+			if o.v == askHold && o.cause == holdForbidden && (cl.splitOut() ||
+				had && h.Cause == holdForbidden && h.Claim != "" && h.Claim == cl.print() && !now.Before(h.Until)) {
 				o.v, o.fail, split = askFree, failRequest, len(cl.as) > 1
 			}
 			switch {
 			case o.v == askHold:
-				h.Until, h.Step, h.Claim = now.Add(askHoldSteps[min(h.Step, len(askHoldSteps)-1)]), min(h.Step+1, len(askHoldSteps)), cl.print()
+				h.Until, h.Step, h.Claim, h.Cause = now.Add(askHoldSteps[min(h.Step, len(askHoldSteps)-1)]), min(h.Step+1, len(askHoldSteps)), cl.print(), o.cause
 				holds[string(job)] = h
 			case o.v == askAnswered && had:
 				delete(holds, string(job))

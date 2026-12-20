@@ -149,14 +149,19 @@ type notifySignals struct{ d *deps }
 // unmatchedChunk is how many CVEs one read of the facts takes.
 const unmatchedChunk = 500
 
+// unmatchedSlack is how far before the window a counted claim may be dated (a list's entry is dated at midnight of its day). A claim the
+// box stored in the window about an older date is the box catching up, not news: Apple's claims, read from the CVE records' descriptions
+// batch by batch as a new box loads them, carry their CVE's publication date and have no pull of their own to mark a first load.
+const unmatchedSlack = 24 * time.Hour
+
 func (n notifySignals) UnmatchedExploited(ctx context.Context, since time.Time) (int, error) {
 	if n.d.DB == nil {
 		return 0, nil
 	}
 	q := n.d.DB.Reader()
 	rows, err := q.QueryContext(ctx, `SELECT DISTINCT s.cve FROM feeds_signal s
-WHERE s.kind = 'exploited' AND s.qualifies = 1 AND s.stored_at >= ? AND NOT EXISTS (SELECT 1 FROM fnd_finding f WHERE f.cve = s.cve)`,
-		store.FormatTS(since))
+WHERE s.kind = 'exploited' AND s.qualifies = 1 AND s.stored_at >= ? AND s.first_seen >= ? AND NOT EXISTS (SELECT 1 FROM fnd_finding f WHERE f.cve = s.cve)`,
+		store.FormatTS(since), store.FormatTS(since.Add(-unmatchedSlack)))
 	if err != nil {
 		return 0, err
 	}
@@ -193,7 +198,7 @@ WHERE s.kind = 'exploited' AND s.qualifies = 1 AND s.stored_at >= ? AND NOT EXIS
 		}
 		for _, c := range chunk {
 			for _, g := range facts[c].Signals {
-				if g.Kind == findings.SignalExploited && g.Qualifies && !g.FirstLoad && !g.StoredAt.Before(since) {
+				if g.Kind == findings.SignalExploited && g.Qualifies && !g.FirstLoad && !g.StoredAt.Before(since) && !g.FirstSeen.Before(since.Add(-unmatchedSlack)) {
 					count++
 					break
 				}

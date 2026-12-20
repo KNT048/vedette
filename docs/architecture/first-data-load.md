@@ -31,6 +31,40 @@ A box updated from an earlier release counts as loaded at once when it has held 
 than a day. Once the data has loaded, a row in `feeds_data_loaded` records it for good. A source switched on later, a reset pull
 state or a failing pull never sends the box back to waiting.
 
+The Feeds page, Home and the first-run "Load data" step read `GET /feeds/readiness` (`modules/feeds/readiness.go`). Its exploited
+lists and vulnerability sources settle exactly as `DataLoadState` says, so the panel says "ready" at the same moment the devices
+leave `waiting_data`. While the devices wait for `nvd-recent`, the panel lists it under "Waiting for" with its progress line. A
+source the box gave up on, or one turned on after the first load, is listed under the background loads until it ends a pull.
+
+## Where NVD's records come from
+
+`nvd-recent` holds most of the records the first load waits for (NVD's CVEs of the last 12 months). A new box reads them from the
+copy of NVD's data that fkie-cad/nvd-json-data-feeds publishes on GitHub (`modules/feeds/nvd_mirror.go`): one 120 MB download
+(`CVE-all.json.xz`, about 450,000 records) instead of about 330 requests of NVD's API. On the test installs a fresh box with the copy
+went from start to checked devices in about 13 minutes.
+
+The copy is a third party's file, so the box checks it before it writes anything:
+
+- The sha256 of the decompressed file must equal the one in `CVE-all.meta`. This ties the file to its meta file.
+- The meta file's `lastModifiedDate` is the newest `lastModified` of a record in the file. It must be at most 7 days old, and the
+  first read checks it against the newest record it reads (within a minute): the update from NVD's API starts a day before that
+  time, so a meta file newer than its records would leave NVD's changes in between out.
+- The file's own `timestamp` is when the release was built (once a day, about 01:00 UTC). It is never before the newest record:
+  a timestamp more than 1 hour before the meta file's time is refused. It is also refused when it is more than 7 days after it, or
+  more than a day after the box's clock.
+  The gap between the two is however long NVD changed nothing before the build. On the release of 20 December 2026 it was 16 h 22 min:
+  built at 01:00:15 UTC, newest record 08:38:36 UTC the day before (a Saturday). A gap of a day or more is normal after a weekend or
+  an NVD outage.
+- At least 20 records are compared with NVD's API (the exploited lists' records the box holds, and random older CVEs asked by ID).
+  At most 2% may differ.
+
+A copy that fails a check is not used. The feed's note and the log say why, and the box reads NVD's API instead; it tries the copy
+again after a day. The API path keeps NVD's rate rules: without an API key NVD allows 5 requests in a rolling 30-second window, so
+every NVD request of the box (nvd-kev, nvd-recent, nvd-fix-history, the copy's checks) waits for one shared slot 6 seconds after the
+last. An answer of HTTP 429 or 503 is tried again after 6 s, 30 s and 2 min (or NVD's `Retry-After`, up to 15 min), then the pull
+pauses and goes on from the same page at the next check. That path is slow: on the test installs, where the copy was refused by an
+earlier, stricter timestamp rule and two boxes shared one public address, the devices were checked 77 and 107 minutes after start.
+
 ## While the data loads
 
 `modules/findings/datawait.go` holds every path that matches a device: the hourly pass (`Reconcile`), the `findings.match` event

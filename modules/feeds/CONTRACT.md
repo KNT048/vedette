@@ -293,7 +293,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   with NVD's API (the update from one day before the copy's time T). The copy is used only when: its sha256 equals the meta file's
   (one new download of both after a mismatch, then the API); the xz file is at most 512 MB, the dictionary 64 MB, the JSON at most the
   meta file's size plus 1% and 8 GB, every element at most 4 MB (enforced while it is read), `cve_count` equals the elements read, at
-  most `walkMaxTotal`; its T (never later than now) is at most 7 days old and within 6 hours of the file's own `timestamp`; and it agrees
+  most `walkMaxTotal`; its T (the meta file's `lastModifiedDate`, the newest record's time; never later than now) is at most 7 days old
+  and no more than a minute after the newest `lastModified` the file holds; the file's own `timestamp` (its daily build time) is no
+  more than 1 hour before T, no more than 7 days after it (a gap of a day is normal: it is how long NVD changed nothing before the
+  build) and no more than a day after the box's clock; and it agrees
   with NVD (at least 20 records compared: the exploited-list records the box holds from NVD's API, with equal `lastModified`, and 20
   random older CVEs of no exploited list asked by ID; at most 2% differ). That comparison is a statistical consistency check, not
   authentication: the copy is a third party's file. What it can write is therefore limited: it fills gaps only (`retention.gapsOnly`: a
@@ -305,11 +308,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `recent` row; the file is kept in `feeds-nvd-mirror/` while a pass over the whole set may use it and deleted after.
 - **INV-62** While CVEs wait for their NVD change history, nvd-fix-history is due again at the next 5-minute check (not an hour later),
   unless NVD answered 429 within the last 15 minutes (`historyOwed`).
-- **INV-45** `GET /feeds/readiness` is ready once every feed of the first load is settled: the CISA list, nvd-kev, cve-org (its
-  records by ID), VulnCheck KEV when on, and the distribution feeds some device needs (or given up after `DistroGiveUpFailures`) by a good
-  pull; every other vulnerability feed that is on by one finished pull, good or not. A distribution feed no device needs is not waited for. The first time is stored once
-  (`core_setting` `feeds.first_load_done_at`) and the answer stays ready after it. nvd-recent, nvd-fix-history and cve-org's whole
-  list are background loads: listed while they load, never waited for. `TestReadiness_FirstLoad`.
+- **INV-45** `GET /feeds/readiness` is ready once the data load the devices wait for is done (`DataLoadState`: one exploited list,
+  nvd-kev, nvd-recent's first load and cve-org's records by ID, each loaded or given up; VulnCheck KEV is not waited for once the CISA
+  list loaded), the distribution feeds some device needs are settled by a good pull (or given up after `DistroGiveUpFailures`), and
+  every other vulnerability feed that is on has finished one pull, good or not. A distribution feed no device needs is not waited for.
+  The first time is stored once (`core_setting` `feeds.first_load_done_at`; `ready_at` is the later of it and `feeds_data_loaded.at`)
+  and the answer stays ready after it. A source `DataLoadState` gave up on, or one turned on after the first load, is listed as a
+  background load until it ends a pull; nvd-fix-history, cve-org's whole list and nvd-recent's later passes are background loads:
+  listed while they load, never waited for. `TestReadiness_FirstLoad`, `TestReadiness_FollowsTheDevicesDataWait`.
 - **INV-15** The CISA list is asked at cisa.gov and at CISA's GitHub copy on every check; the newer plausible catalogue wins and
   `answered_by` names the copy. One failing copy is a note on a good pull.
 - **INV-29** When both CISA copies fail at two consecutive checks, one critical alert goes out through notify, and one "up to date

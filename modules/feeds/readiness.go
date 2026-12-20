@@ -169,9 +169,10 @@ var deviceFeeds = func() map[string]bool {
 	return m
 }()
 
-// backgroundFeeds are the long loads that never hold findings back: the NVD catalogue of the last 12 months, NVD's fix dates and Red
-// Hat's VEX documents (read up to vexDocsPerPull a check; Red Hat's fixed builds come with redhat-osv). cve-org belongs to the first
-// load for its records by ID; its whole-list download shows here while it runs.
+// backgroundFeeds are the long loads that never hold findings back: the NVD catalogue of the last 12 months once its first load ended
+// (until then the devices wait for it and Readiness lists it as waited for), NVD's fix dates and Red Hat's VEX documents (read up to
+// vexDocsPerPull a check; Red Hat's fixed builds come with redhat-osv). cve-org belongs to the first load for its records by ID; its
+// whole-list download shows here while it runs.
 var backgroundFeeds = map[string]bool{recentFeedID: true, fixHistoryFeedID: true, redhatVEXFeedID: true}
 
 // dataLoadSource says id is one of the sources Store.DataLoadState decides about: Readiness settles them as it does.
@@ -284,6 +285,10 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 	out.Ready, out.ReadyAt = at != nil && dl.Ready(), at // a mark an earlier release set while a device still waited does not count
 	if !out.Ready {
 		out.ReadyAt = nil
+	} else if loaded, err := s.st.dataLoadedAt(ctx); err != nil {
+		return Readiness{}, err
+	} else if loaded.After(*at) { // that early mark: ready when the devices stopped waiting
+		out.ReadyAt = &loaded
 	}
 	if out.Recent, err = s.st.recentPulls(ctx, 5); err != nil {
 		return Readiness{}, err

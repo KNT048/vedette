@@ -46,9 +46,12 @@ went from start to checked devices in about 13 minutes.
 The copy is a third party's file, so the box checks it before it writes anything:
 
 - The sha256 of the decompressed file must equal the one in `CVE-all.meta`. This ties the file to its meta file.
-- The meta file's `lastModifiedDate` is the newest `lastModified` of a record in the file. It must be at most 7 days old.
+- The meta file's `lastModifiedDate` is the newest `lastModified` of a record in the file. It must be at most 7 days old, and the
+  first read checks it against the newest record it reads (within a minute): the update from NVD's API starts a day before that
+  time, so a meta file newer than its records would leave NVD's changes in between out.
 - The file's own `timestamp` is when the release was built (once a day, about 01:00 UTC). It is never before the newest record:
-  a timestamp more than 1 hour before the meta file's time is refused. It is also refused when it is more than 7 days after it.
+  a timestamp more than 1 hour before the meta file's time is refused. It is also refused when it is more than 7 days after it, or
+  more than a day after the box's clock.
   The gap between the two is however long NVD changed nothing before the build. On the release of 20 December 2026 it was 16 h 22 min:
   built at 01:00:15 UTC, newest record 08:38:36 UTC the day before (a Saturday). A gap of a day or more is normal after a weekend or
   an NVD outage.

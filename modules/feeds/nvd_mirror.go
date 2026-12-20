@@ -66,10 +66,14 @@ const (
 	// lastModified of the records in it (checked on the release of 20 Dec 2026: 2026-12-20T01:00:15 and 2026-12-19T08:38:36, the newest
 	// record 08:38:36.990, the meta file's sha256 that of the decompressed JSON). So the timestamp is never before the meta file's time,
 	// and it is after it by as long as NVD changed nothing before the build: hours on a weekday, a day or more over a weekend or an NVD
-	// outage. The sha256 already ties the file to its meta file; the bounds only catch a file that cannot be that release's:
-	// mirrorStampEarly is how far before the meta file's time the timestamp may be (clocks of two machines), and the timestamp is at most
-	// mirrorMaxAge after it (a copy NVD changed nothing in for longer is no fresher than mirrorMaxAge allows).
-	mirrorStampEarly = time.Hour
+	// outage. The first read checks the meta file's time against the newest record it reads (mirrorNewestSlack: the meta file drops the
+	// fraction of a second): a time later than the file's content would make the update from NVD's API skip what changed in between.
+	// The timestamp only has to be one such a release can carry (mirrorStampWhy): not more than mirrorStampEarly before the meta file's
+	// time (clocks of two machines), not more than mirrorMaxAge after it, and not more than mirrorClockAhead after the box's clock (a box
+	// clock that is behind).
+	mirrorStampEarly  = time.Hour
+	mirrorClockAhead  = 24 * time.Hour
+	mirrorNewestSlack = time.Minute
 )
 
 // mirrorStamp reads the "timestamp" of the copy (NVD's layout, or RFC 3339); a time with no zone is UTC.
@@ -575,7 +579,10 @@ func (s *Service) mirrorFirstRead(ctx context.Context, now time.Time) (mirrorSta
 		stable = meta.Modified.Add(-mirrorStable)
 		tl     = newTally()
 	)
-	var stamp string
+	var (
+		stamp  string
+		newest time.Time // the latest lastModified of a record of the file
+	)
 	count, n, err := scanMirror(&ctxReader{ctx: ctx, r: stream.r}, &stamp, func(i int, raw []byte) error {
 		var l struct {
 			ID           string `json:"id"`
@@ -586,6 +593,9 @@ func (s *Service) mirrorFirstRead(ctx context.Context, now time.Time) (mirrorSta
 		}
 		id := strings.ToUpper(strings.TrimSpace(l.ID))
 		mod, okMod := nvdTime(l.LastModified)
+		if okMod && mod.After(newest) {
+			newest = mod
+		}
 		_, isKEV := kev[id]
 		switch {
 		case isKEV && okMod:
@@ -632,13 +642,14 @@ func (s *Service) mirrorFirstRead(ctx context.Context, now time.Time) (mirrorSta
 	if count != n || n == 0 {
 		return mirrorState{}, fail(ErrBadSample, "its file says it holds %s records and lists %s", grouped(count), grouped(n))
 	}
+	if meta.Modified.After(newest.Add(mirrorNewestSlack)) {
+		return mirrorState{}, fail(ErrBadSample, "its meta file says its newest record is of %s, and the newest record in its file is of %s",
+			orgtime.StampZone(meta.Modified, time.UTC), orgtime.StampZone(newest, time.UTC))
+	}
 	if t, ok := mirrorStamp(stamp); !ok {
 		return mirrorState{}, fail(ErrBadSample, "its file has no readable timestamp")
-	} else if t.Before(meta.Modified.Add(-mirrorStampEarly)) {
-		return mirrorState{}, fail(ErrBadSample, "its file was built (%s) before the newest record its meta file names (%s)", orgtime.StampZone(t, time.UTC), orgtime.StampZone(meta.Modified, time.UTC))
-	} else if t.Sub(meta.Modified) > mirrorMaxAge {
-		return mirrorState{}, fail(ErrBadSample, "its file was built (%s) more than %d days after the newest record its meta file names (%s)", orgtime.StampZone(t, time.UTC),
-			int(mirrorMaxAge/(24*time.Hour)), orgtime.StampZone(meta.Modified, time.UTC))
+	} else if why := mirrorStampWhy(t, meta.Modified, now); why != "" {
+		return mirrorState{}, fail(ErrBadSample, "%s", why)
 	}
 	st.Verified, st.Count, st.Started, st.Samples = true, n, now, res
 	for id, stored := range kev { // the records Vedette asked NVD's API for
@@ -661,6 +672,20 @@ func (s *Service) mirrorFirstRead(ctx context.Context, now time.Time) (mirrorSta
 		}
 	}
 	return st, nil
+}
+
+// mirrorStampWhy says why a file built at t cannot be of a release whose newest record is of T, as the box judges at now; "" when it can.
+func mirrorStampWhy(t, T, now time.Time) string {
+	at, of := orgtime.StampZone(t, time.UTC), orgtime.StampZone(T, time.UTC)
+	switch {
+	case t.Before(T.Add(-mirrorStampEarly)):
+		return fmt.Sprintf("its file was built (%s) before the newest record its meta file names (%s)", at, of)
+	case t.After(now.Add(mirrorClockAhead)):
+		return fmt.Sprintf("its file says it was built in the future (%s)", at)
+	case t.Sub(T) > mirrorMaxAge:
+		return fmt.Sprintf("its file was built (%s) more than %d days after the newest record its meta file names (%s)", at, int(mirrorMaxAge/(24*time.Hour)), of)
+	}
+	return ""
 }
 
 // ctxReader stops a read when the context ends (a file read on a slow box is long).

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -27,6 +28,9 @@ func mirrorRec(id string, pub, mod time.Time, endExcl string) string {
 		id, pub.UTC().Format("2006-01-02T15:04:05.000"), mod.UTC().Format("2006-01-02T15:04:05.000"), id, endExcl)
 }
 
+// mirrorModRE is the lastModified of a record of the copy.
+var mirrorModRE = regexp.MustCompile(`"lastModified":"[^"]*"`)
+
 // mirrorFixture is the files GitHub would serve.
 type mirrorFixture struct {
 	t        *testing.T
@@ -39,7 +43,8 @@ type mirrorFixture struct {
 
 	badSum  bool // the meta file carries another checksum
 	badSize int64
-	stamp   string // the file's own "timestamp": "" is T, "none" leaves it out
+	stamp   string    // the file's own "timestamp": "" is T, "none" leaves it out
+	newest  time.Time // the lastModified build gives the first record (the meta file's time is the newest record's); zero: T
 }
 
 // newMirror makes n records CVE-2026-<i>, published a month before now (inside the window), unchanged for ten days before T.
@@ -67,7 +72,15 @@ func (f *mirrorFixture) build() *mirrorFixture {
 	default:
 		stamp = fmt.Sprintf(`"timestamp":%q,`, f.stamp)
 	}
-	f.jsonBody = []byte(fmt.Sprintf(`{%s"cve_count":%d,"feed_name":"CVE-all","source":"x","cve_items":[%s]}`, stamp, count, strings.Join(f.items, ",")))
+	items := slices.Clone(f.items)
+	if len(items) > 0 { // the newest record is of the meta file's time, as in the real copy
+		newest := f.newest
+		if newest.IsZero() {
+			newest = f.modified
+		}
+		items[0] = mirrorModRE.ReplaceAllString(items[0], `"lastModified":"`+newest.UTC().Format("2006-01-02T15:04:05.000")+`"`)
+	}
+	f.jsonBody = []byte(fmt.Sprintf(`{%s"cve_count":%d,"feed_name":"CVE-all","source":"x","cve_items":[%s]}`, stamp, count, strings.Join(items, ",")))
 	f.pack()
 	return f
 }
@@ -320,16 +333,24 @@ func TestMirror_UntrustedCopyFallsBackToTheAPI(t *testing.T) {
 		}, "ends before its last record"},
 		{"more than the meta file says", func(f *mirrorFixture) { f.build(); f.badSize = 1000; f.pack() }, "decompresses to more than its meta file says"},
 		{"not xz", func(f *mirrorFixture) { f.build(); f.xzBody = []byte("not an xz file") }, "not a readable xz file"},
-		{"too few records to compare", func(f *mirrorFixture) { f.items = f.items[:10]; f.build() }, "only 10 of its records could be compared"},
+		{"too few records to compare", func(f *mirrorFixture) { f.items = f.items[:10]; f.build() }, "only 9 of its records could be compared"}, // the newest is too recent to ask
 		{"file built before its newest record", func(f *mirrorFixture) {
 			f.stamp = f.modified.AddDate(0, 0, -2).Format("2006-01-02T15:04:05")
 			f.build()
 		}, "its file was built (3 Nov 2026, 07:00 UTC) before the newest record its meta file names (5 Nov 2026, 07:00 UTC)"},
 		{"file built long after its newest record", func(f *mirrorFixture) {
-			f.modified = envStart.AddDate(0, 0, -6) // the meta file is of an old release; the file is a later one
-			f.stamp = envStart.AddDate(0, 0, 2).Format(time.RFC3339)
+			f.modified = envStart.Add(-6*24*time.Hour - 23*time.Hour)   // the newest record 6 days 23 hours old
+			f.stamp = envStart.Add(12 * time.Hour).Format(time.RFC3339) // built 7 days 11 hours after it (a box clock half a day behind)
 			f.build()
 		}, "more than 7 days after the newest record"},
+		{"file built in the future", func(f *mirrorFixture) {
+			f.stamp = envStart.AddDate(0, 0, 2).Format(time.RFC3339)
+			f.build()
+		}, "built in the future (7 Nov 2026, 12:00 UTC)"},
+		{"meta file newer than its records", func(f *mirrorFixture) {
+			f.newest = f.modified.AddDate(0, 0, -1) // the content stops a day before what the meta file says: the update would skip that day
+			f.build()
+		}, "its meta file says its newest record is of 5 Nov 2026, 07:00 UTC, and the newest record in its file is of 4 Nov 2026, 07:00 UTC"},
 		{"no timestamp", func(f *mirrorFixture) { f.stamp = "none"; f.build() }, "no readable timestamp"},
 		{"timestamp not a time", func(f *mirrorFixture) { f.stamp = "yesterday"; f.build() }, "no readable timestamp"},
 		{"older than a week", func(f *mirrorFixture) { f.modified = envStart.AddDate(0, 0, -8); f.build() }, "older than 7 days"},
@@ -368,6 +389,7 @@ func TestMirror_QuietDayBeforeTheBuildIsUsed(t *testing.T) {
 	t.Parallel()
 	fix := newMirror(t, envStart, 60)
 	fix.modified = time.Date(2026, 11, 4, 15, 38, 36, 0, time.UTC) // envStart is 5 Nov 12:00: the newest record 20 h 21 min before
+	fix.newest = fix.modified.Add(990 * time.Millisecond)          // the meta file drops the fraction: 08:38:36 for 08:38:36.990
 	fix.stamp = "2026-11-05T08:00:15+00:00"                        // built 16 h 22 min after it, as on 20 Dec
 	fix.build()
 	e, _, _, n := mirrorEnv(t, fix)
@@ -380,6 +402,38 @@ func TestMirror_QuietDayBeforeTheBuildIsUsed(t *testing.T) {
 	}
 	if m, _, err := e.svc.st.mirrorCursor(t.Context(), e.feed(recentFeedID).URL); err != nil || m == nil || m.Mode != mirrorDone {
 		t.Fatalf("mirror cursor %+v %v", m, err)
+	}
+}
+
+// The bounds of the build timestamp: up to an hour before the newest record (two machines' clocks), up to 7 days after it, and up to a
+// day after the box's clock.
+func TestMirrorStampWhy_Bounds(t *testing.T) {
+	t.Parallel()
+	T := time.Date(2026, 12, 19, 8, 38, 36, 0, time.UTC)
+	now := T.AddDate(0, 0, 7).Add(2 * time.Hour)
+	for _, c := range []struct {
+		at   time.Time
+		want string // "" accepted, else a part of the reason
+	}{
+		{time.Date(2026, 12, 20, 1, 0, 15, 0, time.UTC), ""}, // the release of 20 Dec 2026
+		{T, ""},
+		{T.Add(-10 * time.Minute), ""},
+		{T.Add(-time.Hour), ""},
+		{T.Add(-time.Hour - time.Second), "before the newest record"},
+		{T.AddDate(0, 0, 7), ""},
+		{T.AddDate(0, 0, 7).Add(time.Second), "more than 7 days after"},
+	} {
+		got := mirrorStampWhy(c.at, T, now)
+		if c.want == "" && got != "" || c.want != "" && !strings.Contains(got, c.want) {
+			t.Errorf("built %s: %q, want %q", c.at, got, c.want)
+		}
+	}
+	future := T.Add(time.Hour) // a box clock behind by up to a day still takes the copy
+	if got := mirrorStampWhy(T.Add(time.Hour+24*time.Hour), T, future); got != "" {
+		t.Errorf("a day ahead of the box's clock: %q", got)
+	}
+	if got := mirrorStampWhy(T.Add(time.Hour+24*time.Hour+time.Second), T, future); !strings.Contains(got, "in the future") {
+		t.Errorf("more than a day ahead of the box's clock: %q", got)
 	}
 }
 

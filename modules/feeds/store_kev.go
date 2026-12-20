@@ -369,6 +369,23 @@ func (s *Store) noteDataLoaded(ctx context.Context, now time.Time, gaveUp []stri
 	return nil
 }
 
+// dataLoadedAt is when DataLoadState first found the data loaded (feeds_data_loaded.at); zero before that.
+func (s *Store) dataLoadedAt(ctx context.Context) (time.Time, error) {
+	var at string
+	err := s.db.Reader().QueryRowContext(ctx, `SELECT at FROM feeds_data_loaded WHERE id = 'data'`).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, fmt.Errorf("feeds: reading when the vulnerability data loaded: %w", err)
+	}
+	t, err := parseTS(at)
+	if err != nil {
+		return time.Time{}, nil //nolint:nilerr // an unreadable time is no known load
+	}
+	return t, nil
+}
+
 func splitIDs(s string) []string {
 	if s == "" {
 		return nil

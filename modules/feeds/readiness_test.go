@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/store"
 )
@@ -192,5 +193,10 @@ func TestReadiness_FollowsTheDevicesDataWait(t *testing.T) {
 	}
 	if !r.Ready || len(r.Waiting) != 0 || !slices.Contains(ids(r.Background), recentFeedID) { // (cve-org's whole list loads there too)
 		t.Fatalf("after giving up: ready %v, waiting %v, background %v", r.Ready, ids(r.Waiting), ids(r.Background))
+	}
+	// the early mark is earlier than the moment the devices stopped waiting: ready_at says the latter
+	sqlDo(t, e.db, `UPDATE feeds_data_loaded SET at = ?1`, store.FormatTS(e.clock().Add(time.Hour)))
+	if r = read(); r.ReadyAt == nil || !r.ReadyAt.Equal(e.clock().Add(time.Hour)) {
+		t.Fatalf("ready_at %v, want when the data load ended", r.ReadyAt)
 	}
 }

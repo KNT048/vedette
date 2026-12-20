@@ -268,12 +268,15 @@ func TestWiringUnmatchedExploitedCountsOnlyClaimsDatedInTheWindow(t *testing.T) 
 	claim("CVE-2023-41991", now.AddDate(-3, 0, 0), now.Add(-2*time.Hour)) // a later batch of the same load: old claims
 	claim("CVE-2024-23222", now.AddDate(-2, 0, 0), now.Add(-2*time.Hour))
 	claim("CVE-2026-7101", now.Add(-26*time.Hour), now.Add(-time.Hour)) // a claim of yesterday, read an hour ago: news
+	// Apple adds its sentence to a record of a CVE published three years ago: the claim is dated by the box's sighting
+	// (applyAppleClaims, TestApple_ClaimsComeFromTheCatalogueDescriptions), so a late claim on an old CVE is news
+	claim("CVE-2023-42824", now.Add(-time.Hour), now.Add(-time.Hour))
 	n, err := notifySignals{s.d}.UnmatchedExploited(t.Context(), now.AddDate(0, 0, -7))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Fatalf("unmatched exploited CVEs = %d, want 1 (the claim dated in the window, not the late batch of old claims)", n)
+	if n != 2 {
+		t.Fatalf("unmatched exploited CVEs = %d, want 2 (the claims dated in the window, not the late batch of old claims)", n)
 	}
 }
 

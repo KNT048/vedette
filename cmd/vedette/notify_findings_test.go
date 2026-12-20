@@ -252,6 +252,31 @@ func TestWiringUnmatchedExploitedIsReadFromTheSignals(t *testing.T) {
 	}
 }
 
+// A source with no pull of its own (Apple's claims, read from the CVE records' descriptions) gets its rows batch by batch while a new box
+// loads the records: its first load "ends" at its first batch, so a later batch of old claims is not that load, but it is not news either.
+// Only a claim dated in the window counts; one the box stored in the window about an older date does not.
+func TestWiringUnmatchedExploitedCountsOnlyClaimsDatedInTheWindow(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	now := time.Now().UTC()
+	claim := func(cve string, first, stored time.Time) {
+		t.Helper()
+		s.exec(`INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies) VALUES (?1, 'exploited', 'apple', ?2, ?3, ?3, 1)`,
+			cve, store.FormatTS(first), store.FormatTS(stored))
+	}
+	claim("CVE-2023-41990", now.AddDate(-3, 0, 0), now.Add(-3*time.Hour)) // the first batch: the source's first load
+	claim("CVE-2023-41991", now.AddDate(-3, 0, 0), now.Add(-2*time.Hour)) // a later batch of the same load: old claims
+	claim("CVE-2024-23222", now.AddDate(-2, 0, 0), now.Add(-2*time.Hour))
+	claim("CVE-2026-7101", now.Add(-26*time.Hour), now.Add(-time.Hour)) // a claim of yesterday, read an hour ago: news
+	n, err := notifySignals{s.d}.UnmatchedExploited(t.Context(), now.AddDate(0, 0, -7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("unmatched exploited CVEs = %d, want 1 (the claim dated in the window, not the late batch of old claims)", n)
+	}
+}
+
 // "What to do first" of a finding's alert is the fix the finding page shows when it names a release, not the generic action of the
 // exploited list; with no release known it falls back to the list's action.
 func TestWiringNoticeActionIsTheFindingsFix(t *testing.T) {

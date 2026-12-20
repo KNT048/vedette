@@ -190,7 +190,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestLiveness_ATargetThatStopsAnsweringIsSaidAndIsNotAMiss`, `TestCoverage_AFullPortScanThatDidNotSeeAPortClosesIt`,
   `TestCoverage_AnEmptySweepWithClosedRepliesCounts`, `TestCoverage_AnUntrustworthyFullPortScanNeverClosesAPort`,
   `TestCoverage_AListPortTheRunnerDidNotProbeNeedsTwoSweeps`, `TestCoverage_AScanThatReachedNothingIsNotAMiss`,
-  `TestCoverage_AnEmptyScanOfAnAddressThatAnsweredIsAMiss`, `TestCoverage_EmptyScansWithNoReplyNeverCloseAndRetireAfterThirtyDays`,
+  `TestCoverage_EmptyScansWithNoReplyNeverCloseAndRetireAfterThirtyDays`,
   `TestCoverage_EmptyDeepScansWithNoReplyKeepAPortOutsideTheList`, `TestVerdicts_FilteredStreakAndCleanSighting`.
 - **INV-44** A port answered by the box's own network is not the target's. Some networks answer a TCP connect on a few ports for any
   destination: a firewall's SIP or SCCP helper on 5060 or 2000 or a transparent or SYN proxy accepts it, an egress filter (an ISP
@@ -261,8 +261,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   is not on the box yet (INV-24, INV-25), ends partly done (`core/run` `Partial`, its first problem as the reason), never done.
   `TestLiveness_ATargetThatStopsAnsweringIsSaidAndIsNotAMiss`, `TestLiveness_APortThatStopsAnsweringMakesTheStepIncomplete`, `TestLiveness_NucleiErrorsOnAPortThatStoppedAnsweringMakeItIncomplete`,
   `TestLiveness_TheNATLoopbackHintIsOnlyForTheBoxsOwnIP`, `cmd/vedette` `TestExposureLivenessConnectsAndSendsNothing`. The
-  disruptive step of a domain whose own-box address stopped answering says so ("Not run on <ip>. Results incomplete: …"), never
-  "No open port was found" nor that no address is the box's own (`TestDisruptive_ADomainWhoseOwnAddressStoppedAnsweringSaysSo`).
+  disruptive step of a domain one of whose addresses stopped answering skips that address and says so ("Not run on <ip>. Results
+  incomplete: … stopped answering during the scan."), never "No open port was found"
+  (`TestDisruptive_ADomainAddressThatStoppedAnsweringGetsNoDisruptiveScripts`).
   A scan to which no port of an address with open ports answered at all (its verdict `unreached`, INV-45) ends partly done the same
   way, with one "Not checked" line of kind `unanswered` per address: "No port of <ip> (<names>) answered this box. If the site has a
   WAF or firewall, allow this box's public IP <ip> during deep scans." (the box's own public IP gets the NAT-loopback hint instead).

@@ -8,7 +8,7 @@ permissions: ["outbound:https"]       # pulls the Wazuh API at the address the c
 ports: ["tcp/8443"]                   # the same HTTPS port as core; osquery TLS + the install script page
 container: core
 tables_prefix: intake_
-tables: [intake_agent_tokens, intake_osquery_nodes, intake_wazuh, intake_prune_clock]   # intake_wazuh: the Wazuh pull; intake_prune_clock: the clock of the node-prune job
+tables: [intake_agent_tokens, intake_osquery_nodes, intake_wazuh, intake_wazuh_agent, intake_prune_clock]   # intake_wazuh: the Wazuh pull; intake_wazuh_agent: the agents it read; intake_prune_clock: the clock of the node-prune job
 stories: [S-INV-4]
 milestone: M7
 gui_under: inventory   # the screen is in Inventory > Agents (web/features/inventory)

@@ -10,6 +10,6 @@ permissions: ["outbound:lan"]          # SSH/HTTP API to devices in the scope th
 ports: []              # the public routes sit on core's port 8443: /response/approve/{token}, /response/blocklist/{token}.txt
 container: core
 tables_prefix: resp_
-tables: [resp_settings, resp_plans, resp_actions, resp_catalog, resp_rules, resp_allowlist, resp_blocklist, resp_tokens, resp_done, resp_ai_notes, resp_hints, resp_log]   # mock dùng response_* (+ resp_log)
+tables: [resp_settings, resp_plans, resp_actions, resp_catalog, resp_rules, resp_allowlist, resp_blocklist, resp_tokens, resp_done, resp_ai_notes, resp_hints, resp_log, resp_block_entries, resp_events, resp_identity, resp_link_codes]   # the list follows docs/SCHEMA.sql
 stories: [S-RESP-1, S-RESP-2, S-RESP-3, S-RESP-4, S-AI-8]
 milestone: M1 (GUI)

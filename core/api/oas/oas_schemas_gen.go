@@ -201554,7 +201554,8 @@ func (s *InventoryGetInventoryDevicesOKItemsItemSnmpSource) UnmarshalText(data [
 	}
 }
 
-// Recog: the row shows a maker, model or type Recog applied from what the device says (INV-67).
+// Ask: the box read the device's firmware (its printer or UPnP description, INV-70); recog: the row
+// shows a maker, model or type Recog applied from what the device says (INV-67).
 type InventoryGetInventoryDevicesOKItemsItemSourcesItem string
 
 const (
@@ -201562,6 +201563,7 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemSourcesItemPassive InventoryGetInventoryDevicesOKItemsItemSourcesItem = "passive"
 	InventoryGetInventoryDevicesOKItemsItemSourcesItemScan    InventoryGetInventoryDevicesOKItemsItemSourcesItem = "scan"
 	InventoryGetInventoryDevicesOKItemsItemSourcesItemSnmp    InventoryGetInventoryDevicesOKItemsItemSourcesItem = "snmp"
+	InventoryGetInventoryDevicesOKItemsItemSourcesItemAsk     InventoryGetInventoryDevicesOKItemsItemSourcesItem = "ask"
 	InventoryGetInventoryDevicesOKItemsItemSourcesItemOsquery InventoryGetInventoryDevicesOKItemsItemSourcesItem = "osquery"
 	InventoryGetInventoryDevicesOKItemsItemSourcesItemWazuh   InventoryGetInventoryDevicesOKItemsItemSourcesItem = "wazuh"
 	InventoryGetInventoryDevicesOKItemsItemSourcesItemRecog   InventoryGetInventoryDevicesOKItemsItemSourcesItem = "recog"
@@ -201574,6 +201576,7 @@ func (InventoryGetInventoryDevicesOKItemsItemSourcesItem) AllValues() []Inventor
 		InventoryGetInventoryDevicesOKItemsItemSourcesItemPassive,
 		InventoryGetInventoryDevicesOKItemsItemSourcesItemScan,
 		InventoryGetInventoryDevicesOKItemsItemSourcesItemSnmp,
+		InventoryGetInventoryDevicesOKItemsItemSourcesItemAsk,
 		InventoryGetInventoryDevicesOKItemsItemSourcesItemOsquery,
 		InventoryGetInventoryDevicesOKItemsItemSourcesItemWazuh,
 		InventoryGetInventoryDevicesOKItemsItemSourcesItemRecog,
@@ -201590,6 +201593,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemSourcesItem) MarshalText() ([]byt
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemScan:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemSnmp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemSourcesItemAsk:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemOsquery:
 		return []byte(s), nil
@@ -201616,6 +201621,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemSourcesItem) UnmarshalText(data 
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemSnmp:
 		*s = InventoryGetInventoryDevicesOKItemsItemSourcesItemSnmp
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemSourcesItemAsk:
+		*s = InventoryGetInventoryDevicesOKItemsItemSourcesItemAsk
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemSourcesItemOsquery:
 		*s = InventoryGetInventoryDevicesOKItemsItemSourcesItemOsquery
@@ -278704,7 +278712,11 @@ type ReportsGetReportsDocumentOKCoverageFeedsItem struct {
 	ID       string      `json:"id"`
 	LastOkAt NilDateTime `json:"last_ok_at"`
 	Name     string      `json:"name"`
-	Stale    bool        `json:"stale"`
+	// True for a distribution feed no device needs now (the feed's state not_needed): not updated on
+	// purpose, never out of date, listed after the others; absent otherwise and in reports sent before it
+	// existed.
+	NotNeeded OptBool `json:"not_needed"`
+	Stale     bool    `json:"stale"`
 }
 
 // GetID returns the value of ID.
@@ -278720,6 +278732,11 @@ func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) GetLastOkAt() NilDateTime
 // GetName returns the value of Name.
 func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) GetName() string {
 	return s.Name
+}
+
+// GetNotNeeded returns the value of NotNeeded.
+func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) GetNotNeeded() OptBool {
+	return s.NotNeeded
 }
 
 // GetStale returns the value of Stale.
@@ -278740,6 +278757,11 @@ func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) SetLastOkAt(val NilDateTi
 // SetName sets the value of Name.
 func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) SetName(val string) {
 	s.Name = val
+}
+
+// SetNotNeeded sets the value of NotNeeded.
+func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) SetNotNeeded(val OptBool) {
+	s.NotNeeded = val
 }
 
 // SetStale sets the value of Stale.
@@ -285511,7 +285533,11 @@ type ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem struct {
 	ID       string      `json:"id"`
 	LastOkAt NilDateTime `json:"last_ok_at"`
 	Name     string      `json:"name"`
-	Stale    bool        `json:"stale"`
+	// True for a distribution feed no device needs now (the feed's state not_needed): not updated on
+	// purpose, never out of date, listed after the others; absent otherwise and in reports sent before it
+	// existed.
+	NotNeeded OptBool `json:"not_needed"`
+	Stale     bool    `json:"stale"`
 }
 
 // GetID returns the value of ID.
@@ -285527,6 +285553,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) GetLastOkAt() Ni
 // GetName returns the value of Name.
 func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) GetName() string {
 	return s.Name
+}
+
+// GetNotNeeded returns the value of NotNeeded.
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) GetNotNeeded() OptBool {
+	return s.NotNeeded
 }
 
 // GetStale returns the value of Stale.
@@ -285547,6 +285578,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) SetLastOkAt(val 
 // SetName sets the value of Name.
 func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) SetName(val string) {
 	s.Name = val
+}
+
+// SetNotNeeded sets the value of NotNeeded.
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) SetNotNeeded(val OptBool) {
+	s.NotNeeded = val
 }
 
 // SetStale sets the value of Stale.

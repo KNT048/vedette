@@ -179,8 +179,8 @@
       },
       "levelValue": "Level {{level}}",
       "noFlags": "No special traits declared",
-      "inventorySummaryListed": "The Devices list records {{total}} devices, {{fragile}} of them fragile devices (printers, cameras, NAS) that are not scanned after one gentle scan.",
-      "inventorySummary": "The inventory records {{total}} devices: {{approved}} approved, {{unapproved}} awaiting approval, {{fragile}} fragile devices (printers, cameras, NAS) that are not scanned after one gentle scan.",
+      "inventorySummaryListed": "The Devices list records {{total, number}} devices, {{fragile, number}} of them fragile devices (printers, cameras, NAS) that are not scanned after one gentle scan.",
+      "inventorySummary": "The inventory records {{total, number}} devices: {{approved, number}} approved, {{unapproved, number}} awaiting approval, {{fragile, number}} fragile devices (printers, cameras, NAS) that are not scanned after one gentle scan.",
       "byKind": "By type:",
       "noDevices": "No devices are recorded yet.",
       "noKeySystems": "No server, NAS or firewall in the inventory.",
@@ -230,25 +230,25 @@
       "patching": {
         "title": "Exploited vulnerabilities are handled",
         "ok": "No unresolved findings.",
-        "attention": "{{n}} unresolved findings: {{names}}.",
+        "attention": "{{n, number}} unresolved findings: {{names}}.",
         "unknown": "No data: there are no devices yet, or the exploited-vulnerability feed is off."
       },
       "eol": {
         "title": "Operating systems still supported",
         "ok": "No operating system at or near end of support.",
-        "attention": "{{n}} machines on an operating system at or near end of support: {{names}}.",
+        "attention": "{{n, number}} machines on an operating system at or near end of support: {{names}}.",
         "unknown": "No data: there are no devices in the inventory yet."
       },
       "unapproved": {
         "title": "Every device on the network is approved",
         "ok": "No device awaits approval.",
-        "attention": "{{n}} devices not approved: {{names}}.",
+        "attention": "{{n, number}} devices not approved: {{names}}.",
         "unknown": "No data: there are no devices in the inventory yet."
       },
       "remote": {
         "title": "No unnecessary remote access",
         "ok": "No device exposes RDP.",
-        "attention": "{{n}} machines expose RDP (3389): {{names}}. Confirm the port is not reachable from the Internet.",
+        "attention": "{{n, number}} machines expose RDP (3389): {{names}}. Confirm the port is not reachable from the Internet.",
         "unknown": "No data: there are no devices yet, or the vulnerability scan module is off."
       },
       "logging": {
@@ -456,7 +456,6 @@
     "byStatus": "Open findings by status",
     "first": "Do these first",
     "firstNone": "Nothing urgent is open.",
-    "firstNotFixed": "It is not known to fix {{cve}}, the reason it comes first: {{need}}.",
     "firstNotes": "Notes on the fixes to do first",
     "devicesN_one": "{{count, number}} device",
     "devicesN_other": "{{count, number}} devices",
@@ -563,6 +562,7 @@
       "feedOk": "Updated {{time}}",
       "feedStale": "Out of date: last update {{time}}",
       "feedNever": "Never updated",
+      "feedNotNeeded": "Not needed: no device runs it",
       "cannotCheck_one": "{{count, number}} can't be checked yet: add its version.",
       "cannotCheck_other": "{{count, number}} can't be checked yet: add their versions.",
       "noAgent_one": "{{count, number}} device has no agent: Vedette knows its software only from scans.",
@@ -614,8 +614,8 @@
     "moreHandledGroups_one": "and {{count, number}} more finding closed in this period.",
     "moreHandledGroups_other": "and {{count, number}} more findings closed in this period.",
     "seeAll": "See them in Findings",
-    "moreFixes_one": "and {{count, number}} more open finding, under {{fixes}} more fixes.",
-    "moreFixes_other": "and {{count, number}} more open findings, under {{fixes}} more fixes.",
+    "moreFixes_one": "and {{count, number}} more open finding, under {{fixes, number}} more fixes.",
+    "moreFixes_other": "and {{count, number}} more open findings, under {{fixes, number}} more fixes.",
     "reopenedSince_one": "Open again since {{day}}: listed in Still open too.",
     "reopenedSince_other": "{{count, number}} open again since {{day}}: listed in Still open too.",
     "newTag": "New",

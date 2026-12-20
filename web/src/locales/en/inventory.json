@@ -1590,12 +1590,7 @@
       "check": "Check: Vedette can't check it yet"
     },
     "source": {
-      "snmp": "SNMP",
       "osquery": "osquery agent",
-      "wazuh": "Wazuh",
-      "scan": "Network scan",
-      "passive": "Passive listening",
-      "manual": "Manual",
       "recog": "What devices say (not confirmed)"
     },
     "has": {
@@ -1611,10 +1606,6 @@
     "short": {
       "osquery": "osquery",
       "wazuh": "Wazuh",
-      "snmp": "SNMP",
-      "scan": "Scan",
-      "passive": "Passive",
-      "manual": "Manual",
       "recog": "What it says"
     },
     "lowConfidence": "(low confidence)",

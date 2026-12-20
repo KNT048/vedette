@@ -4,8 +4,9 @@
 // `common` and `core` ship in the first bundle (the shell, sign-in and setup use them). Every other namespace is its own chunk,
 // fetched the first time something asks for it: a route's feature namespace loads together with the route chunk (app/feature.ts),
 // and a component that asks for a namespace that is not there yet suspends until it arrives (react-i18next), so a raw key never shows.
-import i18n, { type BackendModule } from 'i18next'
+import i18n, { type BackendModule, type FormatterModule } from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import { fmtNumber } from './format'
 import common from '../locales/en/common.json'
 import core from '../locales/en/core.json'
 
@@ -27,14 +28,33 @@ const lazyBackend: BackendModule = {
   },
 }
 
-void i18n.use(lazyBackend).use(initReactI18next).init({
+const isNumeric = (v: unknown): v is number | string => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)))
+
+/** Every count a sentence says is written in the app's number format ("1,338", fmtNumber), whether or not its placeholder asks for it:
+ *  `{{count}}`, the number a plural is chosen by, reads as `{{count, number}}`, so "It clears 1337 CVEs" beside a report's "1,338" cannot
+ *  happen again in any string, old or new (interpolation.alwaysFormat calls this for every placeholder). Another number (a port, a
+ *  year, a build) stays as it is unless its placeholder says `, number`. `number` is the only format the strings use. */
+export const numberFormatter: FormatterModule = {
+  type: 'formatter',
+  init() {},
+  add() {},
+  addCached() {},
+  format(value, format, _lng, options) {
+    if (format === 'number' || (!format && (options as { interpolationkey?: string } | undefined)?.interpolationkey === 'count')) {
+      return isNumeric(value) ? fmtNumber(Number(value)) : value
+    }
+    return value
+  },
+}
+
+void i18n.use(lazyBackend).use(numberFormatter).use(initReactI18next).init({
   resources: { en: { common, core } },
   partialBundledLanguages: true, // some namespaces are bundled above, the rest come from the backend
   lng: 'en',
   fallbackLng: 'en',
   defaultNS: 'common',
   ns: ['common', 'core'],
-  interpolation: { escapeValue: false },
+  interpolation: { escapeValue: false, alwaysFormat: true }, // alwaysFormat: numberFormatter sees every placeholder
   returnNull: false,
   react: { bindI18nStore: 'added' }, // a component that asked for a key before its namespace arrived re-renders when it does
   // A key of a namespace that is still on its way (a t('inventory:…') in a screen of another feature) loads it; the component re-renders when it lands.

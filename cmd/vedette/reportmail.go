@@ -447,7 +447,9 @@ func reportCoverageSection(c *reports.ReportCoverage, loc *time.Location) channe
 	feeds := channel.DocTable{Caption: "Vulnerability data", Head: []string{"Source", "State"}}
 	for _, f := range c.Feeds {
 		state := "Never updated"
-		if f.LastOKAt != nil {
+		if f.NotNeeded {
+			state = "Not needed: no device runs it"
+		} else if f.LastOKAt != nil {
 			state = "Updated " + reportDay(*f.LastOKAt, loc)
 			if f.Stale {
 				state = "Out of date: last update " + reportDay(*f.LastOKAt, loc)

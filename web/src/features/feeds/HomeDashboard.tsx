@@ -24,8 +24,8 @@ import { useModuleEnabled } from '@/lib/modules'
 import { useCan, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { useReviewTotal } from '@/features/findings/api'
-import { deviceLink, ExternalTag, RansomwareTag, RestTag, useFixTitle } from '@/features/findings/parts'
-import { useStepWords } from '@/features/findings/rest'
+import { CauseNote, deviceLink, ExternalTag, RansomwareTag, RestTag, useFixTitle } from '@/features/findings/parts'
+import { causeRestOf, useStepWords } from '@/features/findings/rest'
 import { NotAddedMark } from '@/features/findings/NotAdded'
 import type { CveRow as Row, FirstItem, Overview, Reason } from '@/features/findings/types'
 import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
@@ -87,10 +87,8 @@ function NextAction({ item }: { item: FirstItem }) {
   const version = block.software?.version
   const words = useStepWords()
   // The step is first because of a CVE it does not fix (its rest): say so, and what that CVE needs, rather than imply this fixes it.
-  const causeRow = block.cause_rest ? block.findings.find((f) => f.cve === block.cause && f.rest_fix) : undefined
-  const notFixed = !block.cause_rest || !block.cause ? ''
-    : causeRow?.rest_fix ? t('home.causeNotFixed', { cve: block.cause, need: words.need(block.fix, causeRow.rest_fix) })
-    : t('home.causeNotFixedBare', { cve: block.cause })
+  const cause = causeRestOf(block)
+  const notFixed = cause ? words.notFixed(block.fix, cause.cve, cause.fix) : ''
   return (
     <PageHeader
       lead={<>
@@ -101,7 +99,10 @@ function NextAction({ item }: { item: FirstItem }) {
       title={<Title>{title(block.fix)}{' '}<Link to={deviceLink(device)} className="font-medium text-faint underline-offset-4 hover:text-muted hover:underline">{t('home.on', { device: device.name })}</Link></Title>}
       summary={<>
         {t('home.doFirst')}{' '}
-        {cleared.length > 0 ? <Link to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`} className="link">{t('home.clears', { count: cleared.length })}</Link> : null}
+        {/* "1,337 of its 1,338" when some of its CVEs are left to another fix: the After that rows and the report count all 1,338 */}
+        {cleared.length > 0 ? <Link to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`} className="link">{cleared.length < block.findings.length
+          ? t('home.clearsOf', { cleared: cleared.length, count: block.findings.length })
+          : t('home.clears', { count: cleared.length })}</Link> : null}
         {sev ? t('home.worst', { band: t(`common:severity.${sev.band}`).toLowerCase(), score: sev.score.toFixed(1) }) : '.'}
         {version && !block.line_change ? ` ${t('home.installedNow', { version })}` : ''}
         {notFixed ? ` ${notFixed}` : ''}
@@ -269,13 +270,17 @@ function NextFix({ item, open, onToggle }: { item: FirstItem; open: boolean; onT
   const { device, block } = item
   const version = block.software?.version
   const words = useStepWords()
-  const notes = [block.line_change ? words.lineChange(block.fix, version) : '', words.line(block.fix, block.rest)].filter(Boolean).join(' ')
+  // the step is first for a CVE it is not known to fix: the row says which and what it needs, its notes say it as the headline does
+  const cause = causeRestOf(block)
+  const notes = [cause ? words.notFixed(block.fix, cause.cve, cause.fix) : '', block.line_change ? words.lineChange(block.fix, version) : '',
+    words.line(block.fix, block.rest)].filter(Boolean).join(' ')
+  const installed = version ? t('home.installed', { version }) : null
   const note = (f: Row) => {
     const r = f.urgency.reasons.find((x) => x.layer === f.urgency.layer)
     return r ? `${r.name}, ${whenOf(r.date).text}` : undefined
   }
   return (
-    <FixRow title={title(block.fix)} tag={device.public ? <ExternalTag /> : undefined} note={version ? t('home.installed', { version }) : undefined} status={block.status} severity={worst(block.findings)}
+    <FixRow title={title(block.fix)} tag={device.public ? <ExternalTag /> : undefined} note={cause ? <>{installed ? `${installed} · ` : null}<CauseNote step={block.fix} cve={cause.cve} fix={cause.fix} /></> : installed ?? undefined} status={block.status} severity={worst(block.findings)}
       devices={[device.name]} deviceMark={<NotAddedMark devices={[device]} />} count={block.findings.length} open={open} onToggle={onToggle}>
       {block.findings.map((f) => (
         <CveRow key={f.id} cve={f.cve} note={note(f)} status={f.status as OpenFindingStatus} severity={f.severity} onOpen={() => navigate(`/findings/${encodeURIComponent(f.id)}`)}>

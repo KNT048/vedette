@@ -84,6 +84,29 @@ func TestAskOSLineWithoutCard(t *testing.T) {
 	}
 }
 
+// The Devices list names the firmware read among a device's sources, and source:ask finds it: a printer whose maker, model and OS
+// all come from its answer reads "Network scan, Listening, Firmware read", never only the sensors that heard it.
+func TestAskIsASourceOfTheDevicesList(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	id := printerSeen(e)
+	answer(e, id, "1.23")
+	l, err := e.svc.DevicesPage(e.ctx(), inventory.DeviceFilter{})
+	if err != nil || len(l.Items) != 1 {
+		t.Fatalf("list: %v %+v", err, l.Items)
+	}
+	if got := l.Items[0].Sources; !slices.Equal(got, []string{"passive", "scan", "ask"}) {
+		t.Fatalf("sources = %v, want passive, scan, ask", got)
+	}
+	f, err := inventory.ParseDeviceFilter("", "", "", "", "", "ask", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l, err = e.svc.DevicesPage(e.ctx(), f); err != nil || len(l.Items) != 1 || l.Items[0].ID != id {
+		t.Fatalf("source:ask = %v %+v", err, l.Items)
+	}
+}
+
 // An answer is read as the device's own firmware only: a text a row of network-os.json reads (another product's OS) is no line.
 func TestAskNeverReadsNetworkOSRows(t *testing.T) {
 	t.Parallel()

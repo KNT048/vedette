@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import type { Fix, StepRest } from './types'
+import type { Fix, FixBlock, StepRest } from './types'
 
 /** What the words read of a fix: a findings fix, or the same fix in a report (reports' Fix, its channel absent in older documents). */
-type FixWords = Pick<Fix, 'kind' | 'version'> & { channel?: Fix['channel'] }
+export type FixWords = Pick<Fix, 'kind' | 'version'> & { channel?: Fix['channel'] }
 
 /** How a part of a step's rest reads (StepRest): another release, an upstream release of a distribution's package, a fixed release not
  *  named, no fix yet, no fix ever (the product is at its end of life), no fixed package yet. */
@@ -25,6 +25,7 @@ function restKind(step: FixWords, fix: FixWords): RestKind {
 export function useStepWords() {
   const { t } = useTranslation('findings')
   const version = (fix: FixWords) => (fix.channel === 'ubuntu_pro' ? t('byFix.rest.pro', { version: fix.version }) : fix.channel === 'esu' ? t('byFix.rest.esu', { version: fix.version }) : fix.version ?? '')
+  const need = (step: FixWords, fix: FixWords) => t(`byFix.need.${restKind(step, fix)}`, { version: version(fix) })
   return {
     line: (step: FixWords, rest: StepRest[], total?: number) => {
       if (!rest.length) return ''
@@ -34,9 +35,20 @@ export function useStepWords() {
       return t(step.version ? 'byFix.rest.lead' : 'byFix.rest.leadAlso', { parts: parts.join(' · ') })
     },
     tag: (step: FixWords, fix: FixWords) => t(`byFix.restTag.${restKind(step, fix)}`, { version: version(fix) }),
-    need: (step: FixWords, fix: FixWords) => t(`byFix.need.${restKind(step, fix)}`, { version: version(fix) }),
+    need,
+    /** The sentence when a step comes first because of a CVE it is not known to fix (its cause, in its rest), with what that CVE needs
+     *  when the vendor names its fix: Home's headline, Home's After that rows and the report's notes say it in these words. */
+    notFixed: (step: FixWords, cve: string, fix: FixWords | null | undefined) =>
+      fix ? t('byFix.causeNotFixed', { cve, need: need(step, fix) }) : t('byFix.causeNotFixedBare', { cve }),
     lineChange: (step: FixWords, from: string | null | undefined) => t('byFix.lineChange', { to: step.version ?? '', from: from ?? '' }),
   }
+}
+
+/** The CVE a step comes first for when the step is not known to fix it (FixBlock.cause_rest), with that CVE's own fix (null when the
+ *  vendor names none); null when the step fixes its cause. */
+export function causeRestOf(block: Pick<FixBlock, 'cause' | 'cause_rest' | 'findings'>): { cve: string; fix: Fix | null } | null {
+  if (!block.cause_rest || !block.cause) return null
+  return { cve: block.cause, fix: block.findings.find((f) => f.cve === block.cause && f.rest_fix)?.rest_fix ?? null }
 }
 
 /** How many of a fix step's `total` findings its release clears: those not in its rest (left to another fix). The one count of "clears N

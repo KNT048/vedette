@@ -94,3 +94,18 @@ func TestReportMailCoverageSaysWhatCannotBeChecked(t *testing.T) {
 		}
 	}
 }
+
+// The mail's coverage says a feed no device needs is not needed, as the page does, never "Never updated" or "Out of date".
+func TestReportMailCoverageSaysAFeedIsNotNeeded(t *testing.T) {
+	t.Parallel()
+	at := "2026-12-16T00:00:00Z"
+	sec := reportCoverageSection(&reports.ReportCoverage{Feeds: []reports.FeedState{
+		{ID: "nvd", Name: "NVD", LastOKAt: &at, Stale: true},
+		{ID: "debian-tracker", Name: "Debian security tracker", LastOKAt: &at, NotNeeded: true},
+		{ID: "redhat-osv", Name: "Red Hat", NotNeeded: true},
+	}}, time.UTC)
+	rows := sec.Tables[1].Rows
+	if len(rows) != 3 || !strings.HasPrefix(rows[0][1], "Out of date") || rows[1][1] != "Not needed: no device runs it" || rows[2][1] != "Not needed: no device runs it" {
+		t.Fatalf("feed rows %q", rows)
+	}
+}

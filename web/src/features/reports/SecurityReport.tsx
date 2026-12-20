@@ -12,7 +12,7 @@ import { CveRow, FixRow, ListHead, ListTable } from '@/components/common/ListTab
 import { HandledLine, SeverityBadge, StatusBadge, severityRank, useStatusLabel } from '@/components/common/status'
 import { Logo } from '@/components/brand/Logo'
 import { NotAddedChip, NotAddedMark } from '@/features/findings/NotAdded'
-import { useFixTitle } from '@/features/findings/parts'
+import { CauseNote, useFixTitle } from '@/features/findings/parts'
 import { useStepWords } from '@/features/findings/rest'
 import { fmtDate, fmtDateTime, fmtNumber, fmtPeriodEnd } from '@/lib/format'
 import { FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
@@ -159,7 +159,7 @@ function First({ items }: { items: ReportSummary['first'] }) {
   const navigate = useNavigate()
   const words = useStepWords()
   const notes = items.map((f, i) => ({ rank: i + 1, text: [
-    f.cause_fix ? t('sr.firstNotFixed', { cve: f.cve, need: words.need(f.fix, f.cause_fix) }) : '',
+    f.cause_fix ? words.notFixed(f.fix, f.cve, f.cause_fix) : '',
     f.line_change ? words.lineChange(f.fix, f.version) : '',
   ].filter(Boolean).join(' ') })).filter((n) => n.text)
   return (
@@ -171,7 +171,7 @@ function First({ items }: { items: ReportSummary['first'] }) {
             <ListHead first={t('sr.col.fix')} count={t('sr.col.findings')} />
             {items.map((f, i) => (
               <FixRow key={f.finding_id} rank={i + 1} title={fixTitle(f.fix)} status={f.status} severity={f.severity}
-                note={<><code className="font-mono">{f.cve}</code>{f.cause_fix ? <> · {words.tag(f.fix, f.cause_fix)}</> : null}</>}
+                note={<CauseNote step={f.fix} cve={f.cve} fix={f.cause_fix ?? null} />}
                 devices={f.devices.map((d) => d.name).concat(f.device_count > f.devices.length ? [t('sr.moreDevices', { count: f.device_count - f.devices.length })] : [])}
                 deviceMark={<NotAddedMark devices={f.devices} />} count={f.finding_count} countWord={t('sr.findingsWord', { count: f.finding_count })} onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)} />
             ))}
@@ -492,6 +492,15 @@ function Detections({ d, charts }: { d: ReportDetections; charts: boolean }) {
   )
 }
 
+/** Where a feed stands: up to date, out of date, never updated, or not needed (a distribution feed no device runs: not updated on
+ *  purpose, so never shown as a failure). */
+function FeedStateDot({ f }: { f: ReportCoverage['feeds'][number] }) {
+  const { t } = useTranslation('reports')
+  if (f.not_needed) return <StateDot tone="off" className="font-normal text-muted">{t('sr.cov.feedNotNeeded')}</StateDot>
+  if (!f.last_ok_at) return <StateDot tone="off" className="font-normal">{t('sr.cov.feedNever')}</StateDot>
+  return <StateDot tone={f.stale ? 'warn' : 'ok'} className="font-normal">{f.stale ? t('sr.cov.feedStale', { time: fmtDateTime(f.last_ok_at) }) : t('sr.cov.feedOk', { time: fmtDateTime(f.last_ok_at) })}</StateDot>
+}
+
 function Coverage({ c, charts }: { c: ReportCoverage; charts: boolean }) {
   const { t } = useTranslation('reports')
   const noAgent = c.devices - c.with_agent
@@ -523,7 +532,7 @@ function Coverage({ c, charts }: { c: ReportCoverage; charts: boolean }) {
               {c.feeds.map((f) => (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-4 py-2">
                   <span className="font-medium text-ink">{f.name}</span>
-                  <StateDot tone={!f.last_ok_at ? 'off' : f.stale ? 'warn' : 'ok'} className="font-normal">{!f.last_ok_at ? t('sr.cov.feedNever') : f.stale ? t('sr.cov.feedStale', { time: fmtDateTime(f.last_ok_at) }) : t('sr.cov.feedOk', { time: fmtDateTime(f.last_ok_at) })}</StateDot>
+                  <FeedStateDot f={f} />
                 </li>
               ))}
             </ul>

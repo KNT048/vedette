@@ -346,6 +346,7 @@ func (a reportsFeeds) Health(ctx context.Context) ([]reports.FeedHealth, error) 
 			Kind          string `json:"kind"`
 			Enabled       bool   `json:"enabled"`
 			IntervalHours int    `json:"interval_hours"`
+			State         string `json:"state"`
 		} `json:"items"`
 	}
 	var status struct {
@@ -371,7 +372,8 @@ func (a reportsFeeds) Health(ctx context.Context) ([]reports.FeedHealth, error) 
 			continue
 		}
 		last := ok[f.Name]
-		out = append(out, reports.FeedHealth{ID: f.ID, Name: f.Name, LastOK: last, Stale: feeds.IsStale(now, last, f.IntervalHours)})
+		out = append(out, reports.FeedHealth{ID: f.ID, Name: f.Name, LastOK: last, Stale: feeds.IsStale(now, last, f.IntervalHours),
+			NotNeeded: f.State == feeds.StateNotNeeded})
 	}
 	return out, nil
 }

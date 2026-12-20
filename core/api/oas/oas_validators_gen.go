@@ -109391,6 +109391,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemSourcesItem) Validate() error {
 		return nil
 	case "snmp":
 		return nil
+	case "ask":
+		return nil
 	case "osquery":
 		return nil
 	case "wazuh":

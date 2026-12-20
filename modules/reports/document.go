@@ -644,13 +644,19 @@ func coverageOf(in docInput, o Options) *ReportCoverage {
 			}
 		}
 	}
-	for _, f := range in.feeds {
-		st := FeedState{ID: f.ID, Name: clip(f.Name, 80), Stale: f.Stale}
-		if !f.LastOK.IsZero() {
-			at := ts(f.LastOK)
-			st.LastOKAt = &at
+	// a feed no device needs is not updated on purpose: it says so, after the feeds the box keeps up to date, and is never out of date
+	for _, notNeeded := range []bool{false, true} {
+		for _, f := range in.feeds {
+			if f.NotNeeded != notNeeded {
+				continue
+			}
+			st := FeedState{ID: f.ID, Name: clip(f.Name, 80), Stale: f.Stale && !f.NotNeeded, NotNeeded: f.NotNeeded}
+			if !f.LastOK.IsZero() {
+				at := ts(f.LastOK)
+				st.LastOKAt = &at
+			}
+			out.Feeds = append(out.Feeds, st)
 		}
-		out.Feeds = append(out.Feeds, st)
 	}
 	return out
 }

@@ -104,6 +104,17 @@ describe('reports: the security report (S-REP-1)', () => {
     expect(within(cov).getByText("2 can't be checked yet: add their versions.")).toBeInTheDocument()
   })
 
+  it('coverage: a feed no device needs says so, after the others, and is never read as out of date or never updated', async () => {
+    renderApp('/reports')
+    const cov = within(await report()).getByRole('region', { name: 'Coverage' })
+    const feeds = within(cov).getByText('Vulnerability data').nextElementSibling as HTMLElement
+    const rows = within(feeds).getAllByRole('listitem')
+    expect(rows.map((r) => r.firstElementChild?.textContent)).toEqual(['CISA KEV', 'NVD', 'Red Hat security data'])
+    expect(rows[2]).toHaveTextContent('Not needed: no device runs it')
+    expect(rows[2]).not.toHaveTextContent(/Never updated|Out of date/)
+    expect(rows[1]).toHaveTextContent('Out of date: last update')
+  })
+
   it('a long period: each list shows its ten largest groups and says how many more, with thousands separators', async () => {
     sessionStore.set({ userId: 'u-admin' })
     const doc0 = await (await api('/reports/document')).json() as ReportDocument

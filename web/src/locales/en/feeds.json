@@ -10,10 +10,10 @@
     "welcomeLine": "A few steps, then Vedette tells you when an exploited vulnerability matches one of your devices.",
     "on": "on {{device}}",
     "doFirst": "Do this first.",
-    "causeNotFixed": "It is not known to fix {{cve}}, the reason it comes first: {{need}}.",
-    "causeNotFixedBare": "It is not known to fix {{cve}}, the reason it comes first.",
     "clears_one": "It clears {{count}} CVE",
     "clears_other": "It clears {{count}} CVEs",
+    "clearsOf_one": "It clears {{cleared, number}} of its {{count}} CVE",
+    "clearsOf_other": "It clears {{cleared, number}} of its {{count}} CVEs",
     "worst": ", the worst rated {{band}} ({{score}}).",
     "installedNow": "Version {{version}} is installed now.",
     "installed": "{{version}} installed",
@@ -54,8 +54,8 @@
       "devices": "Devices affected",
       "ofDevices_one": "of {{formatted}} device",
       "ofDevices_other": "of {{formatted}} devices",
-      "fixes_one": "Cleared by {{formatted}} fix, {{exploited}} for exploited vulnerabilities",
-      "fixes_other": "Cleared by {{formatted}} fixes, {{exploited}} for exploited vulnerabilities"
+      "fixes_one": "Cleared by {{formatted}} fix, {{exploited, number}} for exploited vulnerabilities",
+      "fixes_other": "Cleared by {{formatted}} fixes, {{exploited, number}} for exploited vulnerabilities"
     },
     "byUrgency": "Open findings by urgency",
     "bySeverity": "Open findings by severity",
@@ -116,8 +116,8 @@
       "noFindings": "No open findings on the checked devices",
       "cannotCheck_one": "{{formatted}} device can't be checked yet.",
       "cannotCheck_other": "{{formatted}} devices can't be checked yet.",
-      "muted_one": "{{checked}} checked · {{formatted}} not checked, you chose not to be asked",
-      "muted_other": "{{checked}} checked · {{formatted}} not checked, you chose not to be asked",
+      "muted_one": "{{checked, number}} checked · {{formatted}} not checked, you chose not to be asked",
+      "muted_other": "{{checked, number}} checked · {{formatted}} not checked, you chose not to be asked",
       "checking_one": "Vedette is still checking {{formatted}} device.",
       "checking_other": "Vedette is still checking {{formatted}} devices.",
       "show": "Show them",
@@ -152,7 +152,7 @@
     "col": {
       "ransomware": "Ransomware"
     },
-    "delta": "+{{delta}} in 7 days",
+    "delta": "+{{delta, number}} in 7 days",
     "empty": "No newly exploited vulnerabilities in the last {{window}}.",
     "emptyLatest": "Most recent addition: {{date}}, {{product}}."
   },
@@ -500,7 +500,7 @@
     "staleCounts": "Counts from {{time}}; newer counts are on the way",
     "label": "Your posture",
     "loading": "Loading today at a glance",
-    "trendLabel": "Open findings over {{days}} days: {{first}} then, {{last}} now",
+    "trendLabel": "Open findings over {{days}} days: {{first, number}} then, {{last, number}} now",
     "trendDay_one": "{{day}}: {{count}} open",
     "trendDay_other": "{{day}}: {{count}} open",
     "now": "Now",
@@ -521,7 +521,7 @@
     "trendUp_other": "+{{formatted}} since {{since}}",
     "trendDown_one": "−{{formatted}} since {{since}}",
     "trendDown_other": "−{{formatted}} since {{since}}",
-    "trendWas": "{{first}} open then",
+    "trendWas": "{{first, number}} open then",
     "updating": "Updating counts"
   },
   "start": {
@@ -725,7 +725,7 @@
   },
   "readiness": {
     "title": "Preparing the vulnerability data",
-    "progress": "{{settled}} of {{total}} sources loaded",
+    "progress": "{{settled, number}} of {{total, number}} sources loaded",
     "intro": "Vedette is loading the data findings need. Findings shown now may still change.",
     "waiting": "Waiting for",
     "background": "Loading in the background (findings do not wait for these)",
@@ -808,7 +808,7 @@
     "on": "Feeds on",
     "healthyUnit": "healthy",
     "allHealthy": "Every feed that is on is healthy.",
-    "state": "{{n}} {{state}}"
+    "state": "{{n, number}} {{state}}"
   },
   "list": {
     "search": "Search feeds",

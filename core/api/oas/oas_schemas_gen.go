@@ -276142,6 +276142,98 @@ func (o OptReportsGetReportsDocumentOKNewItemsItemFixChannel) Or(d ReportsGetRep
 	return d
 }
 
+// NewOptReportsGetReportsDocumentOKNewItemsItemRestFix returns new OptReportsGetReportsDocumentOKNewItemsItemRestFix with value set to v.
+func NewOptReportsGetReportsDocumentOKNewItemsItemRestFix(v ReportsGetReportsDocumentOKNewItemsItemRestFix) OptReportsGetReportsDocumentOKNewItemsItemRestFix {
+	return OptReportsGetReportsDocumentOKNewItemsItemRestFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKNewItemsItemRestFix is optional ReportsGetReportsDocumentOKNewItemsItemRestFix.
+type OptReportsGetReportsDocumentOKNewItemsItemRestFix struct {
+	Value ReportsGetReportsDocumentOKNewItemsItemRestFix
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKNewItemsItemRestFix was set.
+func (o OptReportsGetReportsDocumentOKNewItemsItemRestFix) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKNewItemsItemRestFix) Reset() {
+	var v ReportsGetReportsDocumentOKNewItemsItemRestFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKNewItemsItemRestFix) SetTo(v ReportsGetReportsDocumentOKNewItemsItemRestFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKNewItemsItemRestFix) Get() (v ReportsGetReportsDocumentOKNewItemsItemRestFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKNewItemsItemRestFix) Or(d ReportsGetReportsDocumentOKNewItemsItemRestFix) ReportsGetReportsDocumentOKNewItemsItemRestFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsDocumentOKNewItemsItemRestFixChannel returns new OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel with value set to v.
+func NewOptReportsGetReportsDocumentOKNewItemsItemRestFixChannel(v ReportsGetReportsDocumentOKNewItemsItemRestFixChannel) OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel {
+	return OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel is optional ReportsGetReportsDocumentOKNewItemsItemRestFixChannel.
+type OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel struct {
+	Value ReportsGetReportsDocumentOKNewItemsItemRestFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel was set.
+func (o OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel) Reset() {
+	var v ReportsGetReportsDocumentOKNewItemsItemRestFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel) SetTo(v ReportsGetReportsDocumentOKNewItemsItemRestFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel) Get() (v ReportsGetReportsDocumentOKNewItemsItemRestFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel) Or(d ReportsGetReportsDocumentOKNewItemsItemRestFixChannel) ReportsGetReportsDocumentOKNewItemsItemRestFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReportsGetReportsDocumentOKOpen returns new OptReportsGetReportsDocumentOKOpen with value set to v.
 func NewOptReportsGetReportsDocumentOKOpen(v ReportsGetReportsDocumentOKOpen) OptReportsGetReportsDocumentOKOpen {
 	return OptReportsGetReportsDocumentOKOpen{
@@ -276234,6 +276326,100 @@ func (o OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixChannel) Or(d Re
 	return d
 }
 
+// NewOptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix returns new OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix with value set to v.
+func NewOptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix(v ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix {
+	return OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix is optional ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix.
+type OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix struct {
+	Value ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix was set.
+func (o OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) Reset() {
+	var v ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) SetTo(v ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) Get() (v ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) Or(d ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel returns new OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel with value set to v.
+func NewOptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel(v ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel {
+	return OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel is optional ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel.
+type OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel struct {
+	Value ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel was set.
+func (o OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) Reset() {
+	var v ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) SetTo(v ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) Get() (v ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) Or(d ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel returns new OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel with value set to v.
 func NewOptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel(v ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel {
 	return OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel{
@@ -276274,6 +276460,98 @@ func (o OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) Get() (v Repo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) Or(d ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsDocumentOKOpenMitigatedItemRestFix returns new OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix with value set to v.
+func NewOptReportsGetReportsDocumentOKOpenMitigatedItemRestFix(v ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix {
+	return OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix is optional ReportsGetReportsDocumentOKOpenMitigatedItemRestFix.
+type OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix struct {
+	Value ReportsGetReportsDocumentOKOpenMitigatedItemRestFix
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix was set.
+func (o OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix) Reset() {
+	var v ReportsGetReportsDocumentOKOpenMitigatedItemRestFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix) SetTo(v ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix) Get() (v ReportsGetReportsDocumentOKOpenMitigatedItemRestFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix) Or(d ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) ReportsGetReportsDocumentOKOpenMitigatedItemRestFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel returns new OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel with value set to v.
+func NewOptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel(v ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel {
+	return OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel is optional ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel.
+type OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel struct {
+	Value ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel was set.
+func (o OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) Reset() {
+	var v ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) SetTo(v ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) Get() (v ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) Or(d ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -276740,6 +277018,98 @@ func (o OptReportsGetReportsHistoryIDOKDocumentNewItemsItemFixChannel) Or(d Repo
 	return d
 }
 
+// NewOptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix returns new OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix(v ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix {
+	return OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix is optional ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix.
+type OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix struct {
+	Value ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) SetTo(v ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) Get() (v ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) Or(d ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel returns new OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel(v ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel {
+	return OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel is optional ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel.
+type OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel struct {
+	Value ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) SetTo(v ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) Get() (v ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) Or(d ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReportsGetReportsHistoryIDOKDocumentOpen returns new OptReportsGetReportsHistoryIDOKDocumentOpen with value set to v.
 func NewOptReportsGetReportsHistoryIDOKDocumentOpen(v ReportsGetReportsHistoryIDOKDocumentOpen) OptReportsGetReportsHistoryIDOKDocumentOpen {
 	return OptReportsGetReportsHistoryIDOKDocumentOpen{
@@ -276834,6 +277204,102 @@ func (o OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixChannel
 	return d
 }
 
+// NewOptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix returns new OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix(v ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix {
+	return OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix is optional ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix.
+type OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix struct {
+	Value ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) SetTo(v ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) Get() (v ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) Or(d ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel returns new OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel(v ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel {
+	return OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel is optional ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel.
+type OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel struct {
+	Value ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) SetTo(v ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) Get() (v ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) Or(d ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel returns new OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel with value set to v.
 func NewOptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel(v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel {
 	return OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel{
@@ -276876,6 +277342,100 @@ func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) Get(
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) Or(d ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix returns new OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix(v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix {
+	return OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix is optional ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix.
+type OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix struct {
+	Value ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) SetTo(v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) Get() (v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) Or(d ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel returns new OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel(v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel {
+	return OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel is optional ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel.
+type OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel struct {
+	Value ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) SetTo(v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) Get() (v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) Or(d ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -280708,8 +281268,11 @@ type ReportsGetReportsDocumentOKNewItemsItem struct {
 	// The software line the CVE is on, as Findings names it.
 	Product string `json:"product"`
 	// Every layer 1 to 4 that applies, most urgent first; empty for layer 5.
-	Reasons  []ReportsGetReportsDocumentOKNewItemsItemReasonsItem `json:"reasons"`
-	Severity NilReportsGetReportsDocumentOKNewItemsItemSeverity   `json:"severity"`
+	Reasons []ReportsGetReportsDocumentOKNewItemsItemReasonsItem `json:"reasons"`
+	// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+	// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+	RestFix  OptReportsGetReportsDocumentOKNewItemsItemRestFix  `json:"rest_fix"`
+	Severity NilReportsGetReportsDocumentOKNewItemsItemSeverity `json:"severity"`
 	// The one status of a finding, most urgent first.
 	Status       ReportsGetReportsDocumentOKNewItemsItemStatus       `json:"status"`
 	Verification ReportsGetReportsDocumentOKNewItemsItemVerification `json:"verification"`
@@ -280750,6 +281313,11 @@ func (s *ReportsGetReportsDocumentOKNewItemsItem) GetProduct() string {
 // GetReasons returns the value of Reasons.
 func (s *ReportsGetReportsDocumentOKNewItemsItem) GetReasons() []ReportsGetReportsDocumentOKNewItemsItemReasonsItem {
 	return s.Reasons
+}
+
+// GetRestFix returns the value of RestFix.
+func (s *ReportsGetReportsDocumentOKNewItemsItem) GetRestFix() OptReportsGetReportsDocumentOKNewItemsItemRestFix {
+	return s.RestFix
 }
 
 // GetSeverity returns the value of Severity.
@@ -280805,6 +281373,11 @@ func (s *ReportsGetReportsDocumentOKNewItemsItem) SetProduct(val string) {
 // SetReasons sets the value of Reasons.
 func (s *ReportsGetReportsDocumentOKNewItemsItem) SetReasons(val []ReportsGetReportsDocumentOKNewItemsItemReasonsItem) {
 	s.Reasons = val
+}
+
+// SetRestFix sets the value of RestFix.
+func (s *ReportsGetReportsDocumentOKNewItemsItem) SetRestFix(val OptReportsGetReportsDocumentOKNewItemsItemRestFix) {
+	s.RestFix = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -281173,6 +281746,231 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemReasonsItem) SetSource(val strin
 // SetURL sets the value of URL.
 func (s *ReportsGetReportsDocumentOKNewItemsItemReasonsItem) SetURL(val NilURI) {
 	s.URL = val
+}
+
+// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+type ReportsGetReportsDocumentOKNewItemsItemRestFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                             `json:"key"`
+	Kind ReportsGetReportsDocumentOKNewItemsItemRestFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) GetChannel() OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) GetKind() ReportsGetReportsDocumentOKNewItemsItemRestFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) SetChannel(val OptReportsGetReportsDocumentOKNewItemsItemRestFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) SetKind(val ReportsGetReportsDocumentOKNewItemsItemRestFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsDocumentOKNewItemsItemRestFixChannel string
+
+const (
+	ReportsGetReportsDocumentOKNewItemsItemRestFixChannelPublic    ReportsGetReportsDocumentOKNewItemsItemRestFixChannel = "public"
+	ReportsGetReportsDocumentOKNewItemsItemRestFixChannelUbuntuPro ReportsGetReportsDocumentOKNewItemsItemRestFixChannel = "ubuntu_pro"
+	ReportsGetReportsDocumentOKNewItemsItemRestFixChannelEsu       ReportsGetReportsDocumentOKNewItemsItemRestFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKNewItemsItemRestFixChannel values.
+func (ReportsGetReportsDocumentOKNewItemsItemRestFixChannel) AllValues() []ReportsGetReportsDocumentOKNewItemsItemRestFixChannel {
+	return []ReportsGetReportsDocumentOKNewItemsItemRestFixChannel{
+		ReportsGetReportsDocumentOKNewItemsItemRestFixChannelPublic,
+		ReportsGetReportsDocumentOKNewItemsItemRestFixChannelUbuntuPro,
+		ReportsGetReportsDocumentOKNewItemsItemRestFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKNewItemsItemRestFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKNewItemsItemRestFixChannel(data) {
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixChannelPublic:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixChannelPublic
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixChannelUbuntuPro:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixChannelEsu:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKNewItemsItemRestFixKind string
+
+const (
+	ReportsGetReportsDocumentOKNewItemsItemRestFixKindUpdate        ReportsGetReportsDocumentOKNewItemsItemRestFixKind = "update"
+	ReportsGetReportsDocumentOKNewItemsItemRestFixKindDistroUpdate  ReportsGetReportsDocumentOKNewItemsItemRestFixKind = "distro_update"
+	ReportsGetReportsDocumentOKNewItemsItemRestFixKindOsUpdate      ReportsGetReportsDocumentOKNewItemsItemRestFixKind = "os_update"
+	ReportsGetReportsDocumentOKNewItemsItemRestFixKindFeatureUpdate ReportsGetReportsDocumentOKNewItemsItemRestFixKind = "feature_update"
+	ReportsGetReportsDocumentOKNewItemsItemRestFixKindRestart       ReportsGetReportsDocumentOKNewItemsItemRestFixKind = "restart"
+	ReportsGetReportsDocumentOKNewItemsItemRestFixKindNoneYet       ReportsGetReportsDocumentOKNewItemsItemRestFixKind = "none_yet"
+	ReportsGetReportsDocumentOKNewItemsItemRestFixKindEndOfLife     ReportsGetReportsDocumentOKNewItemsItemRestFixKind = "end_of_life"
+	ReportsGetReportsDocumentOKNewItemsItemRestFixKindUnknown       ReportsGetReportsDocumentOKNewItemsItemRestFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKNewItemsItemRestFixKind values.
+func (ReportsGetReportsDocumentOKNewItemsItemRestFixKind) AllValues() []ReportsGetReportsDocumentOKNewItemsItemRestFixKind {
+	return []ReportsGetReportsDocumentOKNewItemsItemRestFixKind{
+		ReportsGetReportsDocumentOKNewItemsItemRestFixKindUpdate,
+		ReportsGetReportsDocumentOKNewItemsItemRestFixKindDistroUpdate,
+		ReportsGetReportsDocumentOKNewItemsItemRestFixKindOsUpdate,
+		ReportsGetReportsDocumentOKNewItemsItemRestFixKindFeatureUpdate,
+		ReportsGetReportsDocumentOKNewItemsItemRestFixKindRestart,
+		ReportsGetReportsDocumentOKNewItemsItemRestFixKindNoneYet,
+		ReportsGetReportsDocumentOKNewItemsItemRestFixKindEndOfLife,
+		ReportsGetReportsDocumentOKNewItemsItemRestFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKNewItemsItemRestFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKNewItemsItemRestFixKind(data) {
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindUpdate:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixKindUpdate
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindDistroUpdate:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindOsUpdate:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixKindOsUpdate
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindFeatureUpdate:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindRestart:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixKindRestart
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindNoneYet:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixKindEndOfLife
+		return nil
+	case ReportsGetReportsDocumentOKNewItemsItemRestFixKindUnknown:
+		*s = ReportsGetReportsDocumentOKNewItemsItemRestFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The CVSS base score of the CVE and its band. Never changes the status. null = "Not scored yet",
@@ -281786,8 +282584,11 @@ type ReportsGetReportsDocumentOKOpenGroupsItemItemsItem struct {
 	// The software line the CVE is on, as Findings names it.
 	Product string `json:"product"`
 	// Every layer 1 to 4 that applies, most urgent first; empty for layer 5.
-	Reasons  []ReportsGetReportsDocumentOKOpenGroupsItemItemsItemReasonsItem `json:"reasons"`
-	Severity NilReportsGetReportsDocumentOKOpenGroupsItemItemsItemSeverity   `json:"severity"`
+	Reasons []ReportsGetReportsDocumentOKOpenGroupsItemItemsItemReasonsItem `json:"reasons"`
+	// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+	// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+	RestFix  OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix  `json:"rest_fix"`
+	Severity NilReportsGetReportsDocumentOKOpenGroupsItemItemsItemSeverity `json:"severity"`
 	// The one status of a finding, most urgent first.
 	Status       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemStatus       `json:"status"`
 	Verification ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification `json:"verification"`
@@ -281828,6 +282629,11 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItem) GetProduct() string
 // GetReasons returns the value of Reasons.
 func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItem) GetReasons() []ReportsGetReportsDocumentOKOpenGroupsItemItemsItemReasonsItem {
 	return s.Reasons
+}
+
+// GetRestFix returns the value of RestFix.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItem) GetRestFix() OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix {
+	return s.RestFix
 }
 
 // GetSeverity returns the value of Severity.
@@ -281883,6 +282689,11 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItem) SetProduct(val stri
 // SetReasons sets the value of Reasons.
 func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItem) SetReasons(val []ReportsGetReportsDocumentOKOpenGroupsItemItemsItemReasonsItem) {
 	s.Reasons = val
+}
+
+// SetRestFix sets the value of RestFix.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItem) SetRestFix(val OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) {
+	s.RestFix = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -282251,6 +283062,231 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemReasonsItem) SetSourc
 // SetURL sets the value of URL.
 func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemReasonsItem) SetURL(val NilURI) {
 	s.URL = val
+}
+
+// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+type ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                        `json:"key"`
+	Kind ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) GetChannel() OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) GetKind() ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) SetChannel(val OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) SetKind(val ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel string
+
+const (
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelPublic    ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel = "public"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelUbuntuPro ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel = "ubuntu_pro"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelEsu       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel values.
+func (ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) AllValues() []ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel {
+	return []ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel{
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelPublic,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelUbuntuPro,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel(data) {
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelPublic:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelPublic
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelUbuntuPro:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelEsu:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind string
+
+const (
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindUpdate        ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind = "update"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindDistroUpdate  ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind = "distro_update"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindOsUpdate      ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind = "os_update"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindFeatureUpdate ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind = "feature_update"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindRestart       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind = "restart"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindNoneYet       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind = "none_yet"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindEndOfLife     ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind = "end_of_life"
+	ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindUnknown       ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind values.
+func (ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind) AllValues() []ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind {
+	return []ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind{
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindUpdate,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindDistroUpdate,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindOsUpdate,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindFeatureUpdate,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindRestart,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindNoneYet,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindEndOfLife,
+		ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind(data) {
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindUpdate:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindDistroUpdate:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindOsUpdate:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindOsUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindFeatureUpdate:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindRestart:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindRestart
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindNoneYet:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindEndOfLife
+		return nil
+	case ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindUnknown:
+		*s = ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The CVSS base score of the CVE and its band. Never changes the status. null = "Not scored yet",
@@ -282762,8 +283798,11 @@ type ReportsGetReportsDocumentOKOpenMitigatedItem struct {
 	// The software line the CVE is on, as Findings names it.
 	Product string `json:"product"`
 	// Every layer 1 to 4 that applies, most urgent first; empty for layer 5.
-	Reasons  []ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem `json:"reasons"`
-	Severity NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity   `json:"severity"`
+	Reasons []ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem `json:"reasons"`
+	// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+	// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+	RestFix  OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix  `json:"rest_fix"`
+	Severity NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity `json:"severity"`
 	// The one status of a finding, most urgent first.
 	Status       ReportsGetReportsDocumentOKOpenMitigatedItemStatus       `json:"status"`
 	Verification ReportsGetReportsDocumentOKOpenMitigatedItemVerification `json:"verification"`
@@ -282804,6 +283843,11 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetProduct() string {
 // GetReasons returns the value of Reasons.
 func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetReasons() []ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem {
 	return s.Reasons
+}
+
+// GetRestFix returns the value of RestFix.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetRestFix() OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix {
+	return s.RestFix
 }
 
 // GetSeverity returns the value of Severity.
@@ -282859,6 +283903,11 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetProduct(val string) {
 // SetReasons sets the value of Reasons.
 func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetReasons(val []ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) {
 	s.Reasons = val
+}
+
+// SetRestFix sets the value of RestFix.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetRestFix(val OptReportsGetReportsDocumentOKOpenMitigatedItemRestFix) {
+	s.RestFix = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -283227,6 +284276,231 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) SetSource(val 
 // SetURL sets the value of URL.
 func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) SetURL(val NilURI) {
 	s.URL = val
+}
+
+// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+type ReportsGetReportsDocumentOKOpenMitigatedItemRestFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                  `json:"key"`
+	Kind ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) GetChannel() OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) GetKind() ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) SetChannel(val OptReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) SetKind(val ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel string
+
+const (
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelPublic    ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel = "public"
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelUbuntuPro ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel = "ubuntu_pro"
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelEsu       ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel values.
+func (ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) AllValues() []ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel {
+	return []ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel{
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelPublic,
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelUbuntuPro,
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel(data) {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelPublic:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelPublic
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelUbuntuPro:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelEsu:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind string
+
+const (
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindUpdate        ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind = "update"
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindDistroUpdate  ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind = "distro_update"
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindOsUpdate      ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind = "os_update"
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindFeatureUpdate ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind = "feature_update"
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindRestart       ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind = "restart"
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindNoneYet       ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind = "none_yet"
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindEndOfLife     ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind = "end_of_life"
+	ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindUnknown       ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind values.
+func (ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind) AllValues() []ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind {
+	return []ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind{
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindUpdate,
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindDistroUpdate,
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindOsUpdate,
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindFeatureUpdate,
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindRestart,
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindNoneYet,
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindEndOfLife,
+		ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind(data) {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindUpdate:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindDistroUpdate:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindOsUpdate:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindOsUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindFeatureUpdate:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindRestart:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindRestart
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindNoneYet:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindEndOfLife
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindUnknown:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The CVSS base score of the CVE and its band. Never changes the status. null = "Not scored yet",
@@ -287529,8 +288803,11 @@ type ReportsGetReportsHistoryIDOKDocumentNewItemsItem struct {
 	// The software line the CVE is on, as Findings names it.
 	Product string `json:"product"`
 	// Every layer 1 to 4 that applies, most urgent first; empty for layer 5.
-	Reasons  []ReportsGetReportsHistoryIDOKDocumentNewItemsItemReasonsItem `json:"reasons"`
-	Severity NilReportsGetReportsHistoryIDOKDocumentNewItemsItemSeverity   `json:"severity"`
+	Reasons []ReportsGetReportsHistoryIDOKDocumentNewItemsItemReasonsItem `json:"reasons"`
+	// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+	// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+	RestFix  OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix  `json:"rest_fix"`
+	Severity NilReportsGetReportsHistoryIDOKDocumentNewItemsItemSeverity `json:"severity"`
 	// The one status of a finding, most urgent first.
 	Status       ReportsGetReportsHistoryIDOKDocumentNewItemsItemStatus       `json:"status"`
 	Verification ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification `json:"verification"`
@@ -287571,6 +288848,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItem) GetProduct() string {
 // GetReasons returns the value of Reasons.
 func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItem) GetReasons() []ReportsGetReportsHistoryIDOKDocumentNewItemsItemReasonsItem {
 	return s.Reasons
+}
+
+// GetRestFix returns the value of RestFix.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItem) GetRestFix() OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix {
+	return s.RestFix
 }
 
 // GetSeverity returns the value of Severity.
@@ -287626,6 +288908,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItem) SetProduct(val string
 // SetReasons sets the value of Reasons.
 func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItem) SetReasons(val []ReportsGetReportsHistoryIDOKDocumentNewItemsItemReasonsItem) {
 	s.Reasons = val
+}
+
+// SetRestFix sets the value of RestFix.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItem) SetRestFix(val OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) {
+	s.RestFix = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -287994,6 +289281,231 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemReasonsItem) SetSource(
 // SetURL sets the value of URL.
 func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemReasonsItem) SetURL(val NilURI) {
 	s.URL = val
+}
+
+// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+type ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                      `json:"key"`
+	Kind ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) GetChannel() OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) GetKind() ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) SetChannel(val OptReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) SetKind(val ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelPublic    ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel = "public"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelUbuntuPro ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel = "ubuntu_pro"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelEsu       ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel values.
+func (ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) AllValues() []ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel {
+	return []ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel{
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelPublic,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelUbuntuPro,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel(data) {
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelPublic:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelPublic
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelUbuntuPro:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelEsu:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindUpdate        ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind = "update"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindDistroUpdate  ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind = "distro_update"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindOsUpdate      ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind = "os_update"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind = "feature_update"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindRestart       ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind = "restart"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind = "end_of_life"
+	ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind values.
+func (ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind {
+	return []ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind{
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindUpdate,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindDistroUpdate,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindOsUpdate,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindFeatureUpdate,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindRestart,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindEndOfLife,
+		ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindDistroUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindOsUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindOsUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindFeatureUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindRestart:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindRestart
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindNoneYet:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindEndOfLife
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The CVSS base score of the CVE and its band. Never changes the status. null = "Not scored yet",
@@ -288607,8 +290119,11 @@ type ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItem struct {
 	// The software line the CVE is on, as Findings names it.
 	Product string `json:"product"`
 	// Every layer 1 to 4 that applies, most urgent first; empty for layer 5.
-	Reasons  []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemReasonsItem `json:"reasons"`
-	Severity NilReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemSeverity   `json:"severity"`
+	Reasons []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemReasonsItem `json:"reasons"`
+	// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+	// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+	RestFix  OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix  `json:"rest_fix"`
+	Severity NilReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemSeverity `json:"severity"`
 	// The one status of a finding, most urgent first.
 	Status       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemStatus       `json:"status"`
 	Verification ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification `json:"verification"`
@@ -288649,6 +290164,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItem) GetProduct
 // GetReasons returns the value of Reasons.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItem) GetReasons() []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemReasonsItem {
 	return s.Reasons
+}
+
+// GetRestFix returns the value of RestFix.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItem) GetRestFix() OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix {
+	return s.RestFix
 }
 
 // GetSeverity returns the value of Severity.
@@ -288704,6 +290224,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItem) SetProduct
 // SetReasons sets the value of Reasons.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItem) SetReasons(val []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemReasonsItem) {
 	s.Reasons = val
+}
+
+// SetRestFix sets the value of RestFix.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItem) SetRestFix(val OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) {
+	s.RestFix = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -289072,6 +290597,231 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemReasonsItem)
 // SetURL sets the value of URL.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemReasonsItem) SetURL(val NilURI) {
 	s.URL = val
+}
+
+// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+type ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                                 `json:"key"`
+	Kind ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) GetChannel() OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) GetKind() ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) SetChannel(val OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) SetKind(val ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelPublic    ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel = "public"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelUbuntuPro ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel = "ubuntu_pro"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelEsu       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel{
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelPublic,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelUbuntuPro,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelPublic:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelPublic
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelUbuntuPro:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelEsu:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindUpdate        ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind = "update"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindDistroUpdate  ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind = "distro_update"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindOsUpdate      ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind = "os_update"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind = "feature_update"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindRestart       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind = "restart"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind = "end_of_life"
+	ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind{
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindDistroUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindOsUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindFeatureUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindRestart,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindEndOfLife,
+		ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindDistroUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindOsUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindOsUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindFeatureUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindRestart:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindRestart
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindNoneYet:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindEndOfLife
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The CVSS base score of the CVE and its band. Never changes the status. null = "Not scored yet",
@@ -289583,8 +291333,11 @@ type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem struct {
 	// The software line the CVE is on, as Findings names it.
 	Product string `json:"product"`
 	// Every layer 1 to 4 that applies, most urgent first; empty for layer 5.
-	Reasons  []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem `json:"reasons"`
-	Severity NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity   `json:"severity"`
+	Reasons []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem `json:"reasons"`
+	// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+	// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+	RestFix  OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix  `json:"rest_fix"`
+	Severity NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity `json:"severity"`
 	// The one status of a finding, most urgent first.
 	Status       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus       `json:"status"`
 	Verification ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification `json:"verification"`
@@ -289625,6 +291378,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetProduct() str
 // GetReasons returns the value of Reasons.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetReasons() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem {
 	return s.Reasons
+}
+
+// GetRestFix returns the value of RestFix.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetRestFix() OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix {
+	return s.RestFix
 }
 
 // GetSeverity returns the value of Severity.
@@ -289680,6 +291438,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetProduct(val s
 // SetReasons sets the value of Reasons.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetReasons(val []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) {
 	s.Reasons = val
+}
+
+// SetRestFix sets the value of RestFix.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetRestFix(val OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) {
+	s.RestFix = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -290048,6 +291811,231 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) SetSo
 // SetURL sets the value of URL.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) SetURL(val NilURI) {
 	s.URL = val
+}
+
+// The finding's own fix when fix (its device's one update of the software line, the step Home and Do
+// these first name) is not known to fix it; absent otherwise and in reports sent before it existed.
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                           `json:"key"`
+	Kind ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) GetChannel() OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) GetKind() ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) SetChannel(val OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) SetKind(val ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelPublic    ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel = "public"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelUbuntuPro ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel = "ubuntu_pro"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelEsu       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel{
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelPublic,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelUbuntuPro,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelPublic:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelPublic
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelUbuntuPro:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelEsu:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindUpdate        ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind = "update"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindDistroUpdate  ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind = "distro_update"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindOsUpdate      ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind = "os_update"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind = "feature_update"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindRestart       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind = "restart"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind = "end_of_life"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind{
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindDistroUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindOsUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindFeatureUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindRestart,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindEndOfLife,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindDistroUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindOsUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindOsUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindFeatureUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindRestart:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindRestart
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindNoneYet:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindEndOfLife
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The CVSS base score of the CVE and its band. Never changes the status. null = "Not scored yet",

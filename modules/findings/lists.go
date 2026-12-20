@@ -1667,6 +1667,18 @@ func (s *Service) ExploitedFindings(ctx context.Context, assets []string) (int, 
 type ListedFix struct {
 	Key string // the block key, By fix's group
 	Fix Fix
+	// Step and StepFix are the step the finding is listed under in By device and Home: its device's one update of the software line
+	// (assignSteps), the same release for every finding of the line. They differ from Key and Fix when the finding's own block is
+	// the step's rest (the step's release is not known to fix it).
+	Step    string
+	StepFix Fix
+}
+
+// listedOf is the listed fix of f: its block and its step.
+func (m blockOf) listedOf(f Finding) ListedFix {
+	key, fx := m.of(f)
+	step, sfx := m.step(f)
+	return ListedFix{Key: clipBytes(key, 400), Fix: fx, Step: clipBytes(step, 400), StepFix: sfx}
 }
 
 // ListedFixes are the listed fixes of every open finding by its id (ignored devices left out, as in the lists), the public targets'
@@ -1695,8 +1707,7 @@ func (s *Service) ListedFixes(ctx context.Context) (map[string]ListedFix, error)
 		}
 		blocks := blocksOf(gs)
 		for _, f := range fs {
-			key, fx := blocks.of(f)
-			out[f.ID] = ListedFix{Key: clipBytes(key, 400), Fix: fx}
+			out[f.ID] = blocks.listedOf(f)
 		}
 		return nil
 	})
@@ -1721,8 +1732,7 @@ func (s *Service) ListedFix(ctx context.Context, id string) (lf ListedFix, ok bo
 		if _, in := m[[3]string{f.AssetID, f.SoftwareID, f.FixKey}]; !in { // an ignored device: no list names it
 			return nil
 		}
-		key, fx := m.of(f)
-		lf, ok = ListedFix{Key: clipBytes(key, 400), Fix: fx}, true
+		lf, ok = m.listedOf(f), true
 		return nil
 	})
 	return lf, ok, err

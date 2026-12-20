@@ -129197,6 +129197,24 @@ func (s *ReportsGetReportsDocumentOKNewItemsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.RestFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rest_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Severity.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -129491,6 +129509,106 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemReasonsItem) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *ReportsGetReportsDocumentOKNewItemsItemRestFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Channel.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "channel",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     1,
+			MinLengthSet:  true,
+			MaxLength:     400,
+			MaxLengthSet:  true,
+			Email:         false,
+			Hostname:      false,
+			Regex:         nil,
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Key)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "key",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Kind.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "kind",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ReportsGetReportsDocumentOKNewItemsItemRestFixChannel) Validate() error {
+	switch s {
+	case "public":
+		return nil
+	case "ubuntu_pro":
+		return nil
+	case "esu":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ReportsGetReportsDocumentOKNewItemsItemRestFixKind) Validate() error {
+	switch s {
+	case "update":
+		return nil
+	case "distro_update":
+		return nil
+	case "os_update":
+		return nil
+	case "feature_update":
+		return nil
+	case "restart":
+		return nil
+	case "none_yet":
+		return nil
+	case "end_of_life":
+		return nil
+	case "unknown":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *ReportsGetReportsDocumentOKNewItemsItemSeverity) Validate() error {
@@ -130009,6 +130127,24 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.RestFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rest_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Severity.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -130303,6 +130439,106 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemReasonsItem) Validate
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Channel.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "channel",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     1,
+			MinLengthSet:  true,
+			MaxLength:     400,
+			MaxLengthSet:  true,
+			Email:         false,
+			Hostname:      false,
+			Regex:         nil,
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Key)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "key",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Kind.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "kind",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixChannel) Validate() error {
+	switch s {
+	case "public":
+		return nil
+	case "ubuntu_pro":
+		return nil
+	case "esu":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ReportsGetReportsDocumentOKOpenGroupsItemItemsItemRestFixKind) Validate() error {
+	switch s {
+	case "update":
+		return nil
+	case "distro_update":
+		return nil
+	case "os_update":
+		return nil
+	case "feature_update":
+		return nil
+	case "restart":
+		return nil
+	case "none_yet":
+		return nil
+	case "end_of_life":
+		return nil
+	case "unknown":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemSeverity) Validate() error {
@@ -130607,6 +130843,24 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.RestFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rest_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Severity.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -130901,6 +131155,106 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) Validate() err
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemRestFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Channel.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "channel",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     1,
+			MinLengthSet:  true,
+			MaxLength:     400,
+			MaxLengthSet:  true,
+			Email:         false,
+			Hostname:      false,
+			Regex:         nil,
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Key)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "key",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Kind.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "kind",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemRestFixChannel) Validate() error {
+	switch s {
+	case "public":
+		return nil
+	case "ubuntu_pro":
+		return nil
+	case "esu":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemRestFixKind) Validate() error {
+	switch s {
+	case "update":
+		return nil
+	case "distro_update":
+		return nil
+	case "os_update":
+		return nil
+	case "feature_update":
+		return nil
+	case "restart":
+		return nil
+	case "none_yet":
+		return nil
+	case "end_of_life":
+		return nil
+	case "unknown":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) Validate() error {
@@ -134294,6 +134648,24 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.RestFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rest_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Severity.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -134588,6 +134960,106 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemReasonsItem) Validate()
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Channel.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "channel",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     1,
+			MinLengthSet:  true,
+			MaxLength:     400,
+			MaxLengthSet:  true,
+			Email:         false,
+			Hostname:      false,
+			Regex:         nil,
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Key)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "key",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Kind.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "kind",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixChannel) Validate() error {
+	switch s {
+	case "public":
+		return nil
+	case "ubuntu_pro":
+		return nil
+	case "esu":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ReportsGetReportsHistoryIDOKDocumentNewItemsItemRestFixKind) Validate() error {
+	switch s {
+	case "update":
+		return nil
+	case "distro_update":
+		return nil
+	case "os_update":
+		return nil
+	case "feature_update":
+		return nil
+	case "restart":
+		return nil
+	case "none_yet":
+		return nil
+	case "end_of_life":
+		return nil
+	case "unknown":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemSeverity) Validate() error {
@@ -135106,6 +135578,24 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItem) Validate()
 		})
 	}
 	if err := func() error {
+		if value, ok := s.RestFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rest_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Severity.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -135400,6 +135890,106 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemReasonsItem)
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Channel.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "channel",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     1,
+			MinLengthSet:  true,
+			MaxLength:     400,
+			MaxLengthSet:  true,
+			Email:         false,
+			Hostname:      false,
+			Regex:         nil,
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Key)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "key",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Kind.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "kind",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixChannel) Validate() error {
+	switch s {
+	case "public":
+		return nil
+	case "ubuntu_pro":
+		return nil
+	case "esu":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemRestFixKind) Validate() error {
+	switch s {
+	case "update":
+		return nil
+	case "distro_update":
+		return nil
+	case "os_update":
+		return nil
+	case "feature_update":
+		return nil
+	case "restart":
+		return nil
+	case "none_yet":
+		return nil
+	case "end_of_life":
+		return nil
+	case "unknown":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemSeverity) Validate() error {
@@ -135704,6 +136294,24 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) Validate() error
 		})
 	}
 	if err := func() error {
+		if value, ok := s.RestFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rest_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Severity.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -135998,6 +136606,106 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) Valid
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Channel.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "channel",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     1,
+			MinLengthSet:  true,
+			MaxLength:     400,
+			MaxLengthSet:  true,
+			Email:         false,
+			Hostname:      false,
+			Regex:         nil,
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Key)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "key",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Kind.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "kind",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixChannel) Validate() error {
+	switch s {
+	case "public":
+		return nil
+	case "ubuntu_pro":
+		return nil
+	case "esu":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemRestFixKind) Validate() error {
+	switch s {
+	case "update":
+		return nil
+	case "distro_update":
+		return nil
+	case "os_update":
+		return nil
+	case "feature_update":
+		return nil
+	case "restart":
+		return nil
+	case "none_yet":
+		return nil
+	case "end_of_life":
+		return nil
+	case "unknown":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) Validate() error {

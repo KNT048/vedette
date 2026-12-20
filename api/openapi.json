@@ -99782,6 +99782,79 @@
                                       "type": "string",
                                       "format": "date-time",
                                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    "rest_fix": {
+                                      "description": "The finding's own fix when fix (its device's one update of the software line, the step Home and Do these first name) is not known to fix it; absent otherwise and in reports sent before it existed",
+                                      "type": "object",
+                                      "properties": {
+                                        "key": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 400,
+                                          "description": "The \"By fix\" group; opaque"
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "update",
+                                            "distro_update",
+                                            "os_update",
+                                            "feature_update",
+                                            "restart",
+                                            "none_yet",
+                                            "end_of_life",
+                                            "unknown"
+                                          ]
+                                        },
+                                        "product": {
+                                          "type": "string",
+                                          "description": "The product the fix is for, as people name it"
+                                        },
+                                        "version": {
+                                          "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "ref": {
+                                          "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "url": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "format": "uri"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "The vendor advisory or release notes"
+                                        },
+                                        "channel": {
+                                          "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                          "type": "string",
+                                          "enum": [
+                                            "public",
+                                            "ubuntu_pro",
+                                            "esu"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "key",
+                                        "kind",
+                                        "product",
+                                        "version",
+                                        "ref",
+                                        "url"
+                                      ],
+                                      "additionalProperties": false
                                     }
                                   },
                                   "required": [
@@ -100144,6 +100217,79 @@
                                 "type": "string",
                                 "format": "date-time",
                                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "rest_fix": {
+                                "description": "The finding's own fix when fix (its device's one update of the software line, the step Home and Do these first name) is not known to fix it; absent otherwise and in reports sent before it existed",
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400,
+                                    "description": "The \"By fix\" group; opaque"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "update",
+                                      "distro_update",
+                                      "os_update",
+                                      "feature_update",
+                                      "restart",
+                                      "none_yet",
+                                      "end_of_life",
+                                      "unknown"
+                                    ]
+                                  },
+                                  "product": {
+                                    "type": "string",
+                                    "description": "The product the fix is for, as people name it"
+                                  },
+                                  "version": {
+                                    "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "ref": {
+                                    "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "url": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uri"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The vendor advisory or release notes"
+                                  },
+                                  "channel": {
+                                    "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                    "type": "string",
+                                    "enum": [
+                                      "public",
+                                      "ubuntu_pro",
+                                      "esu"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "kind",
+                                  "product",
+                                  "version",
+                                  "ref",
+                                  "url"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -100506,6 +100652,79 @@
                                 "type": "string",
                                 "format": "date-time",
                                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "rest_fix": {
+                                "description": "The finding's own fix when fix (its device's one update of the software line, the step Home and Do these first name) is not known to fix it; absent otherwise and in reports sent before it existed",
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400,
+                                    "description": "The \"By fix\" group; opaque"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "update",
+                                      "distro_update",
+                                      "os_update",
+                                      "feature_update",
+                                      "restart",
+                                      "none_yet",
+                                      "end_of_life",
+                                      "unknown"
+                                    ]
+                                  },
+                                  "product": {
+                                    "type": "string",
+                                    "description": "The product the fix is for, as people name it"
+                                  },
+                                  "version": {
+                                    "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "ref": {
+                                    "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "url": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uri"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The vendor advisory or release notes"
+                                  },
+                                  "channel": {
+                                    "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                    "type": "string",
+                                    "enum": [
+                                      "public",
+                                      "ubuntu_pro",
+                                      "esu"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "kind",
+                                  "product",
+                                  "version",
+                                  "ref",
+                                  "url"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -102462,6 +102681,79 @@
                                           "type": "string",
                                           "format": "date-time",
                                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        "rest_fix": {
+                                          "description": "The finding's own fix when fix (its device's one update of the software line, the step Home and Do these first name) is not known to fix it; absent otherwise and in reports sent before it existed",
+                                          "type": "object",
+                                          "properties": {
+                                            "key": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 400,
+                                              "description": "The \"By fix\" group; opaque"
+                                            },
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "update",
+                                                "distro_update",
+                                                "os_update",
+                                                "feature_update",
+                                                "restart",
+                                                "none_yet",
+                                                "end_of_life",
+                                                "unknown"
+                                              ]
+                                            },
+                                            "product": {
+                                              "type": "string",
+                                              "description": "The product the fix is for, as people name it"
+                                            },
+                                            "version": {
+                                              "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            },
+                                            "ref": {
+                                              "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            },
+                                            "url": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "format": "uri"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ],
+                                              "description": "The vendor advisory or release notes"
+                                            },
+                                            "channel": {
+                                              "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                              "type": "string",
+                                              "enum": [
+                                                "public",
+                                                "ubuntu_pro",
+                                                "esu"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "key",
+                                            "kind",
+                                            "product",
+                                            "version",
+                                            "ref",
+                                            "url"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
@@ -102824,6 +103116,79 @@
                                     "type": "string",
                                     "format": "date-time",
                                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "rest_fix": {
+                                    "description": "The finding's own fix when fix (its device's one update of the software line, the step Home and Do these first name) is not known to fix it; absent otherwise and in reports sent before it existed",
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 400,
+                                        "description": "The \"By fix\" group; opaque"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "update",
+                                          "distro_update",
+                                          "os_update",
+                                          "feature_update",
+                                          "restart",
+                                          "none_yet",
+                                          "end_of_life",
+                                          "unknown"
+                                        ]
+                                      },
+                                      "product": {
+                                        "type": "string",
+                                        "description": "The product the fix is for, as people name it"
+                                      },
+                                      "version": {
+                                        "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "ref": {
+                                        "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "url": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uri"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The vendor advisory or release notes"
+                                      },
+                                      "channel": {
+                                        "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                        "type": "string",
+                                        "enum": [
+                                          "public",
+                                          "ubuntu_pro",
+                                          "esu"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "key",
+                                      "kind",
+                                      "product",
+                                      "version",
+                                      "ref",
+                                      "url"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -103186,6 +103551,79 @@
                                     "type": "string",
                                     "format": "date-time",
                                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "rest_fix": {
+                                    "description": "The finding's own fix when fix (its device's one update of the software line, the step Home and Do these first name) is not known to fix it; absent otherwise and in reports sent before it existed",
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 400,
+                                        "description": "The \"By fix\" group; opaque"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "update",
+                                          "distro_update",
+                                          "os_update",
+                                          "feature_update",
+                                          "restart",
+                                          "none_yet",
+                                          "end_of_life",
+                                          "unknown"
+                                        ]
+                                      },
+                                      "product": {
+                                        "type": "string",
+                                        "description": "The product the fix is for, as people name it"
+                                      },
+                                      "version": {
+                                        "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "ref": {
+                                        "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "url": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uri"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The vendor advisory or release notes"
+                                      },
+                                      "channel": {
+                                        "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                        "type": "string",
+                                        "enum": [
+                                          "public",
+                                          "ubuntu_pro",
+                                          "esu"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "key",
+                                      "kind",
+                                      "product",
+                                      "version",
+                                      "ref",
+                                      "url"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [

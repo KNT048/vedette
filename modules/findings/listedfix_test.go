@@ -55,3 +55,56 @@ func TestListedFix_OneFindingAsTheLists(t *testing.T) {
 		t.Errorf("an unknown finding: ok %v, %v", ok, err)
 	}
 }
+
+// A device whose line has two blocks (no release clears every CVE) is one step: every open finding of the line is listed under the
+// same step release, as By device and Home list it, and the finding whose own block is the other one keeps that block as its rest.
+func TestListedFixes_OneStepPerDeviceLine(t *testing.T) {
+	t.Parallel()
+	e := blockTargetWorld(t)
+	all, err := e.svc.ListedFixes(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps, rest := map[string]map[string]bool{}, 0
+	for _, b := range listedBlocks(t, e) {
+		k := b.asset + "|" + b.software
+		if steps[k] == nil {
+			steps[k] = map[string]bool{}
+		}
+		for id, l := range all {
+			fs, err := e.svc.Findings(t.Context(), b.asset)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range fs {
+				if f.ID == id && f.SoftwareID == b.software && f.AssetID == b.asset {
+					steps[k][l.Step] = true
+					if l.Step != l.Key {
+						rest++
+					}
+				}
+			}
+		}
+	}
+	for k, s := range steps {
+		if len(s) != 1 {
+			t.Errorf("%s is listed under %d steps %v, want 1", k, len(s), s)
+		}
+	}
+	if rest == 0 {
+		t.Error("no finding is the rest of a step: the two-block device is not in the world")
+	}
+	cards, err := e.svc.ByDevice(t.Context(), ListFilter{Device: "web-02"}, Page{Limit: 10})
+	if err != nil || len(cards.Items) != 1 || len(cards.Items[0].Blocks) != 1 {
+		t.Fatalf("web-02 By device: %+v %v", cards.Items, err)
+	}
+	b := cards.Items[0].Blocks[0]
+	for _, f := range b.Findings {
+		if l := all[f.ID]; l.Step != b.Fix.Key || l.StepFix.Version != *b.Fix.Version {
+			t.Errorf("%s: step %s %s, By device's %s", f.ID, l.Step, l.StepFix.Version, b.Fix.Key)
+		}
+		if f.RestFix != nil && (all[f.ID].Key != f.RestFix.Key || all[f.ID].Key == all[f.ID].Step) {
+			t.Errorf("%s: rest %s, listed block %s", f.ID, f.RestFix.Key, all[f.ID].Key)
+		}
+	}
+}

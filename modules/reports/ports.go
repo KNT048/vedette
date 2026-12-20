@@ -62,6 +62,7 @@ type FindingView struct {
 	Severity     *CveSeverity
 	Verification Verification
 	Fix          Fix
+	Rest         *Fix     // the finding's own fix when Fix (its step's release) is not known to fix it; nil otherwise
 	Handled      *Handled // the handling now; nil while open
 	FirstSeen    time.Time
 	Events       []FindingEvent // oldest first: created, handled, reopened, acceptance_expired

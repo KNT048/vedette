@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { Fix, FixBlock, StepRest } from './types'
+import type { Fix, FixBlock } from './types'
 
 /** What the words read of a fix: a findings fix, or the same fix in a report (reports' Fix, its channel absent in older documents). */
 export type FixWords = Pick<Fix, 'kind' | 'version'> & { channel?: Fix['channel'] }
@@ -27,7 +27,7 @@ export function useStepWords() {
   const version = (fix: FixWords) => (fix.channel === 'ubuntu_pro' ? t('byFix.rest.pro', { version: fix.version }) : fix.channel === 'esu' ? t('byFix.rest.esu', { version: fix.version }) : fix.version ?? '')
   const need = (step: FixWords, fix: FixWords) => t(`byFix.need.${restKind(step, fix)}`, { version: version(fix) })
   return {
-    line: (step: FixWords, rest: StepRest[], total?: number) => {
+    line: (step: FixWords, rest: { fix: FixWords; findings: number }[], total?: number) => {
       if (!rest.length) return ''
       const parts = rest.map((r) => t(`byFix.rest.${restKind(step, r.fix)}`, { count: r.findings, version: version(r.fix) }))
       const c = total === undefined ? null : clearsOf(total, rest)
@@ -53,6 +53,6 @@ export function causeRestOf(block: Pick<FixBlock, 'cause' | 'cause_rest' | 'find
 
 /** How many of a fix step's `total` findings its release clears: those not in its rest (left to another fix). The one count of "clears N
  *  of M", wherever a step is named (the By-fix and By-device cards, the device page's header). */
-export function clearsOf(total: number, rest: readonly StepRest[]): { cleared: number; total: number } {
+export function clearsOf(total: number, rest: readonly { findings: number }[]): { cleared: number; total: number } {
   return { cleared: Math.max(0, total - rest.reduce((n, r) => n + r.findings, 0)), total }
 }

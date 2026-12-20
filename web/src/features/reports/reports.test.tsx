@@ -87,6 +87,29 @@ describe('reports: the security report (S-REP-1)', () => {
     expect(notes).toHaveTextContent('1. It is not known to fix CVE-2020-1631, the CVE it is ranked by: it is fixed in 15.1R7-S11. 23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it.')
   })
 
+  it('still open: one row per device step; the CVEs the step is not known to fix are tagged with what they need and said once on the row', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    const doc0 = await (await api('/reports/document')).json() as ReportDocument
+    const tpl = doc0.open!.groups[0]!.items[0]!
+    const step = { key: 'juniper junos os|update|23.2r2-s7.7', kind: 'update' as const, product: 'Juniper Junos OS', version: '23.2R2-S7.7', ref: null, url: null }
+    const train = { ...step, key: 'juniper junos os|update|15.1r7-s11', version: '15.1R7-S11' }
+    const sw = { id: 'a-sw', name: 'EX4200-48T', added: true }
+    const item = (id: string, cve: string, rest?: typeof train) => ({ ...tpl, finding_id: id, cve, device: sw, product: 'Juniper Junos OS', version: '15.1R7.9', status: 'exploited' as const, fix: step, ...(rest ? { rest_fix: rest } : {}) })
+    const items = [item('f-a', 'CVE-2023-36845'), item('f-b', 'CVE-2020-1631', train), item('f-c', 'CVE-2024-0001')]
+    const open = { grouping: 'device' as const, total: 3, more: 0, groups: [{ key: sw.id, label: sw.name, status: 'exploited' as const, items, total: 3 }] }
+    server.use(http.get('*/api/v1/reports/document', () => HttpResponse.json({ ...doc0, open })))
+    renderApp('/reports')
+    const region = within(await report()).getByRole('region', { name: 'Still open' })
+    const rows = within(region).getAllByRole('button')
+    expect(rows).toHaveLength(1) // one step, not one per release
+    expect(rows[0]).toHaveTextContent(/Update Juniper Junos OS.*23\.2R2-S7\.7/)
+    expect(rows[0]).toHaveTextContent(/clears 2 of 3.*15\.1R7-S11/) // what the one CVE it does not fix needs, said once
+    await userEvent.click(rows[0]!)
+    expect(await within(region).findByText('CVE-2020-1631')).toBeInTheDocument()
+    expect(within(region).getByText('CVE-2023-36845')).toBeInTheDocument() // every open CVE stays visible
+    expect(within(region).getByText('CVE-2024-0001')).toBeInTheDocument()
+  })
+
   it('a box that began keeping findings in the period says so instead of "N more than at the start"', async () => {
     sessionStore.set({ userId: 'u-admin' })
     const doc0 = await (await api('/reports/document')).json() as ReportDocument

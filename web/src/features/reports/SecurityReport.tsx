@@ -12,7 +12,7 @@ import { CveRow, FixRow, ListHead, ListTable } from '@/components/common/ListTab
 import { HandledLine, SeverityBadge, StatusBadge, severityRank, useStatusLabel } from '@/components/common/status'
 import { Logo } from '@/components/brand/Logo'
 import { NotAddedChip, NotAddedMark } from '@/features/findings/NotAdded'
-import { CauseNote, useFixTitle } from '@/features/findings/parts'
+import { CauseNote, RestTag, useFixTitle } from '@/features/findings/parts'
 import { useStepWords } from '@/features/findings/rest'
 import { fmtDate, fmtDateTime, fmtNumber, fmtPeriodEnd } from '@/lib/format'
 import { FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
@@ -300,6 +300,7 @@ function FixList({ label, groups, rest, restFixes, since }: { label: string; gro
   // found in this period: a small "New" on the finding, and on its fix (with how many when only some are)
   const isNew = (f: ReportFinding) => Date.parse(f.first_seen) >= Date.parse(since)
   const fixTitle = useFixTitle()
+  const words = useStepWords()
   const navigate = useNavigate()
   const [open, setOpen] = useState<Set<string>>(new Set())
   const toggle = (k: string) => setOpen((c) => { const n = new Set(c); if (n.has(k)) n.delete(k); else n.add(k); return n })
@@ -310,8 +311,13 @@ function FixList({ label, groups, rest, restFixes, since }: { label: string; gro
         {groups.map((g) => {
           const due = g.items.flatMap((f) => f.reasons.map((r) => r.due)).filter((d): d is string => !!d).sort()[0]
           const fresh = g.items.filter(isNew).length
-          const note = fresh || due ? (
+          // the CVEs the step's release is not known to fix, said once on the step: what each needs, as Home says it
+          const restBy = new Map<string, { fix: NonNullable<ReportFinding['rest_fix']>; findings: number }>()
+          for (const f of g.items) if (f.rest_fix) restBy.set(f.rest_fix.key, { fix: f.rest_fix, findings: (restBy.get(f.rest_fix.key)?.findings ?? 0) + 1 })
+          const restLine = words.line(g.first.fix, [...restBy.values()], g.items.length)
+          const note = fresh || due || restLine ? (
             <span className="inline-flex min-w-0 items-center gap-2">
+              {restLine ? <span className="truncate">{restLine}</span> : null}
               {fresh ? <Tag tone="accent">{fresh === g.items.length ? t('sr.newTag') : t('sr.newSome', { count: fresh })}</Tag> : null}
               {due ? <span className="truncate">{t('sr.due', { date: fmtDate(due) })}</span> : null}
             </span>
@@ -322,7 +328,7 @@ function FixList({ label, groups, rest, restFixes, since }: { label: string; gro
               open={open.has(g.key)} onToggle={() => toggle(g.key)}>
               {open.has(g.key) ? g.items.map((f) => (
                 <CveRow key={f.finding_id} cve={f.cve} status={f.status as OpenStatus} severity={f.severity} device={f.device.name}
-                  onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)}>{isNew(f) ? <Tag tone="accent">{t('sr.newTag')}</Tag> : null}</CveRow>
+                  onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)}>{f.rest_fix ? <RestTag step={f.fix} fix={f.rest_fix} /> : null}{isNew(f) ? <Tag tone="accent">{t('sr.newTag')}</Tag> : null}</CveRow>
               )) : null}
             </FixRow>
           )

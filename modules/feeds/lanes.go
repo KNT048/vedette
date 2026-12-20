@@ -13,7 +13,8 @@ import (
 // The pull job runs in two lanes, each a job of its own, so the feeds that take minutes never hold back the ones that take seconds:
 //   - the heavy lane pulls the NVD records of the exploited lists, the CVE records, the NVD catalogue of the last 12 months and
 //     NVD's change histories, in a fixed order (heavyRank): on a new box each of them takes minutes (NVD's rate limits, a 650 MB
-//     archive), and the exploited lists' versions come first;
+//     archive), and the exploited lists' versions come first; a feed someone waits for (the first load, the older-CVE fill: waitedFor)
+//     goes before the others and, when its pull paused, goes on at once (nextPull);
 //   - the light lane pulls every other feed, the CISA list first, then the distribution feeds (the findings of the packages they
 //     build wait for them; one no device needs returns at once), then the rest in display order.
 // Both lanes look for work again after every pull, so a feed someone asked for (Fetch all, the hand-off of a CISA list load) goes
@@ -217,15 +218,84 @@ func (s *Service) setupDone(ctx context.Context) bool {
 
 // candidate is a feed a lane may pull at this turn.
 type candidate struct {
-	row  sourceRow
-	key  string // the feed's id; cve-org's records by ID count apart from its regular pull
-	rank int
-	turn turn
+	row    sourceRow
+	key    string // the feed's id; cve-org's records by ID count apart from its regular pull
+	rank   int
+	turn   turn
+	resume bool      // a feed someone waits for, pulled again in this run after a pull that paused
+	asked  bool      // someone asked for it (a request made after its last pull in this run started)
+	after  time.Time // a resume after a pull that ended within resumeAfter: not started before this
 }
 
-// nextPull picks the feed lane heavy pulls next, ok false when none is due. done is what this run of the lane has pulled, by key, and
-// when: each feed once a run, unless someone asked for it again after that pull started.
-func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time.Time, behind map[string]bool) (candidate, bool, error) {
+// laneRun is what one run of a lane knows: the pulls it made, the memo of distroBehind (which asks the inventory for every device),
+// since when it pulls a feed someone waits for again (resumingSince), and how many of those pulls followed one that ended at once.
+type laneRun struct {
+	done          map[string]laneTurn // by key: each feed once a run, unless asked for again or waited for (nextPull)
+	behind        map[string]bool
+	resumingSince time.Time
+	quick         int
+}
+
+// laneTurn is when a pull of the run started and ended.
+type laneTurn struct{ start, end time.Time }
+
+func newLaneRun() *laneRun {
+	return &laneRun{done: map[string]laneTurn{}, behind: map[string]bool{}}
+}
+
+const (
+	// waitedRank puts a heavy feed someone waits for before every other one; among them heavyRank's order stays.
+	waitedRank = -10
+	// resumeAfter spaces the pulls of a waited-for feed whose pull ended sooner than this (it waited for something: nvd-kev pulled by
+	// the other lane, the box's addresses): the lane waits until that long after its end and pulls it again, still before the other
+	// heavy feeds, so a quick end neither loops at once nor sends it behind them. NVD's own waits keep it from being due (dueNow).
+	resumeAfter = time.Minute
+	// waitedHold bounds how long one run pulls the waited-for feeds again: past it, they go back to once a run, so a heavy feed
+	// passed over gets its turn and the run ends before the next one puts them first again. maxQuickResumes bounds the pulls again
+	// after a pull that ended at once, whatever the clock says.
+	waitedHold      = time.Hour
+	maxQuickResumes = 60
+)
+
+// waitedFor is the heavy feeds someone waits for now: the sources the first load of the data still waits for (DataLoadState: the
+// devices stay waiting_data until each ends a pull), and the feed of the older-CVE fill's phase (the CVE Program's list while a fill is
+// owed or reads it, its record read first; nvd-recent while the fill reads NVD's copy). A read that fails says none: the plain order.
+func (s *Service) waitedFor(ctx context.Context, now time.Time) map[string]bool {
+	out := map[string]bool{}
+	if d, err := s.st.DataLoadState(ctx, now); err == nil {
+		for _, id := range d.Waiting {
+			if isHeavy(id) {
+				out[id] = true
+			}
+		}
+	} else {
+		s.Log.DebugContext(ctx, "reading which sources the first load waits for failed", "error", err)
+	}
+	if s.Reach == nil {
+		return out
+	}
+	if on, err := s.oldFeedsOn(ctx); err != nil || !on {
+		return out
+	}
+	switch mode, err := s.st.oldTierPhase(ctx); {
+	case err != nil:
+	case mode == modeFill:
+		out[cveOrgFeedID] = true
+	case mode == modeWalk:
+		out[recentFeedID] = true
+	default:
+		if owed, err := s.oldTierOwed(ctx, now); err == nil && owed {
+			out[cveOrgFeedID] = true
+		}
+	}
+	return out
+}
+
+// nextPull picks the feed lane heavy pulls next, ok false when none is due. Each feed goes once a run (run.done), unless someone asked
+// for it again after that pull started, or, in the heavy lane, someone waits for it (waitedFor) and it is still owed: then it goes on
+// at once (after resumeAfter when its pull ended sooner: candidate.after), before the other heavy feeds, until waitedHold says they
+// had to wait long enough. A feed someone asked for never waits behind such a resume: it goes first.
+func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candidate, bool, error) {
 	rows, err := s.sources(ctx)
 	if err != nil {
 		return candidate{}, false, err
@@ -234,6 +304,12 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time
 	if err != nil {
 		return candidate{}, false, err
 	}
+	now := s.now()
+	var waited map[string]bool
+	if heavy {
+		waited = s.waitedFor(ctx, now)
+	}
+	held := !run.resumingSince.IsZero() && now.Sub(run.resumingSince) >= waitedHold
 	var picks []candidate
 	for i, r := range rows {
 		if isHeavy(r.ID) != heavy {
@@ -243,19 +319,31 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time
 		if e, ok := scheds[scheduleKey(r.ID)]; ok {
 			sched = &e
 		}
-		t := s.dueNow(ctx, r, s.now(), sched, behind)
+		t := s.dueNow(ctx, r, now, sched, run.behind)
 		if !t.due {
 			continue
 		}
 		key := requestKey(r.ID, t.urgentOnly)
-		if at, pulled := done[key]; pulled {
-			if req, asked := s.requestFor(key); !asked || !req.at.After(at) {
+		c := candidate{row: r, key: key, turn: t, rank: 100 + i}
+		req, asked := s.requestFor(key)
+		c.asked = asked
+		if at, pulled := run.done[key]; pulled {
+			switch {
+			case asked && req.at.After(at.start):
+			case waited[r.ID] && !held && (at.end.Sub(at.start) >= resumeAfter || run.quick < maxQuickResumes):
+				c.resume, c.asked = true, false // still owed after its pull: it paused, and goes on now
+				if at.end.Sub(at.start) < resumeAfter {
+					c.after = at.end.Add(resumeAfter)
+				}
+			default:
 				continue
 			}
 		}
-		c := candidate{row: r, key: key, turn: t, rank: 100 + i}
 		if heavy {
 			c.rank, _ = heavyRank(r.ID, t.urgentOnly)
+			if waited[r.ID] {
+				c.rank += waitedRank
+			}
 		} else {
 			switch _, asked := s.requestFor(r.ID); {
 			case r.ID == kevFeedID:
@@ -271,7 +359,18 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time
 	if len(picks) == 0 {
 		return candidate{}, false, nil
 	}
-	return slices.MinFunc(picks, func(a, b candidate) int { return a.rank - b.rank }), true, nil
+	if slices.ContainsFunc(picks, func(c candidate) bool { return c.asked }) {
+		for i := range picks {
+			if picks[i].resume {
+				picks[i].rank += 1000 // a request goes next, as Fetch all and a new key promise; the resume right after it
+			}
+		}
+	}
+	pick := slices.MinFunc(picks, func(a, b candidate) int { return a.rank - b.rank })
+	if pick.resume && run.resumingSince.IsZero() {
+		run.resumingSince = now // a due feed nobody waits for may be passed over from now on
+	}
+	return pick, true, nil
 }
 
 // hasEvent says whether a pull's events hold one named name.

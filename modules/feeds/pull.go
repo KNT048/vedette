@@ -57,40 +57,47 @@ func (s *Service) RunPullHeavy(ctx context.Context) error { return s.runLane(ctx
 // runLane pulls the lane's due feeds one after another, choosing the next one after each pull (nextPull), so a feed someone asks for
 // meanwhile goes next and each decision reads the feed's row and the clock when its turn comes.
 func (s *Service) runLane(ctx context.Context, heavy bool) error {
-	done := map[string]time.Time{}
-	behind := map[string]bool{} // distroBehind asks the inventory: once a run per feed
+	run := newLaneRun()
 	for {
-		if err := s.runTurns(ctx, heavy, done, behind); err != nil {
+		if err := s.runTurns(ctx, heavy, run); err != nil {
 			return err
 		}
 		// a request that came while the lane did its closing work (Wake does nothing while a job runs) goes now, not 5 minutes later
-		if _, more, err := s.nextPull(ctx, heavy, done, behind); err != nil || !more {
+		if _, more, err := s.nextPull(ctx, heavy, run); err != nil || !more {
 			return err
 		}
 	}
 }
 
 // runTurns pulls the lane's due feeds one after another, then does the lane's closing work.
-func (s *Service) runTurns(ctx context.Context, heavy bool, done map[string]time.Time, behind map[string]bool) error {
+func (s *Service) runTurns(ctx context.Context, heavy bool, run *laneRun) error {
 	var kevPulled *sourceRow
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		c, ok, err := s.nextPull(ctx, heavy, done, behind)
+		c, ok, err := s.nextPull(ctx, heavy, run)
 		if err != nil {
 			return err
 		}
 		if !ok {
 			break
 		}
+		if !c.after.IsZero() { // a waited-for feed whose pull ended at once: spaced, still before the others
+			run.quick++
+			if err := s.sleep(ctx, c.after.Sub(s.now())); err != nil {
+				return err
+			}
+		}
 		r := c.row
-		done[c.key] = s.now()
+		started := s.now()
+		run.done[c.key] = laneTurn{start: started, end: started}
 		pctx := ctx
 		if c.turn.urgentOnly { // only the records of the new entries, by ID: no download holds the list's alerts back
 			pctx = context.WithValue(ctx, urgentOnlyKey{}, true)
 		}
 		row, err := s.pull(pctx, r.ID, "") // pull brings the NVD and CVE records after a CISA list load
+		run.done[c.key] = laneTurn{start: started, end: s.now()}
 		if r.ID == kevFeedID && err == nil {
 			kevPulled = &row // Only the job's own checks count toward the run of both-failed checks
 		}

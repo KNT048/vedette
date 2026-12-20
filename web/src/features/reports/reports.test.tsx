@@ -69,6 +69,24 @@ describe('reports: the security report (S-REP-1)', () => {
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Security report' })).toBeNull()) // the finding's page opened
   })
 
+  it('do these first is Home\'s step; when it is not known to fix the CVE it comes first for, the row and a note say what that CVE needs, and a release on another line says so', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    const doc0 = await (await api('/reports/document')).json() as ReportDocument
+    const step = { key: 'juniper junos os|update|23.2r2-s7.7', kind: 'update' as const, product: 'Juniper Junos OS', version: '23.2R2-S7.7', ref: null, url: null }
+    const first = [{ ...doc0.summary!.first[0]!, cve: 'CVE-2020-1631', product: 'Juniper Junos OS', fix: step, version: '15.1R7.9', line_change: true,
+      cause_fix: { ...step, key: 'juniper junos os|update|15.1r7-s11', version: '15.1R7-S11' } }, ...doc0.summary!.first.slice(1)]
+    server.use(http.get('*/api/v1/reports/document', () => HttpResponse.json({ ...doc0, summary: { ...doc0.summary!, first } })))
+    renderApp('/reports')
+    const doc = await report()
+    const block = within(doc).getByRole('heading', { name: 'Do these first' }).nextElementSibling as HTMLElement
+    const rows = within(block).getAllByRole('button')
+    expect(rows[0]).toHaveTextContent(/Update Juniper Junos OS to 23\.2R2-S7\.7.*CVE-2020-1631 · Fixed in 15\.1R7-S11/)
+    expect(rows[1]).not.toHaveTextContent(/Fixed in/)
+    const notes = within(doc).getByRole('list', { name: 'Notes on the fixes to do first' })
+    expect(within(notes).getAllByRole('listitem')).toHaveLength(1)
+    expect(notes).toHaveTextContent('1. It is not known to fix CVE-2020-1631, the reason it comes first: it is fixed in 15.1R7-S11. 23.2R2-S7.7 is on another release line than 15.1R7.9: check that this device can run it.')
+  })
+
   it('a box that began keeping findings in the period says so instead of "N more than at the start"', async () => {
     sessionStore.set({ userId: 'u-admin' })
     const doc0 = await (await api('/reports/document')).json() as ReportDocument

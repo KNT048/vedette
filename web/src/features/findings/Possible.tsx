@@ -611,7 +611,7 @@ function AnotherSystemDialog({ l, onClose }: { l: PossibleLine; onClose: () => v
   const device = useDevice(l.device.id)
   if (device.isPending) return null // a moment: the note starts with what the device reports
   const os = device.data?.asset.os ?? null
-  const fact = os ? t('possible.other.reports', { os: os.value, source: t(`common:source.${os.source}`, { defaultValue: os.source }) }) : ''
+  const fact = os ? t('possible.other.reports', { os: os.value, source: t(`common:source.${os.source}`) }) : ''
   return <AnotherSystemForm l={l} fact={fact} onClose={onClose} />
 }
 

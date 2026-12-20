@@ -121,14 +121,16 @@ export function buildDocument(def: ReportDefinition, at = Date.now()): ReportDoc
   }
   const s = o.sections
   if (s.summary) {
-    const byCve = new Map<string, ReportFinding[]>()
-    for (const f of open) byCve.set(`${f.cve}|${f.product}`, [...(byCve.get(`${f.cve}|${f.product}`) ?? []), f])
+    // as the box: Home's steps (one device's update of one software line), most urgent first
+    const byStep = new Map<string, ReportFinding[]>()
+    for (const f of open) byStep.set(`${f.device.id}|${f.fix.key}`, [...(byStep.get(`${f.device.id}|${f.fix.key}`) ?? []), f])
     doc.summary = {
       open_by_status: URGENCY.map((status) => ({ status, n: open.filter((f) => f.status === status).length })).filter((r) => r.n > 0),
       open_now: open.length, open_before: open.length - fresh.length + handled.length, new: fresh.length, handled: handled.length,
-      first: [...byCve.values()].slice(0, 3).map((fs) => {
+      first: [...byStep.values()].slice(0, 3).map((fs) => {
         const f = fs[0]!
-        return { status: f.status as OpenStatus, cve: f.cve, finding_id: f.finding_id, product: f.product, severity: f.severity, fix: f.fix, devices: fs.slice(0, 3).map((x) => x.device), device_count: new Set(fs.map((x) => x.device.id)).size, finding_count: fs.length }
+        return { status: f.status as OpenStatus, cve: f.cve, finding_id: f.finding_id, product: f.product, severity: f.severity, fix: f.fix, devices: [f.device], device_count: 1, finding_count: fs.length,
+          ...(f.version ? { version: f.version } : {}) }
       }),
     }
   }

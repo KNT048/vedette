@@ -185340,7 +185340,7 @@ type InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem struct {
 	// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
 	// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
 	// nothing has seen since.
-	Source string `json:"source"`
+	Source InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource `json:"source"`
 }
 
 // GetAgent returns the value of Agent.
@@ -185374,7 +185374,7 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) GetM
 }
 
 // GetSource returns the value of Source.
-func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) GetSource() string {
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) GetSource() InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource {
 	return s.Source
 }
 
@@ -185409,8 +185409,101 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) SetM
 }
 
 // SetSource sets the value of Source.
-func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) SetSource(val string) {
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) SetSource(val InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource) {
 	s.Source = val
+}
+
+// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
+// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
+// nothing has seen since.
+type InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource string
+
+const (
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceManual   InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "manual"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceDeclared InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "declared"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAgent    InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "agent"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceSnmp     InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "snmp"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceNmap     InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "nmap"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourcePassive  InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "passive"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceScan     InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "scan"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAsk      InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "ask"
+	InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceMerge    InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource = "merge"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource values.
+func (InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource) AllValues() []InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource {
+	return []InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource{
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceManual,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceDeclared,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAgent,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceSnmp,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceNmap,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourcePassive,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceScan,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAsk,
+		InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceMerge,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceManual:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceDeclared:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAgent:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceSnmp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceNmap:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourcePassive:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAsk:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceMerge:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSource(data) {
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceManual:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceManual
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceDeclared:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceDeclared
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAgent:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAgent
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceSnmp:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceSnmp
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceNmap:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceNmap
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourcePassive:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourcePassive
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceScan:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceAsk
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceMerge:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItemSourceMerge
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The device's badge (findings' device status): null when it has none, for the Vedette box itself, and
@@ -185668,7 +185761,7 @@ type InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem struct {
 	// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
 	// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
 	// nothing has seen since.
-	Source string `json:"source"`
+	Source InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource `json:"source"`
 }
 
 // GetAgent returns the value of Agent.
@@ -185702,7 +185795,7 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) GetMain(
 }
 
 // GetSource returns the value of Source.
-func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) GetSource() string {
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) GetSource() InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource {
 	return s.Source
 }
 
@@ -185737,8 +185830,101 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) SetMain(
 }
 
 // SetSource sets the value of Source.
-func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) SetSource(val string) {
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) SetSource(val InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource) {
 	s.Source = val
+}
+
+// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
+// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
+// nothing has seen since.
+type InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource string
+
+const (
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceManual   InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "manual"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceDeclared InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "declared"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAgent    InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "agent"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceSnmp     InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "snmp"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceNmap     InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "nmap"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourcePassive  InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "passive"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceScan     InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "scan"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAsk      InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "ask"
+	InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceMerge    InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource = "merge"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource values.
+func (InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource) AllValues() []InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource {
+	return []InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource{
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceManual,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceDeclared,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAgent,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceSnmp,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceNmap,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourcePassive,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceScan,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAsk,
+		InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceMerge,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceManual:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceDeclared:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAgent:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceSnmp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceNmap:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourcePassive:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAsk:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceMerge:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSource(data) {
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceManual:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceManual
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceDeclared:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceDeclared
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAgent:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAgent
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceSnmp:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceSnmp
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceNmap:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceNmap
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourcePassive:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourcePassive
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceScan:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceAsk
+		return nil
+	case InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceMerge:
+		*s = InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItemSourceMerge
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The device's badge (findings' device status): null when it has none, for the Vedette box itself, and
@@ -186215,7 +186401,7 @@ type InventoryGetInventoryDevicesIDOKAddressesItem struct {
 	// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
 	// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
 	// nothing has seen since.
-	Source string `json:"source"`
+	Source InventoryGetInventoryDevicesIDOKAddressesItemSource `json:"source"`
 }
 
 // GetAgent returns the value of Agent.
@@ -186249,7 +186435,7 @@ func (s *InventoryGetInventoryDevicesIDOKAddressesItem) GetMain() bool {
 }
 
 // GetSource returns the value of Source.
-func (s *InventoryGetInventoryDevicesIDOKAddressesItem) GetSource() string {
+func (s *InventoryGetInventoryDevicesIDOKAddressesItem) GetSource() InventoryGetInventoryDevicesIDOKAddressesItemSource {
 	return s.Source
 }
 
@@ -186284,8 +186470,101 @@ func (s *InventoryGetInventoryDevicesIDOKAddressesItem) SetMain(val bool) {
 }
 
 // SetSource sets the value of Source.
-func (s *InventoryGetInventoryDevicesIDOKAddressesItem) SetSource(val string) {
+func (s *InventoryGetInventoryDevicesIDOKAddressesItem) SetSource(val InventoryGetInventoryDevicesIDOKAddressesItemSource) {
 	s.Source = val
+}
+
+// What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan,
+// agent, snmp), manual for the address a person typed, merge for one a person's merge brought that
+// nothing has seen since.
+type InventoryGetInventoryDevicesIDOKAddressesItemSource string
+
+const (
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceManual   InventoryGetInventoryDevicesIDOKAddressesItemSource = "manual"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceDeclared InventoryGetInventoryDevicesIDOKAddressesItemSource = "declared"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceAgent    InventoryGetInventoryDevicesIDOKAddressesItemSource = "agent"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceSnmp     InventoryGetInventoryDevicesIDOKAddressesItemSource = "snmp"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceNmap     InventoryGetInventoryDevicesIDOKAddressesItemSource = "nmap"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourcePassive  InventoryGetInventoryDevicesIDOKAddressesItemSource = "passive"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceScan     InventoryGetInventoryDevicesIDOKAddressesItemSource = "scan"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceAsk      InventoryGetInventoryDevicesIDOKAddressesItemSource = "ask"
+	InventoryGetInventoryDevicesIDOKAddressesItemSourceMerge    InventoryGetInventoryDevicesIDOKAddressesItemSource = "merge"
+)
+
+// AllValues returns all InventoryGetInventoryDevicesIDOKAddressesItemSource values.
+func (InventoryGetInventoryDevicesIDOKAddressesItemSource) AllValues() []InventoryGetInventoryDevicesIDOKAddressesItemSource {
+	return []InventoryGetInventoryDevicesIDOKAddressesItemSource{
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceManual,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceDeclared,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceAgent,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceSnmp,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceNmap,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourcePassive,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceScan,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceAsk,
+		InventoryGetInventoryDevicesIDOKAddressesItemSourceMerge,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InventoryGetInventoryDevicesIDOKAddressesItemSource) MarshalText() ([]byte, error) {
+	switch s {
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceManual:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceDeclared:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceAgent:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceSnmp:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceNmap:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourcePassive:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceAsk:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceMerge:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InventoryGetInventoryDevicesIDOKAddressesItemSource) UnmarshalText(data []byte) error {
+	switch InventoryGetInventoryDevicesIDOKAddressesItemSource(data) {
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceManual:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceManual
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceDeclared:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceDeclared
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceAgent:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceAgent
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceSnmp:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceSnmp
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceNmap:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceNmap
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourcePassive:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourcePassive
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceScan:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceAsk
+		return nil
+	case InventoryGetInventoryDevicesIDOKAddressesItemSourceMerge:
+		*s = InventoryGetInventoryDevicesIDOKAddressesItemSourceMerge
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // What the page shows from an applying source, not confirmed; absent when none.
@@ -189724,6 +190003,7 @@ const (
 	InventoryGetInventoryDevicesIDOKAssetKindSourceNmap     InventoryGetInventoryDevicesIDOKAssetKindSource = "nmap"
 	InventoryGetInventoryDevicesIDOKAssetKindSourcePassive  InventoryGetInventoryDevicesIDOKAssetKindSource = "passive"
 	InventoryGetInventoryDevicesIDOKAssetKindSourceScan     InventoryGetInventoryDevicesIDOKAssetKindSource = "scan"
+	InventoryGetInventoryDevicesIDOKAssetKindSourceAsk      InventoryGetInventoryDevicesIDOKAssetKindSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKAssetKindSource values.
@@ -189736,6 +190016,7 @@ func (InventoryGetInventoryDevicesIDOKAssetKindSource) AllValues() []InventoryGe
 		InventoryGetInventoryDevicesIDOKAssetKindSourceNmap,
 		InventoryGetInventoryDevicesIDOKAssetKindSourcePassive,
 		InventoryGetInventoryDevicesIDOKAssetKindSourceScan,
+		InventoryGetInventoryDevicesIDOKAssetKindSourceAsk,
 	}
 }
 
@@ -189755,6 +190036,8 @@ func (s InventoryGetInventoryDevicesIDOKAssetKindSource) MarshalText() ([]byte, 
 	case InventoryGetInventoryDevicesIDOKAssetKindSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetKindSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetKindSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -189784,6 +190067,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetKindSource) UnmarshalText(data []b
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetKindSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKAssetKindSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetKindSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAssetKindSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -189935,6 +190221,7 @@ const (
 	InventoryGetInventoryDevicesIDOKAssetModelSourceNmap     InventoryGetInventoryDevicesIDOKAssetModelSource = "nmap"
 	InventoryGetInventoryDevicesIDOKAssetModelSourcePassive  InventoryGetInventoryDevicesIDOKAssetModelSource = "passive"
 	InventoryGetInventoryDevicesIDOKAssetModelSourceScan     InventoryGetInventoryDevicesIDOKAssetModelSource = "scan"
+	InventoryGetInventoryDevicesIDOKAssetModelSourceAsk      InventoryGetInventoryDevicesIDOKAssetModelSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKAssetModelSource values.
@@ -189947,6 +190234,7 @@ func (InventoryGetInventoryDevicesIDOKAssetModelSource) AllValues() []InventoryG
 		InventoryGetInventoryDevicesIDOKAssetModelSourceNmap,
 		InventoryGetInventoryDevicesIDOKAssetModelSourcePassive,
 		InventoryGetInventoryDevicesIDOKAssetModelSourceScan,
+		InventoryGetInventoryDevicesIDOKAssetModelSourceAsk,
 	}
 }
 
@@ -189966,6 +190254,8 @@ func (s InventoryGetInventoryDevicesIDOKAssetModelSource) MarshalText() ([]byte,
 	case InventoryGetInventoryDevicesIDOKAssetModelSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetModelSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetModelSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -189995,6 +190285,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetModelSource) UnmarshalText(data []
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetModelSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKAssetModelSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetModelSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAssetModelSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -190375,6 +190668,7 @@ const (
 	InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceNmap     InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSource = "nmap"
 	InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourcePassive  InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSource = "passive"
 	InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceScan     InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSource = "scan"
+	InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceAsk      InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSource values.
@@ -190387,6 +190681,7 @@ func (InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSource) AllValues
 		InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceNmap,
 		InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourcePassive,
 		InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceScan,
+		InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceAsk,
 	}
 }
 
@@ -190406,6 +190701,8 @@ func (s InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSource) Marshal
 	case InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -190435,6 +190732,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSource) Unmars
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAssetOsCorrectionDetectedSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -190540,6 +190840,7 @@ const (
 	InventoryGetInventoryDevicesIDOKAssetOsSourceNmap     InventoryGetInventoryDevicesIDOKAssetOsSource = "nmap"
 	InventoryGetInventoryDevicesIDOKAssetOsSourcePassive  InventoryGetInventoryDevicesIDOKAssetOsSource = "passive"
 	InventoryGetInventoryDevicesIDOKAssetOsSourceScan     InventoryGetInventoryDevicesIDOKAssetOsSource = "scan"
+	InventoryGetInventoryDevicesIDOKAssetOsSourceAsk      InventoryGetInventoryDevicesIDOKAssetOsSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKAssetOsSource values.
@@ -190552,6 +190853,7 @@ func (InventoryGetInventoryDevicesIDOKAssetOsSource) AllValues() []InventoryGetI
 		InventoryGetInventoryDevicesIDOKAssetOsSourceNmap,
 		InventoryGetInventoryDevicesIDOKAssetOsSourcePassive,
 		InventoryGetInventoryDevicesIDOKAssetOsSourceScan,
+		InventoryGetInventoryDevicesIDOKAssetOsSourceAsk,
 	}
 }
 
@@ -190571,6 +190873,8 @@ func (s InventoryGetInventoryDevicesIDOKAssetOsSource) MarshalText() ([]byte, er
 	case InventoryGetInventoryDevicesIDOKAssetOsSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetOsSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetOsSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -190600,6 +190904,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetOsSource) UnmarshalText(data []byt
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetOsSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKAssetOsSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetOsSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAssetOsSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -191050,6 +191357,7 @@ const (
 	InventoryGetInventoryDevicesIDOKAssetServicesItemSourceNmap     InventoryGetInventoryDevicesIDOKAssetServicesItemSource = "nmap"
 	InventoryGetInventoryDevicesIDOKAssetServicesItemSourcePassive  InventoryGetInventoryDevicesIDOKAssetServicesItemSource = "passive"
 	InventoryGetInventoryDevicesIDOKAssetServicesItemSourceScan     InventoryGetInventoryDevicesIDOKAssetServicesItemSource = "scan"
+	InventoryGetInventoryDevicesIDOKAssetServicesItemSourceAsk      InventoryGetInventoryDevicesIDOKAssetServicesItemSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKAssetServicesItemSource values.
@@ -191062,6 +191370,7 @@ func (InventoryGetInventoryDevicesIDOKAssetServicesItemSource) AllValues() []Inv
 		InventoryGetInventoryDevicesIDOKAssetServicesItemSourceNmap,
 		InventoryGetInventoryDevicesIDOKAssetServicesItemSourcePassive,
 		InventoryGetInventoryDevicesIDOKAssetServicesItemSourceScan,
+		InventoryGetInventoryDevicesIDOKAssetServicesItemSourceAsk,
 	}
 }
 
@@ -191081,6 +191390,8 @@ func (s InventoryGetInventoryDevicesIDOKAssetServicesItemSource) MarshalText() (
 	case InventoryGetInventoryDevicesIDOKAssetServicesItemSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetServicesItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetServicesItemSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -191110,6 +191421,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetServicesItemSource) UnmarshalText(
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetServicesItemSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKAssetServicesItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetServicesItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAssetServicesItemSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -191542,6 +191856,7 @@ const (
 	InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceNmap     InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSource = "nmap"
 	InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourcePassive  InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSource = "passive"
 	InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceScan     InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSource = "scan"
+	InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceAsk      InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSource values.
@@ -191554,6 +191869,7 @@ func (InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSource) AllVa
 		InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceNmap,
 		InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourcePassive,
 		InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceScan,
+		InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceAsk,
 	}
 }
 
@@ -191573,6 +191889,8 @@ func (s InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSource) Mar
 	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -191602,6 +191920,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSource) Un
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAssetSoftwareItemAlsoSeenItemSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -191869,6 +192190,7 @@ const (
 	InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceNmap     InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSource = "nmap"
 	InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourcePassive  InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSource = "passive"
 	InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceScan     InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSource = "scan"
+	InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceAsk      InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSource values.
@@ -191881,6 +192203,7 @@ func (InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSource)
 		InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceNmap,
 		InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourcePassive,
 		InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceScan,
+		InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceAsk,
 	}
 }
 
@@ -191900,6 +192223,8 @@ func (s InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourc
 	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -191929,6 +192254,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSour
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAssetSoftwareItemCorrectionDetectedSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -192104,6 +192432,7 @@ const (
 	InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceNmap     InventoryGetInventoryDevicesIDOKAssetSoftwareItemSource = "nmap"
 	InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourcePassive  InventoryGetInventoryDevicesIDOKAssetSoftwareItemSource = "passive"
 	InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceScan     InventoryGetInventoryDevicesIDOKAssetSoftwareItemSource = "scan"
+	InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceAsk      InventoryGetInventoryDevicesIDOKAssetSoftwareItemSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKAssetSoftwareItemSource values.
@@ -192116,6 +192445,7 @@ func (InventoryGetInventoryDevicesIDOKAssetSoftwareItemSource) AllValues() []Inv
 		InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceNmap,
 		InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourcePassive,
 		InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceScan,
+		InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceAsk,
 	}
 }
 
@@ -192135,6 +192465,8 @@ func (s InventoryGetInventoryDevicesIDOKAssetSoftwareItemSource) MarshalText() (
 	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -192164,6 +192496,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetSoftwareItemSource) UnmarshalText(
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAssetSoftwareItemSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -192375,6 +192710,7 @@ const (
 	InventoryGetInventoryDevicesIDOKAssetVendorSourceNmap     InventoryGetInventoryDevicesIDOKAssetVendorSource = "nmap"
 	InventoryGetInventoryDevicesIDOKAssetVendorSourcePassive  InventoryGetInventoryDevicesIDOKAssetVendorSource = "passive"
 	InventoryGetInventoryDevicesIDOKAssetVendorSourceScan     InventoryGetInventoryDevicesIDOKAssetVendorSource = "scan"
+	InventoryGetInventoryDevicesIDOKAssetVendorSourceAsk      InventoryGetInventoryDevicesIDOKAssetVendorSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKAssetVendorSource values.
@@ -192387,6 +192723,7 @@ func (InventoryGetInventoryDevicesIDOKAssetVendorSource) AllValues() []Inventory
 		InventoryGetInventoryDevicesIDOKAssetVendorSourceNmap,
 		InventoryGetInventoryDevicesIDOKAssetVendorSourcePassive,
 		InventoryGetInventoryDevicesIDOKAssetVendorSourceScan,
+		InventoryGetInventoryDevicesIDOKAssetVendorSourceAsk,
 	}
 }
 
@@ -192406,6 +192743,8 @@ func (s InventoryGetInventoryDevicesIDOKAssetVendorSource) MarshalText() ([]byte
 	case InventoryGetInventoryDevicesIDOKAssetVendorSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKAssetVendorSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKAssetVendorSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -192435,6 +192774,9 @@ func (s *InventoryGetInventoryDevicesIDOKAssetVendorSource) UnmarshalText(data [
 		return nil
 	case InventoryGetInventoryDevicesIDOKAssetVendorSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKAssetVendorSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKAssetVendorSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKAssetVendorSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -192837,6 +193179,7 @@ const (
 	InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceNmap     InventoryGetInventoryDevicesIDOKDetectedDiffersItemSource = "nmap"
 	InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourcePassive  InventoryGetInventoryDevicesIDOKDetectedDiffersItemSource = "passive"
 	InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceScan     InventoryGetInventoryDevicesIDOKDetectedDiffersItemSource = "scan"
+	InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceAsk      InventoryGetInventoryDevicesIDOKDetectedDiffersItemSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKDetectedDiffersItemSource values.
@@ -192849,6 +193192,7 @@ func (InventoryGetInventoryDevicesIDOKDetectedDiffersItemSource) AllValues() []I
 		InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceNmap,
 		InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourcePassive,
 		InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceScan,
+		InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceAsk,
 	}
 }
 
@@ -192868,6 +193212,8 @@ func (s InventoryGetInventoryDevicesIDOKDetectedDiffersItemSource) MarshalText()
 	case InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -192897,6 +193243,9 @@ func (s *InventoryGetInventoryDevicesIDOKDetectedDiffersItemSource) UnmarshalTex
 		return nil
 	case InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKDetectedDiffersItemSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -193794,6 +194143,7 @@ const (
 	InventoryGetInventoryDevicesIDOKObservationsItemSourceNmap     InventoryGetInventoryDevicesIDOKObservationsItemSource = "nmap"
 	InventoryGetInventoryDevicesIDOKObservationsItemSourcePassive  InventoryGetInventoryDevicesIDOKObservationsItemSource = "passive"
 	InventoryGetInventoryDevicesIDOKObservationsItemSourceScan     InventoryGetInventoryDevicesIDOKObservationsItemSource = "scan"
+	InventoryGetInventoryDevicesIDOKObservationsItemSourceAsk      InventoryGetInventoryDevicesIDOKObservationsItemSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesIDOKObservationsItemSource values.
@@ -193806,6 +194156,7 @@ func (InventoryGetInventoryDevicesIDOKObservationsItemSource) AllValues() []Inve
 		InventoryGetInventoryDevicesIDOKObservationsItemSourceNmap,
 		InventoryGetInventoryDevicesIDOKObservationsItemSourcePassive,
 		InventoryGetInventoryDevicesIDOKObservationsItemSourceScan,
+		InventoryGetInventoryDevicesIDOKObservationsItemSourceAsk,
 	}
 }
 
@@ -193825,6 +194176,8 @@ func (s InventoryGetInventoryDevicesIDOKObservationsItemSource) MarshalText() ([
 	case InventoryGetInventoryDevicesIDOKObservationsItemSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesIDOKObservationsItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesIDOKObservationsItemSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -193854,6 +194207,9 @@ func (s *InventoryGetInventoryDevicesIDOKObservationsItemSource) UnmarshalText(d
 		return nil
 	case InventoryGetInventoryDevicesIDOKObservationsItemSourceScan:
 		*s = InventoryGetInventoryDevicesIDOKObservationsItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesIDOKObservationsItemSourceAsk:
+		*s = InventoryGetInventoryDevicesIDOKObservationsItemSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -199579,6 +199935,7 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemKindSourceNmap     InventoryGetInventoryDevicesOKItemsItemKindSource = "nmap"
 	InventoryGetInventoryDevicesOKItemsItemKindSourcePassive  InventoryGetInventoryDevicesOKItemsItemKindSource = "passive"
 	InventoryGetInventoryDevicesOKItemsItemKindSourceScan     InventoryGetInventoryDevicesOKItemsItemKindSource = "scan"
+	InventoryGetInventoryDevicesOKItemsItemKindSourceAsk      InventoryGetInventoryDevicesOKItemsItemKindSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemKindSource values.
@@ -199591,6 +199948,7 @@ func (InventoryGetInventoryDevicesOKItemsItemKindSource) AllValues() []Inventory
 		InventoryGetInventoryDevicesOKItemsItemKindSourceNmap,
 		InventoryGetInventoryDevicesOKItemsItemKindSourcePassive,
 		InventoryGetInventoryDevicesOKItemsItemKindSourceScan,
+		InventoryGetInventoryDevicesOKItemsItemKindSourceAsk,
 	}
 }
 
@@ -199610,6 +199968,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemKindSource) MarshalText() ([]byte
 	case InventoryGetInventoryDevicesOKItemsItemKindSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemKindSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemKindSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -199639,6 +199999,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemKindSource) UnmarshalText(data [
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemKindSourceScan:
 		*s = InventoryGetInventoryDevicesOKItemsItemKindSourceScan
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemKindSourceAsk:
+		*s = InventoryGetInventoryDevicesOKItemsItemKindSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -199832,6 +200195,7 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceNmap     InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSource = "nmap"
 	InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourcePassive  InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSource = "passive"
 	InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceScan     InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSource = "scan"
+	InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceAsk      InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSource values.
@@ -199844,6 +200208,7 @@ func (InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSource) AllValue
 		InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceNmap,
 		InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourcePassive,
 		InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceScan,
+		InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceAsk,
 	}
 }
 
@@ -199863,6 +200228,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSource) Marsha
 	case InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -199892,6 +200259,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSource) Unmar
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceScan:
 		*s = InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceScan
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceAsk:
+		*s = InventoryGetInventoryDevicesOKItemsItemMatchedSoftwareItemSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -200043,6 +200413,7 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemModelSourceNmap     InventoryGetInventoryDevicesOKItemsItemModelSource = "nmap"
 	InventoryGetInventoryDevicesOKItemsItemModelSourcePassive  InventoryGetInventoryDevicesOKItemsItemModelSource = "passive"
 	InventoryGetInventoryDevicesOKItemsItemModelSourceScan     InventoryGetInventoryDevicesOKItemsItemModelSource = "scan"
+	InventoryGetInventoryDevicesOKItemsItemModelSourceAsk      InventoryGetInventoryDevicesOKItemsItemModelSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemModelSource values.
@@ -200055,6 +200426,7 @@ func (InventoryGetInventoryDevicesOKItemsItemModelSource) AllValues() []Inventor
 		InventoryGetInventoryDevicesOKItemsItemModelSourceNmap,
 		InventoryGetInventoryDevicesOKItemsItemModelSourcePassive,
 		InventoryGetInventoryDevicesOKItemsItemModelSourceScan,
+		InventoryGetInventoryDevicesOKItemsItemModelSourceAsk,
 	}
 }
 
@@ -200074,6 +200446,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemModelSource) MarshalText() ([]byt
 	case InventoryGetInventoryDevicesOKItemsItemModelSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemModelSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemModelSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -200103,6 +200477,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemModelSource) UnmarshalText(data 
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemModelSourceScan:
 		*s = InventoryGetInventoryDevicesOKItemsItemModelSourceScan
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemModelSourceAsk:
+		*s = InventoryGetInventoryDevicesOKItemsItemModelSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -200401,6 +200778,7 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemOsSourceNmap     InventoryGetInventoryDevicesOKItemsItemOsSource = "nmap"
 	InventoryGetInventoryDevicesOKItemsItemOsSourcePassive  InventoryGetInventoryDevicesOKItemsItemOsSource = "passive"
 	InventoryGetInventoryDevicesOKItemsItemOsSourceScan     InventoryGetInventoryDevicesOKItemsItemOsSource = "scan"
+	InventoryGetInventoryDevicesOKItemsItemOsSourceAsk      InventoryGetInventoryDevicesOKItemsItemOsSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemOsSource values.
@@ -200413,6 +200791,7 @@ func (InventoryGetInventoryDevicesOKItemsItemOsSource) AllValues() []InventoryGe
 		InventoryGetInventoryDevicesOKItemsItemOsSourceNmap,
 		InventoryGetInventoryDevicesOKItemsItemOsSourcePassive,
 		InventoryGetInventoryDevicesOKItemsItemOsSourceScan,
+		InventoryGetInventoryDevicesOKItemsItemOsSourceAsk,
 	}
 }
 
@@ -200432,6 +200811,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemOsSource) MarshalText() ([]byte, 
 	case InventoryGetInventoryDevicesOKItemsItemOsSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemOsSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemOsSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -200461,6 +200842,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemOsSource) UnmarshalText(data []b
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemOsSourceScan:
 		*s = InventoryGetInventoryDevicesOKItemsItemOsSourceScan
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemOsSourceAsk:
+		*s = InventoryGetInventoryDevicesOKItemsItemOsSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -200654,6 +201038,7 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemProductSourceNmap     InventoryGetInventoryDevicesOKItemsItemProductSource = "nmap"
 	InventoryGetInventoryDevicesOKItemsItemProductSourcePassive  InventoryGetInventoryDevicesOKItemsItemProductSource = "passive"
 	InventoryGetInventoryDevicesOKItemsItemProductSourceScan     InventoryGetInventoryDevicesOKItemsItemProductSource = "scan"
+	InventoryGetInventoryDevicesOKItemsItemProductSourceAsk      InventoryGetInventoryDevicesOKItemsItemProductSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemProductSource values.
@@ -200666,6 +201051,7 @@ func (InventoryGetInventoryDevicesOKItemsItemProductSource) AllValues() []Invent
 		InventoryGetInventoryDevicesOKItemsItemProductSourceNmap,
 		InventoryGetInventoryDevicesOKItemsItemProductSourcePassive,
 		InventoryGetInventoryDevicesOKItemsItemProductSourceScan,
+		InventoryGetInventoryDevicesOKItemsItemProductSourceAsk,
 	}
 }
 
@@ -200685,6 +201071,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemProductSource) MarshalText() ([]b
 	case InventoryGetInventoryDevicesOKItemsItemProductSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemProductSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemProductSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -200714,6 +201102,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemProductSource) UnmarshalText(dat
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemProductSourceScan:
 		*s = InventoryGetInventoryDevicesOKItemsItemProductSourceScan
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemProductSourceAsk:
+		*s = InventoryGetInventoryDevicesOKItemsItemProductSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -201335,6 +201726,7 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemSummarySourceNmap     InventoryGetInventoryDevicesOKItemsItemSummarySource = "nmap"
 	InventoryGetInventoryDevicesOKItemsItemSummarySourcePassive  InventoryGetInventoryDevicesOKItemsItemSummarySource = "passive"
 	InventoryGetInventoryDevicesOKItemsItemSummarySourceScan     InventoryGetInventoryDevicesOKItemsItemSummarySource = "scan"
+	InventoryGetInventoryDevicesOKItemsItemSummarySourceAsk      InventoryGetInventoryDevicesOKItemsItemSummarySource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemSummarySource values.
@@ -201347,6 +201739,7 @@ func (InventoryGetInventoryDevicesOKItemsItemSummarySource) AllValues() []Invent
 		InventoryGetInventoryDevicesOKItemsItemSummarySourceNmap,
 		InventoryGetInventoryDevicesOKItemsItemSummarySourcePassive,
 		InventoryGetInventoryDevicesOKItemsItemSummarySourceScan,
+		InventoryGetInventoryDevicesOKItemsItemSummarySourceAsk,
 	}
 }
 
@@ -201366,6 +201759,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemSummarySource) MarshalText() ([]b
 	case InventoryGetInventoryDevicesOKItemsItemSummarySourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemSummarySourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemSummarySourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -201395,6 +201790,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemSummarySource) UnmarshalText(dat
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemSummarySourceScan:
 		*s = InventoryGetInventoryDevicesOKItemsItemSummarySourceScan
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemSummarySourceAsk:
+		*s = InventoryGetInventoryDevicesOKItemsItemSummarySourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -201546,6 +201944,7 @@ const (
 	InventoryGetInventoryDevicesOKItemsItemVendorSourceNmap     InventoryGetInventoryDevicesOKItemsItemVendorSource = "nmap"
 	InventoryGetInventoryDevicesOKItemsItemVendorSourcePassive  InventoryGetInventoryDevicesOKItemsItemVendorSource = "passive"
 	InventoryGetInventoryDevicesOKItemsItemVendorSourceScan     InventoryGetInventoryDevicesOKItemsItemVendorSource = "scan"
+	InventoryGetInventoryDevicesOKItemsItemVendorSourceAsk      InventoryGetInventoryDevicesOKItemsItemVendorSource = "ask"
 )
 
 // AllValues returns all InventoryGetInventoryDevicesOKItemsItemVendorSource values.
@@ -201558,6 +201957,7 @@ func (InventoryGetInventoryDevicesOKItemsItemVendorSource) AllValues() []Invento
 		InventoryGetInventoryDevicesOKItemsItemVendorSourceNmap,
 		InventoryGetInventoryDevicesOKItemsItemVendorSourcePassive,
 		InventoryGetInventoryDevicesOKItemsItemVendorSourceScan,
+		InventoryGetInventoryDevicesOKItemsItemVendorSourceAsk,
 	}
 }
 
@@ -201577,6 +201977,8 @@ func (s InventoryGetInventoryDevicesOKItemsItemVendorSource) MarshalText() ([]by
 	case InventoryGetInventoryDevicesOKItemsItemVendorSourcePassive:
 		return []byte(s), nil
 	case InventoryGetInventoryDevicesOKItemsItemVendorSourceScan:
+		return []byte(s), nil
+	case InventoryGetInventoryDevicesOKItemsItemVendorSourceAsk:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -201606,6 +202008,9 @@ func (s *InventoryGetInventoryDevicesOKItemsItemVendorSource) UnmarshalText(data
 		return nil
 	case InventoryGetInventoryDevicesOKItemsItemVendorSourceScan:
 		*s = InventoryGetInventoryDevicesOKItemsItemVendorSourceScan
+		return nil
+	case InventoryGetInventoryDevicesOKItemsItemVendorSourceAsk:
+		*s = InventoryGetInventoryDevicesOKItemsItemVendorSourceAsk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -275913,6 +276318,98 @@ func (o OptReportsGetReportsDocumentOKSummary) Or(d ReportsGetReportsDocumentOKS
 	return d
 }
 
+// NewOptReportsGetReportsDocumentOKSummaryFirstItemCauseFix returns new OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix with value set to v.
+func NewOptReportsGetReportsDocumentOKSummaryFirstItemCauseFix(v ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix {
+	return OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix is optional ReportsGetReportsDocumentOKSummaryFirstItemCauseFix.
+type OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix struct {
+	Value ReportsGetReportsDocumentOKSummaryFirstItemCauseFix
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix was set.
+func (o OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix) Reset() {
+	var v ReportsGetReportsDocumentOKSummaryFirstItemCauseFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix) SetTo(v ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix) Get() (v ReportsGetReportsDocumentOKSummaryFirstItemCauseFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix) Or(d ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) ReportsGetReportsDocumentOKSummaryFirstItemCauseFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel returns new OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel with value set to v.
+func NewOptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel(v ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel {
+	return OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel is optional ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel.
+type OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel struct {
+	Value ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel was set.
+func (o OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) Reset() {
+	var v ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) SetTo(v ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) Get() (v ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) Or(d ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReportsGetReportsDocumentOKSummaryFirstItemFixChannel returns new OptReportsGetReportsDocumentOKSummaryFirstItemFixChannel with value set to v.
 func NewOptReportsGetReportsDocumentOKSummaryFirstItemFixChannel(v ReportsGetReportsDocumentOKSummaryFirstItemFixChannel) OptReportsGetReportsDocumentOKSummaryFirstItemFixChannel {
 	return OptReportsGetReportsDocumentOKSummaryFirstItemFixChannel{
@@ -276417,6 +276914,100 @@ func (o OptReportsGetReportsHistoryIDOKDocumentSummary) Get() (v ReportsGetRepor
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReportsGetReportsHistoryIDOKDocumentSummary) Or(d ReportsGetReportsHistoryIDOKDocumentSummary) ReportsGetReportsHistoryIDOKDocumentSummary {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix returns new OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix(v ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix {
+	return OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix is optional ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix.
+type OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix struct {
+	Value ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) SetTo(v ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) Get() (v ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) Or(d ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel returns new OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel(v ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel {
+	return OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel is optional ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel.
+type OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel struct {
+	Value ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) SetTo(v ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) Get() (v ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) Or(d ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -278157,13 +278748,14 @@ func (s *ReportsGetReportsDocumentOKCoverageFeedsItem) SetStale(val bool) {
 }
 
 type ReportsGetReportsDocumentOKCoverageSourcesItem struct {
-	// The module that sees it: sensor-passive, sensor-active, agent-intake, honeypot, logs, exposure, ids.
-	ID string `json:"id"`
-	On bool   `json:"on"`
+	// The module that sees it (modules/reports coverageSources); each has its words in reports.json
+	// sr.source.
+	ID ReportsGetReportsDocumentOKCoverageSourcesItemID `json:"id"`
+	On bool                                             `json:"on"`
 }
 
 // GetID returns the value of ID.
-func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) GetID() string {
+func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) GetID() ReportsGetReportsDocumentOKCoverageSourcesItemID {
 	return s.ID
 }
 
@@ -278173,13 +278765,91 @@ func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) GetOn() bool {
 }
 
 // SetID sets the value of ID.
-func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) SetID(val string) {
+func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) SetID(val ReportsGetReportsDocumentOKCoverageSourcesItemID) {
 	s.ID = val
 }
 
 // SetOn sets the value of On.
 func (s *ReportsGetReportsDocumentOKCoverageSourcesItem) SetOn(val bool) {
 	s.On = val
+}
+
+// The module that sees it (modules/reports coverageSources); each has its words in reports.json
+// sr.source.
+type ReportsGetReportsDocumentOKCoverageSourcesItemID string
+
+const (
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorPassive ReportsGetReportsDocumentOKCoverageSourcesItemID = "sensor-passive"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorActive  ReportsGetReportsDocumentOKCoverageSourcesItemID = "sensor-active"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDAgentIntake   ReportsGetReportsDocumentOKCoverageSourcesItemID = "agent-intake"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDHoneypot      ReportsGetReportsDocumentOKCoverageSourcesItemID = "honeypot"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDLogs          ReportsGetReportsDocumentOKCoverageSourcesItemID = "logs"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDExposure      ReportsGetReportsDocumentOKCoverageSourcesItemID = "exposure"
+	ReportsGetReportsDocumentOKCoverageSourcesItemIDIds           ReportsGetReportsDocumentOKCoverageSourcesItemID = "ids"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKCoverageSourcesItemID values.
+func (ReportsGetReportsDocumentOKCoverageSourcesItemID) AllValues() []ReportsGetReportsDocumentOKCoverageSourcesItemID {
+	return []ReportsGetReportsDocumentOKCoverageSourcesItemID{
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorPassive,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorActive,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDAgentIntake,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDHoneypot,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDLogs,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDExposure,
+		ReportsGetReportsDocumentOKCoverageSourcesItemIDIds,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKCoverageSourcesItemID) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorPassive:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorActive:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDAgentIntake:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDHoneypot:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDLogs:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDExposure:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDIds:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKCoverageSourcesItemID) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKCoverageSourcesItemID(data) {
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorPassive:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorPassive
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorActive:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDSensorActive
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDAgentIntake:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDAgentIntake
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDHoneypot:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDHoneypot
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDLogs:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDLogs
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDExposure:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDExposure
+		return nil
+	case ReportsGetReportsDocumentOKCoverageSourcesItemIDIds:
+		*s = ReportsGetReportsDocumentOKCoverageSourcesItemIDIds
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ReportsGetReportsDocumentOKDetections struct {
@@ -283319,7 +283989,8 @@ func (s *ReportsGetReportsDocumentOKPeriodKind) UnmarshalText(data []byte) error
 }
 
 type ReportsGetReportsDocumentOKSummary struct {
-	// The three things to do first, most urgent first.
+	// The three things to do first: Home's Fix first (one device's update of one software line each), in
+	// Home's order, for the devices the report covers.
 	First []ReportsGetReportsDocumentOKSummaryFirstItem `json:"first"`
 	// Findings handled in the period (the Handled section counts the same), a mitigation not among them.
 	// open_before + new - handled - mitigated + reopened differs from open_now only by other changes: a
@@ -283450,17 +284121,29 @@ func (s *ReportsGetReportsDocumentOKSummary) SetStillMitigated(val OptInt) {
 }
 
 type ReportsGetReportsDocumentOKSummaryFirstItem struct {
+	// The own fix of cve when fix (the step Home names for the line) is not known to fix it: the row says
+	// both; absent otherwise and in reports sent before it existed.
+	CauseFix     OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix   `json:"cause_fix"`
 	Cve          string                                                   `json:"cve"`
 	DeviceCount  int                                                      `json:"device_count"`
 	Devices      []ReportsGetReportsDocumentOKSummaryFirstItemDevicesItem `json:"devices"`
 	FindingCount int                                                      `json:"finding_count"`
 	// Its most urgent finding.
-	FindingID string                                                 `json:"finding_id"`
-	Fix       ReportsGetReportsDocumentOKSummaryFirstItemFix         `json:"fix"`
-	Product   string                                                 `json:"product"`
-	Severity  NilReportsGetReportsDocumentOKSummaryFirstItemSeverity `json:"severity"`
+	FindingID string                                         `json:"finding_id"`
+	Fix       ReportsGetReportsDocumentOKSummaryFirstItemFix `json:"fix"`
+	// Fix is on another release line than version: the device may not run it; absent when not.
+	LineChange OptBool                                                `json:"line_change"`
+	Product    string                                                 `json:"product"`
+	Severity   NilReportsGetReportsDocumentOKSummaryFirstItemSeverity `json:"severity"`
 	// The open statuses: the urgency layers 1 to 5 in order.
 	Status ReportsGetReportsDocumentOKSummaryFirstItemStatus `json:"status"`
+	// The version the software line runs; absent when none and in reports sent before it existed.
+	Version OptString `json:"version"`
+}
+
+// GetCauseFix returns the value of CauseFix.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItem) GetCauseFix() OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix {
+	return s.CauseFix
 }
 
 // GetCve returns the value of Cve.
@@ -283493,6 +284176,11 @@ func (s *ReportsGetReportsDocumentOKSummaryFirstItem) GetFix() ReportsGetReports
 	return s.Fix
 }
 
+// GetLineChange returns the value of LineChange.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItem) GetLineChange() OptBool {
+	return s.LineChange
+}
+
 // GetProduct returns the value of Product.
 func (s *ReportsGetReportsDocumentOKSummaryFirstItem) GetProduct() string {
 	return s.Product
@@ -283506,6 +284194,16 @@ func (s *ReportsGetReportsDocumentOKSummaryFirstItem) GetSeverity() NilReportsGe
 // GetStatus returns the value of Status.
 func (s *ReportsGetReportsDocumentOKSummaryFirstItem) GetStatus() ReportsGetReportsDocumentOKSummaryFirstItemStatus {
 	return s.Status
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItem) GetVersion() OptString {
+	return s.Version
+}
+
+// SetCauseFix sets the value of CauseFix.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItem) SetCauseFix(val OptReportsGetReportsDocumentOKSummaryFirstItemCauseFix) {
+	s.CauseFix = val
 }
 
 // SetCve sets the value of Cve.
@@ -283538,6 +284236,11 @@ func (s *ReportsGetReportsDocumentOKSummaryFirstItem) SetFix(val ReportsGetRepor
 	s.Fix = val
 }
 
+// SetLineChange sets the value of LineChange.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItem) SetLineChange(val OptBool) {
+	s.LineChange = val
+}
+
 // SetProduct sets the value of Product.
 func (s *ReportsGetReportsDocumentOKSummaryFirstItem) SetProduct(val string) {
 	s.Product = val
@@ -283551,6 +284254,236 @@ func (s *ReportsGetReportsDocumentOKSummaryFirstItem) SetSeverity(val NilReports
 // SetStatus sets the value of Status.
 func (s *ReportsGetReportsDocumentOKSummaryFirstItem) SetStatus(val ReportsGetReportsDocumentOKSummaryFirstItemStatus) {
 	s.Status = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItem) SetVersion(val OptString) {
+	s.Version = val
+}
+
+// The own fix of cve when fix (the step Home names for the line) is not known to fix it: the row says
+// both; absent otherwise and in reports sent before it existed.
+type ReportsGetReportsDocumentOKSummaryFirstItemCauseFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                  `json:"key"`
+	Kind ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) GetChannel() OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) GetKind() ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) SetChannel(val OptReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) SetKind(val ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel string
+
+const (
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelPublic    ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel = "public"
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelUbuntuPro ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel = "ubuntu_pro"
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelEsu       ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel values.
+func (ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) AllValues() []ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel {
+	return []ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel{
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelPublic,
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelUbuntuPro,
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannel(data) {
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelPublic:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelPublic
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelUbuntuPro:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelEsu:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind string
+
+const (
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindUpdate        ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind = "update"
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindDistroUpdate  ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind = "distro_update"
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindOsUpdate      ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind = "os_update"
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindFeatureUpdate ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind = "feature_update"
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindRestart       ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind = "restart"
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindNoneYet       ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind = "none_yet"
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindEndOfLife     ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind = "end_of_life"
+	ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindUnknown       ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind values.
+func (ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind) AllValues() []ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind {
+	return []ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind{
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindUpdate,
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindDistroUpdate,
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindOsUpdate,
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindFeatureUpdate,
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindRestart,
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindNoneYet,
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindEndOfLife,
+		ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKind(data) {
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindUpdate:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindUpdate
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindDistroUpdate:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindOsUpdate:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindOsUpdate
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindFeatureUpdate:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindRestart:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindRestart
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindNoneYet:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindEndOfLife:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindEndOfLife
+		return nil
+	case ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindUnknown:
+		*s = ReportsGetReportsDocumentOKSummaryFirstItemCauseFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ReportsGetReportsDocumentOKSummaryFirstItemDevicesItem struct {
@@ -284622,13 +285555,14 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverageFeedsItem) SetStale(val boo
 }
 
 type ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem struct {
-	// The module that sees it: sensor-passive, sensor-active, agent-intake, honeypot, logs, exposure, ids.
-	ID string `json:"id"`
-	On bool   `json:"on"`
+	// The module that sees it (modules/reports coverageSources); each has its words in reports.json
+	// sr.source.
+	ID ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID `json:"id"`
+	On bool                                                      `json:"on"`
 }
 
 // GetID returns the value of ID.
-func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) GetID() string {
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) GetID() ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID {
 	return s.ID
 }
 
@@ -284638,13 +285572,91 @@ func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) GetOn() bool {
 }
 
 // SetID sets the value of ID.
-func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) SetID(val string) {
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) SetID(val ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID) {
 	s.ID = val
 }
 
 // SetOn sets the value of On.
 func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItem) SetOn(val bool) {
 	s.On = val
+}
+
+// The module that sees it (modules/reports coverageSources); each has its words in reports.json
+// sr.source.
+type ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorPassive ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "sensor-passive"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorActive  ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "sensor-active"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDAgentIntake   ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "agent-intake"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDHoneypot      ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "honeypot"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDLogs          ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "logs"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDExposure      ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "exposure"
+	ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDIds           ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID = "ids"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID values.
+func (ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID) AllValues() []ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID {
+	return []ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID{
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorPassive,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorActive,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDAgentIntake,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDHoneypot,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDLogs,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDExposure,
+		ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDIds,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorPassive:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorActive:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDAgentIntake:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDHoneypot:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDLogs:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDExposure:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDIds:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemID(data) {
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorPassive:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorPassive
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorActive:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDSensorActive
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDAgentIntake:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDAgentIntake
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDHoneypot:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDHoneypot
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDLogs:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDLogs
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDExposure:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDExposure
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDIds:
+		*s = ReportsGetReportsHistoryIDOKDocumentCoverageSourcesItemIDIds
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ReportsGetReportsHistoryIDOKDocumentDetections struct {
@@ -289784,7 +290796,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentPeriodKind) UnmarshalText(data []by
 }
 
 type ReportsGetReportsHistoryIDOKDocumentSummary struct {
-	// The three things to do first, most urgent first.
+	// The three things to do first: Home's Fix first (one device's update of one software line each), in
+	// Home's order, for the devices the report covers.
 	First []ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem `json:"first"`
 	// Findings handled in the period (the Handled section counts the same), a mitigation not among them.
 	// open_before + new - handled - mitigated + reopened differs from open_now only by other changes: a
@@ -289915,17 +290928,29 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetStillMitigated(val OptI
 }
 
 type ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem struct {
+	// The own fix of cve when fix (the step Home names for the line) is not known to fix it: the row says
+	// both; absent otherwise and in reports sent before it existed.
+	CauseFix     OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix   `json:"cause_fix"`
 	Cve          string                                                            `json:"cve"`
 	DeviceCount  int                                                               `json:"device_count"`
 	Devices      []ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemDevicesItem `json:"devices"`
 	FindingCount int                                                               `json:"finding_count"`
 	// Its most urgent finding.
-	FindingID string                                                          `json:"finding_id"`
-	Fix       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFix         `json:"fix"`
-	Product   string                                                          `json:"product"`
-	Severity  NilReportsGetReportsHistoryIDOKDocumentSummaryFirstItemSeverity `json:"severity"`
+	FindingID string                                                  `json:"finding_id"`
+	Fix       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemFix `json:"fix"`
+	// Fix is on another release line than version: the device may not run it; absent when not.
+	LineChange OptBool                                                         `json:"line_change"`
+	Product    string                                                          `json:"product"`
+	Severity   NilReportsGetReportsHistoryIDOKDocumentSummaryFirstItemSeverity `json:"severity"`
 	// The open statuses: the urgency layers 1 to 5 in order.
 	Status ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemStatus `json:"status"`
+	// The version the software line runs; absent when none and in reports sent before it existed.
+	Version OptString `json:"version"`
+}
+
+// GetCauseFix returns the value of CauseFix.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) GetCauseFix() OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix {
+	return s.CauseFix
 }
 
 // GetCve returns the value of Cve.
@@ -289958,6 +290983,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) GetFix() ReportsG
 	return s.Fix
 }
 
+// GetLineChange returns the value of LineChange.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) GetLineChange() OptBool {
+	return s.LineChange
+}
+
 // GetProduct returns the value of Product.
 func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) GetProduct() string {
 	return s.Product
@@ -289971,6 +291001,16 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) GetSeverity() Nil
 // GetStatus returns the value of Status.
 func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) GetStatus() ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemStatus {
 	return s.Status
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) GetVersion() OptString {
+	return s.Version
+}
+
+// SetCauseFix sets the value of CauseFix.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) SetCauseFix(val OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) {
+	s.CauseFix = val
 }
 
 // SetCve sets the value of Cve.
@@ -290003,6 +291043,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) SetFix(val Report
 	s.Fix = val
 }
 
+// SetLineChange sets the value of LineChange.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) SetLineChange(val OptBool) {
+	s.LineChange = val
+}
+
 // SetProduct sets the value of Product.
 func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) SetProduct(val string) {
 	s.Product = val
@@ -290016,6 +291061,236 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) SetSeverity(val N
 // SetStatus sets the value of Status.
 func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) SetStatus(val ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemStatus) {
 	s.Status = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) SetVersion(val OptString) {
+	s.Version = val
+}
+
+// The own fix of cve when fix (the step Home names for the line) is not known to fix it: the row says
+// both; absent otherwise and in reports sent before it existed.
+type ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                           `json:"key"`
+	Kind ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) GetChannel() OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) GetKind() ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) SetChannel(val OptReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) SetKind(val ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelPublic    ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel = "public"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelUbuntuPro ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel = "ubuntu_pro"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelEsu       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel values.
+func (ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) AllValues() []ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel {
+	return []ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel{
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelPublic,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelUbuntuPro,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannel(data) {
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelPublic:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelPublic
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelUbuntuPro:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelEsu:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindUpdate        ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind = "update"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindDistroUpdate  ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind = "distro_update"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindOsUpdate      ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind = "os_update"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind = "feature_update"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindRestart       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind = "restart"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindEndOfLife     ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind = "end_of_life"
+	ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind values.
+func (ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind {
+	return []ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind{
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindUpdate,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindDistroUpdate,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindOsUpdate,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindFeatureUpdate,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindRestart,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindEndOfLife,
+		ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindEndOfLife:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindDistroUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindOsUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindOsUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindFeatureUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindRestart:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindRestart
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindNoneYet:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindEndOfLife:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindEndOfLife
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemCauseFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ReportsGetReportsHistoryIDOKDocumentSummaryFirstItemDevicesItem struct {

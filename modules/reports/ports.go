@@ -83,6 +83,28 @@ type FindingViews interface {
 	Read(ctx context.Context) context.Context
 	Views(ctx context.Context) ([]FindingView, error)
 	Reasons(ctx context.Context, ids []string) (map[string][]Reason, error)
+	// First is Home's "Fix first" (findings.Service.FirstSteps), the n most urgent steps of the devices keep accepts that hold a finding
+	// open accepts, in Home's order, the filters applied before the n are counted: what the summary's "Do these first" lists, so the
+	// report and Home never advise another fix first.
+	First(ctx context.Context, n int, keep func(deviceID string) bool, open func(findingID string) bool) ([]FirstStep, error)
+}
+
+// FirstStep is one step of Home's "Fix first": one device's update of one software line (the one release the lists name for the
+// line, its step), with the step's open findings most urgent first, as Home lists them (the first is why the step is this urgent).
+type FirstStep struct {
+	DeviceID   string
+	Product    string // the software line, as Findings names it ("" = the fix's product)
+	Version    string // the version the line runs ("" = none)
+	Fix        Fix    // the step's release
+	LineChange bool   // the release is on another release line than Version: the device may not run it
+	Findings   []StepFinding
+}
+
+// StepFinding is one finding of a step. Rest is its own fix when the step's release is not known to fix it (the step's rest: often
+// the fix on the release line the device runs); nil otherwise.
+type StepFinding struct {
+	ID   string
+	Rest *Fix
 }
 
 // Exposure reads every external exposure target as the report's section shows it, with the changes inside the period.

@@ -1,5 +1,9 @@
 // Data types shared across several modules (the asset is the central entity, ARCHITECTURE §4). A module's own types are in features/<m>/types.ts.
-export type ObsSource = 'manual' | 'declared' | 'agent' | 'snmp' | 'nmap' | 'passive' | 'scan'
+import type { z } from 'zod'
+import type { ObsSource as ObsSourceEnum } from '@/features/inventory/contract'
+
+/** Where a value came from: the API's enum itself (inventory contract), so no copy of it can miss a source the box sends. */
+export type ObsSource = z.infer<typeof ObsSourceEnum>
 /** A device type id of content/devicetypes/types.json: data, not a hand-written union. */
 export type AssetKind = string
 /** What the identification rules say a device of unknown kind most likely is; never its kind. */

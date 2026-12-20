@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -30,6 +31,7 @@ func (f *fakeFindings) All(context.Context) ([]Finding, error) { return f.fs, f.
 
 type fakeViews struct {
 	vs      []FindingView
+	first   []FirstStep // Home's steps; nil: one step per device and fix of the open views, most urgent first (stepsOf)
 	reasons map[string][]Reason
 	err     error
 	asked   []string
@@ -50,6 +52,48 @@ func (f *fakeViews) Views(ctx context.Context) ([]FindingView, error) {
 		f.outside = append(f.outside, "Views")
 	}
 	return f.vs, f.err
+}
+
+func (f *fakeViews) First(ctx context.Context, n int, keep, open func(string) bool) ([]FirstStep, error) {
+	if ctx.Value(readKey{}) == nil {
+		f.outside = append(f.outside, "First")
+	}
+	steps := f.first
+	if steps == nil {
+		steps = stepsOf(f.vs)
+	}
+	var out []FirstStep
+	for _, st := range steps {
+		if len(out) < n && keep(st.DeviceID) && slices.ContainsFunc(st.Findings, func(sf StepFinding) bool { return open(sf.ID) }) {
+			out = append(out, st)
+		}
+	}
+	return out, f.err
+}
+
+// stepsOf is a plain Home for a fixture: one step per device and fix key of the open views, the most urgent first, each with its
+// findings most urgent first.
+func stepsOf(vs []FindingView) []FirstStep {
+	rows := make([]row, 0, len(vs))
+	for _, v := range vs {
+		if v.Handled == nil {
+			rows = append(rows, row{f: v})
+		}
+	}
+	slices.SortStableFunc(rows, byUrgency)
+	var out []FirstStep
+	at := map[[2]string]int{}
+	for _, r := range rows {
+		k := [2]string{r.f.Device.ID, r.f.Fix.Key}
+		i, ok := at[k]
+		if !ok {
+			i = len(out)
+			at[k] = i
+			out = append(out, FirstStep{DeviceID: r.f.Device.ID, Product: r.f.Product, Version: r.f.Version, Fix: r.f.Fix})
+		}
+		out[i].Findings = append(out[i].Findings, StepFinding{ID: r.f.ID})
+	}
+	return out
 }
 
 func (f *fakeViews) Reasons(ctx context.Context, ids []string) (map[string][]Reason, error) {

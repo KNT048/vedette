@@ -30,7 +30,7 @@ export function AddressesSection({ deviceId, name, isBox, addresses, onMerge }: 
   const admin = useCan('admin')
   const needAdmin = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const [splitting, setSplitting] = useState<DeviceAddress | null>(null)
-  const source = (s: string) => (s === 'merge' ? t('addresses.sourceMerge') : t(`common:source.${s}`, { defaultValue: s }))
+  const source = (s: DeviceAddress['source']) => (s === 'merge' ? t('addresses.sourceMerge') : t(`common:source.${s}`)) // every source has its words (SourceId)
   const action = (a: DeviceAddress) => {
     const block = isBox ? 'box' : splitBlock(a, addresses)
     const why = block === 'box' ? t('addresses.blockBox') : block === 'agent' ? t('addresses.blockAgent') : block === 'only' ? t('addresses.blockOnly') : ''

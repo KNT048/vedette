@@ -1396,7 +1396,7 @@ export const handlers = [
       const a = find(String(params.id))!; const f = find(fromId)!
       const notes = [a.notes, f.notes].filter((n) => n?.trim()).filter((n, i, l) => l.indexOf(n) === i).join('\n\n').slice(0, 2000) || undefined
       // every address of both stays (INV-57): the merged device's addresses are the kept device's others
-      const theirs = addressesOf(f).map((x) => ({ ...x, main: false, source: 'merge' }))
+      const theirs = addressesOf(f).map((x) => ({ ...x, main: false, source: 'merge' as const }))
       addrStore.update((m) => { const { [f.id]: _gone, ...rest } = m; return { ...rest, [a.id]: [...(rest[a.id] ?? []), ...theirs] } })
       assetsStore.update((l) => l.filter((x) => x.id !== f.id).map((x) => (x.id === a.id ? { ...x, approved: a.approved || f.approved, notes, software: [...x.software, ...f.software.filter((s) => !x.software.some((t) => t.product === s.product && t.vendor === s.vendor))] } : x)))
       obsStore.update((m) => { const { [f.id]: moved = [], ...rest } = m; return { ...rest, [a.id]: [...(rest[a.id] ?? []), ...moved] } })

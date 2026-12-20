@@ -99,7 +99,9 @@ type docInput struct {
 	now      time.Time
 	loc      *time.Location
 	findings []FindingView
-	devices  []Device
+	// first is Home's "Fix first" (FindingViews.First), the summary's "Do these first" read from it; nil lists nothing first.
+	first   []FirstStep
+	devices []Device
 	// reasons reads the urgency reasons of the findings the document lists; nil reads none (the reasons line is then empty).
 	reasons    func(ids []string) map[string][]Reason
 	exposure   *ReportExposure // nil: the section could not be read or is off; built by the service
@@ -368,7 +370,7 @@ func buildDocument(in docInput) Document {
 	}
 
 	if s.Summary {
-		doc.Summary = summaryOf(open, len(fresh), len(handled), before)
+		doc.Summary = summaryOf(open, in.first, len(fresh), len(handled), before)
 		doc.Summary.Reopened = reopened
 		doc.Summary.Mitigated, doc.Summary.StillMitigated = mitigated, len(still)
 		// the box began keeping findings inside the period: nothing was kept before it, so every finding it holds is new in the period
@@ -416,7 +418,7 @@ func buildDocument(in docInput) Document {
 	return doc
 }
 
-func summaryOf(open []row, fresh, handled, before int) *ReportSummary {
+func summaryOf(open []row, first []FirstStep, fresh, handled, before int) *ReportSummary {
 	sum := &ReportSummary{OpenByStatus: []StatusCount{}, OpenNow: len(open), OpenBefore: before, New: fresh, Handled: handled, First: []FirstThing{}}
 	by := map[string]int{}
 	for _, r := range open {
@@ -427,41 +429,58 @@ func summaryOf(open []row, fresh, handled, before int) *ReportSummary {
 			sum.OpenByStatus = append(sum.OpenByStatus, StatusCount{Status: c, N: by[c]})
 		}
 	}
-	// The three things to do first: one CVE on one product each, in the order of the most urgent finding of each.
-	type group struct {
-		first   row
-		devices []DeviceRef
-		seen    map[string]bool
-		n       int
-	}
-	var order []string
-	groups := map[string]*group{}
+	sum.First = firstOf(open, first)
+	return sum
+}
+
+// MaxFirst is how many things to do first the summary lists.
+const MaxFirst = 3
+
+// firstOf is "Do these first": Home's steps in Home's order (first), each with those of its findings the report lists as open (the
+// devices and period the report covers), a step with none left out. A step's cause is its most urgent open finding as Home orders
+// them; when the step's release is not known to fix it, its own fix comes with it (CauseFix), as Home's headline says.
+func firstOf(open []row, first []FirstStep) []FirstThing {
+	byID := make(map[string]row, len(open))
 	for _, r := range open {
-		k := r.f.CVE + "|" + r.product()
-		g := groups[k]
-		if g == nil {
-			if len(order) == 3 {
+		byID[r.f.ID] = r
+	}
+	out := []FirstThing{}
+	for _, st := range first {
+		if len(out) == MaxFirst {
+			break
+		}
+		var rows []row
+		var rest *Fix
+		for _, f := range st.Findings {
+			r, ok := byID[f.ID]
+			if !ok {
 				continue
 			}
-			g = &group{first: r, seen: map[string]bool{}}
-			groups[k] = g
-			order = append(order, k)
+			if len(rows) == 0 {
+				rest = f.Rest
+			}
+			rows = append(rows, r)
 		}
-		g.n++
-		if !g.seen[r.f.Device.ID] {
-			g.seen[r.f.Device.ID] = true
-			if len(g.devices) < 3 {
-				g.devices = append(g.devices, r.device())
+		if len(rows) == 0 {
+			continue
+		}
+		cause := rows[0]
+		worst := cause
+		for _, r := range rows[1:] {
+			if r.score() > worst.score() {
+				worst = r
 			}
 		}
+		t := FirstThing{Status: layerCode(cause.f.Urgency), CVE: clip(cause.f.CVE, 40), FindingID: cause.f.ID,
+			Product: clip(cmp.Or(st.Product, st.Fix.Product, cause.f.CVE), 200), Severity: worst.f.Severity, Fix: st.Fix,
+			Devices: []DeviceRef{cause.device()}, DeviceCount: 1, FindingCount: len(rows), CauseFix: rest, LineChange: st.LineChange}
+		if st.Version != "" {
+			v := clip(st.Version, 100)
+			t.Version = &v
+		}
+		out = append(out, t)
 	}
-	for _, k := range order {
-		g := groups[k]
-		f := g.first
-		sum.First = append(sum.First, FirstThing{Status: layerCode(f.f.Urgency), CVE: clip(f.f.CVE, 40), FindingID: f.f.ID, Product: f.product(),
-			Severity: f.f.Severity, Fix: f.f.Fix, Devices: g.devices, DeviceCount: len(g.seen), FindingCount: g.n})
-	}
-	return sum
+	return out
 }
 
 func handledOf(rows []row) *ReportHandled {

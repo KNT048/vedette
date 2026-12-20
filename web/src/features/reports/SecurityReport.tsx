@@ -13,6 +13,7 @@ import { HandledLine, SeverityBadge, StatusBadge, severityRank, useStatusLabel }
 import { Logo } from '@/components/brand/Logo'
 import { NotAddedChip, NotAddedMark } from '@/features/findings/NotAdded'
 import { useFixTitle } from '@/features/findings/parts'
+import { useStepWords } from '@/features/findings/rest'
 import { fmtDate, fmtDateTime, fmtNumber, fmtPeriodEnd } from '@/lib/format'
 import { FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { cn } from '@/lib/utils'
@@ -148,24 +149,39 @@ function Summary({ s, handled, charts }: { s: ReportSummary; handled?: ReportHan
   )
 }
 
-/** The three things to do first, as Home shows a fix: the order, its glyph, the update in words with the CVE behind it, the worst
- *  severity (once), where, and how many findings it closes. A row opens the finding. */
+/** The three things to do first, Home's Fix first in Home's order (one device's update of one software line each): the order, its
+ *  glyph, the update in words with the CVE behind it, the worst severity (once), where, and how many findings it covers. A row opens
+ *  the finding. When the update is not known to fix that CVE, the row tags what it needs and a numbered note under the list says both,
+ *  as Home's headline does; the same note says when the update is on another release line than the one installed. */
 function First({ items }: { items: ReportSummary['first'] }) {
   const { t } = useTranslation('reports')
   const fixTitle = useFixTitle()
   const navigate = useNavigate()
+  const words = useStepWords()
+  const notes = items.map((f, i) => ({ rank: i + 1, text: [
+    f.cause_fix ? t('sr.firstNotFixed', { cve: f.cve, need: words.need(f.fix, f.cause_fix) }) : '',
+    f.line_change ? words.lineChange(f.fix, f.version) : '',
+  ].filter(Boolean).join(' ') })).filter((n) => n.text)
   return (
     <div className="grid gap-3">
       <h3 className="text-sm font-semibold text-ink">{t('sr.first')}</h3>
       {items.length ? (
-        <ListTable label={t('sr.firstList')} className="report-block">
-          <ListHead first={t('sr.col.fix')} count={t('sr.col.findings')} />
-          {items.map((f, i) => (
-            <FixRow key={f.finding_id} rank={i + 1} title={fixTitle(f.fix)} note={<code className="font-mono">{f.cve}</code>} status={f.status} severity={f.severity}
-              devices={f.devices.map((d) => d.name).concat(f.device_count > f.devices.length ? [t('sr.moreDevices', { count: f.device_count - f.devices.length })] : [])}
-              deviceMark={<NotAddedMark devices={f.devices} />} count={f.finding_count} countWord={t('sr.findingsWord', { count: f.finding_count })} onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)} />
-          ))}
-        </ListTable>
+        <>
+          <ListTable label={t('sr.firstList')} className="report-block">
+            <ListHead first={t('sr.col.fix')} count={t('sr.col.findings')} />
+            {items.map((f, i) => (
+              <FixRow key={f.finding_id} rank={i + 1} title={fixTitle(f.fix)} status={f.status} severity={f.severity}
+                note={<><code className="font-mono">{f.cve}</code>{f.cause_fix ? <> · {words.tag(f.fix, f.cause_fix)}</> : null}</>}
+                devices={f.devices.map((d) => d.name).concat(f.device_count > f.devices.length ? [t('sr.moreDevices', { count: f.device_count - f.devices.length })] : [])}
+                deviceMark={<NotAddedMark devices={f.devices} />} count={f.finding_count} countWord={t('sr.findingsWord', { count: f.finding_count })} onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)} />
+            ))}
+          </ListTable>
+          {notes.length ? (
+            <ol aria-label={t('sr.firstNotes')} className="grid gap-1 text-caption text-muted">
+              {notes.map((n) => <li key={n.rank} className="[overflow-wrap:anywhere]"><span className="font-semibold tabular-nums text-faint">{n.rank}.</span> {n.text}</li>)}
+            </ol>
+          ) : null}
+        </>
       ) : <p className="text-muted">{t('sr.firstNone')}</p>}
     </div>
   )
@@ -495,7 +511,7 @@ function Coverage({ c, charts }: { c: ReportCoverage; charts: boolean }) {
             <ul className="grid divide-y divide-rule rounded-lg border border-rule bg-surface text-meta">
               {c.sources.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-2">
-                  <span className="text-ink">{t(`sr.source.${s.id}`, { defaultValue: s.id })}</span>
+                  <span className="text-ink">{t(`sr.source.${s.id}`)}</span>
                   <StateDot tone={s.on ? 'ok' : 'off'}>{s.on ? t('sr.cov.on') : t('sr.cov.off')}</StateDot>
                 </li>
               ))}

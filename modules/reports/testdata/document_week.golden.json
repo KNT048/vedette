@@ -76,7 +76,8 @@
             }
           ],
           "device_count": 1,
-          "finding_count": 1
+          "finding_count": 1,
+          "version": "2.4.49"
         },
         {
           "status": "exploited",
@@ -105,7 +106,8 @@
             }
           ],
           "device_count": 1,
-          "finding_count": 1
+          "finding_count": 1,
+          "version": "16.0.1"
         },
         {
           "status": "exploited",
@@ -134,7 +136,8 @@
             }
           ],
           "device_count": 1,
-          "finding_count": 1
+          "finding_count": 1,
+          "version": "24.07"
         }
       ]
     },

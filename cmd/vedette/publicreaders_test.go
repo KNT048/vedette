@@ -10,6 +10,7 @@ import (
 
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/findings"
+	"github.com/knt048/vedette/modules/reports"
 )
 
 // fakePublicIssues is External exposure's side of findings.PublicSource for the wiring tests: its issues, and how often they were read.
@@ -108,6 +109,15 @@ func TestWiringReportOpenTotalEqualsHome(t *testing.T) {
 	}
 	if !named {
 		t.Errorf("no open row names the public IP target: %+v", doc.Open.Groups)
+	}
+	// "Do these first" is Home's Fix first (findings.Service.FirstSteps): the same steps, the same fix, in the same order
+	if len(home.First) == 0 || len(doc.Summary.First) != min(reports.MaxFirst, len(home.First)) {
+		t.Errorf("Do these first lists %d, Home's Fix first %d", len(doc.Summary.First), len(home.First))
+	}
+	for i, f := range doc.Summary.First {
+		if h := home.First[min(i, len(home.First)-1)]; f.Devices[0].ID != h.Device.ID || f.Fix.Key != h.Block.Fix.Key || f.CVE != h.Block.Cause {
+			t.Errorf("Do these first #%d = %s on %s for %s; Home's = %s on %s for %s", i+1, f.Fix.Key, f.Devices[0].ID, f.CVE, h.Block.Fix.Key, h.Device.ID, h.Block.Cause)
+		}
 	}
 
 	views, err := reportsViews{s.d.Findings}.Views(reportsViews{s.d.Findings}.Read(ctx))

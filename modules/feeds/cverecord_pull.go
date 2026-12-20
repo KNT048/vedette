@@ -155,6 +155,9 @@ const (
 	recordReader = "ranges-27"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
+	// recordCopiesMark marks a cursor of a whole list read with the current reader while stored records an older reader read are left
+	// (they were read after the archive's midnight, so the read kept them): recordsReparse reads them again from their copies.
+	recordCopiesMark = "-copies"
 )
 
 // recordCursorURL is the cursor's address for a feed address: the feed's, stamped with the reader's revision.
@@ -628,8 +631,10 @@ func (s *Service) recordsBulk(ctx context.Context, run *recordRun, now time.Time
 			c = recentCursor{URL: c.URL, Mode: modeFill, From: day, To: day, Until: day}
 		}
 		return s.recordsWhole(ctx, run, c, now)
-	case cur.URL != recordCursorURL(run.src.URL): // an older reader read the stored records: read them again from their copies
-		return s.recordsReparse(ctx, run, *cur, now)
+	case cur.URL != recordCursorURL(run.src.URL): // an older reader read the stored records (or a read left copies of one, marked):
+		return s.recordsReparse(ctx, run, *cur, now) // read them again from their copies
+	case cur.Mode == modeDone && recordsLeft(ctx, s.st): // a stored record is still an older reader's (a read that stopped, a box updated
+		return s.recordsReparse(ctx, run, *cur, now) // mid-way): every record counts by its own reader, not by the cursor's (INV-68)
 	case waiting > 0 && now.Sub(cur.From) >= recordRescanAgain:
 		day := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
 		run.notes = append(run.notes, fmt.Sprintf("%s changed records wait for a read of the whole list: reading it again.", grouped(waiting)))
@@ -652,6 +657,13 @@ func (s *Service) recordsBulk(ctx context.Context, run *recordRun, now time.Time
 		return s.recordsChanges(ctx, run, *cur, now)
 	}
 	return nil
+}
+
+// recordsLeft says a stored record's copy was last read by another reader than the current one (recordCopiesLeft); a read error says
+// no, and the next pull asks again.
+func recordsLeft(ctx context.Context, st *Store) bool {
+	n, err := st.recordCopiesLeft(ctx)
+	return err == nil && n > 0
 }
 
 // recordsOwn starts a read of the whole list when a CVE only this box's own lists or signals keep has no record (Store.recordOwnUnread):
@@ -781,7 +793,8 @@ func (s *Service) recordsWhole(ctx context.Context, run *recordRun, cur recentCu
 	if dl, ok := ctx.Deadline(); ok {
 		stop = func() bool { return time.Until(dl) < recordReadMargin }
 	}
-	if err := s.readArchive(ctx, run, path, midnight, now, strings.HasSuffix(cur.URL, recordRereadMark), stop); err != nil {
+	all := strings.HasSuffix(cur.URL, recordRereadMark) // every stored record replaced, a newer one too
+	if err := s.readArchive(ctx, run, path, midnight, now, all, stop); err != nil {
 		if errors.Is(err, errArchive) { // a damaged file: download it again
 			_ = os.Remove(path)
 			cur.NextIndex, cur.Total = 0, 0
@@ -797,10 +810,28 @@ func (s *Service) recordsWhole(ctx context.Context, run *recordRun, cur recentCu
 	if err := s.stampNotInList(ctx, run, midnight, now); err != nil {
 		return err
 	}
-	if err := s.saveRecordCursor(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeDone, From: midnight, To: time.Time{}, Until: until}); err != nil {
+	// a read that kept the records read after the archive's midnight (not a re-read of every record) left their rows as the reader
+	// that read them made them, and any read can leave a copy its archive does not rewrite (not in the list, unreadable, too large):
+	// when a stored record is an older reader's, the cursor says so (recordCopiesMark), so it is read again from its copy at once and,
+	// should that stop, at the next check (recordsOwed), never at the feed's next due pull or not at all
+	left, err := s.st.recordCopiesLeft(ctx)
+	if err != nil {
 		return err
 	}
-	return s.oldTierRecordsDone(ctx) // a fill of the old tier reads NVD's copy next
+	fin := recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeDone, From: midnight, To: time.Time{}, Until: until}
+	if left > 0 {
+		fin.URL += recordCopiesMark
+	}
+	if err := s.saveRecordCursor(ctx, run, fin); err != nil {
+		return err
+	}
+	if err := s.oldTierRecordsDone(ctx); err != nil { // a fill of the old tier reads NVD's copy next
+		return err
+	}
+	if left > 0 { // the copies left only (recordsReparse never reads the whole list again for a cursor of the current reader)
+		return s.recordsReparse(ctx, run, fin, now)
+	}
+	return nil
 }
 
 // stampNotInList stamps the kept CVEs a complete read of the whole list did not hold (an id the CVE Program never published, or one a

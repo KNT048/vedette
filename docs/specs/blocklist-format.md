@@ -146,7 +146,7 @@ Step-by-step instructions already exist in the GUI (`guides.ts`); this table sum
 
 pfSense/OPNsense: a long interval (1 day/1 hour) means a **blocking delay** of hours/days; an entry with a TTL shorter than the pull interval may not take effect in time. The GUI should say this. A device with no API/SSH that does not pull a URL (an ISP modem) is not covered.
 
-For commands that create an alias through an API (pfSense `Vedette_Blocklist`, OPNsense), the push action pack is used, not this spec (see `action-packs.md`).
+For commands that create an alias through an API (pfSense `Vedette_Blocklist`, OPNsense), the push action pack is used, not this spec (see [`action-templates.md`](action-templates.md)).
 
 ## 9. Rotating the token
 
@@ -204,7 +204,7 @@ sequenceDiagram
 
 Known risks: (a) a leaked URL lets someone in the LAN read the list (they cannot write it); the list reveals only the malicious addresses that were blocked, not customer data; (b) the token in the URL easily ends up in the firewall's history/logs: accepted because it is the only mechanism these devices support; (c) a poisoned list leading to self-DoS: the protection layer is in §5; (d) someone in the middle on the LAN: TLS + a pinned CA, except the MikroTik script if it keeps `check-certificate=no`.
 
-**Contract tests (the `contracts.md` rule) that must exist:** an entry whose `reason` contains `\n198.51.100.1` does not create a new value line; an expired entry is not in the response; `503` when the store fails instead of an empty list; an old token gets `404` right after rotation; an entry that equals never-touch does not appear.
+**Contract tests (the rule of [`MODULE_CONTRACTS.md`](../MODULE_CONTRACTS.md)) that must exist:** an entry whose `reason` contains `\n198.51.100.1` does not create a new value line; an expired entry is not in the response; `503` when the store fails instead of an empty list; an old token gets `404` right after rotation; an entry that equals never-touch does not appear.
 
 ## 13. Versioning
 

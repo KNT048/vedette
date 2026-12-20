@@ -1164,7 +1164,8 @@ func (s *Service) EffectiveIdentity(ctx context.Context, id string) (EffectiveId
 // effectiveIdentity is the rank of the pages (CONTRACT INV-44, INV-67): per field, an applied value shows only where no source states the
 // field, Recog's above the AI layer's:
 //
-//	maker  a person > agent > SNMP > applied > the card's IEEE maker (nmap's and the passive sensor's maker)
+//	maker  a person > agent > SNMP > a card's maker the device's vouched announcement states (vendorStated) > applied > the card's
+//	       IEEE maker (nmap's and the passive sensor's maker)
 //	model  a person > agent > SNMP > nmap, scan > passive > applied
 //	OS     a person (the OS they set, or a manual observation) > agent > SNMP > an OS the device states > nmap stated > applied >
 //	       nmap's fingerprint guess > a passive hint that states nothing

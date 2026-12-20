@@ -250,7 +250,9 @@ func (s *Service) readDevices(ctx context.Context) ([]readDevice, error) {
 				return nil, err
 			}
 			ei := effectiveIdentity(d.AssetCore, nil, map[AppliedSource]map[string]appliedRow{SourceRecog: recog})
-			vendor := ei.Vendor != nil && (ei.Vendor.Applied || !CardVendor(ei.Vendor.Source))
+			// a card's maker is no maker, unless the device's own vouched announcement states it (vendorStated): the AI's maker would
+			// never show above it, so its texts are not sent for one
+			vendor := ei.Vendor != nil && (ei.Vendor.Applied || !CardVendor(ei.Vendor.Source) || d.Vendor != nil && d.Vendor.Basis == basisStated)
 			if !vendor || ei.Model == nil {
 				need[d.ID] = true
 			}

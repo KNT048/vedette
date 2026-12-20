@@ -825,7 +825,13 @@ func scanName(sc interface{ Scan(...any) error }, extra ...any) (string, error) 
 	}
 	os := ""
 	if osName.Valid {
-		os = NamingOS(osName.String, osSrc.String, osBasis(osName.String, osSrc.String, mac.String))
+		basis := osBasis(osName.String, osSrc.String, mac.String)
+		os = NamingOS(osName.String, osSrc.String, basis)
+		if strings.TrimSpace(vendor.String) == "" { // the maker its vouched announcement states, as the device's pages name it (vendorStated)
+			if m := statedMaker(&Observed{Value: osName.String, Source: osSrc.String, Basis: basis}); m != "" {
+				vendor, vendorSrc = sql.NullString{String: m, Valid: true}, sql.NullString{String: osSrc.String, Valid: true}
+			}
+		}
 	}
 	return DisplayName(NameFacts{UserName: name.String, Hostname: host.String, MAC: mac.String, Vendor: vendor.String, Model: model.String, CardVendor: CardVendor(vendorSrc.String),
 		OS: os, IP: ip.String, Origin: origin, Product: product.String}), nil

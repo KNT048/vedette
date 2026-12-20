@@ -187,3 +187,25 @@ func TestFixCase_ASpellingIsNoChange(t *testing.T) {
 		t.Fatalf("events %+v, want the finding detected again", evs)
 	}
 }
+
+// The reading a match compared and the device's own word are found whatever the case of the version's letters: a line read twice
+// under one id gives the older reading for a match at "v6.0.16" (its range and fix, not the newer one's), and a row that states the
+// device's own word stays the device's word when the reading the match kept spells it "v6.1.1".
+func TestFixCase_TheReadingIsFoundInAnySpelling(t *testing.T) {
+	t.Parallel()
+	newer := Software{ID: "s-1", Display: "Acme Runtime", Vendor: "Acme", Product: "Runtime", Version: "6.0.25", Source: "agent"}
+	older := newer
+	older.Version = "V6.0.16"
+	a := Asset{ID: "a-1", Software: []Software{newer, older}}
+	if got := readRow(a, line{sw: newer}, "v6.0.16"); got.Version != "V6.0.16" {
+		t.Errorf("read row %q, want the older reading", got.Version)
+	}
+
+	own := Software{ID: "s-2", Display: "Acme OS", Vendor: "Acme", Product: "OS", Version: "V6.1.1", Source: "nmap", SelfStated: true}
+	lines := map[string]line{"s-2": {sw: own, reading: &Reading{Software: "Acme OS", Source: "nmap", Version: "V6.1.1"}}}
+	d := detectionOf(Match{CVE: "CVE-2026-0001", SoftwareID: "s-2", Basis: BasisVersion,
+		Evidence: Evidence{Read: &Reading{Software: "Acme OS", Source: "nmap", Version: "v6.1.1"}}}, lines)
+	if d.Basis != DetectDeviceVersion {
+		t.Errorf("basis %s, want the device's own word", d.Basis)
+	}
+}

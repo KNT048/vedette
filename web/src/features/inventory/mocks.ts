@@ -315,7 +315,8 @@ function appliedOf(a: Asset): AppliedIdentity | undefined {
   if (!x) return undefined
   const demoted = (f: string) => identityGatesStore.get().some((g) => g.source === 'recog' && g.field === f && g.demoted)
   const out: AppliedIdentity = {}
-  if (x.vendor && !demoted('vendor') && (!a.vendor || a.vendor.source === 'nmap' || a.vendor.source === 'passive')) out.vendor = x.vendor
+  // a card's maker is below an applied one, unless the device's vouched announcement states it (basis stated)
+  if (x.vendor && !demoted('vendor') && (!a.vendor || (a.vendor.source === 'nmap' || a.vendor.source === 'passive') && a.vendor.basis !== 'stated')) out.vendor = x.vendor
   if (x.model && !demoted('model') && !a.model) out.model = x.model
   if (x.kind && !demoted('kind') && (a.kind === 'unknown' || a.kind_source === 'nmap' || a.kind_source === 'scan')) out.kind = x.kind // over a network scan's guess too
   if (x.os && !demoted('os') && !a.os) out.os = x.os

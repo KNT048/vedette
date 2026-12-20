@@ -941,6 +941,10 @@ func TestVendorStated(t *testing.T) {
 	if v := vendorStated(snmp, stated); v != snmp {
 		t.Errorf("an SNMP maker: %+v", v)
 	}
+	other := &Observed{Value: "Hewlett Packard", Source: "passive"} // a card maker of another company, seen on an earlier card
+	if v := vendorStated(other, stated); v != other || v.Basis != "" {
+		t.Errorf("another company's card maker: %+v", v)
+	}
 	hint := &Observed{Value: "JUNOS 15.1R7.9", Source: "passive"} // the same text on a card that does not vouch for it: no basis
 	if v := vendorStated(card, hint); v != card || vendorStated(nil, nil) != nil {
 		t.Errorf("an unvouched statement: %+v", v)

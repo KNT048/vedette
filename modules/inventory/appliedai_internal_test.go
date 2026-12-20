@@ -480,6 +480,18 @@ func TestAINothingCalledForAStatedDevice(t *testing.T) {
 	if got := e.applied("a1", SourceAI); len(got) != 0 {
 		t.Errorf("a1 applied %v", got)
 	}
+	// a switch whose LLDP announcement its Juniper card vouches for states its maker (the card's) and its model: its texts are not sent
+	const juniperCard = "3c:8a:b0:9c:85:ff"
+	e.device("a3", juniperCard, "nmap", "Juniper Networks")
+	e.observe("a3", "mac", "passive", juniperCard)
+	e.observe("a3", "os", "passive", "JUNOS 15.1R7.9")
+	e.observe("a3", "model", "passive", "EX4200-48T")
+	e.say("a3", "lldp", switchText, e.now)
+	f.answers[switchText] = TextReading{Maker: "Juniper Networks", Model: "ex4200-48t", Confidence: "high"}
+	e.pass()
+	if slices.Contains(f.texts(), switchText) {
+		t.Errorf("asked %v: the maker and model of a vouched LLDP announcement are stated", f.texts())
+	}
 }
 
 // With the box's own gate table, the AI's maker and model apply (as values Vedette has not confirmed) and its OS stays a suggestion,

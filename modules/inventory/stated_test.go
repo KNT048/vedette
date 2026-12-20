@@ -351,3 +351,23 @@ func TestFingerprintNamedEsxiStaysAGuess(t *testing.T) {
 		t.Fatalf("OS %+v, want a guess", d.OS)
 	}
 }
+
+// A switch known only by its own LLDP announcement on its Juniper card: its maker is the one the statement names, stated, and the name
+// the other modules read (Names) is the name its page shows.
+func TestStatedMakerNamesTheDeviceAlike(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	announce(e, juniperMAC, "EX4200-48T", "JUNOS 15.1R7.9")
+	id := e.idByMAC(juniperMAC)
+	d, err := e.svc.Device(e.ctx(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Vendor == nil || d.Vendor.Basis != "stated" || !strings.HasPrefix(d.Vendor.Value, "Juniper") {
+		t.Errorf("maker %+v, want Juniper stated", d.Vendor)
+	}
+	names, err := e.svc.Names(e.ctx())
+	if err != nil || names[id] != d.Name() {
+		t.Errorf("name for other modules %q, page %q (%v)", names[id], d.Name(), err)
+	}
+}

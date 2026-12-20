@@ -75,8 +75,9 @@ func statedMaker(os *Observed) string {
 }
 
 // vendorStated gives the device's maker the basis stated when its own vouched announcement states it (statedMaker): a maker only a
-// network card gave (CardVendor: nmap's or the listener's card maker, the same company, card_ouis) keeps its words and is stated; no
-// observed maker takes the statement's. A maker a person, an agent or the device's SNMP answer gave stays as it is.
+// network card gave (CardVendor: nmap's or the listener's card maker) keeps its words and is stated when it names the statement's
+// maker (productid.SameMaker); no observed maker takes the statement's. A card maker of another company (seen on an earlier card), and
+// a maker a person, an agent or the device's SNMP answer gave, stay as they are.
 func vendorStated(vendor, os *Observed) *Observed {
 	maker := statedMaker(os)
 	switch {
@@ -84,7 +85,7 @@ func vendorStated(vendor, os *Observed) *Observed {
 		return vendor
 	case vendor == nil:
 		return &Observed{Value: maker, Source: os.Source, Confidence: os.Confidence, SeenAt: os.SeenAt, Basis: basisStated}
-	case CardVendor(vendor.Source) && vendor.Basis == "":
+	case CardVendor(vendor.Source) && vendor.Basis == "" && productid.SameMaker(vendor.Value, maker):
 		v := *vendor
 		v.Basis = basisStated
 		return &v

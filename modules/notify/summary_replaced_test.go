@@ -57,7 +57,7 @@ func TestDailySummaryTellsEachReplacedVersionOnce(t *testing.T) {
 		t.Fatalf("%d messages after one lapse, want the summary", len(msgs))
 	}
 	body := msgs[0].Body
-	if want := "1 version a person entered was replaced by what the device now reports: its device page shows it on the row."; strings.Count(body, want) != 1 ||
+	if want := "1 version or OS a person entered was replaced by what the device now reports: its device page shows it on the row."; strings.Count(body, want) != 1 ||
 		!strings.Contains(body, "Details: https://box.example:8443/devices/a-1") {
 		t.Fatalf("summary lacks the one replaced line: %s", body)
 	}

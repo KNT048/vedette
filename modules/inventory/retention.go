@@ -42,7 +42,27 @@ func (s *Service) PruneAgentSoftware(ctx context.Context) error {
 	if removedErr != nil {
 		s.log.WarnContext(ctx, "inventory: the removed software lines past their retention stay until the next run", "error", removedErr)
 	}
-	return errors.Join(removedErr, s.expireAgentSoftware(ctx))
+	replacedErr := s.pruneReplaced(ctx)
+	if replacedErr != nil {
+		s.log.WarnContext(ctx, "inventory: the replaced-value notes past their life stay until the next run", "error", replacedErr)
+	}
+	return errors.Join(removedErr, replacedErr, s.expireAgentSoftware(ctx))
+}
+
+// replacedRetention is how long a note of a replaced value is kept (INV-73): its 30 days on the page, and the two days a late daily
+// summary may still count it. With it go who entered and who hid it.
+const replacedRetention = (replacedDays + 2) * 24 * time.Hour
+
+// pruneReplaced deletes the notes past replacedRetention, and the notes of a software line that no longer exists.
+func (s *Service) pruneReplaced(ctx context.Context) error {
+	return s.write(ctx, func(tx *sql.Tx, _ *outbox) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_replaced WHERE ts < ?
+			OR (field = 'software' AND NOT EXISTS (SELECT 1 FROM inv_software w WHERE w.id = inv_replaced.software_id))`,
+			store.FormatTS(s.clock().Add(-replacedRetention))); err != nil {
+			return fmt.Errorf("inventory: prune replaced values: %w", err)
+		}
+		return nil
+	})
 }
 
 // expireAgentSoftware deletes the agent software past its retention, once agent-intake has been on long enough to have read it again.

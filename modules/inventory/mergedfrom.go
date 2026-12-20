@@ -460,7 +460,8 @@ func (s *Service) giveBackSoftware(ctx context.Context, tx *sql.Tx, id, newID, a
 				`UPDATE inv_software SET asset_id = ?1 WHERE id = ?2`,
 				`UPDATE inv_software_reading SET addr_id = '' WHERE software_id = ?2`, // newID has one address: the interface split off
 				`UPDATE inv_software_event SET asset_id = ?1 WHERE software_id = ?2`,  // the line's history follows it
-				`UPDATE inv_replaced SET asset_id = ?1 WHERE software_id = ?2`,        // and its notes (INV-73)
+				// and its notes (INV-73); a note of the device's OS stays with the device whose OS it was
+				`UPDATE inv_replaced SET asset_id = ?1 WHERE software_id = ?2 AND field = 'software'`,
 			} {
 				if _, err := tx.ExecContext(ctx, q, newID, cur); err != nil {
 					return fmt.Errorf("inventory: give the software back: %w", err)

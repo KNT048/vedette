@@ -179,8 +179,11 @@ func noReplaced() *apierr.Error {
 func (s *Service) ReplacedSince(ctx context.Context, from, to time.Time) (n int, device string, err error) {
 	var devices int
 	var one sql.NullString
+	// a note the page cannot show is not counted: an ignored device's, or one of a line no longer shown (removed, or gone)
 	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*), count(DISTINCT r.asset_id), min(r.asset_id) FROM inv_replaced r JOIN inv_asset a ON a.id = r.asset_id
-		WHERE r.dismissed_at IS NULL AND r.ts >= ? AND r.ts < ?`, store.FormatTS(from), store.FormatTS(to)).Scan(&n, &devices, &one); err != nil {
+		WHERE r.dismissed_at IS NULL AND r.ts >= ? AND r.ts < ? AND a.ignored_at IS NULL
+		AND (r.field = 'os' OR EXISTS (SELECT 1 FROM inv_software w WHERE w.id = r.software_id AND w.asset_id = r.asset_id AND w.state <> 'removed'))`,
+		store.FormatTS(from), store.FormatTS(to)).Scan(&n, &devices, &one); err != nil {
 		return 0, "", fmt.Errorf("inventory: count replaced values: %w", err)
 	}
 	if devices == 1 {

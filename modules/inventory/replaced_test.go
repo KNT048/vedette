@@ -299,3 +299,82 @@ func TestINV73_ReplacedSinceCountsEachLapseInItsSpan(t *testing.T) {
 		t.Fatalf("after the person hid it: %d %v, want 0", n, err)
 	}
 }
+
+// The OS a person set on a network device that its own SNMP answer replaces: one note, at the OS only, and the matcher's input carries
+// it on the stated OS's line, so the findings of that line say why they closed or opened (findings INV-6d).
+func TestINV73_ASNMPStatedOSLapseReachesTheLine(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ip := netip.MustParseAddr("192.0.2.93")
+	poll := func(v string) {
+		t.Helper()
+		e.tick(time.Minute)
+		if err := e.svc.Record(e.ctx(), []observe.Observation{{AssetHint: observe.AssetHint{IP: ip}, Field: observe.OS, Value: v, Source: observe.SNMP, Confidence: 0.9}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	poll("FortiOS 7.0.1")
+	dev := deviceAt(t, e, ip)
+	e.tick(time.Minute)
+	if err := e.svc.PatchDevice(e.ctx(), "op@example.test", dev, inventory.Patch{OS: ptr("FortiOS 7.4.5")}); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		poll("FortiOS 7.4.6")
+	}
+	d, err := e.svc.Detail(e.ctx(), dev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := d.Asset.OSReplaced; n == nil || n.Entered != "FortiOS 7.4.5" || n.Source != "snmp" {
+		t.Fatalf("OS note: %+v", n)
+	}
+	for _, l := range d.Asset.Software {
+		if l.Replaced != nil {
+			t.Fatalf("the line %s tells it again: %+v", l.Display, l.Replaced)
+		}
+	}
+	if got := e.count(`SELECT count(*) FROM inv_replaced`); got != 1 {
+		t.Fatalf("%d notes stored, want 1", got)
+	}
+	var carried *inventory.ReplacedEntry
+	for _, m := range matchRows(t, e, dev) {
+		if m.Replaced != nil {
+			carried = m.Replaced
+		}
+	}
+	if carried == nil || carried.Entered != "FortiOS 7.4.5" || carried.Source != "snmp" {
+		t.Fatalf("matcher input: %+v, want the person's OS on the stated OS's line", carried)
+	}
+}
+
+// A note goes after its 30 days and the two a late daily summary may count it, with who entered it; an ignored device's note is not
+// counted by the summary.
+func TestINV73_NotesArePrunedAndIgnoredDevicesNotCounted(t *testing.T) {
+	t.Parallel()
+	c := newLineCase(t)
+	c.send(observe.Nmap, nil, ssh("9.6", "tcp/22"))
+	c.setVersion("9.6p1")
+	before := c.e.now
+	c.send(observe.Nmap, nil, ssh("10.2", "tcp/22"))
+	after := c.e.now.Add(time.Second)
+	if err := c.e.svc.SetIgnored(c.e.ctx(), "op@example.test", c.dev(), true); err != nil {
+		t.Fatal(err)
+	}
+	if n, _, err := c.e.svc.ReplacedSince(c.e.ctx(), before, after); err != nil || n != 0 {
+		t.Fatalf("an ignored device's note: %d %v, want 0", n, err)
+	}
+	if err := c.e.svc.PruneAgentSoftware(c.e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.e.count(`SELECT count(*) FROM inv_replaced`); got != 1 {
+		t.Fatalf("%d notes after a prune within their life, want 1", got)
+	}
+	c.e.tick(33 * 24 * time.Hour)
+	if err := c.e.svc.PruneAgentSoftware(c.e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.e.count(`SELECT count(*) FROM inv_replaced`); got != 0 {
+		t.Fatalf("%d notes after their life, want 0", got)
+	}
+}

@@ -502,6 +502,9 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 	}
 	loc := s.loc(ctx)
 	what := []string{fmt.Sprintf("Since %s. Only findings exploited in the wild send an alert at once; this is the rest.", orgtime.Stamp(m.from, loc))}
+	if onlyReplaced(m) { // nothing of the findings or incidents to tell: no word about alerts
+		what = []string{fmt.Sprintf("Since %s.", orgtime.Stamp(m.from, loc))}
+	}
 	if m.heldOff > 0 {
 		what = append(what, fmt.Sprintf("%s exploited in the wild: vulnerability alerts are turned off in the alert settings.", plural(m.heldOff, "finding is", "findings are")))
 	}
@@ -537,7 +540,7 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 	case m.heldN > 0:
 		msg.Action = "Open Incidents, look at each one, and resolve the ones you know about."
 		msg.Link = s.link("/incidents?sent=no")
-	case len(m.ids)+m.updates+m.exIssues+m.exPorts+m.review == 0 && m.replaced > 0:
+	case onlyReplaced(m):
 		msg.Link = s.link(replacedPath(m.replDev)) // only the replaced versions to tell: the message opens where they are
 	}
 	for _, fid := range m.ids {
@@ -564,13 +567,18 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 	return msg, listed
 }
 
-// replacedWords says how many values people entered were replaced ("2 versions people entered were replaced by what the devices now
-// report"); an OS a person set counts as a version.
+// replacedWords says how many values people entered (a software version, or a device's OS) were replaced ("2 versions or OS people
+// entered were replaced by what the devices now report").
 func replacedWords(n int) string {
 	if n == 1 {
-		return "1 version a person entered was replaced by what the device now reports"
+		return "1 version or OS a person entered was replaced by what the device now reports"
 	}
-	return fmt.Sprintf("%d versions people entered were replaced by what the devices now report", n)
+	return fmt.Sprintf("%d versions or OS people entered were replaced by what the devices now report", n)
+}
+
+// onlyReplaced says the summary tells nothing but the replaced values.
+func onlyReplaced(m summaryOf) bool {
+	return m.replaced > 0 && len(m.ids)+m.heldN+m.updates+m.exIssues+m.exPorts+m.review+m.tokens == 0
 }
 
 // replacedPath is the page of the replaced values: the device when they are all on one, else the devices list.

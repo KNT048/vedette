@@ -443,7 +443,7 @@
       "up": "{{count, number}} more than at the start",
       "down": "{{count, number}} fewer than at the start",
       "same": "Same as at the start",
-      "began": "Vedette began keeping findings on {{day}}, in this period: all it found is new",
+      "began": "Vedette began keeping findings on {{day}}, so everything it found in this period is new",
       "daysValue_one": "{{count, number}} day",
       "daysValue_other": "{{count, number}} days",
       "daysNone": "–",

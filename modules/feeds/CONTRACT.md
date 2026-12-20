@@ -728,6 +728,19 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   re-read that stops (the pull's budget, a restart) goes on with the copies not read yet (`TestCVERecords_ReparseGoesOnWhereItStopped`).
   Only a record without the copy its rows came from (stored by a release that kept none, or a damaged copy) makes the box read the
   whole list again as before (`TestCVERecords_ReaderChangeWithoutCopiesReadsTheWholeList`); that read keeps the copies.
+- **INV-66** A read of the CVE Program's whole list never loses a pull to its budget. The archive downloads over as many pulls as it
+  needs (the download leaves `recordReadReserve`, 4 minutes, for the read); the read of the downloaded file (`readArchive`, about 5
+  minutes on 2 CPU cores for 135,000 records, about 9 on a 2-CPU VM under load) stops `recordReadMargin`, 1 minute, before the pull's
+  deadline, writes what it read, keeps the archive entry it reached (`feeds_nvd_cursor` row `cve_record_read`: the file, the reader and
+  the size it was read with) and ends the pull as a success that "goes on from there at the next check"; the next pull skips the
+  entries before it unread and goes on; a read that ends forgets the place, and a place kept for another file, reader or size is not
+  used (`TestCVERecords_ReadOfTheWholeListGoesOnWhereItStopped`). The place is also kept every 30 seconds, so a restart goes on from
+  there. The count of stored records that closes a pull runs on 30 seconds of its own when the budget ran out in the pull's last
+  write, so a pull that stored records is never reported failed by the count alone.
+- **INV-67** A third party's version is written in the record's own CNA spelling when the CNA writes the same version with other letter
+  case (`cnaSpelling`, reader `ranges-26`): CISA's container lower-cases Juniper's "21.2R3-S8"; one release then reads one way and
+  makes one fix step on a device. A version the CNA does not write, or writes in two spellings, stays as the third party wrote it
+  (`TestParseCVERecord_ThirdPartyVersionsTakeTheCNASpelling`).
 - **INV-40** Vendor statements per release line come from line sources declared in `content/catalog/line-sources.json` (the feed, its
   catalogue products, what a listed row states (`semver_range`, `last_affected`) and what a line it does not list means:
   `unaffected_if_supported`, `unaffected_if_assessed` or `unknown`; the builds whose releases it numbers and the builds it speaks for at

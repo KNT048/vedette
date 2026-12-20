@@ -367,7 +367,44 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 	for _, sp := range adpLost {
 		markLost(rows[sp[0]:sp[1]], nil, true)
 	}
+	cnaSpelling(rows)
 	return markUnread(rows, lostIn), skipped, statedDropped
+}
+
+// cnaSpelling writes a third party's version in the record's own CNA spelling when the CNA writes the same version with other letter
+// case: CISA's container lower-cases what Juniper writes "21.2R3-S8" ("21.2r3-s8"), so the same release would read two ways and make
+// two fix steps on one device. A version the CNA does not write, or writes in two spellings, stays as the third party wrote it.
+func cnaSpelling(rows []Range) {
+	spelling := map[string]string{}
+	for _, r := range rows {
+		if r.Origin != OriginCNA {
+			continue
+		}
+		for _, v := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl, r.Fixed} {
+			if v == "" {
+				continue
+			}
+			k := strings.ToLower(v)
+			if had, ok := spelling[k]; ok && had != v {
+				spelling[k] = "" // two spellings: neither is the vendor's one
+			} else if !ok {
+				spelling[k] = v
+			}
+		}
+	}
+	if len(spelling) == 0 {
+		return
+	}
+	for i := range rows {
+		if rows[i].Origin != OriginADP {
+			continue
+		}
+		for _, v := range []*string{&rows[i].StartIncl, &rows[i].StartExcl, &rows[i].EndIncl, &rows[i].EndExcl, &rows[i].Fixed} {
+			if own := spelling[strings.ToLower(*v)]; own != "" {
+				*v = own
+			}
+		}
+	}
 }
 
 // endsAffected says entry a lists only affected versions, one of them a range that ends at a version ("lessThan" or "lessThanOrEqual";

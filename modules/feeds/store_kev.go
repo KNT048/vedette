@@ -220,7 +220,8 @@ const (
 )
 
 // DataLoad is where the first load of the vulnerability data stands: Waiting are the sources still to load (ids), GaveUp the ones the box
-// stopped waiting for (failing or silent too long; kept once the data is ready, so a page can say what is missing).
+// stopped waiting for (failing or silent too long) and that are still missing: once the data is ready a page says what is missing, until
+// the source ends a pull or is turned off.
 type DataLoad struct {
 	Waiting, GaveUp []string
 }
@@ -237,12 +238,13 @@ func (d DataLoad) Ready() bool { return len(d.Waiting) == 0 }
 // A box that held the CISA list and its NVD records more than a day before this
 // answer existed (an update of a box that loaded under an earlier release) is loaded. A source that failed dataGiveUpFailures pulls in a
 // row, or that gave nothing dataGiveUpAfter after the box first knew it, is given up on: the box stops waiting and the devices show what
-// is known, with the source named.
+// is known, with the source named until it ends a pull or a person turns it off (stillGivenUp); the "loaded once" fact itself stays.
 func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, error) {
 	var gave string
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT gave_up FROM feeds_data_loaded WHERE id = 'data'`).Scan(&gave)
 	if err == nil {
-		return DataLoad{GaveUp: splitIDs(gave)}, nil
+		still, err := s.stillGivenUp(ctx, splitIDs(gave))
+		return DataLoad{GaveUp: still}, err
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return DataLoad{}, fmt.Errorf("feeds: reading whether the vulnerability data is loaded: %w", err)
@@ -313,6 +315,43 @@ func (s *Store) DataLoadState(ctx context.Context, now time.Time) (DataLoad, err
 	if out.Ready() {
 		if err := s.noteDataLoaded(ctx, now, out.GaveUp); err != nil {
 			return DataLoad{}, err
+		}
+	}
+	return out, nil
+}
+
+// stillGivenUp is the part of the sources given up at the first load that is still missing: a source that has since ended a pull
+// (last_success) is in the data now, and one a person turned off is no longer part of it, so neither is named any more. The answer is
+// read on every call, so a device page drops the name as soon as the pull ends, without waiting for another match.
+func (s *Store) stillGivenUp(ctx context.Context, gave []string) ([]string, error) {
+	if len(gave) == 0 {
+		return nil, nil
+	}
+	ids, err := json.Marshal(gave)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: reading the sources given up on: %w", err)
+	}
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source WHERE id IN (SELECT value FROM json_each(?))
+		AND enabled AND (last_success IS NULL OR last_success = '')`, string(ids))
+	if err != nil {
+		return nil, fmt.Errorf("feeds: reading the sources given up on: %w", err)
+	}
+	defer rows.Close()
+	missing := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("feeds: reading the sources given up on: %w", err)
+		}
+		missing[id] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("feeds: reading the sources given up on: %w", err)
+	}
+	var out []string // in the order the first load named them
+	for _, id := range gave {
+		if missing[id] {
+			out = append(out, id)
 		}
 	}
 	return out, nil

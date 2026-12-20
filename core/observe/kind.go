@@ -7,6 +7,11 @@ import "strings"
 // gateway a source names keeps its type (inventory INV-69). The sensor sends it, the inventory recognises it by it.
 const WindowsHintConfidence = 0.2
 
+// BrowseConfidence is the confidence of the host name and the OS ("Microsoft Windows") a passive sensor reads from a Windows browse
+// announcement (sensor-passive INV-16): a broadcast a switch or router may relay under its own MAC. The sensor sends it, the inventory
+// recognises by it the copies a relay got before the sensor refused them (inventory INV-72).
+const BrowseConfidence = 0.4
+
 // agentOS is the device kind of an os_version platform (osquery, Wazuh) other than Windows. The Linux distributions the agent
 // supports (INV-2 of agent-intake) and their close kin are run as servers (the install is for servers only); macOS is a pc.
 // Another Linux (a desktop distribution) gives no kind.

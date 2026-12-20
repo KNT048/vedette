@@ -85,6 +85,15 @@ const (
 	recordReadReserve = 4 * time.Minute
 	// selectorRecord is the CVE records' row of feeds_nvd_cursor (where the paged pulls stand).
 	selectorRecord = "cve_record"
+	// recordReadMargin is the part of a pull's budget a read of the downloaded archive leaves for what follows it (the last batch, the
+	// count, the cursor): the read stops then and the next pull goes on from the entry it reached, so a slow box (a 2-CPU VM reads the
+	// list in about 9 minutes) neither loses the pull nor starts the read over. selectorRecordRead is where that read stands (url: the
+	// file and the reader, recordReadKey; win_from: the archive's midnight; next_index: the archive entries read; total: the file's
+	// size), written every recordReadSaveEvery and when the read stops, removed when it ends.
+	recordReadMargin    = time.Minute
+	recordCountGrace    = 30 * time.Second // the count of stored records after a pull whose budget ran out (a full scan, well under a second)
+	recordReadSaveEvery = 30 * time.Second
+	selectorRecordRead  = "cve_record_read"
 	// recordReader is the revision of the reader that turns a record into ranges (recordRanges), stamped on the cursor's address
 	// (recordCursorURL). When this changes, a box reads every stored record again once: from the copies it keeps (feeds_cve_copy,
 	// recordsReparse), or from the whole list when it stored records before copies were kept. "ranges-2" keeps the versions a vendor
@@ -133,7 +142,9 @@ const (
 	// "ranges-25" keeps the affected ranges of a "defaultStatus: affected" entry that states where the flaw stops beside a version of
 	// unknown status or in the product's own notation (endsStated): the ranges stand and an unlisted version is unknown, never every
 	// version, with what it leaves unlisted below its lowest affected range still affected (unlistedBelow) (Synology's DSM records).
-	recordReader = "ranges-25"
+	// "ranges-26" writes a third party's version (CISA's container) in the record's CNA spelling when the CNA writes the same version
+	// with other letter case (cnaSpelling): "21.2r3-s8" beside Juniper's "21.2R3-S8" made two fix steps of one release.
+	recordReader = "ranges-26"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 )
@@ -256,7 +267,13 @@ func (s *Service) buildCVERecords(ctx context.Context, src sourceRow, p pullPlan
 		}
 		return p, failed
 	}
-	total, err := recordCount(ctx, s.DB.Reader())
+	cctx := ctx
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) { // the budget ran out in the last write: what this pull stored still counts
+		var cancel context.CancelFunc
+		cctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), recordCountGrace)
+		defer cancel()
+	}
+	total, err := recordCount(cctx, s.DB.Reader())
 	if err != nil {
 		return p, err
 	}
@@ -741,7 +758,11 @@ func (s *Service) recordsWhole(ctx context.Context, run *recordRun, cur recentCu
 		return errRecordsLater
 	}
 	midnight := cur.From.UTC().Truncate(24 * time.Hour)
-	if err := s.readArchive(ctx, run, path, midnight, now, strings.HasSuffix(cur.URL, recordRereadMark)); err != nil {
+	var stop func() bool
+	if dl, ok := ctx.Deadline(); ok {
+		stop = func() bool { return time.Until(dl) < recordReadMargin }
+	}
+	if err := s.readArchive(ctx, run, path, midnight, now, strings.HasSuffix(cur.URL, recordRereadMark), stop); err != nil {
 		if errors.Is(err, errArchive) { // a damaged file: download it again
 			_ = os.Remove(path)
 			cur.NextIndex, cur.Total = 0, 0
@@ -963,8 +984,10 @@ func (s *Service) throttledCopy(ctx context.Context, w io.Writer, r io.Reader) (
 }
 
 // readArchive reads the daily archive at path and stores the records the catalogue keeps, recordBatch a transaction. A record of a CVE
-// the catalogue does not hold is read only to learn whether it was published inside the window.
-func (s *Service) readArchive(ctx context.Context, run *recordRun, path string, midnight, now time.Time, all bool) error {
+// the catalogue does not hold is read only to learn whether it was published inside the window. It goes on from the entry an earlier
+// read of the same file stopped at (selectorRecordRead), and when stop says the pull's budget is nearly spent it writes what it read,
+// keeps where it got to and ends with errRecordsLater: the next pull goes on from there (the entries before are skipped unread).
+func (s *Service) readArchive(ctx context.Context, run *recordRun, path string, midnight, now time.Time, all bool, stop func() bool) error {
 	f, err := os.Open(path) //nolint:gosec // path is the module's own work file (recordWorkDir and a day's name)
 	if err != nil {
 		return diskError(err)
@@ -990,6 +1013,11 @@ func (s *Service) readArchive(ctx context.Context, run *recordRun, path string, 
 			return err
 		}
 	}
+	key := recordReadKey(path, all)
+	skip, err := s.recordReadFrom(ctx, key, midnight, info.Size())
+	if err != nil {
+		return err
+	}
 	var batch []CVERecord
 	size := 0 // the records' bytes the batch holds (their copies, packed when written)
 	flush := func() error {
@@ -997,12 +1025,30 @@ func (s *Service) readArchive(ctx context.Context, run *recordRun, path string, 
 		batch, size = batch[:0], 0
 		return err
 	}
-	n := 0
+	n, saved := 0, time.Now()
+	keep := func(read int) error { // where the read stands: every entry up to read is written
+		saved = time.Now()
+		return s.saveRecordCursorAt(ctx, run, selectorRecordRead, recentCursor{URL: key, Mode: modeFill, From: midnight, To: midnight, Until: midnight,
+			NextIndex: read, Total: int(info.Size())})
+	}
 	err = walkDailyArchive(f, info.Size(), func(e archiveEntry, body func() ([]byte, error)) error {
-		if n++; n%ctxEvery == 0 {
+		if n++; n <= skip {
+			return nil // read by an earlier pull
+		}
+		if n%ctxEvery == 0 {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
+		}
+		if stop != nil && stop() {
+			if err := flush(); err != nil {
+				return err
+			}
+			if err := keep(n - 1); err != nil {
+				return err
+			}
+			run.notes = append(run.notes, fmt.Sprintf("Reading the CVE Program's whole list: %s entries read; Vedette goes on from there at the next check.", grouped(n-1)))
+			return errRecordsLater
 		}
 		if newer[e.CVE] {
 			return nil
@@ -1015,14 +1061,52 @@ func (s *Service) readArchive(ctx context.Context, run *recordRun, path string, 
 		run.fromBulk++
 		size += len(rec.raw)
 		if batch = append(batch, rec); len(batch) >= recordBatch || size >= recordBatchBytes {
-			return flush()
+			if err := flush(); err != nil {
+				return err
+			}
+			if time.Since(saved) >= recordReadSaveEvery { // a restart meanwhile goes on from here too
+				return keep(n)
+			}
 		}
 		return nil
 	})
+	if errors.Is(err, errArchive) {
+		_ = s.forgetRecordRead(ctx) // a damaged file is downloaded again: its read starts over
+	}
 	if err != nil {
 		return err
 	}
-	return flush()
+	if err := flush(); err != nil {
+		return err
+	}
+	return s.forgetRecordRead(ctx)
+}
+
+// recordReadKey names one read of a downloaded archive: its file (the day) and the reader that turns its records into rows, so a read
+// that stopped goes on only over the same file read the same way.
+func recordReadKey(path string, all bool) string {
+	k := filepath.Base(path) + " " + recordReader
+	if all {
+		k += " all"
+	}
+	return k
+}
+
+// recordReadFrom is how many entries of the archive an earlier read of the same file (key, midnight and size) got through; 0 otherwise.
+func (s *Service) recordReadFrom(ctx context.Context, key string, midnight time.Time, size int64) (int, error) {
+	at, err := s.st.nvdCursor(ctx, selectorRecordRead)
+	if err != nil || at == nil || at.URL != key || !at.From.Equal(midnight) || int64(at.Total) != size {
+		return 0, err
+	}
+	return at.NextIndex, nil
+}
+
+// forgetRecordRead removes where a read of the archive stood: the read ended, or its file is gone.
+func (s *Service) forgetRecordRead(ctx context.Context) error {
+	return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM feeds_nvd_cursor WHERE selector = ?`, selectorRecordRead)
+		return err
+	})
 }
 
 // readArchived reads one archived record the box keeps (ok); a record too large or unreadable is counted and skipped.

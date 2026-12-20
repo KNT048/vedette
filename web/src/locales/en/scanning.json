@@ -134,6 +134,8 @@
   "ask": {
     "offTitle": "Turn off {{name}}?",
     "affects": "This also stops: {{list}}.",
+    "firmwareStops": "The daily firmware reads stop too: printers are no longer asked over IPP and UPnP descriptions are no longer read.",
+    "firmwareStopsIpp": "The daily firmware reads stop too: printers are no longer asked over IPP.",
     "stops": "The scan running now stops; what it found so far is kept.",
     "offConfirm": "Turn off",
     "depsTitle": "Turn on {{name}} and what it needs?",

@@ -76,7 +76,7 @@ describe('reports: the security report (S-REP-1)', () => {
     server.use(http.get('*/api/v1/reports/document', () => HttpResponse.json(doc)))
     renderApp('/reports')
     const kpi = within(await report()).getByLabelText('Key figures')
-    expect(within(kpi).getByText(/^Vedette began keeping findings on \d{1,2} Dec 2026, in this period: all it found is new$/)).toBeInTheDocument()
+    expect(within(kpi).getByText(/^Vedette began keeping findings on \d{1,2} Dec 2026, so everything it found in this period is new$/)).toBeInTheDocument()
     expect(within(kpi).queryByText(/more than at the start/)).toBeNull()
   })
 

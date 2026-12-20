@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useQuery } from '@tanstack/react-query'
 import { Card } from '@/components/common/Card'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { Notice, Section } from '@/components/common/PageHeader'
@@ -19,7 +20,7 @@ import { NucleiSettings } from '@/features/scan/NucleiSettings'
 import { ScheduleEditor } from '@/components/schedule/ScheduleEditor'
 import { VulnChecksButton } from '@/features/scan/VulnChecksButton'
 import { useStopRun } from '@/features/scan/api'
-import { ApiError } from '@/lib/api'
+import { ApiError, api } from '@/lib/api'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCan } from '@/lib/session'
@@ -169,6 +170,14 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
   // ZAP and OpenVAS run in External exposure's scans: with that module off, it is turned on from here (§0)
   const exposureOn = useModuleEnabled('exposure')
   const exposureOff = e.module === 'exposure' && exposureOn === false
+  // network discovery off stops the daily firmware reads too (the inventory's read policy refuses them); with the network listener off
+  // they are stopped already, so the dialog does not say it again
+  // (the switch is on when it is turned off, so sensor-active is on); the UPnP description is read only while the suggestions are on
+  const listenerOn = useModuleEnabled('sensor-passive')
+  const firmwareStops = e.id === 'nmap-discovery' && listenerOn !== false
+  const inventoryOn = useModuleEnabled('inventory')
+  const recog = useQuery({ queryKey: ['inventory', 'recog'], queryFn: () => api.get<{ enabled: boolean }>('/inventory/recog'), enabled: firmwareStops && inventoryOn === true })
+  const firmwareText = recog.data?.enabled === false ? t('ask.firmwareStopsIpp') : t('ask.firmwareStops')
   const saidInDialog = useRef(false)
   const change = (enabled: boolean, withDependencies = false) => {
     const inDialog = ask !== null // the dialog shows any other refusal in its footer and stays open
@@ -187,8 +196,8 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
       },
     })
   }
-  // turning off names what stops with it (affects) and a run that ends; turning on asks only when modules must come too
-  const onSwitch = (v: boolean) => (v ? change(true) : e.affects.length || running ? setAsk({ off: true }) : change(false))
+  // turning off names what stops with it (affects, the firmware reads) and a run that ends; turning on asks only when modules must come too
+  const onSwitch = (v: boolean) => (v ? change(true) : e.affects.length || firmwareStops || running ? setAsk({ off: true }) : change(false))
   // a module that is off has no settings to show (GreenboneSetting fails without exposure): the card's own reason and switch say
   // what to do instead (#877). SNMP has none here since it is set up on each device's page.
   const own: ReactNode = e.id === 'nuclei' && e.enabled ? <NucleiSettings />
@@ -237,7 +246,7 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
       {e.id === 'nuclei' && e.enabled ? <AlertChannels /> : null}
       <Dialog open={!!ask} onOpenChange={(v) => { if (!v) setAsk(null) }}>
         <DialogContent title={ask?.off ? t('ask.offTitle', { name: name(e.id) }) : t('ask.depsTitle', { name: name(e.id) })}
-          description={ask?.off ? [e.affects.length ? t('ask.affects', { list: e.affects.map(name).join(', ') }) : '', running ? t('ask.stops') : ''].filter(Boolean).join(' ') : ask?.deps}>
+          description={ask?.off ? [e.affects.length ? t('ask.affects', { list: e.affects.map(name).join(', ') }) : '', firmwareStops ? firmwareText : '', running ? t('ask.stops') : ''].filter(Boolean).join(' ') : ask?.deps}>
           <DialogFooter error={set}>
             <Button onClick={() => setAsk(null)}>{t('common:cancel')}</Button>
             <Button variant={ask?.off ? 'danger' : 'primary'} busy={set.isPending} busyLabel={t(ask?.off ? 'common:busy.turningOff' : 'common:busy.turningOn')} onClick={() => (ask?.off ? change(false) : change(true, true))}>{ask?.off ? t('ask.offConfirm') : t('ask.depsConfirm')}</Button>

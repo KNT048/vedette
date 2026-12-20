@@ -87,6 +87,7 @@ func (s *Service) loadDevices(ctx context.Context, q querier, where string, limi
 		if d.Model != nil {
 			d.Model.Basis = modelBasis(d.Model.Source, frameOS.String, mac.String)
 		}
+		d.Vendor = vendorStated(d.Vendor, d.OS) // the maker the device's vouched announcement states reads as its model and OS do
 		d.ident = []*Observed{h.observed(), x.observed()}
 		d.Approved, d.Fragile, d.Suspicious, d.IsBox = approved, fragile, suspicious, box
 		d.PrivateMAC = mac.Valid && PrivateMAC(mac.String)
@@ -535,6 +536,14 @@ func (s *Service) Detail(ctx context.Context, id string) (Detail, error) {
 	if err != nil {
 		return Detail{}, err
 	}
+	// a value a person entered that a newer reading replaced, said once where they look (INV-73)
+	lineNotes, osNote, err := replacedNotes(ctx, db, id, s.clock(), lines, osc != nil)
+	if err != nil {
+		return Detail{}, err
+	}
+	for i := range lines {
+		lines[i].Replaced = lineNotes[lines[i].ID]
+	}
 	return Detail{
 		Suggestions:     suggestions,
 		Agent:           agent && s.agentsOn(),
@@ -542,7 +551,7 @@ func (s *Service) Detail(ctx context.Context, id string) (Detail, error) {
 		DetectedDiffers: differs,
 		ManualAt:        manualAt,
 		PossibleSame:    same,
-		Asset:           DetailAsset{AssetCore: d.AssetCore, Software: lines, OSCorrection: osc},
+		Asset:           DetailAsset{AssetCore: d.AssetCore, Software: lines, OSCorrection: osc, OSReplaced: osNote},
 		Suspicious:      d.Suspicious,
 		FindingsCount:   d.FindingsCount,
 		Observations:    list,
@@ -816,7 +825,13 @@ func scanName(sc interface{ Scan(...any) error }, extra ...any) (string, error) 
 	}
 	os := ""
 	if osName.Valid {
-		os = NamingOS(osName.String, osSrc.String, osBasis(osName.String, osSrc.String, mac.String))
+		basis := osBasis(osName.String, osSrc.String, mac.String)
+		os = NamingOS(osName.String, osSrc.String, basis)
+		if strings.TrimSpace(vendor.String) == "" { // the maker its vouched announcement states, as the device's pages name it (vendorStated)
+			if m := statedMaker(&Observed{Value: osName.String, Source: osSrc.String, Basis: basis}); m != "" {
+				vendor, vendorSrc = sql.NullString{String: m, Valid: true}, sql.NullString{String: osSrc.String, Valid: true}
+			}
+		}
 	}
 	return DisplayName(NameFacts{UserName: name.String, Hostname: host.String, MAC: mac.String, Vendor: vendor.String, Model: model.String, CardVendor: CardVendor(vendorSrc.String),
 		OS: os, IP: ip.String, Origin: origin, Product: product.String}), nil

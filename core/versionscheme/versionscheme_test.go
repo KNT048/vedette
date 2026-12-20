@@ -276,6 +276,23 @@ func TestJunos(t *testing.T) {
 	}
 }
 
+// A release written in lower case (CISA's container writes Juniper's "20.4R3-S10" as "20.4r3-s10") is the same release, named in
+// Juniper's spelling: a fix read from either text makes one fix step on a device.
+func TestJunos_OneSpellingPerRelease(t *testing.T) {
+	t.Parallel()
+	for _, c := range [][2]string{{"20.4r3-s10", "20.4R3-S10"}, {"15.1x49-d200", "15.1X49-D200"}, {"22.4r3-s2-evo", "22.4R3-S2-EVO"},
+		{"21.4R3-S7", "21.4R3-S7"}, {"15.1x49", "15.1X49"}} {
+		low, ok1 := Junos.Parse(c[0])
+		own, ok2 := Junos.Parse(c[1])
+		if !ok1 || !ok2 || low.Label != c[1] || low.Display != c[1] || low.Train != own.Train || !slices.Equal(low.Build, own.Build) ||
+			low.LineStart != own.LineStart {
+			t.Errorf("%s: %+v, want the release %+v", c[0], low, own)
+		}
+	}
+	sp := spans(t, Junos, [3]string{"0", "20.4r3-s10", ""})
+	runJudge(t, Junos, sp, []judgeCase{{name: "fix named as Juniper writes it", version: "20.4R3-S8", want: Affected, fixLabel: "20.4R3-S10"}})
+}
+
 // Juniper's fix per maintenance branch ("22.3 before 22.3R2-S2, 22.3R3-S1") is two stretches of one train, not two lines: each decides
 // its own releases. Two ranges of one train from the same start that end at different releases still conflict (NetScaler's FIPS build
 // written without the word): nothing in that train is compared.

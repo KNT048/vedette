@@ -349,8 +349,14 @@ func eqOrAll(col, param, v string) string {
 	return col + " = " + param
 }
 
-// writeFinding inserts a new finding or updates the row, and appends its events.
+// writeFinding inserts a new finding or updates the row, and appends its events. A fix_changed event to the fix stored now keeps that
+// fix's release as written (EventDetail.ToFix): its key folds the letter case, and the history names the vendor's spelling.
 func writeFinding(ctx context.Context, tx *sql.Tx, f Finding, isNew bool, evs []Event) error {
+	for i := range evs {
+		if e := &evs[i]; e.Kind == EvFixChanged && e.Detail.ToFix == "" && e.Detail.To == f.FixKey {
+			e.Detail.ToFix = f.Fix.Version
+		}
+	}
 	args, err := findingArgs(f)
 	if err != nil {
 		return err

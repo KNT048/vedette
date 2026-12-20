@@ -452,8 +452,9 @@ func TestApple_ClaimsComeFromTheCatalogueDescriptions(t *testing.T) {
 	write := func(descs ...[3]string) map[string]string {
 		t.Helper()
 		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
-			added := map[string]bool{}
+			added, written := map[string]bool{}, []string{}
 			for _, d := range descs {
+				written = append(written, d[0])
 				if err := appleNoteAdded(t.Context(), tx, d[0], d[2], added); err != nil {
 					return err
 				}
@@ -462,7 +463,7 @@ ON CONFLICT(cve) DO UPDATE SET description = excluded.description`, d[0], d[1], 
 					return err
 				}
 			}
-			return applyAppleClaims(t.Context(), tx, now, added)
+			return applyAppleClaims(t.Context(), tx, now, added, written) // only the CVEs written are read again
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -489,6 +490,17 @@ ON CONFLICT(cve) DO UPDATE SET description = excluded.description`, d[0], d[1], 
 		[3]string{"CVE-2026-20700", "2026-02-11T00:00:00.000Z", claim},
 	)
 	if len(got) != 3 || !strings.HasPrefix(got["CVE-2026-20703"], "2026-11-21T06:00") || !strings.HasPrefix(got["CVE-2026-20700"], "2026-02-11T00:00") || got["CVE-2026-20702"] != "" {
+		t.Fatalf("%v", got)
+	}
+	// a write of other CVEs leaves the claims of the rest as they are; a CVE the catalogue no longer holds loses its row
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `DELETE FROM feeds_cve WHERE cve = 'CVE-2025-24201'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got = write([3]string{"CVE-2026-20799", "2026-03-01T00:00:00.000Z", "A logic issue was addressed."})
+	if len(got) != 2 || got["CVE-2026-20703"] == "" || got["CVE-2026-20700"] == "" {
 		t.Fatalf("%v", got)
 	}
 }

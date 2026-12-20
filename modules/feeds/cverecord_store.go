@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,18 +39,34 @@ type recordKeep struct {
 
 // recordKeepOf reads the reporting window and the keep sets.
 func recordKeepOf(ctx context.Context, q coredb.DBTX, now time.Time, pinned []string) (recordKeep, error) {
+	return recordKeepIn(ctx, q, now, pinned, nil)
+}
+
+// recordKeepIn is recordKeepOf for the CVEs cves only (nil: every CVE), which is all a write of a batch of records reads: the keep sets
+// of the whole catalogue (about 140,000 CVEs) cost about half a second a batch, read while the batch holds the database writer, which
+// made every step of a re-read after a reader change hold it past a second.
+func recordKeepIn(ctx context.Context, q coredb.DBTX, now time.Time, pinned, cves []string) (recordKeep, error) {
 	w, err := windowOf(ctx, q, now)
 	if err != nil {
 		return recordKeep{}, err
 	}
-	have, err := stringSet(ctx, q, `SELECT cve FROM feeds_cve UNION `+w.keptSQL())
+	in, only := "", []any{} // the condition and argument that keep a query to cves
+	if cves != nil {
+		part, err := json.Marshal(cves)
+		if err != nil {
+			return recordKeep{}, err
+		}
+		in, only = ` AND cve IN (SELECT value FROM json_each(?1))`, []any{string(part)}
+	}
+	have, err := stringSet(ctx, q, `SELECT cve FROM feeds_cve WHERE 1`+in+` UNION SELECT cve FROM (`+w.keptSQL()+`) WHERE 1`+in, only...)
 	if err != nil {
 		return recordKeep{}, err
 	}
 	for _, c := range pinned {
 		have[c] = true
 	}
-	ask, err := stringSet(ctx, q, w.publicListedSQL()+` UNION SELECT cve FROM feeds_cve WHERE published >= ?`, store.FormatTS(w.Cutoff))
+	ask, err := stringSet(ctx, q, `SELECT cve FROM (`+w.publicListedSQL()+`) WHERE 1`+in+` UNION SELECT cve FROM feeds_cve WHERE published >= ?`+
+		strconv.Itoa(len(only)+1)+in, append(only, store.FormatTS(w.Cutoff))...)
 	if err != nil {
 		return recordKeep{}, err
 	}
@@ -217,7 +234,7 @@ func writeRecords(ctx context.Context, tx *sql.Tx, recs []CVERecord, k recordKee
 		out.Stored++
 	}
 	out.KEVFirst = out.KEVFirst && len(out.KEVChanged) > 0
-	if err := applyAppleClaims(ctx, tx, now, added); err != nil { // the descriptions written may carry Apple's word on exploitation
+	if err := applyAppleClaims(ctx, tx, now, added, recordCVEs(recs)); err != nil { // the descriptions written may carry Apple's word on exploitation
 		return out, err
 	}
 	return out, nil
@@ -443,10 +460,11 @@ func endsAbove(r Range, v string) bool {
 }
 
 // cmpVersions is cmpLead, except that two versions whose numbers are equal and whose texts differ by more than numbers ("2.0-h1" and
-// "2.0") do not compare: a suffix is a later hotfix in one vendor's scheme and an earlier candidate in another's.
+// "2.0") do not compare: a suffix is a later hotfix in one vendor's scheme and an earlier candidate in another's. Letter case is no
+// difference ("20.4R3-S10" and "20.4r3-s10" are one release: findings SameVersion).
 func cmpVersions(a, b string) (int, bool) {
 	c, ok := cmpLead(a, b)
-	if ok && c == 0 && a != b && (strings.Trim(a, "0123456789.") != "" || strings.Trim(b, "0123456789.") != "") {
+	if ok && c == 0 && !strings.EqualFold(a, b) && (strings.Trim(a, "0123456789.") != "" || strings.Trim(b, "0123456789.") != "") {
 		return 0, false
 	}
 	return c, ok
@@ -701,4 +719,13 @@ func recordCount(ctx context.Context, q interface {
 		return 0, fmt.Errorf("feeds: count CVE records: %w", err)
 	}
 	return n, nil
+}
+
+// recordCVEs is the CVEs of recs.
+func recordCVEs(recs []CVERecord) []string {
+	out := make([]string, len(recs))
+	for i, r := range recs {
+		out[i] = r.CVE
+	}
+	return out
 }

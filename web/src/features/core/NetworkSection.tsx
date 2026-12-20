@@ -327,7 +327,7 @@ function ManagedNote({ d }: { d: NetworkState }) {
     : state === 'none' ? ['network.managed.noneTitle', t('network.managed.none')]
       : ['network.managed.chip', t(toolReason(reason) ? 'network.managed.recordedTool' : 'network.managed.recorded', { why })]
   return (
-    <Notice tone="off" role="note" className="mb-4" title={t(title)} info={state === 'recorded' ? t('network.managed.recordedInfo') : undefined} data-testid="network-managed">
+    <Notice tone="off" role="note" className="mb-4" title={t(title)} info={state === 'recorded' ? t('network.managed.recordedInfo') : state === 'left' ? t('network.managed.leftInfo') : undefined} data-testid="network-managed">
       <p className="text-ink">{text}</p>
     </Notice>
   )

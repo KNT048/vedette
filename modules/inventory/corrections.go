@@ -183,6 +183,9 @@ func (s *Service) setOSTx(ctx context.Context, tx *sql.Tx, actor, id, name, os s
 			return false, fmt.Errorf("inventory: record the corrected OS: %w", err)
 		}
 	}
+	if err := endReplacedOS(ctx, tx, id, s.now()); err != nil { // a person's OS set or cleared answers the note of an earlier lapse (INV-73)
+		return false, err
+	}
 	if err := forgetKept(ctx, tx, id, "os"); err != nil {
 		return false, err
 	}

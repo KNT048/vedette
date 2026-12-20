@@ -20,6 +20,8 @@ func TestSame(t *testing.T) {
 		{"9.2", "", "9.2p1", "1:9.2p1-2+deb12u3", true},
 		{"8.7", "", "", "8.7p1-38.el9", true},
 		{"", "8.7p1-38.el9_4.4", "", "8.7p1-38.el9", true},
+		{"20.4R3-S10", "", "20.4r3-s10", "", true}, // letter case never makes another release
+		{"10.2P1", "", "10.2p1", "", true},
 		{"10.2", "", "10.3", "", false},
 		{"10.2", "", "9.8", "", false},
 		{"10.2", "", "10.20", "", false},

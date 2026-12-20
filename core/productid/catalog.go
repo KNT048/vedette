@@ -270,6 +270,17 @@ func load(fsys fs.FS, curated, kev []byte) (*catalogue, error) {
 			}
 		}
 	}
+	// a CVE record that names a product by the words of one of its own NVD CPE names ("Juniper Networks" "Junos" is o:juniper:junos)
+	// names that product, for every maker: after every entry's own names, so a name an entry states always wins
+	for _, e := range c.entries {
+		for _, n := range e.p.CPEs {
+			if k := recordKey(n.Vendor, n.Product); !n.Prefix && !strings.HasPrefix(k, "|") && !strings.HasSuffix(k, "|") {
+				if _, taken := c.byRecord[k]; !taken {
+					c.byRecord[k] = e
+				}
+			}
+		}
+	}
 	if err := c.addCurated(curated, kev); err != nil {
 		return nil, fmt.Errorf("%w: curated.json: %w", errData, err)
 	}
@@ -445,7 +456,8 @@ func recordKey(vendor, product string) string {
 // ByRangeName is the product of the catalogue files that a vulnerability range names, to read its versions with the product's
 // scheme: part, vendor and product of an NVD CPE (part "a", "o" or "h"), or, for a CVE record's range without a CPE (part ""), the
 // record key feeds stores (feeds.RecordProductKey of the entry's vendor and product: "vmware", "esxi"). A record names a product by
-// its own name, one of its other or exploited-list names, or a name its "record" list gives ("NetScaler", "ADC"). ok is false for a
+// its own name, one of its other or exploited-list names, a name its "record" list gives ("NetScaler", "ADC"), or the words of one of
+// its own NVD CPE names ("Juniper Networks" "Junos": o:juniper:junos), the last only where no entry states the name. ok is false for a
 // product the files do not list (a curated product has no scheme).
 func ByRangeName(part, vendor, product string) (Product, bool) {
 	if part != "" {

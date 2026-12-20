@@ -130,6 +130,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 				if v, known := byCVE[x.CVE]; known {
 					resolve(&d, a, lines, v)
 				}
+				d.Replaced = replacedNote(a, lines[storedLine(x.SoftwareID)].sw) // a newer reading replaced a person's version (INV-6d)
 				if ok && s.rates() {
 					d.Urgency = 0 // the urgency pass that follows rates and tells an existing finding's rise (Tell), not the match
 				}
@@ -175,6 +176,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		}
 		seen[k] = true
 		d := dets[k]
+		d.Replaced = replacedNote(a, lines[d.SoftwareID].sw)
 		f, ok := byKey[k]
 		if !ok {
 			cve, _, _ := strings.Cut(k, "\x1f")
@@ -271,6 +273,9 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			// nothing else here opens it: it is decided again, and the current reading does not support it
 			how, note = goneHow{via: ViaDataCorrected}, staleDecisionNote
 			g = gateStaleDecision(a.ID, f)
+		}
+		if how.via == ViaVersionMoved { // the version moved because a newer reading replaced a person's version: the close says so (INV-6d)
+			note = withNote(replacedNote(a, lines[f.SoftwareID].sw), note)
 		}
 		if !g.closes() && g.why == "" && how.via == ViaVersionMoved { // held after an update: say what the device runs now and why
 			g.why = movedWhy(clean(lines[f.SoftwareID].sw.Display), how, byCVE[f.CVE], GateCause(cmp.Or(g.cause, string(CauseNoProof))))
@@ -409,11 +414,11 @@ type line struct {
 // at the line's effective reading (.NET 6.0.16 beside 6.0.25: NVD's range holds 6.0.16 and its fix is 6.0.21, while a vendor's fix at
 // 6.0.21 rules 6.0.25 out).
 func readRow(a Asset, l line, ver string) Software {
-	if ver == "" || ver == l.sw.Version {
+	if ver == "" || SameVersion(ver, l.sw.Version) { // letter case never makes another release (SameVersion)
 		return l.sw
 	}
 	for _, s := range a.Software {
-		if s.ID == l.sw.ID && s.Version == ver {
+		if s.ID == l.sw.ID && SameVersion(s.Version, ver) {
 			return s
 		}
 	}
@@ -463,7 +468,7 @@ func detectionOf(x Match, lines map[string]line) Detection {
 		d.Basis, d.RangeOrigin, d.MatchedVersion = DetectPackage, RangeDistro, pkg
 	case src == "manual":
 		d.Basis = DetectStatement
-	case ownWordSource(src) || ok && ownWordRow(l.sw) && (ev.Read == nil || ev.Read.Version == l.reading.Version):
+	case ownWordSource(src) || ok && ownWordRow(l.sw) && (ev.Read == nil || SameVersion(ev.Read.Version, l.reading.Version)):
 		d.Basis = DetectDeviceVersion // the device's own word, whoever recorded it (ownWordSource, ownWordRow)
 	default:
 		d.Basis = DetectBannerVersion

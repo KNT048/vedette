@@ -215,7 +215,8 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 		sel = "(" + status + ")"
 	}
 	q := `SELECT asset_id, ifnull(software_id, ''), fix_kind, ifnull(fix_version, ''), ifnull(fix_ref, ''), fix_channel, fix_key, count(*),
-		sum(CASE WHEN ` + sel + ` THEN 1 ELSE 0 END), ifnull(min(CASE WHEN ` + sel + ` THEN urgency END), 0), min(urgency)
+		sum(CASE WHEN ` + sel + ` THEN 1 ELSE 0 END), ifnull(min(CASE WHEN ` + sel + ` THEN urgency END), 0), min(urgency),
+		count(DISTINCT fix_version)
 		FROM fnd_finding WHERE ` + rows + ` GROUP BY asset_id, ifnull(software_id, ''), fix_key ORDER BY asset_id, 2, fix_key`
 	all := append(append(append([]any{}, sargs...), sargs...), args...)
 	r, err := s.rd(ctx).QueryContext(ctx, q, all...)
@@ -223,10 +224,12 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 		return nil, fmt.Errorf("findings: grouping open findings: %w", err)
 	}
 	var out []lineGroup
+	spelled := false // a group holds one release written with letters of other case (FixKey folds them)
 	for r.Next() {
 		var g lineGroup
 		var kind, channel string
-		if err := r.Scan(&g.Asset, &g.Software, &kind, &g.Fix.Version, &g.Fix.Ref, &channel, &g.Key, &g.All, &g.N, &g.Urgency, &g.UAll); err != nil {
+		var spellings int
+		if err := r.Scan(&g.Asset, &g.Software, &kind, &g.Fix.Version, &g.Fix.Ref, &channel, &g.Key, &g.All, &g.N, &g.Urgency, &g.UAll, &spellings); err != nil {
 			_ = r.Close()
 			return nil, fmt.Errorf("findings: grouping open findings: %w", err)
 		}
@@ -235,10 +238,16 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 			g.Fix.Channel = FixChannel(channel)
 		}
 		g.Product = productPart(Finding{FixKey: g.Key, Fix: g.Fix})
+		spelled = spelled || spellings > 1
 		out = append(out, g)
 	}
 	if err := errors.Join(r.Err(), r.Close()); err != nil {
 		return nil, fmt.Errorf("findings: grouping open findings: %w", err)
+	}
+	if spelled {
+		if err := s.vendorSpelling(ctx, out, rows, args); err != nil {
+			return nil, err
+		}
 	}
 	j, err := s.releaseJudge(ctx, out, rows, args)
 	if err != nil {
@@ -384,7 +393,7 @@ func combine(gs []lineGroup, j *releaseJudge) {
 				top = i
 			}
 		}
-		if b.family == "release" && slices.ContainsFunc(is, func(i int) bool { return gs[i].Fix.Version != gs[top].Fix.Version }) {
+		if b.family == "release" && slices.ContainsFunc(is, func(i int) bool { return !SameVersion(gs[i].Fix.Version, gs[top].Fix.Version) }) {
 			planReleases(gs, is, b.product, j)
 			continue
 		}
@@ -449,6 +458,39 @@ func orderable(gs []lineGroup, is []int, kind FixKind, product string) []int {
 	return out
 }
 
+// vendorSpelling names the fix of each group whose findings write its release with letters of other case ("20.4R3-S10" beside CISA's
+// "20.4r3-s10": one group, FixKey) in one spelling: the one the vendor's own (CNA) rows gave the most findings, else the most common,
+// else the first seen.
+func (s *Service) vendorSpelling(ctx context.Context, gs []lineGroup, rows string, args []any) error {
+	r, err := s.rd(ctx).QueryContext(ctx, `SELECT asset_id, ifnull(software_id, ''), fix_key, fix_version FROM fnd_finding
+		WHERE fix_version IS NOT NULL AND `+rows+` GROUP BY asset_id, ifnull(software_id, ''), fix_key, fix_version
+		ORDER BY sum(CASE WHEN range_origin = 'cna' THEN 1 ELSE 0 END) DESC, count(*) DESC, min(first_seen), fix_version`, args...)
+	if err != nil {
+		return fmt.Errorf("findings: spelling of fixes: %w", err)
+	}
+	best := map[[3]string]string{}
+	for r.Next() {
+		var k [3]string
+		var v string
+		if err := r.Scan(&k[0], &k[1], &k[2], &v); err != nil {
+			_ = r.Close()
+			return fmt.Errorf("findings: spelling of fixes: %w", err)
+		}
+		if _, ok := best[k]; !ok { // the first row of a group is its best spelling
+			best[k] = v
+		}
+	}
+	if err := errors.Join(r.Err(), r.Close()); err != nil {
+		return fmt.Errorf("findings: spelling of fixes: %w", err)
+	}
+	for i := range gs {
+		if v, ok := best[[3]string{gs[i].Asset, gs[i].Software, gs[i].Key}]; ok && SameVersion(v, gs[i].Fix.Version) {
+			gs[i].Fix.Version = v
+		}
+	}
+	return nil
+}
+
 // blockKey is the key a block of product's fix is listed under: the fix key of the catalogue's product, so lines that name one product
 // in two ways (Oracle's Java SE and Eclipse Temurin are both Java) are one row of By fix, as their one title says ("Update Java to
 // 21.0.13.1"). A product the catalogue does not know keeps the line's own key.
@@ -465,7 +507,7 @@ func blockKey(product string, fx Fix) string {
 // orders it (schemeOrder). Whether a later release also clears a CVE is not read from the order: the vendor's rows decide it
 // (releaseJudge).
 func compareFix(kind FixKind, product, a, b string) (int, bool) {
-	if a == b {
+	if SameVersion(a, b) { // one release whatever the case of its letters
 		return 0, true
 	}
 	if kind == FixDistroUpdate || kind == FixRestart {

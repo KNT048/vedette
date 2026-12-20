@@ -211,6 +211,9 @@ var (
 	ErrNoWorkspace = errors.New("the API key is not tied to a workspace")
 	// ErrRefused: the model declined (safety refusal). The content is discarded; Error.Category says why.
 	ErrRefused = errors.New("the model declined the request")
+	// ErrContentRefused is ErrRequest for a request a provider's content filter or moderation refused before any answer (HTTP 400 or
+	// 403, contentRefusal): the refusal of this request's content, never of the key or the account, whatever the status says.
+	ErrContentRefused = fmt.Errorf("%w: its content filter flagged the input", ErrRequest)
 	// ErrNoWebTools: the request asks for provider-side web tools (Request.Web) and this provider has none. Nothing was sent.
 	ErrNoWebTools = errors.New("provider: this provider has no web tools of its own")
 )
@@ -224,6 +227,9 @@ type Error struct {
 	Category string
 	// Usage is what the provider reported for a call that produced no answer (a refusal); zero otherwise.
 	Usage Usage
+	// NotJSON: the error answer was no JSON error ({"error": ...}) but a page or a text, most often of something in front of the
+	// provider (a gateway, a web filter): its words are not the provider's word on the request.
+	NotJSON bool
 	// Started: the provider had begun its answer (a 2xx status) when the call failed (a stream closed or a connection broken
 	// mid-answer): the tokens may be billed whatever Kind says, unlike a refusal before any answer.
 	Started bool

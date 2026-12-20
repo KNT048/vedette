@@ -36,7 +36,7 @@ func (s *Service) FillOldTierFromFiles(ctx context.Context, archive, mirrorXZ, m
 		}
 		run := &recordRun{src: src, tl: newTally()}
 		t0 := time.Now()
-		if err := s.readArchive(ctx, run, archive, now.UTC().Truncate(24*time.Hour), now, false); err != nil {
+		if err := s.readArchive(ctx, run, archive, now.UTC().Truncate(24*time.Hour), now, false, nil); err != nil {
 			return out, err
 		}
 		out.RecordsTook, out.Records = time.Since(t0), run.fromBulk

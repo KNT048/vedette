@@ -318,6 +318,7 @@
   "POST /inventory/devices/{id}/ignore": "inventory",
   "POST /inventory/devices/{id}/keep-separate": "inventory",
   "POST /inventory/devices/{id}/merge": "inventory",
+  "POST /inventory/devices/{id}/replaced/{rid}/dismiss": "inventory",
   "POST /inventory/devices/{id}/software": "inventory",
   "POST /inventory/devices/{id}/split": "inventory",
   "POST /inventory/devices/{id}/suggestions/{kind}/dismiss": "inventory",

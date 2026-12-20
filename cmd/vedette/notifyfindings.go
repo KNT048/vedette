@@ -149,14 +149,19 @@ type notifySignals struct{ d *deps }
 // unmatchedChunk is how many CVEs one read of the facts takes.
 const unmatchedChunk = 500
 
+// unmatchedSlack is how far before the window a counted claim may be dated (a list's entry is dated at midnight of its day). A claim the
+// box stored in the window about an older date is the box catching up, not news: Apple's claims, read from the CVE records' descriptions
+// batch by batch as a new box loads them, carry their CVE's publication date and have no pull of their own to mark a first load.
+const unmatchedSlack = 24 * time.Hour
+
 func (n notifySignals) UnmatchedExploited(ctx context.Context, since time.Time) (int, error) {
 	if n.d.DB == nil {
 		return 0, nil
 	}
 	q := n.d.DB.Reader()
 	rows, err := q.QueryContext(ctx, `SELECT DISTINCT s.cve FROM feeds_signal s
-WHERE s.kind = 'exploited' AND s.qualifies = 1 AND s.stored_at >= ? AND NOT EXISTS (SELECT 1 FROM fnd_finding f WHERE f.cve = s.cve)`,
-		store.FormatTS(since))
+WHERE s.kind = 'exploited' AND s.qualifies = 1 AND s.stored_at >= ? AND s.first_seen >= ? AND NOT EXISTS (SELECT 1 FROM fnd_finding f WHERE f.cve = s.cve)`,
+		store.FormatTS(since), store.FormatTS(since.Add(-unmatchedSlack)))
 	if err != nil {
 		return 0, err
 	}
@@ -193,7 +198,7 @@ WHERE s.kind = 'exploited' AND s.qualifies = 1 AND s.stored_at >= ? AND NOT EXIS
 		}
 		for _, c := range chunk {
 			for _, g := range facts[c].Signals {
-				if g.Kind == findings.SignalExploited && g.Qualifies && !g.FirstLoad && !g.StoredAt.Before(since) {
+				if g.Kind == findings.SignalExploited && g.Qualifies && !g.FirstLoad && !g.StoredAt.Before(since) && !g.FirstSeen.Before(since.Add(-unmatchedSlack)) {
 					count++
 					break
 				}
@@ -214,6 +219,17 @@ func notifyUpdates(d *deps) func(ctx context.Context, from, to time.Time) (int, 
 		err = d.DB.Reader().QueryRowContext(ctx, `SELECT count(*), count(DISTINCT asset_id) FROM fnd_finding
 WHERE state = 'open' AND urgency = ? AND first_seen >= ? AND first_seen < ?`, findings.UrgencyUpdate, store.FormatTS(from), store.FormatTS(to)).Scan(&found, &devices)
 		return found, devices, err
+	}
+}
+
+// notifyReplaced is the daily summary's count of the values people entered that a newer reading replaced (notify
+// SummarySources.Replaced, inventory INV-73); nothing while the inventory is not built.
+func notifyReplaced(d *deps) func(ctx context.Context, from, to time.Time) (int, string, error) {
+	return func(ctx context.Context, from, to time.Time) (int, string, error) {
+		if d.Inventory == nil {
+			return 0, "", nil
+		}
+		return d.Inventory.ReplacedSince(ctx, from, to)
 	}
 }
 

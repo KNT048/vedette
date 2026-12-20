@@ -42,7 +42,7 @@ The list is `builtinSources` in [`modules/feeds/sources.go`](../modules/feeds/so
 | EPSS, every CVE | FIRST's daily file on `epss.empiricalsecurity.com` | daily | the score and percentile of every CVE (an EPSS of 10 % or more marks a recommended update as likely to be exploited) |
 | NVD affected versions | NVD CVE API 2.0, `?hasKev` | daily | affected CPE entries and version ranges of the exploited CVEs |
 | NVD, CVEs of the last 12 months | NVD CVE API 2.0, by publication and change date | daily | date, status, CVSS and affected ranges of recent CVEs |
-| CVE records | the CVE Program's `CVEProject/cvelistV5` on GitHub: the whole list once, then the daily change files | 1 hour | vendor (CNA and ADP) affected ranges, descriptions, references |
+| CVE records | the CVE Program's `CVEProject/cvelistV5` on GitHub: the whole list once, then the daily change files | 1 hour | vendor (CNA and ADP) affected ranges, descriptions, references (see the note below on the reader) |
 | VulnCheck KEV | `api.vulncheck.com`, only with the customer's own free key (off until then) | 6 hours | a second exploited list, shown as "VulnCheck KEV" |
 | Ubuntu fixed versions, Ubuntu not affected | Canonical's OSV and VEX files | daily | fixed package versions per Ubuntu release (backports) |
 | Debian security tracker | `security-tracker.debian.org` | daily | fixed package versions per Debian release |
@@ -58,6 +58,14 @@ The list is `builtinSources` in [`modules/feeds/sources.go`](../modules/feeds/so
 | endoflife.date release support | `endoflife.date/api/v1/products/full` | daily | which release lines a vendor still assesses, and the day each release line was first released (one fact of a "not affected" proof) |
 | NVD fix dates | NVD CVE Change History API 2.0, one CVE at a time (at most 60 an hour) | 1 hour | the day NVD first stated each fix of a CVE |
 | CVE Program CNA list | the CVE Program's list of CNAs on GitHub | weekly | each CNA's short name, organization, whether it may be a vendor and the registrable domains of its addresses: tells whether a record was written by the product's vendor |
+
+**CVE record reader updates.** When a release changes how CVE records are turned into affected ranges (the reader revision,
+`recordReader` in `modules/feeds/cverecord_pull.go`), every box reads every stored record again once with the new reader. It reads
+the copies of the records it keeps, so usually nothing is downloaded (only records stored without a copy, by an old release or with
+a damaged copy, make it read the CVE Program's whole list again): about 130,000 records, about 5 to 6 minutes on 2 CPU threads, spread
+over several pulls. Matching and the first-load wait do not stop for it. The full re-read is on purpose: ranges an older reader stored
+can miss or misplace affected versions, and there is no safe way to guess which records a new rule changes. Do not skip it or limit it
+to some products (feeds INV-68).
 
 After its first fill, a distribution feed is pulled only while a device runs that distribution.
 

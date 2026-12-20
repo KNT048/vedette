@@ -252,7 +252,7 @@ func (s *Service) markDeferred(ctx context.Context, device string, items []Possi
 				vs = append(vs, v)
 			}
 			d.Fix.Version, covered = updateTarget(dev, sw, vs, a.fix.Version, productPart(Finding{FixKey: a.fixKey, Fix: a.fix}))
-			d.Raised = d.Fix.Version != a.fix.Version
+			d.Raised = !SameVersion(d.Fix.Version, a.fix.Version)
 		}
 		for _, i := range is {
 			if versioned(a.fix) && !covered[items[i].CVE] {

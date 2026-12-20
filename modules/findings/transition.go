@@ -115,6 +115,9 @@ type Detection struct {
 	// Ports are, on TrReached, the ports of a mitigation's mark that all answered a network scan after it (checkMitigations); nil
 	// otherwise.
 	Ports []int
+	// Replaced is the history note of a detection on a line whose person's value a newer reading replaced since the device's last match
+	// (replacedNote, INV-6d): a finding it creates or opens again says why; "" otherwise.
+	Replaced string
 }
 
 // Transition is the one function that changes the handling of a finding. It is total: every finding (new: State
@@ -299,7 +302,7 @@ func (t *transition) detected(d Detection, answered bool) error {
 		}
 		f.FirstSeen, f.LastSeen = t.now, t.now
 		t.open()
-		t.emit(SystemUser, EvCreated, EventDetail{})
+		t.emit(SystemUser, EvCreated, EventDetail{Note: d.Replaced})
 		if f.Confirmed() {
 			t.emit(SystemUser, EvConfirmed, EventDetail{From: string(VerifiedNo), To: string(f.Verified), Note: entryNote(d), By: confirmer(d)})
 			f.byEntry = f.Verified == VerifiedPerson
@@ -361,23 +364,23 @@ func (t *transition) detected(d Detection, answered bool) error {
 	case was.Via == ViaPerson && was.Resolution == ResolutionPatched:
 		if read.After(was.ResolvedAt) { // a reading taken after the person's mark still shows the flaw
 			t.open()
-			d := EventDetail{Why: WhyStillDetected, ReadingAt: read.Format(tsLayout)}
+			ev := EventDetail{Why: WhyStillDetected, ReadingAt: read.Format(tsLayout), Note: d.Replaced}
 			if f.Fix.Chan() == ChannelUbuntuPro { // the mark keeps failing for one reason: the fixed package is not in the public archive
-				d.Note = "Only Ubuntu Pro (ESM) has the fixed package: without Ubuntu Pro the device keeps the affected one."
+				ev.Note = withNote(d.Replaced, "Only Ubuntu Pro (ESM) has the fixed package: without Ubuntu Pro the device keeps the affected one.")
 			}
-			t.emit(SystemUser, EvReopened, d)
+			t.emit(SystemUser, EvReopened, ev)
 		}
 	case was.Via == ViaPerson && answered: // closed on their "not affected" answer, which nothing in the data had decided: the data now does
 		t.open()
-		t.emit(SystemUser, EvReopened, EventDetail{Why: WhyDetectedAgain})
+		t.emit(SystemUser, EvReopened, EventDetail{Why: WhyDetectedAgain, Note: d.Replaced})
 	case was.Via == ViaPerson && was.Resolution == ResolutionMitigated: // it holds; a network reading after the mark says the service still answers
 		t.mitigationSeen(d, read)
 	case was.Via == ViaPerson: // accepted, false positive and not relevant hold while detected
 	case was.Via == ViaScanClear && (d.Basis == DetectBannerVersion || d.Basis == DetectStatement):
 		// a banner or a person's statement does not overrule a clear safe check; the device's own reading or another check does
 	default: // Vedette closed it, a person's version change closed it, or a person said the software is not installed: detected again
-		by := "" // a person is named only when their entry took the version back from the one it had moved to
-		if was.Via == ViaVersionMoved && d.MatchedVersion != was.ToVersion {
+		by := ""                                                                         // a person is named only when their entry took the version back from the one it had moved to
+		if was.Via == ViaVersionMoved && !SameVersion(d.MatchedVersion, was.ToVersion) { // a spelling of the same release took nothing back
 			by = d.SetBy
 		}
 		note := "" // a close the reporting window made, which no longer closes anything (M-15), is undone with its reason
@@ -385,7 +388,7 @@ func (t *transition) detected(d Detection, answered bool) error {
 			note = windowReopenNote
 		}
 		t.open()
-		t.emit(SystemUser, EvReopened, EventDetail{Why: WhyDetectedAgain, By: by, Note: note})
+		t.emit(SystemUser, EvReopened, EventDetail{Why: WhyDetectedAgain, By: by, Note: withNote(d.Replaced, note)})
 	}
 	return nil
 }

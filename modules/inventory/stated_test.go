@@ -79,6 +79,9 @@ func TestStatedOSOutranksTheScanGuess(t *testing.T) {
 			if d.Model == nil || d.Model.Value != "EX4200-48T" || d.Model.Basis != "stated" {
 				t.Errorf("model %+v, want EX4200-48T stated over LLDP like the OS of its frame", d.Model)
 			}
+			if d.Vendor == nil || d.Vendor.Basis != "stated" || !strings.HasPrefix(d.Vendor.Value, "Juniper") {
+				t.Errorf("maker %+v, want Juniper stated by the same announcement as its model and OS", d.Vendor)
+			}
 			list, match := shown(e, id)
 			for _, l := range [][]string{list, match} { // the stated OS is a software line of its own
 				if len(l) != 2 || l[0] != "Junos OS" || l[1] != "openssh" {
@@ -346,5 +349,25 @@ func TestFingerprintNamedEsxiStaysAGuess(t *testing.T) {
 	}
 	if d.OS == nil || d.OS.Basis != "guess" {
 		t.Fatalf("OS %+v, want a guess", d.OS)
+	}
+}
+
+// A switch known only by its own LLDP announcement on its Juniper card: its maker is the one the statement names, stated, and the name
+// the other modules read (Names) is the name its page shows.
+func TestStatedMakerNamesTheDeviceAlike(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	announce(e, juniperMAC, "EX4200-48T", "JUNOS 15.1R7.9")
+	id := e.idByMAC(juniperMAC)
+	d, err := e.svc.Device(e.ctx(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Vendor == nil || d.Vendor.Basis != "stated" || !strings.HasPrefix(d.Vendor.Value, "Juniper") {
+		t.Errorf("maker %+v, want Juniper stated", d.Vendor)
+	}
+	names, err := e.svc.Names(e.ctx())
+	if err != nil || names[id] != d.Name() {
+		t.Errorf("name for other modules %q, page %q (%v)", names[id], d.Name(), err)
 	}
 }

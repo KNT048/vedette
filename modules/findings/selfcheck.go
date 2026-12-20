@@ -56,8 +56,8 @@ var invariants = []selfcheck.Invariant{
 	},
 }
 
-// fixTailSQL is the end of a stored fix_key that names the row's fix (FixKey).
-const fixTailSQL = `('|' || fix_kind || '|' || ifnull(fix_version, '') || CASE fix_channel WHEN 'public' THEN '' ELSE '|' || fix_channel END)`
+// fixTailSQL is the end of a stored fix_key that names the row's fix (FixKey: the version's ASCII letters folded, as SQLite's lower does).
+const fixTailSQL = `('|' || fix_kind || '|' || lower(ifnull(fix_version, '')) || CASE fix_channel WHEN 'public' THEN '' ELSE '|' || fix_channel END)`
 
 // catalogueInvariants hold between the findings and feeds' catalogue (and inventory's software lines): they read other modules'
 // tables, so they run on a box's whole database.

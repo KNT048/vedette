@@ -286,7 +286,11 @@ func auditAction(f Finding, e Event) (action, detail string) {
 	d := e.Detail
 	switch e.Kind {
 	case EvCreated:
-		return "findings.created", f.CVE + ": found, " + auditBasisWords(f.Basis)
+		detail = f.CVE + ": found, " + auditBasisWords(f.Basis)
+		if d.Note != "" { // why it opened now: a newer reading replaced a person's version of the line (INV-6d)
+			detail += ": " + d.Note
+		}
+		return "findings.created", detail
 	case EvHandled:
 		detail = f.CVE + ": " + resolutionWords(d.Resolution)
 		if d.AcceptedUntil != "" {
@@ -749,6 +753,12 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 		if whole != nil {
 			qm = *whole
 		}
+		// when the device was matched before this match: a person's value a newer reading replaced since is news to it (replacedNote)
+		before, err := lastChecked(ctx, tx, a.ID)
+		if err != nil {
+			return err
+		}
+		a.checkedBefore = before
 		// every match path ends here: the device was checked now, with what the whole match of it could read (a pass writes the device in two
 		// parts, each with the whole match's reading)
 		if err := noteChecked(ctx, tx, a, qm, now); err != nil {

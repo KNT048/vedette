@@ -84,6 +84,10 @@ type Software struct {
 	// Correction names the person's correction this row is ("it@acme.example corrected OpenSSH 10.2 (nmap) to OpenSSH 10.2p1 on
 	// 17 Nov 2026"), for the history of a finding it closes or reopens; "" otherwise.
 	Correction string
+	// Replaced is, on a line's row, the value a person had given the line that a newer reading replaced within the last 30 days
+	// (inventory INV-73); nil when none. A finding of the line that the first match after it opens or closes says so in its history
+	// (replacedNote).
+	Replaced *Replaced `json:",omitempty"`
 	// SetBy is, on a person's entry (Source "manual"), who entered the version: a finding a person's change of it closes is
 	// handled by that person, not by Vedette, and one it opens again names them; "" when not known or not a person's entry.
 	SetBy string
@@ -222,6 +226,9 @@ type Asset struct {
 	// memo keeps what is derived from the device's whole row list once while the list stays the same (deviceMemo); nil: derived at
 	// each use.
 	memo *deviceMemo
+	// checkedBefore is when the device was matched before this match (fnd_device_check, read in the write before it records this one);
+	// zero when never. A line's Replaced made after it is news to this match (replacedNote).
+	checkedBefore time.Time
 }
 
 // deviceMemo is what a device's rows give whatever CVE is read, kept for one use of an unchanged Asset: its architecture (deviceArch,

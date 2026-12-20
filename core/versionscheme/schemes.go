@@ -242,8 +242,11 @@ var Junos = register(&Scheme{
 	parse: junosParse,
 })
 
-// junosParse reads a Junos OS release or the start of a line.
+// junosParse reads a Junos OS release or the start of a line. Its label is Juniper's own spelling, letters in capitals ("20.4R3-S10",
+// "15.1X49-D200", "-EVO"), whoever wrote it in lower case (CISA's container, a device), so one release reads one way and makes one
+// fix step on a device.
 func junosParse(s string) (Version, bool) {
+	s = strings.ToUpper(s) // only digits, dots, hyphens and the letters R, F, S, X, D, EVO read below
 	if m := junosLine.FindStringSubmatch(s); m != nil {
 		x := ""
 		if m[3] != "" {

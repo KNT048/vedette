@@ -493,12 +493,13 @@ detail is in its doc comment.
   7.2.7", with Set a version and a hide button. A hidden note never shows again (`POST /inventory/devices/{id}/replaced/{rid}/dismiss`,
   audit `inventory.replaced_note_dismissed`, a second hide writes nothing); a person's new value on the line (an entry, a "not
   installed" mark, `settleLine`) or a new OS (`setOSTx`) ends the open notes there (`dismissed_at` without `dismissed_by`); a later
-  lapse of that new value is a new note. No notice or e-mail is sent for it. The matcher's input carries the note of a line on its
+  lapse of that new value is a new note. No notice or e-mail is sent for it; the next daily summary counts it once in one line
+  (`ReplacedSince`, notify INV-33). The matcher's input carries the note of a line on its
   effective reading (`MatchSoftware.Replaced`, hidden notes too, not one a new value ended), so the findings history of a finding the
   first match after the lapse opens or closes says why (findings INV-6d). The rows move with the device on a merge and with the line on
   a fold or split, and go with the device. `TestINV73_OneNotePerLapse`, `TestINV73_ASourceOnlyChangeHasNoNote`,
   `TestINV73_DismissedStaysGone`, `TestINV73_ASecondLapseAfterReEntryIsANewNote`, `TestINV73_ReplacedOSIsSaidAtTheOS`,
-  `TestINV73_AStatedOSIsToldOnceAtTheOS`.
+  `TestINV73_AStatedOSIsToldOnceAtTheOS`, `TestINV73_ReplacedSinceCountsEachLapseInItsSpan`.
 - **INV-58** A line's product and train are what the product catalogue of the running build says of what its sources sent. Each
   reading keeps the item its source sent (`inv_software_reading.item_*`); when a start finds another catalogue revision than the
   one the lines were identified under (`inv_catalogue_pass`), the job `catalogue-reidentify` identifies every reading again in the

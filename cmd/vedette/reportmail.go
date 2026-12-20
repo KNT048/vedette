@@ -214,7 +214,11 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 				if more := f.DeviceCount - len(f.Devices); more > 0 {
 					on += fmt.Sprintf(" and %s", reportPlural(more, "more device", "more devices"))
 				}
-				t.Rows = append(t.Rows, []string{reportStatus(f.Status), f.CVE + " · " + f.Product, on, reportFix(f.Fix, "")})
+				fix := reportFix(f.Fix, "")
+				if n := reports.FirstNote(f); n != "" { // Home's words: the CVE it comes first for is not known to be fixed by it, or another release line
+					fix += ". " + n
+				}
+				t.Rows = append(t.Rows, []string{reportStatus(f.Status), f.CVE + " · " + f.Product, on, fix})
 			}
 			sec.Tables = append(sec.Tables, t)
 		}

@@ -184,6 +184,36 @@ func (a reportsViews) Views(ctx context.Context) ([]reports.FindingView, error) 
 	return out, nil
 }
 
+// First is Home's "Fix first" for the report's "Do these first" (findings.Service.FirstSteps, the code Home's list is made by): the same
+// steps in the same order, each with its findings in Home's order and the own fix of those its release is not known to fix.
+func (a reportsViews) First(ctx context.Context, n int, keep func(deviceID string) bool) ([]reports.FirstStep, error) {
+	items, err := a.svc.FirstSteps(ctx, n, keep)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]reports.FirstStep, 0, len(items))
+	for _, it := range items {
+		b := it.Block
+		st := reports.FirstStep{DeviceID: it.Device.ID, LineChange: b.LineChange,
+			Fix: reports.Fix{Key: b.Fix.Key, Kind: b.Fix.Kind, Product: b.Fix.Product, Version: b.Fix.Version, Ref: b.Fix.Ref, URL: b.Fix.URL, Channel: b.Fix.Channel}}
+		if b.Software != nil {
+			st.Product = b.Software.Name
+			if b.Software.Version != nil {
+				st.Version = *b.Software.Version
+			}
+		}
+		for _, f := range b.Findings {
+			sf := reports.StepFinding{ID: f.ID}
+			if r := f.RestFix; r != nil {
+				sf.Rest = &reports.Fix{Key: r.Key, Kind: r.Kind, Product: r.Product, Version: r.Version, Ref: r.Ref, URL: r.URL, Channel: r.Channel}
+			}
+			st.Findings = append(st.Findings, sf)
+		}
+		out = append(out, st)
+	}
+	return out, nil
+}
+
 // listedFix is the fix the Findings lists name for an open finding (its block's combined release and kind: a block combines the fixes
 // of one family, so an update to a build and the cumulative update to a later build are one OS update), keeping the product and
 // advisory of the finding's own fix.

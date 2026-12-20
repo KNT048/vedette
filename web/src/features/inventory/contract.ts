@@ -6,7 +6,10 @@ import { defineEndpoints } from '@/lib/contract'
 import { BEHAVIOUR_KINDS, TYPE_IDS } from '@/lib/deviceTypes'
 import { withOutcome } from '@/lib/outcome'
 
-export const ObsSource = z.enum(['manual', 'declared', 'agent', 'snmp', 'nmap', 'passive', 'scan'])
+/** Where a value came from; ask = the box's own firmware read of the device (a printer's IPP attributes, a UPnP description). Every value
+ *  the database accepts for an observation is here (modules/inventory TestObsSource_TheAPIEnumHoldsEverySourceTheDatabaseKeeps), and each has its
+ *  label in common.json `source` (SourceBadge's type). */
+export const ObsSource = z.enum(['manual', 'declared', 'agent', 'snmp', 'nmap', 'passive', 'scan', 'ask'])
 /** Device type: one of content/devicetypes/types.json, grouped in categories; the 13 types of before keep their ids. */
 export const AssetKind = z.enum(TYPE_IDS).describe('Device type (content/devicetypes/types.json)')
 /** The 13 kinds behaviour is keyed on (fragile defaults, never-touch gateways, …); every device type acts as one of them. */

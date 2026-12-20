@@ -175,7 +175,8 @@ type StatusCount struct {
 	N      int    `json:"n"`
 }
 
-// FirstThing is one of the three things to do first: one CVE on one product, most urgent first.
+// FirstThing is one of the three things to do first: Home's step (one device's update of one software line, findings.FirstSteps), in
+// Home's order; CVE is its most urgent finding's, the reason it comes this early.
 type FirstThing struct {
 	Status       string       `json:"status"`
 	CVE          string       `json:"cve"`
@@ -186,6 +187,11 @@ type FirstThing struct {
 	Devices      []DeviceRef  `json:"devices"`
 	DeviceCount  int          `json:"device_count"`
 	FindingCount int          `json:"finding_count"`
+	// CauseFix is the CVE's own fix when Fix (the step Home names) is not known to fix it: the row says both. Version is the version
+	// the line runs, LineChange that Fix is on another release line than it. All absent in documents sent before they existed.
+	CauseFix   *Fix    `json:"cause_fix,omitempty"`
+	Version    *string `json:"version,omitempty"`
+	LineChange bool    `json:"line_change,omitempty"`
 }
 
 // ReportSummary is section 1.

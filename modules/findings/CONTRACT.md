@@ -528,7 +528,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   ranges name that clears every CVE it lists on that line, and splits when no such release clears them all (`blocktarget.go`,
   `TestBlockTarget_Count_TargetsThatLeaveAListedCVEOpen`). In a vendor's notation a release also clears a CVE the matcher would not match on it for being past every release its rows list, even on a train they never name (`pastEverySpan`, with the guards the matcher keeps for it, `pastGuards`, asked for the step's release; every row must read and state a fix), so a line fixed in several trains gets the one release that clears the most (`TestOneStep_ALineFixedInSeveralTrainsGetsTheReleaseThatClearsThemAll`, `TestOneStep_AReleaseInsideACVEsRowsDoesNotClearIt`). Every (device, software line) is listed in exactly one step, its main block
   (`assignSteps`: a versioned package fix, else a versioned release, else no fix; then the most findings with every status), in By
-  device, By fix and Home alike (`TestOneStep_Count_LinesInSeveralSteps`); the line's other blocks are the step's rest, said on its row
+  device, By fix and Home alike (`TestOneStep_Count_LinesInSeveralSteps`), and the report's "Do these first" is Home's list (`FirstSteps`,
+  `firstBlocks` with the devices the report covers, `TestFirstSteps_HomesFixFirstForTheDevicesKept`); the line's other blocks are the step's rest, said on its row
   (`FixDevice.rest`, `FixBlock.rest`, `CveRow.rest_fix`) and never closed by the step's handle, which closes its own block only. A release in a vendor's
   notation (ESXi's "8.0 U3d (build 24585383)", DSM's "7.2.1-69057 Update 6") is ordered by the product's version scheme and judged
   with the vendor's rows, so one line names one release (`TestCumulativeTarget_Count_LinesWithSeveralUpdatesOfOneProduct`). A block is
@@ -2211,7 +2212,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   for every reason but `shared_hardware` and `nvd_may_cover`, which it only states; the device's list offers it at once only for
   `unverified`, `same_series` and `nvd_unread`, never for a finding exploited, under attack or with a public exploit, and its request (`exclude_exploited`)
   leaves out, when written, a finding that is exploited by then (`exploited` in the answer). A person's handling, never a proof
-  (INV-16p). A close that rests on a vendor row set aside for the model says so in its note. A device that
+  (INV-16p). A close that rests on a vendor row set aside for the model says so in its note. A third party's rows add versions, never
+  hardware: when every affected row of the product's CNA names the hardware it holds on, as the vendor's whole word (`Complete`), an
+  ADP's affected row of that product that names none is read as one of those rows, of that hardware, on a device whose model is other
+  hardware than all of it (`cnaHardware`: CISA's rows of CVE-2024-30410 beside Juniper's EX4300 rows no longer open it on an EX4200 as
+  rows for every device); on hardware the CNA names, where a CNA row names none, or where the CNA has no row of the product, nothing
+  changes, and NVD's rows are never narrowed (`TestMatchAsset_ADPRowsInheritTheCNAsHardware`). A device that
   stops answering SNMP for longer than `SNMPFresh` has these findings open again. The limits of this rule (a Virtual Chassis whose
   description names its master only, a vendor list that leaves hardware out) are recorded with the decision.
   `TestTrustedModel_OnlyTheDevicesOwnSNMPAnswer`, `TestHardwareMayBe_NVDsNamesAgainstTheModel`,

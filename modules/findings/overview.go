@@ -529,7 +529,7 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 		return nil, err
 	}
 	o.PublicReview = len(ps.weak())
-	if o.First, err = s.firstBlocks(ctx, gs); err != nil {
+	if o.First, err = s.firstBlocks(ctx, gs, FirstTop, nil); err != nil {
 		return nil, err
 	}
 	if o.Trend, err = s.trend(ctx, now, ignored); err != nil {
@@ -788,8 +788,26 @@ func (s *Service) heldCounts(ctx context.Context) ([]HeldCount, error) {
 	return out, nil
 }
 
-// firstBlocks is "Fix first": the FirstTop most urgent fix blocks across devices, then those with the most findings.
-func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup) ([]FirstItem, error) {
+// FirstSteps is Home's "Fix first" for another reader of it, the periodic report's "Do these first": the n most urgent steps of the
+// devices keep accepts (nil: every device), in Home's order and with Home's blocks (each step's cause, its rest and the CVE rows
+// most urgent first), made by the code that makes Home's list, so the two never name another fix or order for the same findings. The
+// public targets' steps are in with a read of the public issues in ctx (WithPublic), as Home counts them.
+func (s *Service) FirstSteps(ctx context.Context, n int, keep func(asset string) bool) ([]FirstItem, error) {
+	var out []FirstItem
+	err := s.readTx(ctx, func(ctx context.Context) error {
+		gs, err := s.lineGroups(ctx, ListFilter{})
+		if err != nil {
+			return err
+		}
+		out, err = s.firstBlocks(ctx, gs, n, keep)
+		return err
+	})
+	return out, err
+}
+
+// firstBlocks is "Fix first": the n most urgent steps (one per device and software line, assignSteps) of the devices keep accepts
+// (nil: every device), then those that clear the most findings. A step is as urgent as its most urgent finding, its rest's too.
+func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup, n int, keep func(asset string) bool) ([]FirstItem, error) {
 	type bk struct{ asset, software, key string }
 	type agg struct {
 		k          bk
@@ -797,6 +815,9 @@ func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup) ([]FirstItem,
 	}
 	byKey := map[bk]*agg{}
 	for _, g := range gs {
+		if keep != nil && !keep(g.Asset) {
+			continue
+		}
 		k := bk{g.Asset, g.Software, g.Step}
 		a := byKey[k]
 		if a == nil {
@@ -816,7 +837,7 @@ func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup) ([]FirstItem,
 		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(reachable(a.k.asset), reachable(b.k.asset)), cmp.Compare(b.n, a.n),
 			cmp.Compare(a.k.asset, b.k.asset), cmp.Compare(a.k.key, b.k.key))
 	})
-	all = all[:min(len(all), FirstTop)]
+	all = all[:min(len(all), max(n, 0))]
 	assets := map[string]bool{}
 	for _, a := range all {
 		assets[a.k.asset] = true

@@ -16,6 +16,8 @@
   are replayed from those events (`historyOf`): a new state-changing event kind, or a handled event that no longer carries
   `from_version`/`to_version`/`note`, changes the report without an error.
 - `findings.Views` leaving out ignored devices is what keeps them out of the report.
+- "Do these first" reads `findings.Service.FirstSteps` (Home's Fix first: `firstBlocks`, `assignSteps`, a block's `rest` and
+  `line_change`): a change of Home's order or steps changes the report's first three the same way.
 - The reasons line reads `findings.Service.View` per listed finding (open, layers 1 to 4, at most 100 per list).
 
 ## Modifying: `exposure.Service.Tree/Services/Issues`

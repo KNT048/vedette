@@ -117,6 +117,56 @@ func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, 
 	return scheme, spans, origin, p, st
 }
 
+// cnaHardware is v's vendor rows (rows) as the matcher reads them for a device of this model: a third party's rows add versions, never
+// hardware. When the CNA's affected rows of product p all name the hardware they hold on, and say so as the vendor's whole word
+// (Complete: Juniper's own record of CVE-2024-30410, every row EX4300), an ADP's affected row of p that names no hardware (CISA's rows
+// of the same CVE) holds on that hardware too: it is read as one of the CNA's rows of that hardware. Only where the model is other
+// hardware than all of it (otherHardware), on a device's own firmware (deviceFirmware): the row then joins the CNA's rows of other
+// hardware (statements.elsewhere: the "only on other hardware" note, or the closing gate's proof on a model the device states over
+// SNMP) instead of opening the finding as a row for every device. On hardware the CNA names, where a CNA row names none, or where the
+// CNA has no row of p, nothing changes: a wrong match is cheaper than a missed one, and NVD's rows are never narrowed by hardware
+// (otherHardwareOverNVD). rows is returned as it is when nothing changes, else a copy (a cached entry's slice is shared).
+func cnaHardware(model string, p productid.Product, rows []SchemedRange) []SchemedRange {
+	of := func(r SchemedRange) bool {
+		return r.Product == p.Key && r.Scheme != nil && r.Scheme.Name == p.Scheme && !r.Unaffected
+	}
+	var hw []string
+	told, adp := false, false
+	for _, r := range rows {
+		if !of(r) {
+			continue
+		}
+		switch r.Origin {
+		case RangeCNA:
+			if len(r.Platforms) == 0 || !r.Unread && (!r.ModelOnly || !r.Complete) {
+				return rows // a CNA row for every device, or a limit that is not the vendor's whole word
+			}
+			told = told || !r.Unread
+			for _, h := range r.Platforms {
+				if !slices.Contains(hw, h) {
+					hw = append(hw, h)
+				}
+			}
+		case RangeADP:
+			adp = adp || len(r.Platforms) == 0
+		}
+	}
+	if !told || !adp || !deviceFirmware(p) || !otherHardware(model, hw) {
+		return rows
+	}
+	out := slices.Clone(rows)
+	for i, r := range out {
+		if !of(r) || r.Origin != RangeADP || len(r.Platforms) > 0 {
+			continue
+		}
+		out[i].Platforms = slices.Clone(hw)
+		if !r.Unread { // a row that reads: one of the CNA's complete model-limited rows (an unread one keeps being unread, of that hardware)
+			out[i].ModelOnly, out[i].Complete = true, true
+		}
+	}
+	return out
+}
+
 // vendorRowsOf is vendorRows with the row each span was read from (an NVD exact release read as its train: a row of v's origin).
 func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, []versionscheme.Span, []SchemedRange, string, productid.Product, statements) {
 	if len(v.Schemed) == 0 && len(v.Affected) == 0 || in.pkgBuilt() || distroBuilt(in) && linuxDistro(cmpOr(a.OS, in.osName)) != "" {
@@ -134,7 +184,7 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 	var scheme *versionscheme.Scheme
 	st := statements{modelsTold: true}
 	origin := ""
-	for _, r := range v.Schemed {
+	for _, r := range cnaHardware(a.Model, p, v.Schemed) {
 		if r.Product != p.Key || r.Scheme == nil || r.Scheme.Name != p.Scheme {
 			continue
 		}

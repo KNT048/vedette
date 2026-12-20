@@ -103,6 +103,10 @@ var coverageSources = []string{"sensor-passive", "sensor-active", "agent-intake"
 // detectionModules are the modules whose detections become incidents.
 var detectionModules = []string{"honeypot", "logs", "sensor-passive", "ids"}
 
+// firstAsked is how many of Home's steps the document reads for its MaxFirst: a step whose findings the period does not list as open
+// (opened after the period's end) is left out, so a few more are read.
+const firstAsked = 2 * MaxFirst
+
 // Document is GET /reports/document: the report of the current period, made now with the saved definition (INV-1). Each section
 // reads its own source; a source that cannot be read fails the document rather than show a section that is not true.
 func (s *Service) Document(ctx context.Context) (Document, error) {
@@ -128,6 +132,18 @@ func (s *Service) document(ctx context.Context, def Definition) (Document, error
 		ctx := s.cfg.Views.Read(ctx) // one read of the findings for the document: its rows and their reasons
 		if in.findings, err = s.cfg.Views.Views(ctx); err != nil {
 			return Document{}, fmt.Errorf("reports: reading findings: %w", err)
+		}
+		if sec.Summary {
+			// Home's "Fix first" of the devices the report covers: "Do these first" is Home's advice, in Home's order
+			covered := map[string]bool{}
+			for _, f := range in.findings {
+				if f.Handled == nil && (def.Options.IncludeNotAdded || f.Device.Added) {
+					covered[f.Device.ID] = true
+				}
+			}
+			if in.first, err = s.cfg.Views.First(ctx, firstAsked, func(id string) bool { return covered[id] }); err != nil {
+				return Document{}, fmt.Errorf("reports: reading the fixes to do first: %w", err)
+			}
 		}
 		// the day the box began keeping findings, as Home's trend reads it: a period that starts before it counts everything as new
 		if since, err := s.cfg.DB.ModuleSince(ctx, "findings"); err == nil {

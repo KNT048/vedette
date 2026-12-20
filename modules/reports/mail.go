@@ -152,7 +152,48 @@ func firstLine(f FirstThing) string {
 	if fix != "" {
 		fix += ChannelNote(f.Fix.Channel)
 	}
-	return fmt.Sprintf("%s: %s in %s%s%s", statusLabels[f.Status], f.CVE, f.Product, where, fix)
+	line := fmt.Sprintf("%s: %s in %s%s%s", statusLabels[f.Status], f.CVE, f.Product, where, fix)
+	if n := FirstNote(f); n != "" {
+		line += ". " + n
+	}
+	return line
+}
+
+// FirstNote is what a thing to do first says besides its fix, as Home's headline says it: that the update is not known to fix the
+// CVE it comes first for, and what that CVE needs (its own fix, often on the release line the device runs); that the update is on
+// another release line than the one installed. "" when neither.
+func FirstNote(f FirstThing) string {
+	var parts []string
+	if c := f.CauseFix; c != nil {
+		parts = append(parts, fmt.Sprintf("It is not known to fix %s, the reason it comes first: %s.", f.CVE, causeNeed(f.Fix, *c)))
+	}
+	if f.LineChange && f.Fix.Version != nil && f.Version != nil {
+		parts = append(parts, fmt.Sprintf("%s is on another release line than %s: check that this device can run it. If it cannot, protect it another way or plan to replace it.",
+			*f.Fix.Version, *f.Version))
+	}
+	return strings.Join(parts, " ")
+}
+
+// causeNeed is what a CVE needs when the step's release is not known to fix it, in the words of the findings pages (findings.json
+// byFix.need): its own release, an upstream release only, no fixed release named, no fix yet, no fix ever.
+func causeNeed(step, own Fix) string {
+	version := ""
+	if own.Version != nil {
+		version = *own.Version + ChannelNote(own.Channel)
+	}
+	switch {
+	case own.Kind == "none_yet":
+		return "it has no fix yet"
+	case own.Kind == "end_of_life":
+		return "the product is at its end of life: no fix will come"
+	case version == "" && own.Kind == "distro_update":
+		return "it has no fixed package yet"
+	case version == "":
+		return "no fixed release is named for it (see the vendor advisory)"
+	case (step.Kind == "distro_update" || step.Kind == "restart") && own.Kind != "distro_update" && own.Kind != "restart":
+		return fmt.Sprintf("it has only an upstream fix (%s), no fixed package", version)
+	}
+	return "it is fixed in " + version
 }
 
 // digest is the email of a document: what to do first, what was handled with who and how, and the figures, with the path of the

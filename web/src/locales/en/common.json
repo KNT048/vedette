@@ -280,6 +280,7 @@
     "nmap": "Network scan",
     "passive": "Listening",
     "scan": "Safe check",
+    "ask": "Firmware read",
     "kev": "CISA KEV",
     "catalogue": "NVD vulnerability data",
     "ubuntu-security": "Ubuntu security data",

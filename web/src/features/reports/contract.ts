@@ -174,7 +174,10 @@ export const ReportSummary = z.object({
   first: z.array(z.object({
     status: OpenStatus, cve: z.string(), finding_id: z.string().describe('Its most urgent finding'), product: z.string().max(200),
     severity: CveSeverity.nullable(), fix: Fix, devices: z.array(DeviceRef).max(3), device_count: z.number().int(), finding_count: z.number().int(),
-  })).max(3).describe('The three things to do first, most urgent first'),
+    cause_fix: Fix.optional().describe('The own fix of cve when fix (the step Home names for the line) is not known to fix it: the row says both; absent otherwise and in reports sent before it existed'),
+    version: z.string().optional().describe('The version the software line runs; absent when none and in reports sent before it existed'),
+    line_change: z.boolean().optional().describe('fix is on another release line than version: the device may not run it; absent when not'),
+  })).max(3).describe('The three things to do first: Home\'s Fix first (one device\'s update of one software line each), in Home\'s order, for the devices the report covers'),
 })
 export const ReportHandled = z.object({
   totals: z.array(z.object({ resolution: HandledStatus, via: Via, n: z.number().int() })).describe('Handled in the period by resolution'),

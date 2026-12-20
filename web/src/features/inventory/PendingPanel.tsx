@@ -103,8 +103,10 @@ function SeenBriefly({ items, sameAs, open, onToggle }: { items: DeviceRow[]; sa
 /** S-INV-3, #849 "To review": devices found by a scan or by listening and not approved yet; approve, ignore or remove. Under them the
  *  collapsed Seen briefly group (`seen`). The switch "notify me about new devices". `items` is the
  *  list after the search; `total` before it. */
-export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailable, search, filtered, onClear, none, sameAs }: {
-  items: DeviceRow[]; seen?: DeviceRow[]; total: number; notifyNew: boolean; notifyAvailable: boolean; search?: ReactNode; filtered?: boolean; onClear?: () => void
+export function PendingPanel({ items, seen = [], seenTotal = seen.length, total, notifyNew, notifyAvailable, search, filtered, onClear, none, sameAs }: {
+  items: DeviceRow[]; seen?: DeviceRow[]; total: number
+  /** The Seen briefly devices before the search, as `total` counts the others: the header counts both the same way. */
+  seenTotal?: number; notifyNew: boolean; notifyAvailable: boolean; search?: ReactNode; filtered?: boolean; onClear?: () => void
   /** What an empty filtered list says instead of "No devices match." (the search's software answer not in yet, or failed). */
   none?: ReactNode
   /** The names of the devices each row may be the same machine as (GET /inventory/possible-same). */
@@ -140,7 +142,7 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
         </>
       }>
         <span id="pending-title">{total ? t('pending.title', { count: total }) : t('pending.titleNone')}</span>
-        {seen.length ? <> · <TextAction onClick={showSeen}>{t('pending.seenCount', { count: seen.length })}</TextAction></> : null}
+        {seenTotal ? <> · <TextAction onClick={showSeen}>{t('pending.seenCount', { count: seenTotal })}</TextAction></> : null}
         <InfoTip topic={t('tabs.review')}><p>{t('pending.description')} {t('pending.choiceHint')}</p><p>{t('pending.descriptionInfo')}</p></InfoTip>
       </ListSummary>
       <Dialog open={confirmAll} onOpenChange={setConfirmAll}>

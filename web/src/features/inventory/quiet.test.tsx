@@ -63,6 +63,17 @@ describe('private (randomised) MAC addresses', () => {
     expect(within(seen).getByRole('link', { name: /Johns-iPhone/ })).toBeVisible()
   })
 
+  it('the Not added header counts both numbers before the search, as the new devices count is', async () => {
+    renderApp('/devices?tab=review', { role: 'admin' })
+    const seen = await screen.findByTestId('seen-briefly', undefined, T)
+    const n = Number(/^Seen briefly: (\d+) devices/.exec(seen.textContent ?? '')?.[1])
+    const header = screen.getByRole('button', { name: `${n} seen briefly` }).parentElement!
+    const pending = /(\d+) new devices? not added/.exec(header.textContent ?? '')?.[1]
+    await userEvent.type(screen.getByRole('combobox', { name: /search/i }), 'winlab01')
+    expect(await screen.findByRole('button', { name: `${n} seen briefly` })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `${n} seen briefly` }).parentElement).toHaveTextContent(`${pending} new devices not added`)
+  })
+
   it('the device page says plainly that the address is private', async () => {
     renderApp('/devices/a-q1', { role: 'admin' })
     expect(await screen.findByTestId('private-mac-note', undefined, T)).toHaveTextContent('private (randomised) MAC address')

@@ -27,6 +27,8 @@ func TestStatusErr_AContentRefusalIsTheRequestsNotTheKeys(t *testing.T) {
 		{"a web filter's plain text", 403, `request blocked by the gateway's safety filter`, ErrAuth},
 		{"a key flagged for abuse", 403, `{"error":{"message":"This key was flagged for abuse"}}`, ErrAuth},
 		{"a plain text 400", 400, `content filter`, ErrRequest},
+		{"a flagged keyword is no key", 403, `{"error":{"message":"Your prompt contains a flagged keyword"}}`, ErrContentRefused},
+		{"a context length in tokens", 400, `{"error":{"message":"This model's maximum context length is 128000 tokens.","code":"context_length_exceeded"}}`, ErrRequest},
 		{"403 about the key", 403, `{"error":{"type":"permission_error","message":"Your API key does not have permission to use the specified resource."}}`, ErrAuth},
 		{"403 account flagged", 403, `{"error":{"message":"Your account was flagged for abuse"}}`, ErrAuth},
 		{"401", 401, `{"error":{"message":"invalid x-api-key"}}`, ErrAuth},
@@ -62,5 +64,31 @@ func TestComplete_AModerationFlagIsAContentRefusal(t *testing.T) {
 		if !errors.Is(err, ErrContentRefused) || errors.Is(err, ErrAuth) || !errors.As(err, &pe) || pe.Status != 403 {
 			t.Errorf("%s: %v, want a content refusal with HTTP 403", style, err)
 		}
+	}
+}
+
+// A 403 that names the account, the key, the project, a permission, the access or a place is the account's (whole words, any case);
+// one that names none of them may be a refusal of the content. Only a JSON error is the provider's word.
+func TestNamesAccount(t *testing.T) {
+	t.Parallel()
+	for msg, want := range map[string]bool{
+		"Your API key does not have permission to use the specified resource.":               true,
+		"Project `proj_abc` does not have access to model `gpt-4o`":                          true,
+		"Generative Language API has not been used in project 123 before or it is disabled.": true,
+		"User location is not supported for the API use: country not allowed":                true,
+		"Your organization must be verified":                                                 true,
+		"request denied":                                                                     false,
+		"Your prompt contains a flagged keyword":                                             false,
+		"Forbidden":                                                                          false,
+	} {
+		if got := NamesAccount(msg); got != want {
+			t.Errorf("%q: %v, want %v", msg, got, want)
+		}
+	}
+	if e := statusErr(403, []byte(`<html>Forbidden</html>`), Secret{}); !e.NotJSON {
+		t.Errorf("a page: %+v, want NotJSON", e)
+	}
+	if e := statusErr(403, []byte(`{"error":{"message":"Forbidden"}}`), Secret{}); e.NotJSON {
+		t.Errorf("a JSON error: %+v, want the provider's word", e)
 	}
 }

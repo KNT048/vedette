@@ -619,4 +619,26 @@ func TestAskAnAnswerWithoutAVersionIsNotNotAnswering(t *testing.T) {
 			t.Errorf("%s: %+v, want %s with a next read", o, f, want)
 		}
 	}
+	// while the next day's questions are with the worker, each row keeps its state (grey stays grey, red stays red)
+	var during []sa.AskFact
+	e.rd.during = func() {
+		for i := range outcomes {
+			f, _ := e.svc.AskOf(e.ctx(), printer(i).ID)
+			during = append(during, f)
+		}
+	}
+	e.tick(24*time.Hour + time.Minute)
+	e.round()
+	if len(during) != len(outcomes) {
+		t.Fatalf("%d rows read during the questions", len(during))
+	}
+	for i, o := range outcomes {
+		want := "no_version"
+		if o == sensorlink.IPPTimeout || o == sensorlink.IPPRefused || o == sensorlink.IPPError {
+			want = "not_answering"
+		}
+		if f := during[i]; f.State != want || !f.NextAt.IsZero() {
+			t.Errorf("%s during the next question: %+v, want %s with no next time", o, f, want)
+		}
+	}
 }

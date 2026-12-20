@@ -227,6 +227,9 @@ type Error struct {
 	Category string
 	// Usage is what the provider reported for a call that produced no answer (a refusal); zero otherwise.
 	Usage Usage
+	// NotJSON: the error answer was no JSON error ({"error": ...}) but a page or a text, most often of something in front of the
+	// provider (a gateway, a web filter): its words are not the provider's word on the request.
+	NotJSON bool
 	// Started: the provider had begun its answer (a 2xx status) when the call failed (a stream closed or a connection broken
 	// mid-answer): the tokens may be billed whatever Kind says, unlike a refusal before any answer.
 	Started bool

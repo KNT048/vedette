@@ -30,8 +30,9 @@ import (
 //     answer the caller lost is never taken for one it holds;
 //   - a call the box did not send (a budget, a share, the fuse, the box stopping) gives the claim back: it costs the question nothing;
 //   - a provider that refused before any answer (unreachable, overloaded, a key it does not accept) gives the claim back and holds the
-//     job (askHoldSteps, kept in ai_setting): it is the provider's state, not the question's; only a hold a 403 set (a refusal a
-//     provider may send for the content) is the questions' when the same questions get a 403 again by the first call after the step
+//     job (askHoldSteps, kept in ai_setting): it is the provider's state, not the question's; only a hold a 403 set whose message
+//     names no account, key or project (a refusal a provider may send for the content, forbiddenOnly) is the questions' when the same
+//     questions get such a 403 again by the first call after the step
 //     (askHoldRec.Claim, Cause): a batch is asked again item by item at once, an item alone is a refusal of its request, so one
 //     question can never hold the job for good;
 //   - a provider that refused the request itself (a 4xx other than a key or rate problem: a schema or a parameter it does not take, its
@@ -749,7 +750,7 @@ type askOutcome struct {
 	profile  string
 	activity string
 	resume   string // askAnswered: the layer a research still has to run
-	// cause is, for askHold, holdForbidden when every refusal was a 403 the client read as the key's (ErrAuth): the one hold a
+	// cause is, for askHold, holdForbidden when every refusal was a 403 that names nothing of the account (forbiddenOnly): the one hold a
 	// provider's refusal of the content can hide behind (a moderation the client does not know). Empty for any other cause.
 	cause string
 }
@@ -757,8 +758,12 @@ type askOutcome struct {
 // holdForbidden is the cause of a hold set by HTTP 403 refusals only (askOutcome.cause, askHoldRec.Cause).
 const holdForbidden = "forbidden"
 
-// forbiddenOnly says every attempt that was sent ended in a 403 the client read as the key's (ErrAuth) before any answer: not a
-// network, server, rate, 401, payment or account-words refusal, which are the provider's state whatever the questions.
+// forbiddenOnly says every attempt that was sent ended, before any answer, in a 403 the client read as the key's (ErrAuth) whose message
+// is the provider's own JSON error and names nothing of the account, the key, the project, a permission, the access or a place
+// (provider.NamesAccount): a refusal that could be of the content. A network, server, rate, 401 or payment refusal, a 403 that names
+// the account ("Your API key does not have permission ...", "Project ... does not have access to model ...", "... API ... is disabled")
+// and a 403 page or text of a gateway or web filter in front of the provider (the box's address blocked) are the provider's state
+// whatever the questions.
 func forbiddenOnly(res CallResult) bool {
 	sent := 0
 	for _, a := range res.Attempts {
@@ -767,7 +772,8 @@ func forbiddenOnly(res CallResult) bool {
 		}
 		sent++
 		var pe *provider.Error
-		if !errors.As(a.Err, &pe) || !errors.Is(a.Err, provider.ErrAuth) || pe.Status != http.StatusForbidden || pe.Started {
+		if !errors.As(a.Err, &pe) || !errors.Is(a.Err, provider.ErrAuth) || pe.Status != http.StatusForbidden || pe.Started || pe.NotJSON ||
+			provider.NamesAccount(pe.Message) {
 			return false
 		}
 	}
@@ -874,8 +880,9 @@ func (s *Service) settle(ctx context.Context, tx *sql.Tx, cl *askClaim, job Job,
 			// of such a batch, is the questions' own (a refusal of their content the provider answers with 403 and words in no way
 			// the client knows): it does not hold the job again, or the same question would be sent first after every step and the
 			// job's background calls would stop for good. A batch is split, an item alone is a refused request (the request ladder).
-			// Every other hold (unreachable, a server error, a rate limit, 401, payment, account words) is the provider's state and
-			// holds the job step after step whatever the questions: none of them ever makes a question fail.
+			// Every other hold (unreachable, a server error, a rate limit, 401, payment, account words at any status, a 403 that names
+			// the account, the key or the project, a gateway's 403 page) is the provider's state and holds the job step after step
+			// whatever the questions: none of them ever makes a question fail.
 			if o.v == askHold && o.cause == holdForbidden && (cl.splitOut() ||
 				had && h.Cause == holdForbidden && h.Claim != "" && h.Claim == cl.print() && !now.Before(h.Until)) {
 				o.v, o.fail, split = askFree, failRequest, len(cl.as) > 1

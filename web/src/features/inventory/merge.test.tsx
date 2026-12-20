@@ -34,7 +34,7 @@ beforeEach(() => {
 const side = (p: Partial<MergeSide> & { id: string }): MergeSide => ({
   name: p.id, approved: true, ignored: false, agent: false, addresses: [], software: 0, open_ports: 0, findings: 0, risk: null, last_seen: ago(1), ...p,
 })
-const addr = (ip: string, more: Partial<{ main: boolean; agent: boolean; mac: string }> = {}) => ({ ip, mac: more.mac ?? null, main: !!more.main, source: 'passive', first_seen: ago(3), last_seen: ago(1), agent: !!more.agent })
+const addr = (ip: string, more: Partial<{ main: boolean; agent: boolean; mac: string }> = {}) => ({ ip, mac: more.mac ?? null, main: !!more.main, source: 'passive' as const, first_seen: ago(3), last_seen: ago(1), agent: !!more.agent })
 
 describe('merge logic', () => {
   it('keeps the agent\'s device, then the approved, watched, named one, then the one with the most findings', () => {

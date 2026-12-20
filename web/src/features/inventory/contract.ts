@@ -6,7 +6,10 @@ import { defineEndpoints } from '@/lib/contract'
 import { BEHAVIOUR_KINDS, TYPE_IDS } from '@/lib/deviceTypes'
 import { withOutcome } from '@/lib/outcome'
 
-export const ObsSource = z.enum(['manual', 'declared', 'agent', 'snmp', 'nmap', 'passive', 'scan'])
+/** Where a value came from; ask = the box's own firmware read of the device (a printer's IPP attributes, a UPnP description). Every value
+ *  the database accepts for an observation is here (modules/inventory TestObsSource_TheAPIEnumHoldsEverySourceTheDatabaseKeeps), and each has its
+ *  label in common.json `source` (SourceBadge's type). */
+export const ObsSource = z.enum(['manual', 'declared', 'agent', 'snmp', 'nmap', 'passive', 'scan', 'ask'])
 /** Device type: one of content/devicetypes/types.json, grouped in categories; the 13 types of before keep their ids. */
 export const AssetKind = z.enum(TYPE_IDS).describe('Device type (content/devicetypes/types.json)')
 /** The 13 kinds behaviour is keyed on (fragile defaults, never-touch gateways, …); every device type acts as one of them. */
@@ -284,7 +287,7 @@ export const SameRef = PossibleSame.omit({ why: true, ignored: true, reason: tru
 export const DeviceAddress = z.object({
   ip: z.string().nullable(), mac: z.string().nullable(),
   main: z.boolean().describe('The main address: the one lists show and every scan and read of the device goes to. Exactly one when the device has any address'),
-  source: z.string().describe('What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan, agent, snmp), manual for the address a person typed, merge for one a person\'s merge brought that nothing has seen since'),
+  source: z.enum([...ObsSource.options, 'merge']).describe('What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan, agent, snmp), manual for the address a person typed, merge for one a person\'s merge brought that nothing has seen since'),
   first_seen: dt, last_seen: dt,
   agent: z.boolean().describe('The address the device\'s agent reports from (an osquery node bound to the device, a Wazuh agent): it cannot be split off (409 agent_address), the agent\'s machine keeps it. Offer Split off on the other addresses only'),
 })

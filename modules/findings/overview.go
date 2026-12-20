@@ -529,7 +529,7 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 		return nil, err
 	}
 	o.PublicReview = len(ps.weak())
-	if o.First, err = s.firstBlocks(ctx, gs); err != nil {
+	if o.First, err = s.firstBlocks(ctx, gs, FirstTop, nil, nil); err != nil {
 		return nil, err
 	}
 	if o.Trend, err = s.trend(ctx, now, ignored); err != nil {
@@ -788,8 +788,29 @@ func (s *Service) heldCounts(ctx context.Context) ([]HeldCount, error) {
 	return out, nil
 }
 
-// firstBlocks is "Fix first": the FirstTop most urgent fix blocks across devices, then those with the most findings.
-func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup) ([]FirstItem, error) {
+// FirstSteps is Home's "Fix first" for another reader of it, the periodic report's "Do these first": the n most urgent steps of the
+// devices keep accepts (nil: every device) that hold a finding open accepts (nil: any), in Home's order and with Home's blocks (each
+// step's cause, its rest and the CVE rows most urgent first), made by the code that makes Home's list, so the two never name another
+// fix or order for the same findings. The filters apply before the n are counted: a step left out makes room for the next. The
+// public targets' steps are in with a read of the public issues in ctx (WithPublic), as Home counts them.
+func (s *Service) FirstSteps(ctx context.Context, n int, keep, open func(id string) bool) ([]FirstItem, error) {
+	var out []FirstItem
+	err := s.readTx(ctx, func(ctx context.Context) error {
+		gs, err := s.lineGroups(ctx, ListFilter{})
+		if err != nil {
+			return err
+		}
+		out, err = s.firstBlocks(ctx, gs, n, keep, open)
+		return err
+	})
+	return out, err
+}
+
+// firstBlocks is "Fix first": the n most urgent steps (one per device and software line, assignSteps) of the devices keep accepts
+// (nil: every device), then those that clear the most findings; with open set, only steps that hold a finding it accepts count.
+// A step is as urgent as its most urgent finding, its rest's too. The blocks are built a batch of steps at a time, so a filter that
+// leaves many out reads further down the order and no more than that.
+func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup, n int, keep, open func(id string) bool) ([]FirstItem, error) {
 	type bk struct{ asset, software, key string }
 	type agg struct {
 		k          bk
@@ -797,6 +818,9 @@ func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup) ([]FirstItem,
 	}
 	byKey := map[bk]*agg{}
 	for _, g := range gs {
+		if keep != nil && !keep(g.Asset) {
+			continue
+		}
 		k := bk{g.Asset, g.Software, g.Step}
 		a := byKey[k]
 		if a == nil {
@@ -816,33 +840,44 @@ func (s *Service) firstBlocks(ctx context.Context, gs []lineGroup) ([]FirstItem,
 		return cmp.Or(cmp.Compare(a.urgency, b.urgency), boolFirst(reachable(a.k.asset), reachable(b.k.asset)), cmp.Compare(b.n, a.n),
 			cmp.Compare(a.k.asset, b.k.asset), cmp.Compare(a.k.key, b.k.key))
 	})
-	all = all[:min(len(all), FirstTop)]
-	assets := map[string]bool{}
-	for _, a := range all {
-		assets[a.k.asset] = true
+	out := []FirstItem{}
+	if n <= 0 {
+		return out, nil
 	}
-	if len(assets) == 0 {
-		return []FirstItem{}, nil
-	}
-	cards, err := s.deviceCards(ctx, ListFilter{}, keys(assets), blocksOf(gs))
-	if err != nil {
-		return nil, err
-	}
-	out := make([]FirstItem, 0, len(all))
-	for _, a := range all {
-		for _, c := range cards {
-			if c.Device.ID != a.k.asset {
-				continue
-			}
-			for _, b := range c.Blocks {
-				sw := ""
-				if b.Software != nil {
-					sw = b.Software.ID
+	blocks := blocksOf(gs)
+	for len(all) > 0 && len(out) < n {
+		batch := all[:min(len(all), n)] // the first batch is Home's; with a filter, the next n while it leaves steps out
+		all = all[len(batch):]
+		assets := map[string]bool{}
+		for _, a := range batch {
+			assets[a.k.asset] = true
+		}
+		cards, err := s.deviceCards(ctx, ListFilter{}, keys(assets), blocks)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range batch {
+			for _, c := range cards {
+				if c.Device.ID != a.k.asset {
+					continue
 				}
-				if b.Fix.Key == clipBytes(a.k.key, 400) && sw == a.k.software {
+				for _, b := range c.Blocks {
+					sw := ""
+					if b.Software != nil {
+						sw = b.Software.ID
+					}
+					if b.Fix.Key != clipBytes(a.k.key, 400) || sw != a.k.software || len(out) == n {
+						continue
+					}
+					if open != nil && !slices.ContainsFunc(b.Findings, func(f cveRowJS) bool { return open(f.ID) }) {
+						continue
+					}
 					out = append(out, FirstItem{Device: c.Device, Block: b})
 				}
 			}
+		}
+		if open == nil {
+			break // Home: its n steps, as they are
 		}
 	}
 	return out, nil

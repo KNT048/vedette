@@ -129,11 +129,19 @@ func (s *Service) document(ctx context.Context, def Definition) (Document, error
 		if in.findings, err = s.cfg.Views.Views(ctx); err != nil {
 			return Document{}, fmt.Errorf("reports: reading findings: %w", err)
 		}
-		// the day the box began keeping findings, as Home's trend reads it: a period that starts before it counts everything as new
-		if since, err := s.cfg.DB.ModuleSince(ctx, "findings"); err == nil {
-			in.keptSince = since
-		} else {
-			s.cfg.Log.WarnContext(ctx, "reports: when findings began could not be read", "error", err)
+		if sec.Summary {
+			// Home's "Fix first" for what the report lists as open (its devices, open at the period's end, buildDocument's rows):
+			// "Do these first" is Home's advice, in Home's order, the steps it leaves out making room for the next ones
+			from, to := periodOf(def.Options.Period, whole, now, loc)
+			covered, open := map[string]bool{}, map[string]bool{}
+			for _, f := range in.findings {
+				if (def.Options.IncludeNotAdded || f.Device.Added) && historyOf(f, from, to).openAtTo {
+					covered[f.Device.ID], open[f.ID] = true, true
+				}
+			}
+			if in.first, err = s.cfg.Views.First(ctx, MaxFirst, func(id string) bool { return covered[id] }, func(id string) bool { return open[id] }); err != nil {
+				return Document{}, fmt.Errorf("reports: reading the fixes to do first: %w", err)
+			}
 		}
 		in.reasons = func(ids []string) map[string][]Reason {
 			rs, err := s.cfg.Views.Reasons(ctx, ids)

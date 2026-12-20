@@ -8,7 +8,7 @@ import { Card } from '@/components/common/Card'
 import { PageTabs, type PageTab } from '@/components/common/PageFrame'
 import { DrawerFacts } from '@/components/common/Drawer'
 import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
-import { SourceBadge } from '@/components/common/SourceBadge'
+import { SourceBadge, type SourceId } from '@/components/common/SourceBadge'
 import { InfoTip } from '@/components/common/InfoTip'
 import { CodeBlock } from '@/components/common/CodeBlock'
 import { Slot } from '@/components/common/Slot'
@@ -41,7 +41,7 @@ import { DeviceFacts, EvidenceFacts, HistoryList, ReasonsTimeline, References, W
 import type { DeviceRef, FindingDetail, Handled, PossibleCheck, View } from './types'
 
 /** The distribution's own security data, by the name a finding gives the device's distribution. */
-const DISTRO_SOURCE: Record<string, string> = {
+const DISTRO_SOURCE: Record<string, SourceId> = {
   Ubuntu: 'ubuntu-security',
   Debian: 'debian-tracker',
   'Alpine Linux': 'alpine-secdb',
@@ -52,7 +52,7 @@ const DISTRO_SOURCE: Record<string, string> = {
 
 /** What decided the finding: a scan, the distribution's own security data when it compared the device's package release (Ubuntu's,
  *  Debian's tracker, Alpine's database, Red Hat's and AlmaLinux's data), else the exploited list the CVE is on, else NVD's data. */
-function evidenceSource(f: FindingDetail): string {
+function evidenceSource(f: FindingDetail): SourceId {
   if (f.basis === 'scan') return 'scan'
   const distro = f.fixed_in?.kind === 'distro' && f.fixed_in.distro_fixed ? DISTRO_SOURCE[f.fixed_in.distro ?? ''] : undefined
   if (distro) return distro

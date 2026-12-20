@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
-import { SourceBadge } from '@/components/common/SourceBadge'
+import { SourceBadge, type SourceId } from '@/components/common/SourceBadge'
 import { TextLink } from '@/components/common/TextLink'
 import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioItem } from '@/components/ui/checkbox'
@@ -74,8 +74,8 @@ export function ResultLine({ out, field, hidden = false }: { out: IdentityOutcom
 }
 
 /** "SNMP · seen 2 hours ago": where a value comes from and when it was read, in words (a scan's OS fingerprint reads as a guess). */
-function seenText(t: T, o: { source: string; basis?: Observation['basis']; seen_at: string }): string {
-  const from = o.basis ? t(`common:basis.${o.basis}`) : t(`common:source.${o.source}`, { defaultValue: o.source })
+function seenText(t: T, o: { source: SourceId; basis?: Observation['basis']; seen_at: string }): string {
+  const from = o.basis ? t(`common:basis.${o.basis}`) : t(`common:source.${o.source}`)
   return `${from} · ${t('identity.seen', { when: fmtRelative(o.seen_at) })}`
 }
 

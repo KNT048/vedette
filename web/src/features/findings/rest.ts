@@ -1,13 +1,16 @@
 import { useTranslation } from 'react-i18next'
 import type { Fix, StepRest } from './types'
 
+/** What the words read of a fix: a findings fix, or the same fix in a report (reports' Fix, its channel absent in older documents). */
+type FixWords = Pick<Fix, 'kind' | 'version'> & { channel?: Fix['channel'] }
+
 /** How a part of a step's rest reads (StepRest): another release, an upstream release of a distribution's package, a fixed release not
  *  named, no fix yet, no fix ever (the product is at its end of life), no fixed package yet. */
 type RestKind = 'release' | 'upstream' | 'unknown' | 'noneYet' | 'endOfLife' | 'noPackage'
 
 const PACKAGE = new Set(['distro_update', 'restart'])
 
-function restKind(step: Fix, fix: Fix): RestKind {
+function restKind(step: FixWords, fix: FixWords): RestKind {
   if (fix.kind === 'none_yet') return 'noneYet'
   if (fix.kind === 'end_of_life') return 'endOfLife'
   if (!fix.version) return fix.kind === 'distro_update' ? 'noPackage' : 'unknown'
@@ -21,18 +24,18 @@ function restKind(step: Fix, fix: Fix): RestKind {
  *  by it", which a device moved to a newer line would read as a contradiction. */
 export function useStepWords() {
   const { t } = useTranslation('findings')
-  const version = (fix: Fix) => (fix.channel === 'ubuntu_pro' ? t('byFix.rest.pro', { version: fix.version }) : fix.channel === 'esu' ? t('byFix.rest.esu', { version: fix.version }) : fix.version ?? '')
+  const version = (fix: FixWords) => (fix.channel === 'ubuntu_pro' ? t('byFix.rest.pro', { version: fix.version }) : fix.channel === 'esu' ? t('byFix.rest.esu', { version: fix.version }) : fix.version ?? '')
   return {
-    line: (step: Fix, rest: StepRest[], total?: number) => {
+    line: (step: FixWords, rest: StepRest[], total?: number) => {
       if (!rest.length) return ''
       const parts = rest.map((r) => t(`byFix.rest.${restKind(step, r.fix)}`, { count: r.findings, version: version(r.fix) }))
       const c = total === undefined ? null : clearsOf(total, rest)
       if (step.version && c && c.cleared > 0) return t('byFix.rest.leadOf', { cleared: c.cleared, total: c.total, parts: parts.join(' · ') })
       return t(step.version ? 'byFix.rest.lead' : 'byFix.rest.leadAlso', { parts: parts.join(' · ') })
     },
-    tag: (step: Fix, fix: Fix) => t(`byFix.restTag.${restKind(step, fix)}`, { version: version(fix) }),
-    need: (step: Fix, fix: Fix) => t(`byFix.need.${restKind(step, fix)}`, { version: version(fix) }),
-    lineChange: (step: Fix, from: string | null | undefined) => t('byFix.lineChange', { to: step.version ?? '', from: from ?? '' }),
+    tag: (step: FixWords, fix: FixWords) => t(`byFix.restTag.${restKind(step, fix)}`, { version: version(fix) }),
+    need: (step: FixWords, fix: FixWords) => t(`byFix.need.${restKind(step, fix)}`, { version: version(fix) }),
+    lineChange: (step: FixWords, from: string | null | undefined) => t('byFix.lineChange', { to: step.version ?? '', from: from ?? '' }),
   }
 }
 

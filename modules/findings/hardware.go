@@ -378,11 +378,11 @@ func hardwareNoteOf(a Asset, s Software, in swInfo, v Vuln) *HardwareNote {
 	}) {
 		return nil
 	}
-	_, spans, _, _, p, st := vendorRowsOf(a, s, in, v)
+	_, spans, _, _, p, st := vendorRowsFor(a, s, in, v, true)
 	if len(st.elsewhereRows) == 0 || st.elsewhereRows[0].Scheme.Name != versionscheme.Junos.Name || len(spans) > 0 || len(st.models) > 0 || st.dropped {
 		return nil
 	}
-	for _, r := range v.Schemed { // a row the reader could not keep may be about the model unless it names other hardware too
+	for _, r := range cnaHardware(a, s, v, p, v.Schemed, true) { // a row the reader could not keep may be about the model unless it names other hardware too
 		if st.unread && r.Unread && r.Product == p.Key && r.Scheme != nil && r.Scheme.Name == p.Scheme && !otherHardware(a.Model, r.Platforms) {
 			return nil
 		}

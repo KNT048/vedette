@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"net/netip"
+	"slices"
 
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/store"
@@ -25,13 +26,11 @@ const (
 )
 
 // validAddrSource says whether s may be stored as an address row's source.
-func validAddrSource(s string) bool {
-	switch s {
-	case addrMerge, "passive", "nmap", "scan", "agent", "snmp", "manual":
-		return true
-	}
-	return false
-}
+func validAddrSource(s string) bool { return slices.Contains(addrSources, s) }
+
+// addrSources are the sources an address row may carry: merge, and sources of the API's ObsSource enum, whose words the pages show
+// (TestObsSource_TheAPIEnumHoldsEverySourceTheDatabaseKeeps).
+var addrSources = []string{addrMerge, "passive", "nmap", "scan", "agent", "snmp", "manual"}
 
 // addressBound says whether a source reads at an address (a network scan), so what it read belongs to the address it scanned: a
 // scan of one interface then replaces only that interface's readings and open ports (inv_software_reading.addr_id,

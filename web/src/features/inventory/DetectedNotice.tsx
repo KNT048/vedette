@@ -40,7 +40,7 @@ export function DetectedNotice({ d, field, out }: { d: DeviceDetail; field: Dete
     onSuccess: () => { if (out) focusResult(field) }, onError: (e) => toast.error(errorText(e)),
   })
   if (!diff) return null
-  const source = diff.basis === 'stated' ? t('detectedNotice.source.stated') : t(`detectedNotice.source.${diff.source}`, { defaultValue: diff.source })
+  const source = diff.basis === 'stated' ? t('detectedNotice.source.stated') : t(`detectedNotice.source.${diff.source}`, { defaultValue: t(`common:source.${diff.source}`).toLowerCase() })
   const busy = use.isPending || keep.isPending
   return (
     <div role="group" aria-label={t('detectedNotice.label', { field: t(`detectedNotice.field.${field}`) })} data-testid={`detected-${field}`} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">

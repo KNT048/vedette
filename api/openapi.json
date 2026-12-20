@@ -81057,7 +81057,8 @@
                                   "snmp",
                                   "nmap",
                                   "passive",
-                                  "scan"
+                                  "scan",
+                                  "ask"
                                 ]
                               },
                               {
@@ -81309,7 +81310,8 @@
                                       "snmp",
                                       "nmap",
                                       "passive",
-                                      "scan"
+                                      "scan",
+                                      "ask"
                                     ]
                                   },
                                   "confidence": {
@@ -81367,7 +81369,8 @@
                                       "snmp",
                                       "nmap",
                                       "passive",
-                                      "scan"
+                                      "scan",
+                                      "ask"
                                     ]
                                   },
                                   "confidence": {
@@ -81425,7 +81428,8 @@
                                       "snmp",
                                       "nmap",
                                       "passive",
-                                      "scan"
+                                      "scan",
+                                      "ask"
                                     ]
                                   },
                                   "confidence": {
@@ -81664,7 +81668,8 @@
                                       "snmp",
                                       "nmap",
                                       "passive",
-                                      "scan"
+                                      "scan",
+                                      "ask"
                                     ]
                                   },
                                   "confidence": {
@@ -81748,7 +81753,8 @@
                                     "snmp",
                                     "nmap",
                                     "passive",
-                                    "scan"
+                                    "scan",
+                                    "ask"
                                   ]
                                 },
                                 "confidence": {
@@ -81939,7 +81945,8 @@
                                       "snmp",
                                       "nmap",
                                       "passive",
-                                      "scan"
+                                      "scan",
+                                      "ask"
                                     ]
                                   },
                                   "confidence": {
@@ -82725,7 +82732,8 @@
                                 "snmp",
                                 "nmap",
                                 "passive",
-                                "scan"
+                                "scan",
+                                "ask"
                               ]
                             },
                             {
@@ -82977,7 +82985,8 @@
                                     "snmp",
                                     "nmap",
                                     "passive",
-                                    "scan"
+                                    "scan",
+                                    "ask"
                                   ]
                                 },
                                 "confidence": {
@@ -83035,7 +83044,8 @@
                                     "snmp",
                                     "nmap",
                                     "passive",
-                                    "scan"
+                                    "scan",
+                                    "ask"
                                   ]
                                 },
                                 "confidence": {
@@ -83093,7 +83103,8 @@
                                     "snmp",
                                     "nmap",
                                     "passive",
-                                    "scan"
+                                    "scan",
+                                    "ask"
                                   ]
                                 },
                                 "confidence": {
@@ -83173,7 +83184,8 @@
                                   "snmp",
                                   "nmap",
                                   "passive",
-                                  "scan"
+                                  "scan",
+                                  "ask"
                                 ]
                               },
                               "confidence": {
@@ -83375,7 +83387,8 @@
                                   "snmp",
                                   "nmap",
                                   "passive",
-                                  "scan"
+                                  "scan",
+                                  "ask"
                                 ]
                               },
                               "confidence": {
@@ -83444,7 +83457,8 @@
                                         "snmp",
                                         "nmap",
                                         "passive",
-                                        "scan"
+                                        "scan",
+                                        "ask"
                                       ]
                                     },
                                     "version": {
@@ -83561,7 +83575,8 @@
                                               "snmp",
                                               "nmap",
                                               "passive",
-                                              "scan"
+                                              "scan",
+                                              "ask"
                                             ]
                                           },
                                           "seen_at": {
@@ -83755,7 +83770,8 @@
                                         "snmp",
                                         "nmap",
                                         "passive",
-                                        "scan"
+                                        "scan",
+                                        "ask"
                                       ]
                                     },
                                     "confidence": {
@@ -84048,7 +84064,8 @@
                               "snmp",
                               "nmap",
                               "passive",
-                              "scan"
+                              "scan",
+                              "ask"
                             ]
                           },
                           "confidence": {
@@ -84123,7 +84140,8 @@
                               "snmp",
                               "nmap",
                               "passive",
-                              "scan"
+                              "scan",
+                              "ask"
                             ],
                             "description": "agent, snmp, or passive (the device's own LLDP statement: basis stated)"
                           },
@@ -84450,6 +84468,17 @@
                           },
                           "source": {
                             "type": "string",
+                            "enum": [
+                              "manual",
+                              "declared",
+                              "agent",
+                              "snmp",
+                              "nmap",
+                              "passive",
+                              "scan",
+                              "ask",
+                              "merge"
+                            ],
                             "description": "What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan, agent, snmp), manual for the address a person typed, merge for one a person's merge brought that nothing has seen since"
                           },
                           "first_seen": {
@@ -85844,6 +85873,17 @@
                               },
                               "source": {
                                 "type": "string",
+                                "enum": [
+                                  "manual",
+                                  "declared",
+                                  "agent",
+                                  "snmp",
+                                  "nmap",
+                                  "passive",
+                                  "scan",
+                                  "ask",
+                                  "merge"
+                                ],
                                 "description": "What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan, agent, snmp), manual for the address a person typed, merge for one a person's merge brought that nothing has seen since"
                               },
                               "first_seen": {
@@ -85992,6 +86032,17 @@
                                 },
                                 "source": {
                                   "type": "string",
+                                  "enum": [
+                                    "manual",
+                                    "declared",
+                                    "agent",
+                                    "snmp",
+                                    "nmap",
+                                    "passive",
+                                    "scan",
+                                    "ask",
+                                    "merge"
+                                  ],
                                   "description": "What last tied the address to the device: the sensor that last saw it there (passive, nmap, scan, agent, snmp), manual for the address a person typed, merge for one a person's merge brought that nothing has seen since"
                                 },
                                 "first_seen": {
@@ -98977,6 +99028,87 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "cause_fix": {
+                                "description": "The own fix of cve when fix (the step Home names for the line) is not known to fix it: the row says both; absent otherwise and in reports sent before it existed",
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400,
+                                    "description": "The \"By fix\" group; opaque"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "update",
+                                      "distro_update",
+                                      "os_update",
+                                      "feature_update",
+                                      "restart",
+                                      "none_yet",
+                                      "end_of_life",
+                                      "unknown"
+                                    ]
+                                  },
+                                  "product": {
+                                    "type": "string",
+                                    "description": "The product the fix is for, as people name it"
+                                  },
+                                  "version": {
+                                    "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "ref": {
+                                    "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "url": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uri"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The vendor advisory or release notes"
+                                  },
+                                  "channel": {
+                                    "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                    "type": "string",
+                                    "enum": [
+                                      "public",
+                                      "ubuntu_pro",
+                                      "esu"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "kind",
+                                  "product",
+                                  "version",
+                                  "ref",
+                                  "url"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "version": {
+                                "description": "The version the software line runs; absent when none and in reports sent before it existed",
+                                "type": "string"
+                              },
+                              "line_change": {
+                                "description": "fix is on another release line than version: the device may not run it; absent when not",
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -98992,7 +99124,7 @@
                             ],
                             "additionalProperties": false
                           },
-                          "description": "The three things to do first, most urgent first"
+                          "description": "The three things to do first: Home's Fix first (one device's update of one software line each), in Home's order, for the devices the report covers"
                         }
                       },
                       "required": [
@@ -100789,8 +100921,16 @@
                             "properties": {
                               "id": {
                                 "type": "string",
-                                "pattern": "^[a-z0-9-]{1,40}$",
-                                "description": "The module that sees it: sensor-passive, sensor-active, agent-intake, honeypot, logs, exposure, ids"
+                                "enum": [
+                                  "sensor-passive",
+                                  "sensor-active",
+                                  "agent-intake",
+                                  "honeypot",
+                                  "logs",
+                                  "exposure",
+                                  "ids"
+                                ],
+                                "description": "The module that sees it (modules/reports coverageSources); each has its words in reports.json sr.source"
                               },
                               "on": {
                                 "type": "boolean"
@@ -101564,6 +101704,87 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "cause_fix": {
+                                    "description": "The own fix of cve when fix (the step Home names for the line) is not known to fix it: the row says both; absent otherwise and in reports sent before it existed",
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 400,
+                                        "description": "The \"By fix\" group; opaque"
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "update",
+                                          "distro_update",
+                                          "os_update",
+                                          "feature_update",
+                                          "restart",
+                                          "none_yet",
+                                          "end_of_life",
+                                          "unknown"
+                                        ]
+                                      },
+                                      "product": {
+                                        "type": "string",
+                                        "description": "The product the fix is for, as people name it"
+                                      },
+                                      "version": {
+                                        "description": "update, distro_update, feature_update: the version or release to install; os_update: the build when known",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "ref": {
+                                        "description": "os_update: the KB number; none_yet: the advisory id when known",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "url": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uri"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The vendor advisory or release notes"
+                                      },
+                                      "channel": {
+                                        "description": "Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)",
+                                        "type": "string",
+                                        "enum": [
+                                          "public",
+                                          "ubuntu_pro",
+                                          "esu"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "key",
+                                      "kind",
+                                      "product",
+                                      "version",
+                                      "ref",
+                                      "url"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "version": {
+                                    "description": "The version the software line runs; absent when none and in reports sent before it existed",
+                                    "type": "string"
+                                  },
+                                  "line_change": {
+                                    "description": "fix is on another release line than version: the device may not run it; absent when not",
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -101579,7 +101800,7 @@
                                 ],
                                 "additionalProperties": false
                               },
-                              "description": "The three things to do first, most urgent first"
+                              "description": "The three things to do first: Home's Fix first (one device's update of one software line each), in Home's order, for the devices the report covers"
                             }
                           },
                           "required": [
@@ -103376,8 +103597,16 @@
                                 "properties": {
                                   "id": {
                                     "type": "string",
-                                    "pattern": "^[a-z0-9-]{1,40}$",
-                                    "description": "The module that sees it: sensor-passive, sensor-active, agent-intake, honeypot, logs, exposure, ids"
+                                    "enum": [
+                                      "sensor-passive",
+                                      "sensor-active",
+                                      "agent-intake",
+                                      "honeypot",
+                                      "logs",
+                                      "exposure",
+                                      "ids"
+                                    ],
+                                    "description": "The module that sees it (modules/reports coverageSources); each has its words in reports.json sr.source"
                                   },
                                   "on": {
                                     "type": "boolean"

@@ -456,6 +456,8 @@
     "byStatus": "Open findings by status",
     "first": "Do these first",
     "firstNone": "Nothing urgent is open.",
+    "firstNotFixed": "It is not known to fix {{cve}}, the reason it comes first: {{need}}.",
+    "firstNotes": "Notes on the fixes to do first",
     "devicesN_one": "{{count, number}} device",
     "devicesN_other": "{{count, number}} devices",
     "handledTotals": "Closed, by outcome",

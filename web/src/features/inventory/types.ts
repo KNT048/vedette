@@ -14,6 +14,7 @@ export type DevicesResponse = z.infer<typeof C.DevicesResponse>
 export type ListSoftware = z.infer<typeof C.Software>
 export type SoftwareName = z.infer<typeof C.SoftwareName>
 export type SoftwareLine = z.infer<typeof C.SoftwareLine>
+export type Replaced = z.infer<typeof C.Replaced>
 export type AlsoSeen = z.infer<typeof C.AlsoSeen>
 export type DeviceDetail = z.infer<typeof C.DeviceDetail>
 export type DeviceState = z.infer<typeof C.DeviceState>

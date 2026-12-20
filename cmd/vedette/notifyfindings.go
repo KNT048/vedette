@@ -222,6 +222,17 @@ WHERE state = 'open' AND urgency = ? AND first_seen >= ? AND first_seen < ?`, fi
 	}
 }
 
+// notifyReplaced is the daily summary's count of the values people entered that a newer reading replaced (notify
+// SummarySources.Replaced, inventory INV-73); nothing while the inventory is not built.
+func notifyReplaced(d *deps) func(ctx context.Context, from, to time.Time) (int, string, error) {
+	return func(ctx context.Context, from, to time.Time) (int, string, error) {
+		if d.Inventory == nil {
+			return 0, "", nil
+		}
+		return d.Inventory.ReplacedSince(ctx, from, to)
+	}
+}
+
 // notifyExposureNews is the daily summary's count of what external scans found new that did not alert (notify SummarySources.Exposure,
 // exposure NewSince); nothing while the exposure module is off. The exposure service is read when asked (it is built after notify).
 func notifyExposureNews(d *deps) func(ctx context.Context, from, to time.Time) (int, int, error) {

@@ -1148,6 +1148,26 @@ END;
 
 CREATE INDEX inv_observation_name_ix ON inv_observation (value) WHERE field = 'hostname';
 
+CREATE TABLE inv_replaced (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_id     TEXT NOT NULL CHECK (length(asset_id) BETWEEN 1 AND 96),
+    software_id  TEXT CHECK (software_id IS NULL OR length(software_id) BETWEEN 1 AND 96),
+    field        TEXT NOT NULL CHECK (field IN ('software', 'os')),
+    display      TEXT NOT NULL CHECK (length(display) BETWEEN 1 AND 253),
+    entered      TEXT NOT NULL CHECK (length(entered) BETWEEN 1 AND 253),
+    entered_by   TEXT CHECK (entered_by IS NULL OR length(entered_by) BETWEEN 1 AND 320),
+    entered_at   TEXT NOT NULL,
+    reads        TEXT NOT NULL CHECK (length(reads) BETWEEN 1 AND 253),
+    source       TEXT NOT NULL CHECK (length(source) BETWEEN 1 AND 40),
+    ts           TEXT NOT NULL CHECK (ts GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    dismissed_at TEXT,
+    dismissed_by TEXT CHECK (dismissed_by IS NULL OR length(dismissed_by) BETWEEN 1 AND 320)
+);
+
+CREATE INDEX inv_replaced_asset_ix ON inv_replaced (asset_id, ts);
+
+CREATE INDEX inv_replaced_line_ix ON inv_replaced (software_id) WHERE software_id IS NOT NULL;
+
 -- module agent-intake
 
 CREATE TABLE intake_agent_tokens (

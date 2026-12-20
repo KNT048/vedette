@@ -218,6 +218,17 @@ export const AlsoSeen = z.object({
 })
 /** INV-52: what a source reads of a line a person gave another version. */
 export const CorrectedFrom = z.object({ source: z.string(), version: z.string().describe('"" when none'), pkg_version: z.string().describe('"" when none') })
+/** INV-73: a value a person entered (a line's version, the device's OS) that a newer reading replaced. Said once, where the person looks,
+ *  for 30 days after the lapse: "Your version 7.2.5 (set by it@example.test, 2 Dec) was replaced on 18 Dec: the agent reports 7.2.7." */
+export const Replaced = z.object({
+  id: z.string().describe('The key of Dismiss: POST /inventory/devices/{id}/replaced/{rid}/dismiss'),
+  entered: z.string().describe('What the person gave: a version ("7.2.5", "10.2p1 (1:10.2p1-2)") or an OS ("Alpine Linux 3.20")'),
+  entered_by: z.string().describe('Who gave it (email); "" when not known'),
+  entered_at: dt.describe('When they gave it'),
+  reads: z.string().describe('The newer release that replaced it, as the source reads it'),
+  source: z.string().describe('The class of the source that reads it: agent, snmp, nmap, scan or passive'),
+  at: dt.describe('When it was replaced'),
+})
 /** One software line of a device as the device page shows it, built on the server: the line's value (the strongest reading), the
  *  other readings under it, a person's entry or "not installed" mark. The page shows it as it is; nothing is merged in the browser. */
 export const SoftwareLine = Software.omit({ kev: true }).extend({
@@ -240,6 +251,7 @@ export const SoftwareLine = Software.omit({ kev: true }).extend({
     by: z.string().describe('Who answered; "" when not known'), at: dt.describe('When'),
     aside: z.string().optional().describe('The line\'s evidence moved since the answer (another port, another source, the device stating another system): the evidence now, in words ("nmap, ports 22,2222"); findings does not read the answer and asks again. Absent while the answer holds'),
   }).optional().describe('A person\'s answer about the system the line runs on (INV-60), from a platform question; absent when none or on a line marked not installed. Clear = PATCH /inventory/devices/{id}/software/{sid} {platform: {}}'),
+  replaced: Replaced.optional().describe('INV-73: the version a person gave the line that a newer reading replaced, within 30 days of that; absent when none, when the person hid the note or gave the line a value again (an entry, "not installed"). One note per lapse: a source reading the line again adds none'),
 })
 /** INV-41: the OS a person set on the device; it wins over every source and drives matching while it stands. */
 export const OsCorrection = z.object({
@@ -311,6 +323,7 @@ export const DeviceDetail = z.object({
   asset: Asset.omit({ software: true }).extend(ScanInfo.shape).extend({
     software: z.array(SoftwareLine).describe('The device\'s software lines, by name'),
     os_correction: OsCorrection.optional().describe('The OS a person set (PATCH os, INV-41); absent when none: os is then what the sources read'),
+    os_replaced: Replaced.optional().describe('INV-73: the OS a person set that a newer reading replaced (the device\'s agent or SNMP, or the OS it states), within 30 days of that; absent when none, when the person hid the note or set an OS again'),
   }),
   suspicious: z.boolean(),
   findings_count: z.number().int().describe('Number of findings attached to the device; deleting the device also deletes these findings'),
@@ -643,6 +656,7 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/inventory/devices/{id}/keep-separate', summary: 'Two machines: the pair is never offered as possibly the same device again, until either is deleted or merged. Saying it again changes nothing. 400 invalid, 404 not_found, 409 box_device as for merge', stories: ['S-INV-3'], role: 'admin', params: id, body: KeepSeparateInput, response: ok },
   { method: 'post', path: '/inventory/devices/{id}/differs/{field}/use', summary: 'Use the detected value: the person\'s own value of that field is removed, so the sources\' reading is the one shown and used (INV-47); for the OS also the reading that contradicts a person\'s OS (OsCorrection.disagrees). One audit row with the person. 400 bad_field. 404 not_found. 409 detected_changed', stories: ['S-INV-1'], role: 'operator', params: id.extend({ field: DetectedField }), body: DetectedChoice, response: okOutcome },
   { method: 'post', path: '/inventory/devices/{id}/differs/{field}/keep', summary: 'Keep the person\'s value against the detected one (INV-47), or a person\'s OS against the reading that contradicts it (OsCorrection.disagrees, INV-41): the notice stays hidden until the sources read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409 detected_changed', stories: ['S-INV-1'], role: 'operator', params: id.extend({ field: DetectedField }), body: DetectedChoice, response: ok },
+  { method: 'post', path: '/inventory/devices/{id}/replaced/{rid}/dismiss', summary: 'Hide the note of a value a person entered that a newer reading replaced (INV-73): it never shows again; a later lapse of a value entered again is a new note. Nothing else changes. One audit row (inventory.replaced_note_dismissed); hiding a hidden note writes nothing. 404 not_found: no device, or no such note on it', stories: ['S-INV-2'], role: 'operator', params: id.extend({ rid: z.string() }), response: ok },
   { method: 'post', path: '/inventory/devices/{id}/suggestions/{kind}/dismiss', summary: 'Not this: the values the suggestion of one kind of text showed are dismissed for this device, in any spelling (a maker by its brand, a model without its punctuation, a system named with a version in any version), so they are neither suggested nor applied again by the suggestions or the AI layer; the other readings of that text are not. Nothing about the device\'s own sources changes. One audit row. 404 not_found: no device, or no such suggestion', stories: ['S-INV-1'], role: 'operator', params: id.extend({ kind: SuggestionSource }), response: okOutcome },
   { method: 'post', path: '/inventory/devices/{id}/identity/{field}/not-this', summary: 'Not this: a person says the value an applying source shows (AppliedValue value_key) is not this device\'s. It is withdrawn at once and never applied again from that source or one ranked below it, in any spelling; it counts against the source\'s field (IdentityGate). One audit row. 400 bad_field or invalid; 404 not_found: no device', stories: ['S-INV-1'], role: 'operator', params: id.extend({ field: IdentityField }), body: NotThisInput, response: okOutcome },
   { method: 'post', path: '/inventory/devices/{id}/identity/{field}/not-this/undo', summary: 'Undo of Not this: the rejection is taken back and Recog applies the value again at once from the device\'s readings (every device\'s when the undo lifts a demotion). One audit row. 404 not_found: no device', stories: ['S-INV-1'], role: 'operator', params: id.extend({ field: IdentityField }), body: NotThisInput, response: okOutcome },

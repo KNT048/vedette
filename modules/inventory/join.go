@@ -355,6 +355,7 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 		`UPDATE OR IGNORE inv_merged_from SET asset_id = ?1, facts = json_remove(facts, '$.kept', '$.took_name') WHERE asset_id = ?2`,
 		`UPDATE inv_software SET asset_id = ?1 WHERE asset_id = ?2`,       // the rows both held are folded already
 		`UPDATE inv_software_event SET asset_id = ?1 WHERE asset_id = ?2`, // the software history follows the device
+		`UPDATE inv_replaced SET asset_id = ?1 WHERE asset_id = ?2`,       // and what a person entered that a newer reading replaced (INV-73)
 		`UPDATE inv_service SET asset_id = ?1 WHERE asset_id = ?2`,
 		// the addresses it states are the kept device's (one row each: into's own stays, the rest go with from)
 		`UPDATE OR IGNORE inv_address_claim SET asset_id = ?1 WHERE asset_id = ?2`,
@@ -1107,6 +1108,7 @@ func foldSoftware(ctx context.Context, tx *sql.Tx, s *Service, from, into string
 			// the folded line itself goes after the lifecycle participants ran (dropFoldedLines): rows of other modules that point at it
 			// follow it to the kept line first (lifecycle.Merge.Software)
 			`UPDATE inv_software_event SET software_id = ?1 WHERE software_id = ?2`, // the folded line's history is the kept line's
+			`UPDATE inv_replaced SET software_id = ?1 WHERE software_id = ?2`,       // and its notes (INV-73)
 		} {
 			if _, err := tx.ExecContext(ctx, q, f.kept, f.gone); err != nil {
 				return nil, fmt.Errorf("inventory: fold software: %w", err)

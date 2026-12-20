@@ -48,6 +48,7 @@ var readingsDecls = map[string]bool{
 	"modules/inventory/installs.go:splitBefore":         true,
 	"modules/inventory/software.go:replaceSoftwareTx":   true,
 	"modules/inventory/statedos.go:syncStatedOS":        true,
+	"modules/inventory/lapse.go:lapseOS":                true, // a write path: the line holding the person's OS its lapse names (INV-73), no version
 	"modules/inventory/entries.go:editEntryTx":          true,
 	"modules/inventory/entries.go:RemoveSoftware":       true,
 	"modules/inventory/join.go:foldSoftware":            true,

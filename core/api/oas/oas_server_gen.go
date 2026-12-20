@@ -2173,6 +2173,15 @@ type Handler interface {
 	//
 	// POST /inventory/devices/{id}/merge
 	InventoryPostInventoryDevicesIDMerge(ctx context.Context, req *InventoryPostInventoryDevicesIDMergeReq, params InventoryPostInventoryDevicesIDMergeParams) (*InventoryPostInventoryDevicesIDMergeOK, error)
+	// InventoryPostInventoryDevicesIDReplacedRidDismiss implements inventory_post_inventory_devices_id_replaced_rid_dismiss operation.
+	//
+	// Hide the note of a value a person entered that a newer reading replaced (INV-73): it never shows
+	// again; a later lapse of a value entered again is a new note. Nothing else changes. One audit row
+	// (inventory.replaced_note_dismissed); hiding a hidden note writes nothing. 404 not_found: no device,
+	// or no such note on it.
+	//
+	// POST /inventory/devices/{id}/replaced/{rid}/dismiss
+	InventoryPostInventoryDevicesIDReplacedRidDismiss(ctx context.Context, params InventoryPostInventoryDevicesIDReplacedRidDismissParams) (*InventoryPostInventoryDevicesIDReplacedRidDismissOK, error)
 	// InventoryPostInventoryDevicesIDSoftware implements inventory_post_inventory_devices_id_software operation.
 	//
 	// Declare additional software running on a device.

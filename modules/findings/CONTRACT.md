@@ -1574,6 +1574,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-6** Writing a match is idempotent per (device, CVE, line) and goes only through `Transition`.
 - **INV-6c** A line a person marked not installed is not matched; its findings close as `not_relevant` via `not_installed` under
   that person's name.
+- **INV-6d** (S-INV-2; `replaced.go`) **A finding that opens or closes because a newer reading replaced a person's version says so.**
+  Inventory gives a line whose person's value a newer reading replaced within 30 days (inventory INV-73) `Software.Replaced` on its
+  row. The first match of the device after that lapse (the lapse is newer than the device's match before, `fnd_device_check`, read in
+  the match's write before it records this one) writes, on every finding of the line it creates or opens again and on every one it
+  closes as `version_moved`, the history note "The agent reports 7.2.7, replacing 7.2.5 entered by it@example.test." (the audit row
+  says it too). A later match that opens a finding of the line (a CVE added since) says nothing of the person; the handling, the
+  verdicts and the notices are those of any reading. `TestINV6d_ALapseSaysWhyAFindingClosedOrOpened`, `TestINV6d_ReplacedNoteWords`.
 - **INV-11** "I have this" on a versionless product matches, on exactly the declared device, only entries added since its start date.
 - **INV-14** A packaged agent line on Ubuntu, Debian, Alpine Linux or the Red Hat family (Red Hat Enterprise Linux, Rocky Linux, AlmaLinux 8 and 9) is judged by the distribution's fix data before NVD's ranges, one
   path for every distribution the feeds supply (`distroVerdict` through the distribution's adapter `distroData`: its release, release

@@ -542,7 +542,7 @@ describe('box network: what the host can refuse', () => {
     expect(note).toHaveTextContent('and so is the mirror (SPAN) port unless Vedette\'s own network file sets it')
     const r = await call('PUT', '/management', { mode: 'dhcp', confirm: true })
     expect(r.status).toBe(409)
-    expect(r.json!.error.message).toContain('marked as a test machine')
+    expect(r.json!.error.message).toContain('This machine carries /etc/vedette-leave-network, so Vedette keeps its network as it is')
     // the Management address tab says on itself why its form is read only, not only the banner above the tabs
     await user().click(screen.getByRole('tab', { name: 'Management address' }))
     expect(await screen.findByTestId('mgmt-locked')).toHaveTextContent('These are this machine\'s own settings. Vedette leaves them as they are here')

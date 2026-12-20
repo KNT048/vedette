@@ -411,7 +411,8 @@ func (e *env) heavyPick(run *laneRun) candidate {
 
 // A source the first load still waits for goes first in the heavy lane, and when its pull paused it goes on at once, not after
 // nvd-fix-history and the CVE Program's whole list (on a new box those took about 20 minutes while the devices waited); a pull that
-// ended within resumeAfter is not run again in the same run; and the feeds nobody waits for get their turn after waitedHold.
+// ended within resumeAfter goes on resumeAfter after its end, still first, at most maxQuickResumes times a run; a feed someone asked
+// for goes before a resume; and the feeds nobody waits for get their turn after waitedHold.
 func TestLanes_AWaitedSourceGoesOnBeforeTheOtherHeavyFeeds(t *testing.T) {
 	t.Parallel()
 	e, _ := pullEnv(t)
@@ -429,15 +430,26 @@ func TestLanes_AWaitedSourceGoesOnBeforeTheOtherHeavyFeeds(t *testing.T) {
 		t.Fatalf("after the pause: %s (resume %v), want nvd-recent at once", c.row.ID, c.resume)
 	}
 
-	// a pull that ended within resumeAfter waited for something another pull would not change: the next feed goes
+	// a pull that ended within resumeAfter waited for something (nvd-kev pulled by the other lane): spaced, still before the others
 	quick := newLaneRun()
 	quick.done[recentFeedID] = laneTurn{start: t0, end: t0.Add(resumeAfter - time.Second)}
+	if c := e.heavyPick(quick); c.row.ID != recentFeedID || !c.resume || !c.after.Equal(t0.Add(2*resumeAfter-time.Second)) {
+		t.Fatalf("after a quick pull: %s (resume %v, after %v)", c.row.ID, c.resume, c.after)
+	}
+	quick.quick = maxQuickResumes // a run that went on at once that often: whatever the clock, the next feed goes
 	if c := e.heavyPick(quick); c.row.ID != fixHistoryFeedID {
-		t.Fatalf("after a quick pull: %s, want %s", c.row.ID, fixHistoryFeedID)
+		t.Fatalf("after %d quick pulls: %s, want %s", maxQuickResumes, c.row.ID, fixHistoryFeedID)
 	}
 
-	// no starvation: the waited-for source goes on until it has held the others back for waitedHold, then they get their turn
-	held := run.heldSince
+	// a feed someone asked for (Fetch all) goes before a resume
+	e.svc.request(fixHistoryFeedID, false)
+	if c := e.heavyPick(run); c.row.ID != fixHistoryFeedID || c.resume {
+		t.Fatalf("asked for: %s (resume %v), want %s", c.row.ID, c.resume, fixHistoryFeedID)
+	}
+	e.svc.clearRequest(fixHistoryFeedID, e.clock(), false)
+
+	// no starvation: the waited-for source goes on until the run has resumed it for waitedHold, then the others get their turn
+	held := run.resumingSince
 	if !held.Equal(t0.Add(pullBudget)) {
 		t.Fatalf("held since %v", held)
 	}
@@ -520,5 +532,25 @@ func TestLanes_AnOwedFillGoesBeforeTheFixHistory(t *testing.T) {
 	})
 	if waited := e.svc.waitedFor(ctx, e.clock()); !waited[recentFeedID] || waited[cveOrgFeedID] {
 		t.Fatalf("the fill at NVD's copy: waited for %v", waited)
+	}
+}
+
+// Each turn of a lane records when its pull started and ended: the resume of a waited-for feed reads how long its pull ran.
+func TestLanes_ATurnRecordsWhenItsPullEnded(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only("et-open")
+	e.mirror("et-open", o.url("/et.txt"))
+	o.serve("/et.txt", func(w http.ResponseWriter, _ *http.Request) {
+		e.setNow(e.clock().Add(3 * time.Minute)) // the list takes a while
+		_, _ = fmt.Fprint(w, "185.220.101.47\n")
+	})
+	start := e.clock()
+	run := newLaneRun()
+	if err := e.svc.runTurns(t.Context(), false, run); err != nil {
+		t.Fatal(err)
+	}
+	if got := run.done["et-open"]; !got.start.Equal(start) || !got.end.Equal(start.Add(3*time.Minute)) {
+		t.Fatalf("turn %+v, want %v to %v", got, start, start.Add(3*time.Minute))
 	}
 }

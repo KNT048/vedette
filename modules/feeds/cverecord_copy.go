@@ -170,19 +170,25 @@ const recordReparseReserve = time.Minute
 // that does not inflate is dropped; a record the new reader cannot read keeps its rows, as a record the archive holds and the reader
 // cannot read does. Only when a record has no copy of what its rows came from (read before copies were kept, or by a release that does
 // not keep them, or a copy damaged) is the whole list read again as before (recordsWhole, every record replaced). Done, the cursor
-// carries the current reader and stays where the data is: the change log goes on from there.
+// carries the current reader and stays where the data is: the change log goes on from there. A re-read the current reader started
+// itself (cur carries the current reader, marked or not: copies a read of the whole list left at an older one, recordsLeft) reads the
+// copies left and nothing else: it never falls back to the whole list, which could not give a record without a copy read after its
+// midnight either, and would then start again at every pull.
 func (s *Service) recordsReparse(ctx context.Context, run *recordRun, cur recentCursor, now time.Time) error {
+	copiesOnly := cur.URL == recordCursorURL(run.src.URL) || cur.URL == recordCursorURL(run.src.URL)+recordCopiesMark
 	whole := func(missing int) error {
 		day := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
 		run.notes = append(run.notes, fmt.Sprintf("Vedette reads CVE records in a newer way and %s stored records have no copy on this box: reading the whole list again.", grouped(missing)))
 		return s.recordsWhole(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL) + recordRereadMark, Mode: modeFill, From: day, To: day, Until: day}, now)
 	}
-	missing, err := s.st.recordCopiesMissing(ctx)
-	if err != nil {
-		return err
-	}
-	if missing > 0 {
-		return whole(missing)
+	if !copiesOnly {
+		missing, err := s.st.recordCopiesMissing(ctx)
+		if err != nil {
+			return err
+		}
+		if missing > 0 {
+			return whole(missing)
+		}
 	}
 	start := time.Now()
 	after := ""
@@ -228,10 +234,12 @@ func (s *Service) recordsReparse(ctx context.Context, run *recordRun, cur recent
 		}
 		run.reparsed += len(recs)
 	}
-	if missing, err = s.st.recordCopiesMissing(ctx); err != nil {
-		return err
-	} else if missing > 0 { // a copy was damaged: the whole list brings that record again
-		return whole(missing)
+	if !copiesOnly {
+		if missing, err := s.st.recordCopiesMissing(ctx); err != nil {
+			return err
+		} else if missing > 0 { // a copy was damaged: the whole list brings that record again
+			return whole(missing)
+		}
 	}
 	s.Log.InfoContext(ctx, "CVE records read again with the new reader from the copies on this box, no download", "reader", recordReader,
 		"records", run.reparsed, "took", time.Since(start).Round(time.Millisecond))

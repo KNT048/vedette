@@ -474,3 +474,71 @@ func TestCVERecords_AWholeReadReadsTheNewerRecordsOfAnOlderReaderAgain(t *testin
 		t.Fatalf("%d copies of the older reader left", left)
 	}
 }
+
+// A re-read the current reader starts itself (copies a read left at an older reader) reads those copies only. A record whose rows have
+// no copy and that the whole list cannot give again (read after its midnight, not in it) never sends it to the whole list: that read
+// would leave the same record without a copy, and start again at every pull.
+func TestCVERecords_ACopiesOnlyReReadNeverReadsTheWholeList(t *testing.T) {
+	t.Parallel()
+	e, o := copyEnv(t)
+	const late = "2026-11-20T16:53:00.000Z"
+	body, err := packRecord(recordJSON("CVE-2026-9999", "2026-10-01", `{"vendor":"Acme","product":"Gate","versions":[{"version":"2.0","lessThan":"2.4","status":"affected"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, e.db, func(tx *sql.Tx) error {
+		ctx := t.Context()
+		if err := ensureCVE(ctx, tx, "CVE-2026-9999", late); err != nil { // not in the archive, an older reader's copy
+			return err
+		}
+		for _, q := range []string{
+			`UPDATE feeds_cve SET record_at = '` + late + `' WHERE cve IN ('CVE-2026-9999', 'CVE-2026-7000')`,
+			`DELETE FROM feeds_cve_copy WHERE cve = 'CVE-2026-7000'`, // read after the midnight, its copy gone: missing
+		} {
+			if _, err := tx.ExecContext(ctx, q); err != nil {
+				return err
+			}
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve_copy (cve, body, reader, read_at) VALUES ('CVE-2026-9999', ?, 'ranges-0', ?)`, body, late)
+		return err
+	})
+	if n, _ := e.svc.st.recordCopiesMissing(t.Context()); n != 1 {
+		t.Fatalf("setup: %d missing", n)
+	}
+	o.serve("/repo/cves/deltaLog.json", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`[]`)) }) // no change since
+	for range 2 {
+		if err := e.svc.Fetch(t.Context(), cveOrgFeedID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if o.count(copyArchivePath) != 1 {
+		t.Fatalf("archive asked %d times, want no more after the first read", o.count(copyArchivePath))
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = 'CVE-2026-9999' AND end_excl = '2.4'`); n != 1 {
+		t.Fatalf("the copy left at an older reader was not read again: %d rows, note %q", n, deref(e.feed(cveOrgFeedID).Error))
+	}
+	if left, _ := e.svc.st.recordCopiesLeft(t.Context()); left != 0 {
+		t.Fatalf("%d copies of an older reader left", left)
+	}
+	if cur, _ := e.svc.st.nvdCursor(t.Context(), selectorRecord); cur.URL != recordCursorURL(o.url("/repo")) || cur.Mode != modeDone {
+		t.Fatalf("cursor %+v", cur)
+	}
+	// a re-read that a whole list left marked reads the copies left only, too
+	write(t, e.db, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(t.Context(), `UPDATE feeds_cve_copy SET reader = 'ranges-0' WHERE cve = 'CVE-2026-9999'`); err != nil {
+			return err
+		}
+		cur, err := e.svc.st.nvdCursor(t.Context(), selectorRecord)
+		if err != nil {
+			return err
+		}
+		cur.URL += recordCopiesMark
+		return saveNVDCursor(t.Context(), tx, selectorRecord, *cur)
+	})
+	if err := e.svc.Fetch(t.Context(), cveOrgFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := e.svc.st.recordCopiesLeft(t.Context()); left != 0 || o.count(copyArchivePath) != 1 {
+		t.Fatalf("marked: %d left, archive asked %d times", left, o.count(copyArchivePath))
+	}
+}

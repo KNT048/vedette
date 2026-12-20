@@ -222,15 +222,18 @@ type candidate struct {
 	key    string // the feed's id; cve-org's records by ID count apart from its regular pull
 	rank   int
 	turn   turn
-	resume bool // a feed someone waits for, pulled again in this run after a pull that paused
+	resume bool      // a feed someone waits for, pulled again in this run after a pull that paused
+	asked  bool      // someone asked for it (a request made after its last pull in this run started)
+	after  time.Time // a resume after a pull that ended within resumeAfter: not started before this
 }
 
 // laneRun is what one run of a lane knows: the pulls it made, the memo of distroBehind (which asks the inventory for every device),
-// and since when a feed someone waits for has been pulled again in this run ahead of another due heavy feed (heldSince).
+// since when it pulls a feed someone waits for again (resumingSince), and how many of those pulls followed one that ended at once.
 type laneRun struct {
-	done      map[string]laneTurn // by key: each feed once a run, unless asked for again or waited for (nextPull)
-	behind    map[string]bool
-	heldSince time.Time
+	done          map[string]laneTurn // by key: each feed once a run, unless asked for again or waited for (nextPull)
+	behind        map[string]bool
+	resumingSince time.Time
+	quick         int
 }
 
 // laneTurn is when a pull of the run started and ended.
@@ -243,12 +246,15 @@ func newLaneRun() *laneRun {
 const (
 	// waitedRank puts a heavy feed someone waits for before every other one; among them heavyRank's order stays.
 	waitedRank = -10
-	// resumeAfter is the least time a pull of a waited-for feed must have run for the lane to pull it again in the same run: a pull
-	// that ended sooner waited for something (NVD's busy answer, the box's addresses) that another pull at once would not change.
+	// resumeAfter spaces the pulls of a waited-for feed whose pull ended sooner than this (it waited for something: nvd-kev pulled by
+	// the other lane, the box's addresses): the lane waits until that long after its end and pulls it again, still before the other
+	// heavy feeds, so a quick end neither loops at once nor sends it behind them. NVD's own waits keep it from being due (dueNow).
 	resumeAfter = time.Minute
-	// waitedHold bounds how long the waited-for feeds may be pulled again in one run while another heavy feed is due: past it, they
-	// go back to once a run, so the feed passed over gets its turn before the next run puts them first again.
-	waitedHold = time.Hour
+	// waitedHold bounds how long one run pulls the waited-for feeds again: past it, they go back to once a run, so a heavy feed
+	// passed over gets its turn and the run ends before the next one puts them first again. maxQuickResumes bounds the pulls again
+	// after a pull that ended at once, whatever the clock says.
+	waitedHold      = time.Hour
+	maxQuickResumes = 60
 )
 
 // waitedFor is the heavy feeds someone waits for now: the sources the first load of the data still waits for (DataLoadState: the
@@ -286,8 +292,9 @@ func (s *Service) waitedFor(ctx context.Context, now time.Time) map[string]bool 
 }
 
 // nextPull picks the feed lane heavy pulls next, ok false when none is due. Each feed goes once a run (run.done), unless someone asked
-// for it again after that pull started, or, in the heavy lane, someone waits for it (waitedFor) and its pull ran resumeAfter or longer
-// and ended unfinished: then it goes on at once, before the other heavy feeds, until waitedHold says they had to wait long enough.
+// for it again after that pull started, or, in the heavy lane, someone waits for it (waitedFor) and it is still owed: then it goes on
+// at once (after resumeAfter when its pull ended sooner: candidate.after), before the other heavy feeds, until waitedHold says they
+// had to wait long enough. A feed someone asked for never waits behind such a resume: it goes first.
 func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candidate, bool, error) {
 	rows, err := s.sources(ctx)
 	if err != nil {
@@ -302,7 +309,7 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candi
 	if heavy {
 		waited = s.waitedFor(ctx, now)
 	}
-	held := !run.heldSince.IsZero() && now.Sub(run.heldSince) >= waitedHold
+	held := !run.resumingSince.IsZero() && now.Sub(run.resumingSince) >= waitedHold
 	var picks []candidate
 	for i, r := range rows {
 		if isHeavy(r.ID) != heavy {
@@ -318,11 +325,16 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candi
 		}
 		key := requestKey(r.ID, t.urgentOnly)
 		c := candidate{row: r, key: key, turn: t, rank: 100 + i}
+		req, asked := s.requestFor(key)
+		c.asked = asked
 		if at, pulled := run.done[key]; pulled {
-			switch req, asked := s.requestFor(key); {
+			switch {
 			case asked && req.at.After(at.start):
-			case waited[r.ID] && !held && at.end.Sub(at.start) >= resumeAfter:
-				c.resume = true // still owed after a pull that worked: it paused, and goes on now
+			case waited[r.ID] && !held && (at.end.Sub(at.start) >= resumeAfter || run.quick < maxQuickResumes):
+				c.resume, c.asked = true, false // still owed after its pull: it paused, and goes on now
+				if at.end.Sub(at.start) < resumeAfter {
+					c.after = at.end.Add(resumeAfter)
+				}
 			default:
 				continue
 			}
@@ -347,9 +359,16 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, run *laneRun) (candi
 	if len(picks) == 0 {
 		return candidate{}, false, nil
 	}
+	if slices.ContainsFunc(picks, func(c candidate) bool { return c.asked }) {
+		for i := range picks {
+			if picks[i].resume {
+				picks[i].rank += 1000 // a request goes next, as Fetch all and a new key promise; the resume right after it
+			}
+		}
+	}
 	pick := slices.MinFunc(picks, func(a, b candidate) int { return a.rank - b.rank })
-	if pick.resume && run.heldSince.IsZero() && slices.ContainsFunc(picks, func(c candidate) bool { return !waited[c.row.ID] }) {
-		run.heldSince = now // a due feed nobody waits for is passed over from now on
+	if pick.resume && run.resumingSince.IsZero() {
+		run.resumingSince = now // a due feed nobody waits for may be passed over from now on
 	}
 	return pick, true, nil
 }

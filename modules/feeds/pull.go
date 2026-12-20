@@ -83,6 +83,12 @@ func (s *Service) runTurns(ctx context.Context, heavy bool, run *laneRun) error 
 		if !ok {
 			break
 		}
+		if !c.after.IsZero() { // a waited-for feed whose pull ended at once: spaced, still before the others
+			run.quick++
+			if err := s.sleep(ctx, c.after.Sub(s.now())); err != nil {
+				return err
+			}
+		}
 		r := c.row
 		started := s.now()
 		run.done[c.key] = laneTurn{start: started, end: started}

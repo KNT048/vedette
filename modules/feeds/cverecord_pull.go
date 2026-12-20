@@ -631,8 +631,8 @@ func (s *Service) recordsBulk(ctx context.Context, run *recordRun, now time.Time
 			c = recentCursor{URL: c.URL, Mode: modeFill, From: day, To: day, Until: day}
 		}
 		return s.recordsWhole(ctx, run, c, now)
-	case cur.URL != recordCursorURL(run.src.URL): // an older reader read the stored records: read them again from their copies
-		return s.recordsReparse(ctx, run, *cur, now)
+	case cur.URL != recordCursorURL(run.src.URL): // an older reader read the stored records (or a read left copies of one, marked):
+		return s.recordsReparse(ctx, run, *cur, now) // read them again from their copies
 	case cur.Mode == modeDone && recordsLeft(ctx, s.st): // a stored record is still an older reader's (a read that stopped, a box updated
 		return s.recordsReparse(ctx, run, *cur, now) // mid-way): every record counts by its own reader, not by the cursor's (INV-68)
 	case waiting > 0 && now.Sub(cur.From) >= recordRescanAgain:
@@ -811,8 +811,9 @@ func (s *Service) recordsWhole(ctx context.Context, run *recordRun, cur recentCu
 		return err
 	}
 	// a read that kept the records read after the archive's midnight (not a re-read of every record) left their rows as the reader
-	// that read them made them: when a stored record is an older reader's, the cursor says so (recordCopiesMark), so it is read again
-	// from its copy at once and, should that stop, at the next check (recordsOwed), never at the feed's next due pull or not at all
+	// that read them made them, and any read can leave a copy its archive does not rewrite (not in the list, unreadable, too large):
+	// when a stored record is an older reader's, the cursor says so (recordCopiesMark), so it is read again from its copy at once and,
+	// should that stop, at the next check (recordsOwed), never at the feed's next due pull or not at all
 	left, err := s.st.recordCopiesLeft(ctx)
 	if err != nil {
 		return err
@@ -827,7 +828,7 @@ func (s *Service) recordsWhole(ctx context.Context, run *recordRun, cur recentCu
 	if err := s.oldTierRecordsDone(ctx); err != nil { // a fill of the old tier reads NVD's copy next
 		return err
 	}
-	if left > 0 && !all { // after a re-read of every record, the next pull (the re-read started this one: no loop within a pull)
+	if left > 0 { // the copies left only (recordsReparse never reads the whole list again for a cursor of the current reader)
 		return s.recordsReparse(ctx, run, fin, now)
 	}
 	return nil

@@ -259,7 +259,11 @@ VALUES (?, 'nvd', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`)
 			}
 		}
 	}
-	if err := applyAppleClaims(ctx, tx, now, added); err != nil { // the descriptions written may carry Apple's word on exploitation
+	written := make([]string, len(recs))
+	for i, r := range recs {
+		written[i] = r.CVE
+	}
+	if err := applyAppleClaims(ctx, tx, now, added, written); err != nil { // the descriptions written may carry Apple's word on exploitation
 		return out, err
 	}
 	return out, nil
@@ -961,6 +965,11 @@ func MatchName(vendor, product string, record bool) (string, string) {
 	p, ok := productid.ByRangeName("", vendor, product)
 	if !ok {
 		return vendor, product
+	}
+	for _, c := range p.CPEs { // a record that names the product by one of its CPE names reads as that CPE ("Microsoft" "Access")
+		if k := RecordProductKey(c.Vendor, c.Product); !c.Prefix && k.Vendor == vendor && k.Product == product {
+			return c.Vendor, c.Product
+		}
 	}
 	for _, c := range p.CPEs {
 		if !c.Prefix && c.Vendor != "" && c.Product != "" {

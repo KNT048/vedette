@@ -94,7 +94,12 @@ func (s *Service) oldAdmitOf(ctx context.Context, now time.Time) (oldAdmit, erro
 
 // recordKeepOf is recordKeepOf with the old tier's admission (Deps.Reach).
 func (s *Service) recordKeepOf(ctx context.Context, q coredb.DBTX, now time.Time, pinned []string) (recordKeep, error) {
-	k, err := recordKeepOf(ctx, q, now, pinned)
+	return s.recordKeepIn(ctx, q, now, pinned, nil)
+}
+
+// recordKeepIn is recordKeepOf for the CVEs cves only (recordKeepIn; nil: every CVE).
+func (s *Service) recordKeepIn(ctx context.Context, q coredb.DBTX, now time.Time, pinned, cves []string) (recordKeep, error) {
+	k, err := recordKeepIn(ctx, q, now, pinned, cves)
 	if err != nil {
 		return k, err
 	}

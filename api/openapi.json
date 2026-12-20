@@ -47560,7 +47560,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Long loads that go on without holding findings back (the NVD catalogue of the last 12 months, NVD fix dates, the CVE Program's whole list), while they load"
+                      "description": "Loads that go on without holding findings back, while they load: the long loads (the NVD catalogue of the last 12 months, NVD fix dates, the CVE Program's whole list once its records by ID are in), and a source the findings wait for no longer because the box gave up waiting for it or it was turned on after the first load, until it ends a good pull"
                     },
                     "recent": {
                       "type": "array",
@@ -65663,7 +65663,7 @@
                                             "type": "null"
                                           }
                                         ],
-                                        "description": "The CVE's own fix when the step it is listed under names a release not known to fix it (part of the step's rest): the row says what it needs instead (\"needs 15.1R7-S7\", \"no fixed release named\"). null when the step's release fixes it"
+                                        "description": "The CVE's own fix when the step it is listed under names a release not known to fix it (part of the step's rest): the row says its own fix instead (\"fixed in 15.1R7-S7\", \"no fixed release named\"): the vendor's data says nothing of the step's release for it, so it is not known to be fixed by it. null when the step's release fixes it"
                                       },
                                       "older": {
                                         "type": "boolean",
@@ -69851,7 +69851,7 @@
                                           "type": "null"
                                         }
                                       ],
-                                      "description": "The CVE's own fix when the step it is listed under names a release not known to fix it (part of the step's rest): the row says what it needs instead (\"needs 15.1R7-S7\", \"no fixed release named\"). null when the step's release fixes it"
+                                      "description": "The CVE's own fix when the step it is listed under names a release not known to fix it (part of the step's rest): the row says its own fix instead (\"fixed in 15.1R7-S7\", \"no fixed release named\"): the vendor's data says nothing of the step's release for it, so it is not known to be fixed by it. null when the step's release fixes it"
                                     },
                                     "older": {
                                       "type": "boolean",
@@ -81323,7 +81323,7 @@
                                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                                   },
                                   "basis": {
-                                    "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
+                                    "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, the model of the same frame, and the maker that statement names: a network card's maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
                                     "type": "string",
                                     "enum": [
                                       "stated",
@@ -81381,7 +81381,7 @@
                                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                                   },
                                   "basis": {
-                                    "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
+                                    "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, the model of the same frame, and the maker that statement names: a network card's maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
                                     "type": "string",
                                     "enum": [
                                       "stated",
@@ -81439,7 +81439,7 @@
                                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                                   },
                                   "basis": {
-                                    "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
+                                    "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, the model of the same frame, and the maker that statement names: a network card's maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
                                     "type": "string",
                                     "enum": [
                                       "stated",
@@ -82991,7 +82991,7 @@
                                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                                 },
                                 "basis": {
-                                  "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
+                                  "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, the model of the same frame, and the maker that statement names: a network card's maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
                                   "type": "string",
                                   "enum": [
                                     "stated",
@@ -83049,7 +83049,7 @@
                                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                                 },
                                 "basis": {
-                                  "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
+                                  "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, the model of the same frame, and the maker that statement names: a network card's maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
                                   "type": "string",
                                   "enum": [
                                     "stated",
@@ -83107,7 +83107,7 @@
                                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                                 },
                                 "basis": {
-                                  "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
+                                  "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, the model of the same frame, and the maker that statement names: a network card's maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
                                   "type": "string",
                                   "enum": [
                                     "stated",
@@ -83769,7 +83769,7 @@
                                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                                     },
                                     "basis": {
-                                      "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, and the model of the same frame); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
+                                      "description": "stated: the device announced it about itself (the OS in its LLDP description on its own vendor's network card, the model of the same frame, and the maker that statement names: a network card's maker keeps its words); guess: nmap's OS fingerprint, shown as a guess and never as a confidence level; absent: the source and confidence say it all",
                                       "type": "string",
                                       "enum": [
                                         "stated",

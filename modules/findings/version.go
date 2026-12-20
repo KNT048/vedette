@@ -309,10 +309,38 @@ func (v version) compare(o version) int {
 	return cmp.Compare(v.q.num2, o.q.num2)
 }
 
+// Letter case never makes another release. A vendor writes "20.4R3-S10", CISA's container "20.4r3-s10", a maker's own records
+// "V7.2.8.5" in one and "v7.2.8.5" in the next: one release, everywhere a version is ordered, compared or grouped. The comparator
+// (parseVersion, under CompareVersions, compareBound and VersionRange.Contains) reads letters lower-cased, so the two spellings open,
+// close and order alike; every equality or grouping of versions (FixKey and the fix groups, compareFix, SameVersion) folds case too, so
+// two spellings never make two groups, a contradiction or a "raised" fix. The page shows the vendor's spelling (lineGroups: the CNA's
+// rows first, then the most common, then the first seen). Grouping folds case for every kind of fix; only the package comparators
+// themselves (core/debver, core/rpmver, core/apkver: dpkg orders "~RC1" and "~rc1" apart) stay exact when they order two releases of
+// one distribution, and no stored pair of those differs only by case.
+
+// foldCase is s with its ASCII letters lower-cased, as SQLite's lower() folds a stored key (FixKey).
+func foldCase(s string) string {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c >= 'A' && c <= 'Z' {
+			b := []byte(s)
+			for j := i; j < len(b); j++ {
+				if b[j] >= 'A' && b[j] <= 'Z' {
+					b[j] += 'a' - 'A'
+				}
+			}
+			return string(b)
+		}
+	}
+	return s
+}
+
+// SameVersion says a and b are one release as written, whatever the case of their letters ("20.4R3-S10", "20.4r3-s10").
+func SameVersion(a, b string) bool { return foldCase(a) == foldCase(b) }
+
 // CompareVersions orders two vendor version strings (-1, 0, 1). ok is false when either
 // cannot be parsed; then order is meaningless. Build metadata and distro revisions
 // are ignored for this order, so "7.0.0 build 1234" equals "7.0.0" and "7.2" equals
-// "7.2.0". Range decisions use a stricter comparison (VersionRange.Contains).
+// "7.2.0"; letter case is never read ("1.1.1W" is "1.1.1w"). Range decisions use a stricter comparison (VersionRange.Contains).
 func CompareVersions(a, b string) (order int, ok bool) {
 	va, okA := parseVersion(a)
 	vb, okB := parseVersion(b)

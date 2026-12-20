@@ -42,10 +42,12 @@ type identifier func(it SoftwareItem, source string) (lineIdentity, string)
 // identifyRules is the generation of the identification code (identify and core/productid's rules). Raise it with a change of that
 // code that can give a stored reading another product or train, or a stored statement a line it did not have (8: a device's own
 // firmware, productid.DeriveStatement; 9: a maker under any spelling, productid.MakerKey, so a card of "Routerboard.com" vouches
-// for MikroTik): the next start identifies the stored lines again and reads every device's statement again,
+// for MikroTik; 10: a CVE record's words that are one of a product's own CPE names name that product, productid.ByRangeName, so a
+// name an AI gave in those words is the catalogue's product): the next start identifies the stored lines again and reads every
+// device's statement again,
 // as after a change of the catalogue's data. TestIdentifyRulesFollowTheIdentificationCode fails on any change of that code until the
 // change is weighed.
-const identifyRules = "9"
+const identifyRules = "10"
 
 // catalogueRevision is the revision of the product catalogue this build identifies with: a hash of the identification rules'
 // generation and of the catalogue files core/productid loads (products/*.json, curated.json, kev-products.json, network-os.json: its rows

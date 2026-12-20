@@ -277,7 +277,9 @@ func (f Fix) Chan() FixChannel {
 }
 
 // FixKey is the "By fix" group of a fix of product productKey: the same key on every device the same fix applies to; never empty. A
-// fix only a subscription carries (Ubuntu Pro, Windows ESU) is its own group: the key ends in "|<channel>".
+// fix only a subscription carries (Ubuntu Pro, Windows ESU) is its own group: the key ends in "|<channel>". The version is in the key
+// with its letters folded (SameVersion): letter case never names another release, so "20.4R3-S10" and CISA's "20.4r3-s10" are one
+// group; the finding keeps its fix as written for display (the group shows the vendor's spelling, lineGroups).
 func FixKey(productKey string, f Fix) string {
 	k := f.Kind
 	if k == "" {
@@ -286,7 +288,7 @@ func FixKey(productKey string, f Fix) string {
 	if productKey == "" {
 		productKey = "unknown"
 	}
-	key := productKey + "|" + string(k) + "|" + f.Version
+	key := productKey + "|" + string(k) + "|" + foldCase(f.Version)
 	if c := f.Chan(); c != ChannelPublic {
 		key += "|" + string(c)
 	}
@@ -466,6 +468,8 @@ type EventDetail struct {
 	From          string     `json:"from,omitempty"`       // confirmed, unconfirmed: the verification before; fix_changed: the fix key before
 	To            string     `json:"to,omitempty"`         // confirmed, unconfirmed: the verification after; fix_changed: the fix key after
 	By            string     `json:"by,omitempty"`         // reopened detected_again, or confirmed by Vedette: the person whose version entry made it so
+	// ToFix: fix_changed, the fix's release as written (the key folds its letter case, FixKey); set when the event is stored (writeFinding)
+	ToFix string `json:"to_fix,omitempty"`
 }
 
 // QuestionKind is the kind of a fnd_question row. An open vocabulary.

@@ -731,7 +731,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   seems to touch leaves old wrong ranges in place. Only a way that provably re-derives every stored record may replace it. It reads
   the copies the box keeps (INV-42: no download unless a record has no usable copy, then the whole list is read again): about
   130,000 records, about 5 to 6 minutes on 2 CPU threads, split across pulls
-  (`recordReparseReserve`, it goes on where it stopped). Matching does not wait for it (findings matches with the rows stored so far,
+  (`recordReparseReserve`, it goes on where it stopped). Each step holds the database writer only for its own rows, well under the
+  second past which a hold is logged: which records the box keeps is read for the step's CVEs only and before the write
+  (`recordKeepIn`, `TestRecordKeepIn_IsTheWholeKeepOfTheBatch`), and Apple's claims are read again for the CVEs written only
+  (`applyAppleClaims`); both were read for the whole catalogue inside every step (about 0.9 s of a 500-record step on a 2-thread
+  copy, 0.1 s after, the whole re-read about three times faster). Matching does not wait for it (findings matches with the rows stored so far,
   and each record re-read names its changed CVEs to findings), and neither does the first-load wait (`DataLoadState` reads only
   whether each source ended a pull; a pull that re-reads ends as a success).
 - **INV-42** A new revision of the record reader (`recordReader`) costs no download when the box keeps the copies of its records:
@@ -759,7 +763,20 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-67** A third party's version is written in the record's own CNA spelling when the CNA writes the same version with other letter
   case (`cnaSpelling`, reader `ranges-26`): CISA's container lower-cases Juniper's "21.2R3-S8"; one release then reads one way and
   makes one fix step on a device. A version the CNA does not write, or writes in two spellings, stays as the third party wrote it
-  (`TestParseCVERecord_ThirdPartyVersionsTakeTheCNASpelling`).
+  (`TestParseCVERecord_ThirdPartyVersionsTakeTheCNASpelling`). Letter case never makes another release anywhere a version is read:
+  the generic comparison of record bounds (`cmpVersions`) takes "20.4R3-S10" and "20.4r3-s10" as one, a product's version scheme names a
+  release in its vendor's spelling whoever wrote it (`versionscheme` Junos labels: "20.4R3-S10", `TestJunos_OneSpellingPerRelease`), and
+  findings' comparator and fix groups fold case for every kind of fix (findings `SameVersion`, `FixKey`); only the package comparators
+  themselves (`debver`, `rpmver`, `apkver`) stay exact when they order two releases of one distribution, and no stored pair of those
+  differs only by case (0 on both measured box copies).
+  A CNA that names its product by the words of one of the product's own NVD CPE names ("Juniper Networks" "Junos" for
+  o:juniper:junos, "Oracle" "VM VirtualBox") names that catalogue product, for every maker (`core/productid` `ByRangeName`, after every
+  name an entry states), so its versions are read in the product's scheme instead of being left out as an unread row, and the
+  third party's copy of them takes its spelling (reader `ranges-27`); `MatchName` reads such a record row as that very CPE name, also
+  for a stated record name that is one of the product's CPE names (Azul's "Zulu" reads as azul:zulu, no longer oracle:jre, the
+  product's first CPE): a device resolved to the catalogue product carries every one of its CPE names, so it matches either way, and
+  software known only by another of the product's CPE names may lose that record's rows, which name another build
+  (`TestParseCVERecord_ACPENameInWordsIsTheProduct`, productid `TestByRangeName_CPENamesInWords`, `TestCPEWordsNameOneProduct`).
 - **INV-40** Vendor statements per release line come from line sources declared in `content/catalog/line-sources.json` (the feed, its
   catalogue products, what a listed row states (`semver_range`, `last_affected`) and what a line it does not list means:
   `unaffected_if_supported`, `unaffected_if_assessed` or `unknown`; the builds whose releases it numbers and the builds it speaks for at

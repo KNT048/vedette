@@ -198,14 +198,15 @@ func historyEntry(e Event) HistoryEntry {
 			h.Note = "Now: " + StatusName(e.Detail.Layer) + "."
 		}
 	case EvFixChanged:
-		h.Note = fixChangeNote(e.Detail.To)
+		h.Note = fixChangeNote(e.Detail.To, e.Detail.ToFix)
 	}
 	return h
 }
 
 // fixChangeNote says the fix a fix_changed event moved to, from its fix key (FixKey: "<product>|<kind>|<version>", then "|<channel>"
-// for a fix only a subscription carries), in the words the fix is shown with elsewhere; "" when the key cannot be read.
-func fixChangeNote(key string) string {
+// for a fix only a subscription carries), in the words the fix is shown with elsewhere; "" when the key cannot be read. written is the
+// release as the event stored it (EventDetail.ToFix): the key folds its letter case, so the note names it as written ("20.4R3-S12").
+func fixChangeNote(key, written string) string {
 	parts := strings.Split(key, "|")
 	sub := ""
 	if n := len(parts); n >= 4 {
@@ -220,6 +221,9 @@ func fixChangeNote(key string) string {
 		return ""
 	}
 	kind, version := FixKind(parts[len(parts)-2]), parts[len(parts)-1]
+	if written != "" && SameVersion(written, version) {
+		version = written
+	}
 	note := fixKindNote(kind, version)
 	if sub != "" && version != "" && kind != FixUnknown && kind != FixNoneYet {
 		note = strings.TrimSuffix(note, ".") + sub + "."

@@ -512,7 +512,7 @@ func productName(f Finding, l *Line) string {
 
 // productPart is the product key at the head of a finding's fix key (FixKey: '<product key>|<kind>|<version>').
 func productPart(f Finding) string {
-	tail := "|" + string(f.Fix.Kind) + "|" + f.Fix.Version
+	tail := "|" + string(f.Fix.Kind) + "|" + foldCase(f.Fix.Version) // FixKey folds the version's case
 	if c := f.Fix.Chan(); c != ChannelPublic {
 		tail += "|" + string(c)
 	}

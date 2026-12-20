@@ -172,3 +172,19 @@ func (s *Service) DismissReplaced(ctx context.Context, actor, assetID, noteID st
 func noReplaced() *apierr.Error {
 	return apierr.New(404, apierr.CodeNotFound, "No such note on this device.")
 }
+
+// ReplacedSince counts, for the daily summary (notify SummarySources.Replaced), the values people entered that a newer reading replaced
+// in [from, to) and that no one has answered or hidden yet (INV-73): each lapse falls in exactly one span, so each is counted once.
+// device is the device they are all on when there is one, "" otherwise.
+func (s *Service) ReplacedSince(ctx context.Context, from, to time.Time) (n int, device string, err error) {
+	var devices int
+	var one sql.NullString
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*), count(DISTINCT r.asset_id), min(r.asset_id) FROM inv_replaced r JOIN inv_asset a ON a.id = r.asset_id
+		WHERE r.dismissed_at IS NULL AND r.ts >= ? AND r.ts < ?`, store.FormatTS(from), store.FormatTS(to)).Scan(&n, &devices, &one); err != nil {
+		return 0, "", fmt.Errorf("inventory: count replaced values: %w", err)
+	}
+	if devices == 1 {
+		device = one.String
+	}
+	return n, device, nil
+}

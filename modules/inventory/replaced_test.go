@@ -275,3 +275,27 @@ func TestINV73_AStatedOSIsToldOnceAtTheOS(t *testing.T) {
 		t.Fatalf("%d notes stored, want 1", got)
 	}
 }
+
+// The daily summary's count (notify SummarySources.Replaced): each lapse in the one span it falls in, with its device; none once a
+// person hid it.
+func TestINV73_ReplacedSinceCountsEachLapseInItsSpan(t *testing.T) {
+	t.Parallel()
+	c := newLineCase(t)
+	c.send(observe.Nmap, nil, ssh("9.6", "tcp/22"))
+	c.setVersion("9.6p1")
+	before := c.e.now
+	c.send(observe.Nmap, nil, ssh("10.2", "tcp/22"))
+	after := c.e.now.Add(time.Second)
+	if n, dev, err := c.e.svc.ReplacedSince(c.e.ctx(), before, after); err != nil || n != 1 || dev != c.dev() {
+		t.Fatalf("in its span: %d %q %v, want 1 on %s", n, dev, err, c.dev())
+	}
+	if n, _, err := c.e.svc.ReplacedSince(c.e.ctx(), after, after.Add(24*time.Hour)); err != nil || n != 0 {
+		t.Fatalf("the next span: %d %v, want 0", n, err)
+	}
+	if err := c.e.svc.DismissReplaced(c.e.ctx(), "op@example.test", c.dev(), c.noteOf("OpenSSH").ID); err != nil {
+		t.Fatal(err)
+	}
+	if n, _, err := c.e.svc.ReplacedSince(c.e.ctx(), before, after); err != nil || n != 0 {
+		t.Fatalf("after the person hid it: %d %v, want 0", n, err)
+	}
+}

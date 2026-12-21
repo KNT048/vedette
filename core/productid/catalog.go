@@ -215,6 +215,34 @@ type catalogue struct {
 	byKey       map[string]*entry // Key of every product, the curated ones too
 	byRecord    map[string]*entry // the names a CVE record gives a product of the files (ByRangeName)
 	curated     []*entry          // the curated products the catalogue files do not list
+	kinded      []kindedKEV       // the exploited-list names each curated row's kev_match reaches, by the row's maker and kind
+}
+
+// kindedKEV is the exploited-list keys one curated row names (its kev_match), with the maker and device kind of the row.
+type kindedKEV struct {
+	vendor, kind string
+	keys         []string
+}
+
+// KindKEV is the exploited-list keys the curated catalogue names for the products of a maker (SameMaker) that are of the device kind
+// kind ("camera", "printer"): the union over every such row. A device's own firmware, which names no product the lists know, is
+// matched with these (the catalogue says which list names are the maker's devices of that kind). nil for a kind or maker no row names.
+func KindKEV(maker, kind string) []string {
+	if strings.TrimSpace(maker) == "" || kind == "" {
+		return nil
+	}
+	var out []string
+	for _, r := range cat.kinded {
+		if r.kind != kind || !SameMaker(maker, r.vendor) {
+			continue
+		}
+		for _, k := range r.keys {
+			if !slices.Contains(out, k) {
+				out = append(out, k)
+			}
+		}
+	}
+	return out
 }
 
 var cat = mustLoad(catalogdata.Products, catalogdata.Curated, catalogdata.KEVProducts)
@@ -583,6 +611,9 @@ func (c *catalogue) addCurated(data, kevData []byte) error {
 	for _, r := range rows {
 		if strings.TrimSpace(r.Vendor) == "" || strings.TrimSpace(r.Product) == "" {
 			return fmt.Errorf("%q has no vendor or product", r.Display)
+		}
+		if ks := curatedKEV(nil, r.KevMatch, kev, nil, nil); len(ks) > 0 && r.Kind != "" {
+			c.kinded = append(c.kinded, kindedKEV{vendor: r.Vendor, kind: r.Kind, keys: ks})
 		}
 		class, key := curatedClass(r), Key(r.Vendor, r.Product)
 		e, ok := c.byKey[key]

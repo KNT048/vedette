@@ -441,3 +441,32 @@ func (m *matchSet) vendorsOf(f *fwName) []string {
 	m.fwVendors[f.maker] = l
 	return l
 }
+
+// withKindKEV gives the own-firmware lines of a device the exploited-list names the curated catalogue gives the maker's devices of the
+// device's kind (productid.KindKEV), as a person's pick of such a catalogue product would: a line the device states about itself names
+// no product an exploited list knows, and NVD lists a flaw of a maker's whole product line for some models only. They are matched as a
+// pick's keys are (keyedTo), with the same unconfirmed wording when NVD lists other models; the exact model's rows still decide first,
+// and only exploited-list names are added, never an ordinary CVE's range. The device is copied; its stored lines are not changed.
+func withKindKEV(a Asset) Asset {
+	if a.Kind == "" {
+		return a
+	}
+	var rows []Software
+	for i, s := range a.Software {
+		if len(s.KevKeys) > 0 || !ownFirmware(s) {
+			continue
+		}
+		keys := productid.KindKEV(s.Vendor, a.Kind)
+		if len(keys) == 0 {
+			continue
+		}
+		if rows == nil {
+			rows = slices.Clone(a.Software)
+		}
+		rows[i].KevKeys = keys
+	}
+	if rows != nil {
+		a.Software = rows
+	}
+	return a
+}

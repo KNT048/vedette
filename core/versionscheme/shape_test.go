@@ -49,7 +49,8 @@ func TestCompareShaped(t *testing.T) {
 		{"fw1110.00", "fw1110.30", -1, true},
 		{"1.14b06", "1.14", 0, false},            // another notation: no order
 		{"1.0.7.81", "5.21(AAZF.7)C0", 0, false}, // a Zyxel bound against a plain version
-		{"9.9.9", "9.9.9a", 0, false},            // a letter the other lacks
+		{"9.9.9", "9.9.9a", 0, false},            // a letter the other lacks, on the same release
+		{"9.9.10", "9.9.9a", 1, true},            // a later release than the lettered one
 		{"2.77", "2.9", 1, true},                 // numbers, not text
 		{"junk", "1.0", 0, false},
 	} {
@@ -94,6 +95,28 @@ func TestSameShape_NumericGroupsMustAgree(t *testing.T) {
 		}
 		if _, ok := CompareShaped(tc.a, tc.b); ok != tc.same {
 			t.Errorf("CompareShaped(%q, %q) ok = %v, want %v", tc.a, tc.b, ok, tc.same)
+		}
+	}
+}
+
+// A maker writes a region, branch or build letter after the release ("1.20(L)") that the device leaves off ("1.23"): the releases are
+// still ordered, an equal release compares equal, and a longer word or one in the middle is no qualifier.
+func TestCompareShaped_TrailingQualifier(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want int
+		ok   bool
+	}{
+		{"1.23", "1.20(L)", 1, true},
+		{"1.19", "1.20(L)", -1, true},
+		{"1.20", "1.20(L)", 0, false}, // the same release with and without the qualifier: not ordered
+		{"2.2", "2.1a", 1, true},
+		{"1.23", "1.20 beta", 0, false}, // a word longer than a qualifier
+		{"1.14", "1.14b06", 0, false},   // a letter between numbers is a build, not a qualifier
+	} {
+		got, ok := CompareShaped(c.a, c.b)
+		if ok != c.ok || ok && got != c.want {
+			t.Errorf("CompareShaped(%q, %q) = %d, %v; want %d, %v", c.a, c.b, got, ok, c.want, c.ok)
 		}
 	}
 }

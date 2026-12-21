@@ -334,6 +334,21 @@ describe('Device page: the check card, the Findings tab and the summary line', (
     await waitFor(() => expect(within(dialog).getByRole('combobox')).toHaveValue('Ubiquiti'), T)
   })
 
+  it('not matched after a person picked a product: the card names the pick, says picking again will not help, and offers to edit it instead of Pick its product', async () => {
+    const PK = dev({ id: 'a-chk-pick', ip: '192.0.2.18', mac: '70:4c:a5:00:10:18', hostname: 'PRN-PICK', kind: 'printer', vendor: obs('Brother'),
+      software: [{ ...line('s-chk-pick', 'Brother printer', '1.23'), vendor: 'Brother', product: 'Brother printer', source: 'manual' } as Asset['software'][number]] })
+    assetsStore.update((l) => [...l, PK])
+    const real = await get<Record<string, unknown>>(`/inventory/devices/${PK.id}`)
+    server.use(http.get(`${location.origin}/api/v1/inventory/devices/${PK.id}`, () => HttpResponse.json({ ...real, check: { state: 'cannot_check', checked_at: now, late: false, muted: false, reason: 'not_matched' } })))
+    renderApp(`/devices/${PK.id}`, { role: 'operator' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    expect(card).toHaveTextContent('You picked Brother printer 1.23. No vulnerability data Vedette has names that product yet, so picking it again will not help.')
+    expect(card).not.toHaveTextContent("Vedette can't match that product yet")
+    expect(within(card).queryByRole('button', { name: 'Pick its product' })).toBeNull()
+    expect(within(card).getByRole('button', { name: 'Edit your pick' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: "Don't ask" })).toBeInTheDocument()
+  })
+
   it('the header never says the first fix clears a CVE it leaves to another fix: "clears 1 of 3", as the By-fix card says', async () => {
     type Block = { fix: { version: string | null } & Record<string, unknown>; findings: { rest_fix: unknown; cve: string; id: string }[]; rest: unknown[]; cause: string; cause_rest: boolean }
     type Cards = { items: { device: { id: string }; blocks: Block[] }[] }

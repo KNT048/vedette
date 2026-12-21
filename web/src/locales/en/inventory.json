@@ -236,6 +236,8 @@
     "unconfirmed": "{{what}} (not confirmed)",
     "versionBodyBare": "Vedette knows what this device is, but not which version it runs.",
     "matchBody": "Known: {{what}}. Vedette can't match that product yet.",
+    "pickedBody": "You picked {{what}}. No vulnerability data Vedette has names that product yet, so picking it again will not help.",
+    "editPick": "Edit your pick",
     "knownBody": "Known: {{what}}.",
     "nothingTitle": "Vedette doesn't know what runs on it",
     "nothingBody": {

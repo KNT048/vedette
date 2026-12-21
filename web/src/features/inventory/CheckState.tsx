@@ -296,6 +296,8 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   // the box read a version that no entry of its data names: what is missing is the product (the words name what the page shows of it)
   const notMatched = check.reason === 'not_matched'
   const unmatched = notMatched ? unmatchedLine(d) : undefined
+  // a person already picked a product (a line they entered, with its version) and still nothing names it: picking again cannot help
+  const picked = notMatched ? a.software.find((s) => !s.not_installed && s.source === 'manual' && hasVersion(s.version ?? '')) : undefined
   const ways = waysOf(a, notMatched ? 'version_unknown' : check.reason, d.applied)
   const snmp = ways.includes('snmp') ? snmpWay(snmpRow, !!snmpBlocked && snmpBlocked.reason !== 'snmp_off') : null
   // the box already read the device's firmware from its own answer: SNMP only adds detail
@@ -314,7 +316,8 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
   const what = known.unconfirmed ? t('check.unconfirmed', { what: known.what }) : known.what
   // a version Vedette read and cannot match: what is missing is the product, never "which version it runs"
   // a reading of the version is shown under it (to confirm): the version is then not what is missing
-  const body = notMatched ? t('check.matchBody', { what: unmatched ? [unmatched.display, unmatched.version].filter(Boolean).join(' ') : what })
+  const body = picked ? t('check.pickedBody', { what: [picked.display, picked.version].filter(Boolean).join(' ') })
+    : notMatched ? t('check.matchBody', { what: unmatched ? [unmatched.display, unmatched.version].filter(Boolean).join(' ') : what })
     : reading ? (known.what ? t('check.knownBody', { what }) : '')
     : versionKnown ? (known.what ? t('check.versionBody', { what }) : t('check.versionBodyBare'))
     : t(`check.nothingBody.${bodyKey(kindOf(a, d.applied), hasIp(a))}`)
@@ -325,7 +328,11 @@ function CardBody({ d, onAdd, onEdit }: { d: DeviceDetail; onAdd: (w: AddWith) =
     <Notice tone={versionKnown ? 'warn' : 'off'} role="note" data-testid="check-card"
       title={versionKnown ? t('check.versionTitle') : t('check.nothingTitle')} info={t('check.info')}
       actions={<>
-        {ways.includes('version') ? (
+        {ways.includes('version') && picked ? (
+          <Button size="sm" variant="secondary" disabled={!can} title={needRole} onClick={() => onEdit({ kind: 'line', sw: picked })}>
+            <Pencil />{t('check.editPick')}
+          </Button>
+        ) : ways.includes('version') ? (
           <Button size="sm" variant={versionKnown ? 'primary' : 'secondary'} disabled={!can} title={needRole} onClick={open}>
             {target.kind === 'add' || (target.kind === 'os' && target.empty) ? <Plus /> : <Pencil />}
             {label}

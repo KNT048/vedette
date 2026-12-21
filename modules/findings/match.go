@@ -161,6 +161,9 @@ type Asset struct {
 	Name  string // hostname, or the IP when there is none
 	OS    string // current operating system as inventory folds it ("Ubuntu 26.04.1 LTS", LLDP "JUNOS 15.1R7.9"); "" when unknown
 	Model string // the model the device states ("EX4200-48T"); "" when unknown (Juniper series)
+	// Kind is the device's kind ("camera", "printer"); "" when unknown. Its own firmware line is matched with the exploited-list names
+	// the curated catalogue gives the maker's devices of that kind (withKindKEV).
+	Kind string
 	// StatedOS are the OSes the device announces about itself on the network (LLDP, CDP, MNDP: "JUNOS 15.1R7.9"), as inventory
 	// counts them (one per OS, the lowest version of the last day, on the vendor's card confirmed at its address), even when another
 	// source's value won OS; nil when none (deviceSoftware reads them, never nmap's guess). Each is the device's word as much as the

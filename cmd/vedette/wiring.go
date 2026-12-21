@@ -393,7 +393,7 @@ func (a findingsInventory) MatchInput(ctx context.Context, assetID string) (find
 // findingsAsset is a device as the matcher reads it. The device page asks the matcher which OS a person's declared row gives it
 // (inventory Config.DeclaredOS, findings.DeclaredOSRow) through the same conversion.
 func findingsAsset(d inventory.MatchDevice) findings.Asset {
-	out := findings.Asset{ID: d.ID, Name: d.Name, OS: d.OS, Model: d.Model, AgentOS: d.AgentOS, SNMPOS: d.SNMPOS, SNMPModel: d.SNMPModel, MAC: d.MAC, ManualOS: d.ManualOS,
+	out := findings.Asset{ID: d.ID, Name: d.Name, OS: d.OS, Model: d.Model, Kind: d.Kind, AgentOS: d.AgentOS, SNMPOS: d.SNMPOS, SNMPModel: d.SNMPModel, MAC: d.MAC, ManualOS: d.ManualOS,
 		Software: make([]findings.Software, len(d.Software)), OSCorrection: d.OSCorrection, ModelCorrection: d.ModelCorrection, StaleCorrections: d.StaleCorrections}
 	for i, s := range d.Software {
 		out.Software[i] = findingsSoftware(s)

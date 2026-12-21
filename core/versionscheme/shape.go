@@ -144,12 +144,43 @@ func Shape(v string) (shape string, ok bool) {
 	return sb.String(), true
 }
 
+// maxQualifier is the longest group of letters read as a qualifier after a release ("1.20(L)", "2.1a"): a region, branch or build
+// letter a maker writes after the release and the device leaves off.
+const maxQualifier = 3
+
+// aligned is the two versions' runs, one notation when they are: as written, or with a trailing qualifier one of them writes and the
+// other leaves off ("1.20(L)" against "1.23" is read as "1.20" against "1.23"); dropped says one was. The qualifier is never ordered:
+// releases that differ are, an equal release with and without it is not (a fix in "9.9.9a" leaves "9.9.9" affected).
+func aligned(ra, rb []run) (xa, xb []run, dropped, ok bool) {
+	if oneNotation(ra, rb) {
+		return ra, rb, false, true
+	}
+	qual := func(x, y []run) bool {
+		if len(x) != len(y)+1 || len(y) == 0 || y[len(y)-1].word != "" {
+			return false
+		}
+		w := x[len(x)-1].word
+		return w != "" && len(w) <= maxQualifier && oneNotation(x[:len(x)-1], y)
+	}
+	switch {
+	case qual(ra, rb):
+		return ra[:len(ra)-1], rb, true, true
+	case qual(rb, ra):
+		return ra, rb[:len(rb)-1], true, true
+	}
+	return nil, nil, false, false
+}
+
 // SameShape says whether both versions are understood and written in one notation (oneNotation: their shapes agree, and so do their runs
-// of numbers: "20170728" and "4.11.2.1" are both "N" but not one notation).
+// of numbers: "20170728" and "4.11.2.1" are both "N" but not one notation), a trailing qualifier one of them leaves off aside (aligned).
 func SameShape(a, b string) bool {
 	ta, okA := tokens(a)
 	tb, okB := tokens(b)
-	return okA && okB && oneNotation(runsOf(ta), runsOf(tb))
+	if !okA || !okB {
+		return false
+	}
+	_, _, _, ok := aligned(runsOf(ta), runsOf(tb))
+	return ok
 }
 
 // CompareShaped orders two versions of one shape (-1, 0, 1): numbers by value ("1.0.4" is "1.0.4.0"), group by group, with every group of
@@ -161,8 +192,8 @@ func CompareShaped(a, b string) (int, bool) {
 	if !okA || !okB {
 		return 0, false
 	}
-	ra, rb := runsOf(ta), runsOf(tb)
-	if !oneNotation(ra, rb) {
+	ra, rb, dropped, one := aligned(runsOf(ta), runsOf(tb))
+	if !one {
 		return 0, false
 	}
 	for i := range ra {
@@ -185,5 +216,5 @@ func CompareShaped(a, b string) (int, bool) {
 			}
 		}
 	}
-	return 0, true
+	return 0, !dropped // an equal release with a qualifier on one side only: not ordered
 }

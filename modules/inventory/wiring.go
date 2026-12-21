@@ -186,6 +186,7 @@ type MatchDevice struct {
 	Name  string // DisplayName, else the id
 	OS    string // the current operating system ("Ubuntu 26.04.1 LTS", LLDP "JUNOS 15.1R7.9"), "" when unknown
 	Model string // the current model ("EX4200-48T"), "" when unknown (the Juniper series of a Junos flaw)
+	Kind  string // the device's kind ("camera", "printer"), "" when unknown
 	// StatedOS are the OSes the device announces about itself on the network (LLDP, CDP, MNDP: source passive) that count for
 	// matching (announcedOS: network-os.json rows on the card confirmed at its address; one entry per OS, at the lowest version
 	// announced within a day of the newest, with when it was last announced), even when nmap's guess won OS; nil when none. Its SNMP
@@ -248,11 +249,11 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 		return MatchDevice{}, false, fmt.Errorf("inventory: read device: %w", err)
 	}
 	d = MatchDevice{ID: id, Name: deviceName(ctx, q, id), Software: []MatchSoftware{}}
-	var osName, model, mac sql.NullString
-	if err := q.QueryRowContext(ctx, `SELECT os, model, ip_mac FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	var osName, model, mac, kind sql.NullString
+	if err := q.QueryRowContext(ctx, `SELECT os, model, ip_mac, kind FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac, &kind); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return MatchDevice{}, false, fmt.Errorf("inventory: read device OS: %w", err)
 	}
-	d.OS, d.Model, d.MAC = osName.String, model.String, mac.String
+	d.OS, d.Model, d.MAC, d.Kind = osName.String, model.String, mac.String, kind.String
 	if err := s.personsModel(ctx, q, id, loc, &d); err != nil {
 		return MatchDevice{}, false, err
 	}

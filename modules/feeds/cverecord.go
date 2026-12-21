@@ -22,8 +22,10 @@ const (
 	RecordMaxBytes = 4 << 20
 	// recordMaxContainers bounds the ADP containers of one record (a handful in practice).
 	recordMaxContainers = 20
-	// recordMaxEntries and recordMaxVersions make the range conversion fail closed on a hostile record.
-	recordMaxEntries  = 500
+	// recordMaxEntries and recordMaxVersions make the range conversion fail closed on a hostile record. A maker's real record lists
+	// hundreds of models (a printer flaw: 605 entries), and RecordMaxBytes already bounds the work, so the entry limit sits far above
+	// any real list: a record past it loses every row.
+	recordMaxEntries  = 5000
 	recordMaxVersions = 2000
 	recordMaxName     = 200
 	// recordMaxRefs, recordMaxTags and recordMaxURL bound the references kept of one CVE.

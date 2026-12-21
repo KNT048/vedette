@@ -495,7 +495,7 @@ func withStated(a Asset, rows []Software) []Software {
 func deviceSoftware(a Asset) []Software {
 	// The agent's Windows release row covers a person's "Windows 11"; a distribution kernel's parts are its Kernel row's (kernelPart); the
 	// unnamed binaries of one source package are the one that stands for them (sourceParts)
-	return withWindowsCandidates(withoutSourceParts(a, withoutKernelParts(a, withoutCoveredWindows(deviceOSSoftware(a)))))
+	return withWindowsCandidates(withoutSourceParts(a, withoutKernelParts(a, withoutCoveredWindows(deviceOSSoftware(withKindKEV(a))))))
 }
 
 func deviceOSSoftware(a Asset) []Software {

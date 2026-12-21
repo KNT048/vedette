@@ -1501,6 +1501,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   grammar they are written in (`MatchScope.Keep`; one verdict per maker and catalogue vendor, each model once, so a site of many devices costs per
   maker and model), the candidates follow the maker's spellings (`withMakerCandidates`, `matchSet.vendorsOf`), and the
   device's stamp hashes the entries it reads, so a pull that adds a row for the model matches the device again. `TestFirmware_*`.
+  The line also carries the exploited-list names the curated catalogue gives the maker's products of the device's kind (`withKindKEV`, `Asset.Kind`, `productid.KindKEV`: the kev_match of every curated row with the same maker and kind, as a person's pick of that product would be matched, with the same unconfirmed wording when NVD lists other models); it adds exploited-list names only, never an ordinary CVE's range, and the exact model's rows still decide first (`TestFirmware_ExploitedNamesOfTheMakersKindReachTheOwnFirmware`).
 - **INV-4l** Spelling does not split one product, for every maker by one rule. A line is also known by each of its names (its own raw
   and normalised, the catalogue's NVD names of its product and its CPE's) as a loose name (`identity.fold`, `withFold`): the maker by
   `productid.MakerKey` (company and legal-form words, a certificate subject's other fields, a trailing version, places and kinds of

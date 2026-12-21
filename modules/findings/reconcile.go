@@ -923,6 +923,10 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		s.cfg.Log.WarnContext(ctx, "findings: the check times of the pass's devices were not recorded", "error", err)
 	}
 	if len(vulns) > 0 {
+		// the stored pair states follow the counts: a device the pass no longer covers has none (verdict.go)
+		if err := s.pruneVerdicts(ctx, covered); err != nil && ctx.Err() == nil {
+			s.cfg.Log.WarnContext(ctx, "findings: the pair states of devices the pass no longer covers were not removed", "error", err)
+		}
 		// A pass that could not count every device records nothing: the last complete coverage stands until a pass counts them all.
 		if missing := s.covers.pass(covered, s.now().UTC(), win.aside, in.shadow); len(missing) > 0 {
 			s.cfg.Log.WarnContext(ctx, "findings: the pass could not count every device; the last complete coverage stands", "devices", missing)
@@ -1177,8 +1181,17 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum U
 	case last != nil: // counted from the readings the writes were made of (coverage.go)
 		if ci, err := s.causeInputsOf(ctx, last.rows.questions, in.set.cveSetOnce()); err == nil {
 			ci.judge = s.judgeInputsOf(ctx, in.set, ci.rs)
-			s.covers.set(a.ID, coverOf(dm, last.rows, ci))
+			d, state := coverOf(dm, last.rows, ci)
+			s.covers.set(a.ID, d)
 			how = countDone
+			// the pairs it counted are the device's stored pair states (verdict.go); a device whose rows could not be written is not
+			// stamped, so the next pass matches it in full and writes them
+			if err := s.storeVerdicts(ctx, a.ID, state); err != nil {
+				stampable = false
+				if ctx.Err() == nil {
+					s.cfg.Log.WarnContext(ctx, "findings: could not store the pair states of a device", "device", a.ID, "error", err)
+				}
+			}
 		} else { // the device keeps its last counts: they change nothing
 			s.cfg.Log.WarnContext(ctx, "findings: could not count the decision coverage of a device", "device", a.ID, "error", err)
 		}

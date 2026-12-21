@@ -296,6 +296,8 @@ func newEnv(t testing.TB) *env {
 		t.Fatal(err)
 	}
 	e.svc = svc
+	// whatever the test did, the stored pair states end as the pass's counts (verdict.go)
+	t.Cleanup(func() { checkVerdicts(t, e.svc) })
 	return e
 }
 

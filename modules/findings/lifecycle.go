@@ -56,6 +56,9 @@ func deleteAssetTx(ctx context.Context, tx *sql.Tx, log *audit.Log, assetID stri
 	if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_device_check WHERE device_id = ?`, assetID); err != nil {
 		return 0, fmt.Errorf("findings: deleting when a device was checked: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_verdict WHERE asset_id = ?`, assetID); err != nil {
+		return 0, fmt.Errorf("findings: deleting the stored pair states of a device: %w", err)
+	}
 	if n == 0 {
 		return 0, nil
 	}
@@ -81,6 +84,10 @@ func (s *Service) DeviceMerged(ctx context.Context, tx *sql.Tx, m lifecycle.Merg
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_device_check WHERE device_id = ?`, from); err != nil {
 		return fmt.Errorf("findings: deleting when a merged device was checked: %w", err)
+	}
+	// its pair states go with it; Into's are written again by its next match, whose lines the merge changed
+	if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_verdict WHERE asset_id = ?`, from); err != nil {
+		return fmt.Errorf("findings: deleting the stored pair states of a merged device: %w", err)
 	}
 	fs, err := queryFindings(ctx, tx, `asset_id IN (?, ?)`, from, into)
 	if err != nil {

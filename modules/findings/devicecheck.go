@@ -113,11 +113,11 @@ func noteChecked(ctx context.Context, tx *sql.Tx, a Asset, m MatchResult, now ti
 	return nil
 }
 
-// waitsForVersion says a line of the match has no version and waits for one (versionWaitingQuestion): the questions the match asks.
+// waitsForVersion says a line of the match has no version and waits for one: one of the questions the match asks is one the lists
+// read as waiting for its line's version (versionWaitingQuestion, PossibleItem.VersionWaiting), the same rule the device's state and
+// MuteCheck read, so a hidden marker is never shown again by the next match while that line still waits.
 func waitsForVersion(m MatchResult) bool {
-	return len(m.NeedVersion) > 0 || slices.ContainsFunc(m.Unchecked, func(u Unchecked) bool {
-		return u.every && strings.TrimSpace(u.Version) == "" || u.Reason == UncheckedWindowsPatch // a Windows build waits for its revision
-	})
+	return slices.ContainsFunc(questionsOfMatch(m), versionWaitingQuestion)
 }
 
 // checkRow is one fnd_device_check row.

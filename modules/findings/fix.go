@@ -150,7 +150,12 @@ func noEnd(in swInfo, v Vuln, key []identity) bool {
 // as the matcher reads them (schemeJudge). ok is false when none names the product, the device's version does not place it in a train
 // of a line the rows name, or the vendor states no fix for it.
 func schemeFix(a Asset, s Software, v Vuln) (Fix, bool) {
-	r, ok := schemeJudge(a, s, swInfoOn(s, a), v)
+	return schemeFixIn(a, s, swInfoOn(s, a), v)
+}
+
+// schemeFixIn is schemeFix of the line as the matcher reads it (in: swInfoOn(s, a)), for a caller that reads it once for many CVEs.
+func schemeFixIn(a Asset, s Software, in swInfo, v Vuln) (Fix, bool) {
+	r, ok := schemeJudge(a, s, in, v)
 	if !ok || r.verdict.State != versionscheme.Affected || r.verdict.Fix == nil {
 		return Fix{}, false
 	}

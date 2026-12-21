@@ -228,11 +228,13 @@ func (s *Service) releaseJudge(ctx context.Context, gs []lineGroup, rows string,
 		if !ok {
 			continue
 		}
+		a.memo = &deviceMemo{} // its rows do not change here: each (line, CVE) reads its architecture once (deviceMemo)
 		for _, sw := range deviceSoftware(a) {
 			k := [2]string{id, sw.ID}
 			if !need[k] || j.lines[k] != nil {
 				continue
 			}
+			in := swInfoOn(sw, a) // read once for the line, whatever its CVEs
 			parts := map[string]*fixedParts{}
 			for gk, cs := range j.cves {
 				if gk[0] != id || gk[1] != sw.ID {
@@ -240,7 +242,7 @@ func (s *Service) releaseJudge(ctx context.Context, gs []lineGroup, rows string,
 				}
 				for _, c := range cs {
 					if v, ok := byCVE[c]; ok {
-						parts[c] = rangeParts(a, sw, v)
+						parts[c] = rangeParts(a, sw, in, v)
 					}
 				}
 			}
@@ -252,10 +254,10 @@ func (s *Service) releaseJudge(ctx context.Context, gs []lineGroup, rows string,
 
 // rangeParts are the ranges of v that apply to line s of device a when FixOf reads v's fix on it from them (the nearest release
 // outside every one of them), or the vendor's rows in its notation when FixOf reads the fix from those (schemeParts); nil when it
-// reads it otherwise (Microsoft's release data, the distribution's package) or reads none.
-func rangeParts(a Asset, s Software, v Vuln) *fixedParts {
-	in := swInfoOn(s, a)
-	if _, ok := schemeFix(a, s, v); ok {
+// reads it otherwise (Microsoft's release data, the distribution's package) or reads none. in is the line as the matcher reads it
+// (swInfoOn(s, a)).
+func rangeParts(a Asset, s Software, in swInfo, v Vuln) *fixedParts {
+	if _, ok := schemeFixIn(a, s, in, v); ok {
 		return schemeParts(a, s, in, v, keyedTo(s, v))
 	}
 	if _, ok := windowsFixedIn(in, v); ok {

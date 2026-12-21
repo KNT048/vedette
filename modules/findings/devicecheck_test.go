@@ -540,3 +540,52 @@ func TestDeviceCheck_CheckedNeedsAVersionedLineThatReachedTheCatalogue(t *testin
 		t.Fatalf("one known line beside an unknown one: %+v, want checked", ck)
 	}
 }
+
+// A device whose versioned line reached the data and one of whose lines has no version, which a CVE on no exploited list names (an
+// unchecked no_version row, not an "add the version" item): it cannot be checked, its marker can be hidden, and the next match of the
+// device keeps it hidden while that line still waits; a version on the line ends the wait and the mute with it.
+func TestDeviceCheck_MuteHoldsWhileANoVersionLineWaits(t *testing.T) {
+	e := newEnv(t)
+	now := *e.clock
+	resolver := Vuln{CVE: "CVE-2026-61011", NVDAnswered: true, Origin: RangeNVD, Published: now.AddDate(0, -2, 0),
+		Affected: []Affected{{CPE: "cpe:2.3:a:acmesoft:resolver:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "1.20"}}}}
+	gateway := Vuln{CVE: "CVE-2026-61010", NVDAnswered: true, Origin: RangeNVD, Published: now.AddDate(0, -2, 0),
+		Affected: []Affected{{CPE: "cpe:2.3:a:acmesoft:gateway:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "3.0"}}}}
+	e.feeds.vulns = []Vuln{resolver, gateway}
+	desk := func(resolverVersion string) Asset {
+		return Asset{Name: "desk-04", OS: "Windows 11", Software: []Software{
+			{ID: "s-gw", Display: "Acmesoft Gateway", Vendor: "Acmesoft", Product: "Gateway", Version: "3.1", Source: "agent", CPE: "cpe:2.3:a:acmesoft:gateway:3.1:*:*:*:*:*:*:*"},
+			{ID: "s-nov", Display: "Acmesoft Resolver", Vendor: "Acmesoft", Product: "Resolver", Version: resolverVersion, Source: "agent", CPE: "cpe:2.3:a:acmesoft:resolver:*:*:*:*:*:*:*:*"},
+		}}
+	}
+	e.approvedDevice("w-4", desk(""))
+	match := func() {
+		t.Helper()
+		if _, err := e.svc.OnMatchChanged(t.Context(), "w-4"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	match()
+	if n := e.count(`SELECT count(*) FROM fnd_device_check WHERE device_id = 'w-4' AND readable = 1`); n != 1 {
+		t.Fatal("the device is not readable: its versioned line must reach the data")
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_question WHERE asset_id = 'w-4' AND software_id = 's-nov' AND kind <> 'version_needed'
+		AND json_extract(detail, '$.undecided.reason') = 'no_version'`); n != 1 {
+		t.Fatalf("%d no_version questions on the versionless line, want 1 (no add-the-version item)", n)
+	}
+	if ck := e.checks()["w-4"]; ck.State != CheckCannotCheck || ck.Reason == nil || *ck.Reason != ReasonVersionUnknown {
+		t.Fatalf("check %+v: want cannot_check, version_unknown", ck)
+	}
+	if err := e.svc.MuteCheck(t.Context(), "ana@example.com", "w-4", true); err != nil {
+		t.Fatal(err)
+	}
+	match()
+	if ck := e.checks()["w-4"]; !ck.Muted || ck.State != CheckCannotCheck {
+		t.Fatalf("after the next match: %+v, want still hidden", ck)
+	}
+	e.approvedDevice("w-4", desk("1.21"))
+	match()
+	if ck := e.checks()["w-4"]; ck.Muted || ck.State != CheckChecked {
+		t.Fatalf("after a version on the line: %+v, want checked, not muted", ck)
+	}
+}

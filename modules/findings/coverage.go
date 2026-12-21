@@ -653,7 +653,11 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 		for _, i := range cand {
 			s := dm.sws[i]
 			// every pair the data relates (relatedPair) has a state, whatever the match made of it: the safety net under the outcomes
-			if reached[i] || !relatedBy(dm, i, vi, ek) {
+			rel := relNone
+			if !reached[i] {
+				rel = relatedBy(dm, i, vi, ek)
+			}
+			if rel == relNone {
 				continue
 			}
 			line, class := storedLine(s.ID), CoverageOtherRecordUnread
@@ -665,7 +669,17 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 				}
 				continue
 			}
-			if in := dm.infos[i]; in.pkgBuilt() && !upstreamJudges(in, v) {
+			switch in := dm.infos[i]; {
+			case rel == relReader:
+				// a pair only the matcher's readers relate takes the cause the matcher gives where it drops it; a pair the record or the
+				// distribution names keeps the class it had before causes were named
+				switch class = whySilent(dm, i, vi); class {
+				case CoverageDistroNoFix:
+					class = DistroNoFixYet
+				case silentSaid:
+					said[lineKey(v.CVE, line)] = true
+				}
+			case in.pkgBuilt() && !upstreamJudges(in, v):
 				// only its distribution's word may decide it: decided "affected, no fix yet" (DistroNoFixYet), or why it has no word
 				if c := distroSilence(in, v); c != "" {
 					class = c
@@ -791,23 +805,37 @@ func coverDetail(q Question) string {
 // Every such pair, but one an identity rule places on another product (entryRead.apart), ends a match pass with a stored state
 // (pairStates; checked independently by unansweredPairs).
 func relatedPair(dm *devMatch, i, vi int) bool {
-	return relatedBy(dm, i, vi, keyOf(dm.vulns[vi]))
+	return relatedBy(dm, i, vi, keyOf(dm.vulns[vi])) != relNone
 }
 
-// relatedBy is relatedPair with the entry's key read once (keyOf).
-func relatedBy(dm *devMatch, i, vi int, ek entryKey) bool {
+// relation is how the data relates a pair (relatedBy).
+type relation uint8
+
+const (
+	relNone   relation = iota
+	relNamed           // the entry's key, its record's rows or the distribution's data name the line (the coverage's relation before causes)
+	relReader          // only the matcher's own readers reach it (nvdReaches, schemeDecides): whySilent names its cause
+)
+
+// relatedBy is how relatedPair relates row i to entry vi, with the entry's key read once (keyOf).
+func relatedBy(dm *devMatch, i, vi int, ek entryKey) relation {
 	s := dm.sws[i]
-	if s.Guess {
-		return false
-	}
-	if keyedBy(dm.keys[i], ek) {
-		return true
-	}
-	if !dm.named[i][vi] {
-		return false
+	switch {
+	case s.Guess:
+		return relNone
+	case keyedBy(dm.keys[i], ek):
+		return relNamed
+	case !dm.named[i][vi]:
+		return relNone
 	}
 	v, in := dm.vulns[vi], dm.infos[i]
-	return recordNames(s, in, v) || distroSpeaks(in, v) || nvdReaches(dm.a, s, in, v) || schemeDecides(dm.a, s, in, v)
+	switch {
+	case recordNames(s, in, v) || distroSpeaks(in, v):
+		return relNamed
+	case nvdReaches(dm.a, s, in, v) || schemeDecides(dm.a, s, in, v):
+		return relReader
+	}
+	return relNone
 }
 
 // auditAllPairs, set by the package's tests, checks every service's counted devices as Service.auditPairs does.

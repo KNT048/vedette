@@ -783,6 +783,9 @@ type Match struct {
 	// gate: on a "not affected" or "ruled out", what the closing gate reads from the step that decided it (gateshadow.go); recorded
 	// beside the outcome, never read to decide it.
 	gate *gateShadow
+	// silent: with outNone, why the matcher left the pair with nothing (silent.go: one of silentCauses), "" for a pair the data does not
+	// relate; on judge's outcome, the cause its branch gives the pair if viaNVD drops it (silentOf). Never read to decide anything.
+	silent string
 }
 
 // otherLines is Match.Lines of best: of the other matches of the entry, the best one of each other software line that would stand
@@ -1963,11 +1966,15 @@ func matchOne(a Asset, s Software, in swInfo, v Vuln, keyed bool, key []identity
 	var out outcome
 	switch {
 	case s.Guess: // a sensor's guess is never matched (observe.Software.Guess)
-		return Match{}, outNone
+		return Match{silent: SilentGuess}, outNone
 	case keyed:
 		m, out = judge(a, s, in, v, key, now)
 	case named && (v.listed() || offListReading(s, in, v)):
 		m, out = viaNVD(a, s, in, v, now)
+	case named && !trustedReading(s): // a version read from the network is compared with listed CVEs only
+		return Match{silent: SilentReadingUntrusted}, outNone
+	case named: // a distribution's package its distribution's data has no word on, for a CVE on no list (offListReading)
+		return Match{silent: CoverageOtherDistroSilent}, outNone
 	default:
 		return Match{}, outNone
 	}
@@ -1997,24 +2004,24 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 		if out == outNeedVersion {
 			return m, out
 		}
-		return Match{}, outNone
+		return Match{silent: SilentVendorElsewhere}, outNone
 	}
 	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !m.stated && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
 		!describedJudge(s, in, v).decides() && !in.ruledOutByRunningOn(&v) {
 		if _, ok := distroVerdict(in, v); !ok {
-			return Match{}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
+			return Match{silent: SilentListIncomplete}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
 		}
 	}
 	if m.waits { // the distribution's data for the package is not in yet: no finding, and an open one is not proved gone
 		return m, out
 	}
 	if out == outRuledOut && m.lineUnlisted { // no proof and no finding: the row is asked about (uncheckedRow)
-		return Match{lineUnlisted: true}, outNone
+		return Match{lineUnlisted: true, silent: SilentListIncomplete}, outNone
 	}
 	if out == outNotAffected || (out == outMatch || out == outQuestion) && (m.bounded || m.eol) { // an end of life: NVD names the line
 		return m, out // itself (eolUnbounded reads its own rows only) and no version would decide it (INV-4n)
 	}
-	return Match{}, outNone
+	return Match{silent: silentOf(m, out)}, outNone // what judge's outcome says nothing about on this path, by its cause
 }
 
 // nvdReaches says whether viaNVD reads v for the row: the vendor's own rows name its product and may decide it (schemeNames), or
@@ -2314,20 +2321,20 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, waits: true}, outRuledOut
 	}
 	if distroUnread(in) { // a package its distribution built, of a distribution whose data Vedette does not read: asked, never NVD's
-		return Match{}, outNone
+		return Match{silent: CoverageOtherDistroSilent}, outNone
 	}
 	if d, ok := distroVerdict(in, v); ok { // The distribution's own word on its package comes before NVD's upstream ranges
 		if d.noFix() && !v.exploited() {
 			// decided affected with no fix yet (DistroNoFixYet): no finding, which would ask for an update that does not exist; no
 			// proof either, so nothing closes (the coverage counts it decided, CoverageDistroNoFix)
-			return Match{}, outNone
+			return Match{silent: CoverageDistroNoFix}, outNone
 		}
 		return distroMatch(a, s, in, v, d, now)
 	}
 	if d := in.pkgDistro; d != nil && d.silenceAsks && (in.pkgVer == "" || in.pkgSrc == "" || d.own(d.source(in.pkgSrc), in.pkgVer, false)) {
 		// its data has no word on its own build, or the row lacks the full version its data compares (version_needed): asked
 		// (distroSilence), never NVD's; a release without its mark was made an upstream build already (newSWInfo)
-		return Match{}, outNone
+		return Match{silent: CoverageOtherDistroSilent}, outNone
 	}
 	if distroDecides(in, v) {
 		// the distribution built it and its data has no word on it: only that word decides, never NVD's upstream ranges, which do not
@@ -2336,7 +2343,7 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 		if tm, ok := triagedAffected(a, s, in, v, now); ok {
 			return tm, outMatch
 		}
-		return Match{}, outNone
+		return Match{silent: CoverageOtherDistroSilent}, outNone
 	}
 	m, out := judgeRanges(a, s, in, v, key, now)
 	m.upstream = m.upstream || out == outMatch && upstreamJudges(in, v) // the upstream release of a package its distribution names no fix of
@@ -2436,8 +2443,10 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	if tri == Yes && !schemed && v.RangesFrom == "" && recordDecided(in, v) { // the record's rows beside NVD's call it affected: the texts name the record
 		v.RangesFrom = RangesCVEOrgPartial
 	}
+	partial := false // the CNA's list set the No aside (SilentListIncomplete, should the pair end with nothing)
 	if tri == No && v.RangesFrom == RangesCVEOrgPartial && !schemed && !pastRecordFix(in, v, key) {
 		tri, proof = Unknown, proofNone // the CNA's list may skip branches: outside it proves nothing, unless past a fix of a train it covers
+		partial = true
 	}
 	agreed := ""        // the readings every one of which gave the verdict (everyReading)
 	var agreedBy *Proof // the statement those readings rest on, for the closing gate; nil when none is stated
@@ -2495,9 +2504,16 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			if named, ok := othersNamed(s, in, v); ok { // the gate names the products when the line's identity places them as others
 				gate = shadowOthersNamed(in, named)
 			}
-			return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: gate}, outRuledOut
+			return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: gate, silent: SilentOtherProduct}, outRuledOut
 		}
-		return Match{lineUnlisted: unlisted, gate: shadowRuledOut(in, v, key, isWin)}, outRuledOut
+		why := SilentNoProof
+		switch {
+		case unlisted:
+			why = SilentListIncomplete
+		case isWin:
+			why = SilentOtherRelease
+		}
+		return Match{lineUnlisted: unlisted, gate: shadowRuledOut(in, v, key, isWin), silent: why}, outRuledOut
 	case tri == No:
 		note := fmt.Sprintf("Not affected: version %s of %s is outside every version range %s lists for %s. Vedette closed this by itself and reopens it if a later match says the device is affected.", clean(in.ver), clean(s.Display), v.rangesBy(false), v.CVE)
 		switch {
@@ -2552,6 +2568,9 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero() || schemeRd.raised ||
 			!schemed && !isWin && (patchLevelDecided(in, v, key, within) || cnaExactDecided(s, in, v, origin, key, within))
 		m.everyRow = within.fromZero() || within.IsZero() && every
+		if !m.bounded && within.EndExcl == "" && within.EndIncl == "" { // a range with no end: no version past its start decides it
+			m.silent = SilentEveryVersion
+		}
 		if v.Ransomware || v.EPSS >= 0.5 {
 			m.Severity = SeverityCritical
 		}
@@ -2616,9 +2635,16 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		m.backed = w.later // WinLaterNote compares the device's revision with a fix build NVD gives
 		m.Evidence.Summary = fmt.Sprintf("%s runs %s. %s", name, sw, w.note)
 	case len(v.Affected) == 0: // No "run a scan" (the page may show the result of the scan that just ran)
+		m.silent = CausePendingNVD
 		m.Evidence.Summary = fmt.Sprintf("%s runs %s. %s lists no affected versions for %s yet, so Vedette cannot tell whether this version is affected; compare it with the vendor advisory.", name, sw, v.rangesBy(true), v.CVE)
 	default:
 		m.Evidence.Summary = fmt.Sprintf("%s runs %s. Vedette cannot compare version %s with the versions %s lists as affected by %s; compare it with the vendor advisory.", name, sw, clean(in.ver), v.rangesBy(false), v.CVE)
+	}
+	switch {
+	case partial && tri == Unknown: // the version is outside a list that does not say every version's status
+		m.silent = SilentListIncomplete
+	case isWin && tri == Unknown && m.silent == "" && !recordNames(s, in, v): // NVD's rows name other Windows releases only
+		m.silent = SilentOtherRelease
 	}
 	switch {
 	case ps.ask != askNone: // Only a person's answer decides; the CVE goes to "Could not be checked" with the question

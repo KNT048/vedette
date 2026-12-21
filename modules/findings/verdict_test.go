@@ -12,7 +12,8 @@ import (
 )
 
 // checkVerdicts compares the stored pair states with the counts of the last pass: for every device the pass counted, every pair the
-// data relates has a state (unansweredPairs, counted apart from the way the pass builds the states), and the sums over its stored rows
+// data relates has a state (unansweredPairs, counted apart from the way the pass builds the states), every undecided one with a cause
+// of a closed list (storedCauseKnown), and the sums over its stored rows
 // are its decided, possible, no-fix and closing-gate counts; and once the service ran a pass, no device it does not count has rows. So the table and the coverage cannot drift apart. A device a merge or a delete removed since (lifecycle.go: its rows
 // and its check row go at once, its counts at the next pass) is left out: a counted device with neither rows nor a check row.
 func checkVerdicts(t testing.TB, svc *Service) {
@@ -64,6 +65,9 @@ func checkVerdicts(t testing.TB, svc *Service) {
 		for k, st := range have {
 			got.countPair(st)
 			state[lineKey(k.cve, k.line)] = st
+			if st.by == "" && !storedCauseKnown(st.cause) {
+				t.Errorf("device %s: %s on %q is stored undecided with the cause %q, which no closed list names", id, k.cve, k.line, st.cause)
+			}
 		}
 		got.gate = gateCounts(state)
 		if !reflect.DeepEqual(got.decided, want.decided) || !reflect.DeepEqual(got.possible, want.possible) ||

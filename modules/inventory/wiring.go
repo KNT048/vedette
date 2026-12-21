@@ -434,13 +434,13 @@ func observedAt(ctx context.Context, q querier, id, field, source string) (v, at
 // agent's and SNMP's OS, the OS a person set, and the card confirmed at its address (ip_mac). A write that changes any of it matches the device again
 // (TestDeviceViewCoversTheMatchInput keeps it in step with MatchDevice).
 type deviceView struct {
-	os, model, stated, asked, agent, snmp, snmpModel, manual, mac string
+	os, model, stated, asked, agent, snmp, snmpModel, manual, mac, kind string
 }
 
 // matchView reads the device's deviceView; the zero view when the device does not exist.
 func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
-	var osName, model, mac sql.NullString
-	if err := q.QueryRowContext(ctx, `SELECT os, model, ip_mac FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	var osName, model, mac, kind sql.NullString // kind: the exploited-list names of the maker's products of that kind (findings withKindKEV)
+	if err := q.QueryRowContext(ctx, `SELECT os, model, ip_mac, kind FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac, &kind); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return deviceView{}, fmt.Errorf("inventory: read device OS: %w", err)
 	}
 	announced, err := announcedOS(ctx, q, id, mac.String)
@@ -464,7 +464,7 @@ func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 		return deviceView{}, err
 	}
 	manual, _, _, _, err := manualOS(ctx, q, id) // a newer reading lapses it (INV-52), even one that leaves the shown OS as it was
-	return deviceView{os: osName.String, model: model.String, stated: announcedText(announced), asked: announcedText(asked), agent: agent, snmp: snmp, snmpModel: snmpModel, manual: manual, mac: mac.String}, err
+	return deviceView{os: osName.String, model: model.String, stated: announcedText(announced), asked: announcedText(asked), agent: agent, snmp: snmp, snmpModel: snmpModel, manual: manual, mac: mac.String, kind: kind.String}, err
 }
 
 // HasDevice reports whether the inventory has a device of one of these kinds whose vendor (the device's own

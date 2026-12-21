@@ -2617,8 +2617,12 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero() || schemeRd.raised ||
 			!schemed && !isWin && (patchLevelDecided(in, v, key, within) || cnaExactDecided(s, in, v, origin, key, within))
 		m.everyRow = within.fromZero() || within.IsZero() && every
-		if !m.bounded && within.EndExcl == "" && within.EndIncl == "" { // a range with no end: no version past its start decides it
+		switch {
+		case m.bounded:
+		case within.EndExcl == "" && within.EndIncl == "": // a range with no end: no version past its start decides it
 			m.silent = SilentEveryVersion
+		case within.StartIncl != "" && within.StartIncl == within.EndIncl: // a row of exactly this version, no fix known
+			m.silent = SilentExactVersion
 		}
 		if v.Ransomware || v.EPSS >= 0.5 {
 			m.Severity = SeverityCritical

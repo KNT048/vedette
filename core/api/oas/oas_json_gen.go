@@ -323814,19 +323814,14 @@ func (s *InventoryGetInventoryDevicesIDOKCheckPairs) encodeFields(e *jx.Encoder)
 		e.FieldStart("undecided")
 		e.Int(s.Undecided)
 	}
-	{
-		e.FieldStart("undecided_exploited")
-		e.Int(s.UndecidedExploited)
-	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryDevicesIDOKCheckPairs = [6]string{
+var jsonFieldsNameOfInventoryGetInventoryDevicesIDOKCheckPairs = [5]string{
 	0: "as_of",
 	1: "causes",
 	2: "named",
 	3: "outside_window",
 	4: "undecided",
-	5: "undecided_exploited",
 }
 
 // Decode decodes InventoryGetInventoryDevicesIDOKCheckPairs from json.
@@ -323904,18 +323899,6 @@ func (s *InventoryGetInventoryDevicesIDOKCheckPairs) Decode(d *jx.Decoder) error
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"undecided\"")
 			}
-		case "undecided_exploited":
-			requiredBitSet[0] |= 1 << 5
-			if err := func() error {
-				v, err := d.Int()
-				s.UndecidedExploited = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"undecided_exploited\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -323926,7 +323909,7 @@ func (s *InventoryGetInventoryDevicesIDOKCheckPairs) Decode(d *jx.Decoder) error
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -329666,19 +329649,14 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) encodeFields(e *jx.E
 		e.FieldStart("undecided")
 		e.Int(s.Undecided)
 	}
-	{
-		e.FieldStart("undecided_exploited")
-		e.Int(s.UndecidedExploited)
-	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryDevicesOKItemsItemCheckPairs = [6]string{
+var jsonFieldsNameOfInventoryGetInventoryDevicesOKItemsItemCheckPairs = [5]string{
 	0: "as_of",
 	1: "causes",
 	2: "named",
 	3: "outside_window",
 	4: "undecided",
-	5: "undecided_exploited",
 }
 
 // Decode decodes InventoryGetInventoryDevicesOKItemsItemCheckPairs from json.
@@ -329756,18 +329734,6 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) Decode(d *jx.Decoder
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"undecided\"")
 			}
-		case "undecided_exploited":
-			requiredBitSet[0] |= 1 << 5
-			if err := func() error {
-				v, err := d.Int()
-				s.UndecidedExploited = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"undecided_exploited\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -329778,7 +329744,7 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) Decode(d *jx.Decoder
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

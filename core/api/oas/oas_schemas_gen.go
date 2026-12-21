@@ -108438,7 +108438,8 @@ type FindingsGetFindingsCoverageOKPossibleItem struct {
 	// no exploited list; list_incomplete: a third party's list, or one that does not state every version's
 	// status, and the version is outside it; rows_name_other_release, rows_name_other_hardware,
 	// rows_name_other_product: the rows name other releases, hardware or products only; every_version_row:
-	// the row that names the line holds every version; vendor_rows_elsewhere: the vendor's rows place no
+	// the row that names the line holds every version; exact_version_row: the data lists exactly this
+	// version as affected and no fixed release is known; vendor_rows_elsewhere: the vendor's rows place no
 	// release of the line; version_missing: the line has no version; windows_revision_missing: a Windows
 	// build without its update revision; version_not_comparable: the version cannot be compared with the
 	// rows; platform_unknown: the CVE affects some systems only and nothing tells which one the line runs
@@ -192907,8 +192908,8 @@ func (s *InventoryGetInventoryDevicesIDOKCheck) SetState(val InventoryGetInvento
 // The device page only (absent in the lists, and for a device no match pass counted yet): what the
 // vulnerability data says of its software.
 type InventoryGetInventoryDevicesIDOKCheckPairs struct {
-	// When a stored pair of the device last changed: a match of one device stores none, so the counts are
-	// those of the last full pass.
+	// When the last full match pass counted the device (a match of one device stores no pair state, so the
+	// counts are those of that pass).
 	AsOf time.Time `json:"as_of"`
 	// The three causes most undecided CVEs have, the most first.
 	Causes []InventoryGetInventoryDevicesIDOKCheckPairsCausesItem `json:"causes"`
@@ -192916,14 +192917,12 @@ type InventoryGetInventoryDevicesIDOKCheckPairs struct {
 	// as the last full match pass stored it).
 	Named int `json:"named"`
 	// CVEs older than the reporting window on every line: checked for an affected version only, asked
-	// nothing.
+	// nothing. The rest of named (named - undecided - outside_window) are decided.
 	OutsideWindow int `json:"outside_window"`
 	// Of them, CVEs with a line still undecided (a possible CVE, a pair the match leaves with nothing and
 	// its cause, or a "not affected" the closing gate does not prove); never an affected count: the
 	// findings list says that.
 	Undecided int `json:"undecided"`
-	// Of the undecided, CVEs an exploitation signal names.
-	UndecidedExploited int `json:"undecided_exploited"`
 }
 
 // GetAsOf returns the value of AsOf.
@@ -192951,11 +192950,6 @@ func (s *InventoryGetInventoryDevicesIDOKCheckPairs) GetUndecided() int {
 	return s.Undecided
 }
 
-// GetUndecidedExploited returns the value of UndecidedExploited.
-func (s *InventoryGetInventoryDevicesIDOKCheckPairs) GetUndecidedExploited() int {
-	return s.UndecidedExploited
-}
-
 // SetAsOf sets the value of AsOf.
 func (s *InventoryGetInventoryDevicesIDOKCheckPairs) SetAsOf(val time.Time) {
 	s.AsOf = val
@@ -192979,11 +192973,6 @@ func (s *InventoryGetInventoryDevicesIDOKCheckPairs) SetOutsideWindow(val int) {
 // SetUndecided sets the value of Undecided.
 func (s *InventoryGetInventoryDevicesIDOKCheckPairs) SetUndecided(val int) {
 	s.Undecided = val
-}
-
-// SetUndecidedExploited sets the value of UndecidedExploited.
-func (s *InventoryGetInventoryDevicesIDOKCheckPairs) SetUndecidedExploited(val int) {
-	s.UndecidedExploited = val
 }
 
 type InventoryGetInventoryDevicesIDOKCheckPairsCausesItem struct {
@@ -197960,8 +197949,8 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheck) SetState(val InventoryGet
 // The device page only (absent in the lists, and for a device no match pass counted yet): what the
 // vulnerability data says of its software.
 type InventoryGetInventoryDevicesOKItemsItemCheckPairs struct {
-	// When a stored pair of the device last changed: a match of one device stores none, so the counts are
-	// those of the last full pass.
+	// When the last full match pass counted the device (a match of one device stores no pair state, so the
+	// counts are those of that pass).
 	AsOf time.Time `json:"as_of"`
 	// The three causes most undecided CVEs have, the most first.
 	Causes []InventoryGetInventoryDevicesOKItemsItemCheckPairsCausesItem `json:"causes"`
@@ -197969,14 +197958,12 @@ type InventoryGetInventoryDevicesOKItemsItemCheckPairs struct {
 	// as the last full match pass stored it).
 	Named int `json:"named"`
 	// CVEs older than the reporting window on every line: checked for an affected version only, asked
-	// nothing.
+	// nothing. The rest of named (named - undecided - outside_window) are decided.
 	OutsideWindow int `json:"outside_window"`
 	// Of them, CVEs with a line still undecided (a possible CVE, a pair the match leaves with nothing and
 	// its cause, or a "not affected" the closing gate does not prove); never an affected count: the
 	// findings list says that.
 	Undecided int `json:"undecided"`
-	// Of the undecided, CVEs an exploitation signal names.
-	UndecidedExploited int `json:"undecided_exploited"`
 }
 
 // GetAsOf returns the value of AsOf.
@@ -198004,11 +197991,6 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) GetUndecided() int {
 	return s.Undecided
 }
 
-// GetUndecidedExploited returns the value of UndecidedExploited.
-func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) GetUndecidedExploited() int {
-	return s.UndecidedExploited
-}
-
 // SetAsOf sets the value of AsOf.
 func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) SetAsOf(val time.Time) {
 	s.AsOf = val
@@ -198032,11 +198014,6 @@ func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) SetOutsideWindow(val
 // SetUndecided sets the value of Undecided.
 func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) SetUndecided(val int) {
 	s.Undecided = val
-}
-
-// SetUndecidedExploited sets the value of UndecidedExploited.
-func (s *InventoryGetInventoryDevicesOKItemsItemCheckPairs) SetUndecidedExploited(val int) {
-	s.UndecidedExploited = val
 }
 
 type InventoryGetInventoryDevicesOKItemsItemCheckPairsCausesItem struct {

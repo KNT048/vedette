@@ -1249,6 +1249,7 @@
       "rows_name_other_hardware": "Data names other hardware only",
       "rows_name_other_product": "Data names other products only",
       "every_version_row": "Every version listed, none decides",
+      "exact_version_row": "The data lists exactly this version; no fixed release is known",
       "vendor_rows_elsewhere": "Vendor's data places no release of this line",
       "version_missing": "No version",
       "windows_revision_missing": "Windows update revision not known",

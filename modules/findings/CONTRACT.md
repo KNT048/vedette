@@ -679,9 +679,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   asked, so nobody is told why; the target is none), or `identity_unproven` for a pair only a chosen product reached (P-9, P-9m) whose
   reading the guard set aside; a pair only the matcher's readers relate and the match leaves with nothing takes the cause the matcher
   gives where it drops the pair (`whySilent`, `Match.silent`; `silent.go`: `reading_untrusted`, `list_incomplete`,
-  `rows_name_other_release`, `rows_name_other_hardware`, `rows_name_other_product`, `every_version_row`, `vendor_rows_elsewhere`,
+  `rows_name_other_release`, `rows_name_other_hardware`, `rows_name_other_product`, `every_version_row`, `exact_version_row` (the data
+  lists exactly the line's version and no fixed release), `vendor_rows_elsewhere`,
   `version_missing`, `windows_revision_missing`, `version_not_comparable`, `platform_unknown`, `no_proof`, `guess`; the
-  distribution's "affected, no fix yet" stays decided, and a person's answer about the line's system decides as `person`). Every
+  distribution's "affected, no fix yet" stays decided, a dropped question takes its own cause, `platform_unknown` for the system and
+  `version_needed` for a package release, and a person's answer about the line's system decides as `person`; such a pair ties no line
+  to a product: identity and the AI's identification queue read as before). Every
   undecided pair's cause is on one of these closed lists (`storedCauseKnown`); and every related pair has a state at the end of the
   pass, counted apart from the way the pass builds the states (`unansweredPairs`; `checkVerdicts` runs both at the end of every test of
   the module, `TestSilent_EveryStoredCauseIsInTheClosedList`, `TestPairStates_APairOnlyNVDsRowsNameIsStored`,
@@ -2388,10 +2391,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   matching is untouched, never ignore); the next match clears it when a version or another software line is there. Only devices a
   person added and did not ignore have a state. `TestDeviceCheck_*`, `TestDeviceStatusOf_Order`. The device page's check (one device asked,
   never the lists) carries `DeviceCheck.pairs`, read from the device's stored pair states (M-14s) by CVE: the CVEs the data relates to
-  its software, those with an undecided line (the coverage's possible, unproved included), those of them an exploitation signal names,
-  those older than the reporting window on every line, the three most frequent causes, and `as_of`, when a row last changed (an event's
-  match writes none: the counts are of the last full pass); never an affected count, which the findings list says
-  (`TestDeviceCheck_PairsAreTheStoredPairStates`). The CVE page reads the same facts for
+  its software, those with an undecided line (the coverage's possible, unproved included) and those older than the reporting window
+  on every line, the rest decided, so the parts add up; the three most frequent causes; and `as_of`, when the last full pass counted
+  the device (the coverage's time, or a later row's: a pass writes only the rows that changed, an event's match none); never an
+  affected or exploited count (`TestDeviceCheck_PairsAreTheStoredPairStates`). A line with a stored pair state gets no first-match
+  note that only says no CVE matched it (`FirstMatchChecks`; what the AI is asked is unchanged,
+  `TestFirstMatch_ALineWithAStoredPairShowsNoNote`). The CVE page reads the same facts for
   one CVE (`CVEWords`, through cmd's `feedsInventoryWord`, feeds INV-11): `finding` (open, or handled as still affected), `question`
   (unanswered, a version-waiting one included) or `clear`: neither of the others, no line waiting for its version, and the matcher run
   now on the device for this CVE's entry alone compared a line's version with the ranges the entry states for that line's own product

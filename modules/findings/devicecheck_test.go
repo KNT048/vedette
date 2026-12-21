@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 func (e *env) approvedDevice(id string, a Asset) {
@@ -634,8 +636,9 @@ func TestDeviceCheck_NoDataNamesItStaysNotMatched(t *testing.T) {
 }
 
 // The device page reads the device's stored pairs by CVE: the CVEs the data relates to its software, those with an undecided line (a
-// matcher's "not affected" the closing gate does not prove included), those an exploitation signal names, those older than the
-// reporting window on every line, the three most frequent causes, and when a row last changed. The lists read none.
+// matcher's "not affected" the closing gate does not prove included), those older than the reporting window on every line, the three
+// most frequent causes, and when the last full pass counted the device: a later pass that changed no row moves that time on. The
+// lists read none.
 func TestDeviceCheck_PairsAreTheStoredPairStates(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -649,13 +652,21 @@ func TestDeviceCheck_PairsAreTheStoredPairStates(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	e.advance(ReconcileEvery) // a second pass: the device's rows do not change, so none is written
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	cov, ok, cerr := e.svc.Coverage(t.Context())
+	if cerr != nil || !ok {
+		t.Fatalf("no coverage: %v", cerr)
+	}
 	exec(`INSERT INTO fnd_verdict (asset_id, software_id, cve, decided_by, affected, cause, gate, exploited, updated_at) VALUES
-('a-1', 's-x', 'CVE-2026-70001', '', 0, 'rows_name_other_release', '', 1, '2026-12-20T08:00:00.000Z'),
-('a-1', 's-y', 'CVE-2026-70001', 'nvd', 0, '', 'not_affected', 0, '2026-12-20T08:00:00.000Z'),
-('a-1', 's-x', 'CVE-2026-70002', '', 0, 'version_not_comparable', '', 0, '2026-12-20T08:00:00.000Z'),
-('a-1', 's-x', 'CVE-2026-70003', '', 0, 'outside_window', '', 1, '2026-12-20T08:00:00.000Z'),
-('a-1', 's-y', 'CVE-2026-70003', '', 0, 'outside_window', '', 0, '2026-12-21T09:30:00.000Z'),
-('a-1', 's-x', 'CVE-2026-70004', 'nvd', 0, '', '', 0, '2026-12-20T08:00:00.000Z')`)
+('a-1', 's-x', 'CVE-2026-70001', '', 0, 'rows_name_other_release', '', 1, '2026-11-01T08:00:00.000Z'),
+('a-1', 's-y', 'CVE-2026-70001', 'nvd', 0, '', 'not_affected', 0, '2026-11-01T08:00:00.000Z'),
+('a-1', 's-x', 'CVE-2026-70002', '', 0, 'version_not_comparable', '', 0, '2026-11-01T08:00:00.000Z'),
+('a-1', 's-x', 'CVE-2026-70003', '', 0, 'outside_window', '', 1, '2026-11-01T08:00:00.000Z'),
+('a-1', 's-y', 'CVE-2026-70003', '', 0, 'outside_window', '', 0, '2026-11-02T09:30:00.000Z'),
+('a-1', 's-x', 'CVE-2026-70004', 'nvd', 0, '', '', 0, '2026-11-01T08:00:00.000Z')`)
 	t.Cleanup(func() { // the pass's own rows stay its counts (checkVerdicts); the test's context is gone by now
 		ctx := context.Background()
 		if err := e.db.Write(ctx, func(tx *sql.Tx) error {
@@ -670,7 +681,7 @@ func TestDeviceCheck_PairsAreTheStoredPairStates(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := checks["a-1"].Pairs
-	want := &PairCounts{Named: 5, Undecided: 3, UndecidedExploited: 1, OutsideWindow: 1, AsOf: "2026-12-21T09:30:00.000Z",
+	want := &PairCounts{Named: 5, Undecided: 3, OutsideWindow: 1, AsOf: store.FormatTS(cov.At),
 		Causes: []CauseCount{{"rows_name_other_release", 1}, {CoverageUnproved, 1}, {"version_not_comparable", 1}}}
 	if got == nil || !reflect.DeepEqual(*got, *want) {
 		t.Errorf("pairs %+v, want %+v", got, want)

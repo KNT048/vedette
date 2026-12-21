@@ -65,7 +65,7 @@ func TestSilent_EveryStoredCauseIsInTheClosedList(t *testing.T) {
 	t.Parallel()
 	for _, c := range []string{SilentReadingUntrusted, SilentListIncomplete, SilentOtherRelease, SilentOtherHardware, SilentOtherProduct,
 		SilentEveryVersion, SilentVendorElsewhere, SilentVersionMissing, SilentWindowsRevision, SilentNotComparable, SilentPlatformUnknown,
-		SilentNoProof, SilentGuess, CoverageOutsideWindow, CoverageOtherRecordUnread, CoverageOtherDistroSilent, CauseVersionNeeded,
+		SilentNoProof, SilentGuess, SilentExactVersion, CoverageOutsideWindow, CoverageOtherRecordUnread, CoverageOtherDistroSilent, CauseVersionNeeded,
 		DistroNotListed, CausePendingNVD} {
 		if !storedCauseKnown(c) {
 			t.Errorf("%q is not on the closed list", c)
@@ -75,5 +75,24 @@ func TestSilent_EveryStoredCauseIsInTheClosedList(t *testing.T) {
 		if storedCauseKnown(c) {
 			t.Errorf("%q is on the closed list", c)
 		}
+	}
+}
+
+// A row that lists exactly the line's version, with no fixed release, compared the version and found it equal: its cause says so
+// (exact_version_row), never that the version cannot be compared. The matcher's outcome is not changed by it.
+func TestSilent_AnExactVersionRowIsNamedAsSuch(t *testing.T) {
+	t.Parallel()
+	vs := []Vuln{{CVE: "CVE-2026-70010", Vendor: "Acme", Product: "Widget", NVDAnswered: true, Origin: RangeNVD, Published: t0.AddDate(0, -1, 0),
+		Affected: []Affected{{CPE: "cpe:2.3:a:acme:widget:2.4.1:*:*:*:*:*:*:*"}}}}
+	ParseCPEs(vs)
+	a := Asset{ID: "a-1", Name: "app", Software: []Software{{ID: "s-w", Display: "Acme Widget", Vendor: "acme", Product: "widget", Version: "2.4.1",
+		Source: "manual", KevKeys: []string{"acme|widget"}}}}
+	dm := newDevMatch(a, vs, t0)
+	m, out := matchOne(dm.a, dm.sws[0], dm.infos[0], vs[0], true, keyIDs(vs[0]), dm.named[0][0], t0)
+	if out != outMatch || m.bounded {
+		t.Fatalf("the matcher reads %v (bounded %v), want an unbounded match", out, m.bounded)
+	}
+	if got := whySilent(dm, 0, 0); got != SilentExactVersion {
+		t.Errorf("whySilent = %q, want %q", got, SilentExactVersion)
 	}
 }

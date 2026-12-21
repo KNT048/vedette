@@ -33,7 +33,8 @@ import type { DeviceCheck } from '@/features/findings/types'
 
 /** The device page's check carries what the data says of the device's software (findings DevicePairs); the lists carry none. */
 const withPairs = (c: DeviceCheck | null): DeviceCheck | null => (c?.state === 'checked' ? {
-  ...c, pairs: { named: 14, undecided: 3, undecided_exploited: 1, outside_window: 6, as_of: c.checked_at ?? new Date().toISOString(),
+  // the last full pass counted it before its last match (an event's match counts nothing)
+  ...c, pairs: { named: 14, undecided: 3, outside_window: 6, as_of: new Date(new Date(c.checked_at ?? Date.now()).getTime() - 50 * 60_000).toISOString(),
     causes: [{ cause: 'rows_name_other_release', count: 2 }, { cause: 'list_incomplete', count: 1 }] },
 } : c)
 import { applyPlatform } from '@/features/findings/modelMocks'

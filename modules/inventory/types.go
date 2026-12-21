@@ -184,12 +184,11 @@ type DeviceCheck struct {
 
 // DevicePairs is findings' PairCounts as the device page reads it (contract.ts DevicePairs).
 type DevicePairs struct {
-	Named              int          `json:"named"`
-	Undecided          int          `json:"undecided"`
-	UndecidedExploited int          `json:"undecided_exploited"`
-	OutsideWindow      int          `json:"outside_window"`
-	Causes             []PairsCause `json:"causes"`
-	AsOf               string       `json:"as_of"`
+	Named         int          `json:"named"`
+	Undecided     int          `json:"undecided"`
+	OutsideWindow int          `json:"outside_window"`
+	Causes        []PairsCause `json:"causes"`
+	AsOf          string       `json:"as_of"`
 }
 
 // PairsCause is how many undecided CVEs of a device have one cause.

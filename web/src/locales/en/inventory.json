@@ -163,15 +163,11 @@
     "recent_other": "{{count}} seen in the last hour"
   },
   "pairs": {
-    "named_one": "{{count}} CVE names this device's software.",
-    "named_other": "{{count}} CVEs name this device's software.",
-    "undecided_one": "{{count}} not decided.",
-    "undecided_other": "{{count}} not decided.",
-    "noneUndecided": "All decided.",
-    "exploited_one": "{{count}} of them is exploited.",
-    "exploited_other": "{{count}} of them are exploited.",
-    "outside_one": "{{count}} is older than the reporting window.",
-    "outside_other": "{{count}} are older than the reporting window.",
+    "named_one": "{{count}} CVE names this device's software:",
+    "named_other": "{{count}} CVEs name this device's software:",
+    "decided": "{{count}} decided",
+    "undecided": "{{count}} not decided",
+    "outside": "{{count}} older than the reporting window, not checked",
     "asOf": "As of the last full check, {{when}}.",
     "causesTitle": "Why some CVEs are not decided",
     "causesBody": "The most common reasons, by number of CVEs."

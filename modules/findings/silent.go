@@ -34,6 +34,9 @@ const (
 	// SilentWindowsRevision: a Windows build without its update revision (winBuildOnly): no reading decides it until the revision is
 	// known.
 	SilentWindowsRevision = "windows_revision_missing"
+	// SilentExactVersion: the data lists exactly the line's version as affected, and no fixed release is known (an exact version row
+	// says nothing on its own on this path, #913).
+	SilentExactVersion = "exact_version_row"
 	// SilentNotComparable: the line's version cannot be compared with the versions the rows list.
 	SilentNotComparable = "version_not_comparable"
 	// SilentPlatformUnknown: the CVE affects the product on some operating systems only and nothing tells which one the line runs on.
@@ -50,7 +53,7 @@ var silentCauses = map[string]bool{
 	CoverageOutsideWindow: true, CoverageOtherRecordUnread: true, CoverageOtherDistroSilent: true, CoverageDistroNoFix: true,
 	SilentGuess: true, SilentReadingUntrusted: true, SilentListIncomplete: true, SilentOtherRelease: true, SilentOtherHardware: true,
 	SilentOtherProduct: true, SilentEveryVersion: true, SilentVendorElsewhere: true, SilentVersionMissing: true,
-	SilentWindowsRevision: true, SilentNotComparable: true, SilentPlatformUnknown: true, SilentNoProof: true,
+	SilentWindowsRevision: true, SilentNotComparable: true, SilentExactVersion: true, SilentPlatformUnknown: true, SilentNoProof: true,
 }
 
 // silentSaid is whySilent's answer for a pair a person's answer about the line's system settles (outSaid that viaNVD drops): no cause,
@@ -103,6 +106,8 @@ func silentOf(m Match, out outcome) string {
 		return silentSaid
 	case out == outNeedVersion:
 		return SilentVersionMissing
+	case out == outQuestion && m.ask == askPackage: // the package release only a person states
+		return CauseVersionNeeded
 	case out == outQuestion:
 		return SilentPlatformUnknown
 	case out == outMatch && (m.every || m.everyRow):

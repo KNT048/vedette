@@ -318,8 +318,8 @@ func (f findingCounts) DeviceBadges(ctx context.Context, ids []string) (map[stri
 	for id, c := range cm {
 		ck := inventory.DeviceCheck{State: c.State, CheckedAt: c.CheckedAt, Late: c.Late, Muted: c.Muted, Reason: c.Reason, MissingData: c.MissingData}
 		if p := c.Pairs; p != nil {
-			ck.Pairs = &inventory.DevicePairs{Named: p.Named, Undecided: p.Undecided, UndecidedExploited: p.UndecidedExploited,
-				OutsideWindow: p.OutsideWindow, AsOf: p.AsOf, Causes: make([]inventory.PairsCause, len(p.Causes))}
+			ck.Pairs = &inventory.DevicePairs{Named: p.Named, Undecided: p.Undecided, OutsideWindow: p.OutsideWindow, AsOf: p.AsOf,
+				Causes: make([]inventory.PairsCause, len(p.Causes))}
 			for i, x := range p.Causes {
 				ck.Pairs.Causes[i] = inventory.PairsCause{Cause: x.Cause, Count: x.Count}
 			}

@@ -241,6 +241,11 @@ func auditPairs(t *testing.T, svc *findings.Service, db *store.DB, cov findings.
 		t.Logf("audit: distro_missed %s", m)
 	}
 	t.Logf("audit: coverage pairs %d, outside the reporting window %d (%d CVEs)", cov.Pairs, cov.OutsideWindowPairs, cov.OutsideWindow)
+	if id, err := json.Marshal(cov.Identity); err == nil {
+		t.Logf("audit: identity %s", id)
+	}
+	un := svc.UnlinkedNames()
+	t.Logf("audit: lines offered for identification: %d %s", len(un), hashOf(un))
 	svc.AuditPairs()
 	t0 := time.Now()
 	if _, err := svc.Reconcile(t.Context()); err != nil {
@@ -344,6 +349,12 @@ func logChecks(t *testing.T, svc *findings.Service, inv findingsInventory, ids [
 		}
 		t.Logf("check: %s|%s|%s|%s|%s|%s", id, c.State, reason, kind, maker, model)
 	}
+}
+
+// hashOf is a short hash of list, to compare two runs' lists without printing their names.
+func hashOf(list []string) string {
+	h := sha256.Sum256([]byte(strings.Join(list, "\n")))
+	return hex.EncodeToString(h[:8])
 }
 
 // perfChecker is the possible-findings checker of the measurement: no AI module runs, so nothing is asked of it or held by it.

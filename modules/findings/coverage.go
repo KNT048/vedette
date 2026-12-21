@@ -472,7 +472,7 @@ type pairState struct {
 	detail   string // undecided with a question: the matcher's own reason (coverDetail)
 	// gate: for a pair decided not affected by a proof or ruled out, the closing gate's answer in shadow (gateWould), its cause and
 	// the producer of the step that decided it; "" otherwise. exploited: some exploitation signal names the CVE (Vuln.exploited), on
-	// such a pair and on an undecided one (a question's, or one only pairStates' net relates); false on every other.
+	// such a pair and on one only pairStates' net relates (no finding, question or proof of it); false on every other.
 	gate, gateCause, gateBy string
 	exploited               bool
 	// noFix: decided by CoverageDistroNoFix, the distribution's reason (NoFixReasons), and kernel whether the line is the device's
@@ -587,7 +587,6 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 	linked := map[string]bool{}        // stored line id -> the line has a related pair
 	noFix := map[string]noFixWord{}    // lineKey -> the distribution's "affected, no fix yet" that decides it (class DistroNoFixYet)
 	hot := map[string]bool{}           // lineKey -> some exploitation signal names the CVE, for a pair only the net below relates
-	hotCVE := map[string]bool{}        // CVE -> some exploitation signal names it (Vuln.exploited), for an undecided question's pair
 	seen := make(map[string]bool, len(dm.vulns))
 	visited := make([]bool, len(dm.sws)) // the rows of the entry being counted its reading read (entryRead.visited)
 	for vi, v := range dm.vulns {
@@ -595,9 +594,6 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			continue
 		}
 		seen[v.CVE] = true
-		if v.exploited() {
-			hotCVE[v.CVE] = true
-		}
 		// names says the entry's key or its record's rows name row i (as the candidates below are read, without the distribution's
 		// data): the row is tied to a product by it. A row only the distribution's data reaches is not (Alpine's data, which lists
 		// fixed CVEs only, is no identity of its package), nor one an entry about another product reaches. Asked once per row.
@@ -711,7 +707,9 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 					noFix[key] = noFixOf(s, dm.infos[i], v)
 				}
 			}
-			linked[line], dm.relatedRow[i] = true, names(i)
+			if rel == relNamed { // a pair only the readers relate ties no line to a product (identity, the AI's identification queue)
+				linked[line], dm.relatedRow[i] = true, names(i)
+			}
 		}
 		for _, i := range e.visited {
 			visited[i] = false
@@ -741,7 +739,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			state[key] = pairState{by: RangeAdvisory}
 			return
 		}
-		state[key] = pairState{cause: PossibleCause(it, in.rs), detail: coverDetail(q), exploited: hotCVE[cve]}
+		state[key] = pairState{cause: PossibleCause(it, in.rs), detail: coverDetail(q)}
 	}
 	for _, q := range rows.questions {
 		switch {

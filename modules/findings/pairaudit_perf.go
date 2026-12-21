@@ -114,3 +114,14 @@ func osCPEVendor(cpe string) string {
 	vendor, _, _ := strings.Cut(rest, ":")
 	return strings.ReplaceAll(vendor, `\`, "")
 }
+
+// UnlinkedNames is the lines of identity none of the last pass, by name ("publisher|name", sorted): what the identification of
+// software may ask the AI about.
+func (s *Service) UnlinkedNames() []string {
+	asks, _ := s.covers.unlinked()
+	out := make([]string, 0, len(asks))
+	for _, a := range asks {
+		out = append(out, a.key.publisher+"|"+a.key.name)
+	}
+	return out
+}
